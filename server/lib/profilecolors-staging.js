@@ -33,8 +33,8 @@ function applyProfileColorsOnStaging() {
   // Ignore les hex déjà dans la palette actuelle (ex. #659ECA, présent dans Luxe ET dans la nouvelle palette) : jamais repeints.
   const inNew = (c) => DARK_PALETTE.some((d) => d.toUpperCase() === c.toUpperCase());
   LEGACY_LUXE_PALETTE.forEach((c, i) => { if (!inNew(c)) na += Number(updAct.run(DARK_PALETTE[i], c).changes || 0); });
-  // Palette v1 -> v2 (5 déc. 2026) : ocre -> bleu clair, mauve rosé -> violet (idempotent : ces hex v1 n'existent plus ensuite).
-  [['#8f521f', '#659ECA'], ['#83585c', '#7b5190']].forEach((m) => { na += Number(updAct.run(m[1], m[0]).changes || 0); });
+  // Palette v1 -> v2 (5 déc. 2026) : ocre -> bleu clair, vieux rose -> violet ; #7b5190 (version intermédiaire) -> #7d5889 ; #83585c reste tel quel (idempotent : ces hex v1 n'existent plus ensuite).
+  [['#8f521f', '#659ECA'], ['#8c474d', '#7d5889'], ['#7b5190', '#7d5889']].forEach((m) => { na += Number(updAct.run(m[1], m[0]).changes || 0); });
   if (na) console.log('[profilecolors-staging] ' + na + ' couleur(s) d\'activité remappée(s) (palette B Minéral)');
   // Compte persistant « Emilien » de staging : couleur forcée si elle n'est pas déjà dans la palette actuelle.
   n += Number(db.prepare("UPDATE users SET color = ? WHERE name LIKE 'Emilien%' AND color NOT IN (" + NEW_PROFILE.map(() => '?').join(',') + ')').run(NEW_PROFILE[2], ...NEW_PROFILE).changes || 0);
