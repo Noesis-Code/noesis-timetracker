@@ -168,6 +168,7 @@ const SUITE_FILES = [
   'fonctionnel-fuseaux.js',
   'fonctionnel-vues-periodes.js',
   'fonctionnel-export.js',
+  'fonctionnel-arbre-temps.js',
   'fonctionnel-basic-legal.js',
   'fonctionnel-rendez-vous.js',
   'fonctionnel-parcours.js',
