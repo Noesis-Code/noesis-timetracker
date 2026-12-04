@@ -24,20 +24,21 @@
 
   function today0() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
   function ms(iso) { return Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z'); }
+  function when(o) { return o.endDate ? ms(o.endDate) : today0(); }
   function idx() { for (var i = 0; i < PALIERS.length; i++) if (PALIERS[i].key === st.palier) return i; return 2; }
   function pal() { return PALIERS[idx()]; }
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
   function lang() { return document.documentElement.lang || 'fr'; }
   function valueOf(o) { var m = st.valeurs[st.param]; return m && m[o.id] != null ? m[o.id] : null; }
   function paramDef() { for (var i = 0; i < st.params.length; i++) if (st.params[i].cle === st.param) return st.params[i]; return null; }
-  function ofPalier() { return st.items.filter(function (o) { return o.timeLevel === st.palier; }); }
+  function ofPalier() { return st.items.filter(function (o) { return !o.timeLevel || o.timeLevel === st.palier; }); } // sans palier connu : visible à tous les paliers, jamais perdu
   // Points affichés : le palier d'abord ; avec un paramètre, seulement ceux qui ont une valeur (les autres disparaissent).
   function shownItems() { var l = ofPalier(); return st.param ? l.filter(function (o) { return valueOf(o) != null; }) : l; }
   function niceMax(v) { v *= 1.1; var e = Math.pow(10, Math.floor(Math.log10(v))), s = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]; for (var i = 0; i < s.length; i++) if (s[i] * e >= v) return s[i] * e; return 10 * e; }
 
   // ---------- Monde du palier : de quoi défiler (du plus ancien objectif au plus lointain) ----------
   function computeWorld() {
-    var span = pal().span * DAY, t = today0(), xs = ofPalier().map(function (o) { return ms(o.endDate); });
+    var span = pal().span * DAY, t = today0(), xs = ofPalier().map(function (o) { return when(o); });
     var mn = xs.length ? Math.min.apply(null, xs) : t, mx = xs.length ? Math.max.apply(null, xs) : t;
     st.w0 = Math.min(t - span * 0.25, mn - span * 0.04);
     st.w1 = Math.max(t + span * 2, mx + span * 0.25);
@@ -49,7 +50,7 @@
     var P = pal(), pd = pxDay(), total = (st.w1 - st.w0) / DAY, list = ofPalier(), bk = {}, mx = 0;
     spacer.style.width = Math.round(Math.max(0, total - P.span) * pd + S) + 'px';
     spacer.textContent = '';
-    list.forEach(function (o) { var k = Math.floor((ms(o.endDate) - st.w0) / DAY / P.bucket); bk[k] = (bk[k] || 0) + 1; if (bk[k] > mx) mx = bk[k]; });
+    list.forEach(function (o) { var k = Math.floor((when(o) - st.w0) / DAY / P.bucket); bk[k] = (bk[k] || 0) + 1; if (bk[k] > mx) mx = bk[k]; });
     Object.keys(bk).forEach(function (k) {
       var b = el('i', 'otBar'); b.style.left = Math.round(k * P.bucket * pd) + 'px'; b.style.width = Math.max(2, Math.round(P.bucket * pd) - 1) + 'px'; b.style.height = Math.max(6, Math.round(Math.sqrt(bk[k] / mx) * 24)) + 'px'; spacer.appendChild(b);
     });
@@ -89,12 +90,16 @@
     if (st.param) { ymax = all.length ? niceMax(Math.max.apply(null, all.map(function (o) { return valueOf(o); }))) : 1; }
     else { ofPalier().forEach(function (o) { if (lanes.indexOf(o.activity.id) < 0) lanes.push(o.activity.id); }); lanes.sort(function (a, b) { return a - b; }); }
     var placed = [];
-    all.slice().sort(function (a, b) { return ms(a.endDate) - ms(b.endDate); }).forEach(function (o) {
-      var x = (ms(o.endDate) - t0) / span;
+    all.slice().sort(function (a, b) { return when(a) - when(b); }).forEach(function (o) {
+      var x = (when(o) - t0) / span;
       if (x < 0.02 || x > 0.98) return; // un point à cheval sur le bord du tracé serait coupé en deux : il apparaît en entrant franchement
       anyIn = true;
       var yPct, v = st.param ? valueOf(o) : null;
-      if (st.param) yPct = 90 - v / ymax * 80;
+      if (st.param) {
+        var qx = x * W, qy = (90 - v / ymax * 80) / 100 * H, tr2 = 0; // même année, même valeur : décalés l'un de l'autre (horizontalement) pour ne pas se superposer
+        while (tr2 < 6 && placed.some(function (q) { return Math.abs(q.x - qx) < 14 && Math.abs(q.y - qy) < 14; })) { tr2 += 1; qx += (tr2 % 2 ? 1 : -1) * Math.ceil(tr2 / 2) * 14; }
+        placed.push({ x: qx, y: qy }); yPct = qy / H * 100; x = qx / W;
+      }
       else {
         var li = lanes.indexOf(o.activity.id); yPct = 8 + (li + 0.5) / lanes.length * 84;
         var px = x * W, py = yPct / 100 * H, tries = 0;
@@ -105,7 +110,7 @@
       if (!d) { d = dots[o.id] = el('button', 'otDot'); d.type = 'button'; d.setAttribute('data-id', String(o.id)); d.addEventListener('click', function () { openObjectif(Number(this.getAttribute('data-id'))); }); }
       d.style.setProperty('--pc', (o.activity && o.activity.color) || 'var(--text-light)');
       d.style.left = (x * 100) + '%'; d.style.top = yPct + '%'; d.setAttribute('data-x', (x * 100).toFixed(2)); d.setAttribute('data-y', yPct.toFixed(2));
-      d.setAttribute('aria-label', o.title + ' · ' + o.endDate + (v != null ? ' · ' + fmt(v) + ' ' + (pd ? pd.unite : '') : ''));
+      d.setAttribute('aria-label', o.title + (o.endDate ? ' · ' + o.endDate : '') + (v != null ? ' · ' + fmt(v) + ' ' + (pd ? pd.unite : '') : ''));
       if (!d.parentNode) plot.appendChild(d);
       used[o.id] = true;
     });
@@ -193,7 +198,7 @@
     var n = ++st.seq;
     return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; })]).then(function (rs) {
       if (n !== st.seq) return;
-      st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned && o.endDate && o.timeLevel; });
+      st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.params = (rs[1] && rs[1].parametres) || []; st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) st.param = null;
       st.loaded = true;

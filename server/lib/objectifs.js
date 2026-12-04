@@ -973,7 +973,7 @@ function nextPosition(userId, parentId) {
 // Un macro SANS objectif relié n'a plus de raison d'être (un macro englobe au moins deux objectifs) : séparé, il disparaît (jamais un objectif de l'utilisateur ; ses anciens enfants restent normaux).
 function purgeOrphanMacros(userId) {
   const rows = db.prepare('SELECT id, userId FROM user_objectives WHERE isMacro = 1' + (userId ? ' AND userId = ?' : '') + ' AND NOT EXISTS (SELECT 1 FROM user_objectives c WHERE c.parentId = user_objectives.id)').all(...(userId ? [userId] : []));
-  rows.forEach((r) => { db.prepare('DELETE FROM objectifs_refus WHERE userId = ? AND (objectifId = ? OR candidateId = ?)').run(r.userId, r.id, r.id); db.prepare('DELETE FROM user_objectives WHERE id = ?').run(r.id); });
+  rows.forEach((r) => { db.prepare('DELETE FROM objectifs_refus WHERE userId = ? AND (objectifId = ? OR candidateId = ?)').run(r.userId, r.id, r.id); valeurs.effacerObjectif(r.userId, r.id); db.prepare('DELETE FROM user_objectives WHERE id = ?').run(r.id); });
   return rows.length;
 }
 // Une fusion dont la période est PASSÉE est définitive : on ne détache plus ses objectifs (ni on ne les range ailleurs).

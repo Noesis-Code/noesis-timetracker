@@ -158,10 +158,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const css = rd('public/css/composants.css');
   assert((css.match(/^\.cmpRuler \{/gm) || []).length === 1 && !/cmpRuler/.test(rd('public/css/objectifs-temps.css')), 'règle graduée : définie UNE seule fois, dans composants.css');
   assert(!/#[0-9a-fA-F]{3,8}\b|rgb\(/.test(rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '')), 'objectifs-temps.css : aucune couleur en dur');
-  // 7. Branchement : arrivée du volet Objectifs, « + » absent, assets déclarés
+  // 7. Branchement : arrivée du volet Objectifs, « + » toujours présent (il découvre l’arbre en création), assets déclarés
   const ar = rd('public/js/objectifs-arbre.js');
   assert(/TMT\.objectifsTemps\.show\(\)/.test(ar) && /TMT\.objectifsTemps\.hide\(\)/.test(ar), 'l’arbre appelle la vue dans le temps à l’arrivée et à la sortie du volet');
-  assert(/objectifsTemps\.isShown\(\)\) return null/.test(rd('public/js/barre-volets.js')), 'le « + » (mode édition de l’ancien arbre) est absent sur la nouvelle vue');
+  const bv = rd('public/js/barre-volets.js');
+  assert(!bv.includes('objectifsTemps.isShown()) return null') && bv.includes('objectifsTemps.hide(); a.setEdit(true)'), 'le « + » reste visible sur la nouvelle vue et ouvre l’arbre en mode création');
   ['/js/objectifs-temps.js', '/css/objectifs-temps.css'].forEach((f) => assert(rd('public/sw.js').includes("'" + f + "'") && rd('public/index.html').includes('"' + f + '"'), f + ' : déclaré dans index.html et sw.js'));
   console.log(failed ? '\nÉCHEC : ' + failed + ' vérification(s)' : '\nTout est vert.');
   process.exit(failed ? 1 : 0);
