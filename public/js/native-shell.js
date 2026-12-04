@@ -66,7 +66,6 @@
     var kb = cap.Plugins && cap.Plugins.Keyboard;
     if (kb) {
       kb.setAccessoryBarVisible({ isVisible: false });
-      kb.setScroll({ isDisabled: true });
     }
   } catch (e) {}
 })();
