@@ -30,7 +30,11 @@ function applyProfileColorsOnStaging() {
   // Palette « Luxe » (28 nov. 2026) : couleurs Minéral -> Luxe par teinte la plus proche (idempotent : ces hex n'existent plus ensuite).
   Object.keys(MINERAL_TO_LUXE).forEach((c) => { na += Number(updAct.run(MINERAL_TO_LUXE[c], c).changes || 0); });
   // Palette du 5 déc. 2026 : Luxe -> nouvelle, par index, sur staging seulement (idempotent : les hex Luxe n'existent plus ensuite ; elles restent valides ailleurs).
-  LEGACY_LUXE_PALETTE.forEach((c, i) => { na += Number(updAct.run(DARK_PALETTE[i], c).changes || 0); });
+  // Ignore les hex déjà dans la palette actuelle (ex. #659ECA, présent dans Luxe ET dans la nouvelle palette) : jamais repeints.
+  const inNew = (c) => DARK_PALETTE.some((d) => d.toUpperCase() === c.toUpperCase());
+  LEGACY_LUXE_PALETTE.forEach((c, i) => { if (!inNew(c)) na += Number(updAct.run(DARK_PALETTE[i], c).changes || 0); });
+  // Palette v1 -> v2 (5 déc. 2026) : ocre -> bleu clair, mauve rosé -> violet (idempotent : ces hex v1 n'existent plus ensuite).
+  [['#8f521f', '#659ECA'], ['#83585c', '#7b5190']].forEach((m) => { na += Number(updAct.run(m[1], m[0]).changes || 0); });
   if (na) console.log('[profilecolors-staging] ' + na + ' couleur(s) d\'activité remappée(s) (palette B Minéral)');
   // Compte persistant « Emilien » de staging : couleur forcée si elle n'est pas déjà dans la palette actuelle.
   n += Number(db.prepare("UPDATE users SET color = ? WHERE name LIKE 'Emilien%' AND color NOT IN (" + NEW_PROFILE.map(() => '?').join(',') + ')').run(NEW_PROFILE[2], ...NEW_PROFILE).changes || 0);
