@@ -50,7 +50,14 @@
 
   // 28 nov. 2026 (demande d'Emilien) : palette « Luxe » des activités, 9 couleurs : bordeaux, brique, or vieilli, forêt,
   // turquoise paon, bleu clair soie, bleu royal, violet royal, rose corail (chaque couleur = le rang LE PLUS FONCÉ de ses 5 nuances). L'app est sombre uniquement : LIGHT_PALETTE = même jeu.
+  // 5 déc. 2026 (décision d'Emilien, pigments mesurés sur une capture) : nouvelle palette, 9 couleurs : corail, rose framboise, ocre,
+  // moutarde, olive, turquoise sombre, vieux rose, mauve, gris chaud. L'ancienne palette « Luxe » reste valide (LEGACY_LUXE_PALETTE).
   var DARK_PALETTE = [
+    '#a03933', '#99253c', '#8f521f', '#9c7718', '#46492f', '#0b5661', '#8c474d', '#83585c', '#706b61',
+  ];
+
+  // Palette « Luxe » (28 nov. 2026) : ses couleurs restent VALIDES (activités existantes), jamais rejetées ni réécrites.
+  var LEGACY_LUXE_PALETTE = [
     '#531D28', '#7D3C2C', '#957637', '#183F2B', '#1A5854', '#659ECA', '#202E65', '#311B4B', '#9F323A',
   ];
 
@@ -170,5 +177,5 @@
     return out;
   }
 
-  return { poleColor: poleColor, LEGACY_MINERAL_PALETTE: LEGACY_MINERAL_PALETTE, MINERAL_TO_LUXE: MINERAL_TO_LUXE, relLuminance: relLuminance, labLightness: labLightness, DARK_PALETTE: DARK_PALETTE, LIGHT_PALETTE: LIGHT_PALETTE, LEGACY_DARK_PALETTE: LEGACY_DARK_PALETTE, LEGACY_LIGHT_PALETTE: LEGACY_LIGHT_PALETTE, LEGACY_PROFILE_PALETTE: LEGACY_PROFILE_PALETTE };
+  return { poleColor: poleColor, LEGACY_MINERAL_PALETTE: LEGACY_MINERAL_PALETTE, MINERAL_TO_LUXE: MINERAL_TO_LUXE, LEGACY_LUXE_PALETTE: LEGACY_LUXE_PALETTE, relLuminance: relLuminance, labLightness: labLightness, DARK_PALETTE: DARK_PALETTE, LIGHT_PALETTE: LIGHT_PALETTE, LEGACY_DARK_PALETTE: LEGACY_DARK_PALETTE, LEGACY_LIGHT_PALETTE: LEGACY_LIGHT_PALETTE, LEGACY_PROFILE_PALETTE: LEGACY_PROFILE_PALETTE };
 });

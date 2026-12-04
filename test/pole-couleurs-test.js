@@ -5,10 +5,12 @@ const path = require('path');
 let failed = 0;
 const assert = (c, l) => { if (c) console.log('  ok  ' + l); else { failed++; console.log('  FAIL ' + l); } };
 const P = require('../public/theme-palette.js');
-const OLD = {"#A04B52":["#f0dee0","#debabd","#cd9499","#bc7076","#54282b"],"#A0674B":["#eddfd9","#d9bdae","#c59984","#6c4533","#482e22"],"#A0864B":["#e9e2d1","#d1c19c","#7c683a","#5d4d2b","#3d341d"],"#83A04B":["#dde7cb","#b6ca8e","#5d7135","#455428","#2e391a"],"#4BA075":["#cfe8dc","#98ceb3","#387657","#295840","#1b3b2b"],"#4B98A0":["#d0e7e9","#9acbd0","#39737a","#2a555a","#1c393d"],"#4B75A0":["#dae4ee","#b0c5da","#87a7c7","#34526f","#23364b"],"#594BA0":["#e3e1f1","#c4bfe1","#a59dd1","#877cc2","#362d61"],"#914BA0":["#ecddef","#d7b9de","#c293cc","#ad6dbb","#4a2652"]};
+const NEW = {"#a03933":["#f4dddc","#e6b2b0","#d78783","#c85952","#a03933"],"#99253c":["#f7dce1","#ebabb7","#de798d","#d03b59","#99253c"],"#8f521f":["#f4dfcc","#e7b78f","#d98f50","#bb6b29","#8f521f"],"#9c7718":["#f3e2b4","#e8c569","#daa622","#bb8e1d","#9c7718"],"#46492f":["#e2e3d4","#b8bc97","#8e9560","#696d46","#46492f"],"#0b5661":["#afedf6","#20cce6","#15a4b8","#107c8b","#0b5661"],"#8c474d":["#efdfe0","#dab6ba","#c58e92","#b1666c","#8c474d"],"#83585c":["#eae0e1","#d2bcbe","#ba989c","#a3757a","#83585c"],"#706b61":["#e4e2e0","#c6c3bd","#a9a49c","#8d877c","#706b61"]}; // table des 5 nuances de la palette du 5 déc. 2026 (règle des nuances inchangée)
 
+const NEWP = ['#a03933', '#99253c', '#8f521f', '#9c7718', '#46492f', '#0b5661', '#8c474d', '#83585c', '#706b61'];
 const LUXE = ['#531D28', '#7D3C2C', '#957637', '#183F2B', '#1A5854', '#659ECA', '#202E65', '#311B4B', '#9F323A'];
-assert(P.DARK_PALETTE.length === 9 && P.DARK_PALETTE.every((c, i) => c === LUXE[i]) && P.LIGHT_PALETTE.length === 9 && P.LEGACY_MINERAL_PALETTE.length === 9 && P.LEGACY_MINERAL_PALETTE[0] === '#A04B52', 'palette Luxe (9 couleurs) ; ancienne palette Minéral gardée en LEGACY_MINERAL_PALETTE');
+assert(P.DARK_PALETTE.length === 9 && P.DARK_PALETTE.every((c, i) => c === NEWP[i]) && P.LEGACY_LUXE_PALETTE.every((c, i) => c === LUXE[i]) && P.LIGHT_PALETTE.length === 9 && P.LEGACY_MINERAL_PALETTE.length === 9 && P.LEGACY_MINERAL_PALETTE[0] === '#A04B52', 'palette du 5 déc. (9 couleurs) ; Luxe gardée en LEGACY_LUXE_PALETTE, Minéral en LEGACY_MINERAL_PALETTE');
+assert(Object.keys(NEW).every((c) => NEW[c].every((v, i) => P.poleColor(c, i) === v)) && require('../server/lib/theme').isInPalette('#531D28', 'dark') && require('../server/lib/theme').isInPalette('#a03933', 'light'), 'table des 5 nuances par couleur ; anciennes couleurs Luxe toujours valides (isInPalette)');
 const L = (c) => P.labLightness(c);
 let bad = 0;
 P.DARK_PALETTE.forEach((c) => {
@@ -17,8 +19,8 @@ P.DARK_PALETTE.forEach((c) => {
   if (!ok) { bad++; console.log('    écart ' + c + ' : ' + r.join(' ')); }
 });
 assert(bad === 0, 'chaque couleur d’activité est le rang LE PLUS FONCÉ de ses 5 nuances (toutes différentes, la plus claire à L* 90)');
-assert(P.poleColor('#531D28', 5) === P.poleColor('#531D28', 0) && P.poleColor('#531D28', 6) === P.poleColor('#531D28', 1) && P.poleColor('#531D28', -1) === P.poleColor('#531D28', 4), 'au-delà de 5 pôles : index % 5');
-assert(P.poleColor('#531D28', null) === '#531D28' && P.poleColor('#531D28', undefined) === '#531D28', 'sans index : la couleur de l’activité elle-même');
+assert(P.poleColor('#a03933', 5) === P.poleColor('#a03933', 0) && P.poleColor('#a03933', 6) === P.poleColor('#a03933', 1) && P.poleColor('#a03933', -1) === P.poleColor('#a03933', 4), 'au-delà de 5 pôles : index % 5');
+assert(P.poleColor('#a03933', null) === '#a03933' && P.poleColor('#a03933', undefined) === '#a03933', 'sans index : la couleur de l’activité elle-même');
 assert(P.poleColor('pas-une-couleur', 1) === 'pas-une-couleur', 'valeur invalide : rendue telle quelle');
 assert(P.LIGHT_PALETTE.every((c) => /^#[0-9a-f]{6}$/i.test(P.poleColor(c, 2))) && P.LEGACY_DARK_PALETTE.every((c) => /^#[0-9a-f]{6}$/i.test(P.poleColor(c, 3))), 'toute couleur d’activité (claire, LEGACY_*) donne ses 5 nuances par la même règle');
 assert(P.POLE_TINTS === undefined, 'aucun tableau de teintes inventé (POLE_TINTS supprimé)');

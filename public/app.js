@@ -1073,7 +1073,7 @@
     var palette = PALETTES[currentTheme];
     containerEl.className = 'colorSwatches' + (compact ? ' compact' : '');
     containerEl.innerHTML = '';
-    var legacy = NOESIS_THEME_PALETTES.LEGACY_DARK_PALETTE || [];
+    var legacy = (NOESIS_THEME_PALETTES.LEGACY_DARK_PALETTE || []).concat(NOESIS_THEME_PALETTES.LEGACY_LUXE_PALETTE || []);
     // Ancienne couleur par défaut d'une activité existante : conservée telle quelle (aucune pastille cochée).
     var isLegacy = !!(selected && legacy.indexOf(selected) !== -1 && palette.indexOf(selected) === -1);
     var current = (selected && (palette.indexOf(selected) !== -1 || isLegacy)) ? selected : palette[0];
