@@ -1,0 +1,319 @@
+// PRISE DE RENDEZ-VOUS, phase 1 (5 déc. 2026, décision d'Émilien). Note : docs/fonctionnalites/rendez-vous.md.
+// - Les réglages vivent dans les réglages d'une activité, d'un pôle ou d'un secteur (option « Avancé »), jamais dans les objectifs. Héritage comme « responsable » : un secteur reprend ceux de son pôle,
+//   un pôle ceux de l'activité, sauf s'il a les siens. Une ligne propre « désactivée » arrête l'héritage.
+// - Les disponibilités sont OFFERTES aux clients : ce n'est pas un horaire de tâches (règle verrouillée : une liste de tâches, jamais un horaire à créneaux fixes).
+// - Une personne sans compte réserve par un lien non devinable (jeton). Le rendez-vous devient une TÂCHE du jour du propriétaire des réglages ; jamais un objectif.
+// - Hors périmètre (attend un juriste ou la phase 2) : prix, paiement, commission, création de compte client, bouton sur le profil d'un expert, courriel de confirmation (aucune infrastructure
+//   d'envoi vers un tiers n'est branchée ici : la confirmation s'affiche sur la page).
+// Fuseau : celui de la personne qui règle (en-tête du client), America/Toronto par défaut. Semaine : lundi = 1 … dimanche = 7.
+const crypto = require('crypto');
+const db = require('../db');
+
+db.exec(`CREATE TABLE IF NOT EXISTS rdv_settings (
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  categoryKey TEXT NOT NULL,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  durations TEXT NOT NULL,
+  buffer INTEGER NOT NULL DEFAULT 0,
+  avail TEXT NOT NULL,
+  tz TEXT NOT NULL,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY (activityId, categoryKey)
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS rdv_links (
+  token TEXT PRIMARY KEY,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  categoryKey TEXT NOT NULL,
+  createdAt TEXT NOT NULL,
+  UNIQUE (activityId, categoryKey)
+)`);
+db.exec(`CREATE TABLE IF NOT EXISTS rdv_bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ownerUserId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  categoryKey TEXT NOT NULL,
+  itemId INTEGER,
+  startMs INTEGER NOT NULL,
+  endMs INTEGER NOT NULL,
+  bufferMin INTEGER NOT NULL DEFAULT 0,
+  durationMin INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  consentAt TEXT NOT NULL,
+  consentVersion TEXT NOT NULL,
+  createdAt TEXT NOT NULL
+)`);
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings(ownerUserId, startMs)');
+
+const DURATIONS = [15, 30, 45];
+const BUFFERS = [0, 5, 10, 15, 30];
+const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
+const MIN_NOTICE_MIN = 60; // pas de rendez-vous qui commence dans moins d'une heure
+const DEFAULT_TZ = 'America/Toronto';
+const CONSENT_VERSION = 'rdv-1';
+const KEEP_CONTACT_DAYS = 90; // courriel et note effacés de la table 90 jours après le rendez-vous (minimisation)
+const ACTIVITY_KEY = '_';
+
+function bad(msg, code, status) { const e = new Error(msg); e.statusCode = status || 400; if (code) e.code = code; return e; }
+const storeKey = (k) => (k == null || k === '' || k === ACTIVITY_KEY ? '' : String(k));
+
+// ---------- dates et fuseau (sans dépendance) ----------
+const fmtCache = new Map();
+function fmt(tz) {
+  let f = fmtCache.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); fmtCache.set(tz, f); }
+  return f;
+}
+function validTz(tz) { try { if (typeof tz !== 'string' || !tz) return false; fmt(tz); return true; } catch (e) { return false; } }
+function parts(ms, tz) { const p = fmt(tz).formatToParts(new Date(ms)).reduce((o, x) => { o[x.type] = Number(x.value); return o; }, {}); return p; }
+function pad(n) { return n < 10 ? '0' + n : String(n); }
+function isoOf(ms, tz) { const p = parts(ms, tz); return p.year + '-' + pad(p.month) + '-' + pad(p.day); }
+// Instant réel de « AAAA-MM-JJ à `minutes` minutes après minuit » vu dans `tz`.
+function zonedEpoch(iso, minutes, tz) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wall = Date.UTC(y, m - 1, d, 0, minutes, 0);
+  let t = wall;
+  for (let i = 0; i < 3; i++) {
+    const p = parts(t, tz);
+    const shown = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    if (shown === wall) break;
+    t -= shown - wall;
+  }
+  return t;
+}
+function addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, d + n)); return dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth() + 1) + '-' + pad(dt.getUTCDate()); }
+function daysBetween(a, b) { const f = (x) => { const [y, m, d] = x.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((f(b) - f(a)) / 86400000); }
+function isoWeekday(iso) { const [y, m, d] = iso.split('-').map(Number); return ((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7) + 1; } // lundi = 1 … dimanche = 7
+function isRealIso(s) { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, d)); return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d; }
+function toMin(hhmm) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
+
+// ---------- réglages : validation ----------
+function emptySettings(tz) { return { enabled: false, durations: [30], buffer: 0, avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
+// Valide un corps de requête ; refuse (400) plutôt que de corriger en silence.
+function cleanSettings(body, tz) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (typeof b.enabled !== 'boolean') throw bad('Actif : oui ou non.', 'rdv_invalide');
+  if (!Array.isArray(b.durations) || !b.durations.length || b.durations.length > DURATIONS.length || !b.durations.every((d) => DURATIONS.includes(d))) throw bad('Durée : 15, 30 ou 45 minutes.', 'rdv_invalide');
+  const durations = DURATIONS.filter((d) => b.durations.includes(d));
+  if (!BUFFERS.includes(b.buffer)) throw bad('Temps de battement invalide.', 'rdv_invalide');
+  const avail = {};
+  const src = b.avail && typeof b.avail === 'object' && !Array.isArray(b.avail) ? b.avail : {};
+  Object.keys(src).forEach((k) => {
+    if (!/^[1-7]$/.test(k)) throw bad('Jour invalide.', 'rdv_invalide');
+    const r = src[k];
+    if (r == null) return;
+    const from = toMin(r && r.from), to = toMin(r && r.to);
+    if (from == null || to == null || from % 15 || to % 15 || to <= from) throw bad('Heures invalides : par tranches de 15 minutes, la fin après le début.', 'rdv_invalide');
+    avail[k] = { from: toHHMM(from), to: toHHMM(to) };
+  });
+  return { enabled: b.enabled, durations, buffer: b.buffer, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
+}
+function rowToSettings(r) {
+  let durations = [30], avail = {};
+  try { durations = JSON.parse(r.durations); } catch (e) { /* valeur par défaut */ }
+  try { avail = JSON.parse(r.avail); } catch (e) { /* aucune disponibilité */ }
+  return { enabled: !!r.enabled, durations, buffer: r.buffer, avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
+}
+
+// ---------- activité, catégories, droits ----------
+function activityRow(activityId) {
+  const a = db.prepare('SELECT id, ownerId FROM activities WHERE id = ? AND active = 1').get(Number(activityId));
+  if (!a) throw bad('Activité introuvable.', null, 404);
+  return a;
+}
+function isMember(userId, activityId) { return !!db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(Number(activityId), userId); }
+function goals() { return require('./goals'); }
+// Clé de catégorie validée : '' = l'activité ; sinon un pôle ou un secteur actif de cette activité.
+function checkKey(activityId, key) {
+  const k = storeKey(key);
+  if (k && !goals().isValidCategoryOrSecteurForActivity(activityId, k)) throw bad('Catégorie ou secteur invalide pour cette activité.', null, 400);
+  return k;
+}
+// Écrire les réglages : être membre ET pouvoir écrire une tâche à ce niveau (propriétaire, responsable d'activité, ou responsable de la catégorie).
+function exigerDroit(userId, activityId, key) {
+  if (!userId) throw bad('userId requis.', null, 400);
+  const a = activityRow(activityId);
+  if (!isMember(userId, a.id) && a.ownerId !== userId) throw bad('Tu ne fais pas partie de cette activité.', null, 403);
+  checkKey(a.id, key); // pôle ou secteur actif de cette activité (ou l'activité elle-même)
+  if (!require('./portee').peutEcrireTache(userId, a.id, storeKey(key))) throw bad('Seuls les responsables peuvent régler les rendez-vous ici.', null, 403);
+  return a;
+}
+// Chaîne d'héritage : la catégorie, son pôle (si secteur), puis l'activité.
+function chain(activityId, key) {
+  const out = [];
+  if (key) { out.push(key); const pole = goals().parentKeyFor(activityId, key); if (pole) out.push(pole); }
+  out.push('');
+  return out;
+}
+// Réglages effectifs : la première ligne propre trouvée en remontant. { source: 'self'|'pole'|'activite'|null, key, settings }
+function resolve(activityId, key) {
+  const k = storeKey(key), ks = chain(Number(activityId), k);
+  for (let i = 0; i < ks.length; i++) {
+    const r = db.prepare('SELECT * FROM rdv_settings WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), ks[i]);
+    if (r) return { source: ks[i] === k ? 'self' : ks[i] === '' ? 'activite' : 'pole', key: ks[i], settings: rowToSettings(r) };
+  }
+  return { source: null, key: null, settings: null };
+}
+function linkFor(activityId, key, create) {
+  const k = storeKey(key);
+  const r = db.prepare('SELECT token FROM rdv_links WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k);
+  if (r) return r.token;
+  if (!create) return null;
+  const token = crypto.randomBytes(18).toString('base64url'); // 144 bits : non devinable
+  db.prepare('INSERT INTO rdv_links (token, activityId, categoryKey, createdAt) VALUES (?, ?, ?, ?)').run(token, Number(activityId), k, new Date().toISOString());
+  return token;
+}
+
+// Vue pour l'écran des réglages.
+function view(userId, activityId, key, tz) {
+  const k = storeKey(key);
+  const a = exigerDroit(userId, activityId, k);
+  const eff = resolve(a.id, k);
+  const s = eff.settings || emptySettings(tz);
+  const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
+  return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
+    settings: { enabled: s.enabled, durations: s.durations, buffer: s.buffer, avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
+}
+function save(userId, activityId, key, body, tz) {
+  const k = storeKey(key);
+  const a = exigerDroit(userId, activityId, k);
+  const s = cleanSettings(body, tz);
+  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, avail, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, avail = excluded.avail, tz = excluded.tz, updatedAt = excluded.updatedAt`)
+    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify(s.durations), s.buffer, JSON.stringify(s.avail), s.tz, new Date().toISOString());
+  return view(userId, a.id, k, tz);
+}
+// Retour à l'héritage (une catégorie reprend les réglages de son niveau supérieur). Jamais pour l'activité elle-même.
+function revert(userId, activityId, key, tz) {
+  const k = storeKey(key);
+  const a = exigerDroit(userId, activityId, k);
+  if (!k) throw bad('L’activité n’hérite de rien.', null, 400);
+  db.prepare('DELETE FROM rdv_settings WHERE activityId = ? AND categoryKey = ?').run(a.id, k);
+  return view(userId, a.id, k, tz);
+}
+
+// ---------- créneaux ----------
+// Heures de début (en minutes après minuit) offertes un jour de la semaine : de `from` à `to`, un créneau toutes les (durée + battement).
+function gridFor(settings, iso, duration) {
+  const r = settings.avail[String(isoWeekday(iso))];
+  if (!r) return [];
+  const from = toMin(r.from), to = toMin(r.to), step = duration + settings.buffer, out = [];
+  if (from == null || to == null) return out;
+  for (let m = from; m + duration <= to; m += step) out.push(m);
+  return out;
+}
+function overlaps(ownerUserId, startMs, endMs, bufferMs) {
+  // Un rendez-vous déjà pris bloque sa durée plus le battement de chaque côté.
+  return !!db.prepare('SELECT 1 FROM rdv_bookings WHERE ownerUserId = ? AND startMs < ? AND endMs > ? LIMIT 1').get(ownerUserId, endMs + bufferMs, startMs - bufferMs);
+}
+function stillOwner(activityId, userId) { return isMember(userId, activityId) || (db.prepare('SELECT 1 FROM activities WHERE id = ? AND ownerId = ?').get(Number(activityId), userId) != null); }
+
+// Contexte public d'un jeton : null si le lien n'existe pas ou n'est plus actif (même réponse dans les deux cas).
+function publicContext(token) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  const l = db.prepare('SELECT activityId, categoryKey FROM rdv_links WHERE token = ?').get(token);
+  if (!l) return null;
+  const eff = resolve(l.activityId, l.categoryKey);
+  if (!eff.settings || !eff.settings.enabled) return null;
+  const act = db.prepare('SELECT id FROM activities WHERE id = ? AND active = 1').get(l.activityId);
+  if (!act || !stillOwner(l.activityId, eff.settings.userId)) return null;
+  const u = db.prepare('SELECT name FROM users WHERE id = ?').get(eff.settings.userId);
+  if (!u) return null;
+  return { activityId: l.activityId, categoryKey: l.categoryKey, settings: eff.settings, ownerName: u.name };
+}
+
+// Jours et heures libres pour une durée. `nowMs` injectable (tests).
+function publicView(token, durationParam, nowMs) {
+  const c = publicContext(token);
+  if (!c) return null;
+  const s = c.settings, now = nowMs == null ? Date.now() : nowMs;
+  const duration = s.durations.includes(Number(durationParam)) ? Number(durationParam) : s.durations[0];
+  const today = isoOf(now, s.tz), bufMs = s.buffer * 60000, days = [];
+  for (let i = 0; i < HORIZON_DAYS; i++) {
+    const iso = addDays(today, i), times = [];
+    gridFor(s, iso, duration).forEach((m) => {
+      const start = zonedEpoch(iso, m, s.tz);
+      if (start < now + MIN_NOTICE_MIN * 60000) return;
+      if (overlaps(s.userId, start, start + duration * 60000, bufMs)) return;
+      times.push(toHHMM(m));
+    });
+    if (times.length) days.push({ date: iso, weekday: isoWeekday(iso), times });
+  }
+  return { name: c.ownerName, durations: s.durations, duration, tz: s.tz, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
+}
+
+// ---------- réservation ----------
+const EMAIL_RE = /^[^\s@<>"',;:()\[\]\\]{1,64}@[^\s@<>"',;:()\[\]\\]{1,190}\.[A-Za-z]{2,24}$/;
+function cleanText(v, max, label, required) {
+  if (v == null) v = '';
+  if (typeof v !== 'string') throw bad(label + ' : texte attendu.', 'rdv_invalide');
+  const s = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]/g, '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  if (required && !s) throw bad(label + ' requis.', 'rdv_invalide');
+  if (s.length > max) throw bad(label + ' : ' + max + ' caractères au plus.', 'rdv_invalide');
+  return s;
+}
+// Pôle avec secteurs : la tâche va dans le premier secteur ; l'activité : dans son premier pôle (ou son premier secteur).
+function leafCategory(activityId, key) {
+  const g = goals();
+  let k = key;
+  if (!k) { const p = g.categoriesForActivity(activityId)[0]; k = p ? p.key : ACTIVITY_KEY; }
+  if (k !== ACTIVITY_KEY && !g.parentKeyFor(activityId, k)) { const sec = g.secteursForPole(activityId, k)[0]; if (sec) k = sec.key; }
+  return k;
+}
+function taskLabel(startHHMM, duration, name, email, note) {
+  const [h, m] = startHHMM.split(':');
+  let label = 'Rendez-vous à ' + Number(h) + ' h ' + m + ' (' + duration + ' min) – ' + name + ' – ' + email;
+  if (note) { const room = 290 - label.length - 3; if (room > 10) label += ' – ' + (note.length > room ? note.slice(0, room - 1) + '…' : note); }
+  return label;
+}
+function purgeOldContacts(nowMs) {
+  try { db.prepare("UPDATE rdv_bookings SET email = '', note = '' WHERE endMs < ? AND email != ''").run((nowMs == null ? Date.now() : nowMs) - KEEP_CONTACT_DAYS * 86400000); } catch (e) { /* jamais bloquant */ }
+}
+// Réserve un créneau. Résout { date, time, duration, name } ou lance : 400 (entrée invalide), 404 (lien), 409 code 'pris' (créneau déjà pris ou plus offert), 422 code 'consentement'.
+function book(token, body, nowMs) {
+  const b = body && typeof body === 'object' ? body : {};
+  const c = publicContext(token);
+  if (!c) throw bad('Ce lien n’est plus actif.', 'rdv_lien', 404);
+  if (b.consentement !== true) throw bad('Le consentement est nécessaire pour envoyer la demande.', 'consentement', 422);
+  const prenom = cleanText(b.prenom, 60, 'Prénom', true), nom = cleanText(b.nom, 60, 'Nom', true);
+  const email = cleanText(b.courriel, 254, 'Courriel', true);
+  if (!EMAIL_RE.test(email)) throw bad('Courriel invalide.', 'rdv_invalide');
+  const note = cleanText(b.note, 500, 'Note', false);
+  if (!isRealIso(b.date) || toMin(b.time) == null) throw bad('Date ou heure invalide.', 'rdv_invalide');
+  const s = c.settings, now = nowMs == null ? Date.now() : nowMs;
+  const duration = s.durations.includes(Number(b.duree)) ? Number(b.duree) : s.durations.length === 1 ? s.durations[0] : null;
+  if (duration == null) throw bad('Durée invalide.', 'rdv_invalide');
+  const minute = toMin(b.time), today = isoOf(now, s.tz);
+  const offset = daysBetween(today, b.date);
+  const start = zonedEpoch(b.date, minute, s.tz), end = start + duration * 60000;
+  // Le créneau doit faire partie de ce qui est offert (jour, grille, délai, horizon).
+  if (offset < 0 || offset >= HORIZON_DAYS || !gridFor(s, b.date, duration).includes(minute) || start < now + MIN_NOTICE_MIN * 60000) throw bad('Ce créneau n’est plus offert.', 'pris', 409);
+  const bufMs = s.buffer * 60000, consentAt = new Date(now).toISOString(), createdAt = consentAt;
+  db.exec('BEGIN IMMEDIATE');
+  let id;
+  try {
+    if (overlaps(s.userId, start, end, bufMs)) throw bad('Ce créneau vient d’être pris.', 'pris', 409);
+    id = Number(db.prepare(`INSERT INTO rdv_bookings (ownerUserId, activityId, categoryKey, startMs, endMs, bufferMin, durationMin, name, email, note, consentAt, consentVersion, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(s.userId, c.activityId, c.categoryKey, start, end, s.buffer, duration, prenom + ' ' + nom, email, note, consentAt, CONSENT_VERSION, createdAt).lastInsertRowid);
+    db.exec('COMMIT');
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulé */ }
+    if (e && e.code === 'pris') throw e;
+    if (/UNIQUE/i.test(String(e && e.message))) throw bad('Ce créneau vient d’être pris.', 'pris', 409);
+    throw e;
+  }
+  // La tâche du jour du propriétaire (jamais un objectif). Un échec ici n'annule pas le rendez-vous : il reste enregistré.
+  try {
+    const cat = leafCategory(c.activityId, c.categoryKey);
+    const item = require('./goalstasks').addCategoryTask(c.activityId, s.userId, cat, taskLabel(b.time, duration, prenom + ' ' + nom, email, note), { dueDate: b.date, plannedUserId: s.userId, noSpellfix: true });
+    db.prepare('UPDATE rdv_bookings SET itemId = ? WHERE id = ?').run(item.id, id);
+  } catch (e) { console.error('[rendez-vous] tâche non créée', e && e.message); }
+  purgeOldContacts(now);
+  return { id, date: b.date, time: b.time, duration, name: c.ownerName, tz: s.tz };
+}
+purgeOldContacts();
+
+module.exports = { DURATIONS, BUFFERS, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

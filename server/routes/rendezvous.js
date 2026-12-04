@@ -1,0 +1,63 @@
+// Prise de rendez-vous (phase 1) : voir server/lib/rendezvous.js.
+// - Page publique /rdv/<jeton> et API publique /api/rdv/<jeton> (sans compte) : limitées en débit, entrées validées, rien du propriétaire sauf son nom d'affichage.
+// - Réglages (avec session) : /api/activities/:id/rendez-vous/:key (key = '_' pour l'activité, sinon la clé d'un pôle ou d'un secteur).
+const express = require('express');
+const rdv = require('../lib/rendezvous');
+const { createLimiter } = require('../lib/ratelimit');
+const { PAGE } = require('../lib/rendezvouspage');
+
+const router = express.Router();
+// Banc d'essai : limites désactivées sauf NOESIS_RDV_LIMIT=1 (test des limites).
+const off = () => (process.env.NOESIS_RATE_LIMIT_OFF === '1' || process.env.NODE_ENV === 'test') && process.env.NOESIS_RDV_LIMIT !== '1';
+// Anti-pourriel : lecture 60/min par IP ; réservations 6/heure par IP et 60/jour par lien (un coup compté même si la réservation échoue).
+const readLim = createLimiter({ ipMax: 60, windowMs: 60 * 1000 });
+const bookLim = createLimiter({ ipMax: 6, windowMs: 60 * 60 * 1000 });
+const tokenLim = createLimiter({ ipMax: 60, windowMs: 24 * 60 * 60 * 1000 });
+function limited(res, lim, key) {
+  if (off()) return false;
+  const wait = lim.check(key, null);
+  if (!wait) return false;
+  res.set('Retry-After', String(wait));
+  res.status(429).json({ error: 'Trop de demandes. Réessaie dans quelques minutes.', retryAfter: wait });
+  return true;
+}
+function noStore(res) { res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex, nofollow'); res.set('Referrer-Policy', 'no-referrer'); }
+
+router.get('/rdv/:token', (req, res) => { noStore(res); res.type('html').send(PAGE); });
+
+router.get('/api/rdv/:token', (req, res) => {
+  noStore(res);
+  if (limited(res, readLim, req.ip)) return;
+  const v = rdv.publicView(req.params.token, req.query.duree);
+  if (!v) return res.status(404).json({ error: 'Ce lien n’est plus actif.' });
+  res.json(v);
+});
+
+router.post('/api/rdv/:token/reserver', (req, res) => {
+  noStore(res);
+  if (limited(res, bookLim, req.ip) || limited(res, tokenLim, 'tok:' + req.params.token)) return;
+  if (req.body && typeof req.body.site === 'string' && req.body.site.trim()) return res.status(400).json({ error: 'Demande refusée.' }); // champ piège : seuls les robots le remplissent
+  try {
+    const r = rdv.book(req.params.token, req.body);
+    res.status(201).json({ ok: true, date: r.date, time: r.time, duration: r.duration, name: r.name, tz: r.tz });
+  } catch (e) {
+    if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
+    console.error('[rendez-vous] réservation', e && e.message);
+    res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+  }
+});
+
+function run(fn) {
+  return (req, res) => {
+    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    try { res.json(fn(req)); } catch (e) {
+      if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message });
+      console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
+      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+    }
+  };
+}
+router.get('/api/activities/:id/rendez-vous/:key', run((req) => rdv.view(req.userId, req.params.id, req.params.key, req.timezone)));
+router.put('/api/activities/:id/rendez-vous/:key', run((req) => rdv.save(req.userId, req.params.id, req.params.key, req.body, req.timezone)));
+router.delete('/api/activities/:id/rendez-vous/:key', run((req) => rdv.revert(req.userId, req.params.id, req.params.key, req.timezone)));
+module.exports = router;

@@ -234,6 +234,8 @@ app.use('/api', require('./routes/categoriestrategie')); // Panneau « Stratégi
 // le représentant légal n'a pas de compte TimeTracker, voir l'en-tête de
 // server/routes/parentalconsent.js.
 app.use('/api', require('./routes/parentalconsent'));
+// Prise de rendez-vous (5 déc. 2026, phase 1) : page publique /rdv/<jeton> + API publique /api/rdv/<jeton> (sans compte, limitées en débit) et réglages d'une activité/pôle/secteur. Voir server/lib/rendezvous.js.
+app.use(require('./routes/rendezvous'));
 // Formulaires persistants de l'Offre 1 (9 septembre 2026) — indépendants du
 // paiement, lus/écrits aussi bien pendant le parcours d'achat qu'après,
 // depuis Réglages ou depuis le raccourci au-dessus des sous-projets épinglés.
