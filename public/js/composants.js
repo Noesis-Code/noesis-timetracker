@@ -71,6 +71,28 @@
   var ui = {
     editIcon: function () { return EDIT_SVG; },
     closeBtn: function (onClick, label) { var b = btn('cmpClose', label || 'Fermer', onClick); b.textContent = '✕'; return b; },
+    // Règle graduée (R29, 5 déc. 2026) : UN seul composant pour CHOISIR une valeur parmi quelques-unes en faisant défiler la règle sous un repère fixe au centre ; l'option au centre est la valeur
+    // choisie (toucher une option la ramène au centre). cfg : { options: [{ value, label }], value, onChange(value), label }. Renvoie l'élément ; .setValue(v) la repositionne sans appeler onChange. Style : .cmpRuler (css/composants.css).
+    ruler: function (cfg) {
+      var W = 110, opts = cfg.options || [], cur = opts.length ? 0 : -1, timer = 0;
+      var box = document.createElement('div'); box.className = 'cmpRuler';
+      var sc = document.createElement('div'); sc.className = 'cmpRulerScroll'; sc.setAttribute('role', 'listbox'); if (cfg.label) sc.setAttribute('aria-label', cfg.label);
+      var items = opts.map(function (o, i) {
+        var b = btn('cmpRulerItem', '', function () { go(i, true); }); b.setAttribute('role', 'option'); b.textContent = o.label; sc.appendChild(b); return b;
+      });
+      var needle = document.createElement('span'); needle.className = 'cmpRulerNeedle'; needle.setAttribute('aria-hidden', 'true');
+      box.appendChild(sc); box.appendChild(needle);
+      function mark(i) { cur = i; items.forEach(function (b, k) { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', k === i ? 'true' : 'false'); }); }
+      function go(i, notify) { mark(i); sc.scrollTo ? sc.scrollTo({ left: i * W, behavior: 'smooth' }) : (sc.scrollLeft = i * W); if (notify && cfg.onChange) cfg.onChange(opts[i].value); }
+      sc.addEventListener('scroll', function () {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(function () { var i = Math.max(0, Math.min(opts.length - 1, Math.round(sc.scrollLeft / W))); if (i !== cur) { mark(i); if (cfg.onChange) cfg.onChange(opts[i].value); } }, 90);
+      }, { passive: true });
+      box.setValue = function (v) { var i = Math.max(0, opts.findIndex(function (o) { return o.value === v; })); mark(i); sc.scrollLeft = i * W; };
+      box.setValue(cfg.value);
+      window.requestAnimationFrame(function () { box.setValue(opts[cur] && opts[cur].value); });
+      return box;
+    },
     // « Avancé » déplié (11 nov. 2026, Émilien) : le panneau défile en douceur pour que la ligne « Avancé » monte en haut de la zone visible et que le contenu qui vient de s'ouvrir se voie (sinon il s'ouvre sous le bas de l'écran). Après l'ouverture seulement ; au repli on ne défile pas ; respecte prefers-reduced-motion. UN code pour tous les « Avancé » (R29).
     revealOpened: function (target) {
       if (!target || !target.scrollIntoView) return;

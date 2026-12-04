@@ -352,3 +352,15 @@ label.retVal { cursor: text; }
 .cmpSlider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 0; border-radius: 50%; background: var(--purple); }
 .cmpSlider input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--purple); }
 .cmpSlider input[type="range"]:focus-visible { outline: 2px solid rgba(var(--purple-rgb), .5); outline-offset: -4px; border-radius: 8px; }
+
+/* Règle graduée .cmpRuler (R29, 5 déc. 2026) : UN composant pour choisir une valeur en faisant défiler la règle sous un repère violet fixe au centre (JS : TMT.ui.ruler). Les graduations défilent avec les options ; aucun fond, aucun cadre (le verre est celui de la fenêtre qui la porte). Option au centre = valeur choisie. */
+.cmpRuler { position: relative; height: 76px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.cmpRulerScroll {
+  display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; box-sizing: border-box; padding: 0 calc(50% - 55px); scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x;
+  background: linear-gradient(90deg, var(--sep) 0 1px, transparent 1px) 0 6px / 11px 12px repeat-x; background-attachment: local;
+}
+.cmpRulerScroll::-webkit-scrollbar { display: none; }
+.cmpRulerItem { flex: 0 0 110px; scroll-snap-align: center; box-sizing: border-box; min-height: 44px; padding: 40px 0 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text-light); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cmpRulerItem.on { font-size: 15px; font-weight: 600; color: var(--text); }
+.cmpRulerNeedle { position: absolute; left: 50%; top: 0; width: 2px; height: 32px; margin-left: -1px; border-radius: 1px; background: var(--purple); pointer-events: none; }
+.cmpRulerItem:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; border-radius: 8px; }
