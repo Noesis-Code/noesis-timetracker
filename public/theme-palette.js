@@ -53,11 +53,11 @@
   // 5 déc. 2026 (décision d'Emilien, pigments mesurés sur une capture) : nouvelle palette, 9 couleurs : corail, rose framboise, ocre,
   // moutarde, olive, turquoise sombre, vieux rose, mauve, gris chaud. L'ancienne palette « Luxe » reste valide (LEGACY_LUXE_PALETTE).
   var DARK_PALETTE = [
-    '#a03933', '#99253c', '#659ECA', '#9c7718', '#46492f', '#0b5661', '#7d5889', '#83585c', '#706b61',
+    '#a03933', '#99253c', '#659ECA', '#9c7718', '#46492f', '#0b5661', '#7462a6', '#83585c', '#706b61',
   ];
 
-  // Palette v1 du 5 déc. 2026 (ocre #8f521f, vieux rose #8c474d, et violet intermédiaire #7b5190) : ces deux couleurs restent VALIDES, jamais rejetées ni réécrites ; sur staging, les activités v1 passent en v2 (ocre -> bleu clair, vieux rose -> violet #7d5889).
-  var LEGACY_V1_PALETTE = ['#8f521f', '#8c474d', '#7b5190'];
+  // Palette v1 du 5 déc. 2026 (ocre #8f521f, vieux rose #8c474d, et violets intermédiaires #7b5190, #7d5889) : ces deux couleurs restent VALIDES, jamais rejetées ni réécrites ; sur staging, les activités v1 passent en v2 (ocre -> bleu clair, vieux rose -> violet iris #7462a6).
+  var LEGACY_V1_PALETTE = ['#8f521f', '#8c474d', '#7b5190', '#7d5889'];
 
   // Palette « Luxe » (28 nov. 2026) : ses couleurs restent VALIDES (activités existantes), jamais rejetées ni réécrites.
   var LEGACY_LUXE_PALETTE = [
