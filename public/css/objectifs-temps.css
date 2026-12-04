@@ -1,4 +1,4 @@
-/* « Arbre dans le temps » (js/objectifs-temps.js, 5 déc. 2026) : points d'objectifs posés directement sur le fond (aucun quadrillage), bande de temps du bas, UN bouton « Paramètre ».
+/* « Arbre dans le temps » (js/objectifs-temps.js, 5 déc. 2026) : points d'objectifs posés directement sur le fond (aucun quadrillage), axe des dates du bas, UN bouton « Paramètre ».
    Aucune couleur nouvelle : jetons de l'app ; la couleur d'un point est celle de son activité (R16, variable --pc). Le verre est .cmpGlass (R31). */
 .otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: var(--ar-left, 16px); right: var(--ar-right, 16px); z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 12px var(--ar-pad, 84px); touch-action: pan-y; } /* marge basse = hauteur de la barre des volets (--ar-pad, publiée par l'ancien arbre) */
 .otWrap.hidden { display: none; }
@@ -10,23 +10,12 @@
 .otPlot { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }
 .otY { flex: none; width: 48px; position: relative; font-size: 13px; color: var(--text-light); }
 .otY span { position: absolute; left: 8px; transform: translateY(-50%); white-space: nowrap; }
-.otTicks { flex: none; position: relative; height: 24px; margin-right: 48px; font-size: 13px; color: var(--text-light); }
+.otTicks { flex: none; position: relative; height: 44px; touch-action: none; cursor: ew-resize; margin-right: 48px; font-size: 13px; color: var(--text-light); }
 .otTicks span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
 .otDot { position: absolute; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pc, var(--text-light)); transform: translate(-50%, -50%); transition: top .25s ease; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); } /* zone de toucher invisible de 44 px (R25) */
 .otDot:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
-/* Bande de temps : le défilement natif (.otScroll, transparent) porte les barres ; le cadre violet est fixe (fenêtre visible). */
-.otStrip { flex: none; position: relative; height: 64px; box-sizing: border-box; border-radius: var(--radius-md); overflow: hidden; }
-.otScroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; }
-.otScroll::-webkit-scrollbar { display: none; }
-.otSpacer { position: relative; height: 100%; }
-.otBar { position: absolute; bottom: 8px; border-radius: 1px; background: var(--text-light); opacity: .45; }
-.otWin { position: absolute; left: 0; top: 0; bottom: 0; box-sizing: border-box; border: 1px solid var(--purple); border-radius: var(--radius-md); background: rgba(var(--purple-rgb), .12); pointer-events: none; }
-.otWin::before, .otWin::after { content: ''; position: absolute; top: 14px; bottom: 14px; width: 3px; border-radius: 2px; background: var(--purple); }
-.otWin::before { left: 3px; }
-.otWin::after { right: 3px; }
-.otCap { position: absolute; left: 12px; top: 4px; font-size: 13px; line-height: 18px; color: var(--text-light); pointer-events: none; }
 /* Pop-up « Paramètre » : verre commun centré (.cmpConfirmVeil / .cmpConfirmCard / .cmpGlass), ✕ en haut à droite ; la règle graduée est le composant commun de composants.css (R29). */
 .otPopHead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
 .otPopHead .cmpBlockTitle { padding: 0; }

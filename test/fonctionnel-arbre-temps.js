@@ -2,7 +2,7 @@
 //  A. Serveur (base réelle de démonstration, aucun appel réseau) : stockage des valeurs par paramètre, lecture seule, effacement avec l'objectif, classement Loi 25 (voir aussi privacy-tables-test.js).
 //  B. Client : le VRAI fichier objectifs-temps.js tourne dans un DOM minimal (vm) alimenté par les vraies réponses du serveur :
 //     palier → types d'objectifs (un point = un objectif du palier, jamais d'un autre), paramètre → seulement les objectifs qui ont une valeur et ordonnée proportionnelle à la valeur,
-//     retour à « Aucun » → tous les points reviennent, bande de temps (défiler, changer de palier), toucher un point → l'ancien arbre.
+//     retour à « Aucun » → tous les points reviennent, axe des dates (glisser, pincer, Ctrl + molette : changer de palier ; plus de barre en bas), toucher un point → l'ancien arbre.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -106,7 +106,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const byId = {}; items.forEach((o) => { byId[o.id] = o; });
   assert(st.palier === 'pluriannuel', 'arrivée : le plus large palier qui a des objectifs (pluriannuel)');
   // À l'arrivée : seulement points + bande + UN bouton (pas de liste, pas de courbe)
-  assert(wrap.children.length === 4 && wrap.children[0].children.length === 1 && wrap.children[0].children[0].tag === 'button', 'arrivée : un seul bouton « Paramètre », puis le tracé, les repères du temps et la bande');
+  assert(wrap.children.length === 3 && wrap.children[0].children.length === 1 && wrap.children[0].children[0].tag === 'button', 'arrivée : un seul bouton « Paramètre », puis le tracé, l’axe des dates (plus de bande)');
   assert(wrap.children[0].children[0]._text === 'Paramètre', 'le bouton s’appelle « Paramètre »');
   // 1. Palier -> types : chaque point est un objectif du palier
   types.forEach((t) => {
@@ -114,19 +114,19 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     // on balaie toute la fenêtre du monde par pas d'une demi-fenêtre pour voir tous les points du palier
     const seen = new Set();
     const span = { periode: 365, annee: 1825, pluriannuel: 3650 }[t] * 86400000;
-    const st2 = c.T.state();
-    for (let x = st2.w0; x <= st2.w1; x += span / 2) { st2.t0 = Math.max(st2.w0, Math.min(st2.w1 - span, x)); c.T.setPalier(t); const sc = wrap.querySelector('otScroll'); sc.scrollLeft = Math.round((st2.t0 - st2.w0) / 86400000 * (340 * 0.6 / (span / 86400000))); sc.fire('scroll', {}); dotsOf().forEach((d) => seen.add(idOf(d))); }
+    const st2 = c.T.state(); st2.w0 = st2.t0 - span * 0.25; st2.w1 = st2.t0 + span * 3; // la vue n'a plus de défilement : on balaie la fenêtre en posant t0, puis on redessine
+    for (let x = st2.w0; x <= st2.w1; x += span / 2) { st2.t0 = x; c.T.setParam(c.T.state().param); dotsOf().forEach((d) => seen.add(idOf(d))); }
     const want = items.filter((o) => o.timeLevel === t && !o.abandoned).map((o) => o.id);
     assert([...seen].every((i) => byId[i].timeLevel === t), 'palier ' + t + ' : aucun objectif d’un autre type');
     assert(want.every((i) => seen.has(i)), 'palier ' + t + ' : tous ses objectifs sont atteignables en défilant (' + want.length + ')');
   });
   // 2. Paramètre -> seulement les objectifs qui ont une valeur ; ordonnée proportionnelle
-  c.T.setPalier('annee'); const s2 = c.T.state(); s2.t0 = s2.w0; wrap.querySelector('otScroll').scrollLeft = 0; wrap.querySelector('otScroll').fire('scroll', {});
+  c.T.setPalier('annee'); const s2 = c.T.state(); s2.w0 = s2.t0 - 1825 * 86400000 * 0.25; s2.w1 = s2.t0 + 1825 * 86400000 * 3; s2.t0 = s2.w0; c.T.setParam(null);
   const sansParam = dotsOf().length;
   assert(sansParam > 0, 'palier annuel : des points sans paramètre');
   c.T.setParam('benefice');
   const avecId = new Set(); const span1 = 1825 * 86400000; const all = {};
-  for (let x = s2.w0; x <= s2.w1; x += span1 / 2) { s2.t0 = Math.max(s2.w0, Math.min(s2.w1 - span1, x)); c.T.setPalier('annee'); wrap.querySelector('otScroll').fire('scroll', {}); dotsOf().forEach((d) => { avecId.add(idOf(d)); all[idOf(d)] = d; }); }
+  for (let x = s2.w0; x <= s2.w1; x += span1 / 2) { s2.t0 = x; c.T.setParam('benefice'); dotsOf().forEach((d) => { avecId.add(idOf(d)); all[idOf(d)] = d; }); }
   assert(avecId.size > 0 && [...avecId].every((i) => lecture.valeurs.benefice[i] != null), 'avec Bénéfice : seulement des objectifs qui ont une valeur (les autres disparaissent)');
   assert([...avecId].every((i) => byId[i].timeLevel === 'annee'), 'avec Bénéfice : toujours seulement le type du palier');
   assert(!wrap.querySelector('otEmpty') || wrap.querySelector('otEmpty').classList.contains('hidden'), 'avec Bénéfice : aucune ligne « sans valeur »');
@@ -139,16 +139,31 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(wrap.children[1].children[1].children.length === 3, 'repères d’axe : trois étiquettes de texte seulement (0, moitié, maximum)');
   // 3. Retour sans paramètre
   c.T.setParam(null);
-  s2.t0 = s2.w0; c.T.setPalier('annee'); wrap.querySelector('otScroll').scrollLeft = 0; wrap.querySelector('otScroll').fire('scroll', {});
+  s2.t0 = s2.w0; c.T.setParam(null);
   assert(dotsOf().length === sansParam, 'retour à « Aucun » : tous les points reviennent (' + sansParam + ')');
   assert(wrap.children[1].children[1].children.length === 0, 'retour à « Aucun » : plus de repères d’axe');
-  // 4. Bande : étirer = changer de palier, bornes
+  // 4. Axe : étirer = changer de palier, bornes
   c.T.setPalier('pluriannuel'); assert(c.T.stepPalier(1) === false && c.T.state().palier === 'pluriannuel', 'pluriannuel est le dernier palier');
   assert(c.T.stepPalier(-1) === true && c.T.state().palier === 'annee', 'étirer (-1) : pluriannuel → annuel');
   assert(c.T.stepPalier(-1) === true && c.T.state().palier === 'periode', 'étirer (-1) : annuel → périodique');
   assert(c.T.stepPalier(-1) === false && c.T.state().palier === 'periode', 'périodique est le premier palier');
+  // 4b. Axe des dates : plus de bande en bas, glisser / pincer / Ctrl+molette changent de palier
+  const ticksEl = wrap.children[2]; assert(ticksEl.classList.contains('otTicks') && !wrap.querySelector('otStrip') && !wrap.querySelector('otScroll') && !wrap.querySelector('otWin'), 'plus de barre en bas : le dernier élément est l’axe des dates');
+  const src = rd('public/js/objectifs-temps.js'), cssT = rd('public/css/objectifs-temps.css');
+  assert(!/otStrip|otScroll|otWin|otSpacer|otBar|otCap|layoutStrip/.test(src + cssT), 'code et CSS de la bande retirés (R26)');
+  const ptr = (t, id, x, y) => ticksEl.fire(t, { pointerId: id, clientX: x, clientY: y });
+  c.T.setPalier('annee'); ptr('pointerdown', 1, 100, 0); ptr('pointermove', 1, 170, 0); ptr('pointerup', 1, 170, 0);
+  assert(c.T.state().palier === 'periode', 'glisser vers la droite sur l’axe : annuel → périodique');
+  ptr('pointerdown', 1, 200, 0); ptr('pointermove', 1, 80, 0); ptr('pointerup', 1, 80, 0);
+  assert(c.T.state().palier === 'pluriannuel', 'glisser vers la gauche (deux crans) : périodique → pluriannuel');
+  ptr('pointerdown', 1, 100, 0); ptr('pointerdown', 2, 140, 0); ptr('pointermove', 2, 260, 0); ptr('pointerup', 2, 260, 0); ptr('pointerup', 1, 100, 0);
+  assert(c.T.state().palier === 'annee', 'pincer (écarter) : pluriannuel → annuel');
+  ptr('pointerdown', 1, 100, 0); ptr('pointerdown', 2, 300, 0); ptr('pointermove', 2, 150, 0); ptr('pointerup', 2, 150, 0); ptr('pointerup', 1, 100, 0);
+  assert(c.T.state().palier === 'pluriannuel', 'pincer (rapprocher) : annuel → pluriannuel');
+  ticksEl.fire('wheel', { ctrlKey: true, deltaY: -10 });
+  assert(c.T.state().palier === 'annee', 'Ctrl + molette vers l’avant : zoomer d’un palier');
   // 5. Toucher un point : ancien arbre + panneau de l'objectif
-  c.T.setPalier('annee'); s2.t0 = s2.w0; wrap.querySelector('otScroll').fire('scroll', {});
+  c.T.setPalier('annee'); c.T.state().t0 = s2.w0; c.T.setParam(null);
   const d0 = dotsOf()[0]; d0.click();
   assert(!c.T.isShown() && wrap.classList.contains('hidden') && !c.tree.classList.contains('otUnder'), 'toucher un point : la vue se ferme, l’ancien arbre est de nouveau là');
   assert(c.calls.some((x) => x[0] === 'arbre.render') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === idOf(d0)), 'toucher un point : le détail existant de CET objectif s’ouvre');
