@@ -8,7 +8,7 @@
   function tr(s) { return typeof window.t === 'function' ? window.t(s) : s; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   var DAYS = [[1, 'Lundi'], [2, 'Mardi'], [3, 'Mercredi'], [4, 'Jeudi'], [5, 'Vendredi'], [6, 'Samedi'], [7, 'Dimanche']]; // la semaine commence le lundi
-  var DURATIONS = [15, 30, 45], BUFFERS = [0, 5, 10, 15, 30];
+  var DUR_MIN = 5, DUR_MAX = 240, BUF_MAX = 60; // minutes entières, pas d'une minute
   var DEF_FROM = '09:00', DEF_TO = '17:00';
 
   // key : '_' pour l'activité, sinon la clé du pôle ou du secteur. onMsg(texte) : message d'erreur. onChange() : appelé à chaque modification, pour que le bouton Enregistrer de la fiche (le seul) s'allume.
@@ -23,17 +23,15 @@
     head.addEventListener('click', function () { var show = body.classList.toggle('hidden') === false; TMT.ui.setChev(chev, show); });
     function say(m) { if (onMsg) onMsg(m || ''); }
 
-    var data = null, st = null; // st : copie modifiable { enabled, durations, buffer, avail }
+    var data = null, st = null; // st : copie modifiable { enabled, duration, buffer, avail }
     function same() { return JSON.stringify(st) === JSON.stringify(data.settings); }
     function changed() { if (onChange) onChange(); }
-    function seg(options, isOn, onPick, labelOf) {
-      var s = el('div', 'periodSwitch cmpSeg');
-      options.forEach(function (o) {
-        var b = el('button', 'periodBtn' + (isOn(o) ? ' active' : ''), labelOf(o)); b.type = 'button'; b.setAttribute('aria-pressed', isOn(o) ? 'true' : 'false');
-        b.addEventListener('click', function () { onPick(o); paint(); });
-        s.appendChild(b);
-      });
-      return s;
+    function slider(label, min, max, get, set) { // composant unique .cmpSlider (css/composants.css)
+      var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', get() + ' min');
+      var r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = get(); r.setAttribute('aria-label', tr(label));
+      r.addEventListener('input', function () { set(Number(r.value)); val.textContent = r.value + ' min'; changed(); });
+      head.appendChild(el('span', null, tr(label))); head.appendChild(val); w.appendChild(head); w.appendChild(r);
+      return w;
     }
     function paint() {
       body.textContent = '';
@@ -46,37 +44,35 @@
       cb.addEventListener('change', function () { st.enabled = cb.checked; paint(); changed(); });
       body.appendChild(act);
       if (!st.enabled) { body.appendChild(revertBtn()); return; }
-      // 2. Durée (une ou plusieurs ; le client choisit s'il y en a plusieurs)
-      body.appendChild(el('p', 'cmpBlockTitle', tr('Durée')));
-      body.appendChild(seg(DURATIONS, function (d) { return st.durations.indexOf(d) >= 0; }, function (d) {
-        var on = st.durations.indexOf(d) >= 0;
-        if (on && st.durations.length === 1) return; // au moins une durée
-        st.durations = DURATIONS.filter(function (x) { return x === d ? !on : st.durations.indexOf(x) >= 0; });
-        changed();
-      }, function (d) { return d + ' min'; }));
-      // 3. Temps de battement
-      body.appendChild(el('p', 'cmpBlockTitle', tr('Battement')));
-      body.appendChild(seg(BUFFERS, function (b) { return st.buffer === b; }, function (b) { st.buffer = b; changed(); }, function (b) { return b + ' min'; }));
-      // 4. Disponibilités par jour (offertes aux clients)
+      // 2. Durée et battement : une seule durée par lien, réglée au curseur
+      body.appendChild(slider('Durée', DUR_MIN, DUR_MAX, function () { return st.duration; }, function (v) { st.duration = v; }));
+      body.appendChild(slider('Battement', 0, BUF_MAX, function () { return st.buffer; }, function (v) { st.buffer = v; }));
+      // 3. Disponibilités par jour (offertes aux clients) : interrupteur + nom du jour, puis la plage dessous
       body.appendChild(el('p', 'cmpBlockTitle', tr('Disponibilités')));
       var days = el('div', 'rdvDays');
       DAYS.forEach(function (d) {
         var r = st.avail[String(d[0])];
         var row = el('div', 'rdvDay');
-        var on = el('button', 'rdvDayName' + (r ? ' on' : ''), tr(d[1])); on.type = 'button'; on.setAttribute('aria-pressed', r ? 'true' : 'false');
-        on.addEventListener('click', function () { if (r) delete st.avail[String(d[0])]; else st.avail[String(d[0])] = { from: DEF_FROM, to: DEF_TO }; paint(); changed(); });
-        row.appendChild(on);
+        var head = el('label', 'rdvDayHead' + (r ? ' on' : ''));
+        var dsw = el('span', 'toggleSwitch'), dcb = el('input'); dcb.type = 'checkbox'; dcb.checked = !!r; dcb.setAttribute('role', 'switch');
+        dsw.appendChild(dcb); dsw.appendChild(el('span', 'toggleSwitchTrack'));
+        head.appendChild(el('span', null, tr(d[1]))); head.appendChild(dsw);
+        dcb.addEventListener('change', function () { if (dcb.checked) st.avail[String(d[0])] = { from: DEF_FROM, to: DEF_TO }; else delete st.avail[String(d[0])]; paint(); changed(); });
+        row.appendChild(head);
         if (r) {
-          ['from', 'to'].forEach(function (f) {
+          var rg = el('div', 'rdvRange');
+          ['from', 'to'].forEach(function (f, k) {
+            if (k) rg.appendChild(el('span', null, '–'));
             var i = el('input'); i.type = 'time'; i.step = 900; i.value = r[f]; i.setAttribute('aria-label', tr(d[1]) + ' ' + tr(f === 'from' ? 'de' : 'à'));
             i.addEventListener('change', function () { if (i.value) r[f] = i.value; else i.value = r[f]; changed(); });
-            row.appendChild(i);
+            rg.appendChild(i);
           });
-        } else row.appendChild(el('span', 'hint', '—'));
+          row.appendChild(rg);
+        }
         days.appendChild(row);
       });
       body.appendChild(days);
-      // 5. Lien à partager (créé à l'enregistrement)
+      // 4. Lien à partager (créé à l'enregistrement)
       if (data.token) {
         var link = location.origin + '/rdv/' + data.token;
         var lrow = el('div', 'rdvLink');

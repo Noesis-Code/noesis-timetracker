@@ -5,7 +5,7 @@ const { startServer, client, makeCounter, newUser } = require('./fonctionnel-lib
 const T = makeCounter(); const assert = T.assert;
 
 const ALL_DAYS = {}; ['1', '2', '3', '4', '5', '6', '7'].forEach((d) => { ALL_DAYS[d] = { from: '09:00', to: '11:00' }; });
-const cfg = (o) => Object.assign({ enabled: true, durations: [30], buffer: 0, avail: ALL_DAYS }, o || {});
+const cfg = (o) => Object.assign({ enabled: true, duration: 30, buffer: 0, avail: ALL_DAYS }, o || {});
 const MONTREAL = 'America/Toronto';
 
 (async () => {
@@ -43,6 +43,12 @@ const MONTREAL = 'America/Toronto';
   assert(rows[0].name === '' && rows[0].email === '' && rows[0].note === '', 'purge : après 90 jours, nom, courriel et note sont effacés');
   assert(rows[1].name === 'Vieux Nom' && rows[1].email !== '' && rows[1].note !== '', 'purge : un rendez-vous récent est conservé');
   assert(require('fs').readFileSync(require('path').join(__dirname, '..', 'server', 'lib', 'rendezvous.js'), 'utf8').includes('setInterval(() => purgeOldContacts(), 24 * 3600 * 1000).unref()'), 'purge : tâche planifiée quotidienne enregistrée');
+  // anciennes données : une liste de durées (15/30/45) enregistrée avant le curseur reste lisible, la première valeur est reprise
+  const insSet = rdb.prepare("INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, avail, tz, updatedAt) VALUES (?, '', 'u', 1, ?, ?, '{}', 'America/Toronto', '2026-01-01')");
+  insSet.run(990, '[15,30,45]', 10); insSet.run(991, '[45]', 0); insSet.run(992, 'pas du json', 5);
+  const lg = (a) => lib.resolve(a, '_').settings;
+  assert(lg(990).duration === 15 && lg(990).buffer === 10 && lg(991).duration === 45 && lg(992).duration === 30, 'anciennes données : liste 15/30/45 reprise à sa première valeur, valeur illisible = 30 min');
+  assert(JSON.stringify(lib.gridFor({ avail: { 1: { from: '09:00', to: '12:00' } }, buffer: 7 }, '2026-12-07', 7)) === JSON.stringify([540, 554, 568, 582, 596, 610, 624, 638, 652, 666, 680, 694, 708, 722, 736, 750, 764, 778, 792, 806, 820, 834, 848, 862, 876, 890, 904, 918, 932, 946, 960, 974, 988, 1002, 1016, 1030, 1044, 1058, 1072, 1086, 1100, 1114, 1128, 1142, 1156, 1170, 1184, 1198, 1212, 1226, 1240, 1254, 1268, 1282, 1296, 1310, 1324, 1338, 1352, 1366, 1380, 1394, 1408, 1422, 1436].filter((m) => m + 7 <= 720)), 'curseur : durée 7 min et battement 7 min = un créneau toutes les 14 min');
   rdb.exec('PRAGMA foreign_keys = ON');
 
   const s = await startServer();
@@ -64,9 +70,17 @@ const MONTREAL = 'America/Toronto';
     assert((await other.c.put(url('_'), cfg())).status === 403, 'enregistrement refusé à un non-membre');
     let r = await c.get(url('_'));
     assert(r.status === 200 && r.body.settings.enabled === false && !r.body.token, 'départ : désactivé, aucun lien');
-    assert((await c.put(url('_'), cfg({ durations: [20] }))).status === 400, 'durée hors 15/30/45 refusée');
-    assert((await c.put(url('_'), cfg({ durations: [] }))).status === 400, 'au moins une durée');
-    assert((await c.put(url('_'), cfg({ buffer: 7 }))).status === 400, 'battement hors choix refusé');
+    assert((await c.put(url('_'), cfg({ duration: 4 }))).status === 400, 'durée sous 5 min refusée');
+    assert((await c.put(url('_'), cfg({ duration: 241 }))).status === 400, 'durée au-dessus de 240 min refusée');
+    assert((await c.put(url('_'), cfg({ duration: 7.5 }))).status === 400, 'durée non entière refusée');
+    assert((await c.put(url('_'), cfg({ duration: undefined }))).status === 400, 'durée absente refusée');
+    assert((await c.put(url('_'), cfg({ buffer: 61 }))).status === 400, 'battement au-dessus de 60 min refusé');
+    assert((await c.put(url('_'), cfg({ buffer: -1 }))).status === 400, 'battement négatif refusé');
+    for (const [d, b] of [[5, 0], [7, 7], [45, 1], [90, 60], [240, 0]]) {
+      const ok = await c.put(url('_'), cfg({ duration: d, buffer: b }));
+      assert(ok.status === 200 && ok.body.settings.duration === d && ok.body.settings.buffer === b, 'curseur : durée ' + d + ' min, battement ' + b + ' min enregistrés tels quels');
+    }
+    assert((await c.put(url('_'), cfg())).status === 200, 'retour à 30 min / 0 min');
     assert((await c.put(url('_'), cfg({ avail: { 1: { from: '11:00', to: '09:00' } } }))).status === 400, 'fin avant le début refusée');
     assert((await c.put(url('_'), cfg({ avail: { 1: { from: '09:10', to: '10:00' } } }))).status === 400, 'heure hors tranche de 15 min refusée');
     assert((await c.put(url('_'), cfg({ avail: { 8: { from: '09:00', to: '10:00' } } }))).status === 400, 'jour inconnu refusé');
@@ -82,7 +96,7 @@ const MONTREAL = 'America/Toronto';
     assert(v.status === 200 && v.body.days.length >= 14, 'page publique : au moins deux semaines de jours offerts (' + (v.body.days || []).length + ')');
     const span = (Date.parse(v.body.days[v.body.days.length - 1].date) - Date.parse(v.body.days[0].date)) / 86400000;
     assert(span >= 14, 'les jours offerts s’étalent sur au moins 14 jours');
-    assert(Object.keys(v.body).sort().join() === 'consentVersion,days,duration,durations,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
+    assert(Object.keys(v.body).sort().join() === 'consentVersion,days,duration,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
     assert((await anon.get('/api/rdv/inconnuinconnuinconnu12')).status === 404 && (await anon.get('/api/rdv/x')).status === 404, 'jeton inconnu ou mal formé : introuvable');
     const pg = await fetch(s.base + `/rdv/${tokA}`);
     const html = await pg.text();
@@ -92,7 +106,7 @@ const MONTREAL = 'America/Toronto';
 
     // ---- réservation : consentement, entrées, double réservation ----
     const day = v.body.days[1], time = day.times[0];
-    const form = (o) => Object.assign({ date: day.date, time, duree: 30, prenom: 'Jean', nom: 'Tremblay', courriel: 'jean@exemple.test', note: 'Parler du projet', consentement: true }, o || {});
+    const form = (o) => Object.assign({ date: day.date, time, prenom: 'Jean', nom: 'Tremblay', courriel: 'jean@exemple.test', note: 'Parler du projet', consentement: true }, o || {});
     const post = (tok, b) => anon.post(`/api/rdv/${tok}/reserver`, b);
     assert((await post(tokA, form({ consentement: false }))).status === 422 && (await post(tokA, form({ consentement: undefined }))).status === 422, 'sans consentement coché : refusé (422)');
     assert((await post(tokA, form({ consentement: 'true' }))).status === 422, 'le consentement doit être exactement « vrai »');
@@ -140,17 +154,15 @@ const MONTREAL = 'America/Toronto';
     assert(!taken || !taken.times.includes(time), 'un créneau déjà pris par un autre lien n’est plus offert (même personne)');
     assert((await post(tokS1, form())).status === 409, 'double réservation impossible d’un lien à l’autre');
     // le pôle règle : seulement le lundi, de 9 h à 10 h
-    r = await c.put(url(p1), cfg({ avail: { 1: { from: '09:00', to: '10:00' } }, durations: [15, 30], buffer: 15 }));
+    r = await c.put(url(p1), cfg({ avail: { 1: { from: '09:00', to: '10:00' } }, duration: 20, buffer: 7 }));
     const tokP = r.body.token;
     assert(r.status === 200 && !r.body.inherited && r.body.canRevert, 'le pôle a ses propres réglages');
     r = await c.get(url(s2));
-    assert(r.body.inherited && r.body.source === 'pole' && r.body.settings.buffer === 15 && Object.keys(r.body.settings.avail).join() === '1', 'un secteur reprend ceux de son pôle (et non ceux de l’activité)');
+    assert(r.body.inherited && r.body.source === 'pole' && r.body.settings.buffer === 7 && Object.keys(r.body.settings.avail).join() === '1', 'un secteur reprend ceux de son pôle (et non ceux de l’activité)');
     v = await anon.get(`/api/rdv/${r.body.token}`);
     const mondays = v.body.days.every((d) => d.weekday === 1 && new Date(d.date + 'T12:00:00Z').getUTCDay() === 1);
-    assert(v.status === 200 && mondays && v.body.days.length >= 3 && v.body.durations.join() === '15,30', 'pôle : lundis seulement, durées 15 et 30 offertes');
-    assert(v.body.days[0].times.join() === '09:00,09:30', 'durée 30 min + battement 15 min dans l’heure : 9 h seulement (par défaut la première durée = 15 min : 9 h, 9 h 30)');
-    v = await anon.get(`/api/rdv/${tokP}?duree=30`);
-    assert(v.body.duration === 30 && v.body.days[0].times.join() === '09:00', 'le client choisit la durée : 30 min + battement = un seul créneau dans l’heure');
+    assert(v.status === 200 && mondays && v.body.days.length >= 3 && v.body.duration === 20, 'pôle : lundis seulement, durée de 20 min');
+    assert(v.body.days[0].times.join() === '09:00,09:27', 'durée 20 min + battement 7 min dans l’heure : 9 h 00 et 9 h 27 (pas de 27 min calculé par le code)');
     // le secteur règle lui-même : désactivé -> lien inactif ; retour à l'héritage -> actif
     r = await c.put(url(s1), cfg({ enabled: false }));
     assert(r.status === 200 && !r.body.inherited && r.body.canRevert, 'le secteur a ses propres réglages (désactivé)');
@@ -161,12 +173,30 @@ const MONTREAL = 'America/Toronto';
     assert((await c.del(url('_'))).status === 400, 'l’activité n’hérite de rien');
 
     // ---- réservation par le lien d'un pôle qui a des secteurs : la tâche arrive quand même ----
-    v = await anon.get(`/api/rdv/${tokP}?duree=15`);
+    v = await anon.get(`/api/rdv/${tokP}`);
     const dP = v.body.days[0];
-    const rp = await post(tokP, { date: dP.date, time: dP.times[0], duree: 15, prenom: 'Lise', nom: 'Roy', courriel: 'lise@exemple.test', note: '', consentement: true });
+    const rp = await post(tokP, { date: dP.date, time: dP.times[0], prenom: 'Lise', nom: 'Roy', courriel: 'lise@exemple.test', note: '', consentement: true });
     assert(rp.status === 201, 'réservation par le lien d’un pôle');
     ov = await overview();
-    assert(/Rendez-vous à 9 h 00 \(15 min\) – Lise Roy/.test(ov), 'la tâche est créée dans un secteur du pôle');
+    // ---- rattachement : le lien d'un pôle (sans secteur) ou d'un secteur, jetons distincts, la tâche arrive exactement là ----
+    const catsOf = (o, out, anc) => { out = out || {}; anc = anc || []; if (Array.isArray(o)) o.forEach((x) => catsOf(x, out, anc)); else if (o && typeof o === 'object') { if (typeof o.label === 'string' && /^Rendez-vous à/.test(o.label) && o.id) { const k = anc[anc.length - 1]; if (k && !out[o.label]) out[o.label] = k; } const a = o.key ? anc.concat(o.key) : anc; Object.values(o).forEach((x) => catsOf(x, out, a)); } return out; };
+    const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+    const p2 = (await c.post(base, { label: 'P2' })).body.categories.find((x) => x.label === 'P2').key;
+    r = await c.put(url(p2), cfg({ duration: 20, buffer: 7, avail: { 1: { from: '09:00', to: '11:00' } } }));
+    const tokP2 = r.body.token;
+    assert(r.status === 200 && tokP2 && tokP2 !== tokA && tokP2 !== tokP && tokP2 !== tokS1, 'jetons distincts : un lien par pôle, par secteur et pour l’activité');
+    v = await anon.get('/api/rdv/' + tokP2);
+    const dP2 = v.body.days[0];
+    assert(v.body.duration === 20 && dP2.times.length >= 2 && dP2.times.every((t, i) => !i || mins(t) - mins(dP2.times[i - 1]) >= 27), 'pôle : durée 20 min, battement 7 min = un départ au plus toutes les 27 min');
+    assert((await post(tokP2, { date: dP2.date, time: dP2.times[0], prenom: 'Pia', nom: 'Dion', courriel: 'pia@exemple.test', note: '', consentement: true })).status === 201, 'réservation par le lien d’un pôle sans secteur');
+    const rs2 = await c.get(url(s2));
+    const dS2 = (await anon.get('/api/rdv/' + rs2.body.token)).body.days[0];
+    assert((await post(rs2.body.token, { date: dS2.date, time: dS2.times[0], prenom: 'Sam', nom: 'Roux', courriel: 'sam@exemple.test', note: '', consentement: true })).status === 201, 'réservation par le lien d’un secteur');
+    const where = catsOf(JSON.parse(await overview()));
+    const at = (nom) => Object.keys(where).filter((l) => l.endsWith(nom)).map((l) => where[l])[0];
+    assert(at('Pia Dion') === p2, 'la tâche arrive exactement dans le pôle du lien');
+    assert(at('Sam Roux') === s2, 'la tâche arrive exactement dans le secteur du lien');
+    assert(/Rendez-vous à 9 h 00 \(20 min\) – Lise Roy/.test(ov), 'la tâche est créée dans un secteur du pôle');
 
     // ---- états : aucune disponibilité ----
     await c.put(url('_'), cfg({ avail: {} }));

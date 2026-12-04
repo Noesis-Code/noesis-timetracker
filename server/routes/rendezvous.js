@@ -28,7 +28,7 @@ router.get('/rdv/:token', (req, res) => { noStore(res); res.type('html').send(PA
 router.get('/api/rdv/:token', (req, res) => {
   noStore(res);
   if (limited(res, readLim, req.ip)) return;
-  const v = rdv.publicView(req.params.token, req.query.duree);
+  const v = rdv.publicView(req.params.token);
   if (!v) return res.status(404).json({ error: 'Ce lien n’est plus actif.' });
   res.json(v);
 });

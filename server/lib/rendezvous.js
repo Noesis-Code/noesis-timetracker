@@ -47,8 +47,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS rdv_bookings (
 )`);
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings(ownerUserId, startMs)');
 
-const DURATIONS = [15, 30, 45];
-const BUFFERS = [0, 5, 10, 15, 30];
+const MIN_DURATION = 5, MAX_DURATION = 240, MAX_BUFFER = 60; // minutes entières : durée et battement réglés librement au curseur (lot 2, 6 déc. 2026)
 const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
 const MIN_NOTICE_MIN = 60; // pas de rendez-vous qui commence dans moins d'une heure
 const DEFAULT_TZ = 'America/Toronto';
@@ -91,14 +90,13 @@ function toMin(hhmm) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm 
 function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 
 // ---------- réglages : validation ----------
-function emptySettings(tz) { return { enabled: false, durations: [30], buffer: 0, avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
+function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
 // Valide un corps de requête ; refuse (400) plutôt que de corriger en silence.
 function cleanSettings(body, tz) {
   const b = body && typeof body === 'object' ? body : {};
   if (typeof b.enabled !== 'boolean') throw bad('Actif : oui ou non.', 'rdv_invalide');
-  if (!Array.isArray(b.durations) || !b.durations.length || b.durations.length > DURATIONS.length || !b.durations.every((d) => DURATIONS.includes(d))) throw bad('Durée : 15, 30 ou 45 minutes.', 'rdv_invalide');
-  const durations = DURATIONS.filter((d) => b.durations.includes(d));
-  if (!BUFFERS.includes(b.buffer)) throw bad('Temps de battement invalide.', 'rdv_invalide');
+  if (!Number.isInteger(b.duration) || b.duration < MIN_DURATION || b.duration > MAX_DURATION) throw bad('Durée : de ' + MIN_DURATION + ' à ' + MAX_DURATION + ' minutes entières.', 'rdv_invalide');
+  if (!Number.isInteger(b.buffer) || b.buffer < 0 || b.buffer > MAX_BUFFER) throw bad('Battement : de 0 à ' + MAX_BUFFER + ' minutes entières.', 'rdv_invalide');
   const avail = {};
   const src = b.avail && typeof b.avail === 'object' && !Array.isArray(b.avail) ? b.avail : {};
   Object.keys(src).forEach((k) => {
@@ -109,13 +107,14 @@ function cleanSettings(body, tz) {
     if (from == null || to == null || from % 15 || to % 15 || to <= from) throw bad('Heures invalides : par tranches de 15 minutes, la fin après le début.', 'rdv_invalide');
     avail[k] = { from: toHHMM(from), to: toHHMM(to) };
   });
-  return { enabled: b.enabled, durations, buffer: b.buffer, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
+  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
 }
 function rowToSettings(r) {
-  let durations = [30], avail = {};
-  try { durations = JSON.parse(r.durations); } catch (e) { /* valeur par défaut */ }
+  let duration = 30, avail = {};
+  // Colonne `durations` (JSON) : une seule durée par lien ; une ancienne liste (15/30/45) reste valide, sa première valeur est reprise.
+  try { const l = JSON.parse(r.durations); const d = Array.isArray(l) ? Number(l[0]) : Number(l); if (Number.isInteger(d) && d >= MIN_DURATION && d <= MAX_DURATION) duration = d; } catch (e) { /* valeur par défaut */ }
   try { avail = JSON.parse(r.avail); } catch (e) { /* aucune disponibilité */ }
-  return { enabled: !!r.enabled, durations, buffer: r.buffer, avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
+  return { enabled: !!r.enabled, duration, buffer: r.buffer, avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
 }
 
 // ---------- activité, catégories, droits ----------
@@ -175,7 +174,7 @@ function view(userId, activityId, key, tz) {
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
-    settings: { enabled: s.enabled, durations: s.durations, buffer: s.buffer, avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
+    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
@@ -183,7 +182,7 @@ function save(userId, activityId, key, body, tz) {
   const s = cleanSettings(body, tz);
   db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, avail, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, avail = excluded.avail, tz = excluded.tz, updatedAt = excluded.updatedAt`)
-    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify(s.durations), s.buffer, JSON.stringify(s.avail), s.tz, new Date().toISOString());
+    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, JSON.stringify(s.avail), s.tz, new Date().toISOString());
   return view(userId, a.id, k, tz);
 }
 // Retour à l'héritage (une catégorie reprend les réglages de son niveau supérieur). Jamais pour l'activité elle-même.
@@ -226,11 +225,11 @@ function publicContext(token) {
 }
 
 // Jours et heures libres pour une durée. `nowMs` injectable (tests).
-function publicView(token, durationParam, nowMs) {
+function publicView(token, nowMs) {
   const c = publicContext(token);
   if (!c) return null;
   const s = c.settings, now = nowMs == null ? Date.now() : nowMs;
-  const duration = s.durations.includes(Number(durationParam)) ? Number(durationParam) : s.durations[0];
+  const duration = s.duration;
   const today = isoOf(now, s.tz), bufMs = s.buffer * 60000, days = [];
   for (let i = 0; i < HORIZON_DAYS; i++) {
     const iso = addDays(today, i), times = [];
@@ -242,7 +241,7 @@ function publicView(token, durationParam, nowMs) {
     });
     if (times.length) days.push({ date: iso, weekday: isoWeekday(iso), times });
   }
-  return { name: c.ownerName, durations: s.durations, duration, tz: s.tz, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
+  return { name: c.ownerName, duration, tz: s.tz, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
 }
 
 // ---------- réservation ----------
@@ -291,8 +290,7 @@ function book(token, body, nowMs) {
   const note = cleanText(b.note, 500, 'Note', false);
   if (!isRealIso(b.date) || toMin(b.time) == null) throw bad('Date ou heure invalide.', 'rdv_invalide');
   const s = c.settings, now = nowMs == null ? Date.now() : nowMs;
-  const duration = s.durations.includes(Number(b.duree)) ? Number(b.duree) : s.durations.length === 1 ? s.durations[0] : null;
-  if (duration == null) throw bad('Durée invalide.', 'rdv_invalide');
+  const duration = s.duration; // une seule durée par lien : celle des réglages (le client n'en choisit pas)
   const minute = toMin(b.time), today = isoOf(now, s.tz);
   const offset = daysBetween(today, b.date);
   const start = zonedEpoch(b.date, minute, s.tz), end = start + duration * 60000;
@@ -332,4 +330,4 @@ function details(userId, itemId) {
   return { name: r.name, email: r.email, note: r.note, start: new Date(r.startMs).toISOString(), duration: r.durationMin };
 }
 
-module.exports = { details, purgeOldContacts, DURATIONS, BUFFERS, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

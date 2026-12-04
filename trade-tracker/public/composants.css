@@ -49,7 +49,7 @@
   --glass-calm-line: var(--sep);
   --glass-calm-blur: var(--glass-blur);
   --pop-bg: #16141A;                        /* menus, feuilles : fond sombre uni */
-  --halo: transparent; /* 27 nov. 2026 : plus de halo, fond uni violet profond #15111C */
+  --halo: transparent; /* 27 nov. 2026 (Émilien) : plus de halo violet, fond uni violet profond #15111C (celui de l’icône) */
 }
 
 /* Verre commun (R14/R29, étape 8) : UNE seule opacité de verre pour toute l'app : barre des volets, pop-ups (fond) et fenêtres. Un en-tête de pop-up
@@ -313,6 +313,7 @@
 .cmpDockSlot { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .cmpDockSave { position: fixed; left: 0; right: 0; margin: 0 auto; width: min(896px, calc(100% - 32px)); box-sizing: border-box; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1; }
 .cmpDockSave.hidden { display: none; }
+.cmpDockSave { pointer-events: none; } .cmpDockSave > * { pointer-events: auto; } /* seul le bouton capte le toucher : le conteneur ne bloque jamais un Retour, une croix ou la barre du bas */
 .cmpDockSave .tasksSaveBtn { display: flex; height: 52px; }
 .cmpDockHost:has(> .cmpDockSave:not(.hidden)) > :not(.cmpDockSave):not(.cmpDockSlot) { margin-bottom: 84px; } /* le contenu de la fenêtre s'arrête au-dessus du bouton */
 :root.dockSaveOn .tabbar { visibility: hidden; } /* le bouton REMPLACE la barre des volets ; elle revient à la fermeture */
@@ -340,3 +341,14 @@ label.retVal { cursor: text; }
 
 /* Point de pagination (zone tactile 44 px ; le point visuel reste à 7 px). */
 .goalsDotBtn { width: 17px; height: 44px; /* pas de 17 px = écartement d'origine (7 px + 10 px) */ padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* Curseur (lot 2 Rendez-vous, 6 déc. 2026) : UN seul composant pour régler une valeur en minutes au curseur (durée, battement). Étiquette à gauche, valeur en violet à droite, zone de toucher de 44 px. Jetons seulement. */
+.cmpSlider { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cmpSliderHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--text-light); }
+.cmpSliderVal { color: var(--purple); font-weight: 600; }
+.cmpSlider input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; padding: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.cmpSlider input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--sep); }
+.cmpSlider input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--sep); }
+.cmpSlider input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 0; border-radius: 50%; background: var(--purple); }
+.cmpSlider input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--purple); }
+.cmpSlider input[type="range"]:focus-visible { outline: 2px solid rgba(var(--purple-rgb), .5); outline-offset: -4px; border-radius: 8px; }
