@@ -79,7 +79,7 @@ const P = {
   activity_managers: { cols: ['userId'], erase: 'explicit', exp: 'NON: liste des responsables d\'une activité (effacée avec le compte)' },
   rdv_settings: { cols: ['userId'], erase: 'cascade', exp: 'NON: réglages de prise de rendez-vous de la personne (effacés avec le compte)' },
   rdv_links: { cols: [], erase: 'via', exp: 'NON: jeton du lien de réservation (suit son activité, effacé avec elle)' },
-  rdv_bookings: { cols: ['ownerUserId'], erase: 'cascade', exp: 'NON: renseignements du client, repris dans la tâche du rendez-vous (exportée avec les tâches) ; courriel et note effacés de cette table 90 jours après' },
+  rdv_bookings: { cols: ['ownerUserId'], erase: 'cascade', exp: 'NON: renseignements du client (nom, courriel, note) ; le titre de la tâche du rendez-vous ne porte que l’heure et le nom ; 90 jours après, la table est vidée de ces trois champs ET le nom est retiré du titre de la tâche' },
   member_time_changes: { cols: ['memberId'], erase: 'cascade', exp: 'NON: historique des temps prévus d\'un membre (effacé avec le compte)' },
   goal_overload_dismissals: { cols: ['userId'], erase: 'explicit', exp: 'NON: alerte de surcharge écartée' },
   goal_period_assignees: { cols: ['userId'], erase: 'cascade', exp: 'goalPeriods' },

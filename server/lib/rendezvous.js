@@ -268,9 +268,16 @@ function taskLabel(startHHMM, duration, name) {
   const [h, m] = startHHMM.split(':');
   return 'Rendez-vous à ' + Number(h) + ' h ' + m + ' (' + duration + ' min) – ' + name;
 }
-// Minimisation : 90 jours après la fin du rendez-vous, nom, courriel et note sont effacés de la table (la ligne reste pour garder le créneau occupé dans l'historique).
+// Minimisation : 90 jours après la fin du rendez-vous, nom, courriel et note sont effacés de la table (la ligne reste pour garder le créneau occupé dans l'historique)
+// ET le nom est retiré du titre de la tâche (« Rendez-vous à 14 h 30 (30 min) »), pour qu'il ne reste ni dans le flux calendrier, ni dans l'IA connectée, ni dans les exports et partages.
 function purgeOldContacts(nowMs) {
-  try { db.prepare("UPDATE rdv_bookings SET name = '', email = '', note = '' WHERE endMs < ? AND (name != '' OR email != '' OR note != '')").run((nowMs == null ? Date.now() : nowMs) - KEEP_CONTACT_DAYS * 86400000); } catch (e) { /* jamais bloquant */ }
+  try {
+    const cutoff = (nowMs == null ? Date.now() : nowMs) - KEEP_CONTACT_DAYS * 86400000;
+    const old = db.prepare("SELECT itemId FROM rdv_bookings WHERE endMs < ? AND itemId IS NOT NULL").all(cutoff);
+    const strip = db.prepare("UPDATE sub_project_items SET label = substr(label, 1, instr(label, ' – ') - 1) WHERE id = ? AND label LIKE 'Rendez-vous à%' AND instr(label, ' – ') > 0");
+    old.forEach((r) => strip.run(r.itemId));
+    db.prepare("UPDATE rdv_bookings SET name = '', email = '', note = '' WHERE endMs < ? AND (name != '' OR email != '' OR note != '')").run(cutoff);
+  } catch (e) { /* jamais bloquant */ }
 }
 // Réserve un créneau. Résout { date, time, duration, name } ou lance : 400 (entrée invalide), 404 (lien), 409 code 'pris' (créneau déjà pris ou plus offert), 422 code 'consentement'.
 function book(token, body, nowMs) {

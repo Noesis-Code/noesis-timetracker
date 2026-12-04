@@ -46,7 +46,7 @@
 // demande d'Emilien) : v6 → v7 ; objectifs-page2.js/.css remplacés par
 // fenetre-activite.js/.css et objectifs-page2-objectif.js/.css.
 // 2 oct. 2026 : v9 → v10, ajout de stats-avance.js/.css (Statistiques, page 2).
-const CACHE_VERSION = 'noesis-v1515';
+const CACHE_VERSION = 'noesis-v1516';
 
 // File d'attente des tâches capturées hors ligne (voir l'en-tête de
 // public/offline-queue.js). Chargée ici pour que Background Sync puisse la
@@ -200,6 +200,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Page publique de réservation /rdv/<jeton> : jamais interceptée ni rangée sous /index.html (elle écraserait l'enveloppe hors ligne de l'app).
+  if (url.pathname.startsWith('/rdv/')) return;
 
   // L'API n'est JAMAIS mise en cache (voir le commentaire en tête de fichier).
   // Hors ligne, on renvoie une erreur JSON explicite plutôt qu'un échec brut,
