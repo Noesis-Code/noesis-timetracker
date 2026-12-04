@@ -34,6 +34,7 @@ try { require('./lib/scenarios-staging').seedScenariosOnStaging(); } catch (e) {
 try { require('./lib/stats-demo-staging').seedStatsDemoOnStaging(); } catch (e) { console.error('[stats-demo-staging]', e.message); }
 // Staging seulement (sauf SEED_OBJECTIFS_DEMO=0) : objectifs de démonstration (arbre des objectifs de la page 1), idempotent.
 try { require('./lib/seed-staging').seedDemoObjectivesOnStaging(); } catch (e) { console.error('[objectifs-demo]', e.message); }
+try { require('./lib/seed-plan-10-ans').appliquer(); } catch (e) { console.error('[plan-10-ans]', e.message); }
 try { require('./lib/seed-staging').seedCompteAOnStaging(); } catch (e) { console.error('[compte-a]', e.message); }
 try { require('./lib/seed-staging').seedCompteBOnStaging(); } catch (e) { console.error('[compte-b]', e.message); }
 // Staging seulement (sauf SEED_COMMUNITIES_DEMO=0) : (re)crée des communautés et membres fictifs pour voir le réseau.

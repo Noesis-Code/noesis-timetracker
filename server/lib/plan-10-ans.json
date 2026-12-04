@@ -1,0 +1,289 @@
+[
+ {
+  "niveau": "secteur",
+  "secteur": "Données",
+  "annee": 2027,
+  "fin": "2027-12-31",
+  "titre": "Chrono et suivi hebdomadaire"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Données",
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Résultats vécus, échecs compris"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Preuve",
+  "annee": 2027,
+  "fin": "2027-12-31",
+  "titre": "Historique de ce qui est tenu"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Preuve",
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Un témoin confirme la tâche"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Preuve",
+  "annee": 2029,
+  "fin": "2029-12-31",
+  "titre": "Registre confirmé par témoins"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Preuve",
+  "annee": 2030,
+  "fin": "2030-12-31",
+  "titre": "Registre exportable, à soi"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Parcours visibles, premiers plans"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2029,
+  "fin": "2029-12-31",
+  "titre": "Suivre un pair et son parcours"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2030,
+  "fin": "2030-12-31",
+  "titre": "Marché de plans ouvert"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2031,
+  "fin": "2031-12-31",
+  "titre": "Réputation vérifiée"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2032,
+  "fin": "2032-12-31",
+  "titre": "Recommandations de profils réels"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Public",
+  "annee": 2033,
+  "fin": "2033-12-31",
+  "titre": "Plans avec preuve des heures"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2027,
+  "fin": "2027-12-31",
+  "titre": "Expansion vendue sur le site"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Achats intégrés, journal agents"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2029,
+  "fin": "2029-12-31",
+  "titre": "Offre équipes, l'IA propose"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2030,
+  "fin": "2030-12-31",
+  "titre": "Limites et budgets par agent"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2031,
+  "fin": "2031-12-31",
+  "titre": "Tout agent lit votre but"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2032,
+  "fin": "2032-12-31",
+  "titre": "Qui répond de l'erreur"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2033,
+  "fin": "2033-12-31",
+  "titre": "Assurance des agents"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2034,
+  "fin": "2034-12-31",
+  "titre": "Même registre pour tous"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Agents",
+  "annee": 2035,
+  "fin": "2035-12-31",
+  "titre": "Grandes entreprises"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2027,
+  "fin": "2027-12-31",
+  "titre": "Choisir son but soi-même"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Un témoin pour chaque but"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2029,
+  "fin": "2029-12-31",
+  "titre": "Un engagement visible"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2030,
+  "fin": "2030-12-31",
+  "titre": "Cercles de pairs"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2031,
+  "fin": "2031-12-31",
+  "titre": "À qui son action sert"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2032,
+  "fin": "2032-12-31",
+  "titre": "Le but devient la journée"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2033,
+  "fin": "2033-12-31",
+  "titre": "Parcours de vie"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2034,
+  "fin": "2034-12-31",
+  "titre": "Anciens accompagnent nouveaux"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2035,
+  "fin": "2035-12-31",
+  "titre": "Parcours salué par pairs"
+ },
+ {
+  "niveau": "secteur",
+  "secteur": "Sens",
+  "annee": 2036,
+  "fin": "2036-12-31",
+  "titre": "Une raison d'agir"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2027,
+  "fin": "2027-12-31",
+  "titre": "Offre payante pour tenir son but"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2028,
+  "fin": "2028-12-31",
+  "titre": "Témoins et premiers plans vendus"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2029,
+  "fin": "2029-12-31",
+  "titre": "Registre du vécu, offre équipes"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2030,
+  "fin": "2030-12-31",
+  "titre": "Cercle de pairs, registre à soi"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2031,
+  "fin": "2031-12-31",
+  "titre": "Réputation vérifiée et visible"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2032,
+  "fin": "2032-12-31",
+  "titre": "Le but devient la journée"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2033,
+  "fin": "2033-12-31",
+  "titre": "Parcours de vie, plans prouvés"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2034,
+  "fin": "2034-12-31",
+  "titre": "Tout part du même registre"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2035,
+  "fin": "2035-12-31",
+  "titre": "Ouverte aux grandes entreprises"
+ },
+ {
+  "niveau": "pole",
+  "secteur": null,
+  "annee": 2036,
+  "fin": "2036-12-31",
+  "titre": "Une raison d'agir pour chacun"
+ }
+]
