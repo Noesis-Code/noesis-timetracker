@@ -477,8 +477,30 @@ function levelDemo(db) {
     });
   } catch (e) { console.error('[objectifs-demo] niveaux :', e && e.message); }
 }
+// VALEURS « Bénéfice » DE DÉMONSTRATION (vue « Arbre dans le temps », 5 déc. 2026) — STAGING UNIQUEMENT, quelques objectifs de démonstration seulement : cible 800 $ par semaine dès sept. 2027,
+// puis 2 400 $ l'année suivante et 4 800 $ ensuite (plan sur 10 ans) ; trois objectifs périodiques plus proches montent vers la cible (200, 400, 600). Idempotent : une personne qui a déjà une valeur n'est pas retouchée.
+function seedDemoBenefice(db) {
+  if (!shouldSeed() || process.env.SEED_OBJECTIFS_DEMO === '0') return null;
+  const valeurs = require('./objectifs-valeurs'), temps = require('./objectifs-temps');
+  const today = new Date().toISOString().slice(0, 10);
+  let n = 0;
+  db.prepare("SELECT DISTINCT userId FROM user_objectives WHERE metaJson LIKE '%\"demo\":true%'").all().forEach(({ userId }) => {
+    if (db.prepare("SELECT 1 FROM objectif_valeurs WHERE userId = ? AND parametre = 'benefice' LIMIT 1").get(userId)) return;
+    const rows = db.prepare("SELECT id, startDate, endDate, metaJson FROM user_objectives WHERE userId = ? AND isMacro = 0 AND metaJson LIKE '%\"demo\":true%' ORDER BY endDate, id").all(userId)
+      .filter((r) => { try { return !JSON.parse(r.metaJson || '{}').abandoned; } catch (e) { return false; } });
+    const perYear = {};
+    rows.filter((r) => r.endDate >= '2027-09-01').forEach((r) => {
+      const key = Math.min(Number(r.endDate.slice(0, 4)), 2029);
+      perYear[key] = (perYear[key] || 0) + 1;
+      if (perYear[key] <= 2 || temps.deduce(r.startDate, r.endDate) === 'pluriannuel') { valeurs.definir(userId, r.id, 'benefice', key === 2027 ? 800 : key === 2028 ? 2400 : 4800); n += 1; }
+    });
+    let k = 0;
+    rows.filter((r) => r.endDate >= today && r.endDate < '2027-09-01' && temps.deduce(r.startDate, r.endDate) === 'periode').slice(0, 3).forEach((r) => { k += 1; valeurs.definir(userId, r.id, 'benefice', k * 200); n += 1; });
+  });
+  return n;
+}
 function seedDemoObjectivesOnStaging(db) {
-  try { renameDemoSteps(db || require('../db')); const r = seedDemoObjectives(db || require('../db')); levelDemo(db || require('../db')); if (r && r.objectives) console.log('[objectifs-demo]', JSON.stringify(r)); return r; } catch (e) { console.error('[objectifs-demo]', e && e.message); return null; }
+  try { renameDemoSteps(db || require('../db')); const r = seedDemoObjectives(db || require('../db')); levelDemo(db || require('../db')); try { seedDemoBenefice(db || require('../db')); } catch (e) { console.error('[objectifs-demo] bénéfice :', e && e.message); } if (r && r.objectives) console.log('[objectifs-demo]', JSON.stringify(r)); return r; } catch (e) { console.error('[objectifs-demo]', e && e.message); return null; }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------

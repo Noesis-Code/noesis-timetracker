@@ -87,6 +87,7 @@ const P = {
   goal_recalc_proposals: { cols: ['userId'], erase: 'explicit', exp: 'NON: propositions de recalcul transitoires' },
   objectifs_resume_annuel: { cols: ['userId'], erase: 'explicit', exp: 'NON: résumé dérivé des objectifs (recalculable), effacé avec le compte' },
   objectif_retards: { cols: ['userId'], erase: 'explicit', exp: 'NON: état de retard d\'un objectif de période, recalculé à chaque ouverture, effacé avec le compte' },
+  objectif_valeurs: { cols: ['userId'], erase: 'explicit', exp: 'objectiveValues' },
   objectifs_ordre: { cols: ['userId'], erase: 'explicit', exp: 'objectiveColumnOrder' },
   user_objectives: { cols: ['userId'], erase: 'explicit', exp: 'objectives' },
   fusion_absorption: { cols: ['userId'], erase: 'explicit', exp: 'fusionAbsorptions' },

@@ -16,6 +16,7 @@ const durees = require('./objectifs-durees');
 const temps = require('./objectifs-temps');
 const fusion = require('./objectifs-fusion');
 const absorption = require('./objectifs-absorption');
+const valeurs = require('./objectifs-valeurs');
 
 db.exec(`CREATE TABLE IF NOT EXISTS user_objectives (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1370,6 +1371,7 @@ function supprimer(userId, id, confirmed) {
     const tasksDone = ids.length ? db.prepare('SELECT COUNT(*) AS n FROM sub_project_items WHERE done = 1 AND id IN (' + ids.map(() => '?').join(',') + ')').get(...ids).n : 0;
     if (tasksDone > 0) { const ac = db.prepare('SELECT name FROM activities WHERE id = ?').get(r.activityId); db.prepare('INSERT INTO objectifs_supprimes (userId, objectifId, title, activityId, activityName, createdOn, deletedOn, tasksDone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(userId, r.id, r.title, r.activityId || null, ac ? ac.name : null, String(r.createdAt || '').slice(0, 10) || null, today(), tasksDone); } // trace gardée pour l'export, dans la même transaction
     db.prepare('DELETE FROM user_objectives WHERE id = ? AND userId = ?').run(r.id, userId);
+    valeurs.effacerObjectif(userId, r.id); // ses valeurs par paramètre partent avec lui
     db.exec('COMMIT');
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* aucune transaction ouverte : on garde l'erreur d'origine */ } throw e; }
   try { purgeOrphanMacros(userId); relinkMacros(userId); if (r.isMacro) absorption.appliquer(userId, today()); } catch (e) { console.warn('[objectifs] nettoyage des macros vides : ' + (e && e.message)); } // un macro dont le dernier enfant vient d'être supprimé disparaît aussi ; jamais bloquant
