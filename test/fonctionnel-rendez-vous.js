@@ -1,0 +1,165 @@
+// Test fonctionnel : prise de rendez-vous, phase 1 (créneaux, héritage, double réservation, consentement, fuseau et lundi, limites).
+// Usage : node test/fonctionnel-rendez-vous.js (serveur réel, données temporaires, aucun appel réseau externe).
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-rdv-unit-'); // pour charger server/lib/rendezvous.js (fonctions pures de date) sans toucher aux vraies données
+const { startServer, client, makeCounter, newUser } = require('./fonctionnel-lib');
+const T = makeCounter(); const assert = T.assert;
+
+const ALL_DAYS = {}; ['1', '2', '3', '4', '5', '6', '7'].forEach((d) => { ALL_DAYS[d] = { from: '09:00', to: '11:00' }; });
+const cfg = (o) => Object.assign({ enabled: true, durations: [30], buffer: 0, avail: ALL_DAYS }, o || {});
+const MONTREAL = 'America/Toronto';
+
+(async () => {
+  const pub = (base) => client(base, MONTREAL); // visiteur anonyme : aucun témoin de session
+
+  // ---- fonctions pures : fuseau et lundi ----
+  const lib = require('../server/lib/rendezvous');
+  assert(lib.isoWeekday('2026-12-07') === 1 && lib.isoWeekday('2026-12-06') === 7 && lib.isoWeekday('2026-12-13') === 7, 'la semaine commence le lundi (lundi = 1, dimanche = 7)');
+  assert(lib.zonedEpoch('2026-12-07', 540, 'America/Toronto') === Date.UTC(2026, 11, 7, 14, 0), '9 h à Montréal en hiver = 14 h UTC');
+  assert(lib.zonedEpoch('2026-12-07', 540, 'America/Halifax') === Date.UTC(2026, 11, 7, 13, 0), '9 h à Halifax = 13 h UTC');
+  assert(lib.zonedEpoch('2026-03-07', 540, 'America/Toronto') === Date.UTC(2026, 2, 7, 14, 0) && lib.zonedEpoch('2026-03-09', 540, 'America/Toronto') === Date.UTC(2026, 2, 9, 13, 0), 'heure d’été : 9 h = 14 h UTC avant le 8 mars, 13 h UTC après');
+  const mon = { avail: { 1: { from: '09:00', to: '11:00' } }, buffer: 0 };
+  assert(JSON.stringify(lib.gridFor(mon, '2026-12-07', 30)) === JSON.stringify([540, 570, 600, 630]), 'tranches de 30 min de 9 h à 11 h');
+  assert(JSON.stringify(lib.gridFor({ avail: mon.avail, buffer: 15 }, '2026-12-07', 30)) === JSON.stringify([540, 585, 630]), 'battement de 15 min : 9 h, 9 h 45, 10 h 30');
+  assert(lib.gridFor(mon, '2026-12-08', 30).length === 0, 'mardi sans disponibilité : aucun créneau');
+  const tue = { avail: { 2: { from: '09:00', to: '10:00' } }, buffer: 0 };
+  assert(JSON.stringify(lib.gridFor(tue, '2026-12-08', 15)) === JSON.stringify([540, 555, 570, 585]), 'tranches de 15 min');
+  assert(lib.gridFor(tue, '2026-12-08', 45).length === 1, 'tranches de 45 min : un seul créneau dans l’heure');
+
+  const s = await startServer();
+  try {
+    const anon = pub(s.base);
+    const u = await newUser(s.base, 'rdv');
+    const { c, activityId: A } = u;
+    const other = await newUser(s.base, 'rdv2');
+    const url = (k) => `/api/activities/${A}/rendez-vous/${k}`;
+    const base = `/api/activities/${A}/goals/categories`;
+    const p1 = (await c.post(base, { label: 'P1' })).body.categories.find((p) => p.label === 'P1').key;
+    const sec = async (label) => (await c.post(`${base}/${p1}/secteurs`, { label })).body.secteurs.find((x) => x.label === label).key;
+    const s1 = await sec('S1'), s2 = await sec('S2');
+    const overview = async () => JSON.stringify((await c.get(`/api/activities/${A}/goals/tasks/overview`)).body);
+
+    // ---- droits et validation ----
+    assert((await anon.get(url('_'))).status === 401, 'réglages : refusé sans session');
+    assert((await other.c.get(url('_'))).status === 403, 'réglages : refusé à un non-membre');
+    assert((await other.c.put(url('_'), cfg())).status === 403, 'enregistrement refusé à un non-membre');
+    let r = await c.get(url('_'));
+    assert(r.status === 200 && r.body.settings.enabled === false && !r.body.token, 'départ : désactivé, aucun lien');
+    assert((await c.put(url('_'), cfg({ durations: [20] }))).status === 400, 'durée hors 15/30/45 refusée');
+    assert((await c.put(url('_'), cfg({ durations: [] }))).status === 400, 'au moins une durée');
+    assert((await c.put(url('_'), cfg({ buffer: 7 }))).status === 400, 'battement hors choix refusé');
+    assert((await c.put(url('_'), cfg({ avail: { 1: { from: '11:00', to: '09:00' } } }))).status === 400, 'fin avant le début refusée');
+    assert((await c.put(url('_'), cfg({ avail: { 1: { from: '09:10', to: '10:00' } } }))).status === 400, 'heure hors tranche de 15 min refusée');
+    assert((await c.put(url('_'), cfg({ avail: { 8: { from: '09:00', to: '10:00' } } }))).status === 400, 'jour inconnu refusé');
+    assert((await c.put(url('zzz'), cfg())).status === 400, 'clé de catégorie inconnue refusée');
+
+    // ---- l'activité règle : tous les jours de 9 h à 11 h ----
+    r = await c.put(url('_'), cfg());
+    const tokA = r.body.token;
+    assert(r.status === 200 && r.body.settings.enabled && tokA && tokA.length >= 20, 'réglages de l’activité enregistrés, lien non devinable créé');
+
+    // ---- page publique, sans compte ----
+    let v = await anon.get(`/api/rdv/${tokA}`);
+    assert(v.status === 200 && v.body.days.length >= 14, 'page publique : au moins deux semaines de jours offerts (' + (v.body.days || []).length + ')');
+    const span = (Date.parse(v.body.days[v.body.days.length - 1].date) - Date.parse(v.body.days[0].date)) / 86400000;
+    assert(span >= 14, 'les jours offerts s’étalent sur au moins 14 jours');
+    assert(Object.keys(v.body).sort().join() === 'consentVersion,days,duration,durations,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
+    assert((await anon.get('/api/rdv/inconnuinconnuinconnu12')).status === 404 && (await anon.get('/api/rdv/x')).status === 404, 'jeton inconnu ou mal formé : introuvable');
+    const pg = await fetch(s.base + `/rdv/${tokA}`);
+    const html = await pg.text();
+    assert(pg.status === 200 && /Confirmer le rendez-vous/.test(html) && /Je peux demander leur retrait/.test(html) && /id="consent"/.test(html), 'la page publique existe avec le texte de consentement et la case');
+    assert(pg.headers.get('referrer-policy') === 'no-referrer' && /noindex/.test(pg.headers.get('x-robots-tag') || ''), 'page publique : pas de référent, pas d’indexation');
+    assert(/Aucune disponibilité pour le moment/.test(html) && /Ce créneau vient d’être pris/.test(html) && /Ce lien n’est plus actif/.test(html), 'la page gère « aucune disponibilité », « créneau déjà pris » et « lien inactif »');
+
+    // ---- réservation : consentement, entrées, double réservation ----
+    const day = v.body.days[1], time = day.times[0];
+    const form = (o) => Object.assign({ date: day.date, time, duree: 30, prenom: 'Jean', nom: 'Tremblay', courriel: 'jean@exemple.test', note: 'Parler du projet', consentement: true }, o || {});
+    const post = (tok, b) => anon.post(`/api/rdv/${tok}/reserver`, b);
+    assert((await post(tokA, form({ consentement: false }))).status === 422 && (await post(tokA, form({ consentement: undefined }))).status === 422, 'sans consentement coché : refusé (422)');
+    assert((await post(tokA, form({ consentement: 'true' }))).status === 422, 'le consentement doit être exactement « vrai »');
+    assert((await post(tokA, form({ courriel: 'pas-un-courriel' }))).status === 400, 'courriel invalide refusé');
+    assert((await post(tokA, form({ prenom: '' }))).status === 400 && (await post(tokA, form({ nom: 'x'.repeat(61) }))).status === 400, 'prénom/nom requis et bornés');
+    assert((await post(tokA, form({ note: 'x'.repeat(501) }))).status === 400, 'note bornée à 500 caractères');
+    assert((await post(tokA, form({ date: '2026-02-31' }))).status === 400 && (await post(tokA, form({ time: '25:00' }))).status === 400, 'date ou heure impossible refusée');
+    assert((await post(tokA, form({ site: 'robot' }))).status === 400, 'champ piège rempli : refusé');
+    assert((await post(tokA, form({ date: '2020-01-06' }))).status === 409, 'jour passé : refusé');
+    assert((await post(tokA, form({ time: '09:10' }))).status === 409, 'heure hors grille : refusée');
+    assert((await post(tokA, form({ date: lib.addDays(v.body.days[0].date, 40) }))).status === 409, 'au-delà de l’horizon : refusé');
+    const ok = await post(tokA, form());
+    assert(ok.status === 201 && ok.body.ok && ok.body.name, 'réservation valide : confirmée (201)');
+    v = await anon.get(`/api/rdv/${tokA}`);
+    assert(!(v.body.days.find((d) => d.date === day.date) || { times: [] }).times.includes(time), 'le créneau pris n’est plus offert');
+    const dup = await post(tokA, form({ prenom: 'Autre' }));
+    assert(dup.status === 409 && dup.body.code === 'pris', 'double réservation du même créneau impossible (409 « pris »)');
+    const time2 = day.times[1];
+    const race = await Promise.all([1, 2, 3, 4].map((i) => post(tokA, form({ time: time2, prenom: 'P' + i }))));
+    assert(race.filter((x) => x.status === 201).length === 1 && race.filter((x) => x.status === 409).length === 3, 'quatre demandes simultanées : une seule passe');
+
+    // ---- la tâche du jour du propriétaire ----
+    let ov = await overview();
+    assert(/Rendez-vous à \d+ h \d\d \(30 min\) – Jean Tremblay – jean@exemple\.test – Parler du projet/.test(ov) && ov.indexOf(day.date) >= 0, 'le rendez-vous est une tâche du propriétaire (nom, courriel, note) à la date choisie');
+
+    // ---- héritage : secteur -> pôle -> activité ----
+    r = await c.get(url(s1));
+    assert(r.status === 200 && r.body.inherited && r.body.source === 'activite' && r.body.settings.enabled && r.body.token && r.body.token !== tokA, 'le secteur reprend les réglages de l’activité (avec son propre lien)');
+    const tokS1 = r.body.token;
+    v = await anon.get(`/api/rdv/${tokS1}`);
+    assert(v.status === 200 && v.body.days.length >= 14, 'la page publique du secteur offre les disponibilités héritées');
+    const taken = v.body.days.find((d) => d.date === day.date);
+    assert(!taken || !taken.times.includes(time), 'un créneau déjà pris par un autre lien n’est plus offert (même personne)');
+    assert((await post(tokS1, form())).status === 409, 'double réservation impossible d’un lien à l’autre');
+    // le pôle règle : seulement le lundi, de 9 h à 10 h
+    r = await c.put(url(p1), cfg({ avail: { 1: { from: '09:00', to: '10:00' } }, durations: [15, 30], buffer: 15 }));
+    const tokP = r.body.token;
+    assert(r.status === 200 && !r.body.inherited && r.body.canRevert, 'le pôle a ses propres réglages');
+    r = await c.get(url(s2));
+    assert(r.body.inherited && r.body.source === 'pole' && r.body.settings.buffer === 15 && Object.keys(r.body.settings.avail).join() === '1', 'un secteur reprend ceux de son pôle (et non ceux de l’activité)');
+    v = await anon.get(`/api/rdv/${r.body.token}`);
+    const mondays = v.body.days.every((d) => d.weekday === 1 && new Date(d.date + 'T12:00:00Z').getUTCDay() === 1);
+    assert(v.status === 200 && mondays && v.body.days.length >= 3 && v.body.durations.join() === '15,30', 'pôle : lundis seulement, durées 15 et 30 offertes');
+    assert(v.body.days[0].times.join() === '09:00,09:30', 'durée 30 min + battement 15 min dans l’heure : 9 h seulement (par défaut la première durée = 15 min : 9 h, 9 h 30)');
+    v = await anon.get(`/api/rdv/${tokP}?duree=30`);
+    assert(v.body.duration === 30 && v.body.days[0].times.join() === '09:00', 'le client choisit la durée : 30 min + battement = un seul créneau dans l’heure');
+    // le secteur règle lui-même : désactivé -> lien inactif ; retour à l'héritage -> actif
+    r = await c.put(url(s1), cfg({ enabled: false }));
+    assert(r.status === 200 && !r.body.inherited && r.body.canRevert, 'le secteur a ses propres réglages (désactivé)');
+    assert((await anon.get(`/api/rdv/${tokS1}`)).status === 404, 'désactivé : le lien n’est plus actif (404)');
+    assert((await post(tokS1, form({ time: '09:00' }))).status === 404, 'désactivé : réservation impossible');
+    r = await c.del(url(s1));
+    assert(r.status === 200 && r.body.inherited && r.body.source === 'pole' && (await anon.get(`/api/rdv/${tokS1}`)).status === 200, 'retour à l’héritage : le lien refonctionne');
+    assert((await c.del(url('_'))).status === 400, 'l’activité n’hérite de rien');
+
+    // ---- réservation par le lien d'un pôle qui a des secteurs : la tâche arrive quand même ----
+    v = await anon.get(`/api/rdv/${tokP}?duree=15`);
+    const dP = v.body.days[0];
+    const rp = await post(tokP, { date: dP.date, time: dP.times[0], duree: 15, prenom: 'Lise', nom: 'Roy', courriel: 'lise@exemple.test', note: '', consentement: true });
+    assert(rp.status === 201, 'réservation par le lien d’un pôle');
+    ov = await overview();
+    assert(/Rendez-vous à 9 h 00 \(15 min\) – Lise Roy/.test(ov), 'la tâche est créée dans un secteur du pôle');
+
+    // ---- états : aucune disponibilité ----
+    await c.put(url('_'), cfg({ avail: {} }));
+    v = await anon.get(`/api/rdv/${tokA}`);
+    assert(v.status === 200 && v.body.days.length === 0, 'aucune disponibilité : réponse vide (200, aucun jour) que la page affiche');
+    assert((await post(tokA, form())).status === 409, 'aucune disponibilité : réservation refusée');
+
+    // ---- fuseau de la personne qui règle ----
+    const uv = await newUser(s.base, 'rdv3', 'America/Vancouver');
+    const rv = await uv.c.put(`/api/activities/${uv.activityId}/rendez-vous/_`, cfg());
+    v = await anon.get(`/api/rdv/${rv.body.token}`);
+    assert(v.body.tz === 'America/Vancouver', 'le fuseau de la personne qui règle est mémorisé');
+  } finally { s.stop(); }
+
+  // ---- limites de débit (serveur dédié, limites activées) ----
+  process.env.NOESIS_RDV_LIMIT = '1';
+  const s2 = await startServer();
+  try {
+    const u = await newUser(s2.base, 'rdvl');
+    const t = (await u.c.put(`/api/activities/${u.activityId}/rendez-vous/_`, cfg())).body.token;
+    const a2 = pub(s2.base);
+    let last = 0;
+    for (let i = 0; i < 8; i++) last = (await a2.post(`/api/rdv/${t}/reserver`, { consentement: false })).status;
+    assert(last === 429, 'trop de réservations depuis une même adresse : limité (429)');
+  } finally { s2.stop(); delete process.env.NOESIS_RDV_LIMIT; }
+  console.log(`\n${T.passed} ok, ${T.failed} échec(s)`);
+  process.exit(T.failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
