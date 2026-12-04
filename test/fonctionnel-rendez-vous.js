@@ -25,6 +25,19 @@ const MONTREAL = 'America/Toronto';
   assert(JSON.stringify(lib.gridFor(tue, '2026-12-08', 15)) === JSON.stringify([540, 555, 570, 585]), 'tranches de 15 min');
   assert(lib.gridFor(tue, '2026-12-08', 45).length === 1, 'tranches de 45 min : un seul créneau dans l’heure');
 
+  // ---- purge des coordonnées après 90 jours (nom, courriel, note) ----
+  const rdb = require('../server/db');
+  rdb.exec('PRAGMA foreign_keys = OFF');
+  const ins = rdb.prepare("INSERT INTO rdv_bookings (ownerUserId, activityId, categoryKey, startMs, endMs, durationMin, name, email, note, consentAt, consentVersion, createdAt) VALUES ('u', 1, '', ?, ?, 30, 'Vieux Nom', 'v@exemple.test', 'vieille note', 'x', 'rdv-1', 'x')");
+  const NOW = Date.now(), DAY = 86400000;
+  ins.run(NOW - 100 * DAY, NOW - 100 * DAY + 1800000); ins.run(NOW - 10 * DAY, NOW - 10 * DAY + 1800000);
+  lib.purgeOldContacts(NOW);
+  const rows = rdb.prepare('SELECT name, email, note, startMs FROM rdv_bookings ORDER BY startMs').all();
+  assert(rows[0].name === '' && rows[0].email === '' && rows[0].note === '', 'purge : après 90 jours, nom, courriel et note sont effacés');
+  assert(rows[1].name === 'Vieux Nom' && rows[1].email !== '' && rows[1].note !== '', 'purge : un rendez-vous récent est conservé');
+  assert(require('fs').readFileSync(require('path').join(__dirname, '..', 'server', 'lib', 'rendezvous.js'), 'utf8').includes('setInterval(() => purgeOldContacts(), 24 * 3600 * 1000).unref()'), 'purge : tâche planifiée quotidienne enregistrée');
+  rdb.exec('PRAGMA foreign_keys = ON');
+
   const s = await startServer();
   try {
     const anon = pub(s.base);
@@ -66,7 +79,7 @@ const MONTREAL = 'America/Toronto';
     assert((await anon.get('/api/rdv/inconnuinconnuinconnu12')).status === 404 && (await anon.get('/api/rdv/x')).status === 404, 'jeton inconnu ou mal formé : introuvable');
     const pg = await fetch(s.base + `/rdv/${tokA}`);
     const html = await pg.text();
-    assert(pg.status === 200 && /Confirmer le rendez-vous/.test(html) && /Je peux demander leur retrait/.test(html) && /id="consent"/.test(html), 'la page publique existe avec le texte de consentement et la case');
+    assert(pg.status === 200 && /Confirmer le rendez-vous/.test(html) && /Je peux demander leur retrait/.test(html) && /outils qu’il y connecte [(]calendrier externe, IA[)]/.test(html) && /id="consent"/.test(html), 'la page publique existe avec le texte de consentement et la case');
     assert(pg.headers.get('referrer-policy') === 'no-referrer' && /noindex/.test(pg.headers.get('x-robots-tag') || ''), 'page publique : pas de référent, pas d’indexation');
     assert(/Aucune disponibilité pour le moment/.test(html) && /Ce créneau vient d’être pris/.test(html) && /Ce lien n’est plus actif/.test(html), 'la page gère « aucune disponibilité », « créneau déjà pris » et « lien inactif »');
 
@@ -96,7 +109,19 @@ const MONTREAL = 'America/Toronto';
 
     // ---- la tâche du jour du propriétaire ----
     let ov = await overview();
-    assert(/Rendez-vous à \d+ h \d\d \(30 min\) – Jean Tremblay – jean@exemple\.test – Parler du projet/.test(ov) && ov.indexOf(day.date) >= 0, 'le rendez-vous est une tâche du propriétaire (nom, courriel, note) à la date choisie');
+    assert(/Rendez-vous à \d+ h \d\d \(30 min\) – Jean Tremblay"/.test(ov) && ov.indexOf(day.date) >= 0, 'le rendez-vous est une tâche du propriétaire (heure, durée, nom) à la date choisie');
+    assert(!/jean@exemple|Parler du projet/.test(ov), 'le titre de la tâche ne contient NI le courriel NI la note du client');
+    const findTasks = (o, out) => { out = out || []; if (Array.isArray(o)) o.forEach((x) => findTasks(x, out)); else if (o && typeof o === 'object') { if (typeof o.label === 'string' && /^Rendez-vous à/.test(o.label) && o.id) out.push(o); Object.keys(o).forEach((k) => findTasks(o[k], out)); } return out; };
+    const tJean = findTasks(JSON.parse(ov)).find((x) => /Jean Tremblay/.test(x.label));
+    const det = await c.get('/api/rendez-vous/' + tJean.id);
+    assert(det.status === 200 && det.body.email === 'jean@exemple.test' && det.body.note === 'Parler du projet', 'le propriétaire retrouve courriel et note par la route dédiée (hors tâche)');
+    assert((await other.c.get('/api/rendez-vous/' + tJean.id)).status === 404 && (await anon.get('/api/rendez-vous/' + tJean.id)).status === 401, 'les détails ne sont lisibles que par le propriétaire');
+    // Supprimer la tâche efface la ligne (nom, courriel, note) et libère le créneau
+    assert((await c.del('/api/sub-project-items/' + tJean.id)).status < 300, 'la tâche du rendez-vous est supprimée');
+    assert((await c.get('/api/rendez-vous/' + tJean.id)).status === 404, 'supprimer la tâche efface aussitôt nom, courriel et note de la base');
+    v = await anon.get(`/api/rdv/${tokA}`);
+    assert((v.body.days.find((d) => d.date === day.date) || { times: [] }).times.includes(time), 'et le créneau est de nouveau offert');
+    assert((await post(tokA, form({ prenom: 'Nouveau' }))).status === 201, 'il peut être réservé à nouveau');
 
     // ---- héritage : secteur -> pôle -> activité ----
     r = await c.get(url(s1));

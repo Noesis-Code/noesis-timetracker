@@ -57,6 +57,7 @@ function run(fn) {
     }
   };
 }
+router.get('/api/rendez-vous/:itemId', run((req) => rdv.details(req.userId, req.params.itemId)));
 router.get('/api/activities/:id/rendez-vous/:key', run((req) => rdv.view(req.userId, req.params.id, req.params.key, req.timezone)));
 router.put('/api/activities/:id/rendez-vous/:key', run((req) => rdv.save(req.userId, req.params.id, req.params.key, req.body, req.timezone)));
 router.delete('/api/activities/:id/rendez-vous/:key', run((req) => rdv.revert(req.userId, req.params.id, req.params.key, req.timezone)));

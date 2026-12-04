@@ -1,6 +1,7 @@
 // Page PUBLIQUE de réservation (lien /rdv/<jeton>, accessible sans compte). Une seule page HTML fixe : aucune donnée n'y est insérée côté serveur,
 // tout arrive par l'API publique (server/routes/rendezvous.js) et s'affiche en textContent (jamais innerHTML) : aucun risque d'injection.
 // Palette « Violet cendré » (R11), sombre uniquement, mêmes jetons que les pages légales (server/lib/legalpages.js). Textes en français, courts.
+// TEXTE DE CONSENTEMENT : brouillon, à faire valider par un juriste avant la mise en production.
 const PAGE = `<!doctype html>
 <html lang="fr">
 <head>
@@ -118,7 +119,7 @@ a{color:#c4b9e6}
       $('title').textContent = 'Rendez-vous avec ' + data.name;
       $('sub').textContent = 'Heure de ' + (data.tz === 'America/Toronto' ? 'Montréal' : data.tz.replace(/_/g, ' ')) + '.';
       $('consentTxt').textContent = '';
-      var s1 = el('span', null, 'J’accepte que Noèsis transmette mon prénom, mon nom, mon courriel et ma note à ' + data.name + ' pour organiser ce rendez-vous. Ces renseignements sont inscrits dans son agenda et hébergés chez Railway (Amsterdam, Pays-Bas). Je peux demander leur retrait à tout moment en écrivant à admin@compagnienoesis.com. ');
+      var s1 = el('span', null, 'J’accepte que Noèsis transmette mon prénom, mon nom, mon courriel et ma note à ' + data.name + ' pour organiser ce rendez-vous. Ces renseignements sont conservés chez Noèsis et hébergés chez Railway (Amsterdam, Pays-Bas). Le rendez-vous apparaîtra dans l’agenda de ' + data.name + ' et pourra être lu par les outils qu’il y connecte (calendrier externe, IA). Je peux demander leur retrait à tout moment en écrivant à admin@compagnienoesis.com. ');
       var a = el('a', null, 'Politique de confidentialité'); a.href = '/confidentialite'; a.target = '_blank'; a.rel = 'noopener noreferrer';
       $('consentTxt').appendChild(s1); $('consentTxt').appendChild(a);
       if (!data.days.length) { show('pick', false); say('Aucune disponibilité pour le moment. Reviens plus tard.'); return; }

@@ -263,14 +263,14 @@ function leafCategory(activityId, key) {
   if (k !== ACTIVITY_KEY && !g.parentKeyFor(activityId, k)) { const sec = g.secteursForPole(activityId, k)[0]; if (sec) k = sec.key; }
   return k;
 }
-function taskLabel(startHHMM, duration, name, email, note) {
+// Titre de la tâche : heure, durée et nom SEULEMENT. Courriel et note restent uniquement dans rdv_bookings (le titre est lu par le flux calendrier, l'IA connectée, les membres, l'export).
+function taskLabel(startHHMM, duration, name) {
   const [h, m] = startHHMM.split(':');
-  let label = 'Rendez-vous à ' + Number(h) + ' h ' + m + ' (' + duration + ' min) – ' + name + ' – ' + email;
-  if (note) { const room = 290 - label.length - 3; if (room > 10) label += ' – ' + (note.length > room ? note.slice(0, room - 1) + '…' : note); }
-  return label;
+  return 'Rendez-vous à ' + Number(h) + ' h ' + m + ' (' + duration + ' min) – ' + name;
 }
+// Minimisation : 90 jours après la fin du rendez-vous, nom, courriel et note sont effacés de la table (la ligne reste pour garder le créneau occupé dans l'historique).
 function purgeOldContacts(nowMs) {
-  try { db.prepare("UPDATE rdv_bookings SET email = '', note = '' WHERE endMs < ? AND email != ''").run((nowMs == null ? Date.now() : nowMs) - KEEP_CONTACT_DAYS * 86400000); } catch (e) { /* jamais bloquant */ }
+  try { db.prepare("UPDATE rdv_bookings SET name = '', email = '', note = '' WHERE endMs < ? AND (name != '' OR email != '' OR note != '')").run((nowMs == null ? Date.now() : nowMs) - KEEP_CONTACT_DAYS * 86400000); } catch (e) { /* jamais bloquant */ }
 }
 // Réserve un créneau. Résout { date, time, duration, name } ou lance : 400 (entrée invalide), 404 (lien), 409 code 'pris' (créneau déjà pris ou plus offert), 422 code 'consentement'.
 function book(token, body, nowMs) {
@@ -308,12 +308,21 @@ function book(token, body, nowMs) {
   // La tâche du jour du propriétaire (jamais un objectif). Un échec ici n'annule pas le rendez-vous : il reste enregistré.
   try {
     const cat = leafCategory(c.activityId, c.categoryKey);
-    const item = require('./goalstasks').addCategoryTask(c.activityId, s.userId, cat, taskLabel(b.time, duration, prenom + ' ' + nom, email, note), { dueDate: b.date, plannedUserId: s.userId, noSpellfix: true });
+    const item = require('./goalstasks').addCategoryTask(c.activityId, s.userId, cat, taskLabel(b.time, duration, prenom + ' ' + nom), { dueDate: b.date, plannedUserId: s.userId, noSpellfix: true });
     db.prepare('UPDATE rdv_bookings SET itemId = ? WHERE id = ?').run(item.id, id);
   } catch (e) { console.error('[rendez-vous] tâche non créée', e && e.message); }
   purgeOldContacts(now);
   return { id, date: b.date, time: b.time, duration, name: c.ownerName, tz: s.tz };
 }
 purgeOldContacts();
+setInterval(() => purgeOldContacts(), 24 * 3600 * 1000).unref(); // purge quotidienne (même mécanisme que server/lib/horaire.js : minuterie du module)
+// Supprimer la tâche du rendez-vous efface aussitôt la ligne (nom, courriel, note) et libère le créneau.
+db.exec('CREATE TRIGGER IF NOT EXISTS rdv_task_deleted AFTER DELETE ON sub_project_items BEGIN DELETE FROM rdv_bookings WHERE itemId = OLD.id; END');
+// Détails d'un rendez-vous (courriel, note) : lisibles seulement par le propriétaire, jamais dans la tâche.
+function details(userId, itemId) {
+  const r = db.prepare('SELECT name, email, note, startMs, durationMin FROM rdv_bookings WHERE itemId = ? AND ownerUserId = ?').get(Number(itemId), userId);
+  if (!r) throw bad('Rendez-vous introuvable.', null, 404);
+  return { name: r.name, email: r.email, note: r.note, start: new Date(r.startMs).toISOString(), duration: r.durationMin };
+}
 
-module.exports = { DURATIONS, BUFFERS, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { details, purgeOldContacts, DURATIONS, BUFFERS, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
