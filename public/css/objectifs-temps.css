@@ -1,11 +1,19 @@
-/* « Arbre dans le temps » (js/objectifs-temps.js, version finale du 5 déc. 2026) : tracé SVG sans fond ni quadrillage, axe des dates du bas, UN bouton « Paramètre ».
+/* « Arbre dans le temps » (js/objectifs-temps.js, maquette v25 du 5 déc. 2026) : tracé SVG sans fond ni quadrillage, collé aux bords de l'écran, axe des dates du bas, puis UNE rangée (pastille de paramètre + une puce par activité).
    Aucune couleur nouvelle : jetons de l'app ; la couleur d'une bande est celle de son activité (R16, posée en ligne par le script). Le verre est .cmpGlass (R31). */
-.otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: var(--ar-left, 16px); right: var(--ar-right, 16px); z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 12px var(--ar-pad, 84px); touch-action: pan-y; } /* marge basse = hauteur de la barre des volets (--ar-pad, publiée par l'ancien arbre) */
+.otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 env(safe-area-inset-right, 0px) var(--ar-pad, 84px) env(safe-area-inset-left, 0px); touch-action: pan-y; } /* marge basse = hauteur de la barre des volets (--ar-pad, publiée par l'ancien arbre) */
 .otWrap.hidden { display: none; }
 .objArbre.otUnder { visibility: hidden; pointer-events: none; } /* l'ancien arbre reste en place sous la nouvelle vue : sa mise en page publie toujours les marges communes */
-.otTop { flex: none; display: flex; align-items: center; }
-.otParam { min-height: 44px; padding: 0 20px; color: var(--text); font-weight: 500; }
-.otParam.on { border-color: rgba(var(--purple-rgb), .55); }
+/* Rangée sous l'axe : pastille de paramètre (verre calme .cmpGlass, glisser à gauche/droite) puis une puce par activité (verre calme ; allumée = couleur de l'activité posée en ligne par le script, R16). Cibles de 44 px, texte de 13 px. */
+.otLeg { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.otLeg::-webkit-scrollbar { display: none; }
+.otPill { flex: 0 0 auto; min-width: 124px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: var(--radius-md); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--text); font: inherit; font-size: 13px; touch-action: none; -webkit-user-select: none; user-select: none; cursor: ew-resize; -webkit-tap-highlight-color: transparent; }
+.otPill:focus-visible, .otChip:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otPillName { transition: transform .15s; }
+.otPillDots { display: flex; gap: 4px; }
+.otDot { width: 4px; height: 4px; border-radius: 50%; background: var(--text); opacity: .25; }
+.otDot.on { opacity: 1; }
+.otChip { flex: 0 0 auto; min-height: 44px; box-sizing: border-box; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 13px; color: var(--text-light); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otChip.on { border: 1px solid transparent; color: var(--bg); }
 .otPlot { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; cursor: ew-resize; -webkit-user-select: none; user-select: none; } /* un doigt déplace, deux doigts et molette zooment (js/objectifs-temps.js) */
 .otSvg { position: absolute; inset: 0; }
 .otSvg svg { width: 100%; height: 100%; display: block; }
@@ -13,15 +21,9 @@
 .otTk { stroke: var(--text); } /* petits traits d'axe seulement : aucune ligne d'axe ni quadrillage */
 .otTx { fill: var(--text); }
 .otTl { fill: var(--text-light); }
-.otPillT { fill: var(--bg); } /* texte des pastilles en creux */
-.otStopT { stop-color: var(--text); } /* masque « avant aujourd'hui plus pâle » (canal alpha seulement) */
+.otStopT { stop-color: var(--text); } /* masques « avant aujourd'hui plus pâle » et fondus de croisement (canal alpha seulement) */
 .otStopB { stop-color: var(--bg); } /* fond opaque sous chaque couche : aucune couleur d'arrière-plan ne transparaît */
 .otTagBg { fill: var(--bg); } /* cadre des étiquettes de valeur */
 .otHi { fill: var(--text); opacity: .07; } /* zone éclaircie pendant un glissement (dates en bas, valeurs à droite) */
 .otToday { stroke: var(--text); opacity: .5; } /* pointillé « aujourd'hui » */
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
-/* Pop-up « Paramètre » : verre commun centré (.cmpConfirmVeil / .cmpConfirmCard / .cmpGlass), ✕ en haut à droite ; la règle graduée est le composant commun de composants.css (R29). */
-.otPopHead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
-.otPopHead .cmpBlockTitle { padding: 0; }
-.otPopNote { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-light); }
-.otPopNote.hidden { display: none; }

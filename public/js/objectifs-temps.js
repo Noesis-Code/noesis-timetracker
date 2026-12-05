@@ -1,24 +1,29 @@
-/* Noèsis TimeTracker — Feuille de route : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v9 validée par Émilien le 5 déc. 2026 : maquettes/arbre-temps-final.html est la spécification).
- * ARRIVÉE du volet Objectifs : un SEUL tracé SVG (axe des dates en bas, une bande par activité) + UN bouton « Paramètre ». Aucun bouton de zoom, aucune ligne d'axe ni quadrillage.
- * GESTES (façon TradingView) : un doigt déplace dans le temps (limite à gauche = date d'installation), glisser sur la bande des dates (bas) zoome, glisser sur le bord droit (avec un paramètre) zoome les valeurs (ancré en bas), deux doigts et molette zooment ; le bord DROIT reste fixe pendant le zoom.
+/* Noèsis TimeTracker — Feuille de route : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v25 validée par Émilien le 5 déc. 2026 : maquettes/arbre-temps-final.html est la spécification).
+ * ARRIVÉE du volet Objectifs : un SEUL tracé SVG (axe des dates en bas, une bande par activité) puis, sous l'axe, UNE rangée : la pastille de paramètre (glisser à gauche/droite change le paramètre ; points d'indication)
+ *   et une puce par activité (toucher = afficher/masquer ; au moins une reste affichée). Aucun bouton de zoom, aucune ligne d'axe ni quadrillage. Le tracé touche les bords de l'écran ; la colonne de prix n'existe qu'avec un paramètre.
+ * GESTES (façon TradingView) : un doigt déplace dans le temps (inertie ; limite à gauche = date d'installation), glisser sur la bande des dates (bas) zoome, deux doigts et molette zooment (lissé, ancré sous le doigt),
+ *   avec un paramètre : glisser sur le bord droit zoome les valeurs (ancré au point touché), glisser verticalement sur le graphique décale la vue (le 0 peut sortir du cadre).
  * AXE : les années toujours visibles (’27 si la place manque, multiples de 5 plus marqués) ; les périodes (P2…P13, année = 13 périodes de 28 jours, MÊME grille que le serveur : année qui commence au premier lundi de janvier)
  *   apparaissent en fondu : d'abord 1 sur 4 (P5, P9), puis 1 sur 2 (P3, P7, P11), puis toutes.
  * DEUX NIVEAUX : un objectif annuel par année et par activité (le pluriannuel s'affiche comme un annuel) ; les objectifs périodiques n'apparaissent (fondu) que lorsque les premières périodes apparaissent.
- * SANS PARAMÈTRE : traits verticaux (3 × 14 px) reliés par un fuseau de même hauteur (couleur de l'activité à 25 %). AVEC UN PARAMÈTRE (valeurs réelles, GET /api/objectifs/valeurs) : points fins, activités empilées (le haut = le total),
- *   courbe de 1,5 px et remplissage à 40 % ; transition animée (st.pw). Les liens restent attachés aux points, même hors écran. Points proches : fusion « goutte d'eau » (filtre gooey), nombre AU-DESSUS du groupe une fois fusionnés.
+ * SANS PARAMÈTRE : traits verticaux (3 × 14 px) reliés par un fuseau de même hauteur (couleur de l'activité à 25 %). AVEC UN PARAMÈTRE (valeurs réelles, GET /api/objectifs/valeurs) : points fins, UNE courbe de 1,5 px par activité
+ *   à SA valeur propre (plus de cumul : les courbes peuvent se croiser), remplissage à 17 % ; transition animée (st.pw). Le début de la courbe démarre à pleine opacité à la date d'installation (ligne plate), la fin s'efface sur FADE px.
+ *   REMPLISSAGES : dessinés par rang (le haut d'abord, la courbe du dessous TOUJOURS en dernier, au-dessus des autres), par segments où l'ordre est constant ; AU CROISEMENT seulement, fondu horizontal doux (WR de demi-largeur) ;
+ *   une courbe qui ne change pas de rang n'a aucun fondu. Aucun dégradé de haut en bas. Avant aujourd'hui (pointillé) : traits et couleurs très grisés (clip gauche + saturate 0.08).
+ *   Points proches : fusion « goutte d'eau » (filtre gooey), nombre AU-DESSUS du groupe une fois fusionnés.
  * TOUCHER UN POINT : ouvre l'ANCIEN arbre (inchangé : déléguer, fusionner, etc. y restent) avec le panneau de l'objectif (TMT.objectifsView.openEdit). Retour à cette vue : toucher de nouveau le volet Objectifs.
- * Branché par objectifs-arbre.js (show / hide) ; l'ancien arbre reste affiché dessous (invisible) pour que sa mise en page continue de publier les marges communes (--ar-*), copiées ici. */
+ * Branché par objectifs-arbre.js (show / hide) ; l'ancien arbre reste affiché dessous (invisible) pour que sa mise en page continue de publier les marges communes (--ar-top, --ar-bot, --ar-pad), copiées ici. */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
   function tr(s) { return typeof window.t === 'function' ? window.t(s) : s; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  var DAY = 86400000, MINS = 40, MAXS = 4400, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12; // fenêtre visible en jours : de 40 jours à environ 12 ans
+  var DAY = 86400000, MINS = 40, MAXS = 4400, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = .75, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
-  var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tr: 0, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false };
-  var tree = null, wrap = null, plot = null, host = null, btn = null, hint = null;
-  var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274 };
+  var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false };
+  var tree = null, wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, chips = [], anc = null, vel = 0, down = 0, running = false;
+  var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
   function today0() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
   function ms(iso) { return Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z'); }
@@ -67,20 +72,17 @@
       L.pr.sort(function (a, b) { return a.d - b.d; });
       return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV };
     });
-    // Échelle verticale stable (indépendante du zoom et du défilement) : le plus grand total empilé, tous points visibles.
-    var arrs = lanes.map(function (L) { return L.an.map(function (a) { return { m: a.d, v: a.v }; }).concat(L.pr.map(function (p) { return { m: p.d, v: p.own }; })).sort(function (a, b) { return a.m - b.m; }); });
-    var grid = []; arrs.forEach(function (a) { a.forEach(function (p) { grid.push(p.m); }); });
-    var mx = 0; grid.forEach(function (x) { var s = 0; arrs.forEach(function (a) { s += interp(a, x); }); if (s > mx) mx = s; });
+    // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe.
+    var mx = 0; lanes.forEach(function (L) { L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
     vmax = mx > 0 ? mx * 1.12 : 1;
   }
 
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
-  function resetView() { st.ls = Math.log(SPAN0); st.tr = Math.exp(st.ls) - 60; } // le maintenant reste à gauche, légèrement décalé
+  function resetView() { st.ls = st.tls = Math.log(SPAN0); st.tr = Math.exp(st.ls) - 60; } // le maintenant reste à gauche, légèrement décalé
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
     return [lo, hi]; // la limite gauche est la date d'installation (clampTr)
   }
-  function setLs(v) { st.ls = cl(v, Math.log(MINS), Math.log(MAXS)); st.tr = cl(st.tr, st.inst + .97 * Math.exp(st.ls), limits()[1]); }
   function schedule() { if (raf) return; raf = window.requestAnimationFrame(function () { raf = 0; draw(); }); }
 
   function curve(p, m) { // courbe cubique monotone (lisse, sans dépassement) passant par tous les points
@@ -97,17 +99,22 @@
   function draw() {
     if (!st.shown || !plot || !host) return;
     clampTr();
-    var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 12, pw = st.pw, trr = st.tr, pR = lerp(12, 52, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 34, nL = lanes.length;
-    var laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), y0 = Lc, yTop = 40, pd = paramDef(), INST = st.inst, ys = st.ys, maxc = nL > 3 ? 5 : 10;
-    geo = { Lm: Lm, xR: xR, Lc: Lc };
+    var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
+    var vis = lanes.filter(function (L) { return !st.off[L.id]; }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys;
+    st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
+    var yo = st.yo, ppd = ys * (y0 - yTop) / vmax; // pixels par unité de valeur
+    geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
     function pos(t) { return pL + Lm - (trr - t) * Lm / span; }
-    var instX = pos(INST);
+    function yS(c) { return y0 - yo - c * ppd; }
+    var instX = pos(INST), tx0 = pos(0);
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
-      '<clipPath id="otCp"><rect x="0" y="' + lerp(0, 28, pw) + '" width="' + (xR + 4) + '" height="' + (Lc - lerp(0, 28, pw)) + '"/></clipPath>' +
-      '<linearGradient id="otPmg" gradientUnits="userSpaceOnUse" x1="' + (pos(0) - .5) + '" y1="0" x2="' + (pos(0) + .5) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + lerp(PAST, 1, pw) + '"/><stop offset="1" class="otStopT" stop-opacity="1"/></linearGradient>' +
+      '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + (W + 120) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="0.08"/></filter>' +
+      '<clipPath id="otCp"><rect x="0" y="' + lerp(0, 10, pw) + '" width="' + (xR + 4) + '" height="' + (Lc - lerp(0, 10, pw)) + '"/></clipPath>' +
+      '<clipPath id="otCL"><rect x="-60" y="0" width="' + Math.max(0, tx0 + 60) + '" height="' + H + '"/></clipPath><clipPath id="otCR"><rect x="' + tx0 + '" y="0" width="' + Math.max(0, W + 60 - tx0) + '" height="' + H + '"/></clipPath>' +
+      '<linearGradient id="otPmg" gradientUnits="userSpaceOnUse" x1="' + (tx0 - .5) + '" y1="0" x2="' + (tx0 + .5) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + lerp(PAST, 1, pw) + '"/><stop offset="1" class="otStopT" stop-opacity="1"/></linearGradient>' +
       '<mask id="otPm" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="0" y="0" width="' + W + '" height="' + H + '"><rect x="0" y="0" width="' + W + '" height="' + H + '" style="fill:url(#otPmg)"/></mask></defs>';
-    if (st.axHi) o += '<rect class="otHi" x="6" y="' + Lc + '" width="' + (W - 12) + '" height="26" rx="8"/>';
+    if (st.axHi) o += '<rect class="otHi" x="4" y="' + Lc + '" width="' + (W - 8) + '" height="26" rx="8"/>';
     var pxD = Lm / span, pxP = 28 * pxD, tk = Lc + 2, yb = Lc + 18, ra = cl((pxP - 7) / 8, 0, 1);
     hits = [];
     // Axe : seulement de petits traits (longs pour les années, courts pour les périodes), alignés sur leur date.
@@ -128,77 +135,89 @@
         }
       }
     }
-    // Activités : positions en pixels, valeur de chaque point (le périodique passe de la valeur de l'annuel à la sienne avec le zoom).
-    var L2 = lanes.map(function (L, k) {
+    // Activités affichées : positions en pixels, valeur propre de chaque point (le périodique passe de la valeur de l'annuel à la sienne avec le zoom).
+    var L2 = vis.map(function (L, k) {
       var an = L.an.map(function (a) { return { m: pos(a.d), v: a.v, n: a.n, id: a.id }; }), pr = L.pr.map(function (p) { return { m: pos(p.d), v: p.b + (p.own - p.b) * ra, id: p.id }; });
       var all = an.map(function (a) { return { m: a.m, v: a.v }; }); if (ra > 0) pr.forEach(function (p) { all.push({ m: p.m, v: p.v }); });
       all.sort(function (a, b) { return a.m - b.m; });
       return { L: L, k: k, cc: lanesTop + k * laneSz + laneSz / 2, an: an, pr: pr, all: all };
-    });
-    function cum(k, x) { var s = 0; for (var q = k; q < L2.length; q++) s += interp(L2[q].all, x); return s; } // la couche k = somme des pôles k et suivants
-    var ppd = (y0 - yTop) * ys / vmax; // pixels par unité de valeur
-    function yS(c) { return y0 - c * ppd; }
+    }).filter(function (Lk) { return Lk.all.length; });
+    function vAt(Lk, x) { return interp(Lk.all, x); }
+    function Yv(Lk, x) { return lerp(Lk.cc, yS(vAt(Lk, Math.min(x, Lk.lx))), pw); }
+    L2.forEach(function (Lk) { Lk.lx = Lk.all[Lk.all.length - 1].m; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
-    if (st.axHiP) o += '<rect class="otHi" x="' + (xR + 1) + '" y="28" width="' + Math.max(0, W - xR - 4) + '" height="' + (Lc - 28) + '" rx="8"/>';
+    if (st.axHiP) o += '<rect class="otHi" x="' + (xR + 1) + '" y="10" width="' + Math.max(0, W - xR - 2) + '" height="' + (Lc - 10) + '" rx="8"/>';
     if (pw > .02 && pd) {
-      var vtop = (y0 - 30) / ppd, tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = [];
+      var vmx = (y0 - yo - 12) / ppd, vmn = Math.max(0, -yo / ppd), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = [];
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
-      stp.forEach(function (s2) { var a2 = cl((s2 * ppd - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = 0; v <= vtop; v += s2) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
-      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - v * ppd; if (yy < 26) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 6) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 10) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmt(v) + unit + '</text>'; });
+      stp.forEach(function (s2) { var a2 = cl((s2 * ppd - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
+      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - v * ppd; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmt(v) + unit + '</text>'; });
     }
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
-    var pills = '', lx0 = pL;
-    // Couches superposées : la plus haute est au fond, la plus basse devant ; chacune a un fond opaque sous sa teinte.
+    // Remplissages : dégradés propres à chaque courbe, tracé réutilisé (<use>) par rang.
+    var defs = '';
     L2.forEach(function (Lk) {
-      var L = Lk.L, k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(L.color || ''), lv = L.hasV ? 1 : 1 - pw;
-      var nm = L.name.length > maxc ? L.name.slice(0, maxc - 1) + '…' : L.name, label = esc(nm + ' ' + L.tot), pwid = Math.max(54, Math.round(16 + 6.3 * (nm.length + String(L.tot).length + 1)));
-      if (all.length) {
-        var lx = all[all.length - 1].m, endX = lx + FADE * pw, fx = Math.max(all[0].m, instX + 1);
-        var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
-        var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + endX + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopB"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
-        var g = '<g opacity="' + lv + '"><defs>' + GR('otGr', col, [[0, 0], [o1, 1], [o2, 1], [1, 0]]) + GR('otBg', null, [[0, 0], [o1, 1], [o2, 1], [1, 0]]) + GR('otSt', col, [[0, 0], [o1, 1], [o2, 1], [o3, 0]]) + '</defs>';
-        var xs = [instX].concat(grid.filter(function (x) { return x > instX && x < endX; })).concat([endX]);
-        var pts = xs.map(function (x) { return { x: x, y: lerp(cc - T / 2, yS(cum(k, Math.min(x, lx))), pw) }; }), bot = lerp(cc + T / 2, y0, pw);
-        var ad = curve(pts, 'M') + 'L' + endX + ' ' + bot + 'L' + instX + ' ' + bot + 'Z', s = '';
-        s += '<path d="' + ad + '" style="fill:url(#otBg' + k + ')"/><g mask="url(#otPm)">';
-        s += '<path d="' + ad + '" style="fill:url(#otGr' + k + ')" opacity="' + lerp(.25, .17, pw) + '"/>';
-        if (pw > .02) s += '<path d="' + curve(pts, 'M') + '" fill="none" style="stroke:url(#otSt' + k + ')" stroke-width="1.5" stroke-linejoin="round" opacity="' + pw + '"/>';
-        var Yp = function (x) { return lerp(cc, yS(cum(k, x)), pw); }, hw = lerp(1.5, 3, pw), hh = lerp(T / 2, 3, pw);
-        var shape = function (x, y) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"/>'; };
-        var ga = '', dots = '';
-        Lk.an.forEach(function (a) {
-          if (a.m < -20 || a.m > W + 20) return;
-          var yy = Yp(a.m); ga += shape(a.m, yy); hits.push({ x: a.m, y: yy, id: a.id });
-          if (ra > 0 && a.n > 0) { var cnt = Math.min(a.n, 6); for (var d = 0; d < cnt; d++) dots += '<circle cx="' + (a.m + (d - (cnt - 1) / 2) * 4.5) + '" cy="' + (yy + hh + 7) + '" r="1.5" style="fill:' + col + '" opacity="' + (ra * (1 - pw)) + '"/>'; }
-        });
-        s += '<g filter="url(#otGoo)">' + ga + '</g>' + dots;
-        if (ra > 0) {
-          var ps = Lk.pr.filter(function (p) { return p.m > -20 && p.m < W + 20; }).sort(function (a, b) { return a.m - b.m; }), grp = [], cur = null, GAP = 2 * hw + 3;
-          ps.forEach(function (p) { if (cur && p.m - cur.last < GAP) { cur.items.push(p); cur.last = p.m; } else { cur = { items: [p], last: p.m }; grp.push(cur); } });
-          var gp = '', txt = '';
-          grp.forEach(function (gr) {
-            var n = gr.items.length, mean = gr.items.reduce(function (s2, p) { return s2 + p.m; }, 0) / n, gm = 0, my = 1e9;
-            for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yp(gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq); if (ra > .3) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
-            if (n > 1) { var al = cl((GAP - 3 - gm) / 2.5, 0, 1); if (al > 0) txt += '<text x="' + mean + '" y="' + (my - hh - 6) + '" style="fill:' + col + '" font-size="10" text-anchor="middle" opacity="' + al + '">' + n + '</text>'; }
-          });
-          s += '<g opacity="' + ra + '"><g filter="url(#otGoo)">' + gp + '</g>' + txt + '</g>';
-        }
-        o += g + '<g clip-path="url(#otCp)">' + s + '</g></g></g>';
-      }
-      // Pastille de l'activité : au repos au-dessus du fuseau, avec un paramètre en légende en haut (texte en creux).
-      pills += '<g opacity="' + lv + '"><rect x="' + pL + '" y="' + (cc - T / 2 - 22) + '" width="' + pwid + '" height="20" rx="10" style="fill:' + col + '" opacity="' + (.92 * (1 - pw)) + '"/><text class="otPillT" x="' + (pL + pwid / 2) + '" y="' + (cc - T / 2 - 8) + '" font-size="11" text-anchor="middle" opacity="' + (1 - pw) + '">' + label + '</text>' +
-        '<rect x="' + lx0 + '" y="6" width="' + pwid + '" height="20" rx="10" style="fill:' + col + '" opacity="' + (.92 * pw) + '"/><text class="otPillT" x="' + (lx0 + pwid / 2) + '" y="20" font-size="11" text-anchor="middle" opacity="' + pw + '">' + label + '</text></g>';
-      lx0 += pwid + 4;
+      var k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(Lk.L.color || ''), lx = Lk.lx, endX = lx + FADE * pw, fx = Math.max(all[0].m, instX + 1);
+      var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
+      var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + endX + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopB"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
+      defs += GR('otGr', col, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otBg', null, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otSt', col, [[0, pw], [o1, 1], [o2, 1], [o3, 0]]);
+      var xs = [instX].concat(grid.filter(function (x) { return x > instX && x < endX; })).concat([endX]);
+      var pts = xs.map(function (x) { return { x: x, y: lerp(cc - T / 2, yS(vAt(Lk, Math.min(x, lx))), pw) }; }), bot = lerp(cc + T / 2, y0, pw);
+      Lk.ld = curve(pts, 'M'); defs += '<path id="otAd' + k + '" d="' + Lk.ld + 'L' + endX + ' ' + bot + 'L' + instX + ' ' + bot + 'Z"/>';
     });
-    // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre par le haut.
+    o += '<defs>' + defs + '</defs>';
+    // Ordre de dessin : par rang (le haut d'abord, la courbe du dessous TOUJOURS en dernier, au-dessus des autres), par segments où l'ordre est constant.
+    // Seul un croisement de deux courbes a un fondu horizontal doux (WR de demi-largeur) ; une courbe qui ne change pas de rang a un clip net.
+    var segs = [], xe = xR + 4;
+    function ov(Lk, x) { return (x > Lk.lx + FADE * pw + 1 || x < instX - 1) ? -1e9 : vAt(Lk, Math.min(x, Lk.lx)); } // une courbe hors de sa plage vivante est ignorée
+    function ord(x) { return L2.map(function (_, i) { return i; }).sort(function (a, b) { return ov(L2[b], x) - ov(L2[a], x); }); }
+    if (pw > .02 && L2.length > 1) { var cur = null, ps0 = ''; for (var xx = 0; xx <= xe; xx += 2) { var od = ord(xx), sg = od.join(); if (cur === null) { cur = { x0: 0, ord: od }; ps0 = sg; } else if (sg !== ps0) { cur.x1 = xx - 1; segs.push(cur); cur = { x0: xx - 1, ord: od }; ps0 = sg; } } cur.x1 = xe; segs.push(cur); }
+    else segs = [{ x0: 0, x1: xe, ord: L2.map(function (_, i) { return i; }) }];
+    var s = '', cps = '';
+    if (L2.length) for (var idx = 0; idx < L2.length; idx++) segs.forEach(function (sg, n) {
+      var tw = sg.x1 - sg.x0 + 2 * WR, oa = cl(2 * WR / tw, 0, 1), ob = cl((tw - 2 * WR) / tw, oa, 1), last = n === segs.length - 1, i = sg.ord[idx];
+      var k = L2[i].k, op = lerp(.25, .17, pw), id = n + '_' + i, sr = n > 0 && segs[n - 1].ord.indexOf(i) !== idx, er = !last && segs[n + 1].ord.indexOf(i) !== idx, cx0 = sr ? sg.x0 - WR : sg.x0, cx1 = er ? sg.x1 + WR : sg.x1;
+      cps += '<clipPath id="otSg' + id + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"/></clipPath><linearGradient id="otSq' + id + '" gradientUnits="userSpaceOnUse" x1="' + (sg.x0 - WR) + '" y1="0" x2="' + (sg.x1 + WR) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + (sr ? 0 : 1) + '"/><stop offset="' + oa + '" class="otStopT"/><stop offset="' + ob + '" class="otStopT"/><stop offset="1" class="otStopT" stop-opacity="' + (er ? 0 : 1) + '"/></linearGradient><mask id="otSm' + id + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="-60" y="0" width="' + (W + 120) + '" height="' + H + '"><rect x="-60" y="0" width="' + (W + 120) + '" height="' + H + '" style="fill:url(#otSq' + id + ')"/></mask>';
+      s += '<g opacity="' + (L2[i].L.hasV ? 1 : 1 - pw) + '"><g clip-path="url(#otSg' + id + ')" mask="url(#otSm' + id + ')"><use href="#otAd' + k + '" style="fill:url(#otBg' + k + ')"/><g mask="url(#otPm)"><use href="#otAd' + k + '" style="fill:url(#otGr' + k + ')" opacity="' + op + '"/></g></g></g>';
+    });
+    o += '<defs>' + cps + '</defs>';
+    // Courbes, traits et points de chaque activité (au-dessus de tous les remplissages).
+    L2.forEach(function (Lk) {
+      var L = Lk.L, k = Lk.k, col = esc(L.color || ''), t2 = '';
+      if (pw > .02) t2 += '<path d="' + Lk.ld + '" fill="none" style="stroke:url(#otSt' + k + ')" stroke-width="1.5" stroke-linejoin="round" opacity="' + pw + '"/>';
+      var hw = lerp(1.5, 3, pw), hh = lerp(T / 2, 3, pw);
+      var shape = function (x, y) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"/>'; };
+      var ga = '', dots = '';
+      Lk.an.forEach(function (a) {
+        if (a.m < -20 || a.m > W + 20) return;
+        var yy = Yv(Lk, a.m); ga += shape(a.m, yy); hits.push({ x: a.m, y: yy, id: a.id });
+        if (ra > 0 && a.n > 0) { var cnt = Math.min(a.n, 6); for (var d = 0; d < cnt; d++) dots += '<circle cx="' + (a.m + (d - (cnt - 1) / 2) * 4.5) + '" cy="' + (yy + hh + 7) + '" r="1.5" style="fill:' + col + '" opacity="' + (ra * (1 - pw)) + '"/>'; }
+      });
+      t2 += '<g filter="url(#otGoo)">' + ga + '</g>' + dots;
+      if (ra > 0) {
+        var ps = Lk.pr.filter(function (p) { return p.m > -20 && p.m < W + 20; }).sort(function (a, b) { return a.m - b.m; }), grp = [], cu = null, GAP = 2 * hw + 3;
+        ps.forEach(function (p) { if (cu && p.m - cu.last < GAP) { cu.items.push(p); cu.last = p.m; } else { cu = { items: [p], last: p.m }; grp.push(cu); } });
+        var gp = '', txt = '';
+        grp.forEach(function (gr) {
+          var n = gr.items.length, mean = gr.items.reduce(function (s2, p) { return s2 + p.m; }, 0) / n, gm = 0, my = 1e9;
+          for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yv(Lk, gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq); if (ra > .3) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
+          if (n > 1) { var al = cl((GAP - 3 - gm) / 2.5, 0, 1); if (al > 0) txt += '<text x="' + mean + '" y="' + (my - hh - 6) + '" style="fill:' + col + '" font-size="10" text-anchor="middle" opacity="' + al + '">' + n + '</text>'; }
+        });
+        t2 += '<g opacity="' + ra + '"><g filter="url(#otGoo)">' + gp + '</g>' + txt + '</g>';
+      }
+      s += '<g opacity="' + (L.hasV ? 1 : 1 - pw) + '" mask="url(#otPm)">' + t2 + '</g>';
+    });
+    // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
+    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)"><g clip-path="url(#otCR)"><use href="#otCnt"/></g><g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g></g>';
+    // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
     if (pw > .02 && pd) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
       L2.forEach(function (Lk) {
-        if (!Lk.L.hasV || !Lk.all.length) return;
-        var al = Lk.all, lx = al[al.length - 1].m; if (al[0].m > xR) return;
-        var ended = lx < xR, xe = ended ? lx : xR; if (xe < pL) return;
-        var yc = yS(cum(Lk.k, xe)), va = cl((yc - 28) / 12, 0, 1); if (va <= 0) return;
-        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 38, Lc - 8), ended: ended, xe: xe, val: interp(al, xe) });
+        if (!Lk.L.hasV) return;
+        var lx = Lk.lx; if (Lk.all[0].m > xR) return;
+        var ended = lx < xR, xe2 = ended ? lx : xR; if (xe2 < pL) return;
+        var yc = yS(vAt(Lk, xe2)), va = cl((yc - 10) / 12, 0, 1) * cl((Lc - yc + 2) / 10, 0, 1); if (va <= 0) return;
+        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 14, Lc - 8), ended: ended, xe: xe2, val: vAt(Lk, xe2) });
       });
       tg.sort(function (a, b) { return a.ty - b.ty; }); for (var q = 1; q < tg.length; q++) if (tg[q].ty < tg[q - 1].ty + 18) tg[q].ty = tg[q - 1].ty + 18;
       tg.forEach(function (g2) {
@@ -207,58 +226,74 @@
         o += '<g opacity="' + (pw * g2.va) + '"><rect class="otTagBg" x="' + (xR + 3) + '" y="' + (g2.ty - 8) + '" width="46" height="16" rx="4" style="stroke:' + c + '" stroke-width="1.2"/><text x="' + (xR + 26) + '" y="' + (g2.ty + 3.5) + '" style="fill:' + c + '" font-size="10" text-anchor="middle">' + fmt(g2.val) + unit2 + '</text></g>';
       });
     }
-    var tx = pos(0); if (tx > pL && tx < xR) o += '<line class="otToday" x1="' + tx + '" y1="10" x2="' + tx + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
-    o += pills;
+    if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); host.replaceChildren(document.importNode(doc.documentElement, true)); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
-    if (btn) { btn.textContent = pd ? pd.nom : tr('Paramètre'); btn.classList.toggle('on', !!pd); }
-  }
-  function animate() { // transition animée du paramètre (st.pw glisse vers st.ptw)
-    if (anim) return; anim = true;
-    (function step() { var d = st.ptw - st.pw; if (Math.abs(d) > .005) { st.pw += d * .18; draw(); window.requestAnimationFrame(step); } else { st.pw = st.ptw; draw(); anim = false; } })();
   }
 
-  // ---------- Gestes : un doigt déplace, deux doigts et molette zooment (bord droit fixe) ----------
+  // ---------- Animation : zoom lissé, transition du paramètre, inertie ; le zoom reste ancré sous le doigt (anc) ----------
+  function kick() { if (running) return; running = true; window.requestAnimationFrame(loop); }
+  function loop() {
+    var go = false;
+    if (Math.abs(st.tls - st.ls) > .0005) { st.ls += (st.tls - st.ls) * .3; go = true; } else st.ls = st.tls;
+    if (Math.abs(st.ptw - st.pw) > .005) { st.pw += (st.ptw - st.pw) * .18; go = true; } else st.pw = st.ptw;
+    if (anc) st.tr = anc.day + (geo.xR - anc.px) * Math.exp(st.ls) / geo.Lm;
+    if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) vel = 0;
+    draw();
+    if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
+  }
+  function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
+  function clampLs(v) { return cl(v, Math.log(MINS), Math.log(MAXS)); }
+
+  // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
-    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '';
+    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0;
     function n() { return Object.keys(ptr).length; }
     function dist() { var k = Object.keys(ptr); return Math.abs(ptr[k[0]].x - ptr[k[1]].x) + 1; }
+    function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
+    function midPx() { var k = Object.keys(ptr); return (ptr[k[0]].x + ptr[k[1]].x) / 2 - rect().left; }
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
-      ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (!running) st.tls = st.ls;
+      ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = n(); vel = 0; lastT = e.timeStamp || 0;
+      var r = rect(), px = e.clientX - r.left, py = e.clientY - r.top;
       if (n() === 1) {
         tap = { x: e.clientX, y: e.clientY, ok: true };
-        var r = plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }, px = e.clientX - r.left, py = e.clientY - r.top;
-        mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR && py > 28 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
+        mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR && py > 10 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
         if (mode) tap.ok = false;
+        anc = mode === 'dates' ? { day: dayAt(px), px: px } : null;
+        pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - py) / geo.ppd } : null;
         light(mode === 'dates', mode === 'valeurs');
-      } else { mode = ''; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.ls; } }
+      } else { mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
+      kick();
     });
     plot.addEventListener('pointermove', function (e) {
       if (!ptr[e.pointerId]) return;
       var prev = ptr[e.pointerId]; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) tap.ok = false;
       if (n() === 1) {
-        var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-        if (mode === 'dates') setLs(st.ls + dx / geo.Lm * (Math.log(MAXS) - Math.log(MINS))); // droite = dézoome, gauche = zoome, ancré à droite
-        else if (mode === 'valeurs') st.ys = cl(st.ys * Math.exp(-dy * .012), YS_MIN, YS_MAX); // vers le haut = zoom, ancré en bas
-        else { var lim = limits(); st.tr = cl(st.tr - dx / geo.Lm * Math.exp(st.ls), st.inst + .97 * Math.exp(st.ls), lim[1]); }
-      } else if (n() === 2) setLs(s0 + Math.log(d0 / dist()));
-      schedule();
+        var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
+        if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
+        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), YS_MIN, YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / vmax; } // zoom vertical ancré au point touché
+        else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
+      } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
+      kick();
     });
     function up(e, canTap) {
       if (!ptr[e.pointerId]) return;
-      var was = n(), t = tap; delete ptr[e.pointerId]; d0 = 0;
+      var was = n(), t = tap; delete ptr[e.pointerId]; d0 = 0; down = n();
       if (was === 1 && t && t.ok && canTap) tapAt(e.clientX, e.clientY);
-      if (n() === 0) { tap = null; mode = ''; light(false, false); }
+      if (down === 1) anc = null;
+      if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
+      kick();
     }
     plot.addEventListener('pointerup', function (e) { up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
-    plot.addEventListener('wheel', function (e) { e.preventDefault(); setLs(st.ls + e.deltaY * .0015); schedule(); }, { passive: false });
+    plot.addEventListener('wheel', function (e) { e.preventDefault(); if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
     var r = plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }, x = cx - r.left, y = cy - r.top, best = null, bd = 22;
@@ -266,23 +301,42 @@
     if (best) openObjectif(best.id);
   }
 
-  // ---------- Pop-up « Paramètre » ----------
-  function openParam() {
-    var veil = el('div', 'cmpConfirmVeil'), card = el('div', 'cmpConfirmCard cmpGlass otPop'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', tr('Paramètre'));
-    var head = el('div', 'otPopHead'), note = el('p', 'otPopNote');
-    var from = document.activeElement;
-    function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); if (from && from.isConnected && from.focus) { try { from.focus({ preventScroll: true }); } catch (e) { /* ignoré */ } } }
-    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }
-    head.appendChild(el('b', 'cmpBlockTitle', tr('Paramètre'))); head.appendChild(TMT.ui.closeBtn(close, tr('Fermer')));
-    function sayNote() { var n = st.param ? st.items.filter(function (o) { return valueOf(o) != null; }).length : 0; note.textContent = st.param ? n + ' ' + tr(n > 1 ? 'objectifs sur' : 'objectif sur') + ' ' + st.items.length + ' ' + tr(n > 1 ? 'ont une valeur.' : 'a une valeur.') : ''; note.classList.toggle('hidden', !st.param); }
-    var options = [{ value: null, label: tr('Aucun') }].concat(st.params.map(function (p) { return { value: p.cle, label: p.nom }; }));
-    var ruler = TMT.ui.ruler({ options: options, value: st.param, label: tr('Paramètre'), onChange: function (v) { setParam(v); sayNote(); } });
-    card.appendChild(head); card.appendChild(ruler); card.appendChild(note); sayNote();
-    veil.appendChild(card); veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
-    document.addEventListener('keydown', onKey, true); document.body.appendChild(veil);
-    var first = card.querySelector('.cmpClose'); if (first && first.focus) first.focus({ preventScroll: true });
+  // ---------- Rangée sous l'axe des dates : pastille de paramètre (glisser gauche/droite) + une puce par activité (toucher = afficher/masquer) ----------
+  function options() { return [null].concat(st.params.map(function (p) { return p.cle; })); }
+  function renderPill() {
+    if (!pill) return;
+    var pd = paramDef(), op = options(); nameEl.textContent = pd ? pd.nom : tr('Aucun paramètre'); dotsEl.textContent = '';
+    op.forEach(function (_, i) { var d = el('span', 'otDot' + (i === st.pi ? ' on' : '')); dotsEl.appendChild(d); });
   }
-  function setParam(v) { st.param = v || null; if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param ? 1 : 0; animate(); }
+  function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
+  function renderChips() {
+    if (!legend) return;
+    chips.forEach(function (c) { legend.removeChild(c); }); chips = [];
+    lanes.forEach(function (L) {
+      var on = !st.off[L.id], b = el('button', 'otChip' + (on ? ' on' : ' cmpGlass'), L.name || ''); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on) b.style.background = L.color || ''; // couleur de donnée de l'activité (R16)
+      b.addEventListener('click', function () {
+        var now = !st.off[L.id], shown = lanes.filter(function (q) { return !st.off[q.id]; }).length;
+        if (now && shown === 1) return; // au moins une activité reste affichée
+        st.off[L.id] = now; renderChips(); schedule();
+      });
+      legend.appendChild(b); chips.push(b);
+    });
+  }
+  function bindPill() {
+    var d = null;
+    pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    legend.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    pill.addEventListener('pointerdown', function (e) { if (pill.setPointerCapture) { try { pill.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } d = { x: e.clientX, dx: 0 }; });
+    pill.addEventListener('pointermove', function (e) { if (!d) return; d.dx = e.clientX - d.x; nameEl.style.transform = 'translateX(' + cl(d.dx * .5, -30, 30) + 'px)'; });
+    function end() { if (!d) return; var dx = d.dx; d = null; nameEl.style.transform = ''; if (dx < -30) stepParam(1); else if (dx > 30) stepParam(-1); }
+    pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
+    pill.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { e.preventDefault(); stepParam(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepParam(1); } });
+  }
+  function setParam(v) {
+    st.param = v || null; st.pi = Math.max(0, options().indexOf(st.param));
+    if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param ? 1 : 0; renderPill(); kick();
+  }
 
   // ---------- Toucher un point : l'ancien arbre, avec le panneau de l'objectif ----------
   function openObjectif(id) {
@@ -292,19 +346,20 @@
   }
 
   // ---------- Montage, chargement, affichage ----------
-  function copyMargins() { // le cadre de l'ancien arbre (posé entre l'en-tête et la barre du bas) est la source unique des marges
+  function copyMargins() { // le cadre de l'ancien arbre (posé entre l'en-tête et la barre du bas) est la source unique des marges verticales ; l'axe des prix est collé au bord de l'écran
     if (!tree || !wrap) return;
-    ['--ar-top', '--ar-left', '--ar-right', '--ar-bot', '--ar-pad'].forEach(function (k) { var v = tree.style.getPropertyValue(k); if (v) wrap.style.setProperty(k, v); });
+    ['--ar-top', '--ar-bot', '--ar-pad'].forEach(function (k) { var v = tree.style.getPropertyValue(k); if (v) wrap.style.setProperty(k, v); });
   }
   function build() {
     tree = document.getElementById('goalsObjArbre'); if (!tree || !tree.parentNode || wrap) return;
     wrap = el('div', 'otWrap hidden'); wrap.id = 'goalsObjTemps';
-    var top = el('div', 'otTop'); btn = el('button', 'projectChip otParam', tr('Paramètre')); btn.type = 'button'; btn.addEventListener('click', openParam); top.appendChild(btn);
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
-    wrap.appendChild(top); wrap.appendChild(plot);
+    legend = el('div', 'otLeg'); pill = el('button', 'otPill cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Paramètre'));
+    nameEl = el('span', 'otPillName'); dotsEl = el('span', 'otPillDots'); pill.appendChild(nameEl); pill.appendChild(dotsEl); legend.appendChild(pill);
+    wrap.appendChild(plot); wrap.appendChild(legend);
     tree.parentNode.insertBefore(wrap, tree.nextSibling);
-    bindGestures();
+    bindGestures(); bindPill(); renderPill();
     if (window.MutationObserver) new MutationObserver(copyMargins).observe(tree, { attributes: true, attributeFilter: ['style'] });
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
   }
@@ -314,20 +369,20 @@
       if (n !== st.seq) return;
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.params = (rs[1] && rs[1].parametres) || []; st.valeurs = (rs[1] && rs[1].valeurs) || {};
-      if (st.param && !paramDef()) { st.param = null; st.ptw = 0; st.pw = 0; }
-      st.loaded = true; prepare(); draw();
+      if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
+      st.loaded = true; prepare(); renderPill(); renderChips(); draw();
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
   function show() {
     build(); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pw = 0; st.ptw = 0; st.ys = 1; st.axHi = st.axHiP = false;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden'); tree.classList.add('otUnder'); document.documentElement.classList.add('otOn');
-    copyMargins(); resetView(); prepare(); draw();
+    copyMargins(); resetView(); prepare(); renderPill(); renderChips(); draw();
     load();
   }
   function hide() {
     st.shown = false; st.seq += 1;
     if (wrap) wrap.classList.add('hidden'); if (tree) tree.classList.remove('otUnder'); document.documentElement.classList.remove('otOn');
   }
-  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, openParam: openParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; } };
+  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
