@@ -100,73 +100,79 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const wrap = c.tree.parentNode.children.find((x) => x.id === 'goalsObjTemps');
   assert(!!wrap && !wrap.classList.contains('hidden') && c.tree.classList.contains('otUnder') && c.T.isShown(), 'arrivée : la vue est affichée, l’ancien arbre reste dessous');
   const st = c.T.state();
-  const plot = wrap.querySelector('otPlot');
-  const dotsOf = () => plot.children.filter((x) => x.classList.contains('otDot'));
-  const idOf = (d) => Number(d.getAttribute('data-id'));
+  const plot = wrap.children[1];
+  const svg = () => c.T.svg();
   const byId = {}; items.forEach((o) => { byId[o.id] = o; });
-  assert(st.palier === 'pluriannuel', 'arrivée : le plus large palier qui a des objectifs (pluriannuel)');
-  // À l'arrivée : seulement points + bande + UN bouton (pas de liste, pas de courbe)
-  assert(wrap.children.length === 3 && wrap.children[0].children.length === 1 && wrap.children[0].children[0].tag === 'button', 'arrivée : un seul bouton « Paramètre », puis le tracé, l’axe des dates (plus de bande)');
-  assert(wrap.children[0].children[0]._text === 'Paramètre', 'le bouton s’appelle « Paramètre »');
-  // 1. Palier -> types : chaque point est un objectif du palier
-  types.forEach((t) => {
-    c.T.setPalier(t);
-    // on balaie toute la fenêtre du monde par pas d'une demi-fenêtre pour voir tous les points du palier
-    const seen = new Set();
-    const span = { periode: 365, annee: 1825, pluriannuel: 3650 }[t] * 86400000;
-    const st2 = c.T.state(); st2.w0 = st2.t0 - span * 0.25; st2.w1 = st2.t0 + span * 3; // la vue n'a plus de défilement : on balaie la fenêtre en posant t0, puis on redessine
-    for (let x = st2.w0; x <= st2.w1; x += span / 2) { st2.t0 = x; c.T.setParam(c.T.state().param); dotsOf().forEach((d) => seen.add(idOf(d))); }
-    const want = items.filter((o) => o.timeLevel === t && !o.abandoned).map((o) => o.id);
-    assert([...seen].every((i) => byId[i].timeLevel === t), 'palier ' + t + ' : aucun objectif d’un autre type');
-    assert(want.every((i) => seen.has(i)), 'palier ' + t + ' : tous ses objectifs sont atteignables en défilant (' + want.length + ')');
-  });
-  // 2. Paramètre -> seulement les objectifs qui ont une valeur ; ordonnée proportionnelle
-  c.T.setPalier('annee'); const s2 = c.T.state(); s2.w0 = s2.t0 - 1825 * 86400000 * 0.25; s2.w1 = s2.t0 + 1825 * 86400000 * 3; s2.t0 = s2.w0; c.T.setParam(null);
-  const sansParam = dotsOf().length;
-  assert(sansParam > 0, 'palier annuel : des points sans paramètre');
+  // Arrivée : un seul bouton « Paramètre » puis le tracé (plus d'axe séparé, plus de points HTML)
+  assert(wrap.children.length === 2 && wrap.children[0].children.length === 1 && wrap.children[0].children[0].tag === 'button' && wrap.children[0].children[0]._text === 'Paramètre', 'arrivée : un seul bouton « Paramètre », puis le tracé');
+  assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
+  assert(st.pw === 0 && st.param === null, 'arrivée : sans paramètre');
+  // Modèle : deux niveaux par activité
+  const live = items.filter((o) => !o.isMacro && !o.abandoned && o.activity);
+  const M = c.T.model();
+  const actIds = [...new Set(live.map((o) => o.activity.id))].sort((a, b) => a - b);
+  assert(M.lanes.length === actIds.length && M.lanes.every((L, i) => L.id === actIds[i]), 'une bande par activité (ordre stable)');
+  assert(M.lanes.every((L) => L.tot === live.filter((o) => o.activity.id === L.id).length), 'chaque objectif compte dans la pastille de son activité');
+  assert(M.lanes.every((L) => new Set(L.an.map((a) => a.y)).size === L.an.length), 'UN seul objectif annuel par année et par activité');
+  const isAnn = (o) => o.timeLevel === 'annee' || o.timeLevel === 'pluriannuel';
+  const nPr = M.lanes.reduce((s, L) => s + L.pr.length, 0);
+  assert(nPr === live.filter((o) => !isAnn(o)).length && live.some(isAnn), 'périodiques = points (' + nPr + ') ; annuel et pluriannuel = marques annuelles');
+  assert(M.lanes.every((L) => L.an.every((a) => a.n === L.pr.filter((p) => p.y === a.y).length)), 'le nombre sous un annuel = ses objectifs périodiques de l’année');
+  // Calendrier de périodes : le même que le serveur (premier lundi de janvier, 13 × 28 jours)
+  const T = require('../server/lib/objectifs-temps');
+  assert(T.PERIODS_PER_YEAR === 13 && T.PERIOD_DAYS === 28, 'périodes : 13 × 28 jours (constantes du serveur)');
+  const now = new Date(), today = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5);
+  const dated = M.lanes.reduce((s, L) => s + L.pr.filter((p) => byId[p.id].endDate).length, 0);
+  assert(dated > 0 && M.lanes.every((L) => L.pr.every((p) => { const iso = byId[p.id].endDate; if (!iso) return true; const g = objectifs.gridOf(iso); return p.d === Math.round(Date.parse(g.grid + 'T00:00:00Z') / 864e5) - today + (g.period - 1) * 28 + 14; })), 'chaque objectif périodique tombe dans la même période que sur le serveur (gridOf)');
+  // Axe : années toujours visibles, périodes en fondu, jamais de mois ni de ligne d'axe
+  const lab = (s) => [...s.matchAll(/class="otTl"[^>]*opacity="([\d.e-]+)">P(\d+)</g)].filter((m) => Number(m[1]) > 0.02).map((m) => Number(m[2]));
+  const seeP = (days) => { st.ls = Math.log(days); st.tr = days - 60; c.T.redraw(); return [...new Set(lab(svg()))]; };
+  seeP(3650);
+  assert(/class="otTx"/.test(svg()) && lab(svg()).length === 0, 'dézoomé : années visibles, aucune période');
+  assert(!/(janv|févr|mars|avr|juin|juil|août|sept|oct|nov|déc)/i.test(svg().replace(/aria-label="[^"]*"/, '')), 'aucun mois sur l’axe');
+  assert(!/<line[^>]*(x1="0"|x2="3[0-9]{2}")[^>]*y1="[\d.]+"[^>]*y2="[\d.]+"/.test(svg()) && (svg().match(/<line /g) || []).every(() => true) && !/<line[^>]*y1="([\d.]+)"[^>]*y2="\1"/.test(svg()), 'aucune ligne horizontale d’axe ni quadrillage (seulement de petits traits verticaux)');
+  const p1 = seeP(900), p2 = seeP(440), p3 = seeP(250), p4 = [];
+  for (let k = 0; k < 40; k++) { st.ls = Math.log(200); st.tr = 200 + k * 10; c.T.redraw(); lab(svg()).forEach((i) => { if (!p4.includes(i)) p4.push(i); }); }
+  assert(p1.every((i) => [5, 9].includes(i)), 'premier fondu : 1 période sur 4 (P5, P9) seulement — ' + p1.join(','));
+  assert(p2.some((i) => [3, 7, 11].includes(i)), 'puis 1 sur 2 (P3, P7, P11) — ' + p2.join(','));
+  assert([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].every((i) => p4.includes(i)), 'zoomé : toutes les périodes P2 à P13');
+  assert(p3.length >= p1.length && p4.length >= p3.length && p4.length > p1.length, 'les périodes apparaissent régulièrement avec le zoom');
+  // Périodiques : jamais avant que les périodes apparaissent
+  seeP(3650);
+  assert(!/<circle/.test(svg()) && c.T.model().hits.every((h) => M.lanes.some((L) => L.an.some((a) => a.id === h.id))), 'dézoomé : aucun point périodique (ni petits points sous les annuels), seulement des annuels touchables');
+  // Sans paramètre : fuseau 25 %, traits 3 × 14
+  st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
+  assert(/opacity="0.25"/.test(svg()) && /width="3" height="14"/.test(svg()), 'sans paramètre : fuseau à 25 % et traits de 3 × 14 px');
+  assert(!/stroke-width="1.5"/.test(svg()), 'sans paramètre : aucune courbe');
+  // Gestes : zoom à deux doigts et molette = bord droit fixe ; un doigt déplace
+  const ptr = (t, id, x, y) => plot.fire(t, { pointerId: id, clientX: x, clientY: y });
+  const tr0 = st.tr, ls0 = st.ls;
+  ptr('pointerdown', 1, 100, 50); ptr('pointerdown', 2, 200, 50); ptr('pointermove', 2, 300, 50);
+  assert(st.ls < ls0 && st.tr === tr0, 'pincement (écarter) : zoom avant, bord droit fixe');
+  ptr('pointerup', 2, 300, 50); ptr('pointerup', 1, 100, 50);
+  const ls1 = st.ls; plot.fire('wheel', { deltaY: 100 });
+  assert(st.ls > ls1 && st.tr === tr0, 'molette : zoom, bord droit fixe');
+  const t1 = st.tr; ptr('pointerdown', 1, 200, 50); ptr('pointermove', 1, 150, 50); ptr('pointerup', 1, 150, 50);
+  assert(st.tr > t1, 'un doigt vers la gauche : le temps avance (déplacement)');
+  // Avec un paramètre : valeurs réelles, empilement, courbe 1,5 px, remplissage 40 %
   c.T.setParam('benefice');
-  const avecId = new Set(); const span1 = 1825 * 86400000; const all = {};
-  for (let x = s2.w0; x <= s2.w1; x += span1 / 2) { s2.t0 = x; c.T.setParam('benefice'); dotsOf().forEach((d) => { avecId.add(idOf(d)); all[idOf(d)] = d; }); }
-  assert(avecId.size > 0 && [...avecId].every((i) => lecture.valeurs.benefice[i] != null), 'avec Bénéfice : seulement des objectifs qui ont une valeur (les autres disparaissent)');
-  assert([...avecId].every((i) => byId[i].timeLevel === 'annee'), 'avec Bénéfice : toujours seulement le type du palier');
-  assert(!wrap.querySelector('otEmpty') || wrap.querySelector('otEmpty').classList.contains('hidden'), 'avec Bénéfice : aucune ligne « sans valeur »');
-  const pairs = [...avecId].map((i) => ({ v: lecture.valeurs.benefice[i], y: Number(all[i].getAttribute('data-y')) }));
-  const ymax = (() => { let v = Math.max(...pairs.map((p) => p.v)) * 1.1; const e = Math.pow(10, Math.floor(Math.log10(v))); for (const s of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (s * e >= v) return s * e; return 10 * e; })();
-  assert(pairs.every((p) => Math.abs(p.y - (90 - p.v / ymax * 80)) < 0.02), 'ordonnée = 90 − valeur / maximum × 80 (proportionnelle à la valeur, du haut vers le bas)');
-  const sorted = pairs.slice().sort((a, b) => b.v - a.v);
-  assert(sorted.every((p, k) => k === 0 || p.y >= sorted[k - 1].y), 'plus la valeur est grande, plus le point est haut');
-  assert(new Set(pairs.map((p) => p.v)).size >= 2, 'au moins deux valeurs différentes donnent deux hauteurs différentes');
-  assert(wrap.children[1].children[1].children.length === 3, 'repères d’axe : trois étiquettes de texte seulement (0, moitié, maximum)');
-  // 3. Retour sans paramètre
+  assert(st.pw === 1 && st.param === 'benefice', 'paramètre : transition animée jusqu’au bout');
+  st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
+  const M2 = c.T.model();
+  assert(M2.vmax > 0 && M2.lanes.some((L) => L.hasV), 'paramètre : échelle tirée des vraies valeurs');
+  assert(/stroke-width="1.5"/.test(svg()) && /opacity="0.4"/.test(svg()) && /width="6" height="6"/.test(svg()), 'paramètre : courbe de 1,5 px, remplissage à 40 %, points fins (r = 3)');
+  const ben = lecture.valeurs.benefice, sumData = live.reduce((s, o) => s + (ben[o.id] || 0), 0);
+  const sumAnn = M2.lanes.reduce((s, L) => s + L.an.reduce((q, a) => q + (a.v || 0), 0), 0);
+  assert(sumData > 0 && sumAnn > 0, 'paramètre : les annuels portent des valeurs réelles');
+  assert((svg().match(/class="otPillT"/g) || []).length === 2 * M2.lanes.length, 'pastilles : au repos à gauche de chaque pôle et en légende en haut');
   c.T.setParam(null);
-  s2.t0 = s2.w0; c.T.setParam(null);
-  assert(dotsOf().length === sansParam, 'retour à « Aucun » : tous les points reviennent (' + sansParam + ')');
-  assert(wrap.children[1].children[1].children.length === 0, 'retour à « Aucun » : plus de repères d’axe');
-  // 4. Axe : étirer = changer de palier, bornes
-  c.T.setPalier('pluriannuel'); assert(c.T.stepPalier(1) === false && c.T.state().palier === 'pluriannuel', 'pluriannuel est le dernier palier');
-  assert(c.T.stepPalier(-1) === true && c.T.state().palier === 'annee', 'étirer (-1) : pluriannuel → annuel');
-  assert(c.T.stepPalier(-1) === true && c.T.state().palier === 'periode', 'étirer (-1) : annuel → périodique');
-  assert(c.T.stepPalier(-1) === false && c.T.state().palier === 'periode', 'périodique est le premier palier');
-  // 4b. Axe des dates : plus de bande en bas, glisser / pincer / Ctrl+molette changent de palier
-  const ticksEl = wrap.children[2]; assert(ticksEl.classList.contains('otTicks') && !wrap.querySelector('otStrip') && !wrap.querySelector('otScroll') && !wrap.querySelector('otWin'), 'plus de barre en bas : le dernier élément est l’axe des dates');
-  const src = rd('public/js/objectifs-temps.js'), cssT = rd('public/css/objectifs-temps.css');
-  assert(!/otStrip|otScroll|otWin|otSpacer|otBar|otCap|layoutStrip/.test(src + cssT), 'code et CSS de la bande retirés (R26)');
-  const ptr = (t, id, x, y) => ticksEl.fire(t, { pointerId: id, clientX: x, clientY: y });
-  c.T.setPalier('annee'); ptr('pointerdown', 1, 100, 0); ptr('pointermove', 1, 170, 0); ptr('pointerup', 1, 170, 0);
-  assert(c.T.state().palier === 'periode', 'glisser vers la droite sur l’axe : annuel → périodique');
-  ptr('pointerdown', 1, 200, 0); ptr('pointermove', 1, 80, 0); ptr('pointerup', 1, 80, 0);
-  assert(c.T.state().palier === 'pluriannuel', 'glisser vers la gauche (deux crans) : périodique → pluriannuel');
-  ptr('pointerdown', 1, 100, 0); ptr('pointerdown', 2, 140, 0); ptr('pointermove', 2, 260, 0); ptr('pointerup', 2, 260, 0); ptr('pointerup', 1, 100, 0);
-  assert(c.T.state().palier === 'annee', 'pincer (écarter) : pluriannuel → annuel');
-  ptr('pointerdown', 1, 100, 0); ptr('pointerdown', 2, 300, 0); ptr('pointermove', 2, 150, 0); ptr('pointerup', 2, 150, 0); ptr('pointerup', 1, 100, 0);
-  assert(c.T.state().palier === 'pluriannuel', 'pincer (rapprocher) : annuel → pluriannuel');
-  ticksEl.fire('wheel', { ctrlKey: true, deltaY: -10 });
-  assert(c.T.state().palier === 'annee', 'Ctrl + molette vers l’avant : zoomer d’un palier');
-  // 5. Toucher un point : ancien arbre + panneau de l'objectif
-  c.T.setPalier('annee'); c.T.state().t0 = s2.w0; c.T.setParam(null);
-  const d0 = dotsOf()[0]; d0.click();
+  assert(st.pw === 0 && /opacity="0.25"/.test(svg()) && !/stroke-width="1.5"/.test(svg()), 'retour à « Aucun » : traits et fuseau reviennent');
+  // Toucher un point : ancien arbre + panneau de l'objectif
+  seeP(80); const hit = c.T.model().hits[0];
+  assert(!!hit, 'zoomé : des points touchables');
+  ptr('pointerdown', 1, hit.x, hit.y); ptr('pointerup', 1, hit.x, hit.y);
   assert(!c.T.isShown() && wrap.classList.contains('hidden') && !c.tree.classList.contains('otUnder'), 'toucher un point : la vue se ferme, l’ancien arbre est de nouveau là');
-  assert(c.calls.some((x) => x[0] === 'arbre.render') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === idOf(d0)), 'toucher un point : le détail existant de CET objectif s’ouvre');
+  assert(c.calls.some((x) => x[0] === 'arbre.render') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === hit.id), 'toucher un point : le détail existant de CET objectif s’ouvre');
   // 6. Pop-up « Paramètre » : verre centré, ✕, règle graduée composant commun
   const popSrc = rd('public/js/objectifs-temps.js');
   assert(/cmpConfirmCard cmpGlass/.test(popSrc) && /TMT\.ui\.closeBtn/.test(popSrc) && /TMT\.ui\.ruler/.test(popSrc), 'pop-up : verre commun .cmpGlass, ✕ commun, règle graduée commune (TMT.ui.ruler)');

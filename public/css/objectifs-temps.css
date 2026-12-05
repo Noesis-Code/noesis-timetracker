@@ -1,20 +1,19 @@
-/* « Arbre dans le temps » (js/objectifs-temps.js, 5 déc. 2026) : points d'objectifs posés directement sur le fond (aucun quadrillage), axe des dates du bas, UN bouton « Paramètre ».
-   Aucune couleur nouvelle : jetons de l'app ; la couleur d'un point est celle de son activité (R16, variable --pc). Le verre est .cmpGlass (R31). */
+/* « Arbre dans le temps » (js/objectifs-temps.js, version finale du 5 déc. 2026) : tracé SVG sans fond ni quadrillage, axe des dates du bas, UN bouton « Paramètre ».
+   Aucune couleur nouvelle : jetons de l'app ; la couleur d'une bande est celle de son activité (R16, posée en ligne par le script). Le verre est .cmpGlass (R31). */
 .otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: var(--ar-left, 16px); right: var(--ar-right, 16px); z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 12px var(--ar-pad, 84px); touch-action: pan-y; } /* marge basse = hauteur de la barre des volets (--ar-pad, publiée par l'ancien arbre) */
 .otWrap.hidden { display: none; }
 .objArbre.otUnder { visibility: hidden; pointer-events: none; } /* l'ancien arbre reste en place sous la nouvelle vue : sa mise en page publie toujours les marges communes */
 .otTop { flex: none; display: flex; align-items: center; }
 .otParam { min-height: 44px; padding: 0 20px; color: var(--text); font-weight: 500; }
 .otParam.on { border-color: rgba(var(--purple-rgb), .55); }
-.otPlotRow { flex: 1 1 auto; min-height: 0; display: flex; }
-.otPlot { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }
-.otY { flex: none; width: 48px; position: relative; font-size: 13px; color: var(--text-light); }
-.otY span { position: absolute; left: 8px; transform: translateY(-50%); white-space: nowrap; }
-.otTicks { flex: none; position: relative; height: 44px; touch-action: none; cursor: ew-resize; margin-right: 48px; font-size: 13px; color: var(--text-light); }
-.otTicks span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
-.otDot { position: absolute; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pc, var(--text-light)); transform: translate(-50%, -50%); transition: top .25s ease; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); } /* zone de toucher invisible de 44 px (R25) */
-.otDot:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+.otPlot { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; cursor: ew-resize; -webkit-user-select: none; user-select: none; } /* un doigt déplace, deux doigts et molette zooment (js/objectifs-temps.js) */
+.otSvg { position: absolute; inset: 0; }
+.otSvg svg { width: 100%; height: 100%; display: block; }
+.otSvg text { font-family: inherit; }
+.otTk { stroke: var(--text); } /* petits traits d'axe seulement : aucune ligne d'axe ni quadrillage */
+.otTx { fill: var(--text); }
+.otTl { fill: var(--text-light); }
+.otPillT { fill: var(--bg); } /* texte des pastilles en creux */
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
 /* Pop-up « Paramètre » : verre commun centré (.cmpConfirmVeil / .cmpConfirmCard / .cmpGlass), ✕ en haut à droite ; la règle graduée est le composant commun de composants.css (R29). */
 .otPopHead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
