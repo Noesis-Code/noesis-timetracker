@@ -1030,7 +1030,7 @@
   // clair) — valable pour n'importe quelle couleur des deux palettes,
   // puisqu'elles sont justement construites pour ça (voir PALETTES).
   function textColorForTheme(theme) {
-    return '#ffffff'; // sombre uniquement
+    return 'var(--bg)'; // texte EN CREUX (couleur du fond de l'app), jamais clair (5 déc. 2026)
   }
 
   // Applique le thème clair/sombre à toute l'app (attribut sur <html>, lu
@@ -4213,7 +4213,7 @@
   // 50 : la couleur d'origine de l'activité, souvent dans les tons moyens à
   // foncés d'un thème sombre, reste alors du côté "texte blanc" comme avant.
   function readableTextOn(hex) {
-    return labLightness(hex) > 56 ? '#222222' : '#ffffff';
+    return 'var(--bg)'; // règle unique : texte EN CREUX (couleur du fond de l'app), quelle que soit la nuance (5 déc. 2026)
   }
 
   // 17 septembre 2026 (discussion "Objectifs — Titres des catégories"),
