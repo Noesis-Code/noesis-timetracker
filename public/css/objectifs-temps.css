@@ -14,6 +14,11 @@
 .otTx { fill: var(--text); }
 .otTl { fill: var(--text-light); }
 .otPillT { fill: var(--bg); } /* texte des pastilles en creux */
+.otStopT { stop-color: var(--text); } /* masque « avant aujourd'hui plus pâle » (canal alpha seulement) */
+.otStopB { stop-color: var(--bg); } /* fond opaque sous chaque couche : aucune couleur d'arrière-plan ne transparaît */
+.otTagBg { fill: var(--bg); } /* cadre des étiquettes de valeur */
+.otHi { fill: var(--text); opacity: .07; } /* zone éclaircie pendant un glissement (dates en bas, valeurs à droite) */
+.otToday { stroke: var(--text); opacity: .5; } /* pointillé « aujourd'hui » */
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
 /* Pop-up « Paramètre » : verre commun centré (.cmpConfirmVeil / .cmpConfirmCard / .cmpGlass), ✕ en haut à droite ; la règle graduée est le composant commun de composants.css (R29). */
 .otPopHead { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }

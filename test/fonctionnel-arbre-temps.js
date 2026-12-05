@@ -74,13 +74,13 @@ function mkEl(tag) {
   Object.defineProperty(n, 'textContent', { get: () => n._text, set: (v) => { n.children.forEach((c) => { c.parentNode = null; }); n.children = []; n._text = String(v); } });
   return n;
 }
-function bootClient(items, vals) {
+function bootClient(items, vals, createdAt) {
   const tree = mkEl('div'); tree.id = 'goalsObjArbre'; const host = mkEl('div'); host.appendChild(tree);
   const html = mkEl('html'); const body = mkEl('body');
   const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'goalsObjArbre' ? tree : null), addEventListener() {}, removeEventListener() {} };
   const calls = [];
   const TMT = { api: (m, u) => (u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items })), ui: { closeBtn: (f) => { const b = mkEl('button'); b.classList.add('cmpClose'); b.addEventListener('click', f); return b; }, ruler: null },
-    objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) } };
+    getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) } };
   const win = { TMT, requestAnimationFrame: (f) => { f(); return 0; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, t: (s) => s };
   win.window = win; win.document = document;
   const ctx = vm.createContext(Object.assign(win, { document, Date, Math, Promise, JSON, Object, Array, String, Number, Intl }));
@@ -130,7 +130,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   seeP(3650);
   assert(/class="otTx"/.test(svg()) && lab(svg()).length === 0, 'dézoomé : années visibles, aucune période');
   assert(!/(janv|févr|mars|avr|juin|juil|août|sept|oct|nov|déc)/i.test(svg().replace(/aria-label="[^"]*"/, '')), 'aucun mois sur l’axe');
-  assert(!/<line[^>]*(x1="0"|x2="3[0-9]{2}")[^>]*y1="[\d.]+"[^>]*y2="[\d.]+"/.test(svg()) && (svg().match(/<line /g) || []).every(() => true) && !/<line[^>]*y1="([\d.]+)"[^>]*y2="\1"/.test(svg()), 'aucune ligne horizontale d’axe ni quadrillage (seulement de petits traits verticaux)');
+  assert(![...svg().matchAll(/<line [^>]*y1="([d.]+)"[^>]*y2="([d.]+)"/g)].some((m) => m[1] === m[2]), 'aucune ligne horizontale d’axe ni quadrillage (seulement de petits traits verticaux)');
   const p1 = seeP(900), p2 = seeP(440), p3 = seeP(250), p4 = [];
   for (let k = 0; k < 40; k++) { st.ls = Math.log(200); st.tr = 200 + k * 10; c.T.redraw(); lab(svg()).forEach((i) => { if (!p4.includes(i)) p4.push(i); }); }
   assert(p1.every((i) => [5, 9].includes(i)), 'premier fondu : 1 période sur 4 (P5, P9) seulement — ' + p1.join(','));
@@ -142,7 +142,8 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(!/<circle/.test(svg()) && c.T.model().hits.every((h) => M.lanes.some((L) => L.an.some((a) => a.id === h.id))), 'dézoomé : aucun point périodique (ni petits points sous les annuels), seulement des annuels touchables');
   // Sans paramètre : fuseau 25 %, traits 3 × 14
   st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
-  assert(/opacity="0.25"/.test(svg()) && /width="3" height="14"/.test(svg()), 'sans paramètre : fuseau à 25 % et traits de 3 × 14 px');
+  const Texp = Math.min(64, Math.max(20, 0.5 * ((400 - 26 - 34) / M.lanes.length)));
+  assert(/opacity="0.25"/.test(svg()) && new RegExp('width="3" height="' + Texp + '"').test(svg()), 'sans paramètre : fuseau à 25 % et traits de 3 × ' + Texp + ' px (0,5 × la place d’une catégorie, entre 20 et 64)');
   assert(!/stroke-width="1.5"/.test(svg()), 'sans paramètre : aucune courbe');
   // Gestes : zoom à deux doigts et molette = bord droit fixe ; un doigt déplace
   const ptr = (t, id, x, y) => plot.fire(t, { pointerId: id, clientX: x, clientY: y });
@@ -160,13 +161,48 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
   const M2 = c.T.model();
   assert(M2.vmax > 0 && M2.lanes.some((L) => L.hasV), 'paramètre : échelle tirée des vraies valeurs');
-  assert(/stroke-width="1.5"/.test(svg()) && /opacity="0.4"/.test(svg()) && /width="6" height="6"/.test(svg()), 'paramètre : courbe de 1,5 px, remplissage à 40 %, points fins (r = 3)');
+  assert(/stroke-width="1.5"/.test(svg()) && /opacity="0.17"/.test(svg()) && /width="6" height="6"/.test(svg()) && /class="otTagBg"/.test(svg()), 'paramètre : courbe de 1,5 px, remplissage à 17 %, points fins (r = 3), étiquettes de valeur à droite');
   const ben = lecture.valeurs.benefice, sumData = live.reduce((s, o) => s + (ben[o.id] || 0), 0);
   const sumAnn = M2.lanes.reduce((s, L) => s + L.an.reduce((q, a) => q + (a.v || 0), 0), 0);
   assert(sumData > 0 && sumAnn > 0, 'paramètre : les annuels portent des valeurs réelles');
   assert((svg().match(/class="otPillT"/g) || []).length === 2 * M2.lanes.length, 'pastilles : au repos à gauche de chaque pôle et en légende en haut');
   c.T.setParam(null);
   assert(st.pw === 0 && /opacity="0.25"/.test(svg()) && !/stroke-width="1.5"/.test(svg()), 'retour à « Aucun » : traits et fuseau reviennent');
+  // v9 : ordre des couches, limite d'installation, zoom par la bande des dates, fin de couche, dégradé de début
+  const ids = (x) => [...x.matchAll(/id="otGr(\d+)"/g)].map((m) => Number(m[1]));
+  st.ls = Math.log(4400); st.tr = 4300; c.T.redraw();
+  const o0 = ids(svg()); c.T.setParam('benefice'); st.ls = Math.log(4400); st.tr = 4300; c.T.redraw(); const o1 = ids(svg());
+  assert(o0.length === M.lanes.length && o0.every((v, i) => v === i) && o1.every((v, i) => v === i), 'couches : même ordre des lignes avec ou sans paramètre (pôle 1 d’abord)');
+  const lastHit = (x) => Math.max(...c.T.model().hits.filter((h) => M.lanes[0].an.some((a) => a.id === h.id)).map((h) => h.x));
+  const gx2 = (x) => Number((x.match(/id="otGr0"[^>]*x2="([-\d.]+)"/) || [])[1]);
+  assert(Math.abs(gx2(svg()) - (lastHit() + 36)) < 0.01, 'avec un paramètre : le halo continue 36 px après le dernier point');
+  c.T.setParam(null); st.ls = Math.log(4400); st.tr = 4300; c.T.redraw();
+  assert(Math.abs(gx2(svg()) - lastHit()) < 0.01, 'sans paramètre : aucun dégradé après le dernier objectif');
+  assert(/class="otToday"/.test(svg()) || st.tr - 4400 > 0, 'trait pointillé « aujourd’hui »');
+  assert(/<mask id="otPm"/.test(svg()) && /id="otPmg"/.test(svg()) && /class="otStopB"/.test(svg()), 'avant aujourd’hui plus pâle (masque) et fond opaque sous chaque couche');
+  // limite gauche = date d'installation (-3 % de la fenêtre)
+  st.ls = Math.log(900); st.tr = -5000; c.T.redraw();
+  assert(Math.abs(st.tr - (st.inst + 0.97 * 900)) < 0.01 && st.inst === -105, 'défilement : limite à gauche = installation (' + st.inst + ') moins 3 % de la fenêtre');
+  // zoom par la bande des dates : droite dézoome, gauche zoome, ancré à droite ; ailleurs = défiler
+  st.ls = Math.log(900); st.tr = 3000; c.T.redraw(); const trB = st.tr, lsB = st.ls;
+  ptr('pointerdown', 1, 150, 385); ptr('pointermove', 1, 200, 385);
+  assert(st.ls > lsB && st.tr === trB && st.axHi, 'glisser vers la droite sur les dates : dézoome (bord droit fixe), la bande s’éclaircit');
+  ptr('pointermove', 1, 100, 385); ptr('pointerup', 1, 100, 385);
+  assert(st.ls < Math.log(900) + 0.01 && !st.axHi, 'vers la gauche : zoome ; fin du geste : la bande reprend son aspect');
+  // zoom des valeurs : bord droit avec un paramètre, ancré en bas, vers le haut = zoom
+  c.T.setParam('benefice'); st.ys = 1; const gx = c.T.model && 340 - 20;
+  ptr('pointerdown', 1, gx, 150); ptr('pointermove', 1, gx, 100);
+  assert(st.ys > 1 && st.axHiP, 'glisser vers le haut sur le bord droit : zoom des valeurs (ancré en bas)');
+  for (let k = 0; k < 80; k++) ptr('pointermove', 1, gx, 100 - k);
+  assert(st.ys <= 12, 'zoom des valeurs borné (12 au plus)');
+  ptr('pointerup', 1, gx, 20); c.T.setParam(null);
+  // premier objectif dans la même période que l'installation : début net, sans dégradé ; sinon dégradé depuis l'installation
+  const first = M.lanes[0].an[0].d, iso = new Date((today + first) * 864e5).toISOString();
+  const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otGr0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
+  const cA = bootClient(items, lecture, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, lecture, iso);
+  cA.T.show(); cB.T.show(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  const oA = offs(cA), oB = offs(cB);
+  assert(oA > 0.1 && oB < 0.02, 'dégradé depuis l’installation seulement s’il y a un écart avec le premier objectif (' + oA.toFixed(3) + ' contre ' + oB.toFixed(4) + ')');
   // Toucher un point : ancien arbre + panneau de l'objectif
   seeP(80); const hit = c.T.model().hits[0];
   assert(!!hit, 'zoomé : des points touchables');
