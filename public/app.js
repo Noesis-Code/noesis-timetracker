@@ -5111,7 +5111,7 @@
     series.push({
       id: '__total__',
       name: t('Total'),
-      color: textColorForTheme(currentTheme),
+      color: '#ffffff', // courbe Total : blanche comme avant (pas un titre sur cellule colorée, donc hors règle « en creux »)
       isTotal: true,
       values: sortedDays.map(function (d) { return d.totalSeconds; }),
     });
