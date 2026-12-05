@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maquette arbre dans le temps (finale du 5 déc. 2026)</title>
+<style>body{margin:0;background:#0B0A0A;padding:12px}</style></head><body>
+<!-- MAQUETTE VALIDÉE par Émilien (5 déc. 2026) : « C'est parfait. Je veux que tu codes ça. » Le code de l'app doit reproduire ce rendu et ce comportement à l'identique. Les données ci-dessous sont fictives. -->
+<div style="font-family:system-ui,sans-serif;max-width:420px;color:#F3EEE8">
+<div style="display:flex;gap:6px;margin-bottom:8px">
+<button id="p0" style="flex:1;padding:9px 4px;border-radius:10px;border:2px solid #9C8CC8;background:transparent;color:inherit;font-size:12px">Aucun paramètre</button>
+<button id="p1" style="flex:1;padding:9px 4px;border-radius:10px;border:2px solid transparent;background:transparent;color:inherit;font-size:12px">Paramètre : prix</button></div>
+<div style="background:#131219;border-radius:14px;touch-action:none"><svg id="svg" style="width:100%;height:300px;display:block;touch-action:none"></svg></div>
+<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button id="zo" style="width:44px;height:44px;border-radius:12px;border:1px solid rgba(243,238,232,.3);background:transparent;color:inherit;font-size:20px">−</button>
+<input id="sl" type="range" min="0" max="1000" step="1" style="flex:1"><button id="zi" style="width:44px;height:44px;border-radius:12px;border:1px solid rgba(243,238,232,.3);background:transparent;color:inherit;font-size:20px">+</button></div>
+<div id="info" style="font-size:12px;color:#A59E96;margin-top:6px;line-height:1.5"></div></div>
+<script>
+var BG='#131219',TX='#F3EEE8',LT='#A59E96';
+// Deux niveaux seulement : UN objectif annuel par année et par pôle (échéance = dernier jour de l'année) + des objectifs périodiques (numéro de période 1..13, période = 28 jours, année = 13 périodes)
+var lanes=[{n:'Budget',c:'#7462a6',ann:[2027,2028,2029,2030,2032,2035],per:{2027:[2,3,5,7,7,10,12],2028:[1,4,8]}},
+{n:'Clients',c:'#0b5661',ann:[2027,2028,2029,2031,2033],per:{2027:[1,2,6,9,9,11],2028:[3,5]}},
+{n:'Équipe',c:'#99253c',ann:[2027,2029,2030,2034],per:{2027:[4,5,8,13]}}];
+var pw=0,ptw=0,MINS=40,MAXS=4400,tr=3800,ls=Math.log(3650),tls=ls,svg=document.getElementById('svg'),W,H=300,base=new Date(2026,11,5);
+var LV=[],lev=[[5,9],[3,7,11],[2,4,6,8,10,12,13]],G=[4,2,1];
+lev.forEach(function(a,l){a.forEach(function(i){LV[i-1]=l})});
+function E(t,a,s){return'<'+t+' '+a+(s!==undefined?'>'+s+'</'+t+'>':'/>')}
+function off(d){return Math.round((d-base)/864e5)}
+function cl(v,a,b){return Math.max(a,Math.min(b,v))}
+function lerp(a,b,t){return a+(b-a)*t}
+function val(t,li,own){var v=.5+.34*Math.sin(t/520+li*2.1);if(own)v+=.1*Math.sin(t/23+li);return cl(v,.1,.94)*.38}
+function btn(id,on){document.getElementById(id).style.borderColor=on?'#9C8CC8':'transparent'}
+function draw(){
+ W=svg.clientWidth;var span=Math.exp(ls),pL=12,Lm=W-24,Lc=H-34,lanesTop=34,laneSz=(Lc-lanesTop)/3,y0=Lc-6,yTop=40;
+ function pos(t){return pL+Lm-(tr-t)*Lm/span}
+ var o='<defs><filter id="goo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter></defs>';
+ var ty0=new Date(base.getTime()+(tr-span)*864e5).getFullYear()-1,ty1=new Date(base.getTime()+tr*864e5).getFullYear()+1;
+ var pxD=Lm/span,pxP=28*pxD,tk=Lc+4,yb=Lc+28,ra=cl((pxP-7)/8,0,1);
+ for(var y=ty0;y<=ty1;y++){var j=off(new Date(y,0,1)),jn=off(new Date(y+1,0,1)),x=pos(j),yw=(jn-j)*pxD,big=y%5===0;
+  if(x>pL+8&&x<W-8){o+=E('line','x1="'+x+'" y1="'+tk+'" x2="'+x+'" y2="'+(tk+(big?13:10))+'" stroke="rgba(243,238,232,'+(big?.7:.45)+')"');
+   o+=E('text','x="'+x+'" y="'+(yb+4)+'" fill="'+TX+'" font-size="'+(big?12:11)+'" font-weight="'+(big?600:400)+'" text-anchor="middle"',yw>44?y:"’"+String(y).slice(2));}
+  for(var i=2;i<=13;i++){var l=LV[i-1],cx=pos(j+(i-1)*28);if(cx<pL+8||cx>W-8)continue;var a=cl((G[l]*pxP-28)/10,0,1),dt=cx-x;if(dt<30)a*=cl((dt-20)/10,0,1);var dn=pos(jn)-cx;if(dn<30)a*=cl((dn-20)/10,0,1);
+   if(a>0){o+=E('line','x1="'+cx+'" y1="'+tk+'" x2="'+cx+'" y2="'+(tk+5)+'" stroke="rgba(243,238,232,'+(.4*a)+')"');o+=E('text','x="'+cx+'" y="'+(yb+4)+'" fill="'+LT+'" font-size="10" text-anchor="middle" opacity="'+a+'"','P'+i)}}
+ }
+ var L=lanes.map(function(ln,k){var cc=lanesTop+k*laneSz+laneSz/2,an=[],pr=[],tot=0;
+  ln.ann.forEach(function(yy){tot++;var jn=off(new Date(yy+1,0,1));an.push({m:pos(jn-1),v:val(jn-1,k,0),n:(ln.per[yy]||[]).length})});
+  Object.keys(ln.per).forEach(function(yy){var j=off(new Date(+yy,0,1));ln.per[yy].forEach(function(p){tot++;var d=j+(p-1)*28+14;pr.push({m:pos(d),own:val(d,k,1)})})});
+  an.sort(function(a,b){return a.m-b.m});
+  function vb(m){if(m<=an[0].m)return an[0].v;for(var i=1;i<an.length;i++)if(m<=an[i].m){var f=(m-an[i-1].m)/(an[i].m-an[i-1].m);return lerp(an[i-1].v,an[i].v,f)}return an[an.length-1].v}
+  pr.forEach(function(p){var b=vb(p.m);p.v=b+(p.own-b)*ra});
+  var all=an.map(function(a){return{m:a.m,v:a.v}});if(ra>0)pr.forEach(function(p){all.push({m:p.m,v:p.v})});all.sort(function(a,b){return a.m-b.m});
+  return{ln:ln,k:k,cc:cc,an:an,pr:pr,all:all,tot:tot}});
+ function vAt(Lk,x){var a=Lk.all;if(x<=a[0].m)return a[0].v;for(var i=1;i<a.length;i++)if(x<=a[i].m){var f=(x-a[i-1].m)/(a[i].m-a[i-1].m||1);return lerp(a[i-1].v,a[i].v,f)}return a[a.length-1].v}
+ function cum(k,x){var s=0;for(var j=0;j<=k;j++)s+=vAt(L[j],x);return s}
+ function yS(c){return y0-c/1.2*(y0-yTop)}
+ var grid=[];L.forEach(function(Lk){Lk.all.forEach(function(p){grid.push(p.m)})});grid.sort(function(a,b){return a-b});
+ L.forEach(function(Lk){var ln=Lk.ln,k=Lk.k,cc=Lk.cc,all=Lk.all;
+  var left=lerp(all[0].m,grid[0],pw),right=lerp(all[all.length-1].m,grid[grid.length-1],pw);
+  var xs=[left].concat(grid.filter(function(x){return x>left&&x<right})).concat([right]);
+  var top_='',bot_='',line='';
+  xs.forEach(function(x,i){var yt=lerp(cc-7,yS(cum(k,x)),pw);top_+=(i?'L':'M')+x+' '+yt;line+=(i?'L':'M')+x+' '+yt});
+  for(var i=xs.length-1;i>=0;i--){var x=xs[i];bot_+='L'+x+' '+lerp(cc+7,k?yS(cum(k-1,x)):y0,pw)}
+  o+=E('path','d="'+top_+bot_+'Z" fill="'+ln.c+'" opacity="'+lerp(.25,.4,pw)+'"');
+  if(pw>.02)o+=E('path','d="'+line+'" fill="none" stroke="'+ln.c+'" stroke-width="1.5" stroke-linejoin="round" opacity="'+pw+'"');
+  function Yp(x){return lerp(cc,yS(cum(k,x)),pw)}
+  var hw=lerp(1.5,3,pw),hh=lerp(7,3,pw);
+  function shape(x,y){return '<rect x="'+(x-hw)+'" y="'+(y-hh)+'" width="'+(2*hw)+'" height="'+(2*hh)+'" rx="'+hw+'" fill="'+ln.c+'"/>'}
+  var ga='',dots='';
+  Lk.an.forEach(function(a){if(a.m<-20||a.m>W+20)return;var y=Yp(a.m);ga+=shape(a.m,y);if(ra>0&&a.n>0){var cnt=Math.min(a.n,6);for(var d=0;d<cnt;d++)dots+=E('circle','cx="'+(a.m+(d-(cnt-1)/2)*4.5)+'" cy="'+(y+hh+7)+'" r="1.5" fill="'+ln.c+'" opacity="'+ra+'"')}});
+  o+='<g filter="url(#goo)">'+ga+'</g>'+dots;
+  if(ra>0){var ps=Lk.pr.filter(function(p){return p.m>-20&&p.m<W+20}).sort(function(a,b){return a.m-b.m}),grp=[],cur=null,GAP=2*hw+3;ps.forEach(function(p){if(cur&&p.m-cur.last<GAP){cur.items.push(p);cur.last=p.m}else{cur={items:[p],last:p.m};grp.push(cur)}});
+   var gp='',txt='';grp.forEach(function(g){var n=g.items.length,mean=g.items.reduce(function(s,i){return s+i.m},0)/n,gm=0,my=1e9;for(var i=0;i<n;i++){if(i)gm=Math.max(gm,g.items[i].m-g.items[i-1].m);var yy=Yp(g.items[i].m);my=Math.min(my,yy);gp+=shape(g.items[i].m,yy)}
+    if(n>1){var al=cl((GAP-3-gm)/2.5,0,1);if(al>0)txt+=E('text','x="'+mean+'" y="'+(my-hh-6)+'" fill="'+ln.c+'" font-size="10" text-anchor="middle" opacity="'+al+'"',n)}});
+   o+='<g opacity="'+ra+'"><g filter="url(#goo)">'+gp+'</g>'+txt+'</g>'}
+  var cx0=pL+k*78;
+  o+=E('rect','x="'+pL+'" y="'+(lanesTop+k*laneSz+2)+'" width="74" height="20" rx="10" fill="'+ln.c+'" opacity="'+(.92*(1-pw))+'"')+E('text','x="'+(pL+37)+'" y="'+(lanesTop+k*laneSz+16)+'" fill="'+BG+'" font-size="11" text-anchor="middle" opacity="'+(1-pw)+'"',ln.n+' '+Lk.tot);
+  o+=E('rect','x="'+cx0+'" y="6" width="74" height="20" rx="10" fill="'+ln.c+'" opacity="'+(.92*pw)+'"')+E('text','x="'+(cx0+37)+'" y="20" fill="'+BG+'" font-size="11" text-anchor="middle" opacity="'+pw+'"',ln.n+' '+Lk.tot);
+ });
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML=o;
+ document.getElementById('info').textContent=(ptw?'Paramètre prix : les courbes s’empilent, la limite du haut est le total.':'Aucun paramètre : un trait par objectif, relié par un fuseau de même hauteur.')+' Fenêtre : '+(span>=365?(span/365).toFixed(1)+' an(s)':Math.round(span)+' jours')+'.';
+ document.getElementById('sl').value=Math.round((ls-Math.log(MINS))/(Math.log(MAXS)-Math.log(MINS))*1000);
+}
+function loop(){var go=false;if(Math.abs(tls-ls)>.001){ls+=(tls-ls)*.22;go=true}else ls=tls;if(Math.abs(ptw-pw)>.005){pw+=(ptw-pw)*.18;go=true}else pw=ptw;draw();if(go)requestAnimationFrame(loop)}
+function setT(v){tls=cl(v,Math.log(MINS),Math.log(MAXS));requestAnimationFrame(loop)}
+document.getElementById('p0').onclick=function(){ptw=0;btn('p0',1);btn('p1',0);requestAnimationFrame(loop)};document.getElementById('p1').onclick=function(){ptw=1;btn('p0',0);btn('p1',1);requestAnimationFrame(loop)};
+document.getElementById('zi').onclick=function(){setT(tls-.7)};document.getElementById('zo').onclick=function(){setT(tls+.7)};
+document.getElementById('sl').oninput=function(e){ls=tls=Math.log(MINS)+e.target.value/1000*(Math.log(MAXS)-Math.log(MINS));draw()};
+svg.addEventListener('wheel',function(e){e.preventDefault();ls=tls=cl(ls+e.deltaY*.0015,Math.log(MINS),Math.log(MAXS));draw()},{passive:false});
+var ptr={},d0=null,s0=null;
+function dist(){var k=Object.keys(ptr);return Math.abs(ptr[k[0]]-ptr[k[1]])+1}
+svg.addEventListener('pointerdown',function(e){svg.setPointerCapture(e.pointerId);ptr[e.pointerId]=e.clientX;if(Object.keys(ptr).length===2){d0=dist();s0=ls}});
+svg.addEventListener('pointermove',function(e){if(!(e.pointerId in ptr))return;var n=Object.keys(ptr).length,prev=ptr[e.pointerId];ptr[e.pointerId]=e.clientX;
+ if(n===1){tr=cl(tr-(e.clientX-prev)/(W-24)*Math.exp(ls),300,4600)}else if(n===2){ls=tls=cl(s0+Math.log(d0/dist()),Math.log(MINS),Math.log(MAXS))}draw()});
+function up(e){delete ptr[e.pointerId];d0=null}
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+window.addEventListener('resize',draw);draw();
+</script></body></html>
