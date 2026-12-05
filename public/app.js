@@ -1030,7 +1030,7 @@
   // clair) — valable pour n'importe quelle couleur des deux palettes,
   // puisqu'elles sont justement construites pour ça (voir PALETTES).
   function textColorForTheme(theme) {
-    return 'var(--bg)'; // texte EN CREUX (couleur du fond de l'app), jamais clair (5 déc. 2026)
+    return '#ffffff'; // sombre uniquement
   }
 
   // Applique le thème clair/sombre à toute l'app (attribut sur <html>, lu
@@ -2674,7 +2674,7 @@
       btn.type = 'button';
       btn.className = 'activityChoiceBtn';
       btn.style.backgroundColor = a.color;
-      btn.style.color = textColorForTheme(currentTheme);
+      btn.style.color = 'var(--bg)'; // titres des activités du Chrono : en creux (toléré par Émilien, 5 déc. 2026)
       btn.textContent = a.name;
       btn.addEventListener('click', function () { startActivity(a); });
       box.appendChild(btn);
@@ -3062,7 +3062,7 @@
   function enterRunning(activity, startTimeIso, category) {
     $('runningActivityLabel').textContent = activity.name;
     $('runningActivityLabel').style.backgroundColor = activity.color;
-    $('runningActivityLabel').style.color = textColorForTheme(currentTheme);
+    $('runningActivityLabel').style.color = 'var(--bg)'; // en creux comme les boutons du Chrono (5 déc. 2026)
     chronoRunningActivityId = activity.id;
     chronoRunningCategory = category || null;
     chronoRunningActivityColor = activity.color;
@@ -4213,8 +4213,11 @@
   // 50 : la couleur d'origine de l'activité, souvent dans les tons moyens à
   // foncés d'un thème sombre, reste alors du côté "texte blanc" comme avant.
   function readableTextOn(hex) {
-    return 'var(--bg)'; // règle unique : texte EN CREUX (couleur du fond de l'app), quelle que soit la nuance (5 déc. 2026)
+    return labLightness(hex) > 56 ? '#222222' : '#ffffff';
   }
+
+  // Texte EN CREUX (couleur du fond de l'app), quelle que soit la nuance : réservé à l'arbre des objectifs (demande d'Émilien, 5 déc. 2026).
+  function creuxTextOn() { return 'var(--bg)'; }
 
   // 17 septembre 2026 (discussion "Objectifs — Titres des catégories"),
   // demande d'Emilien : badge de catégorie sans remplissage — fond
@@ -17081,6 +17084,7 @@
   window.TMT.textColorForTheme = textColorForTheme;
   window.TMT.eclairciPourLisibilite = eclairciPourLisibilite;
   window.TMT.readableTextOn = readableTextOn;
+  window.TMT.creuxTextOn = creuxTextOn;
   window.TMT.appendLinkified = appendLinkified;
   window.TMT.switchTab = switchTab;
   // Bascule d'un module (Réglages > Modules) : l'interface se met à jour sans recharger l'app.

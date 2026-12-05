@@ -233,7 +233,7 @@
   var $ = TMT.$,
       api = TMT.api,
       eclairciPourLisibilite = TMT.eclairciPourLisibilite,
-      readableTextOn = TMT.readableTextOn,
+      readableTextOn = TMT.creuxTextOn,
       switchTab = TMT.switchTab,
       whenElementReady = TMT.whenElementReady,
       focusWhenReady = TMT.focusWhenReady,
