@@ -18,7 +18,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tr: 0, pw: 0, ptw: 0, today: 0, loaded: false };
   var tree = null, wrap = null, plot = null, host = null, btn = null, hint = null;
-  var lanes = [], vmax = 1, hits = [], raf = 0, anim = false;
+  var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '';
 
   function today0() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
   function ms(iso) { return Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z'); }
@@ -152,7 +152,8 @@
       lx += pwid + 4;
       o += g;
     });
-    host.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>';
+    lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
+    if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); host.replaceChildren(document.importNode(doc.documentElement, true)); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
@@ -260,5 +261,5 @@
     st.shown = false; st.seq += 1;
     if (wrap) wrap.classList.add('hidden'); if (tree) tree.classList.remove('otUnder'); document.documentElement.classList.remove('otOn');
   }
-  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, openParam: openParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return host ? host.innerHTML : ''; } };
+  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, openParam: openParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; } };
 })();
