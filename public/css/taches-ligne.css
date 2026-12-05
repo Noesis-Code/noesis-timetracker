@@ -15,6 +15,10 @@
 /* liste « du jour » (blanches) + « À venir » (grises) + bouton Archives (même gabarit que Historique du Chrono). */
 .goalsDailyGrey .subProjectItemLabel { color: var(--text-light); }
 .goalsDailyWhen { flex: 0 0 auto; font-size: 13px; color: var(--text-light); white-space: nowrap; }
+/* Pastille texte « Urgente » / « Récurrente » à droite de la ligne (5 déc. 2026, Émilien) : 13 px, couleurs par jetons, aucun fond. */
+.taskTag { flex: 0 0 auto; font-size: 13px; white-space: nowrap; }
+.taskTag--urgent { color: var(--danger); }
+.taskTag--rec { color: var(--link-blue); }
 #goalsTodayArchiveSection { margin-top: 12px; padding-bottom: calc(var(--tabbar-h, 64px) + 76px); } /* espace vide permanent sous « Archives », au-dessus des 3 points */
 #goalsTodayArchiveHeader {
   margin-top: 4px; border: 1px solid var(--glass-border); border-radius: var(--radius-sm);
@@ -100,3 +104,4 @@
 #goalsTodayArchiveHeader:hover { filter: none; }
 #goalsTodayArchiveHeader .sectionTitle { font-size: 13px; font-weight: 400; color: var(--text-light); }
 .recurRow .recurKind { flex: 0 0 auto; min-width: 0; }
+.goalsTaskEditing > .taskTag, .tasksPopRow.goalsTaskEditing > .taskTag { display: none; }

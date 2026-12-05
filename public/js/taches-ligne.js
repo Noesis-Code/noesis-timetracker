@@ -251,6 +251,7 @@
       when.textContent = TMT.calendarDayLabel(task.dueDate) || task.dueDate;
       row.appendChild(when);
     }
+    var tag = TMT.taskTag && TMT.taskTag(task); if (tag) row.appendChild(tag); // « Urgente » / « Récurrente » (texte seul, à droite)
 
     // « en dessous les tâches
     // avec une croix rouge pour les supprimer », précisée le même jour :
@@ -310,5 +311,13 @@
   TMT.buildRecurrenceField = buildRecurrenceField;
   TMT.openGoalsTaskEditPanel = openGoalsTaskEditPanel;
   TMT.buildGoalsTaskRow = buildGoalsTaskRow;
+  // Pastille texte d'une tâche : « Urgente » (rouge officiel) ou « Récurrente » (violet lien), sans fond ni bouton ; null si ni l'une ni l'autre.
+  TMT.taskTag = function (task) {
+    if (!task || (!task.urgent && !task.recurrent)) return null;
+    var s = document.createElement('span');
+    s.className = 'taskTag ' + (task.urgent ? 'taskTag--urgent' : 'taskTag--rec');
+    s.textContent = t(task.urgent ? 'Urgente' : 'Récurrente');
+    return s;
+  };
   TMT.goalsTaskEditIcon = function () { return TMT.ui.editIcon(); };
 })();

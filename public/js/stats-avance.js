@@ -1,14 +1,16 @@
-/* Statistiques : cartes d'information réutilisables (Bilan et profil d'un autre utilisateur) et glissement continu (TMT.slidePager).
- * Bilan : une carte à la fois, peinte par cfg.paint (TMT.bilanCardInstance) ; les tableaux de temps de #statsPage1 sont empilés dans la page Bilan (TMT.bilanShow / bilanHide,
- * contenu : js/bilan-blocs.js). Profil visité : deux pages (temps | tâches et objectifs), lecture seule (TMT.createVisitorStats, TMT.visitorStats).
+/* Statistiques : cartes d'information réutilisables (Bilan et profil d'un autre utilisateur), glissement continu (TMT.slidePager) et pages de statistiques de temps À DROITE du Chrono
+ * ([ Chrono | Statistiques (Feuille de temps, Répartition, Graphique) | Activités partagées ], points de pagination #statsPageDots).
+ * Profil visité : deux pages (temps | tâches et objectifs), lecture seule (TMT.createVisitorStats, TMT.visitorStats).
  * Données : GET /api/stats/activity-insights et /api/stats/profile-insights (lecture seule ; définition d'« objectif atteint » dans server/lib/statsactivityprogress.js).
  * Couleurs de pôle : nuances automatiques de l'activité (TMT.poleColor) ; jamais de couleur propre aux secteurs. */
 (function () {
   'use strict';
   var TMT = window.TMT;
+  var zone = document.getElementById('tab-stats');
   var page1 = document.getElementById('statsPage1');
   var pages = document.getElementById('statsPages');
-  if (!TMT || !page1 || !pages) return;
+  var dots = document.getElementById('statsPageDots');
+  if (!TMT || !zone || !page1 || !pages) return;
   var tr = function (s, v) { return typeof window.t === 'function' ? window.t(s, v) : s; };
 
   function el(tag, cls, text) {
@@ -676,15 +678,6 @@
     };
   })();
 
-  // BILAN : une instance par carte d'information d'une activité (dessin dans cfg.paint, aucune page, aucune feuille).
-  TMT.bilanCardInstance = function (paint, cat) { // cat : pôle ou secteur choisi dans le Bilan (null = toute l'activité)
-    return createInstance({
-      root: document.createElement('div'), paint: paint,
-      activities: function () { return (TMT.getActivitiesCache && TMT.getActivitiesCache()) || []; },
-      isShown: function () { return true; }, onTab: function () {},
-      fetch: function (aid, qs) { return TMT.api('GET', '/api/stats/activity-insights?activityId=' + encodeURIComponent(aid) + (cat ? '&poleKey=' + encodeURIComponent(cat) : '') + qs).then(function (d) { return { data: d }; }); }
-    });
-  };
   // Profil d'un AUTRE utilisateur : même code, lecture seule. Voir TMT.createVisitorStats (app.js : page de visite).
   TMT.createVisitorStats = function (root, userId, onTab) {
     var acts = [];
@@ -700,16 +693,186 @@
     });
     return v;
   };
-  // ---------- Volet Bilan : les tableaux de #statsPage1 (Feuille de temps, Répartition, Graphique) et les informations ajoutées sont empilés dans UNE colonne qui défile ----------
+  // ---------- Pages de statistiques de temps À DROITE du Chrono (restaurées le 5 déc. 2026, Émilien) ----------
+  // L'onglet Stats n'est pas dans la barre : #tab-stats reste le conteneur, on y arrive en glissant le Chrono vers la gauche.
+  //   [ Chrono | Statistiques (Feuille de temps, Répartition, Graphique) | Statistiques des activités partagées ]
+  var sharedEl = document.getElementById('statsSharedPage');
+  var sharedOn = false; // contexte « chrono » : 3e page (activités partagées) affichée à la place de la page Temps
+  function showing(id) { var e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }
+  function modOnId(id) { return !TMT.modules || TMT.modules.isOn(id); }
+  // MODE BILAN (volet « Bilan ») : les informations sont empilées dans UNE colonne qui défile ; plus de points ni de glissement entre pages.
   var bilanOn = false;
   TMT.bilanShow = function () {
     bilanOn = true; pages.classList.add('bilanStack');
-    if (TMT.bilanBlocs) TMT.bilanBlocs.open(); // vue Toutes : page 1 ; une activité : zone de la fenêtre Chrono, le reste s'ajoute
+    if (sharedEl) sharedEl.classList.add('hidden');
+    if (TMT.bilanBlocs) TMT.bilanBlocs.open();
+    setDots();
   };
-  TMT.bilanPage1 = function (on) { if (bilanOn) page1.classList.toggle('hidden', !on); };
   TMT.bilanHide = function () {
     if (!bilanOn) return;
     if (TMT.bilanBlocs) TMT.bilanBlocs.close();
-    bilanOn = false; pages.classList.remove('bilanStack'); page1.classList.remove('hidden');
+    bilanOn = false; pages.classList.remove('bilanStack');
+    page1.classList.toggle('hidden', sharedOn);
+    if (sharedEl) sharedEl.classList.toggle('hidden', !sharedOn);
+    setDots();
   };
+  TMT.setStatsContext = function () {
+    setSharedPage(false, { noAnim: true }); // on arrive toujours sur la page Temps, jamais sur la 3e page
+    page1.classList.remove('hidden');
+    setDots();
+  };
+
+  // ---------- Points de pagination (un seul jeu, #statsPageDots, posé hors des onglets) ----------
+  var DOT_LABELS = ['Chrono', 'Statistiques', 'Activités partagées'];
+  var dotsKey = '', dotsTimer = 0;
+  function place() {
+    if (bilanOn) return null; /* Bilan : une seule page, aucun point */
+    if (showing('tab-stats')) return { idx: sharedOn ? 2 : 1 };
+    if (showing('tab-chrono')) return { idx: 0 };
+    return null;
+  }
+  function paintDots() {
+    dotsTimer = 0;
+    if (!dots) return;
+    var pl = place();
+    if (!pl || !modOnId('stats')) { dots.classList.add('hidden'); return; }
+    dots.classList.remove('hidden');
+    var labels = DOT_LABELS.slice(0, sharedAvailable() ? 3 : 2); // sans partage : une page de moins (pagination = nombre réel de pages)
+    if (dotsKey !== String(labels.length)) {
+      dotsKey = String(labels.length); dots.innerHTML = '';
+      labels.forEach(function (lab) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'goalsDotBtn'; b.setAttribute('aria-label', tr(lab));
+        b.appendChild(el('span', 'goalsDot')); dots.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === pl.idx); });
+  }
+  function setDots() { if (!dotsTimer) dotsTimer = window.requestAnimationFrame(paintDots); }
+  if (dots) dots.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.goalsDotBtn'); if (!b) return;
+    var i = Array.prototype.indexOf.call(dots.children, b), pl = place();
+    if (!pl || i === pl.idx) return;
+    if (i === 0) TMT.switchTab('chrono');
+    else if (showing('tab-stats')) setSharedPage(i === 2);
+    else TMT.openStats('chrono', i === 2 ? 3 : 1);
+  });
+  // Les points suivent les onglets et l'écran de capture (ouvrir/fermer une page, glissement, notification…).
+  (function () {
+    var mo = new MutationObserver(setDots);
+    Array.prototype.forEach.call(document.querySelectorAll('.tab, #goalsCapturePage, #goalsActivitiesView'), function (n) { mo.observe(n, { attributes: true, attributeFilter: ['class'] }); });
+  })();
+
+  // ---------- 3e page du Chrono : statistiques des activités partagées ----------
+  // Même modèle que les statistiques de tâches et d'objectifs : puces d'activité en haut (seulement les activités partagées), puis les blocs
+  // Répartition par membre et Graphique (déplacés tels quels depuis la fenêtre Activité ; données et dessin : app.js, TMT.selectSharedStats).
+  var ssChips = document.getElementById('ssChips'), ssEmpty = document.getElementById('ssEmpty'), ssBody = document.getElementById('ssBody');
+  var ssActId = null;
+
+  function sharedAvailable() { return !!sharedEl && modOnId('stats') && modOnId('sharing') && sharedActivities().length > 0; }
+  // Statistiques partagées : la 3e page existe dès qu'une activité a plusieurs membres (interrupteurs de comparaison retirés le 18 nov. 2026 ; leurs colonnes restent en base).
+  function allActivities() { return (TMT.getActivitiesCache && TMT.getActivitiesCache()) || []; }
+  function sharedActivities() { return allActivities().filter(function (a) { return a.membersCount > 1; }); }
+  function selectedShared(list) { return list.filter(function (a) { return String(a.id) === String(ssActId); })[0] || null; }
+  function renderSsChips(list) {
+    ssChips.innerHTML = '';
+    list.forEach(function (a) {
+      var b = el('button', 'saChip' + (String(a.id) === String(ssActId) ? ' on' : ''));
+      b.type = 'button';
+      b.style.setProperty('--chipEdge', a.color || '#674EA7');
+      var d = el('span', 'saChipDot'); d.style.background = a.color || '#674EA7';
+      b.appendChild(d); b.appendChild(el('span', null, a.name));
+      b.addEventListener('click', function () {
+        if (String(a.id) === String(ssActId)) return;
+        ssActId = a.id; renderSsChips(list); TMT.selectSharedStats(a);
+      });
+      ssChips.appendChild(b);
+    });
+    var on = ssChips.querySelector('.saChip.on');
+    if (on && on.offsetLeft + on.offsetWidth > ssChips.clientWidth) ssChips.scrollLeft = on.offsetLeft + on.offsetWidth - ssChips.clientWidth + 8; // puce choisie visible
+  }
+  function openShared() {
+    var list = sharedActivities();
+    if (!selectedShared(list)) {
+      var pref = list.filter(function (a) { return String(a.id) === String(TMT.currentGoalsActivityId); })[0];
+      ssActId = pref ? pref.id : (list[0] ? list[0].id : null);
+    }
+    ssEmpty.classList.toggle('hidden', list.length > 0);
+    ssBody.classList.toggle('hidden', list.length === 0);
+    renderSsChips(list);
+    var a = selectedShared(list);
+    if (a && TMT.selectSharedStats) TMT.selectSharedStats(a);
+  }
+  TMT.sharedStatsRefresh = function () { if (sharedOn) { if (sharedAvailable()) openShared(); else setSharedPage(false, { noAnim: true }); } setDots(); };
+  // Glissement animé entre deux pages internes de #statsPages (même technique que setStatsPage).
+  function slideInternal(from, to, dir) {
+    to.classList.remove('hidden');
+    if (typeof to.animate !== 'function') { from.classList.add('hidden'); return; }
+    var r = from.getBoundingClientRect(), pr = pages.getBoundingClientRect();
+    from.style.cssText += ';position:absolute;left:' + (r.left - pr.left) + 'px;top:' + (r.top - pr.top) + 'px;width:' + r.width + 'px;pointer-events:none;';
+    pages.style.overflowX = 'hidden';
+    var ao = { duration: 280, easing: 'cubic-bezier(.22,.8,.3,1)', fill: 'both' };
+    to.animate([{ transform: 'translateX(' + (dir * 100) + '%)' }, { transform: 'translateX(0)' }], ao);
+    var out = from.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-dir * 100) + '%)' }], ao);
+    out.onfinish = function () {
+      ['position', 'left', 'top', 'width', 'pointerEvents'].forEach(function (k) { from.style[k] = ''; });
+      from.classList.add('hidden'); out.cancel();
+      to.getAnimations().forEach(function (a) { a.cancel(); });
+      pages.style.overflowX = '';
+    };
+  }
+  function setSharedPage(on, opts) {
+    opts = opts || {};
+    if (!sharedEl || on === sharedOn) return;
+    if (on && !sharedAvailable()) return;
+    var base = page1;
+    sharedOn = on;
+    if (on) openShared();
+    setDots();
+    var from = on ? base : sharedEl, to = on ? sharedEl : base;
+    if (opts.noAnim) { to.classList.remove('hidden'); from.classList.add('hidden'); return; }
+    slideInternal(from, to, on ? 1 : -1);
+  }
+  TMT.setSharedPage = setSharedPage;
+  // Voisine du glissement continu : page Temps <-> 3e page (même objet que les autres voisines internes de slidePager).
+  function sharedNeighbor(on) {
+    return {
+      cur: on ? page1 : sharedEl, nb: on ? sharedEl : page1, host: pages,
+      start: function () { if (on) openShared(); },
+      commit: function () { sharedOn = on; setDots(); }
+    };
+  }
+
+  // Glissement continu (slidePager, mêmes gardes que la Page 2 de la feuille de route : champs, zones défilant horizontalement,
+  // fenêtres ouvertes). Vers la droite = page à gauche ; vers la gauche = retour vers Chrono / Feuille de route.
+  // Voisine « externe » : un autre onglet complet glisse à côté de celui-ci (le conteneur commun devient le repère de position).
+  function external(curEl, nbEl, start, target) {
+    var host = curEl.parentElement;
+    function done() { host.style.position = ''; }
+    return {
+      cur: curEl, nb: nbEl, host: host,
+      start: function () { host.style.position = 'relative'; if (start) start(); },
+      commit: function () { done(); TMT.switchTab(target, target === 'stats' ? { prepared: true } : undefined); },
+      cancel: done
+    };
+  }
+  slidePager({
+    zone: zone,
+    swallow: function (dir) { return sharedOn && dir > 0; },
+    neighbor: function (dir) {
+      if (bilanOn) return null;
+      if (sharedOn) return dir < 0 ? sharedNeighbor(false) : null; // 3e page : retour vers Temps
+      if (dir > 0) return sharedAvailable() ? sharedNeighbor(true) : null; // glisser de droite à gauche : page des activités partagées
+      return external(zone, document.getElementById('tab-chrono'), null, 'chrono'); // glisser de gauche à droite : retour au Chrono
+    }
+  });
+  // Arrivée sur la page de statistiques depuis Chrono (glisser vers la gauche).
+  var chronoZone = document.getElementById('tab-chrono');
+  if (chronoZone) slidePager({
+    zone: chronoZone,
+    neighbor: function (dir) {
+      if (dir < 0 || !modOnId('stats')) return null; // le Chrono est la page la plus à gauche : on ne va qu'à droite, vers les statistiques
+      return external(chronoZone, zone, function () { TMT.enterStats('chrono'); }, 'stats');
+    }
+  });
+  setDots();
 })();

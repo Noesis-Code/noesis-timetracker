@@ -1,5 +1,12 @@
-/* Statistiques : cartes d'information (Bilan, profil visité). Voir public/js/stats-avance.js. */
-#statsPages { position: relative; }
+/* Statistiques — page 2 « tâches réalisées ». Voir public/js/stats-avance.js. */
+#statsPages, #statsSharedPage { position: relative; }
+#statsPageDots {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
+  bottom: var(--tabbar-h, 64px); display: flex; gap: 0;
+}
+#statsPageDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+#statsPageDots .goalsDotBtn.on .goalsDot { opacity: 1; }
+#statsAvancePage, #statsSharedPage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }
 .saChips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
 .saChips::-webkit-scrollbar { display: none; }
 .saChip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--glass-border); }
@@ -60,6 +67,8 @@
 .saCancel { border: 1px solid var(--glass-border); background: rgba(255, 255, 255, .05); }
 .saApply { border: 1px solid var(--purple); background: transparent; color: var(--text); font-weight: 600; }
 
+/* zone tactile au-dessus de la barre d'onglets (ne la recouvre pas), point visuel au même endroit qu'avant. */
+#statsPageDots .goalsDotBtn { align-items: flex-end; padding-bottom: 8px; box-sizing: border-box; }
 /* bouton ⋮ sans fond (comme dans .statsSection, verre-calme.css : seul le liseré le distingue). */
 :root .saGlass .menuBtn { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
@@ -86,7 +95,7 @@
 
 /* statistiques d'un profil visité — deux pages horizontales + points de pagination. */
 #viewProfileStatsPages { position: relative; }
-/* points fixes au premier plan, ne bougent pas au défilement. */
+/* points fixes au premier plan (même technique que #statsPageDots), ne bougent pas au défilement. */
 .vpsDots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 200; bottom: env(safe-area-inset-bottom, 0px); display: flex; gap: 0; }
 .vpsDots .goalsDotBtn { align-items: flex-end; padding-bottom: 8px; box-sizing: border-box; }
 .vpsDots .goalsDot { box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
@@ -134,40 +143,7 @@
 .saGaugeTarget { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text-light); }
 .saGaugeNeedle { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); }
 .saGaugeMeta { margin: 0; color: var(--text-light); }
-/* Volet Bilan : toutes les pages de statistiques dans UNE colonne qui défile (aucun glissement, aucun point) */
-#statsPages.bilanStack { display: block; }
-#statsPages.bilanStack > div { position: static; transform: none; margin-bottom: 24px; }
-/* Bilan : nouveaux blocs (sélecteur, tableaux de traits) : jetons existants seulement */
+/* Volet Bilan : page vide (5 déc. 2026) ; les pages de statistiques de temps (à droite du Chrono) sont masquées pendant qu'il est ouvert. */
+#statsPages.bilanStack { display: none; }
 .bilanBlocs { margin-bottom: 24px; }
-/* Sélecteur « Tous » : même position que sur la page Tâches (haut du bouton à 72 px), contenu juste dessous. */
-#bilanBlocs { margin: -10px 0 0; }
-#bilanBlocs .saChips { padding: 0; }
-#bilanBlocs .tasksFilterRow { margin: 0 0 12px; }
-/* tableaux de temps du Chrono dans le Bilan : la croix rouge de retrait se pose dans leur coin */
-#statsPage1 .statsSection, #categoryStatsScroll .statsSection { position: relative; }
-/* aperçu d'un tableau de temps dans « Ajouter une information » : même largeur que les autres aperçus, sans déborder */
-.saGh > .saGin > .statsSection { flex: 1; min-width: 0; margin: 0; overflow: hidden; }
-/* Informations ajoutées : espacées les unes des autres. */
-.bbBody > div { margin-bottom: 16px; }
 .bilanBlocs.hidden { display: none; }
-.bbCard { margin: 8px 0 20px; }
-.bbHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.bbChrono > .bbHead { margin-bottom: 8px; }
-.bbNav { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 4px 0 8px; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
-.bbNavLabel { font-size: 14px; color: var(--text); }
-.bbTable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
-.bbTable th, .bbTable td { border: 1px solid var(--sep); padding: 8px 6px; text-align: center; overflow-wrap: anywhere; }
-.bbTable th { font-weight: 500; font-size: 13px; color: var(--text-light); }
-.bbTable .bbN { width: 76px; text-align: left; color: var(--text); }
-.bbTable td.bbC { color: var(--text); }
-.bbTable td.bbMax { color: var(--good); font-weight: 600; }
-.bbTable td.bbMin { color: var(--danger); font-weight: 600; }
-/* Bilan, vue d'une activité : le contenu de la fenêtre Chrono est posé dans la page (aucune fenêtre, aucun défilement propre) */
-#bilanBlocs #categoryStatsScroll { overflow: visible; padding: 0; }
-
-/* Retrait des informations : croix cachées ; appui long = toutes les informations tremblent et montrent leur croix, un toucher ailleurs quitte le mode */
-@keyframes bbJiggle { from { transform: rotate(-.5deg); } to { transform: rotate(.5deg); } }
-#bilanInfo .cmpRemove, #statsPage1 .bbX, #categoryStatsScroll .bbX { visibility: hidden; pointer-events: none; }
-.bbEditing #bilanInfo .cmpRemove, .bbEditing #statsPage1 .bbX, .bbEditing #categoryStatsScroll .bbX { visibility: visible; pointer-events: auto; }
-.bbEditing #bilanInfo .saCard, .bbEditing #statsPage1 .statsSection, .bbEditing #categoryStatsScroll .statsSection { animation: bbJiggle .26s ease-in-out infinite alternate; }
-#bilanInfo .saCard, #statsPage1 .statsSection, #categoryStatsScroll .statsSection { -webkit-touch-callout: none; }

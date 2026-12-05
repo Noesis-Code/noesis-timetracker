@@ -1009,6 +1009,7 @@
       meta.appendChild(document.createTextNode([et.name, t.done ? tr('terminé') : (t.justAdded ? tr('ajoutée à l’instant') : '')].filter(Boolean).join(' · ')));
       txt.appendChild(meta);
       row.appendChild(cb); row.appendChild(txt);
+      var tag = TMT.taskTag && TMT.taskTag(t); if (tag) row.appendChild(tag);
       // Même icône et même panneau de modification que l'onglet Tâches de la page 2 (TMT.openGoalsTaskEditPanel) ; après enregistrement, la liste se recharge.
       if (TMT.openGoalsTaskEditPanel && !t.justAdded && t.canEdit !== false) { // simple membre d'une activité partagée : il coche seulement
         var edit = el('button', 'cmpEdit goalsTaskEditBtn'); edit.type = 'button'; edit.innerHTML = TMT.goalsTaskEditIcon ? TMT.goalsTaskEditIcon() : '';

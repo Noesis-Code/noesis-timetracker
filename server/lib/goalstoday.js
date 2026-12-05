@@ -76,8 +76,8 @@ function tasksToday(userId, todayParam, dayParam) {
   // (taskkind.compareTasks), puis l'échéance et l'ordre de création comme avant. Sans type calculé, une tâche reste au palier 3 : ordre d'avant.
   const taskkind = require('./taskkind');
   const kinds = taskkind.readMany(todo.map((t) => t.id));
-  const weekly = {};
-  if (todo.length) db.prepare('SELECT id, goalWeeklyId FROM sub_project_items WHERE id IN (' + todo.map(() => '?').join(',') + ')').all(...todo.map((t) => t.id)).forEach((r) => { weekly[r.id] = r.goalWeeklyId; });
+  const weekly = {}, recurring = {};
+  if (todo.length) db.prepare('SELECT id, goalWeeklyId, recurEvery FROM sub_project_items WHERE id IN (' + todo.map(() => '?').join(',') + ')').all(...todo.map((t) => t.id)).forEach((r) => { weekly[r.id] = r.goalWeeklyId; recurring[r.id] = !!r.recurEvery; });
   const reforms = require('./reform').readMany(todo.map((t) => t.id));
   const phases = taskkind.readPhaseMany(todo.map((t) => t.id));
   // Objectif périodique (fin, numéro) puis hebdomadaire (semaine) de chaque tâche liée : tri de la continuité.
@@ -91,6 +91,7 @@ function tasksToday(userId, todayParam, dayParam) {
     t.rank = { taskKind: k.kind, maintType: k.maintType, maintUrgent: k.urgent, estimatedMinutes: t.minutes || 0, hasObjective: weekly[t.id] != null, reform: reforms[t.id],
       periodEnd: (objInfo[weekly[t.id]] || {}).endDate, periodNumber: (objInfo[weekly[t.id]] || {}).periodNumber, weekIndex: (objInfo[weekly[t.id]] || {}).weekIndex };
     t.rank.tier = taskkind.tierOf(t.rank, capacity[t.activityId]);
+    t.urgent = t.rank.tier === 0; t.recurrent = !!recurring[t.id]; // pastilles « Urgente » / « Récurrente » de la liste Tâches (palier 0 = maintenance urgente ; récurrence existante)
     Object.assign(t.rank, { phase: phases[t.id], dueDate: t.dueDate, objectiveDays: weekly[t.id] != null ? 7 : null }); // ordre du jour : rang 1 à 4 et usure (taskkind.dayRank)
     t.rank.dayRank = taskkind.dayRank(t.rank, today);
   });

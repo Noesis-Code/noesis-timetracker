@@ -20,7 +20,7 @@ const p2 = read('fenetre-activite.js');
 assert(!/GOALS_PAGE2_ORDER|setGoalsPage2Mode/.test(p2) && p2.includes('goalsObjectifsView'), 'dans l activité : Objectifs seul, plus de bascule de pages (le calendrier est dans la vue Tâches)');
 assert(!p2.includes('data-dot='), 'plus de points de pagination sur la page 2 de la Feuille de route');
 assert(/openGoalsForActivity|setGoalsPage2Mode\('goals', \{ noAnim: true \}\)/.test(p2), 'une activité s\'ouvre sur Objectifs');
-assert(!/keepGoalsView/.test(stats), 'plus de pager Statistiques : rien à signaler au retour vers la Feuille de route');
+assert(!/keepGoalsView/.test(stats), 'plus de pager vers la Feuille de route : rien à signaler au retour');
 const today = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'aujourdhui.js'), 'utf8'), page1 = read('objectifs-page1.js'), creer = read('objectifs-creer.js'), compo = read('composants.js');
 assert(/resetSort: function/.test(today) && /todayView\.resetSort\(\)/.test(page1) && !/localStorage\.getItem\(SORT_KEY\)/.test(today), 'arrivée dans la Feuille de route : toujours Tâches + tri Aujourd\'hui (tri mémorisé ignoré)');
 assert(/ui\.dockKeyboard = dockKeyboard/.test(compo) && /TMT\.ui\.dockKeyboard\(dock, ui\.text\)/.test(today) && /TMT\.ui\.dockKeyboard\(dock, panelBody\)/.test(creer), 'barres « Nouvelle tâche » et « Nouvel objectif » : même code de positionnement au-dessus du clavier');

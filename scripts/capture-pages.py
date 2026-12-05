@@ -25,7 +25,7 @@ POSE = {'attendre': 1500}
 CHRONO = [
     ('accueil', 'Chrono : choix de l\'activité', []),
     ('historique', 'Historique de la semaine', [{'clic': '#chronoHistoryHeader'}, POSE]),
-    ('statistiques', 'Bilan (statistiques du temps)', [{'eval': "TMT.switchTab('bilan')"}, {'attendre': 2500}]),
+    ('statistiques', 'Statistiques du temps (camembert)', [{'eval': "TMT.openStats('chrono')"}, {'attendre': 2500}]),
     ('en-cours', 'Chrono en marche', [{'eval': "document.querySelector('#chronoRunning.hidden') && document.querySelector('.activityChoiceBtn').click()"}, POSE]),
     ('confirmer-arret', 'Confirmer l\'arrêt', [{'eval': "document.querySelector('#chronoRunning.hidden') && document.querySelector('.activityChoiceBtn').click()"}, POSE, {'clic': '#stopBtn'}, {'attendre': 2000}, {'eval': 'document.activeElement && document.activeElement.blur()'}]),
 ]
