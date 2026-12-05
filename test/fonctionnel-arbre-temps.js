@@ -27,12 +27,20 @@ assert(lu.parametres.length === 1 && lu.parametres[0].cle === 'benefice' && lu.p
 const ben = lu.valeurs.benefice || {};
 const ids = Object.keys(ben).map(Number);
 assert(ids.length >= 4 && ids.length < 20, 'quelques objectifs seulement ont une valeur (' + ids.length + ')');
-assert([800, 2400, 4800].every((v) => Object.values(ben).includes(v)), 'valeurs de démonstration 800, 2 400 et 4 800 $ présentes');
+assert([400, 1200, 2400].every((v) => Object.values(ben).includes(v)), 'valeurs de démonstration de la 1re activité (50 % du plan : 400, 1 200, 2 400 $) présentes');
 const tous = objectifs.liste(user.id, 'tous');
 assert(ids.every((i) => tous.some((o) => o.id === i)), 'chaque valeur appartient à un objectif existant de la personne');
 assert(ids.length < tous.length, 'la plupart des objectifs n’ont aucune valeur');
 // 800 $ : sept. 2027 ou après ; jamais de valeur sur un objectif abandonné
-assert(tous.filter((o) => ben[o.id] === 800 && o.endDate >= '2027-09-01').length >= 1, '800 $ posé sur un objectif échéant dès sept. 2027');
+assert(tous.filter((o) => ben[o.id] === 400 && o.endDate >= '2027-09-01').length >= 1, '400 $ posé sur un objectif échéant dès sept. 2027');
+// BUG « tous les objectifs montent au même prix » : chaque activité a SES valeurs, jamais les mêmes qu'une autre ; une activité sans valeur n'en reçoit aucune.
+const parAct = {}; tous.filter((o) => ben[o.id] != null).forEach((o) => { (parAct[o.activity.id] = parAct[o.activity.id] || []).push(ben[o.id]); });
+const sig = Object.values(parAct).map((a) => a.slice().sort((x, y) => x - y).join(','));
+assert(sig.length >= 2 && new Set(sig).size === sig.length, 'deux activités n’ont jamais les mêmes valeurs (' + sig.join(' | ') + ')');
+assert(new Set(tous.filter((o) => !o.isMacro).map((o) => o.activity.id)).size > sig.length, 'au moins une activité de démonstration n’a AUCUNE valeur (pas de valeur par défaut)');
+// idempotent : relancer le semis ne change rien et ne crée pas de valeur sur une activité qui n'en a pas
+const avant = JSON.stringify(valeurs.lire(user.id)); require('../server/lib/seed-staging').seedDemoObjectivesOnStaging(db);
+assert(JSON.stringify(valeurs.lire(user.id)) === avant, 'semis des valeurs de démonstration idempotent');
 assert(tous.filter((o) => ben[o.id] != null).every((o) => !o.abandoned), 'aucune valeur sur un objectif abandonné');
 // lecture isolée : un autre compte n'en voit aucune
 const other = db.prepare("SELECT id FROM users WHERE id <> ? AND id NOT IN (SELECT DISTINCT userId FROM objectif_valeurs) LIMIT 1").get(user.id);
@@ -83,7 +91,7 @@ function bootClient(items, vals, createdAt) {
   const TMT = { api: (m, u) => (u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items })), ui: {},
     getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) } };
   const rq = []; const flush = () => { for (let i = 0; i < 400 && rq.length; i++) rq.shift()(); };
-  const win = { TMT, requestAnimationFrame: (f) => { rq.push(f); return rq.length; }, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, t: (s) => s };
+  const win = { TMT, requestAnimationFrame: (f) => { rq.push(f); return rq.length; }, cancelAnimationFrame() {}, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, t: (s) => s };
   win.window = win; win.document = document;
   const ctx = vm.createContext(Object.assign(win, { document, Date, Math, Promise, JSON, Object, Array, String, Number, Intl }));
   vm.runInContext(rd('public/js/objectifs-temps.js'), ctx, { filename: 'objectifs-temps.js' });
@@ -273,6 +281,19 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     return k.T.svg();
   };
+  // 9. BUG « même prix partout » côté client : une activité sans valeur n'a pas de courbe (jamais la valeur d'une autre) ; une activité ne prolonge pas sa courbe au-delà de SES valeurs
+  {
+    const act = (id, color) => ({ id, name: 'A' + id, color }); const its = []; const vv = {}; let n = 1;
+    [[1, [2027, 2028, 2029, 2030, 2031]], [2, [2027, 2028]]].forEach(([a, ys]) => ys.forEach((y) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, a === 1 ? '#7462a6' : '#0b5661') }); if (a === 1 && y <= 2028) vv[n] = y === 2027 ? 500 : 900; n += 1; }));
+    const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
+    k.T.show(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+    k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
+    const ML = k.T.model().lanes, L1 = ML.find((L) => L.id === 1), L2 = ML.find((L) => L.id === 2), x = k.T.svg();
+    assert(L1.hasV && !L2.hasV, 'activité avec valeurs : courbe ; activité sans aucune valeur : hasV faux (aucune courbe)');
+    assert(L1.an.filter((a) => a.d > L1.hi || a.d < L1.lo).length === 3 && L1.an.length === 5, 'la courbe de l’activité s’arrête à SA dernière valeur réelle (3 années sans valeur hors plage)');
+    assert((x.match(/<g opacity="0"[^>]*>/g) || []).length >= 1, 'l’activité sans valeur est entièrement effacée avec le paramètre (opacité 0)');
+    assert((x.match(/<rect [^>]*opacity="0"[^>]*>/g) || []).length === 3, 'les repères d’années sans valeur disparaissent avec le paramètre (opacité 0, aucune valeur inventée)');
+  }
   const sx = await synth([[100, 200, 300], [300, 200, 100]]), sn = await synth([[100, 200, 300], [10, 20, 30]]);
   const nSeg = (x) => new Set([...x.matchAll(/id="otSg(\d+)_\d+"/g)].map((m) => m[1])).size;
   const fades = (x) => (x.match(/<stop offset="0" class="otStopT" stop-opacity="0"\/>/g) || []).length;

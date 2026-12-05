@@ -66,11 +66,13 @@
       an.forEach(function (a) { a.n = L.pr.filter(function (p) { return p.y === a.y; }).length; });
       var pts = an.filter(function (a) { return a.v != null; }).map(function (a) { return { m: a.d, v: a.v }; });
       if (!pts.length) pts = L.pr.filter(function (p) { return p.own != null; }).map(function (p) { return { m: p.d, v: p.own }; }).sort(function (a, b) { return a.m - b.m; });
-      var hasV = pts.length > 0;
+      var hasV = pts.length > 0, lo = 1e9, hi = -1e9; // plage où la courbe suit les valeurs PROPRES de cette activité : de sa première à sa dernière valeur réelle (annuelle ou périodique)
+      an.forEach(function (a) { if (a.v != null) { lo = Math.min(lo, a.d); hi = Math.max(hi, a.d); } });
+      L.pr.forEach(function (p) { if (p.own != null) { lo = Math.min(lo, p.d); hi = Math.max(hi, p.d); } });
       an.forEach(function (a) { if (a.v == null) a.v = interp(pts, a.d); });
       L.pr.forEach(function (p) { p.b = interp(pts, p.d); if (p.own == null) p.own = p.b; });
       L.pr.sort(function (a, b) { return a.d - b.d; });
-      return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV };
+      return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi };
     });
     // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe.
     var mx = 0; lanes.forEach(function (L) { L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
@@ -96,7 +98,25 @@
   }
   function clampTr() { st.tr = cl(st.tr, st.inst + .97 * Math.exp(st.ls), limits()[1]); } // limite gauche : la date d'installation (moins 3 % de la fenêtre)
 
+  // Mise à jour EN PLACE : la nouvelle image est comparée à celle déjà affichée et seuls les attributs qui changent sont réécrits (la structure ne change presque jamais d'une image à l'autre) :
+  // reconstruire les ~450 éléments du tracé à chaque image coûtait presque tout le temps de dessin sur téléphone.
+  function same(a, b) {
+    if (a.nodeName !== b.nodeName) return false;
+    if (a.nodeType === 3) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return true; }
+    if (a.nodeType !== 1) return true;
+    var i, n, at = b.attributes;
+    for (i = 0; i < at.length; i++) { n = at[i]; if (a.getAttribute(n.name) !== n.value) a.setAttribute(n.name, n.value); }
+    for (i = a.attributes.length - 1; i >= 0; i--) if (!b.hasAttribute(a.attributes[i].name)) a.removeAttribute(a.attributes[i].name);
+    var ca = a.childNodes, cb = b.childNodes;
+    var m = Math.min(ca.length, cb.length);
+    for (i = 0; i < m; i++) if (!same(ca[i], cb[i])) a.replaceChild(document.importNode(cb[i], true), ca[i]);
+    while (a.childNodes.length > cb.length) a.removeChild(a.lastChild);
+    for (i = m; i < cb.length; i++) a.appendChild(document.importNode(cb[i], true));
+    return true;
+  }
+  function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   function draw() {
+    if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
     clampTr();
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
@@ -109,7 +129,7 @@
     var instX = pos(INST), tx0 = pos(0);
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
-      '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + (W + 120) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="0.08"/></filter>' +
+      '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + Math.max(1, tx0 + 60) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="0.08"/></filter>' +
       '<clipPath id="otCp"><rect x="0" y="' + lerp(0, 10, pw) + '" width="' + (xR + 4) + '" height="' + (Lc - lerp(0, 10, pw)) + '"/></clipPath>' +
       '<clipPath id="otCL"><rect x="-60" y="0" width="' + Math.max(0, tx0 + 60) + '" height="' + H + '"/></clipPath><clipPath id="otCR"><rect x="' + tx0 + '" y="0" width="' + Math.max(0, W + 60 - tx0) + '" height="' + H + '"/></clipPath>' +
       '<linearGradient id="otPmg" gradientUnits="userSpaceOnUse" x1="' + (tx0 - .5) + '" y1="0" x2="' + (tx0 + .5) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + lerp(PAST, 1, pw) + '"/><stop offset="1" class="otStopT" stop-opacity="1"/></linearGradient>' +
@@ -137,8 +157,11 @@
     }
     // Activités affichées : positions en pixels, valeur propre de chaque point (le périodique passe de la valeur de l'annuel à la sienne avec le zoom).
     var L2 = vis.map(function (L, k) {
-      var an = L.an.map(function (a) { return { m: pos(a.d), v: a.v, n: a.n, id: a.id }; }), pr = L.pr.map(function (p) { return { m: pos(p.d), v: p.b + (p.own - p.b) * ra, id: p.id }; });
-      var all = an.map(function (a) { return { m: a.m, v: a.v }; }); if (ra > 0) pr.forEach(function (p) { all.push({ m: p.m, v: p.v }); });
+      // Hors de la plage de ses valeurs réelles, un point n'a pas de valeur à lui : il ne prolonge pas la courbe (jamais de valeur reprise d'ailleurs) et s'efface avec un paramètre.
+      var outOf = function (d) { return L.hasV && (d < L.lo || d > L.hi); };
+      var an = L.an.map(function (a) { return { m: pos(a.d), v: a.v, n: a.n, id: a.id, out: outOf(a.d) }; }), pr = L.pr.map(function (p) { return { m: pos(p.d), v: p.b + (p.own - p.b) * ra, id: p.id, out: outOf(p.d) }; });
+      var all = an.filter(function (a) { return !a.out; }).map(function (a) { return { m: a.m, v: a.v }; }); if (ra > 0) pr.forEach(function (p) { if (!p.out) all.push({ m: p.m, v: p.v }); });
+      if (!all.length) pr.forEach(function (p) { if (!p.out) all.push({ m: p.m, v: p.v }); }); // activité dont toutes les valeurs sont périodiques et dézoomées : ces valeurs-là tracent la courbe
       all.sort(function (a, b) { return a.m - b.m; });
       return { L: L, k: k, cc: lanesTop + k * laneSz + laneSz / 2, an: an, pr: pr, all: all };
     }).filter(function (Lk) { return Lk.all.length; });
@@ -173,12 +196,12 @@
     function ord(x) { return L2.map(function (_, i) { return i; }).sort(function (a, b) { return ov(L2[b], x) - ov(L2[a], x); }); }
     if (pw > .02 && L2.length > 1) { var cur = null, ps0 = ''; for (var xx = 0; xx <= xe; xx += 2) { var od = ord(xx), sg = od.join(); if (cur === null) { cur = { x0: 0, ord: od }; ps0 = sg; } else if (sg !== ps0) { cur.x1 = xx - 1; segs.push(cur); cur = { x0: xx - 1, ord: od }; ps0 = sg; } } cur.x1 = xe; segs.push(cur); }
     else segs = [{ x0: 0, x1: xe, ord: L2.map(function (_, i) { return i; }) }];
-    var s = '', cps = '';
+    var s = '', cps = '', pmA = pw >= .999 ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
     if (L2.length) for (var idx = 0; idx < L2.length; idx++) segs.forEach(function (sg, n) {
       var tw = sg.x1 - sg.x0 + 2 * WR, oa = cl(2 * WR / tw, 0, 1), ob = cl((tw - 2 * WR) / tw, oa, 1), last = n === segs.length - 1, i = sg.ord[idx];
       var k = L2[i].k, op = lerp(.25, .17, pw), id = n + '_' + i, sr = n > 0 && segs[n - 1].ord.indexOf(i) !== idx, er = !last && segs[n + 1].ord.indexOf(i) !== idx, cx0 = sr ? sg.x0 - WR : sg.x0, cx1 = er ? sg.x1 + WR : sg.x1;
-      cps += '<clipPath id="otSg' + id + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"/></clipPath><linearGradient id="otSq' + id + '" gradientUnits="userSpaceOnUse" x1="' + (sg.x0 - WR) + '" y1="0" x2="' + (sg.x1 + WR) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + (sr ? 0 : 1) + '"/><stop offset="' + oa + '" class="otStopT"/><stop offset="' + ob + '" class="otStopT"/><stop offset="1" class="otStopT" stop-opacity="' + (er ? 0 : 1) + '"/></linearGradient><mask id="otSm' + id + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="-60" y="0" width="' + (W + 120) + '" height="' + H + '"><rect x="-60" y="0" width="' + (W + 120) + '" height="' + H + '" style="fill:url(#otSq' + id + ')"/></mask>';
-      s += '<g opacity="' + (L2[i].L.hasV ? 1 : 1 - pw) + '"><g clip-path="url(#otSg' + id + ')" mask="url(#otSm' + id + ')"><use href="#otAd' + k + '" style="fill:url(#otBg' + k + ')"/><g mask="url(#otPm)"><use href="#otAd' + k + '" style="fill:url(#otGr' + k + ')" opacity="' + op + '"/></g></g></g>';
+      cps += '<clipPath id="otSg' + id + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"/></clipPath>' + (!sr && !er ? '' : '<linearGradient id="otSq' + id + '" gradientUnits="userSpaceOnUse" x1="' + (sg.x0 - WR) + '" y1="0" x2="' + (sg.x1 + WR) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + (sr ? 0 : 1) + '"/><stop offset="' + oa + '" class="otStopT"/><stop offset="' + ob + '" class="otStopT"/><stop offset="1" class="otStopT" stop-opacity="' + (er ? 0 : 1) + '"/></linearGradient><mask id="otSm' + id + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '" style="fill:url(#otSq' + id + ')"/></mask>');
+      s += '<g opacity="' + (L2[i].L.hasV ? 1 : 1 - pw) + '"><g clip-path="url(#otSg' + id + ')"' + (!sr && !er ? '' : ' mask="url(#otSm' + id + ')"') + '><use href="#otAd' + k + '" style="fill:url(#otBg' + k + ')"/><g' + pmA + '><use href="#otAd' + k + '" style="fill:url(#otGr' + k + ')" opacity="' + op + '"/></g></g></g>';
     });
     o += '<defs>' + cps + '</defs>';
     // Courbes, traits et points de chaque activité (au-dessus de tous les remplissages).
@@ -186,11 +209,11 @@
       var L = Lk.L, k = Lk.k, col = esc(L.color || ''), t2 = '';
       if (pw > .02) t2 += '<path d="' + Lk.ld + '" fill="none" style="stroke:url(#otSt' + k + ')" stroke-width="1.5" stroke-linejoin="round" opacity="' + pw + '"/>';
       var hw = lerp(1.5, 3, pw), hh = lerp(T / 2, 3, pw);
-      var shape = function (x, y) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"/>'; };
+      var shape = function (x, y, out) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"' + (out ? ' opacity="' + (1 - pw) + '"' : '') + '/>'; };
       var ga = '', dots = '';
       Lk.an.forEach(function (a) {
         if (a.m < -20 || a.m > W + 20) return;
-        var yy = Yv(Lk, a.m); ga += shape(a.m, yy); hits.push({ x: a.m, y: yy, id: a.id });
+        var yy = Yv(Lk, a.m); ga += shape(a.m, yy, a.out); if (!(a.out && pw > .5)) hits.push({ x: a.m, y: yy, id: a.id });
         if (ra > 0 && a.n > 0) { var cnt = Math.min(a.n, 6); for (var d = 0; d < cnt; d++) dots += '<circle cx="' + (a.m + (d - (cnt - 1) / 2) * 4.5) + '" cy="' + (yy + hh + 7) + '" r="1.5" style="fill:' + col + '" opacity="' + (ra * (1 - pw)) + '"/>'; }
       });
       t2 += '<g filter="url(#otGoo)">' + ga + '</g>' + dots;
@@ -200,15 +223,15 @@
         var gp = '', txt = '';
         grp.forEach(function (gr) {
           var n = gr.items.length, mean = gr.items.reduce(function (s2, p) { return s2 + p.m; }, 0) / n, gm = 0, my = 1e9;
-          for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yv(Lk, gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq); if (ra > .3) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
+          for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yv(Lk, gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq, gr.items[q].out); if (ra > .3 && !(gr.items[q].out && pw > .5)) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
           if (n > 1) { var al = cl((GAP - 3 - gm) / 2.5, 0, 1); if (al > 0) txt += '<text x="' + mean + '" y="' + (my - hh - 6) + '" style="fill:' + col + '" font-size="10" text-anchor="middle" opacity="' + al + '">' + n + '</text>'; }
         });
         t2 += '<g opacity="' + ra + '"><g filter="url(#otGoo)">' + gp + '</g>' + txt + '</g>';
       }
-      s += '<g opacity="' + (L.hasV ? 1 : 1 - pw) + '" mask="url(#otPm)">' + t2 + '</g>';
+      s += '<g opacity="' + (L.hasV ? 1 : 1 - pw) + '"' + pmA + '>' + t2 + '</g>';
     });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
-    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)"><g clip-path="url(#otCR)"><use href="#otCnt"/></g><g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g></g>';
+    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 ? '<g clip-path="url(#otCR)"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée
     // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
     if (pw > .02 && pd) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
@@ -228,7 +251,7 @@
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
-    if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); host.replaceChildren(document.importNode(doc.documentElement, true)); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
+    if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');

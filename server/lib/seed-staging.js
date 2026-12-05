@@ -477,25 +477,30 @@ function levelDemo(db) {
     });
   } catch (e) { console.error('[objectifs-demo] niveaux :', e && e.message); }
 }
-// VALEURS « Bénéfice » DE DÉMONSTRATION (vue « Arbre dans le temps », 5 déc. 2026) — STAGING UNIQUEMENT, quelques objectifs de démonstration seulement : cible 800 $ par semaine dès sept. 2027,
-// puis 2 400 $ l'année suivante et 4 800 $ ensuite (plan sur 10 ans) ; trois objectifs périodiques plus proches montent vers la cible (200, 400, 600). Idempotent : une personne qui a déjà une valeur n'est pas retouchée.
+// VALEURS « Bénéfice » DE DÉMONSTRATION (vue « Arbre dans le temps », 5 déc. 2026) — STAGING UNIQUEMENT, objectifs de démonstration seulement. Chaque activité a SES valeurs (jamais les mêmes chez deux activités) :
+// 1re activité = 50 % du plan sur 10 ans (400 / 1 200 / 2 400 $ par semaine dès sept. 2027), 2e = 25 % (200 / 600 / 1 200 $), les autres : AUCUNE valeur (pas de courbe) ; un seul objectif valorisé par année et par activité,
+// plus un objectif périodique proche (200 $ et 100 $) qui monte vers la cible. Idempotent et déterministe : les valeurs de démonstration sont recalculées à chaque démarrage (les objectifs du plan sur 10 ans ne sont pas touchés).
 function seedDemoBenefice(db) {
   if (!shouldSeed() || process.env.SEED_OBJECTIFS_DEMO === '0') return null;
   const valeurs = require('./objectifs-valeurs'), temps = require('./objectifs-temps');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10), PART = [0.5, 0.25];
   let n = 0;
   db.prepare("SELECT DISTINCT userId FROM user_objectives WHERE metaJson LIKE '%\"demo\":true%'").all().forEach(({ userId }) => {
-    if (db.prepare("SELECT 1 FROM objectif_valeurs WHERE userId = ? AND parametre = 'benefice' LIMIT 1").get(userId)) return;
-    const rows = db.prepare("SELECT id, startDate, endDate, metaJson FROM user_objectives WHERE userId = ? AND isMacro = 0 AND metaJson LIKE '%\"demo\":true%' ORDER BY endDate, id").all(userId)
+    const rows = db.prepare("SELECT id, activityId, startDate, endDate, metaJson FROM user_objectives WHERE userId = ? AND isMacro = 0 AND metaJson LIKE '%\"demo\":true%' ORDER BY endDate, id").all(userId)
       .filter((r) => { try { return !JSON.parse(r.metaJson || '{}').abandoned; } catch (e) { return false; } });
-    const perYear = {};
-    rows.filter((r) => r.endDate >= '2027-09-01').forEach((r) => {
-      const key = Math.min(Number(r.endDate.slice(0, 4)), 2029);
-      perYear[key] = (perYear[key] || 0) + 1;
-      if (perYear[key] <= 2 || temps.deduce(r.startDate, r.endDate) === 'pluriannuel') { valeurs.definir(userId, r.id, 'benefice', key === 2027 ? 800 : key === 2028 ? 2400 : 4800); n += 1; }
+    db.prepare("DELETE FROM objectif_valeurs WHERE userId = ? AND parametre = 'benefice' AND objectifId IN (SELECT id FROM user_objectives WHERE userId = ? AND metaJson LIKE '%\"demo\":true%')").run(userId, userId);
+    const acts = [...new Set(rows.map((r) => r.activityId))].sort((a, b) => a - b), done = {};
+    rows.forEach((r) => {
+      const part = PART[acts.indexOf(r.activityId)];
+      if (!part) return; // activité sans valeur : pas de courbe
+      if (r.endDate >= '2027-09-01') {
+        const key = Math.min(Number(r.endDate.slice(0, 4)), 2029), dk = r.activityId + '|' + key;
+        if (done[dk]) return; done[dk] = 1;
+        valeurs.definir(userId, r.id, 'benefice', Math.round((key === 2027 ? 800 : key === 2028 ? 2400 : 4800) * part)); n += 1;
+      } else if (r.endDate >= today && temps.deduce(r.startDate, r.endDate) === 'periode' && !done[r.activityId + '|p']) {
+        done[r.activityId + '|p'] = 1; valeurs.definir(userId, r.id, 'benefice', Math.round(400 * part)); n += 1;
+      }
     });
-    let k = 0;
-    rows.filter((r) => r.endDate >= today && r.endDate < '2027-09-01' && temps.deduce(r.startDate, r.endDate) === 'periode').slice(0, 3).forEach((r) => { k += 1; valeurs.definir(userId, r.id, 'benefice', k * 200); n += 1; });
   });
   return n;
 }
