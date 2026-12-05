@@ -160,11 +160,11 @@
     if (poleShadeCache[cacheKey]) return poleShadeCache[cacheKey];
 
     // 5 déc. 2026 (décision d'Émilien) : le rang de la couleur de l'activité dépend de son intensité (clarté CIE L*). kb = rang (0 clair … 4 foncé) occupé par la base elle-même
-    // (rendue telle quelle) ; rangs avant kb : de L* 90 vers la base ; rangs après kb : de la base vers L* 20. Teinte ET saturation conservées.
-    var HI = 90, LO = 20;
+    // (rendue telle quelle) ; rangs avant kb : de L* 90 vers la base ; rangs après kb : de la base vers L* 45 (texte creux lisible). Base à L* <= 45 : rien de plus foncé, la base est le rang 4. Teinte ET saturation conservées.
+    var HI = 90, LO = 45;
     var s = hsl.s;
     var lBase = labLightness(baseHex);
-    var kb = Math.min(3, Math.max(1, Math.round(4 * (HI - lBase) / (HI - LO))));
+    var kb = lBase <= LO ? 4 : Math.min(3, Math.max(1, Math.round(4 * (HI - lBase) / (HI - LO))));
     if (rank === kb) { poleShadeCache[cacheKey] = baseHex; return baseHex; }
     var target = rank < kb ? HI - (HI - lBase) * rank / kb : lBase - (lBase - LO) * (rank - kb) / (POLE_SHADE_COUNT - 1 - kb);
 
