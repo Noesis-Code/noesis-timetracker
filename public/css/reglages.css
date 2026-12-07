@@ -215,3 +215,7 @@
 .rdvTask .rdvRange input { min-width: 0; width: 100%; min-height: 44px; padding: 0 8px; box-sizing: border-box; -webkit-appearance: none; appearance: none; background: var(--glass-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--purple); font: inherit; font-size: 15px; text-align: center; color-scheme: dark; }
 .rdvSave { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .rdvDay input[type="time"]::-webkit-calendar-picker-indicator { display: none; } /* pas d'icône d'horloge : l'heure reste entière dans un pop-up étroit (360 px) */
+/* Pop-up « Rendez-vous » (7 déc. 2026) : la carte reste dans l'écran, seul le contenu défile. */
+.rdvCard { max-height: calc(100dvh - 32px); overflow: hidden; }
+.rdvHolder { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.rdvScope { width: 100%; min-height: 44px; box-sizing: border-box; }

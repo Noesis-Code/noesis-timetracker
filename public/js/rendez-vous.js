@@ -13,14 +13,9 @@
 
   // key : '_' pour l'activité, sinon la clé du pôle ou du secteur. onMsg(texte) : message d'erreur. onChange() : appelé à chaque modification, pour que le bouton Enregistrer de la fiche (le seul) s'allume.
   // Le bloc n'a PAS de bouton Enregistrer : la fiche appelle root.rdv.dirty() puis root.rdv.save(). Il reste caché tant que le serveur n'a pas répondu et disparaît s'il refuse (pas responsable).
-  function block(activityId, key, onMsg, onChange) {
+  function block(activityId, key, onMsg, onChange, onReady, onFail) {
     var url = '/api/activities/' + activityId + '/rendez-vous/' + encodeURIComponent(key || '_');
-    var root = el('div', 'catStrategie hidden');
-    var head = el('button', 'activityEditRow cmpSepRow'); head.type = 'button';
-    var chev = TMT.ui.chev(false); head.appendChild(el('span', null, tr('Rendez-vous'))); head.appendChild(chev);
-    var body = el('div', 'catStrategieBody rdvBody hidden');
-    root.appendChild(head); root.appendChild(body);
-    head.addEventListener('click', function () { var show = body.classList.toggle('hidden') === false; TMT.ui.setChev(chev, show); });
+    var root = el('div', 'rdvBody hidden'), body = root; // le contenu seul : le pop-up (open) porte le titre, le choix de portée et Enregistrer
     function say(m) { if (onMsg) onMsg(m || ''); }
 
     var data = null, st = null; // st : copie modifiable { enabled, duration, buffer, avail }
@@ -104,8 +99,39 @@
     }
     function copy(s) { return JSON.parse(JSON.stringify(s)); }
     root.rdv = { dirty: function () { return !!data && !same(); }, save: function () { return TMT.api('PUT', url, st).then(function (d) { data = d; st = copy(d.settings); paint(); }); } };
-    TMT.api('GET', url).then(function (d) { data = d; st = copy(d.settings); root.classList.remove('hidden'); paint(); }).catch(function () { root.remove(); });
+    TMT.api('GET', url).then(function (d) { data = d; st = copy(d.settings); root.classList.remove('hidden'); paint(); if (onReady) onReady(); }).catch(function (e) { if (onFail) onFail(e); else root.remove(); });
     return root;
+  }
+  // Pop-up « Rendez-vous » (7 déc. 2026, demande d'Émilien) : la ligne « Rendez-vous » de Avancé ouvre une fenêtre ; on y choisit la portée (toute l'activité, un pôle ou un secteur) puis on règle.
+  // Un pôle ou un secteur sans réglages propres reprend ceux du niveau au-dessus ; le pop-up a son propre Enregistrer.
+  function open(activityId, onSaved) {
+    var veil = el('div', 'cmpConfirmVeil rdvVeil'), card = el('div', 'cmpConfirmCard cmpGlass rdvCard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+    var head = el('div', 'cmpConfirmHead'), x = TMT.ui.closeBtn(null); head.appendChild(x);
+    var sel = el('select', 'rdvScope'); sel.setAttribute('aria-label', tr('Portée'));
+    var holder = el('div', 'rdvHolder'), msg = el('p', 'msg'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
+    card.appendChild(head); card.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous'))); card.appendChild(sel); card.appendChild(holder); card.appendChild(msg); card.appendChild(save);
+    veil.appendChild(card);
+    var cur = null, current = '_';
+    function sync() { var d = !!(cur && cur.rdv.dirty()); save.disabled = !d; save.classList.toggle('cmpBtnInactif', !d); }
+    function load(key) { current = key; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync); holder.appendChild(cur); }
+    function add(v, label) { var o = el('option', null, label); o.value = v; sel.appendChild(o); }
+    add('_', tr('Toute l’activité'));
+    TMT.api('GET', '/api/objectifs/structure').then(function (st) {
+      var a = ((st && st.activities) || []).filter(function (z) { return String(z.id) === String(activityId); })[0];
+      ((a && a.poles) || []).forEach(function (p) { add(p.key, tr('Pôle') + ' : ' + p.label); (p.secteurs || []).forEach(function (s) { add(s.key, tr('Secteur') + ' : ' + s.label); }); });
+    }).catch(function () { /* reste « Toute l'activité » */ });
+    sel.addEventListener('change', function () {
+      var to = sel.value;
+      if (!(cur && cur.rdv.dirty())) { load(to); return; }
+      TMT.ui.confirm(tr('Abandonner les changements non enregistrés ?'), { ok: tr('Abandonner'), danger: true }).then(function (ok) { if (ok) load(to); else sel.value = current; });
+    });
+    function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
+    function onKey(e) { if (e.key === 'Escape' && veil.isConnected && !document.querySelector('.cmpConfirmVeil:not(.rdvVeil)')) { e.preventDefault(); close(); } }
+    x.addEventListener('click', close);
+    veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
+    save.addEventListener('click', function () { save.disabled = true; cur.rdv.save().then(function () { close(); if (onSaved) onSaved(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); }); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil); load('_');
   }
   // Bloc « Rendez-vous » du panneau de modification d'une TÂCHE de rendez-vous (7 déc. 2026) : déplacer ou annuler ; le client est prévenu par courriel (serveur), repli visible si l'envoi échoue.
   // Caché tant que le serveur ne confirme pas que la tâche est bien un rendez-vous de cette personne.
@@ -142,5 +168,5 @@
     }).catch(function () { root.remove(); });
     return root;
   }
-  TMT.rendezVous = { block: block, taskBlock: taskBlock };
+  TMT.rendezVous = { block: block, open: open, taskBlock: taskBlock };
 })();

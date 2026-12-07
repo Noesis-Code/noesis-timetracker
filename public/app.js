@@ -7518,16 +7518,7 @@
     save.type = 'button'; save.className = 'iconBtn btnBrique'; save.textContent = t('Enregistrer');
     actions.appendChild(cancel); actions.appendChild(save);
     fields.appendChild(nameIn); fields.appendChild(descIn);
-    // 5 déc. 2026 (prise de rendez-vous, phase 1) : « Avancé » replié par défaut ; seule la ligne « Rendez-vous » (js/rendez-vous.js) y vit. Un secteur reprend les réglages de son pôle sauf s'il a les siens.
-    var rdvBlock = null;
-    if (TMT.rendezVous) {
-      var rdvToggle = document.createElement('button'); rdvToggle.type = 'button'; rdvToggle.className = 'activityEditAdvToggle'; rdvToggle.setAttribute('aria-expanded', 'false');
-      TMT.ui.toggleLabel(rdvToggle, t('Avancé'), false);
-      var rdvAdv = document.createElement('div'); rdvAdv.className = 'activityEditAdv hidden';
-      rdvBlock = TMT.rendezVous.block(activityId, st.key, function (m) { msg.textContent = m || ''; }); rdvAdv.appendChild(rdvBlock);
-      rdvToggle.addEventListener('click', function () { var open = rdvAdv.classList.toggle('hidden') === false; rdvToggle.setAttribute('aria-expanded', open ? 'true' : 'false'); TMT.ui.toggleLabel(rdvToggle, t('Avancé'), open); });
-      fields.appendChild(rdvToggle); fields.appendChild(rdvAdv);
-    }
+    // Rendez-vous (7 déc. 2026) : les réglages se font dans le pop-up de l'activité (portée au choix), plus ici.
     fields.appendChild(msg); fields.appendChild(actions);
     box.appendChild(fields);
     box.appendChild(del);
@@ -7538,11 +7529,11 @@
       if (save.disabled) return;
       var value = descIn.value.trim();
       var newLabel = nameIn.value.trim() || st.label;
-      var textChanged = !(value === st.description && newLabel === st.label), rdvDirty = !!(rdvBlock && rdvBlock.rdv.dirty());
-      if (!textChanged && !rdvDirty) { close(); return; }
+      var textChanged = !(value === st.description && newLabel === st.label); 
+      if (!textChanged) { close(); return; }
       save.disabled = true; msg.textContent = '';
       var url = '/api/activities/' + activityId + '/goals/categories/' + (st.poleKey ? st.poleKey + '/secteurs/' : '') + st.key;
-      (rdvDirty ? rdvBlock.rdv.save() : Promise.resolve())
+      Promise.resolve()
         .then(function () { return textChanged ? api('PUT', url, { label: newLabel, description: value }) : null; })
         .then(function () { catEditState = null; activityGoalsCategoriesRefresh(activityId); })
         .catch(function (err) { msg.textContent = err.message; })
@@ -15071,8 +15062,8 @@
       tSw.appendChild(tIn); tSw.appendChild(tTrack); tRow.appendChild(tWord); tRow.appendChild(tSw); adv.appendChild(tRow);
       tIn.addEventListener('change', function () { if (!tIn.checked !== !!a.treeHidden) cmpPending.treeHidden = !tIn.checked; else delete cmpPending.treeHidden; markDirty(); });
     })();
-    var rdvBlock = TMT.rendezVous ? TMT.rendezVous.block(a.id, '_', function (m) { msg.textContent = m || ''; }, function () { markDirty(); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
-    if (rdvBlock) adv.appendChild(rdvBlock);
+    var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
+    if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
     advToggle.addEventListener('click', function () {
       var open = adv.classList.toggle('hidden') === false;
@@ -15135,7 +15126,7 @@
     save.textContent = t('Enregistrer');
     // Gris et inactif tant que rien n'a changé, violet dès qu'il y a un changement.
     function markDirty() {
-      var dirty = (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || Object.keys(cmpPending).length > 0 || !!(rdvBlock && rdvBlock.rdv.dirty());
+      var dirty = (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || Object.keys(cmpPending).length > 0;
       save.disabled = !dirty;
       save.classList.toggle('cmpBtnInactif', !dirty);
     }
@@ -15154,7 +15145,6 @@
       if (Object.keys(cmpPending).length) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, Object.assign({ userId: profile.id }, cmpPending)); });
       }
-      if (rdvBlock && rdvBlock.rdv.dirty()) chain = chain.then(function () { return rdvBlock.rdv.save(); });
       chain.then(function () {
         activityEditId = null;
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
