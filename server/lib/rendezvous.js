@@ -51,6 +51,7 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings
   const has = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c);
   if (!has('rdv_settings', 'message')) db.exec("ALTER TABLE rdv_settings ADD COLUMN message TEXT NOT NULL DEFAULT ''");
   if (!has('rdv_bookings', 'mailStatus')) db.exec('ALTER TABLE rdv_bookings ADD COLUMN mailStatus TEXT');
+  if (!has('rdv_links', 'visits')) db.exec('ALTER TABLE rdv_links ADD COLUMN visits INTEGER NOT NULL DEFAULT 0'); // 7 déc. 2026 : une visite = une ouverture de la page publique (supposition de la maquette V4, à confirmer)
 })();
 
 const MAX_MESSAGE = 500; // message type du courriel : 500 caractères au plus
@@ -176,6 +177,16 @@ function linkFor(activityId, key, create) {
   return token;
 }
 
+// Visite : comptée à l'ouverture de la page publique (jamais le contenu du visiteur, seulement un nombre).
+function countVisit(token) { if (typeof token === 'string' && token.length <= 64) db.prepare('UPDATE rdv_links SET visits = visits + 1 WHERE token = ?').run(token); }
+// Trois chiffres du lien de ce niveau : rendez-vous pris, visites, taux (rendez-vous / visites).
+function statsFor(activityId, k) {
+  const l = db.prepare('SELECT visits FROM rdv_links WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k);
+  if (!l) return null;
+  const n = db.prepare('SELECT COUNT(*) AS n FROM rdv_bookings WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k).n;
+  return { bookings: n, visits: l.visits, rate: l.visits ? Math.min(100, Math.round(100 * n / l.visits)) : 0 };
+}
+
 // Vue pour l'écran des réglages.
 function view(userId, activityId, key, tz) {
   const k = storeKey(key);
@@ -184,7 +195,7 @@ function view(userId, activityId, key, tz) {
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
-    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
+    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
@@ -420,4 +431,4 @@ function profileLink(userId) {
   return null;
 }
 
-module.exports = { sendConfirmation, move, cancel, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { countVisit, sendConfirmation, move, cancel, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

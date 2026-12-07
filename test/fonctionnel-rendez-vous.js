@@ -97,6 +97,9 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
 
     // ---- page publique, sans compte ----
     let v = await anon.get(`/api/rdv/${tokA}`);
+    await anon.get(`/api/rdv/${tokA}?v=1`); await anon.get(`/api/rdv/${tokA}`); // une seule visite compte : l'ouverture de la page (?v=1)
+    const stv = await c.get(url('_'));
+    assert(stv.body.stats && stv.body.stats.visits === 1 && stv.body.stats.bookings === 0 && stv.body.stats.rate === 0, 'trois chiffres : 1 visite, 0 rendez-vous, taux 0 %');
     assert(v.status === 200 && v.body.days.length >= 14, 'page publique : au moins deux semaines de jours offerts (' + (v.body.days || []).length + ')');
     const span = (Date.parse(v.body.days[v.body.days.length - 1].date) - Date.parse(v.body.days[0].date)) / 86400000;
     assert(span >= 14, 'les jours offerts s’étalent sur au moins 14 jours');

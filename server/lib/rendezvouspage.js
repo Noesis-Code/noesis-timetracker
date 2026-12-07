@@ -135,11 +135,12 @@ a{color:#c4b9e6}
       box.appendChild(b);
     });
   }
+  var first = true;
   function load() {
-    get(api).then(function (r) {
+    get(api + (first ? '?v=1' : '')).then(function (r) {
       if (r.status === 429) { say('Trop de demandes. Réessaie dans quelques minutes.'); return; }
       if (r.status !== 200) { show('step1', false); say('Ce lien n’est plus actif.'); return; }
-      data = r.body;
+      first = false; data = r.body;
       var keep = sel.date && data.days.some(function (d) { return d.date === sel.date; }) ? sel.date : null;
       sel.date = keep; if (!keep || !data.days.filter(function (d) { return d.date === keep && d.times.indexOf(sel.time) >= 0; }).length) sel.time = null;
       $('org').textContent = data.name;

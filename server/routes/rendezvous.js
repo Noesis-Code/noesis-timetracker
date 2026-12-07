@@ -30,6 +30,7 @@ router.get('/api/rdv/:token', (req, res) => {
   if (limited(res, readLim, req.ip)) return;
   const v = rdv.publicView(req.params.token);
   if (!v) return res.status(404).json({ error: 'Ce lien n’est plus actif.' });
+  if (req.query.v === '1') rdv.countVisit(req.params.token); // seul le premier chargement de la page compte
   res.json(v);
 });
 

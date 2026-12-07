@@ -93,6 +93,12 @@
         });
         lrow.appendChild(inp); lrow.appendChild(cp); body.appendChild(lrow);
       }
+      if (data.token && data.stats) { // trois chiffres : rendez-vous pris, visites (ouvertures du lien), taux
+        body.appendChild(el('p', 'cmpBlockTitle', tr('Résultats')));
+        var sr = el('div', 'rdvStats');
+        [[data.stats.bookings, 'Rendez-vous'], [data.stats.visits, 'Visites'], [data.stats.rate + ' %', 'Taux']].forEach(function (x) { var c = el('div', 'rdvStat'); c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', 'hint', tr(x[1]))); sr.appendChild(c); });
+        body.appendChild(sr);
+      }
       body.appendChild(revertBtn());
     }
     function revertBtn() { // « Reprendre l'héritage » : seulement pour un pôle ou un secteur qui a ses propres réglages
