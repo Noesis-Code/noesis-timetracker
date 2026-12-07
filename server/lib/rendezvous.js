@@ -345,6 +345,7 @@ function details(userId, itemId) {
 // Aucune adresse du propriétaire n'est donnée au client (pas de reply-to). Un échec n'est jamais muet : état 'failed' lu par la tâche, qui affiche le repli (écrire soi-même au client).
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const DEFAULT_MESSAGE = 'Bonjour, voici les détails de ton rendez-vous.';
 function tzFor(activityId, key) { const e = resolve(activityId, key); return e.settings ? e.settings.tz : DEFAULT_TZ; }
 function whenText(startMs, durationMin, tz) {
@@ -355,11 +356,12 @@ function ownerName(userId) { const u = db.prepare('SELECT name FROM users WHERE 
 function mailText(kind, b, tz, prev) {
   const e = resolve(b.activityId, b.categoryKey), msg = (e.settings && e.settings.message) || DEFAULT_MESSAGE, who = ownerName(b.ownerUserId);
   const now = whenText(b.startMs, b.durationMin, tz);
-  const lines = [msg, ''];
+  const first = String(b.name || '').trim().split(/s+/)[0], lines = [first ? 'Bonjour ' + first + ',' : 'Bonjour,', '', msg, ''];
   if (kind === 'annule') lines.push('Ce rendez-vous avec ' + who + ' est annulé. Il était prévu : ' + now);
   else if (kind === 'deplace') lines.push('Ton rendez-vous avec ' + who + ' est déplacé.', 'Nouveau moment : ' + now, 'Ancien moment : ' + prev);
-  else lines.push('Rendez-vous avec ' + who + ' : ' + now);
-  const subj = { confirme: 'Rendez-vous confirmé', deplace: 'Rendez-vous déplacé', annule: 'Rendez-vous annulé' }[kind] + ' – ' + who.replace(/[\r\n]+/g, ' ');
+  else lines.push('Ton rendez-vous avec ' + who + ' est confirmé : ' + now);
+  const pp = parts(b.startMs, tz), when = ' le ' + pp.day + ' ' + MOIS_LONG[pp.month - 1] + ' à ' + pp.hour + ':' + pad(pp.minute);
+  const subj = { confirme: 'Rendez-vous confirmé' + when, deplace: 'Rendez-vous déplacé', annule: 'Rendez-vous annulé' }[kind] + ' – ' + who.replace(/[\r\n]+/g, ' ');
   return { subject: subj, text: lines.join('\n') };
 }
 // Envoie et retourne 'ok' | 'failed' ; ne lance jamais. Pas de courriel (purgé) = 'failed'.
