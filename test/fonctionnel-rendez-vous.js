@@ -303,6 +303,7 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     const vv = (await a2.get('/api/rdv/' + t)).body, dd = vv.days[1];
     assert((await a2.post('/api/rdv/' + t + '/reserver', { date: dd.date, time: dd.times[0], prenom: 'Ève', nom: 'Roy', courriel: 'eve@exemple.test', note: '', consentement: true })).status === 201, 'repli : réservation acceptée même si le courriel ne peut pas partir');
     const tk = findTask((await u.c.get('/api/activities/' + u.activityId + '/goals/tasks/overview')).body, /Ève Roy/);
+    assert(!!findTask((await u.c.get('/api/goals/today?today=' + dd.date + '&day=' + dd.date)).body, /Ève Roy/), 'le rendez-vous apparaît comme tâche dans l’onglet Tâches (même route), le jour du rendez-vous');
     for (let i = 0; i < 20 && (await u.c.get('/api/rendez-vous/' + tk.id)).body.mail !== 'failed'; i++) await sleep(100);
     const dt = await u.c.get('/api/rendez-vous/' + tk.id);
     assert(dt.body.mail === 'failed' && dt.body.email === 'eve@exemple.test', 'repli : état « failed » et adresse du client lus par la tâche');

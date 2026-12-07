@@ -346,8 +346,8 @@ function cleanText(v, max, label, required) {
 function leafCategory(activityId, key) {
   const g = goals();
   let k = key;
-  if (!k) { const p = g.categoriesForActivity(activityId)[0]; k = p ? p.key : ACTIVITY_KEY; }
-  if (k !== ACTIVITY_KEY && !g.parentKeyFor(activityId, k)) { const sec = g.secteursForPole(activityId, k)[0]; if (sec) k = sec.key; }
+  if (!k) { const p = g.categoriesForActivity(activityId)[0]; k = p ? p.key : ''; } // activité sans pôle : tâche au niveau de l'activité (clé vide)
+  if (k && !g.parentKeyFor(activityId, k)) { const sec = g.secteursForPole(activityId, k)[0]; if (sec) k = sec.key; }
   return k;
 }
 // Titre de la tâche : heure, durée et nom SEULEMENT. Courriel et note restent uniquement dans rdv_bookings (le titre est lu par le flux calendrier, l'IA connectée, les membres, l'export).
