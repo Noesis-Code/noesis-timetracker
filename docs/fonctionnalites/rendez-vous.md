@@ -28,3 +28,12 @@ Texte de consentement (finalité, destinataire, hébergement Railway Amsterdam, 
 
 ## Planificateur (ouvert)
 Rien ne protège un rendez-vous : `goalscaptureplace.js#redispatchOverdue` (tâche non cochée dont le jour est passé) et `goalsoverload.js` (surcharge ; `pinned` ligne ~180 ne couvre que réforme et maintenance urgente) peuvent le déplacer. Pour le protéger : ajouter `rdv_bookings.itemId` aux tâches `pinned` de goalsoverload.js et l'exclure des requêtes de redispatchOverdue, goalsperiodlate.js (~165) et changeproposals.js (~68). Non fait (planificateur non modifié).
+
+## État au 7 déc. 2026 (lots 4 à 6) et points d'entrée à vérifier
+
+- **Réglages** : Réglages > Activités > « Modifier cette activité » > Avancé > **Rendez-vous** : pop-up en 3 étapes (durée et battement au curseur ; créneaux d'un jour précis + semaine type ; message du courriel, plateformes, lien, trois chiffres). Portée au choix : activité, pôle ou secteur (`public/js/rendez-vous.js`).
+- **Page publique** `/rdv/<jeton>` : calendrier du mois, créneaux, coordonnées + consentement, confirmation (maquette V4 B9 à B11). Un lien par plateforme (`rdv_plat_links`).
+- **Profil Communauté** : bouton « Réserver » si le membre a un lien actif.
+- **Tâche de rendez-vous** (onglet Tâches) : Déplacer / Annuler ; le client est prévenu par courriel (Resend), repli visible. Le jour de la tâche est protégé du planificateur par le déclencheur SQL `rdv_garde_jour`.
+- **Chiffres** : rendez-vous, visites (ouverture de la page publique, supposition à confirmer), taux.
+- **Reste** : domaine d'expédition Resend à vérifier (compte Resend + DNS) ; création de compte client (B13/B14) après avis juridique ; onglet Agenda de la maquette (n'existe pas dans l'app) ; texte de consentement à faire valider par un juriste.
