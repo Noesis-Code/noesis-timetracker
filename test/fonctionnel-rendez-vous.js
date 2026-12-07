@@ -43,6 +43,9 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
   const lab = (id) => rdb.prepare('SELECT label FROM sub_project_items WHERE id = ?').get(id).label;
   assert(lab(itOld) === 'Rendez-vous à 9 h 00 (30 min)', 'purge : le nom est aussi retiré du titre de la tâche (flux calendrier, IA, exports, partages)');
   assert(lab(itNew) === 'Rendez-vous à 9 h 00 (30 min) – Vieux Nom' && lab(itOther) === 'Appeler Vieux – Nom', 'purge : une tâche récente ou étrangère au rendez-vous n’est pas touchée');
+  rdb.prepare("UPDATE sub_project_items SET dueDate = '2031-01-01' WHERE id IN (?, ?)").run(itNew, itOther); // planificateur simulé
+  const dd = (id) => rdb.prepare('SELECT dueDate FROM sub_project_items WHERE id = ?').get(id).dueDate;
+  assert(dd(itNew) !== '2031-01-01' && dd(itOther) === '2031-01-01', 'planificateur : le jour d’une tâche de rendez-vous ne change pas, celui d’une autre tâche change');
   const rows = rdb.prepare('SELECT name, email, note, startMs FROM rdv_bookings ORDER BY startMs').all();
   assert(rows[0].name === '' && rows[0].email === '' && rows[0].note === '', 'purge : après 90 jours, nom, courriel et note sont effacés');
   assert(rows[1].name === 'Vieux Nom' && rows[1].email !== '' && rows[1].note !== '', 'purge : un rendez-vous récent est conservé');

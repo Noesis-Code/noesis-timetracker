@@ -54,6 +54,16 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings
   if (!has('rdv_links', 'visits')) db.exec('ALTER TABLE rdv_links ADD COLUMN visits INTEGER NOT NULL DEFAULT 0'); // 7 déc. 2026 : une visite = une ouverture de la page publique (supposition de la maquette V4, à confirmer)
 })();
 
+// Protection contre le planificateur (7 déc. 2026, Émilien : « fais tout ») : un rendez-vous est une heure donnée à un client ; aucune planification automatique (report, retard, rangement) ne change son jour.
+// Un déclencheur SQL refuse tout changement de jour d'une tâche de rendez-vous, sauf celui de move() (table rdv_move_ok, remplie et vidée dans la même suite d'instructions synchrones).
+db.exec('CREATE TABLE IF NOT EXISTS rdv_move_ok (x INTEGER)');
+(function () {
+  try { require('./subprojects'); } catch (e) { /* la table est créée plus bas par le module */ }
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sub_project_items'").get()) return;
+  db.exec(`CREATE TRIGGER IF NOT EXISTS rdv_garde_jour BEFORE UPDATE OF dueDate ON sub_project_items
+    WHEN NEW.dueDate IS NOT OLD.dueDate AND EXISTS (SELECT 1 FROM rdv_bookings WHERE itemId = OLD.id) AND NOT EXISTS (SELECT 1 FROM rdv_move_ok)
+    BEGIN SELECT RAISE(IGNORE); END`);
+})();
 const MAX_MESSAGE = 500; // message type du courriel : 500 caractères au plus
 const MIN_DURATION = 5, MAX_DURATION = 240, MAX_BUFFER = 60; // minutes entières : durée et battement réglés librement au curseur (lot 2, 6 déc. 2026)
 const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
@@ -405,7 +415,8 @@ async function move(userId, itemId, body, nowMs) {
   try {
     db.exec('BEGIN IMMEDIATE');
     db.prepare('UPDATE rdv_bookings SET startMs = ?, endMs = ? WHERE id = ?').run(start, end, b.id);
-    db.prepare('UPDATE sub_project_items SET label = ?, dueDate = ?, dueDateAuto = 0 WHERE id = ?').run(taskLabel(x.time, b.durationMin, b.name), x.date, b.itemId);
+    db.prepare('INSERT INTO rdv_move_ok VALUES (1)').run();
+    try { db.prepare('UPDATE sub_project_items SET label = ?, dueDate = ?, dueDateAuto = 0 WHERE id = ?').run(taskLabel(x.time, b.durationMin, b.name), x.date, b.itemId); } finally { db.prepare('DELETE FROM rdv_move_ok').run(); }
     db.exec('COMMIT');
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulé */ }
