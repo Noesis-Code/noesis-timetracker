@@ -159,6 +159,9 @@
       }).catch(function () {});
     }
 
+    // Tâche issue d'une réservation : déplacer / annuler préviennent le client par courriel (js/rendez-vous.js).
+    if (TMT.rendezVous && /^Rendez-vous à /.test(task.label || '')) { dateIn.style.display = 'none'; /* un seul chemin pour déplacer : le bloc ci-dessous prévient le client */ } if (TMT.rendezVous && /^Rendez-vous à /.test(task.label || '')) panel.appendChild(TMT.rendezVous.taskBlock(task, function () { refresh(); }));
+
     var actions = document.createElement('div');
     actions.className = 'rowActions';
     var delBtn = document.createElement('button');

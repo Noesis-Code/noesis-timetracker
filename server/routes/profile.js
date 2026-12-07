@@ -1114,6 +1114,8 @@ router.get('/profile/:userId/public', (req, res) => {
     // aujourd'hui la même : voir canViewTrackedContent plus haut.
     canSeeContent: canViewTrackedContent(viewerId, owner.id),
     chronoRunning: !!running,
+    // Bouton « Réserver » (prise de rendez-vous, lot 3) : jeton du lien public de cette personne si elle en a un actif, sinon null. Jamais sur son propre profil.
+    rdvToken: viewerId === owner.id ? null : require('../lib/rendezvous').profileLink(owner.id),
     // Score d'exécution : seulement si le membre a choisi de l'afficher (et si le chrono suffit pour en calculer un).
     score: scoreForProfile(owner),
     contactEmail,

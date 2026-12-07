@@ -7,6 +7,10 @@ const T = makeCounter(); const assert = T.assert;
 const ALL_DAYS = {}; ['1', '2', '3', '4', '5', '6', '7'].forEach((d) => { ALL_DAYS[d] = { from: '09:00', to: '11:00' }; });
 const cfg = (o) => Object.assign({ enabled: true, duration: 30, buffer: 0, avail: ALL_DAYS }, o || {});
 const MONTREAL = 'America/Toronto';
+const MAILDIR = require('./lib/tmpdir').mkTmp('tmt-rdv-mail-'); process.env.NOESIS_MAIL_DIR = MAILDIR; // banc d'essai : les courriels sont écrits dans ce dossier (server/lib/mail.js)
+const mails = () => require('fs').readdirSync(MAILDIR).map((n) => JSON.parse(require('fs').readFileSync(require('path').join(MAILDIR, n), 'utf8')));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const r = findTask(x, re); if (r) return r; } } else if (o && typeof o === 'object') { if (typeof o.label === 'string' && re.test(o.label) && o.id != null) return o; for (const k of Object.keys(o)) { const r = findTask(o[k], re); if (r) return r; } } return null; };
 
 (async () => {
   const pub = (base) => client(base, MONTREAL); // visiteur anonyme : aucun témoin de session
@@ -204,6 +208,58 @@ const MONTREAL = 'America/Toronto';
     assert(v.status === 200 && v.body.days.length === 0, 'aucune disponibilité : réponse vide (200, aucun jour) que la page affiche');
     assert((await post(tokA, form())).status === 409, 'aucune disponibilité : réservation refusée');
 
+    // ---- lot 3 : message type, courriels au client, déplacer, annuler, bouton du profil ----
+    assert((await c.put(url('_'), cfg({ message: 'x'.repeat(501) }))).status === 400, 'message type : 500 caractères au plus');
+    r = await c.put(url('_'), cfg({ message: '  Merci de ta confiance.  ' }));
+    assert(r.status === 200 && r.body.settings.message === 'Merci de ta confiance.' && (await c.get(url('_'))).body.settings.message === 'Merci de ta confiance.', 'message type enregistré (espaces retirés)');
+    assert((await c.put(url('_'), cfg())).body.settings.message === '', 'message type vide : accepté (message par défaut au courriel)');
+    await c.put(url('_'), cfg({ message: 'Merci de ta confiance.' }));
+    v = await anon.get('/api/rdv/' + tokA);
+    const dm = v.body.days[v.body.days.length - 1], tm = dm.times[dm.times.length - 1];
+    const nBefore = mails().length;
+    assert((await post(tokA, { date: dm.date, time: tm, prenom: 'Zoé', nom: 'Martin', courriel: 'zoe@exemple.test', note: 'privé', consentement: true })).status === 201, 'lot 3 : réservation');
+    for (let i = 0; i < 20 && mails().length === nBefore; i++) await sleep(100);
+    const m1 = mails().slice(nBefore)[0];
+    assert(m1 && m1.to === 'zoe@exemple.test' && /Rendez-vous confirmé/.test(m1.subject) && /Merci de ta confiance\./.test(m1.text) && /à \d+ h \d\d \(30 min\)/.test(m1.text) && !/privé/.test(m1.text), 'courriel de confirmation au client avec le message type, sans la note');
+    const taskZ = findTask(JSON.parse(await overview()), /Rendez-vous à .* – Zoé Martin/);
+    assert(taskZ, 'la tâche du rendez-vous est visible dans le volet Tâches');
+    assert((await other.c.get('/api/rendez-vous/' + taskZ.id)).status === 404 && (await other.c.post('/api/rendez-vous/' + taskZ.id + '/annuler')).status === 404 && (await other.c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: dm.date, time: '10:00' })).status === 404, 'déplacer, annuler et détails : réservés au propriétaire');
+    assert((await anon.post('/api/rendez-vous/' + taskZ.id + '/annuler')).status === 401, 'annuler : refusé sans session');
+    r = await c.get('/api/rendez-vous/' + taskZ.id);
+    assert(r.body.mail === 'ok' && r.body.email === 'zoe@exemple.test', 'détails : état du courriel de confirmation (ok)');
+    assert((await c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: '2020-01-01', time: '10:00' })).status === 400, 'déplacer vers le passé : refusé');
+    assert((await c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: dm.date, time: '10:03' })).status === 400, 'déplacer : heure par pas de 5 min');
+    assert((await c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: 'abc', time: '10:00' })).status === 400, 'déplacer : date invalide refusée');
+    const n2 = mails().length;
+    r = await c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: v.body.days[0].date, time: '10:15' });
+    assert(r.status === 200 && r.body.mail === 'ok', 'déplacer : accepté, client prévenu');
+    const m2 = mails().slice(n2)[0];
+    assert(m2 && m2.to === 'zoe@exemple.test' && /déplacé/.test(m2.subject) && /Nouveau moment/.test(m2.text) && /Ancien moment/.test(m2.text) && /Merci de ta confiance\./.test(m2.text), 'courriel de déplacement : ancien et nouveau moments, message type');
+    assert(/Rendez-vous à 10 h 15 \(30 min\) – Zoé Martin/.test(JSON.stringify(findTask(JSON.parse(await overview()), /Zoé Martin/))), 'la tâche suit le déplacement (heure du titre)');
+    // un autre rendez-vous : le déplacer par-dessus le premier est refusé (chevauchement)
+    const dz = v.body.days[0];
+    const other1 = dz.times.find((t) => t !== '10:15' && t !== '10:30' && t !== '10:00');
+    if (other1) {
+      assert((await post(tokA, { date: dz.date, time: other1, prenom: 'Luc', nom: 'Gagné', courriel: 'luc@exemple.test', note: '', consentement: true })).status === 201, 'second rendez-vous réservé');
+      const taskL = findTask(JSON.parse(await overview()), /Luc Gagné/);
+      assert((await c.post('/api/rendez-vous/' + taskL.id + '/deplacer', { date: dz.date, time: '10:15' })).status === 409, 'déplacer sur un autre rendez-vous : refusé (chevauchement)');
+    }
+    // annuler : le client est prévenu, la tâche disparaît, le créneau se libère
+    const n3 = mails().length;
+    r = await c.post('/api/rendez-vous/' + taskZ.id + '/annuler');
+    const m3 = mails().slice(n3)[0];
+    assert(r.status === 200 && r.body.mail === 'ok' && m3 && /annulé/.test(m3.subject) && m3.to === 'zoe@exemple.test', 'annuler : client prévenu par courriel');
+    assert(!findTask(JSON.parse(await overview()), /Zoé Martin/) && (await c.get('/api/rendez-vous/' + taskZ.id)).status === 404, 'annuler : tâche et coordonnées supprimées');
+    // profil Communauté : le jeton du lien actif apparaît pour un visiteur, jamais pour soi
+    await u.c.put('/api/profile/' + u.id + '/modules', { modules: { community: true } }); await other.c.put('/api/profile/' + other.id + '/modules', { modules: { community: true } }); // le profil exige le module Communauté
+    const pv = await other.c.get('/api/profile/' + u.id + '/public');
+    assert(pv.status === 200 && pv.body.rdvToken === tokA, 'profil d’un expert : jeton du lien de réservation (bouton Réserver)');
+    assert((await c.get('/api/profile/' + u.id + '/public')).body.rdvToken === null, 'pas de bouton Réserver sur son propre profil');
+    assert((await c.get('/api/profile/' + other.id + '/public')).body.rdvToken === null, 'pas de lien actif : pas de bouton');
+    await c.put(url('_'), cfg({ enabled: false }));
+    const pv2 = (await other.c.get('/api/profile/' + u.id + '/public')).body.rdvToken;
+    assert(pv2 !== tokA, 'lien de l’activité désactivé : son jeton n’est plus montré (le bouton reprend un autre lien actif du pôle ou du secteur, sinon disparaît)');
+
     // ---- fuseau de la personne qui règle ----
     const uv = await newUser(s.base, 'rdv3', 'America/Vancouver');
     const rv = await uv.c.put(`/api/activities/${uv.activityId}/rendez-vous/_`, cfg());
@@ -213,11 +269,22 @@ const MONTREAL = 'America/Toronto';
 
   // ---- limites de débit (serveur dédié, limites activées) ----
   process.env.NOESIS_RDV_LIMIT = '1';
+  delete process.env.NOESIS_MAIL_DIR; // ni dossier d'essai ni RESEND_API_KEY : l'envoi échoue, le repli doit être visible
   const s2 = await startServer();
   try {
     const u = await newUser(s2.base, 'rdvl');
     const t = (await u.c.put(`/api/activities/${u.activityId}/rendez-vous/_`, cfg())).body.token;
     const a2 = pub(s2.base);
+    // repli visible : l'envoi échoue -> la réservation reste valable, la tâche montre « courriel non envoyé » et l'adresse pour écrire soi-même
+    await u.c.post('/api/activities/' + u.activityId + '/goals/categories', { label: 'P1' }); // un pôle pour recevoir la tâche
+    const vv = (await a2.get('/api/rdv/' + t)).body, dd = vv.days[1];
+    assert((await a2.post('/api/rdv/' + t + '/reserver', { date: dd.date, time: dd.times[0], prenom: 'Ève', nom: 'Roy', courriel: 'eve@exemple.test', note: '', consentement: true })).status === 201, 'repli : réservation acceptée même si le courriel ne peut pas partir');
+    const tk = findTask((await u.c.get('/api/activities/' + u.activityId + '/goals/tasks/overview')).body, /Ève Roy/);
+    for (let i = 0; i < 20 && (await u.c.get('/api/rendez-vous/' + tk.id)).body.mail !== 'failed'; i++) await sleep(100);
+    const dt = await u.c.get('/api/rendez-vous/' + tk.id);
+    assert(dt.body.mail === 'failed' && dt.body.email === 'eve@exemple.test', 'repli : état « failed » et adresse du client lus par la tâche');
+    const cn = await u.c.post('/api/rendez-vous/' + tk.id + '/annuler');
+    assert(cn.status === 200 && cn.body.mail === 'failed' && cn.body.email === 'eve@exemple.test', 'repli : annuler renvoie l’adresse quand le courriel ne part pas');
     let last = 0;
     for (let i = 0; i < 8; i++) last = (await a2.post(`/api/rdv/${t}/reserver`, { consentement: false })).status;
     assert(last === 429, 'trop de réservations depuis une même adresse : limité (429)');

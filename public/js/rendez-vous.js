@@ -72,7 +72,12 @@
         days.appendChild(row);
       });
       body.appendChild(days);
-      // 4. Lien à partager (créé à l'enregistrement)
+      // 4. Message type du courriel envoyé au client (confirmation, déplacement, annulation)
+      body.appendChild(el('p', 'cmpBlockTitle', tr('Message du courriel')));
+      var ta = el('textarea', 'rdvMsg'); ta.rows = 3; ta.maxLength = 500; ta.value = st.message || ''; ta.placeholder = tr('Bonjour, voici les détails de ton rendez-vous.'); ta.setAttribute('aria-label', tr('Message du courriel'));
+      ta.addEventListener('input', function () { st.message = ta.value; changed(); });
+      body.appendChild(ta);
+      // 5. Lien à partager (créé à l'enregistrement)
       if (data.token) {
         var link = location.origin + '/rdv/' + data.token;
         var lrow = el('div', 'rdvLink');
@@ -102,5 +107,40 @@
     TMT.api('GET', url).then(function (d) { data = d; st = copy(d.settings); root.classList.remove('hidden'); paint(); }).catch(function () { root.remove(); });
     return root;
   }
-  TMT.rendezVous = { block: block };
+  // Bloc « Rendez-vous » du panneau de modification d'une TÂCHE de rendez-vous (7 déc. 2026) : déplacer ou annuler ; le client est prévenu par courriel (serveur), repli visible si l'envoi échoue.
+  // Caché tant que le serveur ne confirme pas que la tâche est bien un rendez-vous de cette personne.
+  function taskBlock(task, onDone) {
+    var root = el('div', 'rdvTask hidden');
+    function fail(m) { return TMT.ui.confirm(m, { ok: 'OK' }); }
+    function after(r) { // repli : si le courriel n'est pas parti, on le dit et on donne l'adresse
+      var p = r && r.mail === 'failed' ? TMT.ui.confirm(tr('Le courriel n’a pas pu partir. Écris toi-même à') + ' ' + (r.name || '') + ' : ' + (r.email || ''), { ok: 'OK' }) : Promise.resolve();
+      return p.then(function () { if (onDone) onDone(); });
+    }
+    TMT.api('GET', '/api/rendez-vous/' + task.id).then(function (d) {
+      var p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: d.tz || 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(d.start)).forEach(function (x) { p[x.type] = x.value; });
+      root.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous')));
+      root.appendChild(el('p', 'hint', (d.name || '') + (d.email ? ' · ' + d.email : '')));
+      if (d.mail === 'failed') root.appendChild(el('p', 'hint', tr('Le courriel de confirmation n’a pas pu partir. Écris toi-même à') + ' ' + (d.email || '') + '.'));
+      var di = el('input'); di.type = 'date'; di.value = p.year + '-' + p.month + '-' + p.day; di.setAttribute('aria-label', tr('Jour'));
+      var ti = el('input'); ti.type = 'time'; ti.step = 300; ti.value = p.hour + ':' + p.minute; ti.setAttribute('aria-label', tr('Heure'));
+      var rg = el('div', 'rdvRange'); rg.appendChild(di); rg.appendChild(el('span', null, '·')); rg.appendChild(ti);
+      var mv = el('button', 'cmpBtn', tr('Déplacer')); mv.type = 'button';
+      mv.addEventListener('click', function () {
+        if (!di.value || !ti.value) return;
+        mv.disabled = true;
+        TMT.api('POST', '/api/rendez-vous/' + task.id + '/deplacer', { date: di.value, time: ti.value }).then(after, function (e) { mv.disabled = false; fail((e && e.message) || tr('Erreur.')); });
+      });
+      var cn = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler le rendez-vous')); cn.type = 'button';
+      cn.addEventListener('click', function () {
+        TMT.ui.confirm(tr('Annuler ce rendez-vous ? Le client sera prévenu par courriel.'), { ok: tr('Annuler le rendez-vous'), danger: true }).then(function (ok) {
+          if (!ok) return;
+          TMT.api('POST', '/api/rendez-vous/' + task.id + '/annuler').then(after, function (e) { fail((e && e.message) || tr('Erreur.')); });
+        });
+      });
+      root.appendChild(rg); root.appendChild(mv); root.appendChild(cn);
+      root.classList.remove('hidden');
+    }).catch(function () { root.remove(); });
+    return root;
+  }
+  TMT.rendezVous = { block: block, taskBlock: taskBlock };
 })();

@@ -39,6 +39,7 @@ router.post('/api/rdv/:token/reserver', (req, res) => {
   if (req.body && typeof req.body.site === 'string' && req.body.site.trim()) return res.status(400).json({ error: 'Demande refusée.' }); // champ piège : seuls les robots le remplissent
   try {
     const r = rdv.book(req.params.token, req.body);
+    rdv.sendConfirmation(r.id).catch(() => {}); // courriel de confirmation au client (état lu par la tâche ; un échec ne bloque pas la réservation)
     res.status(201).json({ ok: true, date: r.date, time: r.time, duration: r.duration, name: r.name, tz: r.tz });
   } catch (e) {
     if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
@@ -51,12 +52,25 @@ function run(fn) {
   return (req, res) => {
     if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
     try { res.json(fn(req)); } catch (e) {
-      if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message });
+      if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
       console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
       res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
     }
   };
 }
+// Déplacer / annuler depuis la tâche : le client est prévenu par courriel ; la réponse porte l'état (« mail » : ok | failed) et, si l'envoi échoue, l'adresse pour écrire soi-même.
+function arun(fn) {
+  return (req, res) => {
+    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    Promise.resolve().then(() => fn(req)).then((r) => res.json(r)).catch((e) => {
+      if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
+      console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
+      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+    });
+  };
+}
+router.post('/api/rendez-vous/:itemId/deplacer', arun((req) => rdv.move(req.userId, req.params.itemId, req.body)));
+router.post('/api/rendez-vous/:itemId/annuler', arun((req) => rdv.cancel(req.userId, req.params.itemId)));
 router.get('/api/rendez-vous/:itemId', run((req) => rdv.details(req.userId, req.params.itemId)));
 router.get('/api/activities/:id/rendez-vous/:key', run((req) => rdv.view(req.userId, req.params.id, req.params.key, req.timezone)));
 router.put('/api/activities/:id/rendez-vous/:key', run((req) => rdv.save(req.userId, req.params.id, req.params.key, req.body, req.timezone)));

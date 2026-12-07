@@ -12,8 +12,16 @@ Code : `server/lib/rendezvous.js` (règles), `server/routes/rendezvous.js` (rout
 - Double réservation impossible : index unique + vérification des chevauchements (durée + battement) par PERSONNE, d'un lien à l'autre, dans une transaction.
 - Sécurité : lecture 60/min par IP, réservations 6/heure par IP et 60/jour par lien, champ piège, validation stricte, la page n'expose que le nom d'affichage, jamais d'identifiant, `no-store`, `noindex`, `Referrer-Policy: no-referrer`. Nom, courriel et note effacés de `rdv_bookings` 90 jours après le rendez-vous (au démarrage, puis chaque jour).
 
-## Hors périmètre (à faire en phase 2 ou après avis d'un juriste)
-Prix, paiement, Stripe, commission, création de compte client, bouton sur le profil d'un expert (Communauté), courriel de confirmation (aucun envoi vers un tiers n'est branché : la confirmation s'affiche sur la page), annulation par le client, rappel.
+## Lot 3 (7 déc. 2026) : courriels, déplacer / annuler, bouton Réserver
+- Message type : champ des réglages (500 caractères au plus, vide = « Bonjour, voici les détails de ton rendez-vous. »), même zone « Avancé > Rendez-vous ». Il ouvre chaque courriel au client.
+- Courriels par Resend (`server/lib/mail.js`), texte seulement, sans la note ni l'adresse du propriétaire (pas de reply-to) : confirmation à la réservation, déplacement (ancien et nouveau moment), annulation. État du courriel de confirmation dans `rdv_bookings.mailStatus` (ok | failed).
+- Dans la tâche (panneau de modification d'une tâche « Rendez-vous à … ») : bloc Rendez-vous avec jour, heure (pas de 5 min), « Déplacer » et « Annuler le rendez-vous » (rouge, confirmation). `POST /api/rendez-vous/:itemId/deplacer|annuler`, réservés au propriétaire ; déplacer refuse le passé et tout chevauchement (durée + battement). Repli visible : si l'envoi échoue, la tâche (ou le message d'annulation) affiche « Le courriel n'a pas pu partir, écris toi-même à … ».
+- Bouton « Réserver » sur le profil d'un membre (Communauté) : `GET /profile/:id/public` ajoute `rdvToken` (lien actif de la personne, l'activité d'abord ; null sur son propre profil). Il ouvre `/rdv/<jeton>` dans un nouvel onglet.
+- Les tâches n'ont pas d'heure : seuls les autres rendez-vous retirent des créneaux.
+- Variables : `RESEND_API_KEY` et `RESEND_FROM` (domaine d'expédition vérifié sur Resend ; sans domaine, `onboarding@resend.dev` n'écrit qu'au compte Resend, donc les clients ne recevraient rien : le repli s'affiche).
+
+## Hors périmètre (à faire après avis d'un juriste ou sur demande)
+Prix, paiement, Stripe, commission, création de compte client, annulation par le client, rappel.
 
 ## À valider par un juriste
 Texte de consentement (finalité, destinataire, hébergement Railway Amsterdam, droit de retrait par admin@compagnienoesis.com), durée de conservation (le nom, le courriel et la note restent dans le texte de la tâche tant que la personne ne la supprime pas), et mention du transfert hors Québec.

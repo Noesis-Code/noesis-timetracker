@@ -12668,6 +12668,7 @@
     var contactSlot = $('viewProfileContactSlot');
     contactSlot.innerHTML = '';
     contactSlot.classList.add('hidden');
+    var oldRdv = row.querySelector('.viewProfileRdvBtn'); if (oldRdv) oldRdv.remove(); // bouton « Réserver » du profil précédent
 
     // Jamais de bouton Suivre ni de contact sur SON PROPRE profil — on ne
     // se suit ni ne se contacte soi-même. Ce cas ne devrait normalement pas
@@ -12699,6 +12700,14 @@
     if (links.length) {
       links.forEach(function (a) { contactSlot.appendChild(a); });
       contactSlot.classList.remove('hidden');
+    }
+
+    // Prise de rendez-vous (7 déc. 2026) : si ce membre a un lien de réservation actif, « Réserver » ouvre la même page publique /rdv/<jeton>.
+    if (card.rdvToken) {
+      var rdvBtn = document.createElement('button');
+      rdvBtn.type = 'button'; rdvBtn.className = 'cmpBtn viewProfileRdvBtn'; rdvBtn.textContent = t('Réserver');
+      rdvBtn.addEventListener('click', function () { window.open('/rdv/' + encodeURIComponent(card.rdvToken), '_blank', 'noopener'); });
+      row.appendChild(rdvBtn);
     }
 
     row.classList.remove('hidden');

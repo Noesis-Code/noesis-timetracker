@@ -741,7 +741,7 @@
     'Retirer comme responsable': 'Remove as manager',
     'Responsables': 'Managers',
     'Ajouter un responsable': 'Add a manager',
-    'Rendez-vous': 'Appointments', 'Prise de rendez-vous': 'Appointment booking', 'Durée': 'Duration', 'Battement': 'Buffer', 'Copier': 'Copy', 'Copié': 'Copied', 'Reprendre l’héritage': 'Use inherited settings', 'Lien de réservation': 'Booking link', 'Réglages du pôle.': 'Pole settings.', 'Réglages de l’activité.': 'Activity settings.', 'de': 'from',
+    'Rendez-vous': 'Appointments', 'Message du courriel': 'Email message', 'Bonjour, voici les détails de ton rendez-vous.': 'Hello, here are the details of your appointment.', 'Annuler le rendez-vous': 'Cancel appointment', 'Annuler ce rendez-vous ? Le client sera prévenu par courriel.': 'Cancel this appointment? The client will be notified by email.', 'Le courriel n’a pas pu partir. Écris toi-même à': 'The email could not be sent. Write to', 'Le courriel de confirmation n’a pas pu partir. Écris toi-même à': 'The confirmation email could not be sent. Write to', 'Réserver': 'Book', 'Prise de rendez-vous': 'Appointment booking', 'Durée': 'Duration', 'Battement': 'Buffer', 'Copier': 'Copy', 'Copié': 'Copied', 'Reprendre l’héritage': 'Use inherited settings', 'Lien de réservation': 'Booking link', 'Réglages du pôle.': 'Pole settings.', 'Réglages de l’activité.': 'Activity settings.', 'de': 'from',
     'Ajouter un membre': 'Add a member',
     'Voulez-vous vraiment retirer ce membre ?': 'Do you really want to remove this member?',
     'Pseudo': 'Username',

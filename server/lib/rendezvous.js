@@ -46,7 +46,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS rdv_bookings (
   createdAt TEXT NOT NULL
 )`);
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings(ownerUserId, startMs)');
+// Lot 3 (7 déc. 2026) : message type du courriel (réglages) et état du courriel envoyé au client (ok | failed | NULL = pas encore tenté).
+(function () {
+  const has = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c);
+  if (!has('rdv_settings', 'message')) db.exec("ALTER TABLE rdv_settings ADD COLUMN message TEXT NOT NULL DEFAULT ''");
+  if (!has('rdv_bookings', 'mailStatus')) db.exec('ALTER TABLE rdv_bookings ADD COLUMN mailStatus TEXT');
+})();
 
+const MAX_MESSAGE = 500; // message type du courriel : 500 caractères au plus
 const MIN_DURATION = 5, MAX_DURATION = 240, MAX_BUFFER = 60; // minutes entières : durée et battement réglés librement au curseur (lot 2, 6 déc. 2026)
 const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
 const MIN_NOTICE_MIN = 60; // pas de rendez-vous qui commence dans moins d'une heure
@@ -90,7 +97,7 @@ function toMin(hhmm) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm 
 function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 
 // ---------- réglages : validation ----------
-function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
+function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, message: '', avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
 // Valide un corps de requête ; refuse (400) plutôt que de corriger en silence.
 function cleanSettings(body, tz) {
   const b = body && typeof body === 'object' ? body : {};
@@ -107,14 +114,17 @@ function cleanSettings(body, tz) {
     if (from == null || to == null || from % 15 || to % 15 || to <= from) throw bad('Heures invalides : par tranches de 15 minutes, la fin après le début.', 'rdv_invalide');
     avail[k] = { from: toHHMM(from), to: toHHMM(to) };
   });
-  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
+  const message = b.message == null ? '' : b.message;
+  if (typeof message !== 'string' || message.length > MAX_MESSAGE) throw bad('Message : ' + MAX_MESSAGE + ' caractères au plus.', 'rdv_invalide');
+  const clean = message.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/\r\n?/g, '\n').trim();
+  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, message: clean, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
 }
 function rowToSettings(r) {
   let duration = 30, avail = {};
   // Colonne `durations` (JSON) : une seule durée par lien ; une ancienne liste (15/30/45) reste valide, sa première valeur est reprise.
   try { const l = JSON.parse(r.durations); const d = Array.isArray(l) ? Number(l[0]) : Number(l); if (Number.isInteger(d) && d >= MIN_DURATION && d <= MAX_DURATION) duration = d; } catch (e) { /* valeur par défaut */ }
   try { avail = JSON.parse(r.avail); } catch (e) { /* aucune disponibilité */ }
-  return { enabled: !!r.enabled, duration, buffer: r.buffer, avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
+  return { enabled: !!r.enabled, duration, buffer: r.buffer, message: r.message || '', avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
 }
 
 // ---------- activité, catégories, droits ----------
@@ -174,15 +184,15 @@ function view(userId, activityId, key, tz) {
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
-    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
+    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '' };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
   const a = exigerDroit(userId, activityId, k);
   const s = cleanSettings(body, tz);
-  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, avail, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, avail = excluded.avail, tz = excluded.tz, updatedAt = excluded.updatedAt`)
-    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, JSON.stringify(s.avail), s.tz, new Date().toISOString());
+  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, message, avail, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, message = excluded.message, avail = excluded.avail, tz = excluded.tz, updatedAt = excluded.updatedAt`)
+    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, s.message, JSON.stringify(s.avail), s.tz, new Date().toISOString());
   return view(userId, a.id, k, tz);
 }
 // Retour à l'héritage (une catégorie reprend les réglages de son niveau supérieur). Jamais pour l'activité elle-même.
@@ -325,9 +335,87 @@ setInterval(() => purgeOldContacts(), 24 * 3600 * 1000).unref(); // purge quotid
 db.exec('CREATE TRIGGER IF NOT EXISTS rdv_task_deleted AFTER DELETE ON sub_project_items BEGIN DELETE FROM rdv_bookings WHERE itemId = OLD.id; END');
 // Détails d'un rendez-vous (courriel, note) : lisibles seulement par le propriétaire, jamais dans la tâche.
 function details(userId, itemId) {
-  const r = db.prepare('SELECT name, email, note, startMs, durationMin FROM rdv_bookings WHERE itemId = ? AND ownerUserId = ?').get(Number(itemId), userId);
+  const r = db.prepare('SELECT name, email, note, startMs, durationMin, mailStatus, activityId, categoryKey FROM rdv_bookings WHERE itemId = ? AND ownerUserId = ?').get(Number(itemId), userId);
   if (!r) throw bad('Rendez-vous introuvable.', null, 404);
-  return { name: r.name, email: r.email, note: r.note, start: new Date(r.startMs).toISOString(), duration: r.durationMin };
+  return { name: r.name, email: r.email, note: r.note, start: new Date(r.startMs).toISOString(), duration: r.durationMin, mail: r.mailStatus || null, tz: tzFor(r.activityId, r.categoryKey) };
 }
 
-module.exports = { details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+// ---------- courriels au client (lot 3, 7 déc. 2026) ----------
+// Confirmation, déplacement et annulation préviennent le client AUTOMATIQUEMENT par courriel (Resend, server/lib/mail.js), avec le message type des réglages.
+// Aucune adresse du propriétaire n'est donnée au client (pas de reply-to). Un échec n'est jamais muet : état 'failed' lu par la tâche, qui affiche le repli (écrire soi-même au client).
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const DEFAULT_MESSAGE = 'Bonjour, voici les détails de ton rendez-vous.';
+function tzFor(activityId, key) { const e = resolve(activityId, key); return e.settings ? e.settings.tz : DEFAULT_TZ; }
+function whenText(startMs, durationMin, tz) {
+  const p = parts(startMs, tz), iso = isoOf(startMs, tz), wd = JOURS[isoWeekday(iso) % 7];
+  return wd + ' ' + p.day + ' ' + MOIS[p.month - 1] + ' à ' + p.hour + ' h ' + pad(p.minute) + ' (' + durationMin + ' min), heure de ' + (tz === DEFAULT_TZ ? 'Montréal' : tz.replace(/_/g, ' ')) + '.';
+}
+function ownerName(userId) { const u = db.prepare('SELECT name FROM users WHERE id = ?').get(userId); return u ? u.name : ''; }
+function mailText(kind, b, tz, prev) {
+  const e = resolve(b.activityId, b.categoryKey), msg = (e.settings && e.settings.message) || DEFAULT_MESSAGE, who = ownerName(b.ownerUserId);
+  const now = whenText(b.startMs, b.durationMin, tz);
+  const lines = [msg, ''];
+  if (kind === 'annule') lines.push('Ce rendez-vous avec ' + who + ' est annulé. Il était prévu : ' + now);
+  else if (kind === 'deplace') lines.push('Ton rendez-vous avec ' + who + ' est déplacé.', 'Nouveau moment : ' + now, 'Ancien moment : ' + prev);
+  else lines.push('Rendez-vous avec ' + who + ' : ' + now);
+  const subj = { confirme: 'Rendez-vous confirmé', deplace: 'Rendez-vous déplacé', annule: 'Rendez-vous annulé' }[kind] + ' – ' + who.replace(/[\r\n]+/g, ' ');
+  return { subject: subj, text: lines.join('\n') };
+}
+// Envoie et retourne 'ok' | 'failed' ; ne lance jamais. Pas de courriel (purgé) = 'failed'.
+async function mailClient(b, kind, prev) {
+  try {
+    if (!b || !b.email) return 'failed';
+    const m = mailText(kind, b, tzFor(b.activityId, b.categoryKey), prev);
+    await require('./mail').sendMail({ to: b.email, subject: m.subject, text: m.text });
+    return 'ok';
+  } catch (e) { console.error('[rendez-vous] courriel non envoyé', e && e.message); return 'failed'; }
+}
+function bookingRow(id) { return db.prepare('SELECT * FROM rdv_bookings WHERE id = ?').get(Number(id)); }
+function setMail(id, status) { try { db.prepare('UPDATE rdv_bookings SET mailStatus = ? WHERE id = ?').run(status, Number(id)); } catch (e) { /* ligne supprimée entre-temps */ } }
+async function sendConfirmation(bookingId) { const st = await mailClient(bookingRow(bookingId), 'confirme'); setMail(bookingId, st); return st; }
+
+function ownBooking(userId, itemId) {
+  const b = db.prepare('SELECT * FROM rdv_bookings WHERE itemId = ? AND ownerUserId = ?').get(Number(itemId), userId);
+  if (!b) throw bad('Rendez-vous introuvable.', null, 404);
+  return b;
+}
+// Déplacer : nouveau jour et nouvelle heure (par pas de 5 min), dans le futur, sans chevaucher un autre rendez-vous de la même personne (durée + battement).
+async function move(userId, itemId, body, nowMs) {
+  const b = ownBooking(userId, itemId), x = body && typeof body === 'object' ? body : {}, now = nowMs == null ? Date.now() : nowMs;
+  if (!isRealIso(x.date) || toMin(x.time) == null || toMin(x.time) % 5) throw bad('Date ou heure invalide.', 'rdv_invalide');
+  if (!b.name) throw bad('Rendez-vous trop ancien : les coordonnées ont été effacées.', 'rdv_invalide');
+  const tz = tzFor(b.activityId, b.categoryKey), start = zonedEpoch(x.date, toMin(x.time), tz), end = start + b.durationMin * 60000, bufMs = b.bufferMin * 60000;
+  if (start < now) throw bad('Pas de date dans le passé.', 'rdv_invalide');
+  if (db.prepare('SELECT 1 FROM rdv_bookings WHERE ownerUserId = ? AND id != ? AND startMs < ? AND endMs > ? LIMIT 1').get(userId, b.id, end + bufMs, start - bufMs)) throw bad('Ce moment chevauche un autre rendez-vous.', 'pris', 409);
+  const prev = whenText(b.startMs, b.durationMin, tz);
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    db.prepare('UPDATE rdv_bookings SET startMs = ?, endMs = ? WHERE id = ?').run(start, end, b.id);
+    db.prepare('UPDATE sub_project_items SET label = ?, dueDate = ?, dueDateAuto = 0 WHERE id = ?').run(taskLabel(x.time, b.durationMin, b.name), x.date, b.itemId);
+    db.exec('COMMIT');
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulé */ }
+    if (/UNIQUE/i.test(String(e && e.message))) throw bad('Ce moment est déjà pris.', 'pris', 409);
+    throw e;
+  }
+  const mail = await mailClient(bookingRow(b.id), 'deplace', prev);
+  setMail(b.id, mail);
+  return { ok: true, mail, email: mail === 'ok' ? undefined : b.email, name: b.name };
+}
+// Annuler : le client est prévenu, puis la tâche est supprimée (le déclencheur efface la ligne et libère le créneau). Le repli (courriel à écrire soi-même) est renvoyé ici, car la ligne disparaît.
+async function cancel(userId, itemId) {
+  const b = ownBooking(userId, itemId);
+  const mail = await mailClient(b, 'annule');
+  db.prepare('DELETE FROM sub_project_items WHERE id = ?').run(b.itemId);
+  db.prepare('DELETE FROM rdv_bookings WHERE id = ?').run(b.id);
+  return { ok: true, mail, email: mail === 'ok' ? undefined : b.email, name: b.name };
+}
+// Lien de réservation à montrer sur le profil d'un membre de Communauté (bouton « Réserver ») : celui de ses réglages actifs, l'activité d'abord. null s'il n'en a pas.
+function profileLink(userId) {
+  const rows = db.prepare("SELECT activityId, categoryKey FROM rdv_settings WHERE userId = ? AND enabled = 1 ORDER BY (categoryKey = '') DESC, updatedAt DESC").all(userId);
+  for (let i = 0; i < rows.length; i++) { const tok = linkFor(rows[i].activityId, rows[i].categoryKey, false); if (tok && publicContext(tok)) return tok; }
+  return null;
+}
+
+module.exports = { sendConfirmation, move, cancel, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

@@ -127,7 +127,7 @@ a{color:#c4b9e6}
         var box = $('done'); box.textContent = '';
         box.appendChild(el('h1', null, 'Rendez-vous confirmé'));
         box.appendChild(el('p', null, dateTxt(r.body.date) + ' à ' + timeTxt(r.body.time) + ' (' + r.body.duration + ' min) avec ' + r.body.name + '.'));
-        box.appendChild(el('p', 'hint', 'Aucun courriel n’est envoyé : garde cette page. Pour modifier ou annuler, écris directement à ' + r.body.name + '.'));
+        box.appendChild(el('p', 'hint', 'Un courriel de confirmation est envoyé à l’adresse indiquée. Pour modifier ou annuler, écris directement à ' + r.body.name + '.'));
         show('done', true);
         return;
       }
