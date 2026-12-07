@@ -439,6 +439,7 @@ function mailText(kind, b, tz, prev) {
   else if (kind === 'deplace') lines.push('Ton rendez-vous avec ' + who + ' est déplacé.', 'Nouveau moment : ' + now, 'Ancien moment : ' + prev);
   else lines.push('Ton rendez-vous avec ' + who + ' est confirmé : ' + now);
   const pp = parts(b.startMs, tz), when = ' le ' + pp.day + ' ' + MOIS_LONG[pp.month - 1] + ' à ' + pp.hour + ':' + pad(pp.minute);
+  if (kind === 'confirme') { const base = process.env.APP_BASE_URL ? String(process.env.APP_BASE_URL).replace(/[/]+$/, '') : process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : ''; if (base) lines.push('', 'Créer ton compte (facultatif) : ' + base + '/', 'Sans compte, tu n’as rien à faire. Aucun compte n’est créé sans ton accord.'); }
   if (b.platformName) lines.push('Plateforme : ' + b.platformName + (b.platformUrl ? ' – ' + b.platformUrl : ''));
   const subj = { confirme: 'Rendez-vous confirmé' + when, deplace: 'Rendez-vous déplacé', annule: 'Rendez-vous annulé' }[kind] + ' – ' + who.replace(/[\r\n]+/g, ' ');
   return { subject: subj, text: lines.join('\n') };

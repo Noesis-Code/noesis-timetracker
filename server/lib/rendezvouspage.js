@@ -175,7 +175,9 @@ a{color:#c4b9e6}
         card.appendChild(el('div', null, dateTxt(r.body.date) + ' · ' + timeTxt(r.body.time) + ' à ' + endTxt(r.body.time, r.body.duration)));
         var who2 = el('div', 'hint', who + ' avec ' + r.body.name + (r.body.platform ? ' · ' + r.body.platform : '')); who2.style.marginTop = '8px'; who2.style.fontSize = '13px'; card.appendChild(who2);
         box.appendChild(card);
-        var note = el('p', 'hint', 'Un courriel de confirmation vient d’être envoyé à ' + mail + '.'); note.style.marginTop = '16px'; note.style.fontSize = '13px'; box.appendChild(note);
+        var acc = el('a', null, 'Créer mon compte (facultatif)'); acc.href = '/'; acc.target = '_blank'; acc.rel = 'noopener noreferrer'; acc.style.cssText = 'display:block;margin-top:16px;text-align:center;font-size:14px';
+        box.appendChild(acc);
+        var note = el('p', 'hint', 'Un courriel de confirmation vient d’être envoyé à ' + mail + '. Sans compte, tu n’as rien à faire : aucun compte n’est créé sans ton accord.'); note.style.marginTop = '16px'; note.style.fontSize = '13px'; box.appendChild(note);
         return;
       }
       if (r.status === 409) { sel.time = null; step(1); say('Ce créneau vient d’être pris. Choisis-en un autre.'); load(); return; }
