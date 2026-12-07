@@ -236,3 +236,4 @@
 .rdvPlats { display: flex; flex-direction: column; gap: 12px; }
 .rdvPlat { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
 .rdvPlat input[type="text"] { min-height: 44px; font-size: 14px; }
+.rdvPlat .cmpRemove { left: auto; right: 8px; top: 8px; }
