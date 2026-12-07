@@ -84,12 +84,12 @@ function mkEl(tag) {
   return n;
 }
 function bootClient(items, vals, createdAt) {
-  const tree = mkEl('div'); tree.id = 'goalsObjArbre'; const host = mkEl('div'); host.appendChild(tree);
+  const tree = mkEl('div'); tree.id = 'bilanBlocs'; const host = mkEl('div'); host.appendChild(tree); // le conteneur du Bilan
   const html = mkEl('html'); const body = mkEl('body');
-  const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'goalsObjArbre' ? tree : null), addEventListener() {}, removeEventListener() {} };
+  const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'bilanBlocs' ? tree : null), addEventListener() {}, removeEventListener() {} };
   const calls = [];
   const TMT = { api: (m, u) => (u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items })), ui: {},
-    getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) } };
+    getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) }, switchTab: (t) => calls.push(['switchTab', t]) };
   const rq = []; const flush = () => { for (let i = 0; i < 400 && rq.length; i++) rq.shift()(); };
   const win = { TMT, requestAnimationFrame: (f) => { rq.push(f); return rq.length; }, cancelAnimationFrame() {}, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, t: (s) => s };
   win.window = win; win.document = document;
@@ -104,11 +104,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const types = ['periode', 'annee', 'pluriannuel'];
   assert(types.every((t) => items.some((o) => o.timeLevel === t)), 'jeu de démonstration : les trois types d’objectifs existent');
   const c = bootClient(items, lecture);
-  c.T.show();
+  c.T.show(c.tree);
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
-  const wrap = c.tree.parentNode.children.find((x) => x.id === 'goalsObjTemps');
-  assert(!!wrap && !wrap.classList.contains('hidden') && c.tree.classList.contains('otUnder') && c.T.isShown(), 'arrivée : la vue est affichée, l’ancien arbre reste dessous');
+  const wrap = c.tree.children.find((x) => x.id === 'goalsObjTemps');
+  assert(!!wrap && !wrap.classList.contains('hidden') && c.T.isShown(), 'ouverture du Bilan : la vue est affichée dans le conteneur du Bilan');
   const st = c.T.state();
   const plot = wrap.children[0], legend = wrap.children[1];
   const svg = () => c.T.svg();
@@ -250,26 +250,26 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const first = M.lanes[0].an[0].d, iso = new Date((today + first) * 864e5).toISOString();
   const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otGr0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
   const cA = bootClient(items, lecture, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, lecture, iso);
-  cA.T.show(); cB.T.show(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  cA.T.show(cA.tree); cB.T.show(cB.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   const oA = offs(cA), oB = offs(cB);
   assert(oA > 0.1 && oB < 0.02, 'dégradé depuis l’installation seulement s’il y a un écart avec le premier objectif (' + oA.toFixed(3) + ' contre ' + oB.toFixed(4) + ')');
   // Toucher un point : ancien arbre + panneau de l'objectif
   seeP(80); const hit = c.T.model().hits[0];
   assert(!!hit, 'zoomé : des points touchables');
   ptr('pointerdown', 1, hit.x, hit.y); ptr('pointerup', 1, hit.x, hit.y);
-  assert(!c.T.isShown() && wrap.classList.contains('hidden') && !c.tree.classList.contains('otUnder'), 'toucher un point : la vue se ferme, l’ancien arbre est de nouveau là');
-  assert(c.calls.some((x) => x[0] === 'arbre.render') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === hit.id), 'toucher un point : le détail existant de CET objectif s’ouvre');
+  assert(!c.T.isShown() && wrap.classList.contains('hidden'), 'toucher un point : la vue se ferme');
+  assert(c.calls.some((x) => x[0] === 'switchTab' && x[1] === 'objectives') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === hit.id), 'toucher un point : le volet Objectifs puis le détail existant de CET objectif s’ouvrent');
   // 6. Plus de pop-up « Paramètre » (la pastille de la rangée le remplace) ; pastille et puces inactives = verre calme commun
   const popSrc = rd('public/js/objectifs-temps.js');
   assert(!/openParam|cmpConfirmCard|TMT\.ui\./.test(popSrc) && /otPill cmpGlass/.test(popSrc) && /' cmpGlass'/.test(popSrc), 'plus de pop-up : pastille de paramètre et puces inactives en verre calme commun (.cmpGlass)');
   const css = rd('public/css/composants.css');
   assert((css.match(/^\.cmpRuler \{/gm) || []).length === 1 && !/cmpRuler/.test(rd('public/css/objectifs-temps.css')), 'règle graduée : définie UNE seule fois, dans composants.css');
   assert(!/#[0-9a-fA-F]{3,8}\b|rgb\(/.test(rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '')), 'objectifs-temps.css : aucune couleur en dur');
-  // 7. Branchement : arrivée du volet Objectifs, « + » toujours présent (il découvre l’arbre en création), assets déclarés
+  // 7. Branchement : ouverture du Bilan, assets déclarés
   const ar = rd('public/js/objectifs-arbre.js');
-  assert(/TMT\.objectifsTemps\.show\(\)/.test(ar) && /TMT\.objectifsTemps\.hide\(\)/.test(ar), 'l’arbre appelle la vue dans le temps à l’arrivée et à la sortie du volet');
-  const bv = rd('public/js/barre-volets.js');
-  assert(!bv.includes('objectifsTemps.isShown()) return null') && bv.includes('objectifsTemps.hide(); a.setEdit(true)'), 'le « + » reste visible sur la nouvelle vue et ouvre l’arbre en mode création');
+  assert(!/objectifsTemps/.test(ar) && !/objectifsTemps/.test(rd('public/js/barre-volets.js')), 'Objectifs : l’arbre normal, plus aucun appel à la vue dans le temps');
+  const bb = rd('public/js/bilan-blocs.js');
+  assert(/objectifsTemps\.show\(host\)/.test(bb) && /objectifsTemps\.hide\(\)/.test(bb), 'le Bilan monte le graphique à l’ouverture et le retire à la fermeture');
   ['/js/objectifs-temps.js', '/css/objectifs-temps.css'].forEach((f) => assert(rd('public/sw.js').includes("'" + f + "'") && rd('public/index.html').includes('"' + f + '"'), f + ' : déclaré dans index.html et sw.js'));
   // 8. Croisement de deux courbes : fondu horizontal AU croisement seulement ; courbes qui ne se croisent pas : clip net, aucun fondu
   const synth = async (vb) => {
@@ -277,7 +277,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const its = []; const vv = {}; let n = 1;
     [[1, '#7462a6'], [2, '#0b5661']].forEach(([a, col]) => [2027, 2028, 2029].forEach((y, i) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, col) }); vv[n] = vb[a - 1][i]; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
-    k.T.show(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+    k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
     k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     return k.T.svg();
   };
@@ -286,7 +286,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const act = (id, color) => ({ id, name: 'A' + id, color }); const its = []; const vv = {}; let n = 1;
     [[1, [2027, 2028, 2029, 2030, 2031]], [2, [2027, 2028]]].forEach(([a, ys]) => ys.forEach((y) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, a === 1 ? '#7462a6' : '#0b5661') }); if (a === 1 && y <= 2028) vv[n] = y === 2027 ? 500 : 900; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
-    k.T.show(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+    k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
     k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     const ML = k.T.model().lanes, L1 = ML.find((L) => L.id === 1), L2 = ML.find((L) => L.id === 2), x = k.T.svg();
     assert(L1.hasV && !L2.hasV, 'activité avec valeurs : courbe ; activité sans aucune valeur : hasV faux (aucune courbe)');

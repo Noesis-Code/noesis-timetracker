@@ -64,14 +64,12 @@
   // (demande d'Emilien) — le Graphique couvre toujours tout l'historique
   // (voir totalRangeForUser côté serveur), seule la granularité des points
   // se choisit ('day' | 'week' | 'month', 'day' par défaut).
-  var currentChartGranularity = 'day';
   var currentTimesheetPeriod = 'week'; // 'week' | 'month' | 'year'
   var currentTimesheetOffset = 0; // décalage en semaines calendaires ; repart à 0 à chaque ouverture de l'onglet Statistiques
   var currentTimesheetMonthOffset = 0; // décalage en mois (vue calendrier) ; repart à 0 lui aussi
   var currentTimesheetYearOffset = 0; // décalage en années (vue Année)
   var currentTimesheetPeriodOffset = 0; // décalage en périodes de 4 semaines (vue Période)
   var currentHistoryWeekOffset = 0; // idem, pour l'historique modifiable du Chrono (#chronoHistoryPanel)
-  var lastDailyBreakdown = []; // dernier détail journalier chargé, pour redessiner le Graphique sans refetch (ex : couleur de la courbe Total après un changement de thème)
   // Ni la Feuille de temps (retiré le 1er septembre 2026) ni le Graphique
   // (retiré le même jour, demande d'Emilien : « supprimer le mode plein
   // écran de graphique ») n'ont plus de plein écran : plus de variable
@@ -2290,7 +2288,6 @@
   function enterStats(ctx) {
     if (TMT.setStatsContext) TMT.setStatsContext(ctx);
     if (ctx !== 'chrono' || !modOn('stats')) return;
-    loadStats();
     // La Feuille de temps repart toujours sur "Semaine, semaine en cours"
     // à chaque ouverture de l'onglet (comportement déjà établi le 29 août
     // 2026) — Répartition/Graphique, eux, gardent la période choisie
@@ -2313,11 +2310,10 @@
     syncPieTodayBtn();
     loadTimesheet();
   }
-  // Ouvre les pages de statistiques de temps (à droite du Chrono) sans glissement ; n = 3 : page des activités partagées.
+  // Ouvre les pages de statistiques de temps (à droite du Chrono) sans glissement.
   function openStats(ctx, n) {
     enterStats(ctx);
     switchTab('stats', { prepared: true });
-    if (ctx === 'chrono' && n === 3 && TMT.setSharedPage) TMT.setSharedPage(true, { noAnim: true });
   }
 
   // 18 nov. 2026 (Émilien) : Tâches et Objectifs sont deux volets distincts qui partagent la même section #tab-goals ; l'ancien identifiant « goals » (liens profonds, notifications) mène à Objectifs.
@@ -3819,10 +3815,6 @@
   // (Le menu "⋮" de la Répartition a été retiré le 1er septembre 2026 : le
   // camembert suit désormais la période de la Feuille de temps — voir
   // renderPieFromTimesheet plus bas.)
-  setupStatsPeriodMenu($('chartPeriodBtn'), $('chartPeriodMenu'), function (period) {
-    currentChartGranularity = period; // 'day' | 'week' | 'period' (data-period du menu ⋮ du Graphique)
-    loadChartStats();
-  });
   setupStatsPeriodMenu($('tsPeriodBtn'), $('tsPeriodMenu'), function (period) {
     currentTimesheetPeriod = period;
     // Reprend systématiquement "en cours" (semaine ou mois) au changement de
@@ -3952,7 +3944,6 @@
     statsVisibility = v;
     syncStatsVisBtn();
     loadTimesheet();
-    loadChartStats();
     if (pieTodayMode) loadPieToday(); else if (pieWeekMode) loadPieWeek();
   });
   syncStatsVisBtn();
@@ -3990,23 +3981,6 @@
   $('statsPieTodayBtn').addEventListener('click', function () {
     setPieMode(pieTodayMode ? 'week' : (pieWeekMode ? 'sync' : 'today'));
   });
-
-  function loadChartStats() {
-    if (!profile) return;
-    api('GET', '/api/stats?userId=' + profile.id + '&granularity=' + currentChartGranularity + statsVisParam()).then(function (data) {
-      lastDailyBreakdown = data.dailyBreakdown || [];
-      renderChart(lastDailyBreakdown);
-    });
-  }
-
-  // Utilisé à l'ouverture de l'onglet Statistiques (voir switchTab). Ne
-  // charge plus que le Graphique depuis le 1er septembre 2026 : la
-  // Répartition n'a plus de chargement propre, elle est redessinée par
-  // loadTimesheet() que switchTab appelle juste après (voir
-  // renderPieFromTimesheet ci-dessus).
-  function loadStats() {
-    loadChartStats();
-  }
 
   // ----- Section Camembert : répartition de la période en cours, une part
   // par activité, couleur = couleur déjà attribuée à l'activité (identité
@@ -8475,14 +8449,6 @@
       syncUnreadChipDots();
       // Aucun point sur les icônes de la barre d'onglets (demande d'Émilien, 30 oct. 2026).
     }).catch(function () { /* sans conséquence : la pastille reste telle quelle */ });
-  }
-
-  // 3e page du Chrono (chantier Chrono) : statistiques de l'activité partagée choisie par les puces (public/js/stats-avance.js).
-  // Répartition, Graphique et filtre par pôle retirés le 8 nov. 2026 (Émilien) : seuls les blocs de public/js/stats-temps.js restent.
-  function selectSharedStats(a) {
-    sharedStatsActivityId = a ? String(a.id) : '';
-    if (!a) return;
-    if (TMT.statsTempsLoad) TMT.statsTempsLoad(a.id); // barres par membre + tableau des temps (public/js/stats-temps.js)
   }
 
   // ----- Plein écran retiré le 3 septembre 2026 (Activité — général),
@@ -15182,7 +15148,7 @@
       if (rdvBlock && rdvBlock.rdv.dirty()) chain = chain.then(function () { return rdvBlock.rdv.save(); });
       chain.then(function () {
         activityEditId = null;
-        return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); if (TMT.sharedStatsRefresh) TMT.sharedStatsRefresh(); });
+        return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
       }).catch(function (err) { msg.textContent = err.message; save.disabled = false; });
     });
     if ((acts || []).length > 1) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
@@ -17094,7 +17060,6 @@
     anyManage: function () { var l = activitiesCache || []; return !l.length || l.some(function (a) { return a.canManage !== false; }); },
     note: function (activityId, managed) { if (managed) porteeCache[String(activityId)] = managed; }
   };
-  window.TMT.selectSharedStats = selectSharedStats;
   window.TMT.getCaState = function () { return { id: currentCommunityActivityId, category: '' }; }; // fenêtre Activité (activite-stats-taches.js)
   // Page « Tâches par membre » : le filtre de pôle n'y propose pas « Sans pôle » ; couleurs de membres = nuances de l'activité.
   window.TMT.caTasksPage = function () {}; // plus de filtre de pôle dans la fenêtre Activité (les filtres vivent dans la 3e page du Chrono)

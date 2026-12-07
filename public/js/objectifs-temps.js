@@ -1,5 +1,5 @@
-/* Noèsis TimeTracker — Feuille de route : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v25 validée par Émilien le 5 déc. 2026 : maquettes/arbre-temps-final.html est la spécification).
- * ARRIVÉE du volet Objectifs : un SEUL tracé SVG (axe des dates en bas, une bande par activité) puis, sous l'axe, UNE rangée : la pastille de paramètre (glisser à gauche/droite change le paramètre ; points d'indication)
+/* Noèsis TimeTracker — Bilan : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v25 validée par Émilien le 5 déc. 2026 : maquettes/arbre-temps-final.html est la spécification).
+ * À L'OUVERTURE DU BILAN (js/bilan-blocs.js) : un SEUL tracé SVG (axe des dates en bas, une bande par activité) puis, sous l'axe, UNE rangée : la pastille de paramètre (glisser à gauche/droite change le paramètre ; points d'indication)
  *   et une puce par activité (toucher = afficher/masquer ; au moins une reste affichée). Aucun bouton de zoom, aucune ligne d'axe ni quadrillage. Le tracé touche les bords de l'écran ; la colonne de prix n'existe qu'avec un paramètre.
  * GESTES (façon TradingView) : un doigt déplace dans le temps (inertie ; limite à gauche = date d'installation), glisser sur la bande des dates (bas) zoome, deux doigts et molette zooment (lissé, ancré sous le doigt),
  *   avec un paramètre : glisser sur le bord droit zoome les valeurs (ancré au point touché), glisser verticalement sur le graphique décale la vue (le 0 peut sortir du cadre).
@@ -11,8 +11,8 @@
  *   REMPLISSAGES : dessinés par rang (le haut d'abord, la courbe du dessous TOUJOURS en dernier, au-dessus des autres), par segments où l'ordre est constant ; AU CROISEMENT seulement, fondu horizontal doux (WR de demi-largeur) ;
  *   une courbe qui ne change pas de rang n'a aucun fondu. Aucun dégradé de haut en bas. Avant aujourd'hui (pointillé) : traits et couleurs très grisés (clip gauche + saturate 0.08).
  *   Points proches : fusion « goutte d'eau » (filtre gooey), nombre AU-DESSUS du groupe une fois fusionnés.
- * TOUCHER UN POINT : ouvre l'ANCIEN arbre (inchangé : déléguer, fusionner, etc. y restent) avec le panneau de l'objectif (TMT.objectifsView.openEdit). Retour à cette vue : toucher de nouveau le volet Objectifs.
- * Branché par objectifs-arbre.js (show / hide) ; l'ancien arbre reste affiché dessous (invisible) pour que sa mise en page continue de publier les marges communes (--ar-top, --ar-bot, --ar-pad), copiées ici. */
+ * TOUCHER UN POINT : ouvre le volet Objectifs (l'arbre, inchangé : déléguer, fusionner, etc. y restent) avec le panneau de l'objectif (TMT.objectifsView.openEdit).
+ * Branché par bilan-blocs.js (show(conteneur) / hide) : le graphique vit dans le conteneur du Bilan, qui publie ses propres marges (--ar-top, --ar-bot, --ar-pad) lues ici par héritage CSS. */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
@@ -22,7 +22,7 @@
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false };
-  var tree = null, wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, chips = [], anc = null, vel = 0, down = 0, running = false;
+  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, chips = [], anc = null, vel = 0, down = 0, running = false;
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
   function today0() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -361,29 +361,25 @@
     if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param ? 1 : 0; renderPill(); kick();
   }
 
-  // ---------- Toucher un point : l'ancien arbre, avec le panneau de l'objectif ----------
+  // ---------- Toucher un point : le volet Objectifs, avec le panneau de l'objectif ----------
   function openObjectif(id) {
     hide();
+    if (TMT.switchTab) TMT.switchTab('objectives');
     if (TMT.objectifsArbre && TMT.objectifsArbre.render) TMT.objectifsArbre.render();
     if (TMT.objectifsView && TMT.objectifsView.openEdit) TMT.objectifsView.openEdit(id);
   }
 
   // ---------- Montage, chargement, affichage ----------
-  function copyMargins() { // le cadre de l'ancien arbre (posé entre l'en-tête et la barre du bas) est la source unique des marges verticales ; l'axe des prix est collé au bord de l'écran
-    if (!tree || !wrap) return;
-    ['--ar-top', '--ar-bot', '--ar-pad'].forEach(function (k) { var v = tree.style.getPropertyValue(k); if (v) wrap.style.setProperty(k, v); });
-  }
-  function build() {
-    tree = document.getElementById('goalsObjArbre'); if (!tree || !tree.parentNode || wrap) return;
+  function build(container) {
+    if (!container || wrap) return;
     wrap = el('div', 'otWrap hidden'); wrap.id = 'goalsObjTemps';
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     legend = el('div', 'otLeg'); pill = el('button', 'otPill cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Paramètre'));
     nameEl = el('span', 'otPillName'); dotsEl = el('span', 'otPillDots'); pill.appendChild(nameEl); pill.appendChild(dotsEl); legend.appendChild(pill);
     wrap.appendChild(plot); wrap.appendChild(legend);
-    tree.parentNode.insertBefore(wrap, tree.nextSibling);
+    container.appendChild(wrap);
     bindGestures(); bindPill(); renderPill();
-    if (window.MutationObserver) new MutationObserver(copyMargins).observe(tree, { attributes: true, attributeFilter: ['style'] });
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
   }
   function load(tries) {
@@ -396,16 +392,16 @@
       st.loaded = true; prepare(); renderPill(); renderChips(); draw();
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
-  function show() {
-    build(); if (!wrap) return;
+  function show(container) {
+    build(container); if (!wrap) return;
     st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
-    wrap.classList.remove('hidden'); tree.classList.add('otUnder'); document.documentElement.classList.add('otOn');
-    copyMargins(); resetView(); prepare(); renderPill(); renderChips(); draw();
+    wrap.classList.remove('hidden');
+    resetView(); prepare(); renderPill(); renderChips(); draw();
     load();
   }
   function hide() {
     st.shown = false; st.seq += 1;
-    if (wrap) wrap.classList.add('hidden'); if (tree) tree.classList.remove('otUnder'); document.documentElement.classList.remove('otOn');
+    if (wrap) wrap.classList.add('hidden');
   }
   TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();

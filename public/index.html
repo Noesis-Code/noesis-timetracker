@@ -79,7 +79,6 @@
 <link rel="stylesheet" href="/css/objectifs-page3.css">
 <link rel="stylesheet" href="/css/stats-avance.css">
 <link rel="stylesheet" href="/css/activite-stats-taches.css">
-<link rel="stylesheet" href="/css/stats-temps.css">
 <link rel="stylesheet" href="/css/connexion-ia.css">
 <link rel="stylesheet" href="/css/trade.css">
 <link rel="stylesheet" href="/css/horaire.css">
@@ -956,79 +955,7 @@
         <p id="statsPieEmptyHint" class="hint cmpEmpty hidden">Rien d'enregistré sur cette période.</p>
       </div>
 
-      <!-- Section 3 : Graphique — une courbe par activité, plus une courbe
-           Total (blanche en mode sombre, noire en mode clair) — remplace
-           l'ancien "Détail par jour" et son option barres, retirée
-           (29 août 2026, suite demande Emilien : plus de bascule
-           barres/courbe, courbe multi-séries).
-           Couvre TOUJOURS tout l'historique de l'utilisateur (1er septembre
-           2026, demande d'Emilien : « affiche toujours le total des
-           enregistrements depuis le début » — plus de choix de plage
-           Semaine/Mois/Année/Total) ; le menu "⋮" choisit désormais la
-           GRANULARITÉ des points (Jour/Semaine/Mois), pas la plage — voir
-           chartBreakdownForUser dans server/lib/stats.js.
-           Plus de mode plein écran depuis le 1er septembre 2026 (demande
-           d'Emilien : « supprimer le mode plein écran de graphique »).
-           #chartFullscreenBtn, exitChartFullscreen() et les règles
-           #statsChartBlock.fullscreen ont été retirés (côté styles.css, la
-           hauteur du SVG reste fixe désormais — plus d'étirement vertical
-           réservé au plein écran). Conséquence directe traitée dans la même
-           demande (« range les paramètres de sélection jour, semaine, mois
-           dans le format régulier ») : le menu "⋮" (granularité) ne porte
-           plus la classe .fullscreenOnly et reste donc toujours visible —
-           même principe que la Feuille de temps le 1er septembre 2026 (voir
-           son commentaire plus haut). Le Graphique était la dernière section
-           de Statistiques à garder ce mécanisme ; .fullscreenOnly n'a donc
-           plus aucun usage et a été retiré de styles.css.
-           Pincement à deux doigts pour zoomer, essayé le 2 septembre 2026
-           (« comme sur TradingView »), reconstruit une première fois le
-           même jour après une régression signalée par Emilien, puis
-           ANNULÉ ENTIÈREMENT à sa demande après un nouveau problème (saut
-           visuel pendant le pincement) : « On repasse à la version d'avant
-           graphique simple. » Plus aucune capacité de zoom — tous les jours
-           sont dessinés à un espacement fixe (CHART_DAY_SPACING, app.js),
-           le panoramique est uniquement le défilement horizontal natif de
-           .chartScroll. Historique complet des trois tentatives : voir
-           noesis-timetracker-journal-statistiques.md.
-           Tous les jours de l'historique sont désormais représentés, y
-           compris ceux sans la moindre activité (posés à zéro) — demande
-           d'Emilien du 2 septembre 2026 (« ajouter dans ce graphique tous
-           les jours, même ceux où il n'y a aucune activité ») : un jour vide
-           créait jusque-là un trou invisible dans la courbe plutôt que d'y
-           passer à zéro. Voir chartBreakdownForUser dans
-           server/lib/stats.js. -->
-      <div id="statsChartBlock" class="statsSection">
-        <div class="sectionTitleRow">
-          <p class="sectionTitle">Graphique</p>
-          <div class="statsPeriodMenuWrap">
-            <button type="button" class="menuBtn" id="chartPeriodBtn" aria-haspopup="true" aria-expanded="false" aria-label="Choisir la granularité">⋮</button>
-            <div class="statsPeriodMenu hidden" id="chartPeriodMenu">
-              <button type="button" class="statsPeriodMenuItem active" data-period="day">Jour</button>
-              <button type="button" class="statsPeriodMenuItem" data-period="week">Semaine</button>
-              <button type="button" class="statsPeriodMenuItem" data-period="period">Période</button>
-            </div>
-          </div>
-        </div>
-        <div class="chartWrap" id="statsChartWrap">
-          <div class="chartScroll">
-            <div id="statsChart" class="chartSvgWrap"></div>
-          </div>
-          <div id="chartTooltip" class="chartTooltip hidden" role="tooltip"></div>
-        </div>
-        <div id="statsChartLegend" class="chartLegend"></div>
-        <p id="statsChartEmptyHint" class="hint hidden">Rien d'enregistré sur cette période.</p>
       </div>
-      </div>
-      <!-- Chantier Chrono : 3e page du Chrono (tout à droite) = statistiques des activités partagées. Sélection de l'activité en haut (puces, comme les stats de tâches et d'objectifs) ;
-           Répartition par membre + Graphique : blocs déplacés tels quels depuis la fenêtre Activité (mêmes ids). Logique : public/js/stats-avance.js (puces) et app.js (loadActivityStats). -->
-      <div id="statsSharedPage" class="hidden">
-        <div id="ssChips" class="saChips"></div>
-        <p id="ssEmpty" class="hint hidden">Aucune activité partagée.</p>
-        <div id="ssBody">
-        <!-- 8 nov. 2026 : seuls blocs de cette page (Répartition, Graphique et filtre par pôle retirés) : barres par membre, tableau des temps modifiable, Changements demandés, Historique (public/js/stats-temps.js). -->
-        <div id="ssTemps"></div>
-        </div><!-- /#ssBody -->
-      </div><!-- /#statsSharedPage -->
       </div>
     </section>
 
@@ -1306,7 +1233,7 @@
              #activityPageHeader qui ferme — un seul geste, un seul endroit. -->
 
         <!-- Fenêtre Activité > Statistiques : seule reste la page « Tâches par membre » (public/js/activite-stats-taches.js, GET /api/stats/activity-members).
-             La Répartition et le Graphique des activités partagées sont dans la 3e page du Chrono (#statsSharedPage) ; #caStatsPage1 reste vide donc la page unique s'ouvre directement, sans points. -->
+             La Répartition et le Graphique des activités partagées n’ont plus d’écran ; #caStatsPage1 reste vide donc la page unique s'ouvre directement, sans points. -->
         <div id="communityActivityMembersPart" data-module="sharing">
         <div id="caStatsPages"><div id="caStatsPage1" class="hidden"></div>
         <div id="caStatsPage2"></div>
@@ -4019,7 +3946,6 @@
 <script src="/js/aujourdhui.js"></script>
 <script src="/js/activite-stats-taches.js"></script>
 <script src="/js/bilan-blocs.js"></script>
-<script src="/js/stats-temps.js"></script>
 <script src="/js/connexion-ia.js"></script>
 <script src="/js/a11y-popups.js"></script>
 <script src="/js/diag-mesures.js"></script>

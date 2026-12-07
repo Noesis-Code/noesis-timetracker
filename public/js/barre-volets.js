@@ -103,7 +103,7 @@
   function act() {
     var kind = actionKind(), a = TMT.objectifsArbre;
     if (kind === 'tasks') TMT.todayView.toggleComposer();
-    else if (kind === 'tree' && a && a.setEdit && a.isEdit) { if (TMT.objectifsTemps && TMT.objectifsTemps.isShown()) { TMT.objectifsTemps.hide(); a.setEdit(true); } else a.setEdit(!a.isEdit()); } // depuis la vue « dans le temps » : le « + » découvre l'arbre en mode création ; l'arbre peut ne pas être encore chargé : rien ne se passe
+    else if (kind === 'tree' && a && a.setEdit && a.isEdit) { a.setEdit(!a.isEdit()); } // l'arbre peut ne pas être encore chargé : rien ne se passe
   }
   addBtn.addEventListener('click', act);
   document.addEventListener('click', function (e) { var s = e.target && e.target.closest && e.target.closest('.arAddSlot'); if (s) act(); }); // « + » de l'arbre (téléphone tourné)

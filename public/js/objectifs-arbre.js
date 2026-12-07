@@ -817,9 +817,8 @@
       visible = true; document.documentElement.classList.add('arbreOn');
       if (savedView) { setEdit(false); lvl = savedView.lvl; focus = savedView.focus; restoreView = savedView; savedView = null; needBase = false; openPending = false; if (loaded) render(); return; } // retour du calendrier : même niveau, même position
       needBase = true; openPending = true; if (loaded) { applyOpen(); render(); }
-      if (TMT.objectifsTemps) TMT.objectifsTemps.show(); // ARRIVÉE = « Arbre dans le temps » (js/objectifs-temps.js) ; l'arbre ci-dessus reste dessous et s'ouvre en touchant un point
     },
-    reopen: function () { if (visible && !savedView) { needBase = true; openPending = true; if (loaded) { applyOpen(); render(); } refresh(); if (TMT.objectifsTemps) TMT.objectifsTemps.show(); } }, // retour sur la page (statistiques, activité, calendrier) : ouverture recalculée
-    hide: function () { setEdit(false); visible = false; if (TMT.objectifsTemps) TMT.objectifsTemps.hide(); document.documentElement.classList.remove('calFromTree', 'arbreOn'); }
+    reopen: function () { if (visible && !savedView) { needBase = true; openPending = true; if (loaded) { applyOpen(); render(); } refresh(); } }, // retour sur la page (statistiques, activité, calendrier) : ouverture recalculée
+    hide: function () { setEdit(false); visible = false; document.documentElement.classList.remove('calFromTree', 'arbreOn'); }
   };
 })();

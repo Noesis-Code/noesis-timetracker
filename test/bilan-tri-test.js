@@ -11,7 +11,7 @@ assert(!grp.includes("'Qui fait quoi'") || !grp.includes("cardHead(chartCard, 'Q
 assert(!grp.includes("el('p', 'shrDoneTitle', tr('Tâches faites'))"), 'ancien nombre « Tâches faites » du groupe retiré');
 assert(!grp.includes("el('button', 'shrOpen', tr('Partager les tâches'))"), '« Partager les tâches » retiré du Bilan');
 assert(grp.includes("cardHead(card, 'Tâches récurrentes'"), '« Tâches récurrentes » du groupe reste (proposé dans « Ajouter une information »)');
-assert(sa.includes("if (sharedEl) sharedEl.classList.add('hidden');") && !/bilanShow[\s\S]{0,600}openShared\(\)/.test(sa), 'Bilan : page vide, aucune page de statistiques empilée (les tableaux de temps sont à droite du Chrono)');
+assert(!/sharedEl|openShared/.test(sa) && /bilanShow[\s\S]{0,300}TMT\.bilanBlocs\.open\(\)/.test(sa), 'Bilan : aucune page de statistiques empilée (une seule page de statistiques, à droite du Chrono) ; le graphique est monté par bilan-blocs.js');
 assert(css.includes('#statsPages.bilanStack { display: none; }'), 'Bilan : les pages de statistiques du Chrono sont masquées (page vide)');
 assert(sa.includes("var fixed = []; /* profil visité") && !sa.includes("put(byKey('onTime')"), 'profil visité : plus de cartes fixes retirées');
 console.log(failed ? '\n' + failed + ' échec(s)' : 'bilan-tri-test OK'); process.exit(failed ? 1 : 0);

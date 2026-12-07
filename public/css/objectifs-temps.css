@@ -1,8 +1,7 @@
 /* « Arbre dans le temps » (js/objectifs-temps.js, maquette v25 du 5 déc. 2026) : tracé SVG sans fond ni quadrillage, collé aux bords de l'écran, axe des dates du bas, puis UNE rangée (pastille de paramètre + une puce par activité).
    Aucune couleur nouvelle : jetons de l'app ; la couleur d'une bande est celle de son activité (R16, posée en ligne par le script). Le verre est .cmpGlass (R31). */
-.otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 env(safe-area-inset-right, 0px) var(--ar-pad, 84px) env(safe-area-inset-left, 0px); touch-action: pan-y; } /* marge basse = hauteur de la barre des volets (--ar-pad, publiée par l'ancien arbre) */
+.otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 0 env(safe-area-inset-right, 0px) var(--ar-pad, 84px) env(safe-area-inset-left, 0px); touch-action: pan-y; } /* marges publiées par le conteneur du Bilan (--ar-top, --ar-bot, --ar-pad = hauteur de la barre des volets) */
 .otWrap.hidden { display: none; }
-.objArbre.otUnder { visibility: hidden; pointer-events: none; } /* l'ancien arbre reste en place sous la nouvelle vue : sa mise en page publie toujours les marges communes */
 /* Rangée sous l'axe : pastille de paramètre (verre calme .cmpGlass, glisser à gauche/droite) puis une puce par activité (verre calme ; allumée = couleur de l'activité posée en ligne par le script, R16). Cibles de 44 px, texte de 13 px. */
 .otLeg { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .otLeg::-webkit-scrollbar { display: none; }

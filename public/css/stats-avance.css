@@ -1,12 +1,12 @@
 /* Statistiques — page 2 « tâches réalisées ». Voir public/js/stats-avance.js. */
-#statsPages, #statsSharedPage { position: relative; }
+#statsPages { position: relative; }
 #statsPageDots {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
   bottom: var(--tabbar-h, 64px); display: flex; gap: 0;
 }
 #statsPageDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 #statsPageDots .goalsDotBtn.on .goalsDot { opacity: 1; }
-#statsAvancePage, #statsSharedPage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }
+#statsAvancePage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }
 .saChips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
 .saChips::-webkit-scrollbar { display: none; }
 .saChip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--glass-border); }
@@ -143,7 +143,7 @@
 .saGaugeTarget { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text-light); }
 .saGaugeNeedle { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--text); }
 .saGaugeMeta { margin: 0; color: var(--text-light); }
-/* Volet Bilan : page vide (5 déc. 2026) ; les pages de statistiques de temps (à droite du Chrono) sont masquées pendant qu'il est ouvert. */
+/* Volet Bilan : graphique « Arbre dans le temps » plein écran (js/bilan-blocs.js) ; les pages de statistiques de temps (à droite du Chrono) sont masquées pendant qu'il est ouvert. */
 #statsPages.bilanStack { display: none; }
 .bilanBlocs { margin-bottom: 24px; }
 .bilanBlocs.hidden { display: none; }
