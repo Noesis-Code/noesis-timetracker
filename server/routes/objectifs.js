@@ -25,7 +25,8 @@ router.post('/objectifs/macro/titre', run((req) => require('../lib/objectifs-res
 router.get('/objectifs/ordre', run((req) => require('../lib/objectifs-ordre').lire(req.userId, String(req.query.level || ''), req.query.scope, req.query.anchor)));
 router.put('/objectifs/ordre', run((req) => require('../lib/objectifs-ordre').ecrire(req.userId, req.body || {})));
 router.get('/objectifs/resume-annuel', run((req) => require('../lib/objectifs-resume').resumeAnnuel(req.userId, req.query.activityId, req.query.year, req.query.ids)));
-router.get('/objectifs/valeurs', run((req) => require('../lib/objectifs-valeurs').lire(req.userId))); // valeurs par paramètre (vue « dans le temps »), lecture seule
+router.get('/objectifs/valeurs', run((req) => require('../lib/objectifs-valeurs').lire(req.userId))); // valeurs par paramètre (vue « dans le temps »)
+router.put('/objectifs/valeurs', run((req) => require('../lib/objectifs-valeurs').appliquer(req.userId, req.body && req.body.lignes))); // « Appliquer aux objectifs » : lignes validées avant/après par la personne (jamais écrit sans sa validation)
 router.get('/objectifs/structure', run((req) => objectifs.structure(req.userId)));
 router.get('/objectifs/reglage', run((req) => ({ anon: objectifs.anonOptIn(req.userId) })));
 router.put('/objectifs/reglage', run((req) => objectifs.setAnon(req.userId, !(req.body && req.body.anon === false))));

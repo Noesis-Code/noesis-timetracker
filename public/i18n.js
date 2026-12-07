@@ -1264,6 +1264,7 @@
     'Décris plus précisément cet objectif : ce que tu veux accomplir, comment tu sauras que c’est fait. Plus c’est précis, mieux Noèsis planifie pour toi.': 'Describe this goal more precisely: what you want to achieve, how you will know it is done. The more precise, the better Noèsis plans for you.',
     'En cours': 'Current',
     'Bilan de la période': 'Period recap',
+    'Analyse': 'Analysis', 'Prévision': 'Forecast', 'activités': 'activities', 'h/sem': 'h/wk', 'Mesure': 'Measure', 'Où': 'Where', 'Jours travaillés': 'Working days', 'Pauses / vacances': 'Breaks / vacations', 'Pauses par jour': 'Breaks per day', 'Vacances par an': 'Vacations per year', 'sem.': 'wk', 'Nouveau paramètre': 'New parameter', 'Appliquer aux objectifs': 'Apply to goals', 'Avant → après': 'Before → after', 'Rien à appliquer : les objectifs sont déjà alignés.': 'Nothing to apply: the goals are already aligned.', 'Aucune valeur pour cette mesure.': 'No value for this measure.', 'Choisis une activité pour régler ses paramètres.': 'Choose an activity to adjust its parameters.', 'Impossible pour le moment : réessaie dans un instant.': 'Not possible right now: try again in a moment.', 'Arbre dans le temps': 'Goal tree over time', 'Aucun objectif.': 'No goals.',
     'sur': 'out of',
     'objectifs hebdomadaires atteints': 'weekly goals met',
     'Aujourd’hui': 'Today',

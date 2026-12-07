@@ -23,7 +23,7 @@ const rd = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const user = db.prepare("SELECT id FROM users WHERE name = 'Emilien' AND lastName = 'Staging'").get();
 assert(!!user, 'compte de démonstration présent');
 const lu = valeurs.lire(user.id);
-assert(lu.parametres.length === 1 && lu.parametres[0].cle === 'benefice' && lu.parametres[0].nom === 'Bénéfice', 'un seul paramètre connu avec valeurs : Bénéfice');
+assert(lu.parametres.length === 4 && lu.parametres.map((p) => p.nom).join() === 'Devise,Personnes,Volume,Taux' && lu.parametres[0].cle === 'benefice' && lu.parametres[0].unite === '$', 'quatre mesures toujours proposées : Devise, Personnes, Volume, Taux (le temps n’est pas une mesure ; Devise = les valeurs « benefice » existantes)');
 const ben = lu.valeurs.benefice || {};
 const ids = Object.keys(ben).map(Number);
 assert(ids.length >= 4 && ids.length < 20, 'quelques objectifs seulement ont une valeur (' + ids.length + ')');
@@ -61,7 +61,20 @@ assert(!db.prepare('SELECT 1 FROM objectif_valeurs WHERE objectifId = ?').get(de
 // source : route de lecture seule, déclarée AVANT /objectifs/:id, aucune écriture
 const route = rd('server/routes/objectifs.js');
 assert(route.indexOf("router.get('/objectifs/valeurs'") > 0 && route.indexOf("router.get('/objectifs/valeurs'") < route.indexOf("router.get('/objectifs/:id'"), 'GET /objectifs/valeurs déclarée avant /objectifs/:id');
-assert(!/router\.(put|post|delete)\('\/objectifs\/valeurs/.test(route), 'aucune route d’écriture des valeurs (la saisie viendra avec le simulateur)');
+assert((route.match(/router\.(put|post|delete)\('\/objectifs\/valeurs/g) || []).length === 1 && /router\.put\('\/objectifs\/valeurs'/.test(route) && route.indexOf("router.put('/objectifs/valeurs'") < route.indexOf("router.get('/objectifs/:id'"), 'une seule route d’écriture : PUT /objectifs/valeurs (« Appliquer aux objectifs »), déclarée avant /objectifs/:id');
+{ // « Appliquer aux objectifs » : lignes validées ; tout ou rien ; jamais l’objectif d’un autre compte
+  const i0 = ids[1], avantV = valeurs.lire(user.id).valeurs.benefice[i0];
+  const ap = valeurs.appliquer(user.id, [{ objectifId: i0, parametre: 'benefice', valeur: avantV + 10 }, { objectifId: ids[2], parametre: 'taux', valeur: 12.5 }]);
+  assert(ap.valeurs.benefice[i0] === avantV + 10 && ap.valeurs.taux[ids[2]] === 12.5, 'appliquer : les lignes validées sont écrites (une valeur existante change, une nouvelle mesure naît)');
+  let e4 = null; try { valeurs.appliquer(user.id, [{ objectifId: i0, parametre: 'benefice', valeur: 1 }, { objectifId: 99999999, parametre: 'benefice', valeur: 2 }]); } catch (e) { e4 = e; }
+  assert(e4 && e4.statusCode === 404 && valeurs.lire(user.id).valeurs.benefice[i0] === avantV + 10, 'appliquer : une ligne refusée = rien d’écrit (tout ou rien)');
+  let e5 = null; try { valeurs.appliquer(user.id, [{ objectifId: i0, parametre: 'inconnu', valeur: 2 }]); } catch (e) { e5 = e; }
+  let e6 = null; try { valeurs.appliquer(user.id, [{ objectifId: i0, parametre: 'benefice', valeur: '5' }]); } catch (e) { e6 = e; }
+  let e7 = null; try { valeurs.appliquer(user.id, []); } catch (e) { e7 = e; }
+  let e8 = null; try { valeurs.appliquer(other.id, [{ objectifId: i0, parametre: 'benefice', valeur: 5 }]); } catch (e) { e8 = e; }
+  assert([e5, e6, e7, e8].every((e) => e && e.statusCode >= 400) && valeurs.lire(user.id).valeurs.benefice[i0] === avantV + 10, 'appliquer : mesure inconnue, valeur non numérique, liste vide et objectif d’un autre compte refusés');
+  valeurs.definir(user.id, i0, 'benefice', avantV); valeurs.effacerObjectif(user.id, ids[2]); // remet l’état de départ pour la suite du test
+}
 assert(/objectif_valeurs/.test(rd('test/privacy-tables-test.js')) && /objectif_valeurs/.test(rd('server/lib/accountdeletion.js')) && /objectif_valeurs/.test(rd('server/lib/dataexport.js')), 'table classée Loi 25 : test, effacement du compte, export');
 
 // ---------------- B. Client (le vrai fichier, DOM minimal) ----------------
@@ -86,18 +99,18 @@ function mkEl(tag) {
 function bootClient(items, vals, createdAt) {
   const tree = mkEl('div'); tree.id = 'bilanBlocs'; const host = mkEl('div'); host.appendChild(tree); // le conteneur du Bilan
   const html = mkEl('html'); const body = mkEl('body');
-  const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'bilanBlocs' ? tree : null), addEventListener() {}, removeEventListener() {} };
+  const docL = {}; const ctl = { lp: null }; const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'bilanBlocs' ? tree : null), addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); }, removeEventListener() {} };
   const calls = [];
-  const TMT = { api: (m, u) => (u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items })), ui: {},
+  const puts = []; const TMT = { api: (m, u, b) => { if (m === 'PUT') { puts.push([u, b]); if (ctl.fail) return Promise.reject(new Error('refus')); b.lignes.forEach((l) => { (vals.valeurs[l.parametre] = vals.valeurs[l.parametre] || {})[l.objectifId] = l.valeur; }); return Promise.resolve({ parametres: vals.parametres, valeurs: vals.valeurs }); } if (u.includes('/goals/categories')) return Promise.resolve(ctl.cats || { categories: [] }); return u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items }); }, ui: {},
     getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) }, switchTab: (t) => calls.push(['switchTab', t]) };
   const rq = []; const flush = () => { for (let i = 0; i < 400 && rq.length; i++) rq.shift()(); };
-  const win = { TMT, requestAnimationFrame: (f) => { rq.push(f); return rq.length; }, cancelAnimationFrame() {}, setTimeout: (f) => { f(); return 1; }, clearTimeout() {}, t: (s) => s };
+  const win = { TMT, requestAnimationFrame: (f) => { rq.push(f); return rq.length; }, cancelAnimationFrame() {}, setTimeout: (f, ms) => { if (ms === 500) { ctl.lp = f; return 7; } f(); return 1; }, clearTimeout: (id) => { if (id === 7) ctl.lp = null; }, t: (s) => s };
   win.window = win; win.document = document;
   const ctx = vm.createContext(Object.assign(win, { document, Date, Math, Promise, JSON, Object, Array, String, Number, Intl }));
   vm.runInContext(rd('public/js/objectifs-temps.js'), ctx, { filename: 'objectifs-temps.js' });
-  return { T: TMT.objectifsTemps, TMT, tree, calls, html, document, flush };
+  return { T: TMT.objectifsTemps, TMT, tree, calls, puts, html, body, document, docL, ctl, flush };
 }
-const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate: o.startDate, timeLevel: o.timeLevel, isMacro: !!o.isMacro, abandoned: !!o.abandoned, activity: o.activity });
+const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate: o.startDate, timeLevel: o.timeLevel, isMacro: !!o.isMacro, abandoned: !!o.abandoned, activity: o.activity, poleKey: o.poleKey, categoryKey: o.categoryKey, level: o.level });
 (async () => {
   const items = objectifs.liste(user.id, 'tous').map(toItem);
   const lecture = valeurs.lire(user.id);
@@ -110,20 +123,29 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const wrap = c.tree.children.find((x) => x.id === 'goalsObjTemps');
   assert(!!wrap && !wrap.classList.contains('hidden') && c.T.isShown(), 'ouverture du Bilan : la vue est affichée dans le conteneur du Bilan');
   const st = c.T.state();
-  const plot = wrap.children[0], legend = wrap.children[1];
+  const allC = (n, cls, out = []) => { n.children.forEach((x) => { if (x.classList._s.has(cls)) out.push(x); allC(x, cls, out); }); return out; };
+  const q1 = (n, cls) => allC(n, cls)[0];
+  const plot = q1(wrap, 'otPlot'), legend = q1(wrap, 'otLegend'), pill = q1(wrap, 'otMeasure'), bubAct = q1(wrap, 'otAct'), timeBtn = q1(wrap, 'otTime'), band = q1(wrap, 'otBand'), modeBox = q1(wrap, 'otMode');
   const svg = () => c.T.svg();
   const byId = {}; items.forEach((o) => { byId[o.id] = o; });
   // Arrivée : le tracé SVG puis UNE rangée sous l'axe (pastille de paramètre + une puce par activité) ; plus de bouton « Paramètre » ni de bulles
-  assert(wrap.children.length === 2 && legend.classList.contains('otLeg') && legend.children[0].classList.contains('otPill') && legend.children[0].classList.contains('cmpGlass') && !legend.children.some((x) => x._text === 'Paramètre' || x._text === 'Bénéfice'), 'arrivée : le tracé, puis la rangée (pastille de paramètre en verre calme), aucun bouton « Bénéfice »');
-  assert(legend.children[0].children[0]._text === 'Aucun paramètre' && legend.children[0].children[1].children.length === 2, 'pastille : « Aucun paramètre » + 2 points d’indication (Aucun, Bénéfice)');
+  // Arrivée (maquette v32) : le cadre (pastille Analyse | Prévision, tracé, légende), puis la rangée du bas (bulle [activité | temps] et bulle de la mesure, séparée), puis la barre de puces ; rien d'autre
+  assert(wrap.children.length === 3 && wrap.children[0].classList.contains('otFrame') && wrap.children[1].classList.contains('otBub') && wrap.children[2].classList.contains('otBand') && !band.classList.contains('on'), 'arrivée : cadre, rangée du bas, barre de puces fermée');
+  assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[1].classList.contains('on') && !modeBox.children[0].classList.contains('on') && modeBox.children[0].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Prévision par défaut');
+  assert(wrap.children[1].children.length === 2 && wrap.children[1].children[0].classList.contains('otBub1') && wrap.children[1].children[0].classList.contains('cmpGlass') && wrap.children[1].children[0].children[0] === bubAct && wrap.children[1].children[0].children[1] === timeBtn && wrap.children[1].children[1] === pill && pill.classList.contains('cmpGlass'), 'rangée du bas : bulle 1 = activité et temps collés, bulle 2 séparée = la mesure (verre calme)');
+  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && pill.children[1].children.length === 4 && st.mode === 'P' && st.ptw === 1 && timeBtn._text === '40 h/sem', 'mesure par défaut : Devise, 4 points d’indication (Devise, Personnes, Volume, Taux), Prévision, 40 h/sem');
+  assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id] && legend.classList.contains('hidden'), 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
-  assert(st.pw === 0 && st.param === null, 'arrivée : sans paramètre');
+  c.flush();
+  assert(st.pw === 1 && st.ana === 0, 'arrivée : mesure Devise affichée (transition jusqu’au bout), Prévision');
+  st.acts.forEach((a) => c.T.toggleActivity(a.id)); c.T.setParam(null); c.flush(); // la suite de ce test éprouve le tracé : toutes les activités, sans mesure
+  assert(st.pw === 0 && st.param === null && st.acts.every((a) => !st.off[a.id]), 'toutes les activités affichées, sans mesure');
   // Modèle : deux niveaux par activité
   const live = items.filter((o) => !o.isMacro && !o.abandoned && o.activity);
   const M = c.T.model();
   const actIds = [...new Set(live.map((o) => o.activity.id))].sort((a, b) => a - b);
   assert(M.lanes.length === actIds.length && M.lanes.every((L, i) => L.id === actIds[i]), 'une bande par activité (ordre stable)');
-  assert(legend.children.length === 1 + M.lanes.length && legend.children.slice(1).every((b, i) => b._text === M.lanes[i].name && b.classList.contains('on') && b.attrs['aria-pressed'] === 'true'), 'une puce par activité, toutes affichées au départ');
+  assert(legend.children.length === M.lanes.length && !legend.classList.contains('hidden') && legend.children.every((s, i) => s.children[1]._text === M.lanes[i].name), 'toutes affichées : légende des activités (une ligne par courbe)');
   assert(M.lanes.every((L) => L.tot === live.filter((o) => o.activity.id === L.id).length), 'chaque objectif compte dans la pastille de son activité');
   assert(M.lanes.every((L) => new Set(L.an.map((a) => a.y)).size === L.an.length), 'UN seul objectif annuel par année et par activité');
   const isAnn = (o) => o.timeLevel === 'annee' || o.timeLevel === 'pluriannuel';
@@ -230,26 +252,41 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   st.ys = 1; st.yo = -9999; c.T.redraw(); assert(st.yo === 0, 'zoom 1 : le décalage ne dépasse pas le cadre en haut');
   st.ys = 4; st.yo = 9999; c.T.redraw(); assert(st.yo === 40, 'le 0 peut sortir du cadre, de 40 px au plus sous l’axe');
   st.ys = 1; st.yo = 0; c.T.setParam(null); c.flush();
-  // pastille de paramètre : glisser à gauche/droite change le paramètre ; puces : toucher = afficher/masquer, une reste toujours
-  const pillEl = legend.children[0], pe = (t, x) => { pillEl.fire(t, { pointerId: 9, clientX: x, clientY: 0 }); c.flush(); };
+  // bulle de la mesure : glisser à gauche/droite change la mesure (Devise, Personnes, Volume, Taux) ; toucher = feuille Paramètres
+  c.T.setParam('benefice'); c.flush();
+  const pe = (t, x) => { pill.fire(t, { pointerId: 9, clientX: x, clientY: 0 }); c.flush(); };
   pe('pointerdown', 200); pe('pointermove', 150); pe('pointerup', 150);
-  assert(st.param === 'benefice' && st.pi === 1 && pillEl.children[0]._text === 'Bénéfice' && st.ptw === 1, 'glisser la pastille vers la gauche : paramètre suivant (Bénéfice)');
+  assert(st.param === 'personnes' && st.pi === 1 && pill.children[0]._text === 'Personnes' && st.ptw === 0, 'glisser la bulle vers la gauche : mesure suivante (Personnes, sans valeur : traits, aucune courbe inventée)');
   pe('pointerdown', 200); pe('pointermove', 400); pe('pointerup', 400);
-  assert(st.param === null && st.pi === 0 && pillEl.children[0]._text === 'Aucun paramètre', 'glisser vers la droite : paramètre précédent (Aucun)');
-  pe('pointerdown', 200); pe('pointermove', 210); pe('pointerup', 210);
-  assert(st.param === null, 'un petit mouvement ne change rien');
-  const chips = () => legend.children.slice(1);
-  chips()[0].click(); st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
-  assert(!chips()[0].classList.contains('on') && chips()[0].classList.contains('cmpGlass') && chips()[1].classList.contains('on') && chips()[0].attrs['aria-pressed'] === 'false', 'toucher une puce : activité masquée (puce grise en verre), les autres gardent leur couleur');
+  assert(st.param === 'benefice' && st.pi === 0 && pill.children[0]._text === 'Devise' && st.ptw === 1, 'glisser vers la droite : mesure précédente (Devise)');
+  for (let k = 0; k < 6; k++) pe('pointerdown', 200), pe('pointermove', 100), pe('pointerup', 100);
+  assert(st.param === 'taux' && st.pi === 3, 'quatre mesures, jamais plus loin que Taux');
+  pe('pointerdown', 200); pe('pointermove', 204); pe('pointerup', 204);
+  assert(st.param === 'taux' && st.sheet === 'par', 'un petit mouvement = un toucher : feuille Paramètres, la mesure ne change pas');
+  c.T.setParam(null); c.flush(); c.T.closeSheet();
+  // activités : toucher une puce de la barre = afficher/masquer, une reste toujours
+  bubAct.fire('pointerdown', { pointerId: 3, clientX: 100 }); assert(typeof c.ctl.lp === 'function', 'appui long : minuteur de 500 ms lancé sur la bulle d’activité');
+  c.ctl.lp(); c.ctl.lp = null; assert(band.classList.contains('on') && band.children.length === M.lanes.length && band.children.every((b) => b.classList.contains('on')), 'appui long : la barre de puces s’ouvre (une puce par activité)');
+  c.docL.pointerup.forEach((fn) => fn({ clientX: 100 })); assert(band.classList.contains('on') && st.sheet === '', 'relâcher après un appui long : la barre reste ouverte, aucune feuille nouvelle');
+  const bchips = () => band.children;
+  bchips()[0].click(); st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
+  assert(!bchips()[0].classList.contains('on') && bchips()[1].classList.contains('on') && bchips()[0].attrs['aria-pressed'] === 'false' && st.off[M.lanes[0].id] === true, 'toucher une puce : activité masquée, les autres restent (comparaison)');
   assert(!svg().includes('id="otGr' + (M.lanes.length - 1) + '"') || M.lanes.length > 1, 'activité masquée : sa bande disparaît du tracé');
-  chips().slice(1).forEach((b) => b.click());
-  assert(chips().filter((b) => b.classList.contains('on')).length === 1 && st.off[M.lanes[0].id] === true, 'au moins une activité reste affichée');
-  chips().forEach((b) => { if (!b.classList.contains('on')) b.click(); });
-  assert(chips().every((b) => b.classList.contains('on')), 'toucher de nouveau : l’activité revient');
+  bchips().slice(1).forEach((b) => b.click());
+  assert(st.acts.filter((a) => !st.off[a.id]).length === 1 && st.off[M.lanes[0].id] === true, 'au moins une activité reste affichée');
+  bchips().forEach((b) => { if (!b.classList.contains('on')) b.click(); });
+  assert(bchips().every((b) => b.classList.contains('on')) && legend.children.length === M.lanes.length, 'toucher de nouveau : l’activité revient (2, 3 ou toutes : une courbe chacune, légende)');
+  // appui long annulé au-delà de 10 px ; simple toucher = feuille du bas
+  band.classList.remove('on'); c.T.closeSheet();
+  bubAct.fire('pointerdown', { pointerId: 3, clientX: 100 }); c.docL.pointermove.forEach((fn) => fn({ clientX: 125 }));
+  assert(c.ctl.lp === null, 'appui long : annulé dès que le doigt bouge de plus de 10 px');
+  c.docL.pointerup.forEach((fn) => fn({ clientX: 125 })); assert(st.sheet === '', 'un glissement sans appui long n’ouvre rien');
+  bubAct.fire('pointerdown', { pointerId: 3, clientX: 100 }); c.ctl.lp = null; c.docL.pointerup.forEach((fn) => fn({ clientX: 100 }));
+  assert(st.sheet === 'act', 'simple toucher sur la bulle d’activité : feuille Activité');
   // premier objectif dans la même période que l'installation : début net, sans dégradé ; sinon dégradé depuis l'installation
   const first = M.lanes[0].an[0].d, iso = new Date((today + first) * 864e5).toISOString();
   const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otGr0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
-  const cA = bootClient(items, lecture, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, lecture, iso);
+  const sansMesure = { parametres: [], valeurs: lecture.valeurs }, cA = bootClient(items, sansMesure, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, sansMesure, iso); // sans mesure proposée : le tracé sans paramètre
   cA.T.show(cA.tree); cB.T.show(cB.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   const oA = offs(cA), oB = offs(cB);
   assert(oA > 0.1 && oB < 0.02, 'dégradé depuis l’installation seulement s’il y a un écart avec le premier objectif (' + oA.toFixed(3) + ' contre ' + oB.toFixed(4) + ')');
@@ -261,7 +298,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(c.calls.some((x) => x[0] === 'switchTab' && x[1] === 'objectives') && c.calls.some((x) => x[0] === 'openEdit' && x[1] === hit.id), 'toucher un point : le volet Objectifs puis le détail existant de CET objectif s’ouvrent');
   // 6. Plus de pop-up « Paramètre » (la pastille de la rangée le remplace) ; pastille et puces inactives = verre calme commun
   const popSrc = rd('public/js/objectifs-temps.js');
-  assert(!/openParam|cmpConfirmCard|TMT\.ui\./.test(popSrc) && /otPill cmpGlass/.test(popSrc) && /' cmpGlass'/.test(popSrc), 'plus de pop-up : pastille de paramètre et puces inactives en verre calme commun (.cmpGlass)');
+  assert(!/openParam|cmpConfirmCard/.test(popSrc) && /otMeasure cmpGlass/.test(popSrc) && /otBub1 cmpGlass/.test(popSrc) && /otSheet cmpGlass/.test(popSrc) && /otMode cmpGlass/.test(popSrc) && /TMT\.floatingWhereMenu/.test(popSrc) && !/otHdl|poignée\b.*class/.test(rd('public/css/objectifs-temps.css')), 'verre calme commun (.cmpGlass) pour la pastille, les bulles et les feuilles ; choix pôle/secteur = composant de la création de tâche ; aucune poignée en haut des feuilles');
   const css = rd('public/css/composants.css');
   assert((css.match(/^\.cmpRuler \{/gm) || []).length === 1 && !/cmpRuler/.test(rd('public/css/objectifs-temps.css')), 'règle graduée : définie UNE seule fois, dans composants.css');
   assert(!/#[0-9a-fA-F]{3,8}\b|rgb\(/.test(rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '')), 'objectifs-temps.css : aucune couleur en dur');
@@ -278,7 +315,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     [[1, '#7462a6'], [2, '#0b5661']].forEach(([a, col]) => [2027, 2028, 2029].forEach((y, i) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, col) }); vv[n] = vb[a - 1][i]; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
     k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
-    k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
+    k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     return k.T.svg();
   };
   // 9. BUG « même prix partout » côté client : une activité sans valeur n'a pas de courbe (jamais la valeur d'une autre) ; une activité ne prolonge pas sa courbe au-delà de SES valeurs
@@ -287,7 +324,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     [[1, [2027, 2028, 2029, 2030, 2031]], [2, [2027, 2028]]].forEach(([a, ys]) => ys.forEach((y) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, a === 1 ? '#7462a6' : '#0b5661') }); if (a === 1 && y <= 2028) vv[n] = y === 2027 ? 500 : 900; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
     k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
-    k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
+    k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     const ML = k.T.model().lanes, L1 = ML.find((L) => L.id === 1), L2 = ML.find((L) => L.id === 2), x = k.T.svg();
     assert(L1.hasV && !L2.hasV, 'activité avec valeurs : courbe ; activité sans aucune valeur : hasV faux (aucune courbe)');
     assert(L1.an.filter((a) => a.d > L1.hi || a.d < L1.lo).length === 3 && L1.an.length === 5, 'la courbe de l’activité s’arrête à SA dernière valeur réelle (3 années sans valeur hors plage)');
@@ -300,6 +337,78 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(nSeg(sx) > 1 && fades(sx) >= 1, 'courbes qui se croisent : plusieurs segments, fondu doux (masque à gradient) au croisement (' + nSeg(sx) + ' segments)');
   assert(nSeg(sn) === 1 && fades(sn) === 0, 'courbes qui ne se croisent pas : un seul segment, clip net, aucun fondu');
   assert(/otSt0"[^>]*>\s*<stop offset="0" style="stop-color:#7462a6" stop-opacity="1"/.test(sn), 'avec un paramètre : la courbe démarre à pleine opacité à l’installation (aucun fondu d’entrée)');
+  // 10. Volet Graphique (maquette v32) : Analyse | Prévision, feuilles du bas Temps / Paramètres / Appliquer aux objectifs, choix pôle/secteur par le composant de la création de tâche
+  {
+    const lec = JSON.parse(JSON.stringify(lecture)), d = bootClient(items, lec);
+    const poleK = (items.find((o) => o.poleKey) || {}).poleKey;
+    d.ctl.cats = { categories: [{ key: poleK || 'p1', label: 'Pôle test', secteurs: [] }] };
+    d.TMT.floatingWhereMenu = (sel) => d.calls.push(['where', sel]);
+    d.T.show(d.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); d.flush();
+    const S = d.T.state(), W = d.tree.children.find((x) => x.id === 'goalsObjTemps');
+    const qa = (n, cls) => allC(n, cls), q = (n, cls) => allC(n, cls)[0];
+    const body = () => q(d.body, 'otSheetBody'), foot = () => q(d.body, 'otSheetFoot'), tick = () => new Promise((r) => setImmediate(r));
+    const tag = () => { const m = d.T.svg().match(/class="otTagBg"[^>]*\/><text[^>]*>([\d ]+) \$<\/text>/); return m ? Number(m[1].replace(/ /g, '')) : null; };
+    const first = S.acts[0], mine = live.filter((o) => o.activity.id === first.id && lec.valeurs.benefice[o.id] != null);
+    // Analyse | Prévision
+    S.ls = Math.log(900); S.tr = 300; d.T.redraw();
+    assert(/feColorMatrix type="saturate" values="0.08"/.test(d.T.svg()) && /<g clip-path="url\(#otCR\)" filter="url\(#otGryF\)" opacity="1">/.test(d.T.svg()), 'Prévision : le passé est grisé (saturate 0.08), le futur reste en couleurs');
+    d.T.setMode('A'); d.flush(); S.ls = Math.log(900); S.tr = 300; d.T.redraw();
+    assert(S.mode === 'A' && S.ana === 1 && q(W, 'otMode').children[0].classList.contains('on') && !q(W, 'otMode').children[1].classList.contains('on'), 'Analyse : la pastille de gauche s’allume');
+    assert(/<filter id="otGry"[^>]*><feColorMatrix type="saturate" values="1"\/>/.test(d.T.svg()) && !/clip-path="url\(#otCR\)" filter/.test(d.T.svg()), 'Analyse : le passé s’illumine (saturate 1), le futur a disparu');
+    d.T.setMode('P'); d.flush(); S.ls = Math.log(3650); S.tr = 3590; d.T.redraw();
+    // Temps : feuille du bas, réglages provisoires qui règlent les valeurs affichées (résultat = temps × rendement)
+    const tag0 = tag(); assert(tag0 > 0 && S.tm === 1, 'temps de référence (40 h, 45 min, 5 jours, 4 semaines) : facteur 1');
+    q(W, 'otTime').click();
+    assert(S.sheet === 'time' && q(d.body, 'otSheet').classList.contains('on') && q(d.body, 'otDim').classList.contains('on') && q(d.body, 'otSheetTitle')._text === 'Temps' && !/otHdl|handle|poignee/i.test(rd('public/js/objectifs-temps.js').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), 'toucher le temps : feuille du bas « Temps » (titre centré, fond sombre, aucune poignée)');
+    const tsl = qa(body(), 'cmpSlider'), inp = (s) => s.children.find((x) => x.tag === 'input');
+    assert(tsl.length === 3 && tsl.every((s) => inp(s) && s.children[0].classList.contains('cmpSliderHead')) && qa(body(), 'otDay').length === 7 && !/Date|plage/i.test(body().children.map((x) => x._text).join('')), 'Temps : heures par semaine, pauses et vacances au curseur commun (.cmpSlider), 7 jours, aucune plage de dates');
+    inp(tsl[0]).value = 20; inp(tsl[0]).fire('input', {}); d.flush(); S.ls = Math.log(3650); S.tr = 3590; d.T.redraw();
+    assert(Math.abs(S.tm - (20 - 45 * 5 / 60) / (40 - 45 * 5 / 60)) < 1e-9 && q(W, 'otTime')._text === '20 h/sem' && Math.abs(tag() - tag0 * S.tm) <= 1, 'heures par semaine : le facteur du temps suit, le bouton du temps et les valeurs affichées aussi');
+    qa(body(), 'otDay')[5].click(); assert(S.time.days[5] === 1 && S.time.days.reduce((a, b) => a + b, 0) === 6 && S.sheet === 'time', 'un jour de plus travaillé : pris en compte, la feuille reste ouverte');
+    q(d.body, 'otSheetFoot').children[0].click(); assert(S.sheet === '' && !q(d.body, 'otSheet').classList.contains('on'), 'Appliquer ferme la feuille');
+    // Paramètres : tableau des valeurs de l'activité, curseurs en Prévision, lecture seule en Analyse
+    const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });
+    let rows = qa(body(), 'otPr');
+    assert(S.sheet === 'par' && q(d.body, 'otSheetTitle')._text === 'Paramètres' && rows.length === mine.length && rows.length > 0 && rows.every((r) => inp(r.children[0])), 'toucher la mesure : feuille « Paramètres », une ligne et un curseur par objectif valorisé de l’activité (' + rows.length + ')');
+    assert(foot().children.length === 2 && foot().children[0]._text === 'Enregistrer' && foot().children[0].disabled === true, 'Prévision : Enregistrer reste inactif (aucune table de scénarios)');
+    assert(foot().children[0].classList.contains('cmpBtnInactif') && foot().children[1]._text === 'Appliquer aux objectifs' && foot().children[1].classList.contains('cmpBtnIdle') && qa(body(), 'cmpAdd').length === 1 && qa(body(), 'cmpAdd')[0].disabled === true, 'boutons communs (.cmpBtn) ; « Nouveau paramètre » (.cmpAdd pointillé) inactif');
+    const target = mine.slice().sort((a, b) => ((a.endDate || '') < (b.endDate || '') ? -1 : 1))[0], v0 = lec.valeurs.benefice[target.id], v1 = v0 + 250;
+    const mBefore = JSON.stringify(d.T.model().lanes.map((L) => L.an.map((a) => a.v).concat(L.pr.map((p) => p.own))));
+    inp(rows[0].children[0]).value = v1; inp(rows[0].children[0]).fire('input', {});
+    assert(S.draft.benefice[target.id] === v1 && rows[0].children[0].children[0].children[1]._text.indexOf('$') > 0 && JSON.stringify(d.T.model().lanes.map((L) => L.an.map((a) => a.v).concat(L.pr.map((p) => p.own)))) !== mBefore && lec.valeurs.benefice[target.id] === v0, 'un curseur déplacé : le tracé bouge en direct, la valeur enregistrée ne change pas');
+    d.T.setMode('A'); d.flush();
+    assert(S.sheet === 'par' && qa(body(), 'otPr').length === rows.length && qa(body(), 'otPr').every((r) => !inp(r.children[0])) && foot().classList.contains('hidden') && qa(body(), 'cmpAdd').length === 0, 'Analyse : le tableau est en lecture seule (aucun curseur, aucun bouton)');
+    d.T.setMode('P'); d.flush();
+    // Appliquer aux objectifs : avant → après, validé ligne par ligne, jamais silencieux
+    foot().children[1].click();
+    const ar = qa(body(), 'otRowApply');
+    assert(S.sheet === 'apply' && ar.length === 1 && /→/.test(ar[0].children[2]._text) && ar[0].attrs['aria-checked'] === 'true' && lec.valeurs.benefice[target.id] === v0, 'Appliquer aux objectifs : la liste avant → après montre la seule ligne changée, rien n’est écrit encore');
+    ar[0].click(); assert(qa(body(), 'otRowApply')[0].attrs['aria-checked'] === 'false', 'une ligne se décoche');
+    qa(body(), 'otRowApply')[0].click();
+    d.ctl.fail = true; foot().children[0].click(); await tick(); await tick();
+    assert(S.sheet === 'apply' && qa(body(), 'otNote').some((n) => !n.classList.contains('hidden') && n._text === 'refus') && d.puts.length === 1 && lec.valeurs.benefice[target.id] === v0 && S.draft.benefice[target.id] === v1, 'refus du serveur : message, la feuille reste, la simulation est gardée');
+    d.ctl.fail = false; foot().children[0].click(); await tick(); await tick(); d.flush();
+    assert(d.puts.length === 2 && d.puts[1][0] === '/api/objectifs/valeurs' && JSON.stringify(d.puts[1][1]) === JSON.stringify({ lignes: [{ objectifId: target.id, parametre: 'benefice', valeur: v1 }] }) && lec.valeurs.benefice[target.id] === v1 && !S.draft.benefice[target.id] && S.sheet === '', 'Valider : PUT /api/objectifs/valeurs avec la ligne validée seulement, la simulation devient la valeur de l’objectif');
+    // Activité : feuille du bas, pôle/secteur par le composant de la création de tâche
+    const bA = q(W, 'otAct'); bA.fire('pointerdown', { pointerId: 3, clientX: 100 }); d.ctl.lp = null; d.docL.pointerup.forEach((fn) => fn({ clientX: 100 }));
+    assert(S.sheet === 'act' && qa(body(), 'otOpt').length === S.acts.length && qa(body(), 'goalsPlacementWhere').length === 1 && d.calls.some((x) => x[0] === 'where' && x[1].tag === 'select'), 'toucher l’activité : feuille « Activités » (puces) puis « Où » = le composant de la création de tâche (TMT.floatingWhereMenu sur un <select> pôle/secteur)');
+    await tick(); const wsel = q(body(), 'goalsPlacementWhere').children[0];
+    assert(wsel.children[0].value === '__all' && wsel.children.length === 2, 'le <select> liste « Toute l’activité » puis les pôles de l’activité');
+    wsel.value = d.ctl.cats.categories[0].key; wsel.fire('change', {});
+    const poleN = live.filter((o) => o.activity.id === first.id && o.poleKey === d.ctl.cats.categories[0].key).length;
+    assert(!!S.scope && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
+    assert(/›/.test(q(W, 'otActName')._text), 'la bulle d’activité indique « activité › pôle »');
+    wsel.value = '__all'; wsel.fire('change', {}); assert(S.scope === null, '« Toute l’activité » retire le filtre');
+    qa(body(), 'otOpt')[1].click(); qa(body(), 'otOpt')[2] && qa(body(), 'otOpt')[2].click();
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /^\d+ activités$|^Toutes$/.test(q(W, 'otActName')._text) && qa(body(), 'goalsPlacementWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom « n activités » ou « Toutes », plus de pôle/secteur');
+    q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
+    assert(S.sheet === 'par' && /Choisis une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
+    d.T.closeSheet();
+    // Fichiers : aucune couleur en dur, ✕ de la feuille = composant de fermeture, aucune poignée dans le CSS
+    const cssT = rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert(!/#[0-9a-fA-F]{3,8}\b|rgb\(|rgba\(/.test(cssT) && !/!important/.test(cssT), 'objectifs-temps.css : aucune couleur en dur ni !important');
+    assert(/closeBtn\(closeSheet/.test(rd('public/js/objectifs-temps.js')) && /otSheet \.otSheetX/.test(rd('public/css/objectifs-temps.css')), 'feuille : ✕ = le composant de fermeture (TMT.ui.closeBtn), rond, en haut à droite');
+  }
   console.log(failed ? '\nÉCHEC : ' + failed + ' vérification(s)' : '\nTout est vert.');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

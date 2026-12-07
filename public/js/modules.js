@@ -91,7 +91,7 @@
   // Réglages > Modules = l'UNIQUE endroit pour ajouter, retirer et ordonner les volets de la barre (18 nov. 2026, Émilien) : l'ordre de haut en bas = l'ordre de gauche à droite.
   // Une ligne par volet de la barre : poignée ≡ (glisser-déposer, TMT.ui.groupDrag) et interrupteur (éteint = le volet quitte la barre ; Chrono, Feuille de route et Horaire
   // coupent leur module, au moins l'un des trois reste, le serveur refuse sinon). « Ajouter un volet » (composant .cmpAdd) en haut déroule les volets absents.
-  var TAB_ROWS = { chrono: ROWS[0], tasks: { label: 'Tâches' }, objectives: { label: 'Objectifs' }, horaire: ROWS[2], community: ROWS[3], bilan: { label: 'Bilan' }, trade: { label: 'Trade Tracker' } };
+  var TAB_ROWS = { chrono: ROWS[0], tasks: { label: 'Tâches' }, objectives: { label: 'Objectifs' }, horaire: ROWS[2], community: ROWS[3], bilan: { label: 'Graphique' }, trade: { label: 'Trade Tracker' } };
   var addOpen = false;
   function addButton(label, onClick) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpAdd';

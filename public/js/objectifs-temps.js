@@ -1,6 +1,9 @@
-/* Noèsis TimeTracker — Bilan : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v25 validée par Émilien le 5 déc. 2026 : maquettes/arbre-temps-final.html est la spécification).
- * À L'OUVERTURE DU BILAN (js/bilan-blocs.js) : un SEUL tracé SVG (axe des dates en bas, une bande par activité) puis, sous l'axe, UNE rangée : la pastille de paramètre (glisser à gauche/droite change le paramètre ; points d'indication)
- *   et une puce par activité (toucher = afficher/masquer ; au moins une reste affichée). Aucun bouton de zoom, aucune ligne d'axe ni quadrillage. Le tracé touche les bords de l'écran ; la colonne de prix n'existe qu'avec un paramètre.
+/* Noèsis TimeTracker — volet GRAPHIQUE (ex-Bilan) : « Arbre dans le temps » (vue d'ensemble des objectifs ; maquette v32 validée par Émilien le 7 déc. 2026 = la spécification ; le tracé reste celui de la v25 du 5 déc.).
+ * À L'OUVERTURE DU VOLET (js/bilan-blocs.js) : en haut la pastille « Analyse | Prévision » (Prévision par défaut ; Analyse : le futur grisonne puis disparaît, le passé s'illumine), puis UN SEUL tracé SVG (axe des dates en bas, une bande par activité) qui prend toute la hauteur, aucun texte explicatif.
+ *   En bas, au-dessus de la barre des volets : bulle 1 = [activité | temps collés], bulle 2 séparée = la MESURE (Devise, Personnes, Volume, Taux ; glisser à gauche/droite la change ; le temps n'est PAS une mesure). Équation de référence (jamais affichée) : résultat = temps × rendement ; rendement = mesure ÷ heure.
+ *   Activité : appui long 500 ms (annulé au-delà de 10 px, mécanique des activités, R27) = barre de puces, on glisse pour choisir, on touche pour en surligner 2, 3 ou toutes (une courbe par activité, légende sous le tracé) ; toucher la bulle = feuille du bas (activité, puis pôle/secteur avec le composant de la création de tâche : TMT.floatingWhereMenu).
+ *   Temps : feuille du bas, réglages PROVISOIRES (heures par semaine, jours, pauses, vacances ; en mémoire seulement). Mesure : feuille du bas, tableau des valeurs de l'activité (curseurs .cmpSlider) ; en Prévision seulement : « Appliquer aux objectifs » (avant → après validé ligne par ligne, PUT /api/objectifs/valeurs) ; Enregistrer et « Nouveau paramètre » restent inactifs (aucune table de scénarios). Analyse : lecture seule.
+ *   Aucun bouton de zoom, aucune ligne d'axe ni quadrillage. Le tracé touche les bords de l'écran ; la colonne de prix n'existe que lorsque la mesure a des valeurs.
  * GESTES (façon TradingView) : un doigt déplace dans le temps (inertie ; limite à gauche = date d'installation), glisser sur la bande des dates (bas) zoome, deux doigts et molette zooment (lissé, ancré sous le doigt),
  *   avec un paramètre : glisser sur le bord droit zoome les valeurs (ancré au point touché), glisser verticalement sur le graphique décale la vue (le 0 peut sortir du cadre).
  * AXE : les années toujours visibles (’27 si la place manque, multiples de 5 plus marqués) ; les périodes (P2…P13, année = 13 périodes de 28 jours, MÊME grille que le serveur : année qui commence au premier lundi de janvier)
@@ -21,8 +24,10 @@
   var DAY = 86400000, MINS = 40, MAXS = 4400, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = .75, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
-  var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false };
-  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, chips = [], anc = null, vel = 0, down = 0, running = false;
+  var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
+    mode: 'P', ana: 0, tana: 0, acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '' };
+  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
   function today0() { var d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
@@ -48,20 +53,30 @@
 
   // ---------- Données : deux niveaux par activité ----------
   function interp(a, x) { if (!a.length) return 0; if (x <= a[0].m) return a[0].v; for (var i = 1; i < a.length; i++) if (x <= a[i].m) { var f = (x - a[i - 1].m) / ((a[i].m - a[i - 1].m) || 1); return lerp(a[i - 1].v, a[i].v, f); } return a[a.length - 1].v; }
+  function inScope(o) { var s = st.scope; if (!s || !o.activity || o.activity.id !== s.actId) return true; return s.categoryKey ? o.categoryKey === s.categoryKey : o.poleKey === s.poleKey; } // pôle ou secteur choisi (une seule activité affichée)
+  function draftOf(p) { return st.draft[p] || (st.draft[p] = {}); } // valeurs simulées (en mémoire), par mesure : jamais écrites sans « Appliquer aux objectifs »
+  function hasDraft() { var d = st.draft[st.vparam]; return !!d && Object.keys(d).length > 0; }
+  function listActs() { var m = {}; st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
   function prepare() {
     st.today = Math.round(today0() / DAY);
     st.inst = installOff();
-    var vm = (st.vparam && st.valeurs[st.vparam]) || {}, by = {};
+    listActs();
+    var r = buildLanes(true);
+    if (hasDraft()) { var r0 = buildLanes(false); r.mx = Math.max(r.mx, r0.mx); } // l'échelle ne suit pas la simulation : un curseur déplacé se voit sur la courbe
+    lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1;
+  }
+  function buildLanes(withDraft) {
+    var vm = (st.vparam && st.valeurs[st.vparam]) || {}, dr = withDraft && st.vparam ? (st.draft[st.vparam] || {}) : {}, by = {};
     st.items.forEach(function (o) {
-      var a = o.activity; if (!a || a.id == null) return;
-      var L = by[a.id] || (by[a.id] = { id: a.id, name: a.name || '', color: a.color, ann: {}, pr: [], tot: 0 }), t = when(o), y = gridYear(t), v = vm[o.id] != null ? vm[o.id] : null;
+      var a = o.activity; if (!a || a.id == null || !inScope(o)) return;
+      var L = by[a.id] || (by[a.id] = { id: a.id, name: a.name || '', color: a.color, ann: {}, pr: [], tot: 0 }), t = when(o), y = gridYear(t), v = dr[o.id] != null ? dr[o.id] : (vm[o.id] != null ? vm[o.id] : null);
       L.tot += 1;
       if (o.timeLevel === 'annee' || o.timeLevel === 'pluriannuel') { // un seul objectif annuel par année : le pluriannuel s'affiche comme un annuel
         var n = L.ann[y] || (L.ann[y] = { y: y, d: offOf(anchor(y + 1)) - 1, v: null, n: 0, id: o.id });
         if (v != null) n.v = (n.v || 0) + v;
       } else L.pr.push({ y: y, d: offOf(anchor(y)) + (periodOf(t) - 1) * 28 + 14, own: v, id: o.id });
     });
-    lanes = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+    var ls2 = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
       var L = by[k], an = Object.keys(L.ann).map(function (y) { return L.ann[y]; }).sort(function (a, b) { return a.d - b.d; });
       an.forEach(function (a) { a.n = L.pr.filter(function (p) { return p.y === a.y; }).length; });
       var pts = an.filter(function (a) { return a.v != null; }).map(function (a) { return { m: a.d, v: a.v }; });
@@ -74,9 +89,9 @@
       L.pr.sort(function (a, b) { return a.d - b.d; });
       return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi };
     });
-    // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe.
-    var mx = 0; lanes.forEach(function (L) { L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
-    vmax = mx > 0 ? mx * 1.12 : 1;
+    // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe AFFICHÉE (les activités masquées ne comptent pas).
+    var mx = 0; ls2.forEach(function (L) { if (st.off[L.id]) return; L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
+    return { lanes: ls2, mx: mx };
   }
 
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
@@ -120,7 +135,7 @@
     if (!st.shown || !plot || !host) return;
     clampTr();
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
-    var vis = lanes.filter(function (L) { return !st.off[L.id]; }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys;
+    var vis = lanes.filter(function (L) { return !st.off[L.id]; }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var yo = st.yo, ppd = ys * (y0 - yTop) / vmax; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -129,7 +144,8 @@
     var instX = pos(INST), tx0 = pos(0);
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
-      '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + Math.max(1, tx0 + 60) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="0.08"/></filter>' +
+      '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + Math.max(1, tx0 + 60) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="' + lerp(.08, 1, ana) + '"/></filter>' + // avant aujourd'hui : grisé en Prévision, en couleurs en Analyse
+      '<filter id="otGryF" filterUnits="userSpaceOnUse" x="' + (tx0 - 1) + '" y="-60" width="' + Math.max(1, W + 61 - tx0) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="' + lerp(1, .08, Math.min(1, ana * 2)) + '"/></filter>' + // après aujourd'hui : grisonne puis disparaît en Analyse
       '<clipPath id="otCp"><rect x="0" y="' + lerp(0, 10, pw) + '" width="' + (xR + 4) + '" height="' + (Lc - lerp(0, 10, pw)) + '"/></clipPath>' +
       '<clipPath id="otCL"><rect x="-60" y="0" width="' + Math.max(0, tx0 + 60) + '" height="' + H + '"/></clipPath><clipPath id="otCR"><rect x="' + tx0 + '" y="0" width="' + Math.max(0, W + 60 - tx0) + '" height="' + H + '"/></clipPath>' +
       '<linearGradient id="otPmg" gradientUnits="userSpaceOnUse" x1="' + (tx0 - .5) + '" y1="0" x2="' + (tx0 + .5) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + lerp(PAST, 1, pw) + '"/><stop offset="1" class="otStopT" stop-opacity="1"/></linearGradient>' +
@@ -171,10 +187,10 @@
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
     if (st.axHiP) o += '<rect class="otHi" x="' + (xR + 1) + '" y="10" width="' + Math.max(0, W - xR - 2) + '" height="' + (Lc - 10) + '" rx="8"/>';
     if (pw > .02 && pd) {
-      var vmx = (y0 - yo - 12) / ppd, vmn = Math.max(0, -yo / ppd), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = [];
+      var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
-      stp.forEach(function (s2) { var a2 = cl((s2 * ppd - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
-      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - v * ppd; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmt(v) + unit + '</text>'; });
+      stp.forEach(function (s2) { var a2 = cl((s2 * ppl - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
+      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmt(v) + unit + '</text>'; });
     }
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
     // Remplissages : dégradés propres à chaque courbe, tracé réutilisé (<use>) par rang.
@@ -231,7 +247,7 @@
       s += '<g opacity="' + (L.hasV ? 1 : 1 - pw) + '"' + pmA + '>' + t2 + '</g>';
     });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
-    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 ? '<g clip-path="url(#otCR)"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée
+    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
     // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
     if (pw > .02 && pd) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
@@ -240,7 +256,7 @@
         var lx = Lk.lx; if (Lk.all[0].m > xR) return;
         var ended = lx < xR, xe2 = ended ? lx : xR; if (xe2 < pL) return;
         var yc = yS(vAt(Lk, xe2)), va = cl((yc - 10) / 12, 0, 1) * cl((Lc - yc + 2) / 10, 0, 1); if (va <= 0) return;
-        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 14, Lc - 8), ended: ended, xe: xe2, val: vAt(Lk, xe2) });
+        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 14, Lc - 8), ended: ended, xe: xe2, val: vAt(Lk, xe2) * tmf });
       });
       tg.sort(function (a, b) { return a.ty - b.ty; }); for (var q = 1; q < tg.length; q++) if (tg[q].ty < tg[q - 1].ty + 18) tg[q].ty = tg[q - 1].ty + 18;
       tg.forEach(function (g2) {
@@ -263,6 +279,7 @@
     var go = false;
     if (Math.abs(st.tls - st.ls) > .0005) { st.ls += (st.tls - st.ls) * .3; go = true; } else st.ls = st.tls;
     if (Math.abs(st.ptw - st.pw) > .005) { st.pw += (st.ptw - st.pw) * .18; go = true; } else st.pw = st.ptw;
+    if (Math.abs(st.tana - st.ana) > .004) { st.ana += (st.tana - st.ana) * .1; go = true; } else st.ana = st.tana; // Analyse ↔ Prévision : le futur grisonne puis disparaît
     if (anc) st.tr = anc.day + (geo.xR - anc.px) * Math.exp(st.ls) / geo.Lm;
     if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) vel = 0;
     draw();
@@ -281,6 +298,7 @@
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
+      closeBand(); // toucher le tracé referme la barre de puces
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
       if (!running) st.tls = st.ls;
       ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = n(); vel = 0; lastT = e.timeStamp || 0;
@@ -324,41 +342,186 @@
     if (best) openObjectif(best.id);
   }
 
-  // ---------- Rangée sous l'axe des dates : pastille de paramètre (glisser gauche/droite) + une puce par activité (toucher = afficher/masquer) ----------
-  function options() { return [null].concat(st.params.map(function (p) { return p.cle; })); }
+  // ---------- Bulles du bas : [activité | temps] puis la mesure ; pastille Analyse | Prévision ; barre de puces ; feuilles du bas ----------
+  function options() { return st.params.map(function (p) { return p.cle; }); }
+  function hasData(k) { var m = st.valeurs[k]; return !!m && Object.keys(m).length > 0; }
+  function nShown() { return st.acts.filter(function (a) { return !st.off[a.id]; }).length; }
+  function oneShown() { for (var i = 0; i < st.acts.length; i++) if (!st.off[st.acts[i].id]) return st.acts[i]; return null; }
   function renderPill() {
     if (!pill) return;
-    var pd = paramDef(), op = options(); nameEl.textContent = pd ? pd.nom : tr('Aucun paramètre'); dotsEl.textContent = '';
-    op.forEach(function (_, i) { var d = el('span', 'otDot' + (i === st.pi ? ' on' : '')); dotsEl.appendChild(d); });
+    var pd = paramDef(), op = options(); nameEl.textContent = pd ? pd.nom : ''; dotsEl.textContent = '';
+    op.forEach(function (_, i) { dotsEl.appendChild(el('span', 'otDot' + (i === st.pi ? ' on' : ''))); });
   }
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
-  function renderChips() {
+  function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
+  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
+  function renderLegend() {
     if (!legend) return;
-    chips.forEach(function (c) { legend.removeChild(c); }); chips = [];
-    lanes.forEach(function (L) {
-      var on = !st.off[L.id], b = el('button', 'otChip' + (on ? ' on' : ' cmpGlass'), L.name || ''); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (on) b.style.background = L.color || ''; // couleur de donnée de l'activité (R16)
-      b.addEventListener('click', function () {
-        var now = !st.off[L.id], shown = lanes.filter(function (q) { return !st.off[q.id]; }).length;
-        if (now && shown === 1) return; // au moins une activité reste affichée
-        st.off[L.id] = now; renderChips(); schedule();
-      });
-      legend.appendChild(b); chips.push(b);
+    legend.textContent = '';
+    var vis = lanes.filter(function (L) { return !st.off[L.id]; });
+    legend.classList.toggle('hidden', vis.length < 2); // une courbe par activité : légende dès 2 activités
+    vis.forEach(function (L) { var s = el('span'), d = el('i'); d.style.background = L.color || ''; s.appendChild(d); s.appendChild(el('span', null, L.name)); legend.appendChild(s); }); // couleur de donnée de l'activité (R16)
+  }
+  function renderBubble() {
+    if (!bubAct) return;
+    var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
+    if (n === 1 && one) { nm = one.name; if (st.scope && st.scope.label) nm += ' › ' + st.scope.label; } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
+    actName.textContent = nm;
+    if (n === 1 && one) { badgeEl.className = 'otBadge'; badgeEl.style.background = one.color || ''; badgeEl.textContent = String(one.name || '').charAt(0); }
+    else { badgeEl.className = 'otBadge otBadgeAll'; badgeEl.style.background = ''; badgeEl.textContent = tot ? String(n) : ''; }
+    timeBtn.textContent = st.time.hpw + ' ' + tr('h/sem');
+    renderLegend();
+  }
+  function applySel() { // après un changement d'activités affichées
+    var one = oneShown(); if (nShown() !== 1 || (st.scope && one && st.scope.actId !== one.id)) st.scope = null;
+    prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actSheet(); if (st.sheet === 'par') parSheet(); draw();
+  }
+  function setAct(id) { st.acts.forEach(function (a) { st.off[a.id] = a.id !== id; }); applySel(); }
+  function togAct(id) { var sel = !st.off[id]; if (sel && nShown() === 1) return; st.off[id] = sel; applySel(); } // au moins une activité reste affichée
+  function bandHtml() {
+    band.textContent = '';
+    st.acts.forEach(function (a) {
+      var b = el('button', 'otBandItem' + (st.off[a.id] ? '' : ' on')), bd = el('span', 'otBadge', String(a.name || '').charAt(0)); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true');
+      bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
     });
+  }
+  function closeBand() { if (band) band.classList.remove('on'); }
+  function bindAct() { // appui long 500 ms (annulé au-delà de 10 px) = barre de puces : on glisse pour choisir, on touche pour surligner 2, 3 ou toutes ; simple toucher = feuille du bas
+    var tm = null, lp = false, dn = false, sx = 0, mv = false;
+    function pick(x) { var c = band.children, best = -1, bd = 1e9; for (var i = 0; i < c.length; i++) { var r = c[i].getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = i; } } if (best < 0 || !st.acts[best]) return; if (!(nShown() === 1 && oneShown() === st.acts[best])) setAct(st.acts[best].id); }
+    bubAct.addEventListener('pointerdown', function (e) { dn = true; lp = false; mv = false; sx = e.clientX; window.clearTimeout(tm); tm = window.setTimeout(function () { lp = true; bandHtml(); band.classList.add('on'); }, 500); });
+    document.addEventListener('pointermove', function (e) { if (!dn) return; if (!lp && Math.abs(e.clientX - sx) > 10) { window.clearTimeout(tm); mv = true; } if (lp) pick(e.clientX); });
+    function fin() { if (!dn) return; dn = false; window.clearTimeout(tm); if (lp) lp = false; else if (!mv) actSheet(); }
+    document.addEventListener('pointerup', fin); document.addEventListener('pointercancel', function () { dn = false; window.clearTimeout(tm); lp = false; });
+    bubAct.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   function bindPill() {
     var d = null;
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    legend.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     pill.addEventListener('pointerdown', function (e) { if (pill.setPointerCapture) { try { pill.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } d = { x: e.clientX, dx: 0 }; });
     pill.addEventListener('pointermove', function (e) { if (!d) return; d.dx = e.clientX - d.x; nameEl.style.transform = 'translateX(' + cl(d.dx * .5, -30, 30) + 'px)'; });
-    function end() { if (!d) return; var dx = d.dx; d = null; nameEl.style.transform = ''; if (dx < -30) stepParam(1); else if (dx > 30) stepParam(-1); }
-    pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
-    pill.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { e.preventDefault(); stepParam(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepParam(1); } });
+    function end() { if (!d) return; var dx = d.dx; d = null; nameEl.style.transform = ''; if (Math.abs(dx) < 8) parSheet(); else if (dx < -30) stepParam(1); else if (dx > 30) stepParam(-1); } // toucher = feuille Paramètres ; glisser = mesure suivante ou précédente
+    pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', function () { d = null; nameEl.style.transform = ''; });
+    pill.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { e.preventDefault(); stepParam(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepParam(1); } else if (e.key === 'Enter') { e.preventDefault(); parSheet(); } });
   }
   function setParam(v) {
     st.param = v || null; st.pi = Math.max(0, options().indexOf(st.param));
-    if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param ? 1 : 0; renderPill(); kick();
+    if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param && hasData(st.param) ? 1 : 0; renderPill(); renderLegend(); kick(); // une mesure sans valeur : le graphique garde ses traits (aucune courbe inventée)
+  }
+
+  // ---------- Feuilles du bas (exception décidée par Émilien le 7 déc. 2026 pour les paramètres du graphique) : titre centré, ✕ en haut à droite, gros bouton en bas, aucune poignée ----------
+  function buildSheet() {
+    if (sheet) return;
+    dim = el('div', 'otDim'); dim.addEventListener('click', function () { if (Date.now() - (st.sheetAt || 0) < 350) return; closeSheet(); }); // le clic qui suit l'ouverture (relâchement du doigt) ne ferme pas la feuille
+    sheet = el('div', 'otSheet cmpGlass'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    var head = el('div', 'otSheetHead'); shTitle = el('span', 'otSheetTitle');
+    var x = TMT.ui && TMT.ui.closeBtn ? TMT.ui.closeBtn(closeSheet, tr('Fermer')) : el('button', 'cmpClose'); x.classList.add('otSheetX');
+    if (!(TMT.ui && TMT.ui.closeBtn)) { x.type = 'button'; x.setAttribute('aria-label', tr('Fermer')); x.addEventListener('click', closeSheet); }
+    head.appendChild(shTitle); head.appendChild(x);
+    shBody = el('div', 'otSheetBody'); shFoot = el('div', 'otSheetFoot');
+    sheet.appendChild(head); sheet.appendChild(shBody); sheet.appendChild(shFoot);
+    document.body.appendChild(dim); document.body.appendChild(sheet);
+  }
+  function showSheet(kind, title, nodes, foot) {
+    buildSheet(); closeBand();
+    var keep = st.sheet === kind ? shBody.scrollTop : 0;
+    st.sheet = kind; shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
+    nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
+    shFoot.classList.toggle('hidden', !foot || !foot.length);
+    if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
+    sheet.classList.add('on'); dim.classList.add('on'); shBody.scrollTop = keep;
+  }
+  function closeSheet() { st.sheet = ''; if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
+  function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
+  function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
+    var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
+    head.appendChild(el('span', 'otSliderLabel', label)); head.appendChild(val); w.appendChild(head);
+    if (set) { var r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = get(); r.setAttribute('aria-label', label); r.addEventListener('input', function () { var v = Number(r.value); set(v); val.textContent = fmt(v) + suffix; }); w.appendChild(r); }
+    return w;
+  }
+
+  // Feuille Activité : les activités (on en surligne 2, 3 ou toutes pour les comparer), puis le pôle / secteur avec le composant de la création de tâche (TMT.floatingWhereMenu : menu flottant groupé par pôle)
+  function whereField(act) {
+    var field = el('div', 'goalsPlacementField'), wr = el('div', 'goalsPlacementWhere'), sel = document.createElement('select'), idx = {};
+    var all = el('option', null, tr('Toute l’activité')); all.value = '__all'; sel.appendChild(all);
+    wr.appendChild(sel); field.appendChild(wr);
+    if (TMT.floatingWhereMenu) TMT.floatingWhereMenu(sel);
+    function cur() { return st.scope && st.scope.actId === act.id ? String(st.scope.categoryKey || st.scope.poleKey) : '__all'; }
+    TMT.api('GET', '/api/activities/' + act.id + '/goals/categories').then(function (d) {
+      ((d && d.categories) || []).forEach(function (c) { // même construction que fillCategorySelect : le pôle, puis ses secteurs groupés
+        var o = el('option', null, c.label); o.value = String(c.key); sel.appendChild(o); idx[String(c.key)] = { poleKey: c.key, categoryKey: null, label: c.label };
+        if (c.secteurs && c.secteurs.length) { var g = document.createElement('optgroup'); g.label = c.label; c.secteurs.forEach(function (s) { var so = el('option', null, s.label); so.value = String(s.key); g.appendChild(so); idx[String(s.key)] = { poleKey: c.key, categoryKey: s.key, label: c.label + ' › ' + s.label }; }); sel.appendChild(g); }
+      });
+      sel.value = cur();
+    }).catch(function () { /* hors ligne : « Toute l'activité » reste le choix */ });
+    sel.addEventListener('change', function () { var v = sel.value, x = idx[v]; st.scope = v === '__all' || !x ? null : { actId: act.id, poleKey: x.poleKey, categoryKey: x.categoryKey, label: x.label }; prepare(); renderBubble(); draw(); });
+    return field;
+  }
+  function actSheet() {
+    var n = nShown(), one = oneShown(), nodes = [el('div', 'otSub', tr('Activités'))], w = el('div', 'otChips');
+    st.acts.forEach(function (a) { var b = el('button', 'otOpt' + (st.off[a.id] ? '' : ' on'), a.name); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true'); b.addEventListener('click', function () { togAct(a.id); }); w.appendChild(b); });
+    nodes.push(w);
+    if (n === 1 && one) { nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSub', tr('Où'))); nodes.push(whereField(one)); }
+    showSheet('act', tr('Activités'), nodes, [cta(tr('Appliquer'), '', closeSheet)]);
+  }
+
+  // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
+  function nbDays() { return st.time.days.reduce(function (a, b) { return a + b; }, 0); }
+  function setTime() { var t = st.time; st.tm = Math.max(0, t.hpw - t.pau * nbDays() / 60) / TM0 * (52 - t.vac) / 48; renderBubble(); schedule(); }
+  function timeSheet() {
+    var t = st.time, nodes = [el('div', 'otSec', tr('Heures'))];
+    nodes.push(slider(tr('Heures par semaine'), 0, 80, 1, function () { return t.hpw; }, function (v) { t.hpw = v; setTime(); }, ' h'));
+    nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSub', tr('Jours travaillés')));
+    var days = el('div', 'otDays'), L = [['L', 'Lundi'], ['M', 'Mardi'], ['M', 'Mercredi'], ['J', 'Jeudi'], ['V', 'Vendredi'], ['S', 'Samedi'], ['D', 'Dimanche']];
+    L.forEach(function (d, i) { var b = el('button', 'otOpt otDay' + (t.days[i] ? ' on' : ''), d[0]); b.type = 'button'; b.setAttribute('aria-label', tr(d[1])); b.setAttribute('aria-pressed', t.days[i] ? 'true' : 'false'); b.addEventListener('click', function () { t.days[i] = t.days[i] ? 0 : 1; setTime(); timeSheet(); }); days.appendChild(b); });
+    nodes.push(days); nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSec', tr('Pauses / vacances')));
+    nodes.push(slider(tr('Pauses par jour'), 0, 120, 1, function () { return t.pau; }, function (v) { t.pau = v; setTime(); }, ' min'));
+    nodes.push(slider(tr('Vacances par an'), 0, 12, 1, function () { return t.vac; }, function (v) { t.vac = v; setTime(); }, ' ' + tr('sem.')));
+    showSheet('time', tr('Temps'), nodes, [cta(tr('Appliquer'), '', closeSheet)]);
+  }
+
+  // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
+  function paramRows() {
+    var one = oneShown(), out = []; if (!one || !st.vparam) return out;
+    var vm = st.valeurs[st.vparam] || {};
+    st.items.forEach(function (o) { if (o.activity && o.activity.id === one.id && inScope(o) && vm[o.id] != null) out.push({ o: o, v0: vm[o.id] }); });
+    out.sort(function (a, b) { return when(a.o) - when(b.o); });
+    return out;
+  }
+  function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
+  function parSheet() {
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))], prev = st.mode === 'P';
+    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisis une activité pour régler ses paramètres.'))); showSheet('par', tr('Paramètres'), nodes, null); return; }
+    var rows = paramRows(), list = el('div', 'cmpList');
+    rows.forEach(function (r) {
+      var step = Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, r.v0))) - 1)), mx = unit === ' %' ? 100 : Math.max(10, Math.ceil(r.v0 * 2 / step) * step), row = el('div', 'otPr');
+      row.appendChild(slider(r.o.title || '', 0, mx, step, function () { return curVal(r); }, prev ? function (v) { draftOf(st.vparam)[r.o.id] = v; prepare(); draw(); } : null, unit));
+      list.appendChild(row);
+    });
+    if (!rows.length) nodes.push(el('div', 'otNote', tr('Aucune valeur pour cette mesure.'))); else nodes.push(list);
+    if (prev) { var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.disabled = true; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau paramètre'))); nodes.push(add); }
+    var save = cta(tr('Enregistrer'), 'cmpBtnInactif'); save.disabled = true; // aucune table de scénarios : inactif tant qu'elle n'existe pas
+    showSheet('par', tr('Paramètres'), nodes, prev ? [save, cta(tr('Appliquer aux objectifs'), 'cmpBtnIdle', function () { st.ap = {}; applySheet(); })] : null);
+  }
+  function applySheet() { // liste avant → après, validée ligne par ligne ; jamais de changement silencieux
+    var rows = paramRows().filter(function (r) { return curVal(r) !== r.v0; }), pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Avant → après'))], msg = el('div', 'otNote hidden');
+    if (!rows.length) nodes.push(el('div', 'otNote', tr('Rien à appliquer : les objectifs sont déjà alignés.')));
+    rows.forEach(function (r) {
+      var ok = st.ap[r.o.id] !== false, b = el('button', 'otRowApply'), cb = el('span', 'otCb' + (ok ? ' on' : ''), ok ? '✓' : ''); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', ok ? 'true' : 'false');
+      b.appendChild(cb); b.appendChild(el('span', 'otRowTitle', r.o.title || '')); b.appendChild(el('span', 'otRowVals', fmt(r.v0) + unit + ' → ' + fmt(curVal(r)) + unit));
+      b.addEventListener('click', function () { st.ap[r.o.id] = !(st.ap[r.o.id] !== false); applySheet(); }); nodes.push(b);
+    });
+    nodes.push(msg);
+    var go = cta(tr('Valider'), '', function () {
+      var lignes = rows.filter(function (r) { return st.ap[r.o.id] !== false; }).map(function (r) { return { objectifId: r.o.id, parametre: st.vparam, valeur: curVal(r) }; });
+      if (!lignes.length) { closeSheet(); return; }
+      go.disabled = true;
+      TMT.api('PUT', '/api/objectifs/valeurs', { lignes: lignes }).then(function (res) {
+        if (res && res.valeurs) st.valeurs = res.valeurs; var d = draftOf(st.vparam); lignes.forEach(function (l) { delete d[l.objectifId]; });
+        prepare(); renderBubble(); draw(); closeSheet();
+      }).catch(function (e) { go.disabled = false; msg.textContent = (e && e.message) || tr('Impossible pour le moment : réessaie dans un instant.'); msg.classList.remove('hidden'); });
+    });
+    showSheet('apply', tr('Appliquer aux objectifs'), nodes, rows.length ? [go] : null);
   }
 
   // ---------- Toucher un point : le volet Objectifs, avec le panneau de l'objectif ----------
@@ -373,13 +536,27 @@
   function build(container) {
     if (!container || wrap) return;
     wrap = el('div', 'otWrap hidden'); wrap.id = 'goalsObjTemps';
+    var frame = el('div', 'otFrame'), top = el('div', 'otTop'), mode = el('div', 'otMode cmpGlass');
+    segA = el('button', null, tr('Analyse')); segP = el('button', null, tr('Prévision'));
+    [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].type = 'button'; a[0].addEventListener('click', function () { setMode(a[1]); }); mode.appendChild(a[0]); });
+    top.appendChild(mode);
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
-    legend = el('div', 'otLeg'); pill = el('button', 'otPill cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Paramètre'));
-    nameEl = el('span', 'otPillName'); dotsEl = el('span', 'otPillDots'); pill.appendChild(nameEl); pill.appendChild(dotsEl); legend.appendChild(pill);
-    wrap.appendChild(plot); wrap.appendChild(legend);
+    legend = el('div', 'otLegend hidden');
+    frame.appendChild(top); frame.appendChild(plot); frame.appendChild(legend);
+    var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
+    bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
+    badgeEl = el('span', 'otBadge'); actName = el('span', 'otActName'); bubAct.appendChild(badgeEl); bubAct.appendChild(actName);
+    timeBtn = el('button', 'otTime'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Temps')); timeBtn.addEventListener('click', timeSheet);
+    b1.appendChild(bubAct); b1.appendChild(timeBtn);
+    pill = el('button', 'otMeasure cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
+    nameEl = el('span', 'otMeasureName'); dotsEl = el('span', 'otDots'); pill.appendChild(nameEl); pill.appendChild(dotsEl);
+    bub.appendChild(b1); bub.appendChild(pill);
+    band = el('div', 'otBand');
+    bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    wrap.appendChild(frame); wrap.appendChild(bub); wrap.appendChild(band);
     container.appendChild(wrap);
-    bindGestures(); bindPill(); renderPill();
+    bindGestures(); bindPill(); bindAct(); renderPill(); renderMode(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
   }
   function load(tries) {
@@ -389,19 +566,24 @@
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.params = (rs[1] && rs[1].parametres) || []; st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
-      st.loaded = true; prepare(); renderPill(); renderChips(); draw();
+      listActs();
+      if (!st.init) { st.init = true; st.off = {}; st.acts.forEach(function (a, i) { if (i > 0) st.off[a.id] = true; }); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
+      st.loaded = true;
+      if (!st.param && options().length) setParam(options()[0]); else prepare(); // Devise par défaut
+      st.ptw = st.param && hasData(st.param) ? 1 : 0;
+      renderPill(); renderBubble(); draw(); kick();
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'P'; st.ana = st.tana = 0; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden');
-    resetView(); prepare(); renderPill(); renderChips(); draw();
+    resetView(); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();
   }
   function hide() {
-    st.shown = false; st.seq += 1;
+    st.shown = false; st.seq += 1; closeSheet(); closeBand();
     if (wrap) wrap.classList.add('hidden');
   }
-  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
