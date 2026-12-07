@@ -18,7 +18,7 @@
     var root = el('div', 'rdvBody hidden'), body = root; // le contenu seul : le pop-up (open) porte le titre, le choix de portée et Enregistrer
     function say(m) { if (onMsg) onMsg(m || ''); }
 
-    var data = null, st = null; // st : copie modifiable { enabled, duration, buffer, avail }
+    var data = null, st = null, stepN = 1; // st : copie modifiable { enabled, duration, buffer, avail } ; stepN : étape de l'assistant (1 durée, 2 créneaux, 3 lien et message)
     function same() { return JSON.stringify(st) === JSON.stringify(data.settings); }
     function changed() { if (onChange) onChange(); }
     function slider(label, min, max, get, set) { // composant unique .cmpSlider (css/composants.css)
@@ -38,12 +38,14 @@
       act.appendChild(el('span', null, tr('Prise de rendez-vous'))); act.appendChild(sw);
       cb.addEventListener('change', function () { st.enabled = cb.checked; paint(); changed(); });
       body.appendChild(act);
-      if (!st.enabled) { body.appendChild(revertBtn()); return; }
-      // 2. Durée et battement : une seule durée par lien, réglée au curseur
-      body.appendChild(slider('Durée', DUR_MIN, DUR_MAX, function () { return st.duration; }, function (v) { st.duration = v; }));
-      body.appendChild(slider('Battement', 0, BUF_MAX, function () { return st.buffer; }, function (v) { st.buffer = v; }));
+      if (!st.enabled) { stepN = 1; body.appendChild(revertBtn()); if (root.rdv && root.rdv.onStep) root.rdv.onStep(); return; }
+      body.appendChild(el('p', 'hint', tr('Étape') + ' ' + stepN + ' ' + tr('sur') + ' 3'));
+      // Étape 1 : durée et battement, réglés au curseur (valeur exacte en minutes, jamais une liste)
+      if (stepN === 1) body.appendChild(slider('Durée', DUR_MIN, DUR_MAX, function () { return st.duration; }, function (v) { st.duration = v; }));
+      if (stepN === 1) body.appendChild(slider('Battement', 0, BUF_MAX, function () { return st.buffer; }, function (v) { st.buffer = v; }));
       // 3. Disponibilités par jour (offertes aux clients) : interrupteur + nom du jour, puis la plage dessous
-      body.appendChild(el('p', 'cmpBlockTitle', tr('Disponibilités')));
+      // Étape 2 : les créneaux offerts
+      if (stepN === 2) body.appendChild(el('p', 'cmpBlockTitle', tr('Disponibilités')));
       var days = el('div', 'rdvDays');
       DAYS.forEach(function (d) {
         var r = st.avail[String(d[0])];
@@ -66,13 +68,18 @@
         }
         days.appendChild(row);
       });
-      body.appendChild(days);
+      if (stepN === 2) body.appendChild(days);
+      if (stepN === 3) paintLast();
+      if (root.rdv && root.rdv.onStep) root.rdv.onStep();
+    }
+    function paintLast() {
       // 4. Message type du courriel envoyé au client (confirmation, déplacement, annulation)
       body.appendChild(el('p', 'cmpBlockTitle', tr('Message du courriel')));
       var ta = el('textarea', 'rdvMsg'); ta.rows = 3; ta.maxLength = 500; ta.value = st.message || ''; ta.placeholder = tr('Bonjour, voici les détails de ton rendez-vous.'); ta.setAttribute('aria-label', tr('Message du courriel'));
       ta.addEventListener('input', function () { st.message = ta.value; changed(); });
       body.appendChild(ta);
-      // 5. Lien à partager (créé à l'enregistrement)
+      // Lien à partager (créé à l'activation)
+      if (!data.token) body.appendChild(el('p', 'hint', tr('Le lien apparaît dès que tu termines et actives.')));
       if (data.token) {
         var link = location.origin + '/rdv/' + data.token;
         var lrow = el('div', 'rdvLink');
@@ -98,7 +105,7 @@
       return wrap;
     }
     function copy(s) { return JSON.parse(JSON.stringify(s)); }
-    root.rdv = { dirty: function () { return !!data && !same(); }, save: function () { return TMT.api('PUT', url, st).then(function (d) { data = d; st = copy(d.settings); paint(); }); } };
+    root.rdv = { step: function () { return stepN; }, enabled: function () { return !!st && st.enabled; }, wasActive: function () { return !!data && !!data.settings.enabled; }, hasToken: function () { return !!data && !!data.token; }, goto: function (n) { stepN = Math.max(1, Math.min(3, n)); paint(); }, onStep: null, dirty: function () { return !!data && !same(); }, save: function () { return TMT.api('PUT', url, st).then(function (d) { data = d; st = copy(d.settings); paint(); }); } };
     TMT.api('GET', url).then(function (d) { data = d; st = copy(d.settings); root.classList.remove('hidden'); paint(); if (onReady) onReady(); }).catch(function (e) { if (onFail) onFail(e); else root.remove(); });
     return root;
   }
@@ -106,14 +113,24 @@
   // Un pôle ou un secteur sans réglages propres reprend ceux du niveau au-dessus ; le pop-up a son propre Enregistrer.
   function open(activityId, onSaved) {
     var veil = el('div', 'cmpConfirmVeil rdvVeil'), card = el('div', 'cmpConfirmCard cmpGlass rdvCard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
-    var head = el('div', 'cmpConfirmHead'), x = TMT.ui.closeBtn(null); head.appendChild(x);
+    var head = el('div', 'cmpConfirmHead rdvHead'), x = TMT.ui.closeBtn(null), back = el('button', 'rdvBack hidden', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Précédent')); head.appendChild(back); head.appendChild(x);
     var sel = el('select', 'rdvScope'); sel.setAttribute('aria-label', tr('Portée'));
     var holder = el('div', 'rdvHolder'), msg = el('p', 'msg'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
     card.appendChild(head); card.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous'))); card.appendChild(sel); card.appendChild(holder); card.appendChild(msg); card.appendChild(save);
     veil.appendChild(card);
     var cur = null, current = '_';
-    function sync() { var d = !!(cur && cur.rdv.dirty()); save.disabled = !d; save.classList.toggle('cmpBtnInactif', !d); }
-    function load(key) { current = key; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync); holder.appendChild(cur); }
+    // Bouton du bas : « Continuer » aux étapes 1 et 2 ; à l'étape 3 « Terminer et activer » (première activation) ou « Enregistrer » ; interrupteur éteint : « Enregistrer » seulement si quelque chose a changé.
+    var finished = false; // vrai une fois enregistré : le lien est alors affiché, le bouton devient « Terminer »
+    function sync() {
+      if (!cur || !cur.rdv) return;
+      var r = cur.rdv, on = r.enabled(), n = r.step(), d = r.dirty(), label, active;
+      back.classList.toggle('hidden', !(on && n > 1));
+      if (on && n < 3) { label = tr('Continuer'); active = true; }
+      else if (on) { label = finished ? tr('Terminer') : tr(r.wasActive() ? 'Enregistrer' : 'Terminer et activer'); active = finished || d || !r.wasActive(); }
+      else { label = tr('Enregistrer'); active = d; }
+      save.textContent = label; save.disabled = !active; save.classList.toggle('cmpBtnInactif', !active);
+    }
+    function load(key) { current = key; finished = false; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync, function () { cur.rdv.onStep = sync; sync(); }); holder.appendChild(cur); }
     function add(v, label) { var o = el('option', null, label); o.value = v; sel.appendChild(o); }
     add('_', tr('Toute l’activité'));
     TMT.api('GET', '/api/objectifs/structure').then(function (st) {
@@ -129,7 +146,14 @@
     function onKey(e) { if (e.key === 'Escape' && veil.isConnected && !document.querySelector('.cmpConfirmVeil:not(.rdvVeil)')) { e.preventDefault(); close(); } }
     x.addEventListener('click', close);
     veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
-    save.addEventListener('click', function () { save.disabled = true; cur.rdv.save().then(function () { close(); if (onSaved) onSaved(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); }); });
+    back.addEventListener('click', function () { cur.rdv.goto(cur.rdv.step() - 1); });
+    save.addEventListener('click', function () {
+      var r = cur.rdv;
+      if (r.enabled() && r.step() < 3) { r.goto(r.step() + 1); return; }
+      if (finished || (r.enabled() && !r.dirty() && r.wasActive())) { close(); if (onSaved) onSaved(); return; }
+      save.disabled = true;
+      r.save().then(function () { if (r.enabled() && r.hasToken()) { finished = true; sync(); } else { close(); if (onSaved) onSaved(); } }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); });
+    });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(veil); load('_');
   }
