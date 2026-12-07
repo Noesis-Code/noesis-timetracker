@@ -356,7 +356,7 @@ function ownerName(userId) { const u = db.prepare('SELECT name FROM users WHERE 
 function mailText(kind, b, tz, prev) {
   const e = resolve(b.activityId, b.categoryKey), msg = (e.settings && e.settings.message) || DEFAULT_MESSAGE, who = ownerName(b.ownerUserId);
   const now = whenText(b.startMs, b.durationMin, tz);
-  const first = String(b.name || '').trim().split(/s+/)[0], lines = [first ? 'Bonjour ' + first + ',' : 'Bonjour,', '', msg, ''];
+  const first = String(b.name || '').trim().split(/[ 	]+/)[0], lines = [first ? 'Bonjour ' + first + ',' : 'Bonjour,', '', msg, ''];
   if (kind === 'annule') lines.push('Ce rendez-vous avec ' + who + ' est annulé. Il était prévu : ' + now);
   else if (kind === 'deplace') lines.push('Ton rendez-vous avec ' + who + ' est déplacé.', 'Nouveau moment : ' + now, 'Ancien moment : ' + prev);
   else lines.push('Ton rendez-vous avec ' + who + ' est confirmé : ' + now);
