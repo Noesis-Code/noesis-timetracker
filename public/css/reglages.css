@@ -224,3 +224,15 @@
 .rdvStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rdvStat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--glass-bg); }
 .rdvStat b { font-size: 20px; font-weight: 600; color: var(--text); }
+.rdvChips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.rdvChips::-webkit-scrollbar { display: none; }
+.rdvChip { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-bg); color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; }
+.rdvChip[aria-pressed="true"] { border-color: var(--purple); color: var(--purple); }
+.rdvSlots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.rdvSlot { min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: none; color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; }
+.rdvSlot[aria-pressed="true"] { background: var(--glass-bg); border-color: var(--purple); color: var(--purple); }
+.rdvSlot.taken { opacity: .4; text-decoration: line-through; cursor: default; }
+.rdvAdj > .hint { margin: 4px 0 0; }
+.rdvPlats { display: flex; flex-direction: column; gap: 12px; }
+.rdvPlat { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.rdvPlat input[type="text"] { min-height: 44px; font-size: 14px; }

@@ -41,7 +41,7 @@ router.post('/api/rdv/:token/reserver', (req, res) => {
   try {
     const r = rdv.book(req.params.token, req.body);
     rdv.sendConfirmation(r.id).catch(() => {}); // courriel de confirmation au client (état lu par la tâche ; un échec ne bloque pas la réservation)
-    res.status(201).json({ ok: true, date: r.date, time: r.time, duration: r.duration, name: r.name, tz: r.tz });
+    res.status(201).json({ ok: true, date: r.date, time: r.time, duration: r.duration, name: r.name, platform: r.platform, tz: r.tz });
   } catch (e) {
     if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
     console.error('[rendez-vous] réservation', e && e.message);

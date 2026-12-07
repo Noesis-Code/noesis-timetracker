@@ -51,6 +51,9 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings
   const has = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c);
   if (!has('rdv_settings', 'message')) db.exec("ALTER TABLE rdv_settings ADD COLUMN message TEXT NOT NULL DEFAULT ''");
   if (!has('rdv_bookings', 'mailStatus')) db.exec('ALTER TABLE rdv_bookings ADD COLUMN mailStatus TEXT');
+  if (!has('rdv_settings', 'slots')) db.exec("ALTER TABLE rdv_settings ADD COLUMN slots TEXT NOT NULL DEFAULT '{}'"); // créneaux ajoutés (true) ou retirés (false) pour un jour précis : { 'AAAA-MM-JJ': { 'HH:MM': bool } }
+  if (!has('rdv_settings', 'platforms')) db.exec("ALTER TABLE rdv_settings ADD COLUMN platforms TEXT NOT NULL DEFAULT '[]'"); // plateformes de rendez-vous : [{ id, name, url }], un lien de réservation par plateforme
+  if (!has('rdv_bookings', 'platformName')) { db.exec("ALTER TABLE rdv_bookings ADD COLUMN platformName TEXT NOT NULL DEFAULT ''"); db.exec("ALTER TABLE rdv_bookings ADD COLUMN platformUrl TEXT NOT NULL DEFAULT ''"); }
   if (!has('rdv_links', 'visits')) db.exec('ALTER TABLE rdv_links ADD COLUMN visits INTEGER NOT NULL DEFAULT 0'); // 7 déc. 2026 : une visite = une ouverture de la page publique (supposition de la maquette V4, à confirmer)
 })();
 
@@ -64,7 +67,8 @@ db.exec('CREATE TABLE IF NOT EXISTS rdv_move_ok (x INTEGER)');
     WHEN NEW.dueDate IS NOT OLD.dueDate AND EXISTS (SELECT 1 FROM rdv_bookings WHERE itemId = OLD.id) AND NOT EXISTS (SELECT 1 FROM rdv_move_ok)
     BEGIN SELECT RAISE(IGNORE); END`);
 })();
-const MAX_MESSAGE = 500; // message type du courriel : 500 caractères au plus
+db.exec('CREATE TABLE IF NOT EXISTS rdv_plat_links (token TEXT PRIMARY KEY, activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE, categoryKey TEXT NOT NULL, platformId TEXT NOT NULL, visits INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, UNIQUE (activityId, categoryKey, platformId))');
+const MAX_MESSAGE = 500, MAX_PLATFORMS = 5, MAX_SLOT_DAYS = 60; // message type du courriel : 500 caractères au plus
 const MIN_DURATION = 5, MAX_DURATION = 240, MAX_BUFFER = 60; // minutes entières : durée et battement réglés librement au curseur (lot 2, 6 déc. 2026)
 const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
 const MIN_NOTICE_MIN = 60; // pas de rendez-vous qui commence dans moins d'une heure
@@ -108,7 +112,7 @@ function toMin(hhmm) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm 
 function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 
 // ---------- réglages : validation ----------
-function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, message: '', avail: {}, tz: validTz(tz) ? tz : DEFAULT_TZ }; }
+function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, message: '', avail: {}, slots: {}, platforms: [], tz: validTz(tz) ? tz : DEFAULT_TZ }; }
 // Valide un corps de requête ; refuse (400) plutôt que de corriger en silence.
 function cleanSettings(body, tz) {
   const b = body && typeof body === 'object' ? body : {};
@@ -125,17 +129,44 @@ function cleanSettings(body, tz) {
     if (from == null || to == null || from % 15 || to % 15 || to <= from) throw bad('Heures invalides : par tranches de 15 minutes, la fin après le début.', 'rdv_invalide');
     avail[k] = { from: toHHMM(from), to: toHHMM(to) };
   });
+  // Créneaux d'un jour précis : seulement des jours réels, des heures HH:MM par tranche de 5 minutes, des booléens.
+  const slots = {}, ss = b.slots && typeof b.slots === 'object' && !Array.isArray(b.slots) ? b.slots : {};
+  const dayKeys = Object.keys(ss);
+  if (dayKeys.length > MAX_SLOT_DAYS) throw bad('Trop de jours ajustés.', 'rdv_invalide');
+  dayKeys.forEach((d) => {
+    if (!isRealIso(d)) throw bad('Jour invalide.', 'rdv_invalide');
+    const day = ss[d] && typeof ss[d] === 'object' && !Array.isArray(ss[d]) ? ss[d] : {}, out = {};
+    Object.keys(day).forEach((t) => {
+      const m = toMin(t);
+      if (m == null || m % 5 || typeof day[t] !== 'boolean') throw bad('Créneau invalide.', 'rdv_invalide');
+      out[toHHMM(m)] = day[t];
+    });
+    if (Object.keys(out).length) slots[d] = out;
+  });
+  // Plateformes : un nom, une adresse web facultative (https), 5 au plus ; l'identifiant est gardé, ou créé.
+  const platforms = [], ps = Array.isArray(b.platforms) ? b.platforms : [];
+  if (ps.length > MAX_PLATFORMS) throw bad('Au plus ' + MAX_PLATFORMS + ' plateformes.', 'rdv_invalide');
+  const seen = new Set();
+  ps.forEach((x) => {
+    const name = cleanText(x && x.name, 40, 'Nom de la plateforme', true), url = cleanText(x && x.url, 300, 'Adresse', false);
+    if (url && !/^https:\/\/[^\s]+$/i.test(url)) throw bad('Adresse de la plateforme : https:// seulement.', 'rdv_invalide');
+    let id = x && typeof x.id === 'string' && /^[A-Za-z0-9_-]{6,24}$/.test(x.id) ? x.id : crypto.randomBytes(6).toString('base64url');
+    if (seen.has(id)) id = crypto.randomBytes(6).toString('base64url');
+    seen.add(id); platforms.push({ id, name, url });
+  });
   const message = b.message == null ? '' : b.message;
   if (typeof message !== 'string' || message.length > MAX_MESSAGE) throw bad('Message : ' + MAX_MESSAGE + ' caractères au plus.', 'rdv_invalide');
   const clean = message.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/\r\n?/g, '\n').trim();
-  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, message: clean, avail, tz: validTz(tz) ? tz : DEFAULT_TZ };
+  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, message: clean, avail, slots, platforms, tz: validTz(tz) ? tz : DEFAULT_TZ };
 }
 function rowToSettings(r) {
-  let duration = 30, avail = {};
+  let duration = 30, avail = {}, slots = {}, platforms = [];
   // Colonne `durations` (JSON) : une seule durée par lien ; une ancienne liste (15/30/45) reste valide, sa première valeur est reprise.
   try { const l = JSON.parse(r.durations); const d = Array.isArray(l) ? Number(l[0]) : Number(l); if (Number.isInteger(d) && d >= MIN_DURATION && d <= MAX_DURATION) duration = d; } catch (e) { /* valeur par défaut */ }
   try { avail = JSON.parse(r.avail); } catch (e) { /* aucune disponibilité */ }
-  return { enabled: !!r.enabled, duration, buffer: r.buffer, message: r.message || '', avail, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
+  try { slots = JSON.parse(r.slots || '{}'); } catch (e) { /* aucun ajustement */ }
+  try { platforms = JSON.parse(r.platforms || '[]'); } catch (e) { /* aucune plateforme */ }
+  return { enabled: !!r.enabled, duration, buffer: r.buffer, message: r.message || '', avail, slots, platforms, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
 }
 
 // ---------- activité, catégories, droits ----------
@@ -177,6 +208,14 @@ function resolve(activityId, key) {
   }
   return { source: null, key: null, settings: null };
 }
+function platLinkFor(activityId, key, platformId, create) {
+  const k = storeKey(key), r = db.prepare('SELECT token FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ? AND platformId = ?').get(Number(activityId), k, platformId);
+  if (r) return r.token;
+  if (!create) return null;
+  const token = crypto.randomBytes(18).toString('base64url');
+  db.prepare('INSERT INTO rdv_plat_links (token, activityId, categoryKey, platformId, createdAt) VALUES (?, ?, ?, ?, ?)').run(token, Number(activityId), k, platformId, new Date().toISOString());
+  return token;
+}
 function linkFor(activityId, key, create) {
   const k = storeKey(key);
   const r = db.prepare('SELECT token FROM rdv_links WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k);
@@ -188,13 +227,24 @@ function linkFor(activityId, key, create) {
 }
 
 // Visite : comptée à l'ouverture de la page publique (jamais le contenu du visiteur, seulement un nombre).
-function countVisit(token) { if (typeof token === 'string' && token.length <= 64) db.prepare('UPDATE rdv_links SET visits = visits + 1 WHERE token = ?').run(token); }
+function countVisit(token) { if (typeof token === 'string' && token.length <= 64) { db.prepare('UPDATE rdv_links SET visits = visits + 1 WHERE token = ?').run(token); db.prepare('UPDATE rdv_plat_links SET visits = visits + 1 WHERE token = ?').run(token); } }
 // Trois chiffres du lien de ce niveau : rendez-vous pris, visites, taux (rendez-vous / visites).
 function statsFor(activityId, k) {
   const l = db.prepare('SELECT visits FROM rdv_links WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k);
   if (!l) return null;
+  l.visits += db.prepare('SELECT COALESCE(SUM(visits), 0) AS v FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k).v;
   const n = db.prepare('SELECT COUNT(*) AS n FROM rdv_bookings WHERE activityId = ? AND categoryKey = ?').get(Number(activityId), k).n;
   return { bookings: n, visits: l.visits, rate: l.visits ? Math.min(100, Math.round(100 * n / l.visits)) : 0 };
+}
+
+// Créneaux déjà pris (jour -> heures de début) pour l'écran des réglages : un jour ajusté montre ce qui est pris.
+function takenFor(activityId, k, tz) {
+  const out = {}, now = Date.now();
+  db.prepare('SELECT startMs FROM rdv_bookings WHERE activityId = ? AND categoryKey = ? AND startMs >= ?').all(Number(activityId), k, now - 86400000).forEach((r) => {
+    const p = parts(r.startMs, tz), d = isoOf(r.startMs, tz);
+    (out[d] = out[d] || []).push(toHHMM(p.hour * 60 + p.minute));
+  });
+  return out;
 }
 
 // Vue pour l'écran des réglages.
@@ -205,15 +255,19 @@ function view(userId, activityId, key, tz) {
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
-    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail }, token: link, canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
+    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail, slots: s.slots || {}, platforms: s.platforms || [] }, token: link,
+    platformLinks: link ? (s.platforms || []).reduce((o, x) => { o[x.id] = platLinkFor(a.id, k, x.id, true); return o; }, {}) : {}, taken: takenFor(a.id, k, s.tz), canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
   const a = exigerDroit(userId, activityId, k);
   const s = cleanSettings(body, tz);
-  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, message, avail, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, message = excluded.message, avail = excluded.avail, tz = excluded.tz, updatedAt = excluded.updatedAt`)
-    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, s.message, JSON.stringify(s.avail), s.tz, new Date().toISOString());
+  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, message, avail, slots, platforms, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, message = excluded.message, avail = excluded.avail, slots = excluded.slots, platforms = excluded.platforms, tz = excluded.tz, updatedAt = excluded.updatedAt`)
+    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, s.message, JSON.stringify(s.avail), JSON.stringify(s.slots), JSON.stringify(s.platforms), s.tz, new Date().toISOString());
+  // Une plateforme retirée coupe son lien.
+  const keep = s.platforms.map((x) => x.id), olds = db.prepare('SELECT platformId FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ?').all(a.id, k);
+  olds.forEach((o) => { if (!keep.includes(o.platformId)) db.prepare('DELETE FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ? AND platformId = ?').run(a.id, k, o.platformId); });
   return view(userId, a.id, k, tz);
 }
 // Retour à l'héritage (une catégorie reprend les réglages de son niveau supérieur). Jamais pour l'activité elle-même.
@@ -228,12 +282,14 @@ function revert(userId, activityId, key, tz) {
 // ---------- créneaux ----------
 // Heures de début (en minutes après minuit) offertes un jour de la semaine : de `from` à `to`, un créneau toutes les (durée + battement).
 function gridFor(settings, iso, duration) {
-  const r = settings.avail[String(isoWeekday(iso))];
-  if (!r) return [];
-  const from = toMin(r.from), to = toMin(r.to), step = duration + settings.buffer, out = [];
-  if (from == null || to == null) return out;
-  for (let m = from; m + duration <= to; m += step) out.push(m);
-  return out;
+  const r = settings.avail[String(isoWeekday(iso))], out = [];
+  if (r) {
+    const from = toMin(r.from), to = toMin(r.to), step = duration + settings.buffer;
+    if (from != null && to != null) for (let m = from; m + duration <= to; m += step) out.push(m);
+  }
+  const ov = (settings.slots || {})[iso]; // un jour précis : créneau ajouté (true) ou retiré (false)
+  if (ov) Object.keys(ov).forEach((t) => { const m = toMin(t), i = out.indexOf(m); if (m == null) return; if (ov[t] && i < 0) out.push(m); else if (!ov[t] && i >= 0) out.splice(i, 1); });
+  return out.sort((x, y) => x - y);
 }
 function overlaps(ownerUserId, startMs, endMs, bufferMs) {
   // Un rendez-vous déjà pris bloque sa durée plus le battement de chaque côté.
@@ -244,15 +300,16 @@ function stillOwner(activityId, userId) { return isMember(userId, activityId) ||
 // Contexte public d'un jeton : null si le lien n'existe pas ou n'est plus actif (même réponse dans les deux cas).
 function publicContext(token) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
-  const l = db.prepare('SELECT activityId, categoryKey FROM rdv_links WHERE token = ?').get(token);
-  if (!l) return null;
+  let l = db.prepare('SELECT activityId, categoryKey FROM rdv_links WHERE token = ?').get(token), platform = null;
+  if (!l) { const pl = db.prepare('SELECT activityId, categoryKey, platformId FROM rdv_plat_links WHERE token = ?').get(token); if (!pl) return null; l = pl; platform = pl.platformId; }
   const eff = resolve(l.activityId, l.categoryKey);
   if (!eff.settings || !eff.settings.enabled) return null;
+  if (platform) { platform = (eff.settings.platforms || []).filter((x) => x.id === platform)[0] || null; if (!platform) return null; }
   const act = db.prepare('SELECT id FROM activities WHERE id = ? AND active = 1').get(l.activityId);
   if (!act || !stillOwner(l.activityId, eff.settings.userId)) return null;
   const u = db.prepare('SELECT name FROM users WHERE id = ?').get(eff.settings.userId);
   if (!u) return null;
-  return { activityId: l.activityId, categoryKey: l.categoryKey, settings: eff.settings, ownerName: u.name };
+  return { activityId: l.activityId, categoryKey: l.categoryKey, settings: eff.settings, ownerName: u.name, platform };
 }
 
 // Jours et heures libres pour une durée. `nowMs` injectable (tests).
@@ -272,7 +329,7 @@ function publicView(token, nowMs) {
     });
     if (times.length) days.push({ date: iso, weekday: isoWeekday(iso), times });
   }
-  return { name: c.ownerName, duration, tz: s.tz, buffer: s.buffer, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
+  return { name: c.ownerName, platform: c.platform ? c.platform.name : null, duration, tz: s.tz, buffer: s.buffer, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
 }
 
 // ---------- réservation ----------
@@ -332,8 +389,8 @@ function book(token, body, nowMs) {
   let id;
   try {
     if (overlaps(s.userId, start, end, bufMs)) throw bad('Ce créneau vient d’être pris.', 'pris', 409);
-    id = Number(db.prepare(`INSERT INTO rdv_bookings (ownerUserId, activityId, categoryKey, startMs, endMs, bufferMin, durationMin, name, email, note, consentAt, consentVersion, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(s.userId, c.activityId, c.categoryKey, start, end, s.buffer, duration, prenom + ' ' + nom, email, note, consentAt, CONSENT_VERSION, createdAt).lastInsertRowid);
+    id = Number(db.prepare(`INSERT INTO rdv_bookings (ownerUserId, activityId, categoryKey, startMs, endMs, bufferMin, durationMin, name, email, note, consentAt, consentVersion, createdAt, platformName, platformUrl)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(s.userId, c.activityId, c.categoryKey, start, end, s.buffer, duration, prenom + ' ' + nom, email, note, consentAt, CONSENT_VERSION, createdAt, c.platform ? c.platform.name : '', c.platform ? c.platform.url : '').lastInsertRowid);
     db.exec('COMMIT');
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulé */ }
@@ -348,7 +405,7 @@ function book(token, body, nowMs) {
     db.prepare('UPDATE rdv_bookings SET itemId = ? WHERE id = ?').run(item.id, id);
   } catch (e) { console.error('[rendez-vous] tâche non créée', e && e.message); }
   purgeOldContacts(now);
-  return { id, date: b.date, time: b.time, duration, name: c.ownerName, tz: s.tz };
+  return { id, date: b.date, time: b.time, duration, name: c.ownerName, platform: c.platform ? c.platform.name : null, tz: s.tz };
 }
 purgeOldContacts();
 setInterval(() => purgeOldContacts(), 24 * 3600 * 1000).unref(); // purge quotidienne (même mécanisme que server/lib/horaire.js : minuterie du module)
@@ -382,6 +439,7 @@ function mailText(kind, b, tz, prev) {
   else if (kind === 'deplace') lines.push('Ton rendez-vous avec ' + who + ' est déplacé.', 'Nouveau moment : ' + now, 'Ancien moment : ' + prev);
   else lines.push('Ton rendez-vous avec ' + who + ' est confirmé : ' + now);
   const pp = parts(b.startMs, tz), when = ' le ' + pp.day + ' ' + MOIS_LONG[pp.month - 1] + ' à ' + pp.hour + ':' + pad(pp.minute);
+  if (b.platformName) lines.push('Plateforme : ' + b.platformName + (b.platformUrl ? ' – ' + b.platformUrl : ''));
   const subj = { confirme: 'Rendez-vous confirmé' + when, deplace: 'Rendez-vous déplacé', annule: 'Rendez-vous annulé' }[kind] + ' – ' + who.replace(/[\r\n]+/g, ' ');
   return { subject: subj, text: lines.join('\n') };
 }

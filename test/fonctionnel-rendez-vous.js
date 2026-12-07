@@ -98,15 +98,32 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     const tokA = r.body.token;
     assert(r.status === 200 && r.body.settings.enabled && tokA && tokA.length >= 20, 'réglages de l’activité enregistrés, lien non devinable créé');
 
+    // ---- créneaux d'un jour précis et plateformes ----
+    {
+      const day = (await anon.get('/api/rdv/' + tokA)).body.days[2];
+      const first = day.times[0], rest = r.body.settings;
+      const cut = await c.put(url('_'), cfg({ slots: { [day.date]: { [first]: false, '20:00': true } }, platforms: [{ name: 'Zoom', url: 'https://zoom.example/abc' }] }));
+      assert(cut.status === 200 && cut.body.settings.slots[day.date][first] === false && cut.body.settings.platforms.length === 1 && cut.body.settings.platforms[0].id, 'jour précis et plateforme enregistrés');
+      const after = (await anon.get('/api/rdv/' + tokA)).body.days.filter((d) => d.date === day.date)[0];
+      assert(after && !after.times.includes(first) && after.times.includes('20:00'), 'créneau retiré disparaît, créneau ajouté apparaît');
+      const pt = cut.body.platformLinks[cut.body.settings.platforms[0].id];
+      assert(pt && pt !== tokA && (await anon.get('/api/rdv/' + pt)).body.platform === 'Zoom', 'un lien par plateforme : la page connaît la plateforme');
+      assert((await c.put(url('_'), cfg({ platforms: [{ name: 'X', url: 'http://non-https.example' }] }))).status === 400, 'adresse de plateforme non https refusée');
+      assert((await c.put(url('_'), cfg({ slots: { '2026-13-45': { '09:00': true } } }))).status === 400, 'jour invalide refusé');
+      const bk = await anon.post('/api/rdv/' + pt + '/reserver', { date: day.date, time: after.times[0], prenom: 'Pat', nom: 'Test', courriel: 'pat@exemple.test', note: '', consentement: true, site: '' });
+      assert(bk.status === 201 && bk.body.platform === 'Zoom', 'réservation par le lien Zoom : plateforme gardée ' + bk.status + ' ' + JSON.stringify(bk.body));
+      assert((await c.put(url('_'), cfg())).status === 200 && (await anon.get('/api/rdv/' + pt)).status === 404, 'plateforme retirée : son lien ne marche plus');
+      void rest;
+    }
     // ---- page publique, sans compte ----
     let v = await anon.get(`/api/rdv/${tokA}`);
     await anon.get(`/api/rdv/${tokA}?v=1`); await anon.get(`/api/rdv/${tokA}`); // une seule visite compte : l'ouverture de la page (?v=1)
     const stv = await c.get(url('_'));
-    assert(stv.body.stats && stv.body.stats.visits === 1 && stv.body.stats.bookings === 0 && stv.body.stats.rate === 0, 'trois chiffres : 1 visite, 0 rendez-vous, taux 0 %');
+    assert(stv.body.stats && stv.body.stats.visits === 1 && stv.body.stats.bookings === 1 && stv.body.stats.rate === 100, 'trois chiffres : 1 visite, 1 rendez-vous (par Zoom), taux 100 %');
     assert(v.status === 200 && v.body.days.length >= 14, 'page publique : au moins deux semaines de jours offerts (' + (v.body.days || []).length + ')');
     const span = (Date.parse(v.body.days[v.body.days.length - 1].date) - Date.parse(v.body.days[0].date)) / 86400000;
     assert(span >= 14, 'les jours offerts s’étalent sur au moins 14 jours');
-    assert(Object.keys(v.body).sort().join() === 'buffer,consentVersion,days,duration,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
+    assert(Object.keys(v.body).sort().join() === 'buffer,consentVersion,days,duration,horizonDays,name,platform,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
     assert((await anon.get('/api/rdv/inconnuinconnuinconnu12')).status === 404 && (await anon.get('/api/rdv/x')).status === 404, 'jeton inconnu ou mal formé : introuvable');
     const pg = await fetch(s.base + `/rdv/${tokA}`);
     const html = await pg.text();

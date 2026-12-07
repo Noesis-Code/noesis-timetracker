@@ -18,7 +18,7 @@
     var root = el('div', 'rdvBody hidden'), body = root; // le contenu seul : le pop-up (open) porte le titre, le choix de portée et Enregistrer
     function say(m) { if (onMsg) onMsg(m || ''); }
 
-    var data = null, st = null, stepN = 1; // st : copie modifiable { enabled, duration, buffer, avail } ; stepN : étape de l'assistant (1 durée, 2 créneaux, 3 lien et message)
+    var data = null, st = null, stepN = 1, adjDay = null; // st : copie modifiable { enabled, duration, buffer, avail } ; stepN : étape de l'assistant (1 durée, 2 créneaux, 3 lien et message)
     function same() { return JSON.stringify(st) === JSON.stringify(data.settings); }
     function changed() { if (onChange) onChange(); }
     function slider(label, min, max, get, set) { // composant unique .cmpSlider (css/composants.css)
@@ -45,7 +45,7 @@
       if (stepN === 1) body.appendChild(slider('Battement', 0, BUF_MAX, function () { return st.buffer; }, function (v) { st.buffer = v; }));
       // 3. Disponibilités par jour (offertes aux clients) : interrupteur + nom du jour, puis la plage dessous
       // Étape 2 : les créneaux offerts
-      if (stepN === 2) body.appendChild(el('p', 'cmpBlockTitle', tr('Disponibilités')));
+      if (stepN === 2) { body.appendChild(el('p', 'cmpBlockTitle', tr('Un jour précis'))); body.appendChild(dayAdjust()); body.appendChild(el('p', 'cmpBlockTitle', tr('Semaine type'))); }
       var days = el('div', 'rdvDays');
       DAYS.forEach(function (d) {
         var r = st.avail[String(d[0])];
@@ -72,12 +72,80 @@
       if (stepN === 3) paintLast();
       if (root.rdv && root.rdv.onStep) root.rdv.onStep();
     }
+    // Un jour précis : on touche une heure pour l'offrir ou la retirer ; une heure déjà prise est grisée. Sans réglage du jour : la semaine type.
+    function isoPlus(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function wdOf(iso) { var p = iso.split('-').map(Number); return ((new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() + 6) % 7) + 1; }
+    function toM(t) { var p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+    function toT(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+    function rangeGrid(r) { var out = []; if (!r) return out; for (var m = toM(r.from); m + st.duration <= toM(r.to); m += st.duration + st.buffer) out.push(toT(m)); return out; }
+    function dayAdjust() {
+      var box = el('div', 'rdvAdj'), chips = el('div', 'rdvChips'), grid = el('div', 'rdvSlots');
+      var NAMES = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+      if (!adjDay) adjDay = isoPlus(0);
+      for (var i = 0; i < 28; i++) (function (iso) {
+        var p = iso.split('-').map(Number), b = el('button', 'rdvChip', NAMES[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()] + ' ' + p[2]); b.type = 'button'; b.setAttribute('aria-pressed', iso === adjDay ? 'true' : 'false');
+        b.addEventListener('click', function () { adjDay = iso; paint(); });
+        chips.appendChild(b);
+      })(isoPlus(i));
+      var base = rangeGrid(st.avail[String(wdOf(adjDay))]), ov = (st.slots = st.slots || {})[adjDay] || {};
+      var cand = base.length ? base.slice() : rangeGrid({ from: DEF_FROM, to: DEF_TO });
+      Object.keys(ov).forEach(function (t) { if (cand.indexOf(t) < 0) cand.push(t); });
+      cand.sort(); var taken = (data.taken && data.taken[adjDay]) || [];
+      cand.forEach(function (t) {
+        var offered = ov[t] === true || (base.indexOf(t) >= 0 && ov[t] !== false), b = el('button', 'rdvSlot', t.replace(/^0/, '')); b.type = 'button';
+        b.setAttribute('aria-pressed', offered ? 'true' : 'false');
+        if (taken.indexOf(t) >= 0) { b.disabled = true; b.setAttribute('aria-label', t + ' ' + tr('pris')); b.classList.add('taken'); }
+        b.addEventListener('click', function () {
+          var o = st.slots[adjDay] = st.slots[adjDay] || {}, inBase = base.indexOf(t) >= 0;
+          if (offered) { if (inBase) o[t] = false; else delete o[t]; } else { if (inBase) delete o[t]; else o[t] = true; }
+          if (!Object.keys(o).length) delete st.slots[adjDay];
+          paint(); changed();
+        });
+        grid.appendChild(b);
+      });
+      box.appendChild(chips); box.appendChild(grid);
+      box.appendChild(el('p', 'hint', tr('Touche une heure pour l’offrir ou la retirer. Une heure grisée est déjà prise.')));
+      return box;
+    }
+    function copyRow(link, label) {
+      var lrow = el('div', 'rdvLink'), inp = el('input'); inp.type = 'text'; inp.readOnly = true; inp.value = link; inp.setAttribute('aria-label', tr(label));
+      inp.addEventListener('focus', function () { inp.select(); });
+      var cp = el('button', 'activityEditCancel', tr('Copier')); cp.type = 'button';
+      cp.addEventListener('click', function () {
+        var done = function () { cp.textContent = tr('Copié'); setTimeout(function () { cp.textContent = tr('Copier'); }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { inp.select(); });
+        else { inp.select(); try { document.execCommand('copy'); done(); } catch (e) { /* sélectionné : copie manuelle */ } }
+      });
+      lrow.appendChild(inp); lrow.appendChild(cp); return lrow;
+    }
+    // Plateformes : un lien de réservation par plateforme (Zoom, Teams, téléphone…) ; le client ne la saisit pas, elle vient du lien.
+    function platformsBlock() {
+      var wrap = el('div', 'rdvPlats');
+      body.appendChild(el('p', 'cmpBlockTitle', tr('Plateformes')));
+      st.platforms = st.platforms || [];
+      st.platforms.forEach(function (pl, i) {
+        var row = el('div', 'rdvPlat');
+        var nm = el('input'); nm.type = 'text'; nm.maxLength = 40; nm.value = pl.name || ''; nm.placeholder = tr('Nom (Zoom, Teams…)'); nm.setAttribute('aria-label', tr('Nom de la plateforme'));
+        nm.addEventListener('input', function () { pl.name = nm.value; changed(); });
+        var ur = el('input'); ur.type = 'text'; ur.maxLength = 300; ur.value = pl.url || ''; ur.placeholder = 'https://'; ur.setAttribute('aria-label', tr('Adresse de la réunion'));
+        ur.addEventListener('input', function () { pl.url = ur.value; changed(); });
+        var rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Supprimer'));
+        rm.addEventListener('click', function () { st.platforms.splice(i, 1); paint(); changed(); });
+        row.appendChild(rm); row.appendChild(nm); row.appendChild(ur);
+        var tk = pl.id && data.platformLinks && data.platformLinks[pl.id];
+        if (tk) row.appendChild(copyRow(location.origin + '/rdv/' + tk, 'Lien de réservation'));
+        wrap.appendChild(row);
+      });
+      if (st.platforms.length < 5) { var add = el('button', 'activityEditCancel', tr('Ajouter une plateforme')); add.type = 'button'; add.addEventListener('click', function () { st.platforms.push({ name: '', url: '' }); paint(); changed(); }); wrap.appendChild(add); }
+      body.appendChild(wrap);
+    }
     function paintLast() {
       // 4. Message type du courriel envoyé au client (confirmation, déplacement, annulation)
       body.appendChild(el('p', 'cmpBlockTitle', tr('Message du courriel')));
       var ta = el('textarea', 'rdvMsg'); ta.rows = 3; ta.maxLength = 500; ta.value = st.message || ''; ta.placeholder = tr('Bonjour, voici les détails de ton rendez-vous.'); ta.setAttribute('aria-label', tr('Message du courriel'));
       ta.addEventListener('input', function () { st.message = ta.value; changed(); });
       body.appendChild(ta);
+      platformsBlock();
       // Lien à partager (créé à l'activation)
       if (!data.token) body.appendChild(el('p', 'hint', tr('Le lien apparaît dès que tu termines et actives.')));
       if (data.token) {

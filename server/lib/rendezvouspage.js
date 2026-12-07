@@ -173,7 +173,7 @@ a{color:#c4b9e6}
         var box = $('done'); box.textContent = '';
         var card = el('div', 'card');
         card.appendChild(el('div', null, dateTxt(r.body.date) + ' · ' + timeTxt(r.body.time) + ' à ' + endTxt(r.body.time, r.body.duration)));
-        var who2 = el('div', 'hint', who + ' avec ' + r.body.name); who2.style.marginTop = '8px'; who2.style.fontSize = '13px'; card.appendChild(who2);
+        var who2 = el('div', 'hint', who + ' avec ' + r.body.name + (r.body.platform ? ' · ' + r.body.platform : '')); who2.style.marginTop = '8px'; who2.style.fontSize = '13px'; card.appendChild(who2);
         box.appendChild(card);
         var note = el('p', 'hint', 'Un courriel de confirmation vient d’être envoyé à ' + mail + '.'); note.style.marginTop = '16px'; note.style.fontSize = '13px'; box.appendChild(note);
         return;
