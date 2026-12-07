@@ -251,7 +251,7 @@ function publicView(token, nowMs) {
     });
     if (times.length) days.push({ date: iso, weekday: isoWeekday(iso), times });
   }
-  return { name: c.ownerName, duration, tz: s.tz, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
+  return { name: c.ownerName, duration, tz: s.tz, buffer: s.buffer, horizonDays: HORIZON_DAYS, days, consentVersion: CONSENT_VERSION };
 }
 
 // ---------- réservation ----------

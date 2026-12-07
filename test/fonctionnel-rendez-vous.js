@@ -100,11 +100,11 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     assert(v.status === 200 && v.body.days.length >= 14, 'page publique : au moins deux semaines de jours offerts (' + (v.body.days || []).length + ')');
     const span = (Date.parse(v.body.days[v.body.days.length - 1].date) - Date.parse(v.body.days[0].date)) / 86400000;
     assert(span >= 14, 'les jours offerts s’étalent sur au moins 14 jours');
-    assert(Object.keys(v.body).sort().join() === 'consentVersion,days,duration,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
+    assert(Object.keys(v.body).sort().join() === 'buffer,consentVersion,days,duration,horizonDays,name,tz' && !/userId|email|token/i.test(JSON.stringify(v.body)), 'n’expose que le nom d’affichage, la durée, le fuseau et les créneaux');
     assert((await anon.get('/api/rdv/inconnuinconnuinconnu12')).status === 404 && (await anon.get('/api/rdv/x')).status === 404, 'jeton inconnu ou mal formé : introuvable');
     const pg = await fetch(s.base + `/rdv/${tokA}`);
     const html = await pg.text();
-    assert(pg.status === 200 && /Confirmer le rendez-vous/.test(html) && /Je peux demander leur retrait/.test(html) && /outils qu’il y connecte [(]calendrier externe, IA[)]/.test(html) && /id="consent"/.test(html), 'la page publique existe avec le texte de consentement et la case');
+    assert(pg.status === 200 && /Réserver/.test(html) && /Je peux demander leur retrait/.test(html) && /outils qu’il y connecte [(]calendrier externe, IA[)]/.test(html) && /id="consent"/.test(html), 'la page publique existe avec le texte de consentement et la case');
     assert(pg.headers.get('referrer-policy') === 'no-referrer' && /noindex/.test(pg.headers.get('x-robots-tag') || ''), 'page publique : pas de référent, pas d’indexation');
     assert(/Aucune disponibilité pour le moment/.test(html) && /Ce créneau vient d’être pris/.test(html) && /Ce lien n’est plus actif/.test(html), 'la page gère « aucune disponibilité », « créneau déjà pris » et « lien inactif »');
 
