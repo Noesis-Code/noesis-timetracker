@@ -21,7 +21,9 @@
 Écran d'installation seulement à la création ou récupération d'un profil, sur téléphone et tablette, jamais sur ordinateur.
 
 ## Décisions
-- (aucune encore pour ce parcours refait)
+- 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
+- Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
+- Écran 1 = le chargement : on remplace l'ancien N par le logo actuel (icône v2 : `docs/mobile/icone-v2/icone-source.svg`). Maquette : localhost:4180, en attente du oui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
