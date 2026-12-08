@@ -249,9 +249,15 @@ input[type=time]:focus, select:focus, textarea:focus {
 /* `position: sticky` → `position: fixed` le 2 septembre 2026 (demande d'Emilien, voir plus haut) : en `sticky`, le rebond élastique du défilement (« tirer vers … */
 .topbar {
   padding: 14px 18px; color: white;
-  background: var(--black);
-  box-shadow: var(--shadow-topbar);
+  background: none;
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  pointer-events: none; /* plus de barre : le contenu défile dessous, seules les pastilles captent le toucher */
+}
+.topbar > * { pointer-events: auto; }
+/* Haut plein écran : dégradé discret du fond vers transparent dans la zone de sécurité, pour garder l'heure lisible */
+.topbar::before {
+  content: ''; position: absolute; inset: 0 0 -8px; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, var(--black) 80%, transparent);
 }
 .brand { font-weight: bold; font-size: 18px; letter-spacing: 0.2px; }
 /* États de .topbar (3 septembre 2026, demande d'Emilien) : .topbar ne porte plus elle-même de display:flex — elle contient désormais deux blocs mutuellement … */
