@@ -23,7 +23,7 @@
 ## Décisions
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
-- Écran 1 = le chargement : on remplace l'ancien N par le logo actuel (icône v2 : `docs/mobile/icone-v2/icone-source.svg`). Maquette : localhost:4180, en attente du oui.
+- Écran 1 = le chargement, nouveau N (icône v2, `docs/mobile/icone-v2/icone-source.svg`) : le N grandit jusqu'au plein écran, puis traits et ronds de « plan de construction » apparaissent dans les 3 pièces basses (non remplies). Contours du bas plus épais (6 au lieu de 2,5). L'icône de l'app prend aussi ces traits épais. Maquette v2 : localhost:4181, en attente du oui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
