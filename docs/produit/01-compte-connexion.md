@@ -24,8 +24,8 @@
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
 - Écran 1 = le chargement, CODÉ sur staging (8 déc., de76b952) : icône N inchangée ; le N est déjà là et grandit (petit : min(34vh, 250px)) ; plan de construction peu chargé (repères pointillés, croix blanches, cercles à la Léonard) ; puis le N rétrécit (50 %), « NOÈSIS » s'efface, la phrase « Une plateforme où chacun déclare son but. » s'écrit en grand dessous. Durée ~6,5 s (à raccourcir ?).
-- EN COURS (maquette v14, localhost:4193, pas codée) : triangle-but en contour fin dès le départ puis rempli ; ronds réduits (cible centrale + 1 rond autour du but) ; repères alignés sur les sommets et bords de l'icône ; N plus petit.
-- 8 déc. 2026 : phrase « Une plateforme où chacun déclare son but. » REFUSÉE (encore dans le code staging, à remplacer ; phrase à définir). Écriture : style ANCIEN, luxueux, notre propre style, jamais cheap ; pistes maquette : Pinyon Script, Italianno, Cormorant italique, Petit Formal, Great Vibes (aucune choisie).
+- EN COURS (maquette v15, localhost:4194, pas codée) : triangle-but en contour dès le départ ; il se COLORIE EN DERNIER, seul, une fois tous les traits finis ; ronds réduits (cible centrale + 1 autour du but) ; repères alignés sur l'icône ; N plus petit. Durée ~8 s (à raccourcir).
+- 8 déc. 2026 : phrase « Une plateforme où chacun déclare son but. » REFUSÉE (encore dans le code staging, à remplacer ; phrase à définir). Écriture : calligraphie ancienne REFUSÉE ; style MODERNE et luxueux, notre propre style, jamais cheap ; pistes maquette : Jost léger, Tenor Sans, Italiana, Bodoni Moda, Outfit (aucune choisie).
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
