@@ -23,7 +23,7 @@
 ## Décisions
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
-- Écran 1 = le chargement : icône N inchangée (traits fins). À l'ouverture le N est DÉJÀ là et grandit jusqu'au plein écran (effet d'ouverture d'une app iPhone), puis des traits se posent petit à petit, dans le désordre : 75 % DANS les 3 pièces basses, parallèles à leurs bords pour faire ressortir les contours ; 25 % dehors (prolongements des bords : base, jambages, diagonale). Ajout : 2 cercles. Maquette v6 : localhost:4185, en attente du oui.
+- Écran 1 = le chargement : icône N inchangée (traits fins). À l'ouverture le N est DÉJÀ là et grandit jusqu'au plein écran (effet d'ouverture d'une app iPhone), puis 32 traits se posent petit à petit, dans le désordre : 24 (75 %) DANS les 3 pièces basses, en double ligne parallèle à leurs bords ; 8 (25 %) dehors, prolongements des bords. 4 ronds de tailles différentes (9 à 34) et à des hauteurs différentes. Maquette v7 : localhost:4186, en attente du oui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
