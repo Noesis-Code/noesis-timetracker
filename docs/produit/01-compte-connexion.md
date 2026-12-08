@@ -23,7 +23,8 @@
 ## Décisions
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
-- Écran 1 = le chargement : icône N inchangée. Le N est DÉJÀ là et grandit jusqu'à la taille actuelle du chargement (min(50vh, 360px)), jamais plus. Plan de construction (Logo Construct + Léonard) PEU chargé pour que le N reste bien visible : ~10 repères pointillés, croix blanches accentuées (pas de carrés) aux sommets des pièces basses, 3 cercles concentriques + 1 excentré, quelques rayons. À la fin le N RÉDUIT (environ 70 %) et une phrase s'écrit en dessous (texte à fournir par Émilien). Maquette v9 : localhost:4188, en attente du oui.
+- Écran 1 = le chargement, CODÉ sur staging (8 déc., de76b952) : icône N inchangée ; le N est déjà là et grandit (petit : min(34vh, 250px)) ; plan de construction peu chargé (repères pointillés, croix blanches, cercles à la Léonard) ; puis le N rétrécit (50 %), « NOÈSIS » s'efface, la phrase « Une plateforme où chacun déclare son but. » s'écrit en grand dessous. Durée ~6,5 s (à raccourcir ?).
+- EN COURS (maquette v10, localhost:4189, pas codée) : le triangle (le « but ») n'apparaît qu'à la FIN ; avant, repères/croix/cercles se posent à sa place, une trajectoire part du bas du N vers lui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
