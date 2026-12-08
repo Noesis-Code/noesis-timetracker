@@ -5,6 +5,8 @@
 ## Mis de côté — ne jamais mentionner ni proposer
 - **Trade Tracker** : mis de côté POUR L'INSTANT, peut-être gardé plus tard (7 déc. 2026). Ne pas en parler, ne pas le lister ni le proposer, ne rien y toucher et ne rien supprimer à son sujet.
 
+- **Compte Entreprise** et **choix des modules** (ajouter/enlever) : mis de côté le 8 déc. 2026 pour simplifier ; interface retirée seulement quand Émilien le demande, code gardé. Fiches : `docs/produit/mis-de-cote/`.
+
 ## Volets et barre (7 déc. 2026)
 - Chrono = 2 pages seulement : Chrono | Statistiques (Feuille de temps + Répartition). Plus de 3e page « activités partagées », plus de graphique dans le Chrono.
 - Volet **Graphique** (remplace Bilan) : y vit le graphique « Arbre dans le temps ». Il s'affiche aussi avec le Chrono seul (courbe du temps travaillé) ; il propose moins d'options quand la Feuille de route n'est pas activée.
@@ -23,6 +25,7 @@
 - « Marché » = données publiques externes, jamais les autres utilisateurs.
 
 ## Méthode de travail
+- **Refonte par fonction (8 déc. 2026)** : `docs/produit/00-index.md` route chaque message vers sa fiche (design, 01 compte et connexion, etc.). Relire la fiche EN ENTIER à chaque message, jamais survoler ; fiche de plus de 40 lignes = prévenir Émilien et la découper (`node scripts/check-fiches.js`). Un écart au design : le signaler, attendre le oui, coder ; la nouveauté entre dans `design.md` seulement après sa validation du rendu.
 - Visuel nouveau : maquette sur localhost d'abord, puis le oui d'Émilien (R30) ; quand il dit « code sur staging », coder sans redemander.
 - Réponses courtes (2–4 lignes), recommandation d'abord, une phrase « Règle proposée : … » à la fin. Questions de discussion en prose, pas de menus à choix quand il veut juste discuter.
 - Ne faire QUE ce qui est demandé ; ne rien ajouter, ne rien mentionner d'autre. Lister toute suppression avant de la faire.

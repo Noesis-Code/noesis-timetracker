@@ -2,6 +2,9 @@
 
 Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 
+## Refonte par fonction (8 déc. 2026)
+- `docs/produit/00-index.md` : routeur des fiches courtes (design, 01 compte et connexion, `mis-de-cote/`). À lire avec `DECISIONS.md` avant tout travail.
+
 ## Les 6 piliers (à la racine du dépôt, sauf le dernier)
 - `CLAUDE.md` : fonctionnement du dépôt, cartographie, règles produit.
 - `CHANTIERS.md` : missions des sept chantiers permanents.
