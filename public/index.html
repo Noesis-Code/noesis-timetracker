@@ -94,16 +94,17 @@
 
 <style>
 /* ===================== ÉCRAN DE CHARGEMENT ANIMÉ =====================
-   Refonte du 8 déc. 2026 (Émilien, fiche docs/produit/01-compte-connexion.md ; maquette v9 validée).
-   INLINE ici (et non dans styles.css) : il doit être peint au tout premier rendu, avant app.js.
-   Séquence : le N de l'icône est DÉJÀ là et grandit (effet d'ouverture d'une app iPhone), un plan de
-   construction se dessine (repères pointillés, croix blanches, cercles à la Léonard), puis le N
-   rétrécit, « NOÈSIS » s'efface et la phrase du but s'écrit en dessous.
-   État par défaut = état FINAL (rien d'invisible) : sous « réduire les animations », styles.css coupe
-   les animations et l'écran s'affiche d'un bloc. Les @keyframes partent de l'état de départ.
-   Fin de l'ident = animationend de bsPhrase (voir le script plus bas). */
+   Maquette v21 validée (8 déc. 2026). INLINE ici (et non dans styles.css) : il doit être peint au
+   tout premier rendu, avant app.js. Le N est déjà à sa taille finale ; un plan de construction se
+   dessine (repères pointillés, croix blanches, cercle autour du triangle), puis le triangle se colorie
+   et « NOÈSIS » apparaît en fondu en même temps. Aucune phrase.
+   État par défaut = état FINAL (reduced-motion sûr) ; les @keyframes partent de l'état de départ.
+   Fin de l'ident = animationend de bsWord (voir le script plus bas). Les couleurs en dur sont tolérées ici.
+   Police : Jost 300, sous-ensemble N O È S I embarqué (data: URI), pas de Google Fonts (hors ligne). */
+@font-face { font-family: "BsJost"; font-weight: 300; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,d09GMgABAAAAAAOgABAAAAAABugAAANEAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbZBwuBmA/U1RBVEQATBEICoMUgl8LDgABNgIkAxgEIAWDWAcgDAcbjwVRVE9mkH1xYIMxrKFX0VGcIsTMQ00jTTRFR/HoxRvvf+QdnPwkgmit96tn9y5EFwAAxRrJEaunAujIAumo5IMn2p/805ekpAPxIt6vsSwdZk/kRCATbhUYHOSpGLjoKSspacG6l8Pf30r7AX3weuJh4okcF4dNGJ0npU1igUbX7q230ALtLC34gi+QphuOeXR5DDwMLDx2WHjWlwnUBiQhlIRATZ0MkCaNsEQQs0uP3RAjh6IQiJ3I74YwBEIuIVSXVOTooIWQQAh5SF15n+qllyyddruRA5JWwiRYkupiFFGlRDqVlgGYmUNiDTQkCdmZVdv+FeCl6W7zmv83QN4nxvLARYi3PUQ7SQjVJVQkdJIOWKyYhO2vd5JaCRW5TEjRGgQCohS9QEKGikygIjcMNVWXJNNxCd0WBabj2BsUL4r9YqdohwBAiKJQD5RBbdTEAaAKkAPfZSWRW716/UqhMTKaFBUciFxXBEUGS8SVEm0aY0Gjx2NEsHLhfZEnMG9HaCXzr8SRD5MqjmBT2rbdyY/cfcn92/kpDFJieufmkz4H89Rr8f4rYf4J26dsUoriGQm1iZqVf9h6GPK7dekNbuIfXB4EywEj0fTeSks0vANSyxjri3NEImTo6zIpfaMOMzbaJezGRbVutpnJBJ+8dbHvawCyuwfoFirruyvpGYac4cqa3IHa//sAs0paWtvf013ztFT196OWV97WIq6oZTVU10735XzN0kp+GztYjKEGakUdVQ2AQPbkTeGvl9+0saN+C6NkP8OXg/kTgK/rq4TF+v8vs9PdoCyB4Cfp2XtB3OkL+EfK8StITSzybUF/IVp9vRqll0DZCiEg8Fotp2Qir4Eq9wpCxQVI6joEmW5WtHMNJS2Mo8sqemWD2toBlNTUBFqprebrWquJBTxc9NzoMD0nGyMWGwsrTArVOINHAFatkOS3fgE2Hm55BupjqP76+fKRtsMqjBwjQdOC4KTnl8y85iAPrwn+5uYZoF8Y7SwCQtrorHn8POwQo9vjEbDbHn4B4G62fRDMK6BDX31tZYNZEQxqbOThUms7NxMkAPMjGGE2Bk5Itb0meCG1q1a5DLmKawZIPk9x9H7QWQAAAA==) format("woff2"); }
 #bootSplash {
-  --h: min(34vh, 250px);      /* taille du N : plus petite que l'ancien chargement (50vh, 360px) */
+  --h: min(34vh, 250px);
   position: fixed; inset: 0; z-index: 9999;
   background: #15111C;        /* même noir que html{} et .topbar */
   display: flex; align-items: center; justify-content: center;
@@ -118,31 +119,17 @@
   height: calc(env(safe-area-inset-bottom, 0px) + 24px);
   background: #15111C; pointer-events: none;
 }
-#bootSplash .spN {
-  display: block; height: var(--h); width: auto; max-width: 72vw;
-  transform-origin: 50% 45%;
-  transform: scale(.5) translateY(-9vh);   /* état final : N réduit, la phrase prend la place */
-  animation: bsGrow .9s cubic-bezier(.22,.61,.36,1) both, bsSettle .8s ease-in-out 4.9s forwards;
-}
+#bootSplash .spN { display: block; height: var(--h); width: auto; max-width: 72vw; }
 #bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
 #bootSplash .spMk { fill: none; stroke: #fff; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .8s ease-out both; }
-#bootSplash .spC  { fill: none; stroke: #C4B9E6; stroke-opacity: .38; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .7s ease-out both; }
-#bootSplash .spR2 { fill: none; stroke: #C4B9E6; stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw 1s ease-out both; }
+#bootSplash .spR2 { fill: none; stroke: #C4B9E6; stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw 1s ease-in-out both; }
 #bootSplash .spCx { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; animation: bsFade .3s ease-out both; }
-#bootSplash .spLb { fill: #C4B9E6; fill-opacity: .7; font: 13px sans-serif; animation: bsFade .4s ease-out both; }
-#bootSplash .spW  { fill: #F3EEE8; font: 700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 12px; opacity: 0; animation: bsFade .5s ease-out 4.4s both, bsWordOut .5s ease-out 4.9s forwards; }
-#bootSplash .bsPhrase {
-  position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 82vw; text-align: center;
-  top: calc(50% + var(--h) * .25 - 9vh + 44px);
-  color: #F3EEE8; font: 600 clamp(22px, 6.6vw, 32px)/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  text-wrap: balance; animation: bsPhrase .6s ease-out 5.6s both;
-}
-@keyframes bsGrow    { from { transform: scale(.25); } to { transform: scale(1); } }
-@keyframes bsSettle  { from { transform: scale(1); } to { transform: scale(.5) translateY(-9vh); } }
-@keyframes bsDraw    { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes bsFade    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bsWordOut { from { opacity: 1; } to { opacity: 0; } }
-@keyframes bsPhrase  { from { opacity: 0; } to { opacity: 1; } }
+#bootSplash .spEcl { transform-box: fill-box; transform-origin: center; animation: bsEcl 1.4s ease-in-out 4.4s both; }
+#bootSplash .spW { fill: #F3EEE8; font: 300 21px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 15px; animation: bsWord 1.4s ease-in-out 4.4s both; }
+@keyframes bsDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes bsFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsEcl  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsWord { from { opacity: 0; } to { opacity: 1; } }
 </style>
 
 <script>
@@ -177,15 +164,15 @@
       }
     } catch (e) { /* pas de matchMedia : le filet IDENT_MAX ci-dessous suffit */ }
 
-    // Fin de l'ident = fin de la DERNIÈRE animation de la séquence (`bsPhrase`,
-    // la phrase du but). Détectée par événement plutôt que par un délai fixe : sur
+    // Fin de l'ident = fin de la DERNIÈRE animation de la séquence (`bsWord`,
+    // le fondu de NOÈSIS). Détectée par événement plutôt que par un délai fixe : sur
     // un premier chargement lent, l'animation ne démarre qu'au premier rendu,
     // largement après l'exécution de ce script — un `setTimeout` compté d'ici
     // couperait l'ident au lieu de l'attendre. L'écouteur est posé avant même
     // que #bootSplash n'existe (ce script est dans le <head>), donc aucun
     // risque de manquer l'événement.
     document.addEventListener('animationend', function (e) {
-      if (e.animationName === 'bsPhrase') { identDone = true; maybeHide(); }
+      if (e.animationName === 'bsWord') { identDone = true; maybeHide(); }
     }, true);
     setTimeout(function () { identDone = true; maybeHide(); }, IDENT_MAX);
 
@@ -354,47 +341,25 @@
 <polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
 <polygon class="spP" id="sp-piece-RU" points="630,290 690,290 722,318 722,598 630,642" fill="url(#sp-fondu-RU)"/>
 <g class="spO" fill="none" stroke="#C4B9E6" stroke-opacity=".3" stroke-width="2.5" stroke-linejoin="miter"><polygon points="306,656 400,611 400,810 306,810"/><polygon points="478,562 560,558 616,652 616,790"/><polygon points="630,656 722,611 722,810 630,810"/></g>
-<polygon id="sp-eclat" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
-<!-- plan v9 : moins de traits, croix blanches -->
-<defs><clipPath id="sp-cp0"><polygon points="306,656 400,611 400,810 306,810"/></clipPath><clipPath id="sp-cp1"><polygon points="478,562 560,558 616,652 616,790"/></clipPath><clipPath id="sp-cp2"><polygon points="630,656 722,611 722,810 630,810"/></clipPath><mask id="sp-gm0" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M630 1400V-1400" style="animation-delay:0.87s;animation-duration:0.89s"/></mask><mask id="sp-gm1" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M71.26315789473688 -110L1160.7368421052631 1690" style="animation-delay:0.94s;animation-duration:1.22s"/></mask><mask id="sp-gm2" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M478 1400V-1400" style="animation-delay:1.08s;animation-duration:0.96s"/></mask><mask id="sp-gm3" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M306 -1400V1400" style="animation-delay:1.22s;animation-duration:1.27s"/></mask><mask id="sp-gm4" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-66.73684210526312 -338L1022.7368421052631 1462" style="animation-delay:1.35s;animation-duration:1.18s"/></mask><mask id="sp-gm5" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M1400 810H-1400" style="animation-delay:1.49s;animation-duration:0.87s"/></mask><mask id="sp-gm6" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M722 -1400V1400" style="animation-delay:1.54s;animation-duration:1.21s"/></mask><mask id="sp-gm7" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 733H1400" style="animation-delay:1.69s;animation-duration:1.17s"/></mask><mask id="sp-gm8" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 611H1400" style="animation-delay:1.85s;animation-duration:1.09s"/></mask><mask id="sp-gm9" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M823.6842105263158 -89L-23.68421052631578 1311" style="animation-delay:1.95s;animation-duration:1.28s"/></mask></defs>
-<path class="spGd" d="M630 1400V-1400" mask="url(#sp-gm0)"/>
-<path class="spGd" d="M71.26315789473688 -110L1160.7368421052631 1690" mask="url(#sp-gm1)"/>
-<path class="spGd" d="M478 1400V-1400" mask="url(#sp-gm2)"/>
-<path class="spGd" d="M306 -1400V1400" mask="url(#sp-gm3)"/>
-<path class="spGd" d="M-66.73684210526312 -338L1022.7368421052631 1462" mask="url(#sp-gm4)"/>
-<path class="spGd" d="M1400 810H-1400" mask="url(#sp-gm5)"/>
-<path class="spGd" d="M722 -1400V1400" mask="url(#sp-gm6)"/>
-<path class="spGd" d="M-1400 733H1400" mask="url(#sp-gm7)"/>
-<path class="spGd" d="M-1400 611H1400" mask="url(#sp-gm8)"/>
-<path class="spGd" d="M823.6842105263158 -89L-23.68421052631578 1311" mask="url(#sp-gm9)"/>
-<text class="spLb" x="690" y="540" style="animation-delay:2s">59°</text><text class="spLb" x="752" y="805" style="animation-delay:1.7s">0°</text>
-<path class="spCx" d="M299 656H313M306 649V663" style="animation-delay:1.50s"/>
-<path class="spCx" d="M393 611H407M400 604V618" style="animation-delay:1.58s"/>
-<path class="spCx" d="M393 810H407M400 803V817" style="animation-delay:1.66s"/>
-<path class="spCx" d="M299 810H313M306 803V817" style="animation-delay:1.74s"/>
-<path class="spCx" d="M471 562H485M478 555V569" style="animation-delay:1.82s"/>
-<path class="spCx" d="M553 558H567M560 551V565" style="animation-delay:1.90s"/>
-<path class="spCx" d="M609 652H623M616 645V659" style="animation-delay:1.98s"/>
-<path class="spCx" d="M609 790H623M616 783V797" style="animation-delay:2.06s"/>
-<path class="spCx" d="M623 656H637M630 649V663" style="animation-delay:2.14s"/>
-<path class="spCx" d="M715 611H729M722 604V618" style="animation-delay:2.22s"/>
-<path class="spCx" d="M715 810H729M722 803V817" style="animation-delay:2.30s"/>
-<path class="spCx" d="M623 810H637M630 803V817" style="animation-delay:2.38s"/>
-<g clip-path="url(#sp-cp0)"><path class="spC" pathLength="1" d="M256 690L458 593" style="animation-delay:2.35s"/></g>
-<g clip-path="url(#sp-cp0)"><path class="spC" pathLength="1" d="M460 801L246 801" style="animation-delay:2.83s"/></g>
-<g clip-path="url(#sp-cp1)"><path class="spC" pathLength="1" d="M419 574L620 564" style="animation-delay:2.80s"/></g>
-<g clip-path="url(#sp-cp1)"><path class="spC" pathLength="1" d="M607 592L607 850" style="animation-delay:2.20s"/></g>
-<g clip-path="url(#sp-cp2)"><path class="spC" pathLength="1" d="M580 690L780 593" style="animation-delay:2.04s"/></g>
-<g clip-path="url(#sp-cp2)"><path class="spC" pathLength="1" d="M782 801L570 801" style="animation-delay:2.37s"/></g>
-<circle class="spR2" pathLength="1" cx="514" cy="733" r="208" style="animation-delay:2.9s"/>
-<circle class="spR2" pathLength="1" cx="514" cy="733" r="104" style="animation-delay:3.1s"/>
-<circle class="spR2" pathLength="1" cx="514" cy="733" r="40" style="animation-delay:3.3s"/>
-<path class="spC" pathLength="1" d="M306 733L722 733" style="animation-delay:3.40s;stroke-opacity:.25"/>
-<path class="spC" pathLength="1" d="M410 553L618 913" style="animation-delay:3.57s;stroke-opacity:.25"/>
-<path class="spC" pathLength="1" d="M618 553L410 913" style="animation-delay:3.73s;stroke-opacity:.25"/>
-<circle class="spR2" pathLength="1" cx="640" cy="560" r="61" style="animation-delay:3.7s"/>
+<path class="spCx" d="M299 656H313M306 649V663" style="animation-delay:1.01s"/>
+<path class="spCx" d="M393 611H407M400 604V618" style="animation-delay:2.48s"/>
+<path class="spCx" d="M393 810H407M400 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M299 810H313M306 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M471 562H485M478 555V569" style="animation-delay:2.56s"/>
+<path class="spCx" d="M553 558H567M560 551V565" style="animation-delay:2.56s"/>
+<path class="spCx" d="M609 652H623M616 645V659" style="animation-delay:2.55s"/>
+<path class="spCx" d="M609 790H623M616 783V797" style="animation-delay:2.55s"/>
+<path class="spCx" d="M623 656H637M630 649V663" style="animation-delay:2.03s"/>
+<path class="spCx" d="M715 611H729M722 604V618" style="animation-delay:2.35s"/>
+<path class="spCx" d="M715 810H729M722 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M623 810H637M630 803V817" style="animation-delay:2.71s"/>
+<circle class="spR2" pathLength="1" cx="744.2" cy="251.1" r="68.2" style="animation-delay:3.11s"/><path class="spCx" d="M673 228H687M680 221V235" style="animation-delay:2.86s"/>
+<path class="spCx" d="M776 195H790M783 188V202" style="animation-delay:3.84s"/>
+<path class="spCx" d="M758 316H772M765 309V323" style="animation-delay:1.57s"/>
+<path class="spCx" d="M683 262H697M690 255V269" style="animation-delay:2.86s"/>
+<mask id="sp-gb0" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M306 -1400V1400" style="animation-delay:0.40s;animation-duration:0.7s"/></mask><path class="spGd" d="M306 -1400V1400" mask="url(#sp-gb0)"/><mask id="sp-gb1" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M400 -1400V1400" style="animation-delay:1.87s;animation-duration:0.7s"/></mask><path class="spGd" d="M400 -1400V1400" mask="url(#sp-gb1)"/><mask id="sp-gb2" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M630 -1400V1400" style="animation-delay:1.43s;animation-duration:0.7s"/></mask><path class="spGd" d="M630 -1400V1400" mask="url(#sp-gb2)"/><mask id="sp-gb3" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M722 -1400V1400" style="animation-delay:0.55s;animation-duration:0.7s"/></mask><path class="spGd" d="M722 -1400V1400" mask="url(#sp-gb3)"/><mask id="sp-gb4" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M783 -1400V1400" style="animation-delay:3.24s;animation-duration:0.7s"/></mask><path class="spGd" d="M783 -1400V1400" mask="url(#sp-gb4)"/><mask id="sp-gb5" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 611H1400" style="animation-delay:1.75s;animation-duration:0.7s"/></mask><path class="spGd" d="M-1400 611H1400" mask="url(#sp-gb5)"/><mask id="sp-gb6" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 810H1400" style="animation-delay:2.11s;animation-duration:0.7s"/></mask><path class="spGd" d="M-1400 810H1400" mask="url(#sp-gb6)"/><mask id="sp-gb7" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M616 -1400V1400" style="animation-delay:1.94s;animation-duration:0.7s"/></mask><path class="spGd" d="M616 -1400V1400" mask="url(#sp-gb7)"/><mask id="sp-gb8" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-879 628L1917 492" style="animation-delay:1.96s;animation-duration:0.7s"/></mask><path class="spGd" d="M-879 628L1917 492" mask="url(#sp-gb8)"/><mask id="sp-gb9" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-602 639L2065 -216" style="animation-delay:1.13s;animation-duration:0.7s"/></mask><path class="spGd" d="M-602 639L2065 -216" mask="url(#sp-gb9)"/><mask id="sp-gb10" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-409 -529L1864 1107" style="animation-delay:0.97s;animation-duration:0.7s"/></mask><path class="spGd" d="M-409 -529L1864 1107" mask="url(#sp-gb10)"/><mask id="sp-gb11" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M290 -1098L1080 1588" style="animation-delay:2.26s;animation-duration:0.7s"/></mask><path class="spGd" d="M290 -1098L1080 1588" mask="url(#sp-gb11)"/><polygon points="680,228 783,195 765,316 690,262" fill="none" stroke="#C4B9E6" stroke-opacity=".3" stroke-width="2.5" stroke-linejoin="miter"/>
+<polygon class="spEcl" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
 <text class="spW" x="520" y="868" text-anchor="middle">NOÈSIS</text></svg>
-  <p class="bsPhrase">Une plateforme où chacun déclare son but.</p>
 </div>
 
 <!-- ===================== ONBOARDING (première ouverture) ===================== -->
