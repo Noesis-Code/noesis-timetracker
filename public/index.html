@@ -142,13 +142,13 @@ html.bsNew #bootSplash .spL {
   display: block; white-space: nowrap; color: transparent; -webkit-text-fill-color: transparent;
   background: linear-gradient(100deg, #9C8CC8 0%, #9C8CC8 38%, #C4B9E6 50%, #9C8CC8 62%, #9C8CC8 100%) 0% 0 / 300% 100%;
   -webkit-background-clip: text; background-clip: text;
-  animation: bsLFin 1.6s ease-out 7.4s both, bsSheen 2.4s ease-in-out 8.8s both;
+  animation: bsLFin 1.6s ease-out 7.4s both, bsSheen 3.2s ease-in-out 8.8s both;
 }
 @keyframes bsLFin { from { opacity: 0; } }
 @keyframes bsSheen { from { background-position: 100% 0; } }
 html.bsNew #bootSplash .spCta {
   display: flex; flex-direction: column; align-items: center; gap: 12px; position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 11.4s both; pointer-events: none; z-index: 1;
+  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 12.2s both; pointer-events: none; z-index: 1;
 }
 html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spCta button { -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font-family: "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; touch-action: manipulation; }
@@ -209,7 +209,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15000; }  // l'accueil dure jusqu'à ~13,2 s (boutons à 11,4 s + fondu)
+    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 16000; }  // l'accueil dure jusqu’à ~14 s (boutons à 12,2 s + fondu)
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
@@ -251,7 +251,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       el.classList.add('bsReady');
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
     }
-    setTimeout(function () { ctaShown = true; activate(); }, 13500);
+    setTimeout(function () { ctaShown = true; activate(); }, 14500);
     function press(kind) {
       var fn = window.bsWelcomeAction;
       removeSplash();
