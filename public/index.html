@@ -133,13 +133,22 @@ html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards;
 html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }
 html.bsNew #bootSplash .spPhr {
-  display: block; position: absolute; left: 0; right: 0; top: 47vh; margin: 0 auto; max-width: 82vw; text-align: center;
-  color: #C4B9E6; font: 300 clamp(25px, 7.2vw, 30px)/1.32 "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  letter-spacing: .015em; animation: bsIn 1.8s ease-out 7.4s both; pointer-events: none;
+  display: block; position: absolute; left: 0; right: 0; top: 44vh; margin: 0 auto; text-align: center;
+  font: 300 clamp(22px, 6vw, 26px)/1.4 "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: .015em; pointer-events: none;
 }
+/* Maquette v41 : les deux lignes arrivent ensemble (fondu violet doux), puis un reflet lilas les traverse une fois. */
+html.bsNew #bootSplash .spL {
+  display: block; white-space: nowrap; color: transparent; -webkit-text-fill-color: transparent;
+  background: linear-gradient(100deg, #9C8CC8 0%, #9C8CC8 38%, #C4B9E6 50%, #9C8CC8 62%, #9C8CC8 100%) 0% 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: bsLFin 1.6s ease-out 7.4s both, bsSheen 2.4s ease-in-out 8.8s both;
+}
+@keyframes bsLFin { from { opacity: 0; } }
+@keyframes bsSheen { from { background-position: 100% 0; } }
 html.bsNew #bootSplash .spCta {
   display: flex; flex-direction: column; align-items: center; gap: 12px; position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 7.4s both; pointer-events: none; z-index: 1;
+  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 11.4s both; pointer-events: none; z-index: 1;
 }
 html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spCta button { -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font-family: "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; touch-action: manipulation; }
@@ -200,7 +209,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) document.documentElement.classList.add('bsNew');
+    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15000; }  // l'accueil dure jusqu'à ~13,2 s (boutons à 11,4 s + fondu)
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
@@ -242,7 +251,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       el.classList.add('bsReady');
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
     }
-    setTimeout(function () { ctaShown = true; activate(); }, 10500);
+    setTimeout(function () { ctaShown = true; activate(); }, 13500);
     function press(kind) {
       var fn = window.bsWelcomeAction;
       removeSplash();
@@ -460,7 +469,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <polygon class="spEcl" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
 <text class="spW" x="520" y="868" text-anchor="middle">NOÈSIS</text></svg>
   <!-- Accueil (personne non connectée seulement : html.bsNew) : phrase + 2 boutons, révélés après la séquence (maquette v34). -->
-  <p class="spPhr">Viser haut,<br>planifier juste,<br>converger ici.</p>
+  <p class="spPhr"><span class="spL">Viser haut. Planifier juste.</span><span class="spL">Converger ici.</span></p>
   <div class="spCta" inert>
     <button type="button" class="spGo" id="bsStart">Commencer</button>
     <button type="button" class="spHas" id="bsLogin" aria-haspopup="dialog">J’ai déjà un compte</button>
