@@ -93,163 +93,56 @@
 <link rel="stylesheet" href="/css/reglages.css">
 
 <style>
-/* ===================== ÉCRAN DE CHARGEMENT ANIMÉ (4 septembre 2026, Design) ===
-   Volontairement INLINE ici, et non dans styles.css : cet écran doit être
-   peint au tout premier rendu du navigateur, avant même que /app.js (plus de
-   400 Ko) ne soit téléchargé et exécuté. Injecté par app.js, il n'apparaîtrait
-   qu'APRÈS l'attente qu'il est censé masquer — sur un premier lancement sans
-   cache de service worker, on verrait un écran vide puis l'animation, ce qui
-   raterait complètement l'objectif.
-
-   Ce n'est PAS le splash natif du manifest (icône + background_color, statique,
-   piloté par l'OS, non modifiable) : celui-ci prend le relais visuellement dès
-   que l'OS efface le sien, et jusqu'à ce que l'app soit réellement utilisable.
-
-   Aucune durée minimale, aucune temporisation : l'écran disparaît dès que
-   #onboarding ou #app est prêt à être montré (voir hideBootSplash() plus bas
-   et ses deux points d'appel dans app.js), quitte à couper l'ident en plein
-   milieu — demande explicite d'Emilien : ne jamais faire attendre pour le
-   principe de l'animation.
-
-   Le tracé reprend l'ident fourni par Emilien (noesis_ident_1.mp4) : le "N"
-   à facettes se construit dans l'ordre où on le dessinerait à la main —
-   jambage gauche de bas en haut, diagonale du haut-gauche vers le bas-droit,
-   jambage droit de bas en haut — puis l'éclat apparaît dans un flash, et
-   "NOÈSIS" se révèle en dessous.
-
-   Technique du dévoilement : chaque facette est peinte en entier dès le
-   départ, et c'est un cache NOIR de la forme exacte du bloc (donc invisible
-   sur le fond noir) qui glisse pour la découvrir. Pas de clip-path animé,
-   pas de stroke-dasharray : uniquement des translations, ce qui reste fiable
-   sur les vieilles versions de WebKit. Chaque cache est placé dans l'ordre du
-   document JUSTE APRÈS le bloc qu'il masque et AVANT le suivant : il ne peut
-   donc jamais recouvrir un bloc déjà révélé, où qu'il se trouve en fin de
-   course.
-
-   État par défaut = état FINAL (caches déjà écartés, opacités à 1) et les
-   @keyframes partent de l'état masqué. C'est indispensable : styles.css coupe
-   toutes les animations sous "réduire les animations"
-   (prefers-reduced-motion) — avec l'état par défaut inverse, le logo serait
-   alors resté invisible. Ici, il s'affiche simplement d'un coup. */
+/* ===================== ÉCRAN DE CHARGEMENT ANIMÉ =====================
+   Refonte du 8 déc. 2026 (Émilien, fiche docs/produit/01-compte-connexion.md ; maquette v9 validée).
+   INLINE ici (et non dans styles.css) : il doit être peint au tout premier rendu, avant app.js.
+   Séquence : le N de l'icône est DÉJÀ là et grandit (effet d'ouverture d'une app iPhone), un plan de
+   construction se dessine (repères pointillés, croix blanches, cercles à la Léonard), puis le N
+   rétrécit, « NOÈSIS » s'efface et la phrase du but s'écrit en dessous.
+   État par défaut = état FINAL (rien d'invisible) : sous « réduire les animations », styles.css coupe
+   les animations et l'écran s'affiche d'un bloc. Les @keyframes partent de l'état de départ.
+   Fin de l'ident = animationend de bsPhrase (voir le script plus bas). */
 #bootSplash {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;              /* au-dessus de .topbar (10) et de .tabbar */
+  --h: min(34vh, 250px);      /* taille du N : plus petite que l'ancien chargement (50vh, 360px) */
+  position: fixed; inset: 0; z-index: 9999;
   background: #15111C;        /* même noir que html{} et .topbar */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  touch-action: none;         /* rien ne défile derrière pendant l'attente */
-  opacity: 1;
-  transition: opacity .26s ease;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; touch-action: none;
+  opacity: 1; transition: opacity .26s ease;
 }
-/* Disparition : on laisse #app/#onboarding, déjà en place dessous, se
-   découvrir par fondu. Le retrait du DOM suit 300 ms plus tard (setTimeout,
-   pas transitionend — voir le script). Aucun sursaut de mise en page
-   possible : #bootSplash est en position:fixed, il ne participe ni au flux ni
-   à la hauteur du document (donc ni à #app{min-height:100dvh} ni à
-   refreshScrollLock()). */
 #bootSplash.bootSplashDone { opacity: 0; pointer-events: none; }
-
-/* 11 septembre 2026 (soir), retour ciblé du correctif du dix-neuvième passage
-   (voir noesis-timetracker-journal-design.md) : sur certains iPhone (signalé
-   à l'origine sur iPhone 16), un élément position:fixed ancré aux bords du
-   viewport — ici #bootSplash, inset:0 — peut s'arrêter quelques pixels
-   AU-DESSUS du bord physique réel de l'écran en PWA installée, ce qui
-   découvre le fond de <body> (var(--bg), plus clair que le noir de cet
-   écran de chargement) sur la hauteur de la zone de sécurité du bas.
-   Retiré À TORT au vingt-troisième passage en même temps que .tabbar::after
-   (qui, lui, causait réellement une bande EN TROP, visible même là où il
-   n'y avait aucun manque à combler) : le signalement de ce vingt-troisième
-   passage ne portait QUE sur la barre d'onglets, jamais sur cet écran de
-   chargement — le retrait collatéral a simplement rouvert le manque
-   d'origine ici. Prolongement volontairement généreux et indépendant de la
-   fiabilité de env() (même renforcement qu'au dix-neuvième passage,
-   suite) : s'il n'y a pas de bande à combler sur un appareil donné, ce
-   prolongement tombe simplement hors de l'écran visible, sans aucun effet.
-   position:fixed (pas absolute) : sort du flux indépendamment du fait que
-   #bootSplash ait ou non un contexte de positionnement propre, et échappe à
-   son overflow:hidden (aucun `transform`/`filter` sur #bootSplash pour
-   piéger un enfant fixed dans son propre cadre). */
+/* Prolongement sous la zone de sécurité du bas (iPhone, PWA installée). */
 #bootSplash::after {
-  content: '';
-  position: fixed;
-  left: 0;
-  right: 0;
+  content: ''; position: fixed; left: 0; right: 0;
   bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px));
   height: calc(env(safe-area-inset-bottom, 0px) + 24px);
-  background: #15111C;
-  pointer-events: none;
+  background: #15111C; pointer-events: none;
 }
-
-#bootSplash svg {
-  display: block;
-  width: auto;
-  height: min(50vh, 360px);
-  max-width: 72vw;
-  /* Respiration lente une fois l'ident jouée : si le chargement dure, rien
-     ne doit sembler figé. Volontairement sur l'opacité seule (pas d'échelle
-     ni de rotation) : ni spinner générique, ni logo qui tourne. */
-  animation: bsBreathe 2.8s ease-in-out 1.55s infinite;
+#bootSplash .spN {
+  display: block; height: var(--h); width: auto; max-width: 72vw;
+  transform-origin: 50% 45%;
+  transform: scale(.5) translateY(-9vh);   /* état final : N réduit, la phrase prend la place */
+  animation: bsGrow .9s cubic-bezier(.22,.61,.36,1) both, bsSettle .8s ease-in-out 4.9s forwards;
 }
-
-#bootSplash .bsL { fill: #8772C7; }   /* facettes claires de l'ident */
-#bootSplash .bsD { fill: #46397D; }   /* facettes sombres */
-#bootSplash .bsS { fill: #674EA9; }   /* l'éclat — la teinte de --purple */
-/* Caches de dévoilement. Le stroke noir de 7 unités (3,5 de débord de chaque
-   côté) n'est pas décoratif : sans lui, l'anti-aliasing du bord du cache
-   laisse passer une frange d'un pixel tout autour de la facette qu'il
-   masque, et on devine le tracé complet en fantôme avant qu'il ne soit
-   dessiné. Ce débord reste très en deçà du plus étroit des interstices noirs
-   de l'ident (≈ 20 unités entre la diagonale et le jambage droit) : il ne
-   peut donc jamais mordre sur un bloc voisin. */
-#bootSplash .bsC { fill: #15111C; stroke: #15111C; stroke-width: 7; }
-
-/* Les trois caches. Chaque translation vaut exactement la longueur du bloc
-   dans le sens du tracé, en unités du viewBox. will-change: transform est
-   une simple indication au navigateur : sur un tout premier chargement lent,
-   le fil principal est occupé à analyser un index.html de 140 Ko pendant que
-   l'ident se joue, et sans elle le dévoilement peut saccader. */
-#bootSplash .bsC { will-change: transform; }
-#bootSplash .bsCL {
-  transform: translateY(-572px);
-  animation: bsWipeL .24s cubic-bezier(.22,.61,.36,1) .02s both;
+#bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
+#bootSplash .spMk { fill: none; stroke: #fff; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .8s ease-out both; }
+#bootSplash .spC  { fill: none; stroke: #C4B9E6; stroke-opacity: .38; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .7s ease-out both; }
+#bootSplash .spR2 { fill: none; stroke: #C4B9E6; stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw 1s ease-out both; }
+#bootSplash .spCx { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; animation: bsFade .3s ease-out both; }
+#bootSplash .spLb { fill: #C4B9E6; fill-opacity: .7; font: 13px sans-serif; animation: bsFade .4s ease-out both; }
+#bootSplash .spW  { fill: #F3EEE8; font: 700 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 12px; opacity: 0; animation: bsFade .5s ease-out 4.4s both, bsWordOut .5s ease-out 4.9s forwards; }
+#bootSplash .bsPhrase {
+  position: fixed; left: 0; right: 0; margin: 0 auto; max-width: 82vw; text-align: center;
+  top: calc(50% + var(--h) * .25 - 9vh + 44px);
+  color: #F3EEE8; font: 600 clamp(22px, 6.6vw, 32px)/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  text-wrap: balance; animation: bsPhrase .6s ease-out 5.6s both;
 }
-#bootSplash .bsCD {
-  transform: translate(346px, 578px);
-  animation: bsWipeD .26s cubic-bezier(.22,.61,.36,1) .22s both;
-}
-#bootSplash .bsCR {
-  transform: translateY(-604px);
-  animation: bsWipeR .30s cubic-bezier(.22,.61,.36,1) .44s both;
-}
-@keyframes bsWipeL { from { transform: translateY(0); }            to { transform: translateY(-572px); } }
-@keyframes bsWipeD { from { transform: translate(0, 0); }          to { transform: translate(346px, 578px); } }
-@keyframes bsWipeR { from { transform: translateY(0); }            to { transform: translateY(-604px); } }
-
-/* "NOÈSIS" est dans le SVG plutôt qu'en HTML à côté : il suit ainsi
-   exactement la même échelle que le logo, quelle que soit la taille
-   d'écran, sans aucun calcul de taille de police à maintenir en parallèle.
-   font-size/letter-spacing sont en unités du viewBox. Le x de 423 (plutôt
-   que le centre exact du N, 422,5) compense la demi-lettre d'interlettrage
-   que text-anchor="middle" ajoute après le dernier S. */
-#bootSplash .bsW {
-  fill: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 12px;
-}
-
-#bootSplash .bsS { animation: bsPop .18s ease-out .74s both; }
-#bootSplash .bsF { opacity: 0; animation: bsFlash .62s ease-out .70s both; }
-#bootSplash .bsW { opacity: 1; animation: bsWord .5s ease-out 1.02s both; }
-
-@keyframes bsPop   { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bsFlash { 0% { opacity: 0; } 22% { opacity: .9; } 100% { opacity: 0; } }
-@keyframes bsWord  { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bsBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .74; } }
+@keyframes bsGrow    { from { transform: scale(.25); } to { transform: scale(1); } }
+@keyframes bsSettle  { from { transform: scale(1); } to { transform: scale(.5) translateY(-9vh); } }
+@keyframes bsDraw    { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes bsFade    { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsWordOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bsPhrase  { from { opacity: 0; } to { opacity: 1; } }
 </style>
 
 <script>
@@ -269,7 +162,7 @@
   // est donc annulée et remplacée par celle-ci.
   (function () {
     var FAILSAFE = 12000;  // filet de sécurité si app.js ne se charge pas du tout
-    var IDENT_MAX = 6000;  // filet si `animationend` ne vient jamais
+    var IDENT_MAX = 8000;  // filet si `animationend` ne vient jamais
     var done = false;
     var identDone = false;   // l'ident a fini de se jouer
     var appReady = false;    // app.js a signalé que l'app est prête
@@ -284,15 +177,15 @@
       }
     } catch (e) { /* pas de matchMedia : le filet IDENT_MAX ci-dessous suffit */ }
 
-    // Fin de l'ident = fin de la DERNIÈRE animation de la séquence (`bsWord`,
-    // le wordmark). Détectée par événement plutôt que par un délai fixe : sur
+    // Fin de l'ident = fin de la DERNIÈRE animation de la séquence (`bsPhrase`,
+    // la phrase du but). Détectée par événement plutôt que par un délai fixe : sur
     // un premier chargement lent, l'animation ne démarre qu'au premier rendu,
     // largement après l'exécution de ce script — un `setTimeout` compté d'ici
     // couperait l'ident au lieu de l'attendre. L'écouteur est posé avant même
     // que #bootSplash n'existe (ce script est dans le <head>), donc aucun
     // risque de manquer l'événement.
     document.addEventListener('animationend', function (e) {
-      if (e.animationName === 'bsWord') { identDone = true; maybeHide(); }
+      if (e.animationName === 'bsPhrase') { identDone = true; maybeHide(); }
     }, true);
     setTimeout(function () { identDone = true; maybeHide(); }, IDENT_MAX);
 
@@ -456,36 +349,52 @@
      Le CSS qui le porte est inliné dans <head> (voir le commentaire détaillé
      à cet endroit) ; app.js ne fait que l'effacer, jamais l'afficher. -->
 <div id="bootSplash" role="status" aria-label="Chargement de Noèsis">
-  <svg viewBox="170 138 578 912" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="bootSplashFlash">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
-        <stop offset="35%" stop-color="#b9a6ee" stop-opacity=".5"/>
-        <stop offset="100%" stop-color="#674ea9" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <!-- Jambage gauche, puis son cache (qui remonte pour le découvrir de bas
-         en haut). Le cache est déclaré avant la diagonale : il ne peut donc
-         pas la masquer en fin de course. -->
-    <polygon class="bsL" points="183,293 287,461 287,616 183,675"/>
-    <polygon class="bsD" points="287,628 287,863 184,863 184,687"/>
-    <polygon class="bsC bsCL" points="183,293 287,461 287,863 184,863"/>
-    <!-- Diagonale, puis son cache (qui glisse le long du tracé, vers le bas
-         à droite, pour la découvrir depuis le haut à gauche). -->
-    <polygon class="bsL" points="192,262 293,262 468,557 367,555"/>
-    <polygon class="bsD" points="374,565 475,568 536,670 536,835"/>
-    <polygon class="bsC bsCD" points="192,262 293,262 536,670 536,835"/>
-    <!-- Jambage droit, biseauté en haut à droite là où l'éclat vient se
-         loger, puis son cache. -->
-    <polygon class="bsL" points="556,262 616,262 659,286 661,616 556,673"/>
-    <polygon class="bsD" points="661,629 662,863 557,863 556,686"/>
-    <polygon class="bsC bsCR" points="556,262 616,262 659,286 662,863 557,863"/>
-    <!-- L'éclat et son flash. Déclarés après tous les caches : rien ne peut
-         les recouvrir. -->
-    <circle class="bsF" cx="671" cy="219" r="135" fill="url(#bootSplashFlash)"/>
-    <polygon class="bsS" points="729,151 612,186 635,253 708,287"/>
-    <text class="bsW" x="423" y="1029" text-anchor="middle">NOÈSIS</text>
-  </svg>
+  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#17131E"/><stop offset="0.0833" stop-color="#1C1824"/><stop offset="0.1667" stop-color="#25202E"/><stop offset="0.25" stop-color="#302B3B"/><stop offset="0.3333" stop-color="#3C3649"/><stop offset="0.4167" stop-color="#4A4459"/><stop offset="0.5" stop-color="#58526A"/><stop offset="0.5833" stop-color="#68617C"/><stop offset="0.6667" stop-color="#79718F"/><stop offset="0.75" stop-color="#8B82A4"/><stop offset="0.8333" stop-color="#9D94B9"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#181420"/><stop offset="0.1667" stop-color="#1F1B27"/><stop offset="0.25" stop-color="#282332"/><stop offset="0.3333" stop-color="#332E3F"/><stop offset="0.4167" stop-color="#403A4E"/><stop offset="0.5" stop-color="#4F485F"/><stop offset="0.5833" stop-color="#5F5871"/><stop offset="0.6667" stop-color="#706986"/><stop offset="0.75" stop-color="#837B9B"/><stop offset="0.8333" stop-color="#988EB3"/><stop offset="0.9167" stop-color="#ADA3CC"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#1A1622"/><stop offset="0.1667" stop-color="#231F2C"/><stop offset="0.25" stop-color="#2E2939"/><stop offset="0.3333" stop-color="#3B3547"/><stop offset="0.4167" stop-color="#484257"/><stop offset="0.5" stop-color="#575169"/><stop offset="0.5833" stop-color="#67607B"/><stop offset="0.6667" stop-color="#78708F"/><stop offset="0.75" stop-color="#8A81A3"/><stop offset="0.8333" stop-color="#9D93B8"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient></defs>
+<polygon class="spP" id="sp-piece-LU" points="308,318 400,462 400,598 306,642" fill="url(#sp-fondu-LU)"/>
+<polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
+<polygon class="spP" id="sp-piece-RU" points="630,290 690,290 722,318 722,598 630,642" fill="url(#sp-fondu-RU)"/>
+<g class="spO" fill="none" stroke="#C4B9E6" stroke-opacity=".3" stroke-width="2.5" stroke-linejoin="miter"><polygon points="306,656 400,611 400,810 306,810"/><polygon points="478,562 560,558 616,652 616,790"/><polygon points="630,656 722,611 722,810 630,810"/></g>
+<polygon id="sp-eclat" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
+<!-- plan v9 : moins de traits, croix blanches -->
+<defs><clipPath id="sp-cp0"><polygon points="306,656 400,611 400,810 306,810"/></clipPath><clipPath id="sp-cp1"><polygon points="478,562 560,558 616,652 616,790"/></clipPath><clipPath id="sp-cp2"><polygon points="630,656 722,611 722,810 630,810"/></clipPath><mask id="sp-gm0" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M630 1400V-1400" style="animation-delay:0.87s;animation-duration:0.89s"/></mask><mask id="sp-gm1" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M71.26315789473688 -110L1160.7368421052631 1690" style="animation-delay:0.94s;animation-duration:1.22s"/></mask><mask id="sp-gm2" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M478 1400V-1400" style="animation-delay:1.08s;animation-duration:0.96s"/></mask><mask id="sp-gm3" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M306 -1400V1400" style="animation-delay:1.22s;animation-duration:1.27s"/></mask><mask id="sp-gm4" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-66.73684210526312 -338L1022.7368421052631 1462" style="animation-delay:1.35s;animation-duration:1.18s"/></mask><mask id="sp-gm5" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M1400 810H-1400" style="animation-delay:1.49s;animation-duration:0.87s"/></mask><mask id="sp-gm6" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M722 -1400V1400" style="animation-delay:1.54s;animation-duration:1.21s"/></mask><mask id="sp-gm7" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 733H1400" style="animation-delay:1.69s;animation-duration:1.17s"/></mask><mask id="sp-gm8" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 611H1400" style="animation-delay:1.85s;animation-duration:1.09s"/></mask><mask id="sp-gm9" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M823.6842105263158 -89L-23.68421052631578 1311" style="animation-delay:1.95s;animation-duration:1.28s"/></mask></defs>
+<path class="spGd" d="M630 1400V-1400" mask="url(#sp-gm0)"/>
+<path class="spGd" d="M71.26315789473688 -110L1160.7368421052631 1690" mask="url(#sp-gm1)"/>
+<path class="spGd" d="M478 1400V-1400" mask="url(#sp-gm2)"/>
+<path class="spGd" d="M306 -1400V1400" mask="url(#sp-gm3)"/>
+<path class="spGd" d="M-66.73684210526312 -338L1022.7368421052631 1462" mask="url(#sp-gm4)"/>
+<path class="spGd" d="M1400 810H-1400" mask="url(#sp-gm5)"/>
+<path class="spGd" d="M722 -1400V1400" mask="url(#sp-gm6)"/>
+<path class="spGd" d="M-1400 733H1400" mask="url(#sp-gm7)"/>
+<path class="spGd" d="M-1400 611H1400" mask="url(#sp-gm8)"/>
+<path class="spGd" d="M823.6842105263158 -89L-23.68421052631578 1311" mask="url(#sp-gm9)"/>
+<text class="spLb" x="690" y="540" style="animation-delay:2s">59°</text><text class="spLb" x="752" y="805" style="animation-delay:1.7s">0°</text>
+<path class="spCx" d="M299 656H313M306 649V663" style="animation-delay:1.50s"/>
+<path class="spCx" d="M393 611H407M400 604V618" style="animation-delay:1.58s"/>
+<path class="spCx" d="M393 810H407M400 803V817" style="animation-delay:1.66s"/>
+<path class="spCx" d="M299 810H313M306 803V817" style="animation-delay:1.74s"/>
+<path class="spCx" d="M471 562H485M478 555V569" style="animation-delay:1.82s"/>
+<path class="spCx" d="M553 558H567M560 551V565" style="animation-delay:1.90s"/>
+<path class="spCx" d="M609 652H623M616 645V659" style="animation-delay:1.98s"/>
+<path class="spCx" d="M609 790H623M616 783V797" style="animation-delay:2.06s"/>
+<path class="spCx" d="M623 656H637M630 649V663" style="animation-delay:2.14s"/>
+<path class="spCx" d="M715 611H729M722 604V618" style="animation-delay:2.22s"/>
+<path class="spCx" d="M715 810H729M722 803V817" style="animation-delay:2.30s"/>
+<path class="spCx" d="M623 810H637M630 803V817" style="animation-delay:2.38s"/>
+<g clip-path="url(#sp-cp0)"><path class="spC" pathLength="1" d="M256 690L458 593" style="animation-delay:2.35s"/></g>
+<g clip-path="url(#sp-cp0)"><path class="spC" pathLength="1" d="M460 801L246 801" style="animation-delay:2.83s"/></g>
+<g clip-path="url(#sp-cp1)"><path class="spC" pathLength="1" d="M419 574L620 564" style="animation-delay:2.80s"/></g>
+<g clip-path="url(#sp-cp1)"><path class="spC" pathLength="1" d="M607 592L607 850" style="animation-delay:2.20s"/></g>
+<g clip-path="url(#sp-cp2)"><path class="spC" pathLength="1" d="M580 690L780 593" style="animation-delay:2.04s"/></g>
+<g clip-path="url(#sp-cp2)"><path class="spC" pathLength="1" d="M782 801L570 801" style="animation-delay:2.37s"/></g>
+<circle class="spR2" pathLength="1" cx="514" cy="733" r="208" style="animation-delay:2.9s"/>
+<circle class="spR2" pathLength="1" cx="514" cy="733" r="104" style="animation-delay:3.1s"/>
+<circle class="spR2" pathLength="1" cx="514" cy="733" r="40" style="animation-delay:3.3s"/>
+<path class="spC" pathLength="1" d="M306 733L722 733" style="animation-delay:3.40s;stroke-opacity:.25"/>
+<path class="spC" pathLength="1" d="M410 553L618 913" style="animation-delay:3.57s;stroke-opacity:.25"/>
+<path class="spC" pathLength="1" d="M618 553L410 913" style="animation-delay:3.73s;stroke-opacity:.25"/>
+<circle class="spR2" pathLength="1" cx="640" cy="560" r="61" style="animation-delay:3.7s"/>
+<text class="spW" x="520" y="868" text-anchor="middle">NOÈSIS</text></svg>
+  <p class="bsPhrase">Une plateforme où chacun déclare son but.</p>
 </div>
 
 <!-- ===================== ONBOARDING (première ouverture) ===================== -->
