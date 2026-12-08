@@ -23,7 +23,7 @@
 ## Décisions
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
-- Écran 1 = le chargement : icône N inchangée. À l'ouverture le N est DÉJÀ là et grandit en plein écran (effet d'ouverture d'une app iPhone). Puis plan de construction inspiré de Logo Construct (Framer) : longs repères pointillés qui traversent tout l'écran (horizontaux, verticaux, diagonaux à l'angle du N, angles écrits), points d'ancrage carrés aux sommets des 3 pièces basses, lignes fines parallèles à leurs bords ; et cercles à la Léonard de Vinci / plans d'architecture : carré + grand cercle, cercles concentriques, rayons tous les 30°, 2 cercles excentrés. Maquette v8 : localhost:4187, en attente du oui.
+- Écran 1 = le chargement : icône N inchangée. Le N est DÉJÀ là et grandit jusqu'à la taille actuelle du chargement (min(50vh, 360px)), jamais plus. Plan de construction (Logo Construct + Léonard) PEU chargé pour que le N reste bien visible : ~10 repères pointillés, croix blanches accentuées (pas de carrés) aux sommets des pièces basses, 3 cercles concentriques + 1 excentré, quelques rayons. À la fin le N RÉDUIT (environ 70 %) et une phrase s'écrit en dessous (texte à fournir par Émilien). Maquette v9 : localhost:4188, en attente du oui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
