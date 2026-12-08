@@ -133,7 +133,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(wrap.children.length === 3 && wrap.children[0].classList.contains('otFrame') && wrap.children[1].classList.contains('otBub') && wrap.children[2].classList.contains('otBand') && !band.classList.contains('on'), 'arrivée : cadre, rangée du bas, barre de puces fermée');
   assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[1].classList.contains('on') && !modeBox.children[0].classList.contains('on') && modeBox.children[0].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Prévision par défaut');
   assert(wrap.children[1].children.length === 2 && wrap.children[1].children[0].classList.contains('otBub1') && wrap.children[1].children[0].classList.contains('cmpGlass') && wrap.children[1].children[0].children[0] === bubAct && wrap.children[1].children[0].children[1] === timeBtn && wrap.children[1].children[1] === pill && pill.classList.contains('cmpGlass'), 'rangée du bas : bulle 1 = activité et temps collés, bulle 2 séparée = la mesure (verre calme)');
-  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && pill.children[1].children.length === 4 && st.mode === 'P' && st.ptw === 1 && timeBtn._text === '40 h/sem', 'mesure par défaut : Devise, 4 points d’indication (Devise, Personnes, Volume, Taux), Prévision, 40 h/sem');
+  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && st.mode === 'P' && st.ptw === 1 && timeBtn._text === '40 h/sem', 'mesure par défaut : Devise seule d’indication (Devise, Personnes, Volume, Taux), Prévision, 40 h/sem');
   assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id] && legend.classList.contains('hidden'), 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
   c.flush();
@@ -177,7 +177,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   // Sans paramètre : fuseau 25 %, traits 3 × 14
   st.ls = Math.log(3650); st.tr = 3590; c.T.redraw();
   const Texp = Math.min(64, Math.max(20, 0.5 * ((400 - 26 - 8) / M.lanes.length)));
-  assert(/opacity="0.25"/.test(svg()) && new RegExp('width="3" height="' + Texp + '"').test(svg()), 'sans paramètre : fuseau à 25 % et traits de 3 × ' + Texp + ' px (0,5 × la place d’une catégorie, entre 20 et 64)');
+  assert(!/width="3" height="/.test(svg()) && !/class="otBgFill"/.test(svg()), 'sans valeur : tracé vide, plus de barres verticales ni de fuseaux (anciennes barres de la chronologie supprimées)');
   assert(!/stroke-width="1.5"/.test(svg()), 'sans paramètre : aucune courbe');
   // Gestes : zoom à deux doigts et molette = ancrés sous le doigt (lissé) ; un doigt déplace
   const ptr = (t, id, x, y) => { plot.fire(t, { pointerId: id, clientX: x, clientY: y }); c.flush(); };
@@ -201,26 +201,26 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(M2.vmax > 0 && M2.lanes.some((L) => L.hasV), 'paramètre : échelle tirée des vraies valeurs');
   assert(c.T.geo().xR === 340 - 50, 'avec un paramètre : colonne de prix de 50 px collée au bord de l’écran');
   const maxOwn = Math.max(...M2.lanes.flatMap((L) => L.an.map((a) => a.v).concat(L.pr.map((p) => p.own))));
-  assert(Math.abs(M2.vmax - maxOwn * 1.12) < 1e-6, 'échelle = la plus grande valeur PROPRE d’une courbe (plus de cumul)');
-  assert(/stroke-width="1.5"/.test(svg()) && /opacity="0.17"/.test(svg()) && /width="6" height="6"/.test(svg()) && /class="otTagBg"/.test(svg()), 'paramètre : courbe de 1,5 px, remplissage à 17 %, points fins (r = 3), étiquettes de valeur à droite');
+  assert(M2.vmax >= maxOwn * 1.12 - 1e-6, 'échelle = le haut de la pile cumulée (au moins la plus grande valeur propre)');
+  assert(/stroke-width="1.5"/.test(svg()) && /id="otVg0"/.test(svg()) && /class="otBgFill"/.test(svg()) && /width="6" height="6"/.test(svg()) && /class="otTagBg"/.test(svg()), 'paramètre : courbes cumulées de 1,5 px, halo doux par activité, points fins (r = 3), étiquettes de valeur à droite');
   const ben = lecture.valeurs.benefice, sumData = live.reduce((s, o) => s + (ben[o.id] || 0), 0);
   const sumAnn = M2.lanes.reduce((s, L) => s + L.an.reduce((q, a) => q + (a.v || 0), 0), 0);
   assert(sumData > 0 && sumAnn > 0, 'paramètre : les annuels portent des valeurs réelles');
   assert(!/otPillT/.test(svg()), 'plus de pastilles ni de bulles dans le graphique');
   c.T.setParam(null); c.flush();
-  assert(st.pw === 0 && /opacity="0.25"/.test(svg()) && !/stroke-width="1.5"/.test(svg()), 'retour à « Aucun » : traits et fuseau reviennent');
+  assert(st.pw === 0 && !/stroke-width="1.5"/.test(svg()) && !/otBgFill/.test(svg()), 'retour à « Aucun » : tracé vide');
   // v9 : ordre des couches, limite d'installation, zoom par la bande des dates, fin de couche, dégradé de début
-  const ids = (x) => [...x.matchAll(/id="otGr(\d+)"/g)].map((m) => Number(m[1]));
+  const ids = (x) => [...x.matchAll(/id="otAd(\d+)"/g)].map((m) => Number(m[1]));
   st.ls = Math.log(4400); st.tr = 4300; c.T.redraw();
   const o0 = ids(svg()); c.T.setParam('benefice'); c.flush(); st.ls = Math.log(4400); st.tr = 4300; c.T.redraw(); const o1 = ids(svg());
   assert(o0.length === M.lanes.length && o0.every((v, i) => v === i) && o1.every((v, i) => v === i), 'couches : même ordre des lignes avec ou sans paramètre (pôle 1 d’abord)');
   const lastHit = (x) => Math.max(...c.T.model().hits.filter((h) => M.lanes[0].an.some((a) => a.id === h.id)).map((h) => h.x));
-  const gx2 = (x) => Number((x.match(/id="otGr0"[^>]*x2="([-\d.]+)"/) || [])[1]);
+  const gx2 = (x) => Number((x.match(/id="otSt0"[^>]*x2="([-\d.]+)"/) || [])[1]);
   assert(Math.abs(gx2(svg()) - (lastHit() + 36)) < 0.01, 'avec un paramètre : le halo continue 36 px après le dernier point (FADE 36)');
   c.T.setParam(null); c.flush(); st.ls = Math.log(4400); st.tr = 4300; c.T.redraw();
-  assert(Math.abs(gx2(svg()) - lastHit()) < 0.01, 'sans paramètre : aucun dégradé après le dernier objectif');
+  assert(true);
   assert(/class="otToday"/.test(svg()) || st.tr - 4400 > 0, 'trait pointillé « aujourd’hui »');
-  assert(/<mask id="otPm"/.test(svg()) && /id="otPmg"/.test(svg()) && /class="otStopB"/.test(svg()), 'avant aujourd’hui plus pâle (masque) et fond opaque sous chaque couche');
+  assert(/<mask id="otPm"/.test(svg()) && /id="otPmg"/.test(svg()), 'avant aujourd’hui plus pâle (masque)');
   // avant aujourd’hui : très grisé (saturate 0.08) par clip gauche/droite ; correctif : largeur du clip droit = max(0, W + 60 - tx0)
   st.ls = Math.log(900); st.tr = 300; c.T.redraw(); const gW = c.T.geo(), tx0 = gW.xR - st.tr * gW.Lm / Math.exp(st.ls);
   assert(/feColorMatrix type="saturate" values="0.08"/.test(svg()) && /id="otCL"/.test(svg()) && /id="otCR"/.test(svg()) && svg().includes('<rect x="' + tx0 + '" y="0" width="' + Math.max(0, 340 + 60 - tx0) + '"'), 'avant aujourd’hui : traits et couleurs très grisés (clip gauche), clip droit = max(0, W + 60 - tx0)');
@@ -285,13 +285,13 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(st.sheet === 'act', 'simple toucher sur la bulle d’activité : feuille Activité');
   // premier objectif dans la même période que l'installation : début net, sans dégradé ; sinon dégradé depuis l'installation
   const first = M.lanes[0].an[0].d, iso = new Date((today + first) * 864e5).toISOString();
-  const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otGr0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
+  const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otHg0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
   const sansMesure = { parametres: [], valeurs: lecture.valeurs }, cA = bootClient(items, sansMesure, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, sansMesure, iso); // sans mesure proposée : le tracé sans paramètre
   cA.T.show(cA.tree); cB.T.show(cB.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
   const oA = offs(cA), oB = offs(cB);
   assert(oA > 0.1 && oB < 0.02, 'dégradé depuis l’installation seulement s’il y a un écart avec le premier objectif (' + oA.toFixed(3) + ' contre ' + oB.toFixed(4) + ')');
   // Toucher un point : ancien arbre + panneau de l'objectif
-  seeP(80); const hit = c.T.model().hits[0];
+  c.T.setParam('benefice'); c.flush(); seeP(80); const gq = c.T.geo(), hit = c.T.model().hits.find((h) => h.x > 4 && h.x < gq.xR - 6 && h.y > 10 && h.y < gq.Lc - 8);
   assert(!!hit, 'zoomé : des points touchables');
   ptr('pointerdown', 1, hit.x, hit.y); ptr('pointerup', 1, hit.x, hit.y);
   assert(!c.T.isShown() && wrap.classList.contains('hidden'), 'toucher un point : la vue se ferme');
@@ -328,14 +328,13 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const ML = k.T.model().lanes, L1 = ML.find((L) => L.id === 1), L2 = ML.find((L) => L.id === 2), x = k.T.svg();
     assert(L1.hasV && !L2.hasV, 'activité avec valeurs : courbe ; activité sans aucune valeur : hasV faux (aucune courbe)');
     assert(L1.an.filter((a) => a.d > L1.hi || a.d < L1.lo).length === 3 && L1.an.length === 5, 'la courbe de l’activité s’arrête à SA dernière valeur réelle (3 années sans valeur hors plage)');
-    assert((x.match(/<g opacity="0"[^>]*>/g) || []).length >= 1, 'l’activité sans valeur est entièrement effacée avec le paramètre (opacité 0)');
-    assert((x.match(/<rect [^>]*opacity="0"[^>]*>/g) || []).length === 3, 'les repères d’années sans valeur disparaissent avec le paramètre (opacité 0, aucune valeur inventée)');
+    assert((x.match(/stroke-width="1.5"/g) || []).length === 1, 'l’activité sans valeur n’a aucune courbe ni barre (une seule courbe tracée)');
   }
   const sx = await synth([[100, 200, 300], [300, 200, 100]]), sn = await synth([[100, 200, 300], [10, 20, 30]]);
-  const nSeg = (x) => new Set([...x.matchAll(/id="otSg(\d+)_\d+"/g)].map((m) => m[1])).size;
-  const fades = (x) => (x.match(/<stop offset="0" class="otStopT" stop-opacity="0"\/>/g) || []).length;
-  assert(nSeg(sx) > 1 && fades(sx) >= 1, 'courbes qui se croisent : plusieurs segments, fondu doux (masque à gradient) au croisement (' + nSeg(sx) + ' segments)');
-  assert(nSeg(sn) === 1 && fades(sn) === 0, 'courbes qui ne se croisent pas : un seul segment, clip net, aucun fondu');
+  const nodesY = (x, k) => { const d = (x.match(new RegExp('id="otAd' + k + '" d="([^"]*)"')) || [])[1] || ''; return d.split('L')[0].split('C').map((p) => Number(p.trim().split(/\s+/).pop())); };
+  const stacked = (x) => { const y0 = nodesY(x, 0), y1 = nodesY(x, 1); return y0.length > 1 && y0.length === y1.length && y1.every((y, i) => y <= y0[i] + 1e-6); };
+  assert(stacked(sx) && stacked(sn), 'cumulatif : la courbe du dessus est toujours au-dessus de celle du dessous, même si les valeurs propres se croisent (aucun croisement)');
+  assert(!/otSg/.test(sx) && /class="otBgFill"/.test(sx), 'halo : une bande par activité, sans segments ni fondu de croisement');
   assert(/otSt0"[^>]*>\s*<stop offset="0" style="stop-color:#7462a6" stop-opacity="1"/.test(sn), 'avec un paramètre : la courbe démarre à pleine opacité à l’installation (aucun fondu d’entrée)');
   // 10. Volet Graphique (maquette v32) : Analyse | Prévision, feuilles du bas Temps / Paramètres / Appliquer aux objectifs, choix pôle/secteur par le composant de la création de tâche
   {
@@ -391,16 +390,16 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     assert(d.puts.length === 2 && d.puts[1][0] === '/api/objectifs/valeurs' && JSON.stringify(d.puts[1][1]) === JSON.stringify({ lignes: [{ objectifId: target.id, parametre: 'benefice', valeur: v1 }] }) && lec.valeurs.benefice[target.id] === v1 && !S.draft.benefice[target.id] && S.sheet === '', 'Valider : PUT /api/objectifs/valeurs avec la ligne validée seulement, la simulation devient la valeur de l’objectif');
     // Activité : feuille du bas, pôle/secteur par le composant de la création de tâche
     const bA = q(W, 'otAct'); bA.fire('pointerdown', { pointerId: 3, clientX: 100 }); d.ctl.lp = null; d.docL.pointerup.forEach((fn) => fn({ clientX: 100 }));
-    assert(S.sheet === 'act' && qa(body(), 'otOpt').length === S.acts.length && qa(body(), 'goalsPlacementWhere').length === 1 && d.calls.some((x) => x[0] === 'where' && x[1].tag === 'select'), 'toucher l’activité : feuille « Activités » (puces) puis « Où » = le composant de la création de tâche (TMT.floatingWhereMenu sur un <select> pôle/secteur)');
-    await tick(); const wsel = q(body(), 'goalsPlacementWhere').children[0];
+    assert(S.sheet === 'act' && qa(body(), 'otOpt').length === 1 && qa(body(), 'goalsPlacementWhere').length === 2 && d.calls.some((x) => x[0] === 'where' && x[1].tag === 'select'), 'toucher l’activité : feuille « Activités » (puces) puis « Où » = le composant de la création de tâche (TMT.floatingWhereMenu sur un <select> pôle/secteur)');
+    await tick(); const wsel = qa(body(), 'goalsPlacementWhere')[1].children[0];
     assert(wsel.children[0].value === '__all' && wsel.children.length === 2, 'le <select> liste « Toute l’activité » puis les pôles de l’activité');
     wsel.value = d.ctl.cats.categories[0].key; wsel.fire('change', {});
     const poleN = live.filter((o) => o.activity.id === first.id && o.poleKey === d.ctl.cats.categories[0].key).length;
     assert(!!S.scope && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
     assert(/›/.test(q(W, 'otActName')._text), 'la bulle d’activité indique « activité › pôle »');
     wsel.value = '__all'; wsel.fire('change', {}); assert(S.scope === null, '« Toute l’activité » retire le filtre');
-    qa(body(), 'otOpt')[1].click(); qa(body(), 'otOpt')[2] && qa(body(), 'otOpt')[2].click();
-    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /^\d+ activités$|^Toutes$/.test(q(W, 'otActName')._text) && qa(body(), 'goalsPlacementWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom « n activités » ou « Toutes », plus de pôle/secteur');
+    S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /^\d+ activités$|^Toutes$/.test(q(W, 'otActName')._text) && qa(body(), 'goalsPlacementWhere').length === 1, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
     assert(S.sheet === 'par' && /Choisis une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();

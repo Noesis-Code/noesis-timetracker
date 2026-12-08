@@ -9,10 +9,8 @@
  * AXE : les années toujours visibles (’27 si la place manque, multiples de 5 plus marqués) ; les périodes (P2…P13, année = 13 périodes de 28 jours, MÊME grille que le serveur : année qui commence au premier lundi de janvier)
  *   apparaissent en fondu : d'abord 1 sur 4 (P5, P9), puis 1 sur 2 (P3, P7, P11), puis toutes.
  * DEUX NIVEAUX : un objectif annuel par année et par activité (le pluriannuel s'affiche comme un annuel) ; les objectifs périodiques n'apparaissent (fondu) que lorsque les premières périodes apparaissent.
- * SANS PARAMÈTRE : traits verticaux (3 × 14 px) reliés par un fuseau de même hauteur (couleur de l'activité à 25 %). AVEC UN PARAMÈTRE (valeurs réelles, GET /api/objectifs/valeurs) : points fins, UNE courbe de 1,5 px par activité
- *   à SA valeur propre (plus de cumul : les courbes peuvent se croiser), remplissage à 17 % ; transition animée (st.pw). Le début de la courbe démarre à pleine opacité à la date d'installation (ligne plate), la fin s'efface sur FADE px.
- *   REMPLISSAGES : dessinés par rang (le haut d'abord, la courbe du dessous TOUJOURS en dernier, au-dessus des autres), par segments où l'ordre est constant ; AU CROISEMENT seulement, fondu horizontal doux (WR de demi-largeur) ;
- *   une courbe qui ne change pas de rang n'a aucun fondu. Aucun dégradé de haut en bas. Avant aujourd'hui (pointillé) : traits et couleurs très grisés (clip gauche + saturate 0.08).
+ * SANS VALEUR : tracé vide (les anciennes barres verticales et fuseaux de la chronologie sont supprimés). AVEC UN PARAMÈTRE (valeurs réelles, GET /api/objectifs/valeurs) : points fins et UNE courbe de 1,5 px par activité ; transition animée (st.pw). Le début démarre à la date d'installation, la fin s'efface sur FADE px.
+ *   CUMULATIF (défaut) : courbes empilées (chaque courbe = somme cumulée, jamais de croisement), bande de halo doux par activité ; « Comparer » (feuille Activité, provisoire en mémoire) : courbes libres sans remplissage. Aucune barre : sans valeur, le tracé reste vide.
  *   Points proches : fusion « goutte d'eau » (filtre gooey), nombre AU-DESSUS du groupe une fois fusionnés.
  * TOUCHER UN POINT : ouvre le volet Objectifs (l'arbre, inchangé : déléguer, fusionner, etc. y restent) avec le panneau de l'objectif (TMT.objectifsView.openEdit).
  * Branché par bilan-blocs.js (show(conteneur) / hide) : le graphique vit dans le conteneur du Bilan, qui publie ses propres marges (--ar-top, --ar-bot, --ar-pad) lues ici par héritage CSS. */
@@ -25,8 +23,8 @@
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'P', ana: 0, tana: 0, acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '' };
-  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, dotsEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+    mode: 'P', ana: 0, tana: 0, acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
+  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -90,7 +88,12 @@
       return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi };
     });
     // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe AFFICHÉE (les activités masquées ne comptent pas).
-    var mx = 0; ls2.forEach(function (L) { if (st.off[L.id]) return; L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
+    var mx = 0, shown = ls2.filter(function (L) { return !st.off[L.id]; });
+    if (st.cmp) shown.forEach(function (L) { L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
+    else { // cumulatif : le haut de la pile = somme des valeurs de toutes les activités affichées, à chaque date où une valeur existe
+      var ds = {}; shown.forEach(function (L) { L.an.forEach(function (a) { ds[a.d] = 1; }); L.pr.forEach(function (p) { ds[p.d] = 1; }); });
+      Object.keys(ds).forEach(function (d) { var tot = 0; shown.forEach(function (L) { var pp = L.an.map(function (a) { return { m: a.d, v: a.v }; }).concat(L.pr.map(function (p) { return { m: p.d, v: p.own }; })).sort(function (a, b) { return a.m - b.m; }); tot += interp(pp, +d); }); mx = Math.max(mx, tot); });
+    }
     return { lanes: ls2, mx: mx };
   }
 
@@ -182,8 +185,9 @@
       return { L: L, k: k, cc: lanesTop + k * laneSz + laneSz / 2, an: an, pr: pr, all: all };
     }).filter(function (Lk) { return Lk.all.length; });
     function vAt(Lk, x) { return interp(Lk.all, x); }
-    function Yv(Lk, x) { return lerp(Lk.cc, yS(vAt(Lk, Math.min(x, Lk.lx))), pw); }
-    L2.forEach(function (Lk) { Lk.lx = Lk.all[Lk.all.length - 1].m; });
+    function cv(Lk, x) { var s = 0, j = st.cmp ? Lk.i : 0; for (; j <= Lk.i; j++) s += vAt(L2[j], Math.min(x, L2[j].lx)); return s; } // cumulatif (défaut) : chaque courbe = somme cumulée des activités jusqu'à elle (jamais de croisement) ; « Comparer » : la valeur propre
+    function Yv(Lk, x) { return lerp(Lk.cc, yS(cv(Lk, x)), pw); }
+    L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
     if (st.axHiP) o += '<rect class="otHi" x="' + (xR + 1) + '" y="10" width="' + Math.max(0, W - xR - 2) + '" height="' + (Lc - 10) + '" rx="8"/>';
     if (pw > .02 && pd) {
@@ -193,44 +197,36 @@
       Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmt(v) + unit + '</text>'; });
     }
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
-    // Remplissages : dégradés propres à chaque courbe, tracé réutilisé (<use>) par rang.
+    // Remplissages (cumulatif) : une bande par activité entre sa courbe et celle du dessous, halo doux vertical de sa couleur (opaque en haut, transparent en bas). Dessinées de la plus haute à la plus basse : chaque bande recouvre le fond de la précédente, aucun mélange de couleurs.
     var defs = '';
     L2.forEach(function (Lk) {
       var k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(Lk.L.color || ''), lx = Lk.lx, endX = lx + FADE * pw, fx = Math.max(all[0].m, instX + 1);
       var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
-      var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + endX + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopB"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
-      defs += GR('otGr', col, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otBg', null, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otSt', col, [[0, pw], [o1, 1], [o2, 1], [o3, 0]]);
+      var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + endX + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopT"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
+      defs += GR('otHg', null, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otSt', col, [[0, pw], [o1, 1], [o2, 1], [o3, 0]]);
+      defs += '<mask id="otFm' + k + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="0" y="0" width="' + W + '" height="' + H + '"><rect x="0" y="0" width="' + W + '" height="' + H + '" style="fill:url(#otHg' + k + ')"/></mask>';
+      defs += '<linearGradient id="otVg' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, .4, pw) + '"/><stop offset="1" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, 0, pw) + '"/></linearGradient>';
       var xs = [instX].concat(grid.filter(function (x) { return x > instX && x < endX; })).concat([endX]);
-      var pts = xs.map(function (x) { return { x: x, y: lerp(cc - T / 2, yS(vAt(Lk, Math.min(x, lx))), pw) }; }), bot = lerp(cc + T / 2, y0, pw);
+      var pts = xs.map(function (x) { return { x: x, y: lerp(cc - T / 2, yS(cv(Lk, Math.min(x, lx))), pw) }; }), bot = lerp(cc + T / 2, y0, pw);
       Lk.ld = curve(pts, 'M'); defs += '<path id="otAd' + k + '" d="' + Lk.ld + 'L' + endX + ' ' + bot + 'L' + instX + ' ' + bot + 'Z"/>';
     });
     o += '<defs>' + defs + '</defs>';
-    // Ordre de dessin : par rang (le haut d'abord, la courbe du dessous TOUJOURS en dernier, au-dessus des autres), par segments où l'ordre est constant.
-    // Seul un croisement de deux courbes a un fondu horizontal doux (WR de demi-largeur) ; une courbe qui ne change pas de rang a un clip net.
-    var segs = [], xe = xR + 4;
-    function ov(Lk, x) { return (x > Lk.lx + FADE * pw + 1 || x < instX - 1) ? -1e9 : vAt(Lk, Math.min(x, Lk.lx)); } // une courbe hors de sa plage vivante est ignorée
-    function ord(x) { return L2.map(function (_, i) { return i; }).sort(function (a, b) { return ov(L2[b], x) - ov(L2[a], x); }); }
-    if (pw > .02 && L2.length > 1) { var cur = null, ps0 = ''; for (var xx = 0; xx <= xe; xx += 2) { var od = ord(xx), sg = od.join(); if (cur === null) { cur = { x0: 0, ord: od }; ps0 = sg; } else if (sg !== ps0) { cur.x1 = xx - 1; segs.push(cur); cur = { x0: xx - 1, ord: od }; ps0 = sg; } } cur.x1 = xe; segs.push(cur); }
-    else segs = [{ x0: 0, x1: xe, ord: L2.map(function (_, i) { return i; }) }];
-    var s = '', cps = '', pmA = pw >= .999 ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
-    if (L2.length) for (var idx = 0; idx < L2.length; idx++) segs.forEach(function (sg, n) {
-      var tw = sg.x1 - sg.x0 + 2 * WR, oa = cl(2 * WR / tw, 0, 1), ob = cl((tw - 2 * WR) / tw, oa, 1), last = n === segs.length - 1, i = sg.ord[idx];
-      var k = L2[i].k, op = lerp(.25, .17, pw), id = n + '_' + i, sr = n > 0 && segs[n - 1].ord.indexOf(i) !== idx, er = !last && segs[n + 1].ord.indexOf(i) !== idx, cx0 = sr ? sg.x0 - WR : sg.x0, cx1 = er ? sg.x1 + WR : sg.x1;
-      cps += '<clipPath id="otSg' + id + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"/></clipPath>' + (!sr && !er ? '' : '<linearGradient id="otSq' + id + '" gradientUnits="userSpaceOnUse" x1="' + (sg.x0 - WR) + '" y1="0" x2="' + (sg.x1 + WR) + '" y2="0"><stop offset="0" class="otStopT" stop-opacity="' + (sr ? 0 : 1) + '"/><stop offset="' + oa + '" class="otStopT"/><stop offset="' + ob + '" class="otStopT"/><stop offset="1" class="otStopT" stop-opacity="' + (er ? 0 : 1) + '"/></linearGradient><mask id="otSm' + id + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '"><rect x="' + cx0 + '" y="0" width="' + (cx1 - cx0) + '" height="' + H + '" style="fill:url(#otSq' + id + ')"/></mask>');
-      s += '<g opacity="' + (L2[i].L.hasV ? 1 : 1 - pw) + '"><g clip-path="url(#otSg' + id + ')"' + (!sr && !er ? '' : ' mask="url(#otSm' + id + ')"') + '><use href="#otAd' + k + '" style="fill:url(#otBg' + k + ')"/><g' + pmA + '><use href="#otAd' + k + '" style="fill:url(#otGr' + k + ')" opacity="' + op + '"/></g></g></g>';
-    });
-    o += '<defs>' + cps + '</defs>';
+    var s = '', pmA = pw >= .999 ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
+    for (var idx = L2.length - 1; idx >= 0; idx--) { // de la bande du haut à celle du bas ; « Comparer » : courbes libres, sans remplissage
+      var Lf = L2[idx], k = Lf.k, fo = st.cmp || !Lf.L.hasV ? 0 : pw;
+      if (fo > .001) s += '<g opacity="' + fo + '" mask="url(#otFm' + k + ')"><use href="#otAd' + k + '" class="otBgFill"/><g' + pmA + '><use href="#otAd' + k + '" style="fill:url(#otVg' + k + ')"/></g></g>';
+    }
     // Courbes, traits et points de chaque activité (au-dessus de tous les remplissages).
     L2.forEach(function (Lk) {
       var L = Lk.L, k = Lk.k, col = esc(L.color || ''), t2 = '';
       if (pw > .02) t2 += '<path d="' + Lk.ld + '" fill="none" style="stroke:url(#otSt' + k + ')" stroke-width="1.5" stroke-linejoin="round" opacity="' + pw + '"/>';
-      var hw = lerp(1.5, 3, pw), hh = lerp(T / 2, 3, pw);
-      var shape = function (x, y, out) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"' + (out ? ' opacity="' + (1 - pw) + '"' : '') + '/>'; };
+      var hw = 3, hh = 3; // points fins sur la courbe (les anciennes barres verticales de la chronologie n'existent plus)
+      var shape = function (x, y, out) { return '<rect x="' + (x - hw) + '" y="' + (y - hh) + '" width="' + (2 * hw) + '" height="' + (2 * hh) + '" rx="' + hw + '" style="fill:' + col + '"' + '' + '/>'; };
       var ga = '', dots = '';
       Lk.an.forEach(function (a) {
         if (a.m < -20 || a.m > W + 20) return;
-        var yy = Yv(Lk, a.m); ga += shape(a.m, yy, a.out); if (!(a.out && pw > .5)) hits.push({ x: a.m, y: yy, id: a.id });
-        if (ra > 0 && a.n > 0) { var cnt = Math.min(a.n, 6); for (var d = 0; d < cnt; d++) dots += '<circle cx="' + (a.m + (d - (cnt - 1) / 2) * 4.5) + '" cy="' + (yy + hh + 7) + '" r="1.5" style="fill:' + col + '" opacity="' + (ra * (1 - pw)) + '"/>'; }
+        var yy = Yv(Lk, a.m); ga += shape(a.m, yy, a.out); if (!a.out && pw > .5) hits.push({ x: a.m, y: yy, id: a.id });
+        
       });
       t2 += '<g filter="url(#otGoo)">' + ga + '</g>' + dots;
       if (ra > 0) {
@@ -239,12 +235,12 @@
         var gp = '', txt = '';
         grp.forEach(function (gr) {
           var n = gr.items.length, mean = gr.items.reduce(function (s2, p) { return s2 + p.m; }, 0) / n, gm = 0, my = 1e9;
-          for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yv(Lk, gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq, gr.items[q].out); if (ra > .3 && !(gr.items[q].out && pw > .5)) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
+          for (var q = 0; q < n; q++) { if (q) gm = Math.max(gm, gr.items[q].m - gr.items[q - 1].m); var yq = Yv(Lk, gr.items[q].m); my = Math.min(my, yq); gp += shape(gr.items[q].m, yq, gr.items[q].out); if (ra > .3 && !gr.items[q].out && pw > .5) hits.push({ x: gr.items[q].m, y: yq, id: gr.items[q].id }); }
           if (n > 1) { var al = cl((GAP - 3 - gm) / 2.5, 0, 1); if (al > 0) txt += '<text x="' + mean + '" y="' + (my - hh - 6) + '" style="fill:' + col + '" font-size="10" text-anchor="middle" opacity="' + al + '">' + n + '</text>'; }
         });
         t2 += '<g opacity="' + ra + '"><g filter="url(#otGoo)">' + gp + '</g>' + txt + '</g>';
       }
-      s += '<g opacity="' + (L.hasV ? 1 : 1 - pw) + '"' + pmA + '>' + t2 + '</g>';
+      if (L.hasV && pw > .02) s += '<g opacity="' + pw + '"' + pmA + '>' + t2 + '</g>';
     });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
     o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
@@ -255,8 +251,8 @@
         if (!Lk.L.hasV) return;
         var lx = Lk.lx; if (Lk.all[0].m > xR) return;
         var ended = lx < xR, xe2 = ended ? lx : xR; if (xe2 < pL) return;
-        var yc = yS(vAt(Lk, xe2)), va = cl((yc - 10) / 12, 0, 1) * cl((Lc - yc + 2) / 10, 0, 1); if (va <= 0) return;
-        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 14, Lc - 8), ended: ended, xe: xe2, val: vAt(Lk, xe2) * tmf });
+        var yc = yS(cv(Lk, xe2)), va = cl((yc - 10) / 12, 0, 1) * cl((Lc - yc + 2) / 10, 0, 1); if (va <= 0) return;
+        tg.push({ Lk: Lk, va: va, y: yc, ty: cl(yc, 14, Lc - 8), ended: ended, xe: xe2, val: cv(Lk, xe2) * tmf });
       });
       tg.sort(function (a, b) { return a.ty - b.ty; }); for (var q = 1; q < tg.length; q++) if (tg[q].ty < tg[q - 1].ty + 18) tg[q].ty = tg[q - 1].ty + 18;
       tg.forEach(function (g2) {
@@ -349,8 +345,7 @@
   function oneShown() { for (var i = 0; i < st.acts.length; i++) if (!st.off[st.acts[i].id]) return st.acts[i]; return null; }
   function renderPill() {
     if (!pill) return;
-    var pd = paramDef(), op = options(); nameEl.textContent = pd ? pd.nom : ''; dotsEl.textContent = '';
-    op.forEach(function (_, i) { dotsEl.appendChild(el('span', 'otDot' + (i === st.pi ? ' on' : ''))); });
+    var pd = paramDef(); nameEl.textContent = pd ? pd.nom : '';
   }
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
   function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
@@ -457,11 +452,22 @@
     sel.addEventListener('change', function () { var v = sel.value, x = idx[v]; st.scope = v === '__all' || !x ? null : { actId: act.id, poleKey: x.poleKey, categoryKey: x.categoryKey, label: x.label }; prepare(); renderBubble(); draw(); });
     return field;
   }
+  function actField() { // choix de l'activité : même modèle que « Où » de la création de tâche (select masqué + menu flottant TMT.floatingWhereMenu)
+    var field = el('div', 'goalsPlacementField'), wr = el('div', 'goalsPlacementWhere'), sel = document.createElement('select'), one = oneShown();
+    if (nShown() !== 1) { var mix = el('option', null, nShown() + ' ' + tr('activités')); mix.value = '__multi'; sel.appendChild(mix); }
+    st.acts.forEach(function (a) { var o = el('option', null, a.name); o.value = String(a.id); sel.appendChild(o); });
+    sel.value = one && nShown() === 1 ? String(one.id) : '__multi';
+    wr.appendChild(sel); field.appendChild(wr);
+    if (TMT.floatingWhereMenu) TMT.floatingWhereMenu(sel);
+    sel.addEventListener('change', function () { if (sel.value !== '__multi') setAct(Number(sel.value)); });
+    return field;
+  }
   function actSheet() {
-    var n = nShown(), one = oneShown(), nodes = [el('div', 'otSub', tr('Activités'))], w = el('div', 'otChips');
-    st.acts.forEach(function (a) { var b = el('button', 'otOpt' + (st.off[a.id] ? '' : ' on'), a.name); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true'); b.addEventListener('click', function () { togAct(a.id); }); w.appendChild(b); });
-    nodes.push(w);
-    if (n === 1 && one) { nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSub', tr('Où'))); nodes.push(whereField(one)); }
+    var n = nShown(), one = oneShown(), nodes = [el('div', 'otSub', tr('Activité')), actField()];
+    if (n === 1 && one) { nodes.push(el('div', 'otSub', tr('Où'))); nodes.push(whereField(one)); }
+    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false'); // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucune table de scénarios côté serveur)
+    cmp.addEventListener('click', function () { st.cmp = !st.cmp; prepare(); draw(); actSheet(); });
+    nodes.push(el('div', 'otDv')); nodes.push(cmp);
     showSheet('act', tr('Activités'), nodes, [cta(tr('Appliquer'), '', closeSheet)]);
   }
 
@@ -550,7 +556,7 @@
     timeBtn = el('button', 'otTime'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Temps')); timeBtn.addEventListener('click', timeSheet);
     b1.appendChild(bubAct); b1.appendChild(timeBtn);
     pill = el('button', 'otMeasure cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
-    nameEl = el('span', 'otMeasureName'); dotsEl = el('span', 'otDots'); pill.appendChild(nameEl); pill.appendChild(dotsEl);
+    nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
     bub.appendChild(b1); bub.appendChild(pill);
     band = el('div', 'otBand');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
@@ -576,7 +582,7 @@
   }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'P'; st.ana = st.tana = 0; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'P'; st.cmp = false; st.ana = st.tana = 0; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden');
     resetView(); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();
