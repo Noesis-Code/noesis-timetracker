@@ -3,7 +3,7 @@
 **À lire EN PREMIER, avant CLAUDE.md, les règles de design et toute proposition.** Une ligne par décision d'Émilien, datée. Une décision plus récente annule l'ancienne (« annule : … »). En cas de conflit avec un autre document, ce fichier gagne. Chaque décision se note ICI dans le tour même où Émilien la donne.
 
 ## Mis de côté — ne jamais mentionner ni proposer
-- **Trade Tracker** : mis de côté (répété plusieurs fois, dont le 7 déc. 2026). Ni dans les volets, ni dans les modules, ni dans les règles, ni dans les propositions. Annule : « Trade Tracker volet fixe », le chantier permanent Trade de CLAUDE.md et R18/F3 sur ce point.
+- **Trade Tracker** : mis de côté POUR L'INSTANT, peut-être gardé plus tard (7 déc. 2026). Ne pas en parler, ne pas le lister ni le proposer, ne rien y toucher et ne rien supprimer à son sujet.
 
 ## Volets et barre (7 déc. 2026)
 - Chrono = 2 pages seulement : Chrono | Statistiques (Feuille de temps + Répartition). Plus de 3e page « activités partagées », plus de graphique dans le Chrono.
