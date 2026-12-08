@@ -23,5 +23,5 @@ Extrait de `DESIGN.md` et des règles R1–R56. En cas de doute, le CSS fait foi
 - Champs : fond `--card`, focus violet + halo. Interrupteur `.toggleSwitch`.
 
 ## Nouveautés validées (ajoutées ici APRÈS le oui d'Émilien)
-- Écran d'accueil (8 déc. 2026, v34) : petit N + phrase lilas Jost léger + bouton « Commencer » pilule violette (#9C8CC8, texte #15111C) + lien lilas « J'ai déjà un compte ».
+- Écran d'accueil (8 déc. 2026, v34) : petit N + phrase « Viser haut. Planifier juste. / Converger ici. » (Jost léger, violet #9C8CC8 avec un reflet lilas #C4B9E6 en bande courte, gauche à droite, 3,2 s, v41) + bouton « Commencer » pilule violette (#9C8CC8, texte #15111C) + lien lilas « J'ai déjà un compte ».
 - Feuille « Se connecter » (8 déc. 2026, v35) : monte du bas en verre calme (EXCEPTION demandée par Émilien à « pop-up centré »), ✕ 44 px en haut à droite, Apple violet plein, Google et courriel en verre lilas ; le N grandit (×0,46) pendant que phrase et boutons s'effacent.
