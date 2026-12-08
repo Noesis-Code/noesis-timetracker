@@ -408,12 +408,12 @@
   function buildSheet() {
     if (sheet) return;
     dim = el('div', 'otDim'); dim.addEventListener('click', function () { if (Date.now() - (st.sheetAt || 0) < 350) return; closeSheet(); }); // le clic qui suit l'ouverture (relâchement du doigt) ne ferme pas la feuille
-    sheet = el('div', 'otSheet cmpGlass'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
-    var head = el('div', 'otSheetHead'); shTitle = el('span', 'otSheetTitle');
-    var x = TMT.ui && TMT.ui.closeBtn ? TMT.ui.closeBtn(closeSheet, tr('Fermer')) : el('button', 'cmpClose'); x.classList.add('otSheetX');
+    sheet = el('div', 'otSheet cmpSheet cmpGlass'); sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+    var head = el('div', 'cmpSheetHead'); shTitle = el('span', 'cmpSheetTitle');
+    var x = TMT.ui && TMT.ui.closeBtn ? TMT.ui.closeBtn(closeSheet, tr('Fermer')) : el('button', 'cmpClose'); x.classList.add('cmpSheetX');
     if (!(TMT.ui && TMT.ui.closeBtn)) { x.type = 'button'; x.setAttribute('aria-label', tr('Fermer')); x.addEventListener('click', closeSheet); }
     head.appendChild(shTitle); head.appendChild(x);
-    shBody = el('div', 'otSheetBody'); shFoot = el('div', 'otSheetFoot');
+    shBody = el('div', 'cmpSheetBody'); shFoot = el('div', 'otSheetFoot');
     sheet.appendChild(head); sheet.appendChild(shBody); sheet.appendChild(shFoot);
     document.body.appendChild(dim); document.body.appendChild(sheet);
   }

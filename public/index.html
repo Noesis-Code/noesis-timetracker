@@ -1611,13 +1611,13 @@
 
          ⚠️ Le GRAPHIQUE n'ouvre PAS cette fenêtre (précision d'Emilien) : il
          garde son appui qui affiche le nombre d'heures enregistrées. -->
-    <div id="categoryStatsModal" class="communityMembersModal hidden">
-      <div class="communityMembersModalCard cmpGlass">
-        <div class="viewProfileIdentity">
-          <span class="identityName" id="categoryStatsTitle"></span>
-          <button type="button" class="cmpClose" id="categoryStatsClose" aria-label="Fermer">✕</button>
+    <div id="categoryStatsModal" class="communityMembersModal cmpSheetHost hidden">
+      <div class="communityMembersModalCard cmpSheet cmpGlass">
+        <div class="cmpSheetHead">
+          <span class="cmpSheetTitle" id="categoryStatsTitle"></span>
+          <button type="button" class="cmpClose cmpSheetX" id="categoryStatsClose" aria-label="Fermer">✕</button>
         </div>
-        <div id="categoryStatsScroll" class="viewProfileScroll">
+        <div id="categoryStatsScroll" class="viewProfileScroll cmpSheetBody">
           <!-- Feuille de temps — MÊME structure que #statsTimesheetBlock du
                volet Statistiques (demande d'Emilien du 4 septembre 2026 :
                « le même visuel et les mêmes fonctionnalités »). Elle est
