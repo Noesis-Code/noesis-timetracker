@@ -24,3 +24,4 @@ Décision d'Émilien, 8 déc. 2026. Code : `server/lib/oauth.js`, `server/routes
 - Consentement : conditions acceptées implicitement à la création (aucun texte sur la feuille) ; à décider avec Émilien (Loi 25).
 - Google web : fenêtre « One Tap » ; peut être bloquée par le navigateur (message « Connexion annulée »).
 - Écrans suivants (planification des activités, onboarding) : plus tard.
+- Sécurité : un compte créé par courriel + mot de passe n'est JAMAIS lié automatiquement (409 « Connecte-toi avec ton courriel ») ; liaison par courriel seulement si le compte est déjà relié à Apple/Google.
