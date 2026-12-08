@@ -1100,9 +1100,17 @@
   // indéfiniment (voir le filet de sécurité à cet endroit). Ici on ne fait
   // que dire QUAND : dès que l'un des deux écrans de l'app est prêt à être
   // montré. Idempotent, donc sans risque à appeler plusieurs fois.
-  function dismissBootSplash() {
-    if (typeof window.hideBootSplash === 'function') window.hideBootSplash();
+  // mode 'welcome' (premier lancement, aucun profil) : l'écran devient l'accueil (N, phrase, 2 boutons) et ne
+  // s'efface que par un appui (voir window.bsWelcomeAction juste dessous).
+  function dismissBootSplash(mode) {
+    if (typeof window.hideBootSplash === 'function') window.hideBootSplash(mode === 'welcome' ? 'welcome' : undefined);
   }
+  // Boutons de l'accueil : « Commencer » = premier écran de l'onboarding (création, déjà affiché dessous) ;
+  // « J’ai déjà un compte » = même bascule que le lien « J'ai déjà un compte » de l'onboarding (recherche du profil).
+  window.bsWelcomeAction = function (kind) {
+    if (kind === 'login') { $('onbSwitchToExisting').click(); return; }
+    if ($('onbCreate').classList.contains('hidden')) $('onbSwitchToCreate').click();
+  };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
   // un onglet de navigateur "classique" (pas encore ajoutée à l'écran
@@ -1123,13 +1131,13 @@
       window.navigator.standalone === true;
   }
 
-  function showOnboarding() {
+  function showOnboarding(welcome) {
     $('onboarding').classList.remove('hidden');
     $('app').classList.add('hidden');
     // Premier lancement (aucun profil connu) : c'est l'affichage de
     // l'onboarding, et non showApp(), qui marque la fin du "chargement" —
     // il n'y a rien d'autre à attendre à ce stade.
-    dismissBootSplash();
+    dismissBootSplash(welcome ? 'welcome' : undefined);
   }
 
   // Mesure la hauteur réelle de .topbar (marge de sécurité iOS/Android
@@ -17025,7 +17033,7 @@
   } else {
     applyTheme('dark');
     applyLang('fr'); // français par défaut depuis le 9 sept. 2026 (chantier « Français par défaut », Charte de la langue française) pour un tout nouveau compte
-    showOnboarding();
+    showOnboarding(true);
   }
 
   // ===================== window.TMT — export des utilitaires généraux =====================
