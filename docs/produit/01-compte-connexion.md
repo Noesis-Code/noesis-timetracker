@@ -27,6 +27,7 @@
 - CODÉ (maquette v21, sans angles, 8 déc. 2026) : N déjà à sa taille ; plan construit en désordre (un point n'apparaît qu'après le trait qui passe par lui) ; un seul cercle, autour du triangle ; le triangle se colorie en dernier, NOÈSIS (Jost léger, très espacé) apparaît en même temps ; pas de phrase. Angles et degrés essayés puis REFUSÉS. Ne remplace PAS le N des attentes (TMT.ui.loader).
 - 8 déc. 2026 : le N N'A PAS de croissance propre. Il est déjà à sa taille finale dès l'ouverture ; c'est l'ouverture iOS de l'icône (zoom jusqu'à la page pleine) qui le fait grandir. Ensuite il ne fait que rapetisser. À retirer du code (bsGrow).
 - 8 déc. 2026 : phrase « Une plateforme où chacun déclare son but. » REFUSÉE et retirée de l'écran ; nouvelle phrase à définir plus tard (écriture moderne, jamais cheap).
+- EN COURS (maquette v25, localhost:4207, pas codée) : après NOÈSIS, le plan et le mot s'effacent, le N rapetisse (~40 %) et monte, la phrase grandit en 3 lignes (Jost léger) : « Ici s'associent / ceux qui choisissent / l'œuvre. » Ton : excellence ; « choisir » = chaque jour ; sans le mot « rêve » ; s'associer à meilleur que soi (philosophie). Reste à valider puis coder.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
