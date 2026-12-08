@@ -24,7 +24,7 @@
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
 - Écran 1 = le chargement, CODÉ sur staging (8 déc., de76b952) : icône N inchangée ; le N est déjà là et grandit (petit : min(34vh, 250px)) ; plan de construction peu chargé (repères pointillés, croix blanches, cercles à la Léonard) ; puis le N rétrécit (50 %), « NOÈSIS » s'efface, la phrase « Une plateforme où chacun déclare son but. » s'écrit en grand dessous. Durée ~6,5 s (à raccourcir ?).
-- EN COURS (maquette v10, localhost:4189, pas codée) : le triangle (le « but ») n'apparaît qu'à la FIN ; avant, repères/croix/cercles se posent à sa place, une trajectoire part du bas du N vers lui.
+- EN COURS (maquette v11, localhost:4190, pas codée) : le triangle (le « but ») est présent dès le départ en CONTOUR fin (même épaisseur que les traits du bas : 2,5, 30 %) et se REMPLIT à la fin ; avant, repères/croix/cercles autour de sa place, trajectoire du bas du N vers lui.
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
