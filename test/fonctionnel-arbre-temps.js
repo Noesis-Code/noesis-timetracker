@@ -406,7 +406,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     // Fichiers : aucune couleur en dur, ✕ de la feuille = composant de fermeture, aucune poignée dans le CSS
     const cssT = rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '');
     assert(!/#[0-9a-fA-F]{3,8}\b|rgb\(|rgba\(/.test(cssT) && !/!important/.test(cssT), 'objectifs-temps.css : aucune couleur en dur ni !important');
-    assert(/closeBtn\(closeSheet/.test(rd('public/js/objectifs-temps.js')) && /otSheet \.otSheetX/.test(rd('public/css/objectifs-temps.css')), 'feuille : ✕ = le composant de fermeture (TMT.ui.closeBtn), rond, en haut à droite');
+    assert(/closeBtn\(closeSheet/.test(rd('public/js/objectifs-temps.js')) && /cmpSheet \.cmpSheetX/.test(rd('public/css/composants.css')), 'feuille : ✕ = le composant de fermeture (TMT.ui.closeBtn), rond, en haut à droite');
   }
   console.log(failed ? '\nÉCHEC : ' + failed + ' vérification(s)' : '\nTout est vert.');
   process.exit(failed ? 1 : 0);
