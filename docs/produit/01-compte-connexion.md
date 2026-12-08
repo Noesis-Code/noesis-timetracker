@@ -24,8 +24,9 @@
 - 8 déc. 2026 : création et connexion ultra simples et guidées, un seul sujet par écran (jamais tout sur le même écran), inspirées de Finary (le nom écrit « Finari » : l'app de finance).
 - Connexion/création par compte Apple, compte Google ou courriel. Sécurité excellente et suffisante, sans excès.
 - Écran 1 = le chargement, CODÉ sur staging (8 déc., de76b952) : icône N inchangée ; le N est déjà là et grandit (petit : min(34vh, 250px)) ; plan de construction peu chargé (repères pointillés, croix blanches, cercles à la Léonard) ; puis le N rétrécit (50 %), « NOÈSIS » s'efface, la phrase « Une plateforme où chacun déclare son but. » s'écrit en grand dessous. Durée ~6,5 s (à raccourcir ?).
-- EN COURS (maquette v15, localhost:4194, pas codée) : triangle-but en contour dès le départ ; il se COLORIE EN DERNIER, seul, une fois tous les traits finis ; ronds réduits (cible centrale + 1 autour du but) ; repères alignés sur l'icône ; N plus petit. Durée ~8 s (à raccourcir).
-- 8 déc. 2026 : phrase « Une plateforme où chacun déclare son but. » REFUSÉE (encore dans le code staging, à remplacer ; phrase à définir). Écriture : calligraphie ancienne REFUSÉE ; style MODERNE et luxueux, notre propre style, jamais cheap ; pistes maquette : Jost léger, Tenor Sans, Italiana, Bodoni Moda, Outfit (aucune choisie).
+- CODÉ (maquette v21, sans angles, 8 déc. 2026) : N déjà à sa taille ; plan construit en désordre (un point n'apparaît qu'après le trait qui passe par lui) ; un seul cercle, autour du triangle ; le triangle se colorie en dernier, NOÈSIS (Jost léger, très espacé) apparaît en même temps ; pas de phrase. Angles et degrés essayés puis REFUSÉS. Ne remplace PAS le N des attentes (TMT.ui.loader).
+- 8 déc. 2026 : le N N'A PAS de croissance propre. Il est déjà à sa taille finale dès l'ouverture ; c'est l'ouverture iOS de l'icône (zoom jusqu'à la page pleine) qui le fait grandir. Ensuite il ne fait que rapetisser. À retirer du code (bsGrow).
+- 8 déc. 2026 : phrase « Une plateforme où chacun déclare son but. » REFUSÉE et retirée de l'écran ; nouvelle phrase à définir plus tard (écriture moderne, jamais cheap).
 
 ## À décider avec Émilien
 - Parcours cible exact, écran par écran, en retirant tout le superflu (S1).
