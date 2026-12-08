@@ -1,7 +1,7 @@
 /* Barre des volets (chantier B, 20 oct. 2026 ; R18 de docs/regles/regles-rangement.md).
- * Barre fixe, toujours visible : pilule de 5 icônes au plus, centrées et réparties ; le « + » à droite est le BOUTON D'ACTION du volet affiché
- * (18 nov. 2026, Émilien) et n'existe que là où il a une action : volet Tâches = fait apparaître la zone d'écriture d'une nouvelle tâche ;
- * volet Objectifs = bascule le mode édition de l'arbre (TMT.objectifsArbre.setEdit) ; partout ailleurs il est absent.
+ * 7 déc. 2026 (Émilien, maquette validée) : au repos seul le « + » en verre fort est visible, À GAUCHE. Le toucher DÉPLIE la pilule des volets (même effet d'ouverture que le choix des couleurs
+ * des activités : swatchPop, styles.css) ; choisir un volet la REPLIE. À la place de la pilule : volet Tâches = barre « Nouvelle tâche » (zone d'écriture de aujourdhui.js, classe composerRest) ;
+ * volet Objectifs (Feuille de route) = bouton « Modifier » de la taille de la pilule (bascule le mode édition de l'arbre, TMT.objectifsArbre.setEdit) ; Chrono, Communauté, Graphique : « + » seul.
  * Tâches et Objectifs sont DEUX volets indépendants (18 nov. 2026) ; l'ancien volet « Feuille de route » (identifiant « goals ») est migré en Tâches + Objectifs aux mêmes places.
  * Plus d'appui long ni de « + » d'ajout : ajouter, retirer et ordonner les volets se fait UNIQUEMENT dans Réglages > Modules (js/modules.js, via TMT.navBar).
  * Règle Q1 : au moins un des volets Chrono, Tâches, Objectifs ou Horaire reste dans la barre ; 5 volets visibles au plus (18 nov. 2026), le reste défile.
@@ -14,8 +14,12 @@
   var tr = function (s) { return typeof window.t === 'function' ? window.t(s) : s; };
   var nav = document.querySelector('.tabbar');
   var pill = document.getElementById('tabbarPill');
-  var addBtn = document.getElementById('tabbarAdd');
-  if (!nav || !pill || !addBtn) return;
+  var fab = document.getElementById('tabbarFab');
+  var slot = document.getElementById('tabbarSlot');
+  var modifyBtn = document.getElementById('tabbarModify');
+  if (!nav || !pill || !fab || !slot || !modifyBtn) return;
+  modifyBtn.textContent = tr('Modifier');
+  var barOpen = false; // pilule dépliée par le « + »
   var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
   var treeEdit = false; // mode édition de l'arbre (événement « tmt:arbre-edit »)
@@ -86,26 +90,42 @@
   }
   var LABELS = { tasks: 'Nouvelle tâche', tree: 'Modifier l’arbre' };
   function setCls(el, c, on) { if (el && el.classList.contains(c) !== on) el.classList.toggle(c, on); } // jamais de réécriture inutile : l'observateur ci-dessous n'est pas relancé en boucle
-  // Quand le « + » est là, il prend la place du volet affiché (Tâches ou Objectifs), qui quitte la barre (barSwap) : au plus 5 emplacements au total (4 autres volets + le « + »).
-  // L'autre des deux reste visible, donc on ne se retrouve jamais sans moyen d'y aller ; revenir au volet retiré = toucher un autre volet.
+  // Ce qui occupe la place de la pilule quand elle est repliée : barre d'écriture (Tâches), bouton « Modifier » (Feuille de route) ou rien (Chrono, Communauté, Graphique).
   function syncAction() {
-    var kind = actionKind(), nShown = visibleOrder().length, swap = !!kind && nShown > 1;
-    setCls(addBtn, 'barNoAdd', !kind);
-    Array.prototype.forEach.call(pill.querySelectorAll('.tabBtn'), function (b) { setCls(b, 'barSwap', swap && b.classList.contains('active')); });
-    setCls(pill, 'barHasAction', swap);
-    setCls(pill, 'barScroll', nShown - (swap ? 1 : 0) > (swap ? 4 : 5)); // 5 emplacements (4 + le « + » si le bouton est là) ; au-delà, la barre défile
-    var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // même bouton dans l'arbre, là où la barre est masquée (téléphone tourné)
+    var kind = actionKind(), nShown = visibleOrder().length;
+    publishSlot();
+    var mode = barOpen ? 'pill' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
+    if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
+    setCls(document.documentElement, 'barOpen', barOpen);
+    if (fab.getAttribute('aria-expanded') !== String(barOpen)) fab.setAttribute('aria-expanded', String(barOpen));
+    setCls(pill, 'barScroll', nShown > 5); // plus de 5 volets : la pilule défile
+    var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
     Array.prototype.forEach.call(slots, function (s) { if (!kind) s.removeAttribute('aria-pressed'); else { s.setAttribute('aria-label', tr(LABELS[kind])); s.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); } });
-    if (!kind) { addBtn.removeAttribute('aria-pressed'); return; }
-    addBtn.setAttribute('aria-label', tr(LABELS[kind]));
-    addBtn.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false');
+    if (kind === 'tree') modifyBtn.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); else modifyBtn.removeAttribute('aria-pressed');
+  }
+  // Publie la place de l'emplacement (--slot-l, --slot-r) : la barre « Nouvelle tâche » (corps de page, aujourdhui.css) s'y aligne exactement, sur téléphone comme sur ordinateur.
+  var pubL = null, pubR = null;
+  function publishSlot() {
+    var r = slot.getBoundingClientRect(); if (!r.width) return;
+    var l = Math.round(r.left) + 'px', rr = Math.round(window.innerWidth - r.right) + 'px';
+    if (l !== pubL) { pubL = l; document.documentElement.style.setProperty('--slot-l', l); }
+    if (rr !== pubR) { pubR = rr; document.documentElement.style.setProperty('--slot-r', rr); }
+  }
+  window.addEventListener('resize', publishSlot);
+  function setOpen(v) {
+    v = !!v; if (v === barOpen) return;
+    barOpen = v; syncAction();
+    try { document.dispatchEvent(new CustomEvent('tmt:barre')); } catch (e) { /* vieux navigateur */ } // la zone d'écriture (aujourdhui.js) se met à l'écart pendant que la pilule est dépliée
   }
   function act() {
     var kind = actionKind(), a = TMT.objectifsArbre;
     if (kind === 'tasks') TMT.todayView.toggleComposer();
     else if (kind === 'tree' && a && a.setEdit && a.isEdit) { a.setEdit(!a.isEdit()); } // l'arbre peut ne pas être encore chargé : rien ne se passe
   }
-  addBtn.addEventListener('click', act);
+  fab.addEventListener('click', function () { setOpen(!barOpen); });
+  pill.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet replie la barre
+  document.addEventListener('pointerdown', function (e) { if (barOpen && !(e.target && e.target.closest && e.target.closest('.tabbar'))) setOpen(false); }); // un toucher ailleurs la replie aussi
+  modifyBtn.addEventListener('click', act);
   document.addEventListener('click', function (e) { var s = e.target && e.target.closest && e.target.closest('.arAddSlot'); if (s) act(); }); // « + » de l'arbre (téléphone tourné)
   document.addEventListener('tmt:arbre-edit', function (e) { treeEdit = !!(e.detail && e.detail.on); syncAction(); });
   document.addEventListener('tmt:composer', syncAction);

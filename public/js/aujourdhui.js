@@ -53,10 +53,14 @@
   function flowOn() { return !!dock && (dock.classList.contains('expSave') || (ui.proposal && !ui.proposal.classList.contains('hidden'))); }
   function syncDock() {
     if (!dock) return;
-    var barOn = composerOpen || flowOn(), popOn = !!dayPop && !dayPop.classList.contains('hidden'); // le pop-up des tâches du jour touché vit dans ce bloc : il reste visible même sans la barre d'écriture
+    var popOn = !!dayPop && !dayPop.classList.contains('hidden'); // le pop-up des tâches du jour touché vit dans ce bloc : il reste visible même sans la barre d'écriture
+    // 7 déc. 2026 (Émilien) : sur le volet Tâches la barre « Nouvelle tâche » est là AU REPOS, à la place de la pilule des volets (composerRest) ; elle s'efface pendant que la pilule est dépliée.
+    var restOn = !composerOpen && !flowOn() && !popOn && canAddHere() && !document.documentElement.classList.contains('barOpen');
+    var barOn = composerOpen || flowOn() || restOn;
     var vis = !!(shown && root && root.getClientRects().length && (barOn || popOn));
     dock.classList.toggle('hidden', !vis); dock.classList.toggle('noBar', !barOn);
-    document.documentElement.classList.toggle('composerOn', vis && barOn);
+    document.documentElement.classList.toggle('composerOn', vis && (composerOpen || flowOn()));
+    document.documentElement.classList.toggle('composerRest', vis && restOn);
   } // la barre d'ajout REMPLACE la barre des volets et le « + » (19 nov. 2026, Émilien)
   // Plus de « + » pour refermer : un toucher en dehors de la barre la referme (le texte écrit reste là), sauf pendant une proposition ou l'étape Enregistrer.
   document.addEventListener('pointerdown', function (e) { if (composerOpen && !calExpanded && dock && !flowOn() && !dock.contains(e.target) && !(e.target.closest && e.target.closest('.cmpGlass, [role="dialog"]'))) setComposer(false); });
@@ -73,6 +77,7 @@
     if (v && dock) { dock.classList.remove('tasksDockIn'); void dock.offsetWidth; dock.classList.add('tasksDockIn'); if (ui.text) ui.text.focus({ preventScroll: true }); } // apparition de droite à gauche (css/aujourdhui.css)
     try { document.dispatchEvent(new CustomEvent('tmt:composer')); } catch (e) { /* vieux navigateur */ }
   } // l'éditeur d'objectif du calendrier intégré a sa propre barre : celle-ci se masque pendant ce temps
+  document.addEventListener('tmt:barre', function () { syncDock(); }); // pilule des volets dépliée / repliée : la barre d'écriture au repos s'efface / revient
   function build(container) {
     root = el('div', 'tasksToday');
     listBox = el('div', 'tasksPopList tasksTree'); listBox.id = 'tasksListBox';
@@ -336,6 +341,7 @@
     ui.file.addEventListener('change', onPick);
     ui.text = el('textarea', 'tasksText'); ui.text.rows = 1; ui.text.maxLength = 300; ui.text.placeholder = tr('Nouvelle tâche…');
     ui.text.addEventListener('input', onType);
+    ui.text.addEventListener('focus', function () { if (!composerOpen && canAddHere()) { composerOpen = true; syncDock(); try { document.dispatchEvent(new CustomEvent('tmt:composer')); } catch (e) { /* vieux navigateur */ } } }); // toucher la barre au repos = zone d'écriture ouverte (page figée derrière, comme avant) ; sans nouvelle animation
     ui.text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     ui.send = el('button', 'cmpSend'); ui.send.type = 'button'; ui.send.setAttribute('aria-label', tr('Ajouter'));
     ui.send.addEventListener('mousedown', function (e) { e.preventDefault(); }); // garde le focus : le clavier reste ouvert
@@ -972,7 +978,7 @@
     d.tasks = state.added.filter(function (a) { return !have[a.id]; }).concat(d.tasks);
     var inDay = viewDay !== 'all'; // jour touché : la liste montre aussi les tâches FAITES du jour (le compteur « faites / total » les compte) ; vue « toutes » : les faites sont dans Archive
     if (ui.archSec) { var showArc = kind !== 'past' && nDone > 0; ui.archSec.classList.toggle('hidden', !showArc); if (showArc) ui.archTitle.textContent = tr('Faites aujourd’hui') + ' · ' + nDone; else { var ap0 = document.getElementById('goalsTodayArchivePanel'); if (ap0) ap0.classList.add('hidden'); } } // l'archive n'existe que s'il y a une tâche cochée
-    if (!d.tasks.some(function (t) { return inDay || !t.done; })) { var em = el('div', 'tasksPopEmpty'); em.appendChild(svg('M19.91 10.88A8.5 8.5 0 1 1 16.34 6.69M7.5 12.8l3.5 3.4 9.6-9.9', 2)); em.appendChild(el('b', null, tr(kind === 'past' ? 'Aucune tâche ce jour-là' : 'Journée libre'))); if (kind !== 'past') em.appendChild(el('small', null, tr('Touche + pour ajouter une tâche'))); listBox.appendChild(em); } // journée vide : icône, une ligne, une invitation
+    if (!d.tasks.some(function (t) { return inDay || !t.done; })) { var em = el('div', 'tasksPopEmpty'); em.appendChild(svg('M19.91 10.88A8.5 8.5 0 1 1 16.34 6.69M7.5 12.8l3.5 3.4 9.6-9.9', 2)); em.appendChild(el('b', null, tr(kind === 'past' ? 'Aucune tâche ce jour-là' : 'Journée libre'))); if (kind !== 'past') em.appendChild(el('small', null, tr('Écris ta tâche en bas'))); listBox.appendChild(em); } // journée vide : icône, une ligne, une invitation
     function addRow(t, parent) {
       var row = el('div', 'tasksPopRow' + (t.done ? ' done' : ''));
       var cb = el('button', 'tasksPopCheck'); cb.type = 'button';
