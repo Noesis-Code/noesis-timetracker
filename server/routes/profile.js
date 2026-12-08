@@ -5,8 +5,9 @@ const { makePinRecord, verifyPinRecord, isValidPinFormat, checkPasswordStrength,
 const { isInPalette, pairedColor } = require('../lib/theme');
 const { MAX_ATTACHMENTS_PER_NOTE, validateAttachmentPayload } = require('../lib/attachments');
 const { notifyCommunityPost } = require('../lib/push');
-const { bumpSessionEpoch, setSessionCookie, requireAuth } = require('../lib/session');
+const { bumpSessionEpoch, setSessionCookie, requireAuth, hasRecentReauth } = require('../lib/session');
 const { deleteAccountData } = require('../lib/accountdeletion');
+const { createUser } = require('../lib/usercreate');
 const { PRIVACY_VERSION, TERMS_VERSION, MARKETING_CONSENT_VERSION, AI_NOTICE_VERSION } = require('../lib/legalversions');
 // Export de mes données personnelles (7 septembre 2026) — voir GET
 // /profile/export plus bas et l'en-tête de server/lib/dataexport.js pour le
@@ -441,7 +442,6 @@ router.post('/profile', (req, res) => {
 
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
 
-  const id = randomUUID();
   // Sécurité : la couleur doit faire partie de la palette du thème de
   // création ('dark') — une valeur libre serait stockée telle quelle puis
   // réinjectée sans échappement (style="background:<color>") dans de
@@ -451,19 +451,12 @@ router.post('/profile', (req, res) => {
     return res.status(400).json({ error: 'Couleur invalide.' });
   }
   const color = (req.body.color || pickColor());
-  const createdAt = new Date().toISOString();
   // shareProfile démarre toujours à 1 : le partage de profil avec ses
   // abonnés n'est plus un choix (voir le commentaire sur PUT ci-dessous et
   // la migration correspondante dans server/db.js pour les profils déjà
   // existants créés avant ce changement).
   // Trames 2/4/5 : consentement commercial (absent = faux), annuaire de connexion (valeur de la case), preuve d'acceptation.
-  const marketingConsent = req.body.marketingConsent === true ? 1 : 0;
-  const directoryConsent = req.body.directoryConsent === true ? 1 : 0;
-  db.prepare('INSERT INTO users (id, name, lastName, phone, email, color, createdAt, pin, theme, shareProfile, lang, marketingConsent, marketingConsentAt, marketingConsentVersion, directoryConsent, termsAcceptedAt, termsVersion, privacyVersion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name, lastName, phone, email, color, createdAt, makePinRecord(pin), 'dark', lang, marketingConsent, createdAt, MARKETING_CONSENT_VERSION, directoryConsent, createdAt, TERMS_VERSION, PRIVACY_VERSION);
-  db.prepare('UPDATE users SET passwordStrong = 1 WHERE id = ?').run(id); // mot de passe fort dès la création
-  if (req.body.accountType === 'entreprise') db.prepare("UPDATE users SET accountType = 'entreprise' WHERE id = ?").run(id); // entreprise ou individu (défaut)
-  db.prepare('UPDATE users SET modules = ?, modulesChosen = 0 WHERE id = ?').run(JSON.stringify(require('../lib/modules').defaults()), id); // défaut nouveau compte : NEW_ACCOUNT_DEFAULT_MODULES
+  const { id, createdAt, marketingConsent, directoryConsent } = createUser({ name, lastName, phone, email, color, pin, lang, marketingConsent: req.body.marketingConsent === true, directoryConsent: req.body.directoryConsent === true, accountType: req.body.accountType });
   // Système de session (chantier 1) : la création d'un profil vaut
   // connexion — le témoin posé ici est ce qui authentifiera ensuite chaque
   // appel de ce profil, plutôt que l'id renvoyé ci-dessous (gardé pour
@@ -899,12 +892,17 @@ router.delete('/profile/:id', (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
-  if (!user.pin) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true });
+  // Compte Apple/Google sans mot de passe : une revérification récente (POST /api/auth/reauth) remplace le mot de passe.
+  const linked = !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id);
+  const oauthOnly = !user.pin && linked && hasRecentReauth(req);
+  if (!user.pin && !oauthOnly) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true, needsOAuth: linked });
 
-  const pin = ((req.body && req.body.pin) || '').trim();
-  const pinState = checkPin(user, pin);
-  if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
-  if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  if (!oauthOnly) {
+    const pin = ((req.body && req.body.pin) || '').trim();
+    const pinState = checkPin(user, pin);
+    if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+    if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  }
 
   deleteAccountData(user);
 
@@ -1301,6 +1299,7 @@ router.delete('/profile/projects/:id', (req, res) => {
 // dans server/index.js continue de recevoir exactement le même routeur, et
 // aucune autre ligne du projet n'a besoin de changer.
 module.exports = router;
+module.exports.loginIpLimited = loginIpLimited;
 module.exports.canViewProjects = canViewProjects;
 module.exports.canViewPosts = canViewPosts;
 module.exports.canViewTrackedContent = canViewTrackedContent;

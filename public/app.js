@@ -1112,6 +1112,9 @@
     if ($('onbCreate').classList.contains('hidden')) $('onbSwitchToCreate').click();
   };
 
+  // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
+  window.bsOAuthDone = function (user, isNew) { saveProfile(user); proceedAfterProfile(isNew === true); };
+
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
   // un onglet de navigateur "classique" (pas encore ajoutée à l'écran
   // d'accueil), l'écran d'onboarding ne doit montrer QUE les étapes pour

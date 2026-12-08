@@ -3061,4 +3061,16 @@ CREATE TABLE IF NOT EXISTS horaire_refused_threads (
 );
 `);
 
+// Connexion Apple / Google (8 déc. 2026) : un compte peut être relié à un fournisseur (sub = identifiant stable donné par le fournisseur).
+db.exec(`
+CREATE TABLE IF NOT EXISTS user_oauth (
+  provider TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  createdAt TEXT NOT NULL,
+  PRIMARY KEY (provider, sub)
+);
+CREATE INDEX IF NOT EXISTS idx_user_oauth_user ON user_oauth(userId);
+`);
+
 module.exports = db;

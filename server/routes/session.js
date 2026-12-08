@@ -46,6 +46,7 @@ router.post('/session/logout-all', requireAuth, (req, res) => {
 // Réussie, elle est notée dans le témoin de CETTE session ; l'export du compte l'exige depuis moins de 5 min.
 router.post('/session/reauth', requireAuth, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+  if (user && !user.pin && db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)) return res.status(409).json({ error: 'Reconnecte-toi avec Apple ou Google.', needsOAuth: true });
   if (!user || !user.pin) return res.status(401).json({ error: 'Mot de passe incorrect.' });
   const pin = String((req.body && req.body.password) || '').trim();
   const state = pin.length > 128 ? 'bad' : checkPin(user, pin);

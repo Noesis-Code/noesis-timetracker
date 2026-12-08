@@ -1,0 +1,87 @@
+// Connexion / création de compte par Apple ou Google (8 déc. 2026). Voir docs/produit/connexion-apple-google.md.
+const express = require('express');
+const db = require('../db');
+const oauth = require('../lib/oauth');
+const { createUser } = require('../lib/usercreate');
+const { setSessionCookie, requireAuth, markReauth } = require('../lib/session');
+const profile = require('./profile');
+const { isValidEmail } = require('../../public/js/saisie');
+
+const router = express.Router();
+const PALETTE = ['#A04B52', '#A0674B', '#A0864B', '#83A04B', '#4BA075', '#4B98A0', '#4B75A0', '#594BA0', '#914BA0']; // même palette que POST /api/profile
+const MESSAGES = {
+  jeton_invalide: [401, 'Connexion refusée. Réessaie.'],
+  jeton_expire: [401, 'Connexion expirée. Réessaie.'],
+  courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
+};
+function fail(res, e) {
+  if (e && e.code === 'non_configure') return res.status(503).json({ error: 'non_configure' });
+  const m = MESSAGES[e && e.code] || MESSAGES.jeton_invalide;
+  return res.status(m[0]).json({ error: m[1] });
+}
+
+// Identifiants PUBLICS seulement ; false si la variable est absente.
+router.get('/auth/config', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const a = oauth.clientIds('apple'), g = oauth.clientIds('google');
+  res.json({ apple: a.length > 0, google: g.length > 0, appleClientId: a[0] || '', googleClientId: g[0] || '' });
+});
+
+function profileOf(u) {
+  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false };
+}
+
+function splitName(raw, info) {
+  let first = info.givenName, last = info.familyName;
+  if (!first) {
+    const w = String(info.name || raw || '').trim().split(/\s+/).filter(Boolean);
+    first = w[0] || ''; last = w.slice(1).join(' ');
+  }
+  if (!first) first = (info.email.split('@')[0] || 'Moi').slice(0, 40);
+  return [first.slice(0, 60), last.slice(0, 60)];
+}
+
+function createFromIdentity(info, bodyName, lang) {
+  const [name, l0] = splitName(bodyName, info);
+  let lastName = l0;
+  const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE').get(name, l);
+  for (let n = 2; taken(lastName) && n < 100; n++) lastName = (l0 + ' ' + n).trim(); // paire prénom + nom déjà prise : suffixe, jamais de refus
+  const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
+  return createUser({ name, lastName, phone: '', email: info.email, color, pin: null, lang: lang === 'en' ? 'en' : 'fr', marketingConsent: false, directoryConsent: false }).id;
+}
+
+async function signIn(provider, req, res) {
+  if (profile.loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  let info;
+  try { info = await oauth.verifyIdToken(provider, req.body && req.body.idToken); } catch (e) { return fail(res, e); }
+  let isNew = false;
+  const link = db.prepare('SELECT userId FROM user_oauth WHERE provider = ? AND sub = ?').get(provider, info.sub);
+  let userId = link && link.userId;
+  if (!userId) {
+    if (!info.emailVerified || !isValidEmail(info.email)) return fail(res, { code: 'courriel_non_verifie' });
+    const byMail = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(info.email);
+    if (byMail) userId = byMail.id; // liaison par courriel vérifié par le fournisseur
+    else { userId = createFromIdentity(info, req.body && req.body.name, req.body && req.body.lang); isNew = true; }
+    db.prepare('INSERT OR IGNORE INTO user_oauth (provider, sub, userId, createdAt) VALUES (?, ?, ?, ?)').run(provider, info.sub, userId, new Date().toISOString());
+  }
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  if (!user) return fail(res, {});
+  setSessionCookie(req, res, user.id);
+  res.status(isNew ? 201 : 200).json({ user: profileOf(user), isNew });
+}
+router.post('/auth/apple', (req, res) => signIn('apple', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));
+router.post('/auth/google', (req, res) => signIn('google', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));
+
+// Revérification d'un compte sans mot de passe : un jeton FRAIS du fournisseur déjà relié vaut le mot de passe (suppression du compte).
+router.post('/auth/reauth', requireAuth, async (req, res) => {
+  const provider = req.body && req.body.provider === 'apple' ? 'apple' : 'google';
+  try {
+    const info = await oauth.verifyIdToken(provider, req.body && req.body.idToken);
+    const l = db.prepare('SELECT userId FROM user_oauth WHERE provider = ? AND sub = ?').get(provider, info.sub);
+    if (!l || l.userId !== req.userId) return fail(res, {});
+    markReauth(req, res);
+    res.json({ ok: true });
+  } catch (e) { fail(res, e); }
+});
+
+module.exports = router;

@@ -258,26 +258,99 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (typeof fn === 'function') { try { fn(kind); } catch (e) { /* l'onboarding reste affiché dessous */ } }
     }
     // Feuille « Se connecter » : ouverte par « J’ai déjà un compte », fermée par ✕ ou le fond assombri.
-    function sheet(open) {
+    // Feuille réutilisable : titre au choix (la fin d'un futur parcours pourra la rouvrir) ; kind = ce que fait le bouton courriel.
+    function sheet(open, title, kind) {
       var el = document.getElementById('bootSplash');
       if (!el || done) return;
       var sh = document.getElementById('bsSheet'), cta = el.querySelector('.spCta');
+      if (open) {
+        sheetMode = kind === 'start' ? 'start' : 'login';
+        var ttl = title || 'Se connecter';
+        document.getElementById('bsTitle').textContent = ttl; sh.setAttribute('aria-label', ttl);
+      }
       el.classList.toggle('bsSheet', open);
       el.classList.toggle('bsUnsheet', !open);
       if (open) { sh.removeAttribute('inert'); cta.setAttribute('inert', ''); document.getElementById('bsMsg').textContent = ''; }
       else { sh.setAttribute('inert', ''); cta.removeAttribute('inert'); }
     }
+    var sheetMode = 'login'; // 'login' : le bouton courriel mène à la connexion existante ; 'start' : à la création existante
+    var oauthCfg = null, oauthBusy = false;
+    try { fetch('/api/auth/config', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { oauthCfg = c; }).catch(function () {}); } catch (e) { /* hors ligne : « Bientôt disponible » */ }
+    function say(m) { var p = document.getElementById('bsMsg'); if (p) p.textContent = m; }
+    function loadScript(src) {
+      return new Promise(function (ok, ko) {
+        var s = document.createElement('script'); s.src = src; s.async = true;
+        s.onload = ok; s.onerror = function () { ko(new Error('script')); };
+        document.head.appendChild(s);
+      });
+    }
+    function plugins() { return (window.Capacitor && window.Capacitor.Plugins) || {}; }
+    // Renvoie { idToken, name } ; rejette avec { cancelled: true } si la personne abandonne.
+    function getAppleToken(clientId) {
+      var P = plugins().SignInWithApple;
+      if (P) {
+        return P.authorize({ clientId: clientId, redirectURI: location.origin, scopes: 'email name' }).then(function (r) {
+          var x = (r && r.response) || {};
+          return { idToken: x.identityToken, name: [x.givenName, x.familyName].filter(Boolean).join(' ') };
+        });
+      }
+      return loadScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/fr_FR/appleid.auth.js').then(function () {
+        window.AppleID.auth.init({ clientId: clientId, scope: 'name email', redirectURI: location.origin, usePopup: true });
+        return window.AppleID.auth.signIn();
+      }).then(function (r) {
+        var n = r && r.user && r.user.name; // Apple ne donne le nom qu'à la première connexion
+        return { idToken: r && r.authorization && r.authorization.id_token, name: n ? [n.firstName, n.lastName].filter(Boolean).join(' ') : '' };
+      });
+    }
+    function getGoogleToken(clientId) {
+      var P = plugins().GoogleAuth;
+      if (P) {
+        return Promise.resolve(P.initialize ? P.initialize({ clientId: clientId, scopes: ['profile', 'email'], grantOfflineAccess: false }) : null).then(function () { return P.signIn(); }).then(function (r) {
+          return { idToken: r && r.authentication && r.authentication.idToken, name: r && r.name || '' };
+        });
+      }
+      return loadScript('https://accounts.google.com/gsi/client').then(function () {
+        return new Promise(function (ok, ko) {
+          var g = window.google.accounts.id;
+          g.initialize({ client_id: clientId, callback: function (r) { r && r.credential ? ok({ idToken: r.credential, name: '' }) : ko({ cancelled: true }); }, cancel_on_tap_outside: false });
+          g.prompt(function (n) { if (n.isNotDisplayed() || n.isSkippedMoment() || n.isDismissedMoment()) { if (!(n.isDismissedMoment() && n.getDismissedReason() === 'credential_returned')) ko({ cancelled: true }); } });
+        });
+      });
+    }
+    function oauthStart(provider) {
+      if (oauthBusy) return;
+      var on = oauthCfg && oauthCfg[provider];
+      if (!on) { say('Bientôt disponible'); return; }
+      oauthBusy = true; say('');
+      var get = provider === 'apple' ? getAppleToken : getGoogleToken;
+      get(oauthCfg[provider + 'ClientId']).then(function (t) {
+        if (!t || !t.idToken) throw { cancelled: true };
+        return fetch('/api/auth/' + provider, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: t.idToken, name: t.name || undefined }) });
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: j && j.error }; return j; });
+      }).then(function (j) {
+        oauthBusy = false;
+        var fn = window.bsOAuthDone;
+        removeSplash();
+        if (typeof fn === 'function') fn(j.user, j.isNew);
+      }).catch(function (err) {
+        oauthBusy = false;
+        var cancelled = err && (err.cancelled || err.error === 'popup_closed_by_user' || err.error === 'user_cancelled_authorize' || err.code === 1001 || err.code === '12501');
+        say(cancelled ? 'Connexion annulée' : (err && typeof err.message === 'string' && err.message.length < 80 && err.message !== 'script' ? err.message : 'Réessaie'));
+      });
+    }
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
       if (!t || done) return;
       if (t.closest('#bsStart')) { press('start'); return; }
-      if (t.closest('#bsLogin')) { sheet(true); return; }
+      if (t.closest('#bsLogin')) { sheet(true, 'Se connecter', 'login'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) { sheet(false); return; }
       var o = t.closest('[data-bs]');
       if (!o) return;
-      // Courriel = connexion existante (recherche du profil). Apple/Google : pas encore de serveur, message court.
-      if (o.getAttribute('data-bs') === 'email') press('login');
-      else document.getElementById('bsMsg').textContent = 'Bientôt disponible';
+      // Courriel = connexion existante (ou création si la feuille est ouverte en mode 'start') (recherche du profil). Apple/Google : vrai flux si le serveur est configuré, sinon « Bientôt disponible ».
+      var k = o.getAttribute('data-bs');
+      if (k === 'email') press(sheetMode === 'start' ? 'start' : 'login');
+      else oauthStart(k);
     });
 
     function removeSplash() {
@@ -477,7 +550,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
   <div class="spOv" id="bsOv"></div>
   <div class="spSh" id="bsSheet" role="dialog" aria-label="Se connecter" inert>
     <button type="button" class="spX" id="bsClose" aria-label="Fermer">✕</button>
-    <h2>Se connecter</h2>
+    <h2 id="bsTitle">Se connecter</h2>
     <button type="button" class="spO spMain" data-bs="apple"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Continuer avec Apple</button>
     <button type="button" class="spO" data-bs="google"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>Continuer avec Google</button>
     <button type="button" class="spO" data-bs="email"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>Continuer avec mon courriel</button>
