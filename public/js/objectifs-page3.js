@@ -943,7 +943,34 @@
     return { events: evs, tasks: placed, rest: rest };
   };
   // Popup « Nouvel événement » (9 déc. 2026, Gaspard) : événement propre à l'app (POST /api/calendar/user-events), jour touché prérempli ; ✕ pour fermer.
-  TMT.openEventForm = function (iso) {
+  // Détection (pure, sans IA ni réseau) : mot d'événement OU plage d'heures « de 14h à 15h30 » -> { title, day, from, to } ; sinon null (c'est une tâche).
+  // Jour : « aujourd'hui », « demain », « après-demain », un jour de semaine (le prochain), sinon le jour touché (base). Heure : « 14h », « 14h30 », « 14:30 » ; fin = début + 1 h sans fin.
+  var EV_WORDS = /\b(r[ée]union|rendez-?vous|rdv|rencontre|d[îi]ner|d[ée]jeuner|lunch|meeting|visio(?:conf[ée]rence)?|entrevue|entretien|webinaire|conf[ée]rence|appel avec|caf[ée] avec|souper)\b/i;
+  var WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  TMT.detectEvent = function (text, base, today) {
+    var s = String(text || ''), TM = '(\\d{1,2})\\s*(?:h|:)\\s*(\\d{2})?';
+    var range = new RegExp('(?:de\\s+)?' + TM + '\\s*(?:à|a|-|–)\\s*' + TM, 'i').exec(s);
+    if (!range && !EV_WORDS.test(s)) return null;
+    var single = range ? null : new RegExp('(?:à\\s+)?\\b' + TM + '\\b', 'i').exec(s);
+    function hm(h, m) { h = +h; m = m == null || m === '' ? 0 : +m; if (h > 23 || m > 59) return null; return pad2(h) + ':' + pad2(m); }
+    var from = '09:00', to = '10:00', cut = [];
+    if (range) { var a = hm(range[1], range[2]), z = hm(range[3], range[4]); if (a && z && z > a) { from = a; to = z; cut.push(range[0]); } }
+    else if (single) { var a2 = hm(single[1], single[2]); if (a2) { from = a2; var eh = +a2.slice(0, 2) + 1; to = eh > 23 ? '23:59' : pad2(eh) + a2.slice(2); cut.push(single[0]); } }
+    var day = base, ref = today || base;
+    function addD(iso, n) { var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + n); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    var m;
+    if ((m = /apr[èe]s-?demain/i.exec(s))) { day = addD(ref, 2); cut.push(m[0]); }
+    else if ((m = /\bdemain\b/i.exec(s))) { day = addD(ref, 1); cut.push(m[0]); }
+    else if ((m = /aujourd['’]hui|\bce soir\b/i.exec(s))) { day = ref; cut.push(m[0]); }
+    else if ((m = new RegExp('\\b(?:ce\\s+|prochain\\s+)?(' + WEEKDAYS.join('|') + ')\\b', 'i').exec(s))) {
+      var want = WEEKDAYS.indexOf(m[1].toLowerCase()), cur = new Date(+ref.slice(0, 4), +ref.slice(5, 7) - 1, +ref.slice(8, 10)).getDay();
+      day = addD(ref, ((want - cur + 7) % 7) || 7); cut.push(m[0]);
+    }
+    var title = s; cut.forEach(function (c) { title = title.replace(c, ' '); });
+    title = title.replace(/\s+/g, ' ').replace(/\s+[,;]/g, '').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '') || s.trim();
+    return { title: title.charAt(0).toUpperCase() + title.slice(1), day: day, from: from, to: to };
+  };
+  TMT.openEventForm = function (iso, pre, onDone) {
     var ov = document.createElement('div'); ov.className = 'eventForm';
     var card = document.createElement('div'); card.className = 'eventFormCard cmpGlass';
     var head = document.createElement('div'); head.className = 'eventFormHead';
@@ -952,10 +979,10 @@
     head.appendChild(TMT.ui.closeBtn(close, t('Fermer'))); card.appendChild(head);
     function field(label, input) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = label; l.appendChild(s); l.appendChild(input); card.appendChild(l); return input; }
     function inp(type, val) { var i = document.createElement('input'); i.type = type; i.className = 'eventFormInput'; if (val != null) i.value = val; return i; }
-    var title = field(t('Titre'), inp('text')); title.maxLength = 100;
+    var title = field(t('Titre'), inp('text', pre && pre.title)); title.maxLength = 100;
     var day = field(t('Jour'), inp('date', iso));
     var row = document.createElement('div'); row.className = 'eventFormRow'; card.appendChild(row);
-    var from = inp('time', '09:00'), to = inp('time', '10:00');
+    var from = inp('time', (pre && pre.from) || '09:00'), to = inp('time', (pre && pre.to) || '10:00');
     [[t('Début'), from], [t('Fin'), to]].forEach(function (p) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = p[0]; l.appendChild(s); l.appendChild(p[1]); row.appendChild(l); });
     var allL = document.createElement('label'); allL.className = 'eventFormAll'; var all = document.createElement('input'); all.type = 'checkbox'; allL.appendChild(all); var as = document.createElement('span'); as.textContent = t('Journée entière'); allL.appendChild(as); card.appendChild(allL);
     all.addEventListener('change', function () { row.style.display = all.checked ? 'none' : ''; });
@@ -965,7 +992,7 @@
       if (!title.value.trim()) { msg.textContent = t('Titre requis.'); return; }
       ok.disabled = true;
       api('POST', '/api/calendar/user-events', { title: title.value.trim(), day: day.value, from: from.value, to: to.value, allDay: all.checked }).then(function () {
-        evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events'));
+        evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
       }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });
     });
     ov.appendChild(card); document.body.appendChild(ov); title.focus();

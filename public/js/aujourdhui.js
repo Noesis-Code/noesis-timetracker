@@ -374,11 +374,7 @@
     ui.send.addEventListener('click', function () { if (state.longFired) { state.longFired = false; return; } send(); });
     bindLongPress(ui.send);
     ui.send.title = tr('Appui long : demande Expansion');
-    var evBtn = el('button', 'tasksClip cmpSymbol'); evBtn.type = 'button'; evBtn.title = tr('Nouvel événement'); evBtn.setAttribute('aria-label', tr('Nouvel événement')); // popup de création d'un événement (objectifs-page3.js)
-    evBtn.appendChild(svg('M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 13v6M9 16h6', 2));
-    evBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    evBtn.addEventListener('click', function () { if (TMT.openEventForm) TMT.openEventForm(viewDay === 'all' ? localIso() : dayIso()); });
-    bar.appendChild(clip); bar.appendChild(evBtn); bar.appendChild(ui.text); bar.appendChild(ui.send);
+    bar.appendChild(clip); bar.appendChild(ui.text); bar.appendChild(ui.send);
     ui.exHint = el('p', 'tasksExHint hidden', tr('Appuie longtemps sur ↑ pour utiliser Expansion')); // sous la barre, seulement si le texte parle de générer et qu'une activité a Expansion
     ui.chips = el('div', 'tasksChips'); ui.msg = el('p', 'tasksMsg'); // jamais de texte sous la barre (20 nov. 2026, Émilien) : ce que le code y écrit s'affiche dans la bulle AU-DESSUS (showToast) et la ligne reste vide
     if (typeof MutationObserver === 'function') new MutationObserver(function () { var m = ui.msg.textContent; if (m) { ui.msg.textContent = ''; showToast(m); } }).observe(ui.msg, { childList: true });
@@ -943,6 +939,9 @@
     if (!label) { ui.msg.textContent = tr('Écris une tâche avant d’ajouter.'); return; }
     if (state.expStep === 1) { expNext(); return; }
     if (state.exp) { runExpansion(); return; }
+    // Détection d'un événement (9 déc. 2026, Gaspard) : le texte ressemble à un rendez-vous (mot d'événement ou plage d'heures) -> popup « Nouvel événement » prérempli, à confirmer ; sinon, tâche comme avant.
+    var evGuess = !state.review && !state.files.length && TMT.detectEvent ? TMT.detectEvent(label, state.date || dayIso(), localIso()) : null;
+    if (evGuess) { TMT.openEventForm(evGuess.day, evGuess, function () { reset(); showToast(tr('Événement créé')); }); return; }
     if (navigator.onLine === false && !state.files.length) { // hors ligne connu d'avance : directement dans la file, sans proposition ni attente
       queueOffline(label, offlineActivity(), { dueDate: state.date || dayIso(), plannedUserId: state.who && state.who.id }).then(function () { reset(); showToast(tr('Tâche enregistrée')); }).catch(function (e) { ui.msg.textContent = (e && e.message) || tr('Erreur.'); });
       return;
