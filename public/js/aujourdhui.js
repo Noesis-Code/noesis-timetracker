@@ -136,7 +136,7 @@
         cell.type = 'button'; cell.setAttribute('data-day', di);
         // Colonne du jour : numéro (bouton existant) + tâches du jour dessous, comme le calendrier de la page 3 (mêmes classes, mêmes étiquettes).
         var col = el('div', 'goalsCalCol' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '')), chips = el('div', 'goalsCalChips'); chips.setAttribute('data-iso', di);
-        (function (d) { col.addEventListener('click', function () { pickDay(d); }); })(di);
+        (function (d) { col.addEventListener('click', function () { if (TMT.dayTap) TMT.dayTap(d, function () { pickDay(d); }); else pickDay(d); }); })(di);
         col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
       week.appendChild(days); wrow.appendChild(week); grid.appendChild(wrow);
@@ -164,7 +164,7 @@
       var by = {}; ((d && d.days) || []).forEach(function (x) { by[x.date] = x.tasks || []; });
       bandCache = { key: key, at: Date.now(), by: by }; fillBand(by);
     }).catch(function () {});
-    if (TMT.loadBusyDays) TMT.loadBusyDays(from, to).then(function (d) { if (seq === bandSeq) { bandBusy = d; if (bandCache.by) fillBand(bandCache.by); } });
+    if (TMT.loadEventDays) TMT.loadEventDays(from, to).then(function (d) { if (seq === bandSeq) { bandBusy = d; if (bandCache.by) fillBand(bandCache.by); } });
   }
   // Balayage sur le calendrier : change de semaine (ou de mois déployé), jamais de page (les écouteurs de page ne voient pas le geste).
   function bindCalSwipe(node) {

@@ -866,7 +866,7 @@
         // Colonne du jour : le numéro (bouton existant) + les tâches du jour dessous (calendrier agrandi, Tâches › volet Agenda). Un toucher n'importe où dans la colonne choisit le jour.
         var col = document.createElement('div'); col.className = 'goalsCalCol' + (nav.expanded && +di.slice(5, 7) - 1 !== calMonth.m ? ' out' : '');
         var chips = document.createElement('div'); chips.className = 'goalsCalChips'; chips.setAttribute('data-iso', di);
-        (function (iso) { col.addEventListener('click', function () { selectGoalsDay(iso); }); })(di);
+        (function (iso) { col.addEventListener('click', function () { TMT.dayTap(iso, function () { selectGoalsDay(iso); }); }); })(di);
         col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
       row.appendChild(days);
@@ -874,36 +874,112 @@
     }
     paintCalTasks(grid, periods, start, rows);
   }
-  // Événements du jour choisi : « Occupé 12:00 – 13:00 » (heures des calendriers importés, jamais le titre). Rien si aucun calendrier importé ou jour libre.
-  // Sous chaque numéro : une puce « Occupé » (s'il y a un événement) et « n tâches ». Partagé avec la bande de Tâches (aujourdhui.js).
-  TMT.fillDayChips = function (box, tasks, busyN) {
+  // Événements du jour choisi : titre + heures (calendriers importés). Rien si aucun calendrier importé ou jour libre.
+  // Sous chaque numéro : le NOM du premier événement (calendrier importé) puis « n tâches ». Partagé avec la bande de Tâches (aujourdhui.js).
+  TMT.fillDayChips = function (box, tasks, events) {
     box.textContent = '';
-    if (busyN) { var b = document.createElement('span'); b.className = 'goalsCalChip busy'; b.textContent = '\u25CF'; b.title = t('Occupé'); b.setAttribute('aria-label', t('Occupé')); box.appendChild(b); }
+    if (events && events.length) { var b = document.createElement('span'); b.className = 'goalsCalChip ev'; b.textContent = events[0].title || t('Événement'); b.title = events.map(function (e) { return e.title; }).join(' · '); box.appendChild(b); }
     var n = (tasks || []).length;
     if (n) { var k = document.createElement('span'); k.className = 'goalsCalChip'; k.textContent = String(n); k.title = n + ' ' + (n > 1 ? t('tâches') : t('tâche')); box.appendChild(k); }
   };
-  var busyDaysCache = { key: '', at: 0, days: {} };
-  TMT.loadBusyDays = function (from, to) { // → Promise({iso: n}) ; mis en cache 60 s
+  var evDaysCache = { key: '', at: 0, days: {} };
+  TMT.loadEventDays = function (from, to) { // → Promise({iso: [{title, from, to, allDay}]}) ; cache 60 s
     var key = from + '|' + to;
-    if (busyDaysCache.key === key && Date.now() - busyDaysCache.at < 60000) return Promise.resolve(busyDaysCache.days);
-    return api('GET', '/api/calendar/busy-days?from=' + from + '&to=' + to + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
-      busyDaysCache = { key: key, at: Date.now(), days: (d && d.days) || {} }; return busyDaysCache.days;
+    if (evDaysCache.key === key && Date.now() - evDaysCache.at < 60000) return Promise.resolve(evDaysCache.days);
+    return api('GET', '/api/calendar/events?from=' + from + '&to=' + to + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
+      evDaysCache = { key: key, at: Date.now(), days: (d && d.days) || {} }; return evDaysCache.days;
     }).catch(function () { return {}; });
   };
+  // Double toucher d'un jour (350 ms) : ouvre la journée heure par heure ; un seul toucher garde le comportement existant (single).
+  var dayTapLast = { iso: '', at: 0 };
+  TMT.dayTap = function (iso, single) {
+    var now = Date.now();
+    if (dayTapLast.iso === iso && now - dayTapLast.at < 350) { dayTapLast = { iso: '', at: 0 }; TMT.openDayDetail(iso); return; }
+    dayTapLast = { iso: iso, at: now }; single();
+  };
+  // Événements du jour choisi, sous le calendrier : titre + heures.
   var calBusySeq = 0;
   TMT.paintDayBusy = function (iso) {
     var box = $('goalsCalBusy'); if (!box) return;
     var seq = ++calBusySeq;
     if (!iso) { box.textContent = ''; return; }
-    api('GET', '/api/calendar/busy?date=' + iso + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
+    TMT.loadEventDays(iso, iso).then(function (days) {
       if (seq !== calBusySeq) return;
       box.textContent = '';
-      ((d && d.slots) || []).forEach(function (sl) {
+      (days[iso] || []).forEach(function (ev) {
         var row = document.createElement('div'); row.className = 'goalsCalBusyRow';
-        var a = document.createElement('b'); a.textContent = t('Occupé'); var h = document.createElement('span'); h.textContent = sl.allDay ? t('Journée entière') : sl.from + ' – ' + sl.to;
+        var a = document.createElement('b'); a.textContent = ev.title || t('Événement'); var h = document.createElement('span'); h.textContent = ev.allDay ? t('Journée entière') : ev.from + ' – ' + ev.to;
         row.appendChild(a); row.appendChild(h); box.appendChild(row);
       });
-    }).catch(function () { if (seq === calBusySeq) box.textContent = ''; });
+    });
+  };
+
+  // ---------- Journée heure par heure (double toucher d'un jour) ----------
+  // Événements du calendrier importé à leur heure ; les tâches du jour dans l'ordre d'importance (GET /api/goals/today?day=, le même ordre que la liste) posées à la suite dans les heures libres.
+  // Tâches d'un même secteur : elles gardent leur ordre dans le secteur (position) sur les places qu'elles occupent. Durée : estimation de la tâche (30 min sans estimation).
+  var DAY_FROM = 7 * 60, DAY_TO = 22 * 60, DEFAULT_MIN = 30, PX = 1.2;
+  function toMin(s) { var p = String(s).split(':'); return (+p[0]) * 60 + (+p[1]); }
+  function hhmm(m) { return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60); }
+  function pad2(x) { return String(x).padStart(2, '0'); }
+  TMT.orderDayTasks = function (list) { // pur : garde l'ordre d'importance, mais les tâches d'un même secteur se suivent selon leur position
+    var by = {};
+    list.forEach(function (x, i) { var k = x.catKey || x.sectorKey || x.pole || ''; (by[k] = by[k] || []).push(i); });
+    var out = list.slice();
+    Object.keys(by).forEach(function (k) {
+      var slots = by[k], members = slots.map(function (i) { return list[i]; }).sort(function (a, b) { return ((a.position || 0) - (b.position || 0)) || (a.id - b.id); });
+      slots.forEach(function (slot, n) { out[slot] = members[n]; });
+    });
+    return out;
+  };
+  TMT.planDay = function (events, tasks, startMin) { // pur : → { events:[{title,start,end}], tasks:[{task,start,end}], rest:[task] }
+    var evs = (events || []).map(function (e) { return { title: e.title, start: e.allDay ? DAY_FROM : toMin(e.from), end: e.allDay ? DAY_TO : toMin(e.to), allDay: !!e.allDay }; }).sort(function (a, b) { return a.start - b.start; });
+    var placed = [], rest = [], cur = Math.max(DAY_FROM, startMin || DAY_FROM);
+    tasks.forEach(function (tk) {
+      var dur = Math.max(5, Math.round(tk.minutes || DEFAULT_MIN)), moved = true;
+      while (moved) { moved = false; evs.forEach(function (e) { if (cur < e.end && cur + dur > e.start) { cur = e.end; moved = true; } }); }
+      if (cur + dur > DAY_TO) { rest.push(tk); return; }
+      placed.push({ task: tk, start: cur, end: cur + dur }); cur += dur;
+    });
+    return { events: evs, tasks: placed, rest: rest };
+  };
+  var dayDetailEl = null;
+  TMT.openDayDetail = function (iso) {
+    if (!dayDetailEl) {
+      dayDetailEl = document.createElement('div'); dayDetailEl.id = 'dayDetail'; dayDetailEl.className = 'dayDetail hidden';
+      document.body.appendChild(dayDetailEl);
+    }
+    var root = dayDetailEl; root.textContent = ''; root.classList.remove('hidden');
+    var head = document.createElement('div'); head.className = 'dayDetailHead';
+    var ttl = document.createElement('span'); ttl.className = 'dayDetailTitle';
+    var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); ttl.textContent = d.toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    head.appendChild(ttl); head.appendChild(TMT.ui.closeBtn(function () { root.classList.add('hidden'); root.textContent = ''; }, t('Fermer')));
+    var body = document.createElement('div'); body.className = 'dayDetailBody'; root.appendChild(head); root.appendChild(body);
+    var loading = document.createElement('div'); loading.className = 'dayDetailEmpty'; loading.textContent = t('Chargement…'); body.appendChild(loading);
+    var now = new Date(), isToday = iso === now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    var today = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+    Promise.all([TMT.loadEventDays(iso, iso), api('GET', '/api/goals/today?today=' + today + '&day=' + iso).catch(function () { return { tasks: [] }; })]).then(function (res) {
+      if (root.classList.contains('hidden')) return;
+      var evs = res[0][iso] || [], tasks = TMT.orderDayTasks(((res[1] && res[1].tasks) || []).filter(function (x) { return !x.done && !x.upcoming; }));
+      var plan = TMT.planDay(evs, tasks, isToday ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 15) * 15 : DAY_FROM);
+      body.textContent = '';
+      var grid = document.createElement('div'); grid.className = 'dayDetailGrid'; grid.style.height = (DAY_TO - DAY_FROM) * PX + 'px';
+      for (var h = DAY_FROM; h < DAY_TO; h += 60) {
+        var lab = document.createElement('span'); lab.className = 'dayDetailHour'; lab.style.top = (h - DAY_FROM) * PX + 'px'; lab.textContent = pad2(h / 60) + ':00'; grid.appendChild(lab);
+        var line = document.createElement('i'); line.className = 'dayDetailLine'; line.style.top = (h - DAY_FROM) * PX + 'px'; grid.appendChild(line);
+      }
+      function block(cls, title, sub, s, e) {
+        var el = document.createElement('div'); el.className = 'dayDetailBlock ' + cls; el.style.top = (s - DAY_FROM) * PX + 'px'; el.style.height = Math.max(32, (e - s) * PX - 2) + 'px';
+        var a = document.createElement('b'); a.textContent = title; var c = document.createElement('span'); c.textContent = sub; el.appendChild(a); el.appendChild(c); grid.appendChild(el);
+      }
+      plan.events.forEach(function (e) { block('ev', e.title || t('Événement'), e.allDay ? t('Journée entière') : hhmm(e.start) + ' – ' + hhmm(e.end), e.start, e.end); });
+      plan.tasks.forEach(function (p, i) { block('task', (i + 1) + '. ' + p.task.label, hhmm(p.start) + ' – ' + hhmm(p.end), p.start, p.end); });
+      body.appendChild(grid);
+      if (plan.rest.length) {
+        var rest = document.createElement('div'); rest.className = 'dayDetailRest'; var rt = document.createElement('b'); rt.textContent = t('Ne tient pas dans la journée'); rest.appendChild(rt);
+        plan.rest.forEach(function (tk) { var r = document.createElement('span'); r.textContent = tk.label; rest.appendChild(r); }); body.appendChild(rest);
+      }
+      if (!plan.events.length && !plan.tasks.length && !plan.rest.length) { var em = document.createElement('div'); em.className = 'dayDetailEmpty'; em.textContent = t('Rien de prévu ce jour.'); body.appendChild(em); }
+    });
   };
   // Tâches de chaque jour sous son numéro : 2 au plus, puis « +n » (données de /goals-days, déjà utilisées par le panneau du jour). Cache lié au planning courant : tout rechargement du planning le vide.
   var calTaskCache = { planning: null, byPeriod: {} };
@@ -921,7 +997,7 @@
       });
     }
     var busyBy = {};
-    TMT.loadBusyDays(first, last).then(function (d) { busyBy = d; fill(); });
+    TMT.loadEventDays(first, last).then(function (d) { busyBy = d; fill(); });
     fill();
     (planningPeriods || []).forEach(function (p) {
       if (p.endDate < first || p.startDate > last || calTaskCache.byPeriod[p.periodNumber] !== undefined) return;

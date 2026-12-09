@@ -408,7 +408,7 @@
 .tasksWeekGrid .goalsCalChips { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; pointer-events: none; }
 .tasksWeekGrid .goalsCalChip { display: block; max-width: 100%; padding: 2px 4px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tasksWeekGrid .goalsCalChip { text-align: center; }
-.tasksWeekGrid .goalsCalChip.busy { background: transparent; border: 1px solid var(--glass-border); }
+.tasksWeekGrid .goalsCalChip.ev { background: transparent; border: 1px solid var(--glass-border); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; line-height: 1.15; }
 .tasksWeekGrid .goalsCalChip.done { opacity: .7; text-decoration: line-through; }
 .tasksWeekGrid .goalsCalMore { font-size: 13px; line-height: 1.2; color: var(--text-light); text-align: center; }
 
@@ -417,3 +417,21 @@
 .goalsCalBusy:empty { display: none; }
 .goalsCalBusyRow { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); font-size: 14px; }
 .goalsCalBusyRow span { color: var(--text-light); }
+
+/* Journée heure par heure (double toucher d'un jour) : 1 px par minute, 07:00 à 22:00. Au-dessus de la page 3 (z-index 101). */
+.dayDetail { position: fixed; inset: 0; z-index: 102; background: var(--bg); display: flex; flex-direction: column; }
+.dayDetail.hidden { display: none; }
+.dayDetailHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 16px 8px; }
+.dayDetailTitle { font-size: 18px; font-weight: 600; text-transform: capitalize; }
+.dayDetailBody { flex: 1; overflow-y: auto; padding: 8px 16px 24px; }
+.dayDetailGrid { position: relative; margin-left: 48px; }
+.dayDetailHour { position: absolute; left: -48px; width: 40px; transform: translateY(-8px); font-size: 13px; color: var(--text-light); text-align: right; }
+.dayDetailLine { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--glass-border); }
+.dayDetailBlock { position: absolute; left: 4px; right: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: var(--radius-lg); overflow: hidden; font-size: 14px; line-height: 1.25; }
+.dayDetailBlock b { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dayDetailBlock span { flex-shrink: 0; font-size: 13px; color: var(--text-light); }
+.dayDetailBlock.ev { border: 1px solid var(--glass-border); background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)), var(--bg); }
+.dayDetailBlock.task { background: linear-gradient(rgba(var(--purple-rgb), 0.22), rgba(var(--purple-rgb), 0.22)), var(--bg); }
+.dayDetailRest { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; font-size: 14px; }
+.dayDetailRest span { color: var(--text-light); }
+.dayDetailEmpty { padding: 24px 0; text-align: center; color: var(--text-light); font-size: 14px; }
