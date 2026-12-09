@@ -1,0 +1,30 @@
+# Garde-fou automatique des demandes de fusion vers staging : la session (Gaspard ou autre) se relit seule,
+# fusionne quand ce contrôle est vert. Émilien n'intervient pas ; il valide sur staging avant main.
+name: Garde-fous staging
+on:
+  pull_request:
+    branches: [staging]
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntaxe des .js modifiés
+        run: |
+          git diff --name-only --diff-filter=AM origin/${{ github.base_ref }}...HEAD -- '*.js' | grep -v '^mobile/' | while read f; do node --check "$f" || exit 1; done
+      - name: Fiches produit (40 lignes max)
+        run: node scripts/check-fiches.js
+      - name: Description complète (cases cochées, relecteur)
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -q -- '- \[ \]'; then echo "Case non cochée dans la description : cocher ou retirer avec une phrase de justification."; exit 1; fi
+          if ! printf '%s' "$BODY" | grep -qi 'relecteur *:'; then echo "Ligne « Relecteur : OK ... » manquante (verdict de l'agent relecteur)."; exit 1; fi
+      - name: Aucune modification de main ni de règle verrouillée sans mention
+        run: |
+          if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -qx 'docs/regles/regles-rangement.md'; then echo "Règles de rangement modifiées : réservé à Émilien."; exit 1; fi
