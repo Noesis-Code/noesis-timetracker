@@ -1013,7 +1013,8 @@
     var allL = document.createElement('label'); allL.className = 'eventFormAll'; var all = document.createElement('input'); all.type = 'checkbox'; allL.appendChild(all); var as = document.createElement('span'); as.textContent = t('Journée entière'); allL.appendChild(as); card.appendChild(allL);
     all.addEventListener('change', function () { row.style.display = all.checked ? 'none' : ''; });
     var msg = document.createElement('p'); msg.className = 'eventFormMsg'; card.appendChild(msg);
-    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cmpBtn'; ok.textContent = t('Créer'); card.appendChild(ok);
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cmpBtn'; ok.textContent = t('Créer'); ok.disabled = !title.value.trim(); card.appendChild(ok); // inactif (style standard R52) tant que le titre est vide
+    title.addEventListener('input', function () { ok.disabled = !title.value.trim(); msg.textContent = ''; });
     ok.addEventListener('click', function () {
       if (!title.value.trim()) { msg.textContent = t('Titre requis.'); return; }
       ok.disabled = true;
