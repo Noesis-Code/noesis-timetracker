@@ -24,7 +24,7 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Bugs App Store · à lister petit à petit
 
 ## Qui travaille sur quoi (un propriétaire par zone)
-- Gaspard : volet Tâches (amélioration), calendrier, rendez-vous · depuis le 9 déc.
+- Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Design : maquette validée par Émilien d'abord.
 - Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
 - Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.
 
