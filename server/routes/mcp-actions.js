@@ -6,6 +6,7 @@
 // Exclus : Communauté, messages, autres membres, réglages de sécurité, flux .ics / agenda externe.
 const db = require('../db');
 const { appeler } = require('../lib/mcp-interne');
+const { isValidTimezone, runWithTimezone, DEFAULT_TIMEZONE } = require('../lib/dates');
 
 // h : outils partagés de mcp.js ; renvoie { tools, undo }.
 module.exports = function (h) {
@@ -15,8 +16,9 @@ module.exports = function (h) {
   const strategy = require('../lib/strategy'), CS = require('../lib/categorie-strategie');
 
   // Appelle une route ; une réponse d'erreur devient une erreur d'outil (message de l'app, en français).
+  let fuseauCourant; // fuseau IANA de l'appel en cours (paramètre `fuseau`, jamais stocké) ; les outils sont synchrones
   function rappel(router, method, path, userId, o) {
-    const r = appeler(router, method, path, userId, o);
+    const r = appeler(router, method, path, userId, Object.assign({ timezone: fuseauCourant }, o));
     if (r.status >= 400) throw toolError((r.body && r.body.error) || 'Refusé.');
     return r.body;
   }
@@ -24,8 +26,9 @@ module.exports = function (h) {
   const runningRow = (userId) => db.prepare('SELECT * FROM running_timers WHERE userId = ?').get(userId) || null;
   const entryRow = (userId, id) => db.prepare('SELECT * FROM time_entries WHERE id = ? AND userId = ?').get(Number(id), userId) || null;
   const catKey = (activityId, v) => (v === null || v === '' ? null : resolveTarget(activityId, v).key); // null = détacher
+  const ISO_AVEC_DECALAGE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
   function iso(s, nom) {
-    if (typeof s !== 'string' || s.length > 40 || isNaN(new Date(s).getTime())) throw toolError(nom + ' : date et heure ISO attendues (ex. 2026-12-09T14:30:00-05:00).');
+    if (typeof s !== 'string' || s.length > 40 || !ISO_AVEC_DECALAGE.test(s) || isNaN(new Date(s).getTime())) throw toolError(nom + ' : date et heure ISO avec décalage attendues (ex. 2026-12-09T14:30:00-05:00 ou ...Z).');
     return new Date(s).toISOString();
   }
   function restoreRunning(userId, before) {
@@ -33,6 +36,7 @@ module.exports = function (h) {
     if (before) { const c = Object.keys(before); db.prepare('INSERT INTO running_timers (' + c.join(',') + ') VALUES (' + c.map(() => '?').join(',') + ')').run(...c.map((k) => before[k])); }
   }
 
+  const FUSEAU = { type: 'string', description: "Fuseau IANA (ex. America/Vancouver). Défaut America/Toronto ; rien n'est stocké." };
   const SANS = { type: 'object', properties: {}, additionalProperties: false };
   const WK = { write: true, journal: true };
   const tools = {
@@ -86,8 +90,12 @@ module.exports = function (h) {
           const cat = args.categorie === undefined ? null : catKey(target, args.categorie);
           const s = rappel(timer, 'post', '/timer/stop', userId, { body: {} });
           entry = entryRow(userId, s.entryId);
-          const st = rappel(timer, 'post', '/timer/start', userId, { body: { activityId: target, category: cat } });
-          runningStart = st.startTime;
+          try {
+            runningStart = rappel(timer, 'post', '/timer/start', userId, { body: { activityId: target, category: cat } }).startTime;
+          } catch (e) { // échec partiel : la session est déjà enregistrée ; on le journalise pour que ce soit annulable
+            const j = wlog.record(ctx, 'chrono_changer', before.activityId, entry && entry.id, { running: before }, { runningStart: null, entry });
+            throw toolError(e.message + " La session en cours a été enregistrée et le nouveau chrono n'a pas démarré (annuler_modification journal=" + j + ' rétablit le chrono).');
+          }
         } else {
           rappel(timer, 'post', '/timer/category', userId, { body: { category: catKey(target, args.categorie) } });
           runningStart = before.startTime;
@@ -201,7 +209,9 @@ module.exports = function (h) {
         }
         if (!Object.keys(body).length) throw toolError('Rien à écrire.');
         const avant = strategy.get(a.id);
-        rappel(strategieRoute, 'put', '/activities/:id/strategy', userId, { params: { id: String(a.id) }, body });
+        // Pas de scheduleReview (appel IA de Noèsis différé) : le connecteur n'en déclenche aucun. Droits comme la route (propriétaire).
+        if (!lire(strategieRoute, '/activities/:id/strategy', userId, {}, { id: String(a.id) }).canEdit) throw toolError("Seul le propriétaire de l'activité peut modifier la stratégie.");
+        strategy.set(a.id, userId, body);
         const logId = wlog.record(ctx, 'ecrire_strategie', a.id, null, avant, strategy.get(a.id));
         return done({ activityId: a.id, strategie: strategy.get(a.id) }, logId);
       },
@@ -231,27 +241,49 @@ module.exports = function (h) {
       run(userId, args) {
         const a = memberActivity(userId, args.activityId);
         const key = resolveTarget(a.id, args.pole).key; // pôle ou secteur (porteur de périodes)
-        return lire(calendar, '/activities/:id/goals-days', userId, { category: key, periodNumber: String(periodNumber(args.periode)) }, { id: String(a.id) });
+        const n = periodNumber(args.periode);
+        try { return runWithTimezone(fuseauCourant || DEFAULT_TIMEZONE, () => require('../lib/calendarfeed').periodDaysForUser(userId, a.id, key, n, { sansRebalance: true })); } // lecture pure : aucun rééquilibrage
+        catch (e) { throw toolError(e.statusCode ? e.message : 'Lecture impossible.'); }
       },
     },
   };
 
+  // Fuseau facultatif sur les outils de temps, statistiques et calendrier ; validé, jamais stocké.
+  Object.keys(tools).forEach((n) => {
+    if (/strategie/.test(n)) return;
+    const t = tools[n], run = t.run;
+    t.inputSchema = Object.assign({}, t.inputSchema, { properties: Object.assign({}, t.inputSchema.properties, { fuseau: FUSEAU }) });
+    t.run = function (userId, args, ctx) {
+      if (args.fuseau != null && (typeof args.fuseau !== 'string' || !isValidTimezone(args.fuseau))) throw toolError('fuseau : identifiant IANA valide attendu (ex. America/Toronto).');
+      fuseauCourant = args.fuseau || undefined;
+      try { return run.call(this, userId, args, ctx); } finally { fuseauCourant = undefined; }
+    };
+  });
+
   // Annulations : chaque fonction rétablit l'état d'avant (journal) ; rien d'autre n'est touché.
+  // Refuse d'écraser ou de supprimer une entrée modifiée (ou déjà disparue) depuis l'écriture de l'IA.
+  function entreeInchangee(userId, snap) {
+    const now = entryRow(userId, snap.id);
+    if (!now) throw toolError('Cette entrée a disparu : annulation impossible.');
+    if (JSON.stringify(now) !== JSON.stringify(snap)) throw toolError("Cette entrée a été modifiée depuis : annulation impossible (rien n'a été changé).");
+  }
   function undoChrono(ctx, userId, row, before, after) {
     const cur = runningRow(userId);
     const attendu = after && after.runningStart;
     if ((cur ? cur.startTime : null) !== (attendu || null)) throw toolError('Le chrono a changé depuis : annulation impossible.');
-    if (after && after.entry) db.prepare('DELETE FROM time_entries WHERE id = ? AND userId = ?').run(after.entry.id, userId); // la copie reste au journal
+    if (after && after.entry) { entreeInchangee(userId, after.entry); db.prepare('DELETE FROM time_entries WHERE id = ? AND userId = ?').run(after.entry.id, userId); } // la copie reste au journal
     restoreRunning(userId, before && before.running);
   }
   const undo = {
     chrono_demarrer: undoChrono, chrono_arreter: undoChrono, chrono_changer: undoChrono,
     ajouter_entree_temps(ctx, userId, row, before, after) {
-      if (!after || !after.entry || !entryRow(userId, after.entry.id)) throw toolError('Cette entrée a déjà disparu.');
+      if (!after || !after.entry) throw toolError('Cette entrée a déjà disparu.');
+      entreeInchangee(userId, after.entry);
       db.prepare('DELETE FROM time_entries WHERE id = ? AND userId = ?').run(after.entry.id, userId); // copie conservée au journal
     },
-    corriger_entree_temps(ctx, userId, row, before) {
-      if (!entryRow(userId, before.id)) throw toolError('Cette entrée a disparu.');
+    corriger_entree_temps(ctx, userId, row, before, after) {
+      if (!after || !after.entry) throw toolError('Annulation impossible.');
+      entreeInchangee(userId, after.entry);
       const c = Object.keys(before).filter((k) => k !== 'id');
       db.prepare('UPDATE time_entries SET ' + c.map((k) => k + ' = ?').join(', ') + ' WHERE id = ? AND userId = ?').run(...c.map((k) => before[k]), before.id, userId);
     },

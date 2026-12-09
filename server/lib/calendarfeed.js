@@ -410,7 +410,7 @@ function dayTasksByDate(activityId, startDate, endDate, categoryKeys, viewerId) 
   return byDate;
 }
 
-function periodDaysForUser(userId, activityId, category, periodNumber) {
+function periodDaysForUser(userId, activityId, category, periodNumber, opts) {
   assertActivityMember(userId, activityId);
   // 27 septembre 2026 (discussion "B. Objectifs — Calendrier & intégrations"),
   // bug signalé par Emilien (« le calendrier n'est pas visible » après avoir
@@ -433,7 +433,8 @@ function periodDaysForUser(userId, activityId, category, periodNumber) {
   `).get(activityId, category, periodNumber);
   if (!period) throw Object.assign(new Error('Période introuvable.'), { statusCode: 404 });
 
-  try { require('./goalsoverload').rebalance(userId, activityId); } catch (e) { /* non bloquant */ } try { require('./goalsperiodlate').verifier(userId, activityId); } catch (e) { /* non bloquant */ } // rééquilibrage silencieux (retards urgents, surcharge) à l'ouverture du calendrier
+  if (!(opts && opts.sansRebalance)) { try { require('./goalsoverload').rebalance(userId, activityId); } catch (e) { /* non bloquant */ } try { require('./goalsperiodlate').verifier(userId, activityId); } catch (e) { /* non bloquant */ } // rééquilibrage silencieux (retards urgents, surcharge) à l'ouverture du calendrier ; sansRebalance : lecture pure (connecteur IA)
+  }
   const vus = require('./portee').membresVisibles(userId, activityId); // activité partagée : le temps réel de soi et des membres de la portée gérée seulement
   const rows = db.prepare(`
     SELECT isoDate, COALESCE(SUM(durationSeconds), 0) AS seconds

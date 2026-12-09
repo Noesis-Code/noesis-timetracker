@@ -70,6 +70,27 @@ const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
     await tool(tokA, 'chrono_arreter', {});
     db.prepare("DELETE FROM time_entries WHERE userId = 'A'").run();
 
+    // chrono_changer : échec du démarrage après l'arrêt = cas partiel journalisé et annulable
+    await tool(tokA, 'chrono_demarrer', { activityId: actA, categorie: poleA });
+    db.prepare('CREATE TRIGGER tmp_bloque BEFORE INSERT ON running_timers WHEN NEW.activityId = ' + act2 + " BEGIN SELECT RAISE(ABORT, 'bloque'); END").run();
+    const part = await tool(tokA, 'chrono_changer', { activityId: act2, categorie: pole2 });
+    db.prepare('DROP TRIGGER tmp_bloque').run();
+    const jp = part.isError && /journal=(\d+)/.exec(part.content[0].text);
+    assert(jp && !running() && nEntries() === 1, 'chrono_changer : échec du démarrage -> session gardée, cas journalisé');
+    assert(jp && ok(await tool(tokA, 'annuler_modification', { journal: Number(jp[1]) })) && running() && running().activityId === actA && nEntries() === 0, "annuler l'échec partiel : chrono rétabli");
+    await tool(tokA, 'chrono_arreter', {});
+    // Annulation refusée si l'entrée a changé depuis
+    const stX = await tool(tokA, 'chrono_demarrer', { activityId: actA, categorie: poleA });
+    const arX = await tool(tokA, 'chrono_arreter', {});
+    db.prepare("UPDATE time_entries SET note = 'modifiée à la main' WHERE id = ?").run(data(arX).entryId);
+    const refus = await tool(tokA, 'annuler_modification', { journal: data(arX).journal });
+    assert(refus.isError && /modifiée depuis/.test(refus.content[0].text) && db.prepare('SELECT 1 FROM time_entries WHERE id = ?').get(data(arX).entryId), "annuler un arrêt dont l'entrée a changé : refusé, rien supprimé");
+    db.prepare("DELETE FROM time_entries WHERE userId = 'A'").run();
+    // Fuseau et décalage ISO
+    assert((await tool(tokA, 'chrono_etat', { fuseau: 'Pas/Unfuseau' })).isError, 'fuseau invalide refusé');
+    assert(ok(await tool(tokA, 'lire_statistiques', { portee: 'aujourdhui', fuseau: 'America/Vancouver' })), 'fuseau valide accepté');
+    assert((await tool(tokA, 'ajouter_entree_temps', { activityId: actA, debut: iso(3).replace('Z', ''), fin: iso(2), categorie: poleA })).isError, 'heure ISO sans décalage refusée');
+
     // Feuille de temps : ajouter, corriger, annuler
     assert((await tool(tokA, 'ajouter_entree_temps', { activityId: actA, debut: 'demain', fin: iso(1), categorie: poleA })).isError, 'entrée : date invalide refusée');
     assert((await tool(tokA, 'ajouter_entree_temps', { activityId: actB, debut: iso(3), fin: iso(2), categorie: poleA })).isError, "entrée dans l'activité d'un autre : refusée");
@@ -95,8 +116,10 @@ const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
     assert(ok(await tool(tokA, 'lire_statistiques_activite', { activityId: actA })) && (await tool(tokA, 'lire_statistiques_activite', { activityId: actB })).isError, 'statistiques par activité : la sienne seulement');
 
     // Stratégie
-    const s1 = await tool(tokA, 'ecrire_strategie', { activityId: actA, but: 'Lancer', priorites: ['p1', 'p2'] });
+    const stratMod = require('../server/lib/strategy'); let revues = 0; const sr = stratMod.scheduleReview; stratMod.scheduleReview = () => { revues++; };
+    const s1 = await tool(tokA, 'ecrire_strategie',{ activityId: actA, but: 'Lancer', priorites: ['p1', 'p2'] });
     assert(ok(s1) && data(await tool(tokA, 'lire_strategie', { activityId: actA })).strategy.goal === 'Lancer', 'ecrire_strategie puis lire_strategie');
+    assert(revues === 0, 'ecrire_strategie : aucune revue IA de Noèsis déclenchée'); stratMod.scheduleReview = sr;
     assert((await tool(tokA, 'ecrire_strategie', { activityId: actA, priorites: ['a', 'b', 'c', 'd'] })).isError && (await tool(tokA, 'ecrire_strategie', { activityId: actB, but: 'x' })).isError, "stratégie : 4 priorités et activité d'un autre refusées");
     assert(ok(await tool(tokA, 'annuler_modification', { journal: data(s1).journal })) && data(await tool(tokA, 'lire_strategie', { activityId: actA })).strategy.goal === '', 'annuler la stratégie');
     const sc = await tool(tokA, 'ecrire_strategie_categorie', { activityId: actA, categorie: poleA, modifications: { nature: { kind: 'projet' } } });
@@ -106,7 +129,12 @@ const iso = (h) => new Date(Date.now() - h * 3600000).toISOString();
 
     // Calendrier
     goals.setMainGoal(actA, poleA, 1, 'Objectif', '', undefined);
-    const cal = await tool(tokA, 'lire_calendrier', { activityId: actA, pole: poleA, periode: 1 });
+    const goalstasks = require('../server/lib/goalstasks');
+    goalstasks.addCategoryTask(actA, 'A', poleA, 'En retard', { dueDate: '2026-01-05', noSpellfix: true });
+    const photo = () => JSON.stringify(db.prepare('SELECT * FROM sub_project_items ORDER BY id').all()) + JSON.stringify(db.prepare('SELECT * FROM goal_periods ORDER BY id').all());
+    const avantCal = photo();
+    const cal = await tool(tokA, 'lire_calendrier', { activityId: actA, pole: poleA, periode: 1, fuseau: 'America/Vancouver' });
+    assert(photo() === avantCal, 'lire_calendrier : lecture pure (aucune tâche ni période modifiée)');
     assert(ok(cal) && Array.isArray(data(cal).days || data(cal).jours || Object.keys(data(cal))), 'lire_calendrier : lecture');
     assert((await tool(tokA, 'lire_calendrier', { activityId: actA, pole: poleA, periode: 99 })).isError && (await tool(tokA, 'lire_calendrier', { activityId: actB, pole: poleA, periode: 1 })).isError, 'calendrier : période et activité invalides refusées');
 

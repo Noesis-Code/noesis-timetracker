@@ -5,14 +5,15 @@
 const { DEFAULT_TIMEZONE, runWithTimezone } = require('./dates');
 
 // router : le routeur Express ; method : 'get'|'post'|'put' ; path : chemin déclaré (ex. '/activities/:id/strategy').
-// o : { params, query, body }. Renvoie { status, body } ; ne lève que si la route n'existe pas.
+// o : { params, query, body, timezone } (fuseau IANA, défaut America/Toronto ; rien n'est stocké). Renvoie { status, body } ; ne lève que si la route n'existe pas.
 function appeler(router, method, path, userId, o) {
   const opts = o || {};
+  const tz = opts.timezone || DEFAULT_TIMEZONE;
   const layer = router.stack.find((l) => l.route && l.route.path === path && l.route.methods[method]);
   if (!layer) throw new Error('Route interne introuvable : ' + method + ' ' + path);
   const handler = layer.route.stack[layer.route.stack.length - 1].handle;
   const req = {
-    userId, params: opts.params || {}, query: opts.query || {}, body: opts.body || {}, timezone: DEFAULT_TIMEZONE,
+    userId, params: opts.params || {}, query: opts.query || {}, body: opts.body || {}, timezone: tz,
     protocol: 'https', headers: {}, get() { return undefined; },
   };
   const res = {
@@ -21,7 +22,7 @@ function appeler(router, method, path, userId, o) {
     json(b) { this.body = b; return this; },
     set() { return this; }, append() { return this; }, end() { return this; },
   };
-  runWithTimezone(DEFAULT_TIMEZONE, () => handler(req, res, () => {}));
+  runWithTimezone(tz, () => handler(req, res, () => {}));
   return { status: res.statusCode, body: res.body };
 }
 
