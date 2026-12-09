@@ -149,6 +149,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS user_events (
   allDay INTEGER NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL
 )`);
+// Rattachement (9 déc. 2026) : activité, pôle ou secteur (facultatif) ; colonnes ajoutées sans toucher aux événements existants.
+(function () {
+  const cols = db.prepare('PRAGMA table_info(user_events)').all().map((c) => c.name);
+  if (!cols.includes('activityId')) db.exec('ALTER TABLE user_events ADD COLUMN activityId INTEGER');
+  if (!cols.includes('poleKey')) db.exec('ALTER TABLE user_events ADD COLUMN poleKey TEXT');
+  if (!cols.includes('sectorKey')) db.exec('ALTER TABLE user_events ADD COLUMN sectorKey TEXT');
+  if (!cols.includes('sectorLabel')) db.exec('ALTER TABLE user_events ADD COLUMN sectorLabel TEXT');
+})();
 function addUserEvent(userId, e) {
   const title = String(e.title || '').trim().slice(0, 100);
   if (!title) throw new Error('Titre requis.');
@@ -156,11 +164,19 @@ function addUserEvent(userId, e) {
   const allDay = !!e.allDay, t = /^([01]\d|2[0-3]):[0-5]\d$/;
   const from = allDay ? '00:00' : String(e.from || ''), to = allDay ? '24:00' : String(e.to || '');
   if (!allDay && (!t.test(from) || !t.test(to) || to <= from)) throw new Error('Heures invalides.');
-  const r = db.prepare('INSERT INTO user_events (userId, title, day, fromTime, toTime, allDay, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, title, e.day, from, to, allDay ? 1 : 0, new Date().toISOString());
+  let act = null, pole = null, sk = null, sl = null;
+  if (e.activityId != null && e.activityId !== '') {
+    act = Number(e.activityId);
+    if (!Number.isInteger(act) || !db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(act, userId)) throw new Error('Activité invalide.');
+    if (e.poleKey) pole = String(e.poleKey).slice(0, 80);
+    if (pole && e.sectorKey) sk = String(e.sectorKey).slice(0, 80);
+    if (pole && e.sectorLabel) sl = String(e.sectorLabel).slice(0, 100);
+  }
+  const r = db.prepare('INSERT INTO user_events (userId, title, day, fromTime, toTime, allDay, createdAt, activityId, poleKey, sectorKey, sectorLabel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(userId, title, e.day, from, to, allDay ? 1 : 0, new Date().toISOString(), act, pole, sk, sl);
   return { id: Number(r.lastInsertRowid) };
 }
 function userEventsInRange(userId, from, to) {
-  return db.prepare('SELECT title, day, fromTime, toTime, allDay FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
+  return db.prepare('SELECT title, day, fromTime, toTime, allDay, activityId, poleKey, sectorKey, sectorLabel FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
 }
 // Événements par jour avec leur TITRE (9 déc. 2026, demande de Gaspard ; données de test) : { 'AAAA-MM-JJ': [{ title, from, to, allDay }] }, 42 jours au plus, un seul téléchargement des calendriers.
 // Limite connue : pas de récurrence (RRULE). Le texte de consentement (Loi 25) doit couvrir l'affichage des titres avant la mise en production.
@@ -189,7 +205,7 @@ async function eventsForUser(userId, from, to, tzOffset) {
       const a = Math.max(e.start.getTime(), dayStart), b = Math.min(e.end.getTime(), dayEnd);
       if (b > a) list.push({ title: e.summary, from: hm(a), to: b === dayEnd ? '24:00' : hm(b), allDay: false });
     });
-    own.forEach((o) => { if (o.day === iso) list.push({ title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true }); });
+    own.forEach((o) => { if (o.day === iso) list.push({ title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true, act: o.activityId, pole: o.poleKey, sectorKey: o.sectorKey, sector: o.sectorLabel }); });
     list.sort((x, y) => (x.allDay === y.allDay ? 0 : x.allDay ? -1 : 1) || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
     if (list.length) out[iso] = list;
   }

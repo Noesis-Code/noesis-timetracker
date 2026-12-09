@@ -438,6 +438,7 @@
     'Occupé': 'Busy',
     'Chargement…': 'Loading…',
     'Nouvel événement': 'New event',
+    'Rattacher à': 'Attach to',
     'Événement créé': 'Event created',
     'Fin': 'End',
     'Titre requis.': 'Title required.',
