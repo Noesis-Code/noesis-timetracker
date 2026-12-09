@@ -152,7 +152,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS user_events (
 function addUserEvent(userId, e) {
   const title = String(e.title || '').trim().slice(0, 100);
   if (!title) throw new Error('Titre requis.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.day || ''))) throw new Error('Jour invalide.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.day || '')) || !(Date.parse(e.day + 'T00:00:00Z') >= 0) || new Date(e.day + 'T00:00:00Z').toISOString().slice(0, 10) !== e.day) throw new Error('Jour invalide.');
   const allDay = !!e.allDay, t = /^([01]\d|2[0-3]):[0-5]\d$/;
   const from = allDay ? '00:00' : String(e.from || ''), to = allDay ? '24:00' : String(e.to || '');
   if (!allDay && (!t.test(from) || !t.test(to) || to <= from)) throw new Error('Heures invalides.');

@@ -6,6 +6,7 @@
 // Aucune vérification d'identité ici : c'est à l'APPELANT de l'avoir faite
 // (PIN pour la route, délai d'inactivité + avis préalable pour la tâche).
 const db = require('../db');
+require('./externalcalendar'); // crée user_events (événements créés dans l'app, effacés avec le compte)
 require('./taches-apprentissage'); // crée les tables d'apprentissage du rangement (effacées avec le compte) avant toute suppression
 
 // [table, colonne du compte] : tables à userId sans ON DELETE CASCADE vers users.
@@ -13,7 +14,7 @@ const PERSONAL_NO_FK = [
   ['ai_usage_log', 'userId'], ['change_proposals', 'userId'], ['message_reports', 'reporterId'],
   ['member_time_overrides', 'memberId'], ['goal_overload_dismissals', 'userId'], ['goal_recalc_proposals', 'userId'],
   ['goal_time_caps', 'userId'], ['external_calendar_settings', 'userId'], ['external_calendar_subscriptions', 'userId'],
-  ['external_calendar_urls', 'userId'], ['drive_ai_usage', 'userId'], ['drive_attempts', 'userId'], ['drive_batches', 'userId'],
+  ['external_calendar_urls', 'userId'], ['user_events', 'userId'], ['drive_ai_usage', 'userId'], ['drive_attempts', 'userId'], ['drive_batches', 'userId'],
   ['drive_connections', 'userId'], ['drive_folders', 'userId'], ['drive_infra_fails', 'userId'], ['drive_progress', 'userId'],
   ['drive_seen_chunks', 'userId'], ['drive_seen_files', 'userId'], ['drive_seen_tasks', 'userId'], ['drive_seg_done', 'userId'],
   ['drive_skipped', 'userId'], ['drive_sync', 'userId'],
