@@ -69,6 +69,8 @@ app.use('/api', require('../server/routes/oauth'));
   assert(db.prepare('SELECT pin FROM users WHERE id = ?').get('pw-user').pin === null, 'rattachement : ancien mot de passe invalidé');
   assert(!(await call('GET', '/profile/pw-user', null, oldCookie)).json.email, 'rattachement : anciennes sessions révoquées');
   assert(!!(await call('GET', '/profile/pw-user', null, r.cookie)).json.email, 'rattachement : session du fournisseur ouverte');
+  r = await call('POST', '/login-email', { email: 'victime@exemple.com', password: 'x' });
+  assert(r.status === 401 && r.json.error === 'Courriel ou mot de passe incorrect.', 'compte sans mot de passe : /login-email répond le même 401 générique (pas de 409)');
   const ep = db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get('pw-user').sessionEpoch;
   r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'sub-v', email: 'victime@exemple.com' }) });
   assert(r.status === 200 && db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get('pw-user').sessionEpoch === ep, 'déjà lié : connexion simple, rien révoqué');

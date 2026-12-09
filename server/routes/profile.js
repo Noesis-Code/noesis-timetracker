@@ -801,8 +801,8 @@ router.post('/profile/:id/verify-pin', verifyPin);
 router.post('/login-email', (req, res) => {
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
   const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-  const user = isValidEmail(email) ? db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email) : null;
-  if (!user) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
+  const user = isValidEmail(email) ? db.prepare('SELECT id, pin FROM users WHERE LOWER(email) = ?').get(email) : null;
+  if (!user || !user.pin) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
   req.params = { id: user.id };
   req.body = { pin: req.body.password };
   return verifyPin(req, res);

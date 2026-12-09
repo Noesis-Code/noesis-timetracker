@@ -256,15 +256,13 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       removeSplash();
       if (typeof fn === 'function') { try { fn(kind); } catch (e) { /* l'onboarding reste affiché dessous */ } }
     }
-    // Feuille « Se connecter » : ouverte par « J’ai déjà un compte », fermée par ✕ ou le fond assombri.
-    // Feuille réutilisable : titre au choix (la fin d'un futur parcours pourra la rouvrir) ; kind = ce que fait le bouton courriel.
-    function sheet(open, title, kind) {
+    // Feuille « Continuer avec » : ouverte par « Commencer », fermée par ✕ ou le fond assombri. Titre au choix.
+    function sheet(open, title) {
       var el = document.getElementById('bootSplash');
       if (!el || done) return;
       var sh = document.getElementById('bsSheet'), cta = el.querySelector('.spCta');
       if (open) {
-        sheetMode = kind === 'start' ? 'start' : 'login';
-        var ttl = title || 'Se connecter';
+        var ttl = title || 'Continuer avec';
         document.getElementById('bsTitle').textContent = ttl; sh.setAttribute('aria-label', ttl);
       }
       el.classList.toggle('bsSheet', open);
@@ -272,7 +270,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (open) { sh.removeAttribute('inert'); cta.setAttribute('inert', ''); document.getElementById('bsMsg').textContent = ''; }
       else { sh.setAttribute('inert', ''); cta.removeAttribute('inert'); }
     }
-    var sheetMode = 'login'; // 'login' : le bouton courriel mène à la connexion existante ; 'start' : à la création existante
     var oauthCfg = null, oauthBusy = false;
     try { fetch('/api/auth/config', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { oauthCfg = c; }).catch(function () {}); } catch (e) { /* hors ligne : « Bientôt disponible » */ }
     function say(m) { var p = document.getElementById('bsMsg'); if (p) p.textContent = m; }
@@ -349,7 +346,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
       if (!t || done) return;
-      if (t.closest('#bsStart')) { sheet(true, 'Continuer avec', 'start'); return; }
+      if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) { sheet(false); return; }
       var o = t.closest('[data-bs]');
       if (!o) return;
