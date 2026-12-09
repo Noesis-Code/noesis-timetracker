@@ -1,62 +1,30 @@
-<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Maquette — Calendrier agrandi lié aux tâches</title>
-<style>
-:root{--bg:#000;--purple:#9C8CC8;--text:#F2EFF8;--text-light:#9A94A8;--card:#15111C;--glass:rgba(156,140,200,.08);--border:rgba(255,255,255,.10);--on:#15111C;--sep:rgba(255,255,255,.08)}
-*{box-sizing:border-box}body{margin:0;background:#0a0810;color:var(--text);font:14px/1.4 system-ui,sans-serif;display:flex;gap:24px;justify-content:center;padding:24px;flex-wrap:wrap}
-.phone{width:390px;min-height:760px;background:var(--bg);border-radius:20px;border:1px solid var(--border);padding:16px;position:relative;overflow:hidden}
-.phone:after{content:"";position:absolute;left:0;right:0;bottom:-80px;height:160px;background:radial-gradient(closest-side,rgba(156,140,200,.28),transparent)}
-.cap{width:100%;text-align:center;color:var(--text-light);font-size:13px;margin:0 0 8px}
-.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.nav b{font-size:16px}.nav span{color:var(--purple);font-size:20px;padding:0 12px}
-.head{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:var(--text-light);font-size:13px;margin-bottom:8px}
-.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.d{min-height:84px;border-radius:8px;background:var(--glass);border:1px solid var(--sep);padding:4px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
-.d.out{opacity:.4}.d.today{box-shadow:inset 0 0 0 2px var(--purple)}.d.sel{background:var(--purple);color:var(--on)}
-.d i{font-style:normal;font-size:13px;font-weight:600}
-.t{font-size:10px;line-height:1.2;padding:2px 4px;border-radius:4px;background:rgba(156,140,200,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.t.done{opacity:.45;text-decoration:line-through}.sel .t{background:rgba(21,17,28,.25);color:var(--on)}
-.more{font-size:10px;color:var(--text-light)}.sel .more{color:var(--on)}
-.panel{margin-top:16px;border-radius:14px;background:var(--glass);border:1px solid var(--border);padding:12px;backdrop-filter:blur(12px)}
-.panel h4{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between}.panel h4 u{text-decoration:none;color:var(--text-light)}
-.row{display:flex;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--sep)}.row:first-of-type{border-top:0}
-.ck{width:22px;height:22px;border-radius:50%;border:2px solid var(--purple);flex:none}.ck.on{background:var(--purple)}
-.bar{margin-top:12px;display:flex;align-items:center;border-radius:999px;background:var(--card);border:1px solid var(--border);padding:0 6px 0 16px;height:44px;color:var(--text-light)}
-.bar em{margin-left:auto;width:32px;height:32px;border-radius:50%;background:var(--purple);flex:none}
-.note{max-width:820px;color:var(--text-light);font-size:13px}
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette v2 — Calendrier agrandi (Tâches › Liste)</title><style>
+:root{--bg:#0B0A0A;--card:#161515;--glass:#1B1A1E;--bd:rgba(255,255,255,.10);--p:#9C8CC8;--tx:#F2EFF8;--lt:#9A94A8}
+*{box-sizing:border-box}body{margin:0;background:#050505;color:var(--tx);font:15px/1.3 Inter,system-ui,sans-serif;display:flex;gap:40px;justify-content:center;padding:24px;flex-wrap:wrap}
+figure{margin:0}figcaption{color:var(--lt);font-size:13px;text-align:center;margin-top:10px;max-width:390px}
+.ph0{width:390px;height:844px;background:var(--bg);position:relative;overflow:hidden;border:1px solid var(--bd);border-radius:20px}
+.top{height:64px;background:#000;display:flex;align-items:center;justify-content:space-between;padding:0 16px}.av{width:34px;height:34px;border-radius:50%;background:#222;display:grid;place-items:center;font-weight:600}
+.bar{display:flex;gap:12px;padding:12px 16px}.seg{display:flex;border:1px solid var(--bd);border-radius:999px;padding:3px;flex:none}.seg b,.seg span{padding:9px 18px;border-radius:999px;font-size:15px}.seg b{background:#2A2733}.seg span{color:var(--lt)}
+.sel2{flex:1;border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.mt{text-align:center;color:var(--lt);font-weight:600;margin:4px 0 6px}.dh{display:grid;grid-template-columns:repeat(7,1fr);margin:0 16px 4px 56px;text-align:center;color:var(--lt);font-size:13px}
+.wr{display:flex;align-items:center;gap:6px;padding:0 16px 0 8px;margin-bottom:5px}.wl{width:42px;flex:none;text-align:center;font-size:11px;color:var(--lt);line-height:1.15}.wl b{display:block;color:var(--p);font-weight:500}
+.pill{flex:1;display:grid;grid-template-columns:repeat(7,1fr);background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:4px 2px;min-height:80px}
+.c{display:flex;flex-direction:column;align-items:center;gap:2px;padding:2px 1px;border-radius:14px;min-width:0}.c i{font-style:normal;font-size:15px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
+.c.out{opacity:.35}.c.today i{box-shadow:inset 0 0 0 2px var(--p)}.c.sel{background:rgba(156,140,200,.18)}.c.sel i{background:var(--p);color:#15111C;font-weight:600}
+.t{display:block;max-width:100%;font-size:9.5px;line-height:1.15;padding:2px 3px;border-radius:5px;background:rgba(156,140,200,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t.done{opacity:.45;text-decoration:line-through}.m{font-size:9.5px;color:var(--lt)}
+.cnt{text-align:right;color:var(--lt);font-weight:600;padding:6px 20px 4px}
+.r{display:flex;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid var(--bd)}.r b{font-size:17px;font-weight:600;display:block}.r small{color:var(--lt);display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px}.r small i{width:10px;height:10px;border-radius:50%}
+.ck{width:34px;height:34px;border-radius:50%;border:1.5px solid #B9B2C4;flex:none}.ck.on{background:var(--p);border-color:var(--p)}.dn b{opacity:.5;text-decoration:line-through}
+.panel{margin:10px 16px 0;border:1px solid var(--bd);border-radius:14px;background:rgba(156,140,200,.07);backdrop-filter:blur(12px)}.ph{display:flex;justify-content:space-between;padding:12px 16px;color:var(--lt)}.ph b{color:var(--tx)}.ph u{text-decoration:none}.panel .r{padding:10px 16px}
+.add{position:absolute;left:16px;right:16px;bottom:24px;height:48px;border-radius:999px;background:var(--card);border:1px solid var(--bd);display:flex;align-items:center;padding:0 8px 0 18px;color:var(--lt)}.add em{font-style:normal;margin-left:auto;width:34px;height:34px;border-radius:50%;background:var(--p);color:#15111C;display:grid;place-items:center;font-weight:700}
+.tabs{position:absolute;left:16px;right:16px;bottom:16px;display:flex;gap:12px}.tb{flex:1;height:56px;border-radius:999px;background:var(--glass);border:1px solid var(--bd);display:flex;align-items:center;justify-content:space-around}.plus{width:56px;height:56px;border-radius:50%;border:1px dashed var(--lt);display:grid;place-items:center;color:var(--p);font-size:28px}
+.ph0:after{content:"";position:absolute;left:0;right:0;bottom:-90px;height:200px;background:radial-gradient(closest-side,rgba(156,140,200,.22),transparent);pointer-events:none}
+.note{width:100%;max-width:860px;color:var(--lt);font-size:13px;margin:0 auto}
 </style></head><body>
-<p class="cap" style="order:-1">Maquette (non codée) — Calendrier agrandi lié aux tâches · 390 px · à valider par Émilien</p>
-
-<div class="phone">
- <div class="nav"><span>‹</span><b>Décembre 2026</b><span>›</span></div>
- <div class="head"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
- <div class="grid">
-  <div class="d out"><i>30</i></div><div class="d"><i>1</i><div class="t done">Facture</div></div><div class="d"><i>2</i></div><div class="d"><i>3</i><div class="t">Appel Jacopo</div></div><div class="d"><i>4</i></div><div class="d"><i>5</i></div><div class="d"><i>6</i></div>
-  <div class="d"><i>7</i><div class="t done">Rapport</div></div><div class="d"><i>8</i><div class="t">Revue</div><div class="t">Courriels</div></div>
-  <div class="d today"><i>9</i><div class="t">Maquette</div><div class="t">Plan sem.</div><div class="more">+2</div></div>
-  <div class="d"><i>10</i><div class="t">Dentiste</div></div><div class="d"><i>11</i></div><div class="d"><i>12</i></div><div class="d"><i>13</i></div>
-  <div class="d"><i>14</i><div class="t">Budget</div></div><div class="d"><i>15</i></div><div class="d"><i>16</i><div class="t">Livraison</div></div><div class="d"><i>17</i></div><div class="d"><i>18</i></div><div class="d"><i>19</i></div><div class="d"><i>20</i></div>
- </div>
- <p class="cap" style="margin-top:12px">1 · Mois : chaque jour affiche ses tâches (2 au plus, puis « +n »).</p>
-</div>
-
-<div class="phone">
- <div class="nav"><span>‹</span><b>Décembre 2026</b><span>›</span></div>
- <div class="head"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
- <div class="grid">
-  <div class="d"><i>7</i><div class="t done">Rapport</div></div><div class="d"><i>8</i><div class="t">Revue</div><div class="t">Courriels</div></div>
-  <div class="d sel"><i>9</i><div class="t">Maquette</div><div class="t">Plan sem.</div><div class="more">+2</div></div>
-  <div class="d"><i>10</i><div class="t">Dentiste</div></div><div class="d"><i>11</i></div><div class="d"><i>12</i></div><div class="d"><i>13</i></div>
- </div>
- <div class="panel"><h4><span>Mercredi 9 décembre</span><u>✕</u></h4>
-  <div class="row"><span class="ck on"></span>Plan de la semaine</div>
-  <div class="row"><span class="ck"></span>Maquette du calendrier</div>
-  <div class="row"><span class="ck"></span>Répondre à Émilien</div>
-  <div class="row"><span class="ck"></span>Relire etat.md</div>
- </div>
- <div class="bar">Nouvelle tâche…<em></em></div>
- <p class="cap" style="margin-top:12px">2 · Jour touché : cercle plein, liste des tâches du jour (cocher), ajout par la barre habituelle.</p>
-</div>
-
-<p class="note">Rien de nouveau comme bouton ou couleur : mêmes jetons (violet, verre, ✕ <code>.cmpClose</code>, barre « Nouvelle tâche… » existante). Seul changement : les cases du mois passent de 36 px à ~84 px de haut et montrent les tâches ; 6 semaines × 84 px ≈ 520 px : à vérifier sur 360 px de large avant de coder ; le repli en semaine via le titre reste (comportement actuel).</p>
-</body></html>
+<figure><div class="ph0"><div class="top"><span class="av">E</span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div>
+<div class="bar"><div class="seg"><b>Liste</b><span>Agenda</span></div><div class="sel2">Tous <small>▾</small></div></div>
+<div class="mt">Décembre 2026 <span>⌃</span></div><div class="dh"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="wr"><div class="wl">S48<b>P12</b></div><div class="pill"><div class="c out"><i>30</i></div><div class="c"><i>1</i><span class="t done">Facture</span></div><div class="c"><i>2</i></div><div class="c"><i>3</i><span class="t">Appel Jacopo</span></div><div class="c"><i>4</i></div><div class="c today"><i>5</i><span class="t">Maquette</span><span class="t">Plan sem.</span></div><div class="c"><i>6</i></div></div></div><div class="wr"><div class="wl">S49<b>P13</b></div><div class="pill"><div class="c"><i>7</i><span class="t done">Rapport</span></div><div class="c"><i>8</i><span class="t">Revue</span><span class="t">Courriels</span></div><div class="c"><i>9</i><span class="t">Dentiste</span></div><div class="c"><i>10</i><span class="t">Budget</span></div><div class="c"><i>11</i></div><div class="c"><i>12</i></div><div class="c"><i>13</i></div></div></div><div class="wr"><div class="wl">S50<b>P13</b></div><div class="pill"><div class="c"><i>14</i><span class="t">Livraison</span></div><div class="c"><i>15</i></div><div class="c"><i>16</i><span class="t">Tarifs</span><span class="t">Courriels</span></div><div class="c"><i>17</i></div><div class="c"><i>18</i></div><div class="c"><i>19</i></div><div class="c"><i>20</i></div></div></div><div class="wr"><div class="wl">S51<b>P13</b></div><div class="pill"><div class="c"><i>21</i><span class="t">Bilan</span></div><div class="c"><i>22</i></div><div class="c"><i>23</i></div><div class="c"><i>24</i></div><div class="c"><i>25</i></div><div class="c"><i>26</i></div><div class="c"><i>27</i></div></div></div><div class="wr"><div class="wl">S52<b>P13</b></div><div class="pill"><div class="c"><i>28</i><span class="t">Révision</span></div><div class="c"><i>29</i></div><div class="c"><i>30</i></div><div class="c"><i>31</i></div><div class="c out"><i>1</i></div><div class="c out"><i>2</i></div><div class="c out"><i>3</i></div></div></div><div class="cnt">0 / 7</div><div class="r"><span class="ck"></span><div><b>Rédiger la page de tarifs</b><small><i style="background:#E8B4BC"></i>Marketing</small></div></div><div class="r"><span class="ck"></span><div><b>Maquette de l’écran des tâches</b><small><i style="background:#F3DDE6"></i>Interface</small></div></div><div class="tabs"><div class="tb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9B2C4" stroke-width="1.6"><circle cx="12" cy="13" r="7"/><path d="M12 9v4M9 3h6"/></svg><b>N</b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9B2C4" stroke-width="1.6"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6"/></svg><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B9B2C4" stroke-width="1.6"><path d="M3 17l6-6 4 4 8-8"/></svg></div><div class="plus">+</div></div></div><figcaption>1 · Tâches › Liste : le calendrier du mois, agrandi. Chaque semaine garde sa ligne (S48 / P12) mais devient plus haute et montre les tâches de chaque jour.</figcaption></figure>
+<figure><div class="ph0"><div class="top"><span class="av">E</span><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div>
+<div class="bar"><div class="seg"><b>Liste</b><span>Agenda</span></div><div class="sel2">Tous <small>▾</small></div></div>
+<div class="mt">Décembre 2026 <span>⌃</span></div><div class="dh"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span></div><div class="wr"><div class="wl">S48<b>P12</b></div><div class="pill"><div class="c out"><i>30</i></div><div class="c"><i>1</i><span class="t done">Facture</span></div><div class="c"><i>2</i></div><div class="c"><i>3</i><span class="t">Appel Jacopo</span></div><div class="c"><i>4</i></div><div class="c today"><i>5</i><span class="t">Maquette</span><span class="t">Plan sem.</span></div><div class="c"><i>6</i></div></div></div><div class="wr"><div class="wl">S49<b>P13</b></div><div class="pill"><div class="c"><i>7</i><span class="t done">Rapport</span></div><div class="c sel"><i>8</i><span class="t">Revue</span><span class="t">Courriels</span></div><div class="c"><i>9</i><span class="t">Dentiste</span></div><div class="c"><i>10</i><span class="t">Budget</span></div><div class="c"><i>11</i></div><div class="c"><i>12</i></div><div class="c"><i>13</i></div></div></div><div class="wr"><div class="wl">S50<b>P13</b></div><div class="pill"><div class="c"><i>14</i><span class="t">Livraison</span></div><div class="c"><i>15</i></div><div class="c"><i>16</i><span class="t">Tarifs</span><span class="t">Courriels</span></div><div class="c"><i>17</i></div><div class="c"><i>18</i></div><div class="c"><i>19</i></div><div class="c"><i>20</i></div></div></div><div class="wr"><div class="wl">S51<b>P13</b></div><div class="pill"><div class="c"><i>21</i><span class="t">Bilan</span></div><div class="c"><i>22</i></div><div class="c"><i>23</i></div><div class="c"><i>24</i></div><div class="c"><i>25</i></div><div class="c"><i>26</i></div><div class="c"><i>27</i></div></div></div><div class="wr"><div class="wl">S52<b>P13</b></div><div class="pill"><div class="c"><i>28</i><span class="t">Révision</span></div><div class="c"><i>29</i></div><div class="c"><i>30</i></div><div class="c"><i>31</i></div><div class="c out"><i>1</i></div><div class="c out"><i>2</i></div><div class="c out"><i>3</i></div></div></div><div class="panel"><div class="ph"><b>Mardi 8 décembre</b><u>✕</u></div><div class="r dn"><span class="ck on"></span><div><b>Revue de sprint</b><small><i style="background:#7FD1C0"></i>Développement</small></div></div><div class="r"><span class="ck"></span><div><b>Courriels clients</b><small><i style="background:#E8B4BC"></i>Marketing</small></div></div></div><div class="add">Nouvelle tâche…<em>↑</em></div></div><figcaption>2 · Jour touché : cercle plein, panneau des tâches du jour (cocher), barre « Nouvelle tâche… » existante. Le ✕ ferme.</figcaption></figure>
+<p class="note">Même écran que « 4. Tâches : mois » du canvas V4 (barre Liste / Agenda, filtre « Tous », semaines S/P en pilules). Changements : 80 px de haut par semaine au lieu de ~50, jusqu’à 2 tâches par jour puis « +n ». Aucun bouton ni couleur nouveau. À vérifier avant de coder : 5 à 6 semaines tiennent-elles sur 360 px de large ?</p></body></html>
