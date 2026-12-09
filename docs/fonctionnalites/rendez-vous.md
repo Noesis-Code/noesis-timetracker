@@ -37,3 +37,6 @@ Rien ne protège un rendez-vous : `goalscaptureplace.js#redispatchOverdue` (tâc
 - **Tâche de rendez-vous** (onglet Tâches) : Déplacer / Annuler ; le client est prévenu par courriel (Resend), repli visible. Le jour de la tâche est protégé du planificateur par le déclencheur SQL `rdv_garde_jour`.
 - **Chiffres** : rendez-vous, visites (ouverture de la page publique, supposition à confirmer), taux.
 - **Reste** : domaine d'expédition Resend à vérifier (compte Resend + DNS) ; création de compte client (B13/B14) après avis juridique ; onglet Agenda de la maquette (n'existe pas dans l'app) ; texte de consentement à faire valider par un juriste.
+
+## Dans l'agenda (9 déc. 2026, demande de Gaspard)
+Bouton « Rendez-vous » à droite du filtre de l'onglet Tâches : ouvre le pop-up de réglages (activité du filtre, sinon la première où l'on peut régler). Les rendez-vous pris par des clients s'affichent aussi comme événements du calendrier (« Rendez-vous – Prénom Nom », heure, rattachés au pôle/secteur du lien ; ni courriel ni note) en plus de la tâche. Code : `rdvEventsInRange` (`server/lib/externalcalendar.js`), `buildRdvBtn` (`public/js/aujourdhui.js`), test `test/fonctionnel-rendez-vous-agenda.js`.

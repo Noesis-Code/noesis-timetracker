@@ -174,6 +174,7 @@ const SUITE_FILES = [
   'fonctionnel-arbre-temps.js',
   'fonctionnel-basic-legal.js',
   'fonctionnel-rendez-vous.js',
+  'fonctionnel-rendez-vous-agenda.js',
   'fonctionnel-parcours.js',
   'cal-externe-capacite-test.js',
   'capture-objectifs-horizon-test.js',
