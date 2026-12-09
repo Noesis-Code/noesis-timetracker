@@ -73,7 +73,7 @@ function parseIcsBusyIntervals(icsText) {
     const m = line.match(/^(DTSTART|DTEND)[^:]*:(.+)$/);
     if (!m) continue;
     const d = parseIcsDate(m[2].trim());
-    if (d) cur[m[1] === 'DTSTART' ? 'start' : 'end'] = d;
+    if (d) { cur[m[1] === 'DTSTART' ? 'start' : 'end'] = d; if (m[1] === 'DTSTART') cur.allDay = /^\d{8}$/.test(m[2].trim()); }
   }
   return intervals;
 }
@@ -108,6 +108,47 @@ function busyMinutesForTexts(texts, isoDate) {
     if (b > from) { minutes += (b - from) / 60000; curEnd = b; }
   });
   return Math.round(minutes);
+}
+
+// Plages occupées d'un jour, fusionnées, en « HH:MM » dans le fuseau de l'appareil (tzOffset = Date.getTimezoneOffset(), en minutes). Heures seulement : jamais le titre (règle d'Émilien, inchangée).
+// Un événement « journée entière » ne donne pas d'heures : il est renvoyé à part ({ allDay: true }).
+function busySlotsForTexts(texts, isoDate, tzOffset) {
+  const off = Number.isFinite(tzOffset) && Math.abs(tzOffset) <= 840 ? Math.round(tzOffset) : 0;
+  const dayStart = new Date(Date.parse(isoDate + 'T00:00:00Z') + off * 60000); // minuit local, exprimé en UTC
+  const dayEnd = new Date(dayStart.getTime() + 86400000 - 1000);
+  const spans = [];
+  let allDay = false;
+  texts.forEach((txt) => {
+    for (const ev of parseIcsBusyIntervals(txt)) {
+      if (ev.allDay) { if (ev.start < new Date(Date.parse(isoDate + 'T00:00:00Z') + 86400000) && ev.end > new Date(Date.parse(isoDate + 'T00:00:00Z'))) allDay = true; continue; }
+      const start = ev.start < dayStart ? dayStart : ev.start;
+      const end = ev.end > dayEnd ? dayEnd : ev.end;
+      if (end > start) spans.push([start.getTime(), end.getTime()]);
+    }
+  });
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  spans.forEach(([a, b]) => {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
+  });
+  const hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
+  const out = merged.map(([a, b]) => ({ from: hm(a), to: hm(b) }));
+  if (allDay) out.unshift({ allDay: true });
+  return out;
+}
+
+async function busySlotsForUser(userId, isoDate, tzOffset) {
+  const urls = listUrls(userId);
+  if (!urls.length) return null;
+  const texts = [];
+  for (const u of urls) {
+    try {
+      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) texts.push(await res.text());
+    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+  }
+  return texts.length ? busySlotsForTexts(texts, isoDate, tzOffset) : null;
 }
 
 // Va chercher le flux ICS de l'utilisateur et calcule ses minutes occupées
@@ -357,4 +398,6 @@ module.exports = {
   addUrl,
   removeUrl,
   busyMinutesTodayForUser,
+  busySlotsForTexts,
+  busySlotsForUser,
 };

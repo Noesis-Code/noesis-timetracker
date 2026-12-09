@@ -152,6 +152,20 @@ router.put('/calendar/export-selection', (req, res) => {
   }
 });
 
+// Plages occupées d'un jour (heures seulement, jamais de titre) pour la liste « Occupé » du calendrier de Tâches.
+router.get('/calendar/busy', async (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  const date = typeof req.query.date === 'string' ? req.query.date : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date invalide.' });
+  try {
+    res.json({ slots: await externalcalendar.busySlotsForUser(userId, date, Number(req.query.tz)) });
+  } catch (err) {
+    console.error('[calendar]', err);
+    res.json({ slots: null });
+  }
+});
+
 router.get('/calendar/external', (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });

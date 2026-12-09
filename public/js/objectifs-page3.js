@@ -863,12 +863,61 @@
         var di = isoAddDays(rs, c), cell = document.createElement('button'); cell.type = 'button';
         cell.className = 'goalsCalDay' + (nav.expanded && +di.slice(5, 7) - 1 !== calMonth.m ? ' out' : '') + (di === today ? ' today' : '') + (di === selDay ? ' sel' : '');
         cell.textContent = String(+di.slice(8, 10));
-        (function (iso) { cell.addEventListener('click', function () { selectGoalsDay(iso); }); })(di);
-        days.appendChild(cell);
+        // Colonne du jour : le numéro (bouton existant) + les tâches du jour dessous (calendrier agrandi, Tâches › volet Agenda). Un toucher n'importe où dans la colonne choisit le jour.
+        var col = document.createElement('div'); col.className = 'goalsCalCol' + (nav.expanded && +di.slice(5, 7) - 1 !== calMonth.m ? ' out' : '');
+        var chips = document.createElement('div'); chips.className = 'goalsCalChips'; chips.setAttribute('data-iso', di);
+        (function (iso) { col.addEventListener('click', function () { selectGoalsDay(iso); }); })(di);
+        col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
       row.appendChild(days);
       var wrow = document.createElement('div'); wrow.className = 'calWeekRow'; wrow.appendChild(gutter); wrow.appendChild(row); grid.appendChild(wrow);
     }
+    paintCalTasks(grid, periods, start, rows);
+  }
+  // Événements du jour choisi : « Occupé 12:00 – 13:00 » (heures des calendriers importés, jamais le titre). Rien si aucun calendrier importé ou jour libre.
+  var calBusySeq = 0;
+  TMT.paintDayBusy = function (iso) {
+    var box = $('goalsCalBusy'); if (!box) return;
+    var seq = ++calBusySeq;
+    if (!iso) { box.textContent = ''; return; }
+    api('GET', '/api/calendar/busy?date=' + iso + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
+      if (seq !== calBusySeq) return;
+      box.textContent = '';
+      ((d && d.slots) || []).forEach(function (sl) {
+        var row = document.createElement('div'); row.className = 'goalsCalBusyRow';
+        var a = document.createElement('b'); a.textContent = t('Occupé'); var h = document.createElement('span'); h.textContent = sl.allDay ? t('Journée entière') : sl.from + ' – ' + sl.to;
+        row.appendChild(a); row.appendChild(h); box.appendChild(row);
+      });
+    }).catch(function () { if (seq === calBusySeq) box.textContent = ''; });
+  };
+  // Tâches de chaque jour sous son numéro : 2 au plus, puis « +n » (données de /goals-days, déjà utilisées par le panneau du jour). Cache lié au planning courant : tout rechargement du planning le vide.
+  var calTaskCache = { planning: null, byPeriod: {} };
+  function paintCalTasks(grid, planningPeriods, start, rows) {
+    var planning = TMT.currentGoalsPlanning;
+    if (!planning || !TMT.currentGoalsActivityId || !TMT.currentGoalsCategory) return;
+    if (calTaskCache.planning !== planning) calTaskCache = { planning: planning, byPeriod: {} };
+    var first = start, last = isoAddDays(start, rows * 7 - 1), actId = TMT.currentGoalsActivityId, cat = TMT.currentGoalsCategory;
+    function fill() {
+      if ($('goalsCalGrid') !== grid || calTaskCache.planning !== planning) return;
+      var byDate = {};
+      Object.keys(calTaskCache.byPeriod).forEach(function (k) { (calTaskCache.byPeriod[k] || []).forEach(function (d) { byDate[d.date] = d.tasks || []; }); });
+      Array.prototype.forEach.call(grid.querySelectorAll('.goalsCalChips'), function (box) {
+        var list = byDate[box.getAttribute('data-iso')] || []; box.textContent = '';
+        list.slice(0, 2).forEach(function (task) {
+          var chip = document.createElement('span'); chip.className = 'goalsCalChip' + (task.done ? ' done' : ''); chip.textContent = task.label; chip.title = task.label; box.appendChild(chip);
+        });
+        if (list.length > 2) { var more = document.createElement('span'); more.className = 'goalsCalMore'; more.textContent = '+' + (list.length - 2); box.appendChild(more); }
+      });
+    }
+    fill();
+    (planningPeriods || []).forEach(function (p) {
+      if (p.endDate < first || p.startDate > last || calTaskCache.byPeriod[p.periodNumber] !== undefined) return;
+      calTaskCache.byPeriod[p.periodNumber] = null; // demande en cours : une seule fois par planning
+      api('GET', '/api/activities/' + actId + '/goals-days?category=' + encodeURIComponent(cat) + '&periodNumber=' + p.periodNumber).then(function (data) {
+        if (calTaskCache.planning !== planning) return;
+        calTaskCache.byPeriod[p.periodNumber] = (data && data.days) || []; fill();
+      }).catch(function () { if (calTaskCache.planning === planning) calTaskCache.byPeriod[p.periodNumber] = []; });
+    });
   }
   // Positionne le calendrier sur le mois d'une date (TMT.ouvrirCalendrierTaches) : la période affichée ne change pas, seul le mois saute.
   TMT.goalsCalGoTo = function (iso) {

@@ -435,6 +435,8 @@
     'Mes activités partagées': 'My shared activities',
     'Partagée': 'Shared',
     'Fermer': 'Close',
+    'Occupé': 'Busy',
+    'Journée entière': 'All day',
     'Voir les membres': 'View members',
     // ---- Fusion de deux activités (2 septembre 2026) ----
     'Fusionner': 'Merge',
