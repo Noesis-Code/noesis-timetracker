@@ -441,8 +441,10 @@
 .eventFormCard { max-height: calc(100vh - 32px); overflow-y: auto; width: 100%; max-width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-lg); }
 .eventFormHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 18px; }
 .eventFormField { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 13px; color: var(--text-light); }
-.eventFormInput { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.eventFormInput { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; text-align: left; box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .eventFormRow { display: flex; gap: 12px; }
+.eventFormRow > .eventFormField { flex: 1 1 0; min-width: 0; }
+.eventFormInput::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
 .eventFormAll { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; }
 .eventFormAll input { width: 24px; height: 24px; }
 .eventFormMsg { margin: 0; min-height: 0; font-size: 13px; color: var(--text-light); }
