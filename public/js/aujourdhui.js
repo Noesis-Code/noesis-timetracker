@@ -1099,8 +1099,7 @@
     var me = TMT.getProfile().id, foreign = function (t) { return !!t.plannedUserId && t.plannedUserId !== me; }; if (sortMode !== 'assignee') list = list.filter(function (t) { return !foreign(t); }); // tâches d'un autre membre : seulement dans le tri « Responsable »
     fresh.forEach(function (t) { addRow(t, listBox); });
     if (sortMode === 'objective') { paintObjectives(list); return; }
-    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }
-    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
+    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
     group(list.concat(upc), function (t) { return t.activityId; }).forEach(function (a) {
       var inAct = function (aBody) {
         group(a.items, function (t) { return t.pole || ''; }).sort(function (x, y) { return (x.items[0].poleIndex || 0) - (y.items[0].poleIndex || 0); }).forEach(function (p) { // pôles dans l'ordre de leur rang (même ordre et même nuance que l'écran Objectifs)

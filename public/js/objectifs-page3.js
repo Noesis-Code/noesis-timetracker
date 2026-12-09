@@ -880,12 +880,12 @@
     var box = $('goalsCalBusy'); if (!box) return;
     var seq = ++calBusySeq;
     if (!iso) { box.textContent = ''; return; }
-    api('GET', '/api/calendar/busy?date=' + iso).then(function (d) {
+    api('GET', '/api/calendar/busy?date=' + iso + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
       if (seq !== calBusySeq) return;
       box.textContent = '';
       ((d && d.slots) || []).forEach(function (sl) {
         var row = document.createElement('div'); row.className = 'goalsCalBusyRow';
-        var a = document.createElement('b'); a.textContent = t('Occupé'); var h = document.createElement('span'); h.textContent = sl.from + ' – ' + sl.to;
+        var a = document.createElement('b'); a.textContent = t('Occupé'); var h = document.createElement('span'); h.textContent = sl.allDay ? t('Journée entière') : sl.from + ' – ' + sl.to;
         row.appendChild(a); row.appendChild(h); box.appendChild(row);
       });
     }).catch(function () { if (seq === calBusySeq) box.textContent = ''; });

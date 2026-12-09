@@ -407,8 +407,8 @@
 #goalsCalGrid .goalsCalCol .goalsCalDay.out { opacity: 1; }
 #goalsCalGrid .goalsCalChips { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; pointer-events: none; }
 #goalsCalGrid .goalsCalChip { display: block; max-width: 100%; padding: 2px 4px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#goalsCalGrid .goalsCalChip.done { opacity: .45; text-decoration: line-through; }
-#goalsCalGrid .goalsCalMore { font-size: 11px; line-height: 1.2; color: var(--text-light); text-align: center; }
+#goalsCalGrid .goalsCalChip.done { opacity: .7; text-decoration: line-through; }
+#goalsCalGrid .goalsCalMore { font-size: 13px; line-height: 1.2; color: var(--text-light); text-align: center; }
 
 /* Événements du jour (Tâches › calendrier) : « Occupé » + heures, entre la grille et la liste des tâches. Jetons existants seulement. */
 .goalsCalBusy { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }

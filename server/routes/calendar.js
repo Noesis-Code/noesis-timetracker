@@ -159,7 +159,7 @@ router.get('/calendar/busy', async (req, res) => {
   const date = typeof req.query.date === 'string' ? req.query.date : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date invalide.' });
   try {
-    res.json({ slots: await externalcalendar.busySlotsForUser(userId, date) });
+    res.json({ slots: await externalcalendar.busySlotsForUser(userId, date, Number(req.query.tz)) });
   } catch (err) {
     console.error('[calendar]', err);
     res.json({ slots: null });
