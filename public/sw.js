@@ -46,7 +46,7 @@
 // demande d'Emilien) : v6 → v7 ; objectifs-page2.js/.css remplacés par
 // fenetre-activite.js/.css et objectifs-page2-objectif.js/.css.
 // 2 oct. 2026 : v9 → v10, ajout de stats-avance.js/.css (Statistiques, page 2).
-const CACHE_VERSION = 'noesis-v1565';
+const CACHE_VERSION = 'noesis-v1566';
 
 // File d'attente des tâches capturées hors ligne (voir l'en-tête de
 // public/offline-queue.js). Chargée ici pour que Background Sync puisse la
@@ -69,6 +69,7 @@ const SHELL = [
   '/js/responsables-ui.js',
   '/js/membres-ui.js',
   '/js/rendez-vous.js',
+  '/js/rdv-agenda.js',
   '/js/objectifs-arbre.js',
   '/js/objectifs-temps.js',
   '/js/objectifs-retard.js',
@@ -110,6 +111,7 @@ const SHELL = [
   '/css/horaire.css',
   '/css/bureau.css',
   '/css/aujourdhui.css',
+  '/css/rdv-agenda.css',
   '/js/horaire.js',
   '/css/composants.css',
   '/js/saisie.js',
