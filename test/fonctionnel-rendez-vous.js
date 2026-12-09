@@ -10,6 +10,20 @@ const MONTREAL = 'America/Toronto';
 const MAILDIR = require('./lib/tmpdir').mkTmp('tmt-rdv-mail-'); process.env.NOESIS_MAIL_DIR = MAILDIR; // banc d'essai : les courriels sont écrits dans ce dossier (server/lib/mail.js)
 const mails = () => require('fs').readdirSync(MAILDIR).map((n) => JSON.parse(require('fs').readFileSync(require('path').join(MAILDIR, n), 'utf8')));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Ancienne réservation (avant le 9 déc. 2026) : une tâche liée par itemId. Créée par l'API puis liée directement dans la base du serveur d'essai.
+const { DatabaseSync } = require('node:sqlite');
+function legacyMaker(srv, c, A) {
+  const sdb = new DatabaseSync(require('path').join(srv.dir, 'noesis.db'));
+  return {
+    sdb,
+    bookingId: (name) => sdb.prepare('SELECT id FROM rdv_bookings WHERE name = ?').get(name).id,
+    async make(name, label, cat, date) {
+      const t = await c.post(`/api/activities/${A}/goals/categories/${cat}/tasks`, { label, dueDate: date });
+      sdb.prepare('UPDATE rdv_bookings SET itemId = ? WHERE name = ?').run(t.body.id, name);
+      return t.body;
+    },
+  };
+}
 const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const r = findTask(x, re); if (r) return r; } } else if (o && typeof o === 'object') { if (typeof o.label === 'string' && re.test(o.label) && o.id != null) return o; for (const k of Object.keys(o)) { const r = findTask(o[k], re); if (r) return r; } } return null; };
 
 (async () => {
@@ -155,18 +169,24 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     const race = await Promise.all([1, 2, 3, 4].map((i) => post(tokA, form({ time: time2, prenom: 'P' + i }))));
     assert(race.filter((x) => x.status === 201).length === 1 && race.filter((x) => x.status === 409).length === 3, 'quatre demandes simultanées : une seule passe');
 
-    // ---- la tâche du jour du propriétaire ----
+    // ---- un rendez-vous est un événement, PAS une tâche (9 déc. 2026) ----
+    const lg = legacyMaker(s, c, A);
     let ov = await overview();
-    assert(/Rendez-vous à \d+ h \d\d \(30 min\) – Jean Tremblay"/.test(ov) && ov.indexOf(day.date) >= 0, 'le rendez-vous est une tâche du propriétaire (heure, durée, nom) à la date choisie');
-    assert(!/jean@exemple|Parler du projet/.test(ov), 'le titre de la tâche ne contient NI le courriel NI la note du client');
-    const findTasks = (o, out) => { out = out || []; if (Array.isArray(o)) o.forEach((x) => findTasks(x, out)); else if (o && typeof o === 'object') { if (typeof o.label === 'string' && /^Rendez-vous à/.test(o.label) && o.id) out.push(o); Object.keys(o).forEach((k) => findTasks(o[k], out)); } return out; };
-    const tJean = findTasks(JSON.parse(ov)).find((x) => /Jean Tremblay/.test(x.label));
+    assert(!/Rendez-vous à/.test(ov), 'aucune tâche créée par une réservation (événement seulement)');
+    const evDay = async (d) => ((await c.get(`/api/calendar/events?from=${d}&to=${d}&tz=300`)).body.days || {})[d] || [];
+    const evJean = (await evDay(day.date)).find((x) => x.name === 'Jean Tremblay');
+    assert(evJean && evJean.rdv && evJean.rdvId && evJean.title === 'Rendez-vous – Jean Tremblay' && evJean.via === '' && evJean.from === time, 'l’événement du jour porte rdv, rdvId, name, via et l’heure');
+    assert(!/jean@exemple|Parler du projet/.test(JSON.stringify(await evDay(day.date))), 'ni courriel ni note dans l’événement');
+    // Ancienne réservation liée à une tâche : tout continue de marcher (détails par itemId, suppression de la tâche = efface la ligne)
+    const tJean = await lg.make('Jean Tremblay', 'Rendez-vous à 9 h 00 (30 min) – Jean Tremblay', s1, day.date);
+    ov = await overview();
+    assert(/Rendez-vous à 9 h 00 \(30 min\) – Jean Tremblay"/.test(ov) && !/jean@exemple|Parler du projet/.test(ov), 'ancienne réservation : tâche liée, sans courriel ni note');
+    assert((await evDay(day.date)).some((x) => x.name === 'Jean Tremblay'), 'ancienne réservation : toujours un événement (la tâche reste, pas d’exclusion)');
     const det = await c.get('/api/rendez-vous/' + tJean.id);
-    assert(det.status === 200 && det.body.email === 'jean@exemple.test' && det.body.note === 'Parler du projet', 'le propriétaire retrouve courriel et note par la route dédiée (hors tâche)');
+    assert(det.status === 200 && det.body.email === 'jean@exemple.test' && det.body.note === 'Parler du projet', 'ancienne réservation : courriel et note par la route par tâche');
     assert((await other.c.get('/api/rendez-vous/' + tJean.id)).status === 404 && (await anon.get('/api/rendez-vous/' + tJean.id)).status === 401, 'les détails ne sont lisibles que par le propriétaire');
-    // Supprimer la tâche efface la ligne (nom, courriel, note) et libère le créneau
-    assert((await c.del('/api/sub-project-items/' + tJean.id)).status < 300, 'la tâche du rendez-vous est supprimée');
-    assert((await c.get('/api/rendez-vous/' + tJean.id)).status === 404, 'supprimer la tâche efface aussitôt nom, courriel et note de la base');
+    assert((await c.del('/api/sub-project-items/' + tJean.id)).status < 300, 'la tâche de l’ancienne réservation est supprimée');
+    assert((await c.get('/api/rendez-vous/' + tJean.id)).status === 404, 'supprimer la tâche liée efface la ligne (compatibilité)');
     v = await anon.get(`/api/rdv/${tokA}`);
     assert((v.body.days.find((d) => d.date === day.date) || { times: [] }).times.includes(time), 'et le créneau est de nouveau offert');
     assert((await post(tokA, form({ prenom: 'Nouveau' }))).status === 201, 'il peut être réservé à nouveau');
@@ -199,14 +219,11 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     assert(r.status === 200 && r.body.inherited && r.body.source === 'pole' && (await anon.get(`/api/rdv/${tokS1}`)).status === 200, 'retour à l’héritage : le lien refonctionne');
     assert((await c.del(url('_'))).status === 400, 'l’activité n’hérite de rien');
 
-    // ---- réservation par le lien d'un pôle qui a des secteurs : la tâche arrive quand même ----
+    // ---- rattachement : l'événement porte le pôle/secteur du lien ----
     v = await anon.get(`/api/rdv/${tokP}`);
     const dP = v.body.days[0];
     const rp = await post(tokP, { date: dP.date, time: dP.times[0], prenom: 'Lise', nom: 'Roy', courriel: 'lise@exemple.test', note: '', consentement: true });
     assert(rp.status === 201, 'réservation par le lien d’un pôle');
-    ov = await overview();
-    // ---- rattachement : le lien d'un pôle (sans secteur) ou d'un secteur, jetons distincts, la tâche arrive exactement là ----
-    const catsOf = (o, out, anc) => { out = out || {}; anc = anc || []; if (Array.isArray(o)) o.forEach((x) => catsOf(x, out, anc)); else if (o && typeof o === 'object') { if (typeof o.label === 'string' && /^Rendez-vous à/.test(o.label) && o.id) { const k = anc[anc.length - 1]; if (k && !out[o.label]) out[o.label] = k; } const a = o.key ? anc.concat(o.key) : anc; Object.values(o).forEach((x) => catsOf(x, out, a)); } return out; };
     const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
     const p2 = (await c.post(base, { label: 'P2' })).body.categories.find((x) => x.label === 'P2').key;
     r = await c.put(url(p2), cfg({ duration: 20, buffer: 7, avail: { 1: { from: '09:00', to: '11:00' } } }));
@@ -219,11 +236,41 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     const rs2 = await c.get(url(s2));
     const dS2 = (await anon.get('/api/rdv/' + rs2.body.token)).body.days[0];
     assert((await post(rs2.body.token, { date: dS2.date, time: dS2.times[0], prenom: 'Sam', nom: 'Roux', courriel: 'sam@exemple.test', note: '', consentement: true })).status === 201, 'réservation par le lien d’un secteur');
-    const where = catsOf(JSON.parse(await overview()));
-    const at = (nom) => Object.keys(where).filter((l) => l.endsWith(nom)).map((l) => where[l])[0];
-    assert(at('Pia Dion') === p2, 'la tâche arrive exactement dans le pôle du lien');
-    assert(at('Sam Roux') === s2, 'la tâche arrive exactement dans le secteur du lien');
-    assert(/Rendez-vous à 9 h 00 \(20 min\) – Lise Roy/.test(ov), 'la tâche est créée dans un secteur du pôle');
+    const evOf = async (d, nom) => (await evDay(d)).find((x) => x.name === nom);
+    const ePia = await evOf(dP2.date, 'Pia Dion'), eSam = await evOf(dS2.date, 'Sam Roux'), eLise = await evOf(dP.date, 'Lise Roy');
+    assert(ePia && ePia.pole === p2 && !ePia.sectorKey && String(ePia.act) === String(A), 'l’événement est rattaché au pôle du lien');
+    assert(eSam && eSam.pole === p1 && eSam.sectorKey === s2 && eSam.sector === 'S2', 'l’événement est rattaché au secteur du lien');
+    assert(eLise && eLise.pole === p1 && !eLise.sectorKey, 'lien d’un pôle qui a des secteurs : événement au niveau du pôle');
+    assert(!/Rendez-vous à/.test(await overview()), 'toujours aucune tâche');
+
+    // ---- réglage autoTasks : tâches de préparation, non liées ----
+    const p3 = (await c.post(base, { label: 'P3' })).body.categories.find((x) => x.label === 'P3').key;
+    const tsk = [{ title: 'Préparer le dossier', minutes: 30, when: 'veille' }, { title: 'Appeler pour suivi', minutes: 10, when: 'lendemain' }, { title: 'Imprimer', minutes: 5, when: 'jour' }];
+    const base3 = { avail: { 1: { from: '09:00', to: '11:00' }, 2: { from: '09:00', to: '11:00' }, 3: { from: '09:00', to: '11:00' }, 4: { from: '09:00', to: '11:00' }, 5: { from: '09:00', to: '11:00' }, 6: { from: '09:00', to: '11:00' }, 7: { from: '09:00', to: '11:00' } } };
+    r = await c.get(url(p3));
+    assert(r.status === 200 && r.body.settings.autoTasks === false && Array.isArray(r.body.settings.tasks), 'autoTasks : faux par défaut');
+    for (const bad of [{ autoTasks: 'oui' }, { autoTasks: true, tasks: Array(6).fill(tsk[0]) }, { autoTasks: true, tasks: [{ title: 'x', minutes: 0, when: 'jour' }] }, { autoTasks: true, tasks: [{ title: 'x', minutes: 241, when: 'jour' }] }, { autoTasks: true, tasks: [{ title: 'x', minutes: 5, when: 'avant' }] }, { autoTasks: true, tasks: [{ title: '', minutes: 5, when: 'jour' }] }, { autoTasks: true, tasks: [{ title: 'x'.repeat(101), minutes: 5, when: 'jour' }] }, { autoTasks: true, tasks: 'x' }]) {
+      assert((await c.put(url(p3), cfg(Object.assign({}, base3, bad)))).status === 400, 'autoTasks : entrée invalide refusée ' + JSON.stringify(bad).slice(0, 50));
+    }
+    r = await c.put(url(p3), cfg(Object.assign({}, base3, { autoTasks: true, tasks: [] })));
+    assert(r.status === 200 && r.body.settings.autoTasks === true && JSON.stringify(r.body.settings.tasks) === JSON.stringify([{ title: 'Préparer le rendez-vous', minutes: 15, when: 'veille' }]), 'autoTasks sans définition : tâche par défaut (15 min, veille)');
+    r = await c.put(url(p3), cfg(Object.assign({}, base3, { autoTasks: true, tasks: tsk })));
+    const tokP3 = r.body.token;
+    assert(r.status === 200 && r.body.settings.tasks.length === 3 && (await c.get(url(p3))).body.settings.tasks[1].when === 'lendemain', 'tâches de préparation enregistrées');
+    v = await anon.get('/api/rdv/' + tokP3);
+    const d3 = v.body.days[3];
+    assert((await post(tokP3, { date: d3.date, time: d3.times[0], prenom: 'Max', nom: 'Roch', courriel: 'max@exemple.test', note: 'confidentiel', consentement: true })).status === 201, 'réservation avec tâches de préparation');
+    ov = await overview();
+    const ovj = JSON.parse(ov);
+    const t1 = findTask(ovj, /^Préparer le dossier – Max Roch$/), t2 = findTask(ovj, /^Appeler pour suivi – Max Roch$/), t3 = findTask(ovj, /^Imprimer – Max Roch$/);
+    assert(t1 && t2 && t3 && !/max@exemple|confidentiel/.test(ov), '3 tâches créées avec « – Prénom Nom », sans courriel ni note');
+    const dueOf = (id) => lg.sdb.prepare('SELECT dueDate, medianMinutes FROM sub_project_items WHERE id = ?').get(id);
+    assert(dueOf(t1.id).dueDate === lib.addDays(d3.date, -1) && dueOf(t2.id).dueDate === lib.addDays(d3.date, 1) && dueOf(t3.id).dueDate === d3.date && dueOf(t1.id).medianMinutes === 30, 'jour = veille / lendemain / jour du rendez-vous, durée de la définition');
+    const bk3 = lg.sdb.prepare("SELECT id, itemId FROM rdv_bookings WHERE name = 'Max Roch'").get();
+    assert(bk3 && bk3.itemId == null, 'les tâches ne sont pas liées à la réservation (itemId nul)');
+    await c.del('/api/sub-project-items/' + t3.id);
+    assert((await c.get('/api/rdv-bookings/' + bk3.id)).status === 200, 'supprimer une tâche ne supprime pas le rendez-vous');
+    assert((await evOf(d3.date, 'Max Roch')), 'le rendez-vous reste un événement');
 
     // ---- états : aucune disponibilité ----
     await c.put(url('_'), cfg({ avail: {} }));
@@ -244,8 +291,8 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     for (let i = 0; i < 20 && mails().length === nBefore; i++) await sleep(100);
     const m1 = mails().slice(nBefore)[0];
     assert(m1 && m1.to === 'zoe@exemple.test' && /Rendez-vous confirmé/.test(m1.subject) && /Merci de ta confiance\./.test(m1.text) && /à \d+ h \d\d \(30 min\)/.test(m1.text) && !/privé/.test(m1.text), 'courriel de confirmation au client avec le message type, sans la note');
-    const taskZ = findTask(JSON.parse(await overview()), /Rendez-vous à .* – Zoé Martin/);
-    assert(taskZ, 'la tâche du rendez-vous est visible dans le volet Tâches');
+    const taskZ = await lg.make('Zoé Martin', 'Rendez-vous à ' + Number(tm.slice(0, 2)) + ' h ' + tm.slice(3) + ' (30 min) – Zoé Martin', s1, dm.date); // ancienne réservation liée (compatibilité)
+    assert(taskZ && findTask(JSON.parse(await overview()), /Rendez-vous à .* – Zoé Martin/), 'ancienne réservation : tâche visible dans le volet Tâches');
     assert((await other.c.get('/api/rendez-vous/' + taskZ.id)).status === 404 && (await other.c.post('/api/rendez-vous/' + taskZ.id + '/annuler')).status === 404 && (await other.c.post('/api/rendez-vous/' + taskZ.id + '/deplacer', { date: dm.date, time: '10:00' })).status === 404, 'déplacer, annuler et détails : réservés au propriétaire');
     assert((await anon.post('/api/rendez-vous/' + taskZ.id + '/annuler')).status === 401, 'annuler : refusé sans session');
     r = await c.get('/api/rendez-vous/' + taskZ.id);
@@ -259,14 +306,61 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     const m2 = mails().slice(n2)[0];
     assert(m2 && m2.to === 'zoe@exemple.test' && /déplacé/.test(m2.subject) && /Nouveau moment/.test(m2.text) && /Ancien moment/.test(m2.text) && /Merci de ta confiance\./.test(m2.text), 'courriel de déplacement : ancien et nouveau moments, message type');
     assert(/Rendez-vous à 10 h 15 \(30 min\) – Zoé Martin/.test(JSON.stringify(findTask(JSON.parse(await overview()), /Zoé Martin/))), 'la tâche suit le déplacement (heure du titre)');
-    // un autre rendez-vous : le déplacer par-dessus le premier est refusé (chevauchement)
+    // un autre rendez-vous (sans tâche) : opérations par identifiant de réservation
     const dz = v.body.days[0];
     const other1 = dz.times.find((t) => t !== '10:15' && t !== '10:30' && t !== '10:00');
-    if (other1) {
-      assert((await post(tokA, { date: dz.date, time: other1, prenom: 'Luc', nom: 'Gagné', courriel: 'luc@exemple.test', note: '', consentement: true })).status === 201, 'second rendez-vous réservé');
-      const taskL = findTask(JSON.parse(await overview()), /Luc Gagné/);
-      assert((await c.post('/api/rendez-vous/' + taskL.id + '/deplacer', { date: dz.date, time: '10:15' })).status === 409, 'déplacer sur un autre rendez-vous : refusé (chevauchement)');
-    }
+    assert(!!other1, 'créneau libre pour le second rendez-vous');
+    const n4 = mails().length;
+    assert((await post(tokA, { date: dz.date, time: other1, prenom: 'Luc', nom: 'Gagné', courriel: 'luc@exemple.test', note: 'à rappeler', consentement: true })).status === 201, 'second rendez-vous réservé');
+    for (let i = 0; i < 20 && mails().length === n4; i++) await sleep(100);
+    const idL = lg.bookingId('Luc Gagné'), B = '/api/rdv-bookings/' + idL;
+    assert((await c.post(B + '/deplacer', { date: dz.date, time: '10:15' })).status === 409, 'déplacer par identifiant sur un autre rendez-vous : refusé (chevauchement)');
+    // fiche
+    const fv = await c.get(B);
+    assert(fv.status === 200 && fv.body.id === idL && fv.body.date === dz.date && fv.body.time === other1 && /^\d\d:\d\d$/.test(fv.body.endTime) && fv.body.duration === 30 && fv.body.name === 'Luc Gagné' && fv.body.email === 'luc@exemple.test' && fv.body.note === 'à rappeler'
+      && fv.body.via === '' && fv.body.calendarName === 'TimeTracker (rendez-vous)' && fv.body.activityName === 'Activité rdv' && fv.body.client === null && new RegExp('^https://[^/]+/rdv/' + tokA + '$').test(fv.body.linkUrl)
+      && fv.body.aff && String(fv.body.aff.act) === String(A) && fv.body.aff.pole === null, 'fiche : date, heure, fin, durée, nom, courriel, lien, activité, calendrier, note, rattachement du lien, client nul : ' + JSON.stringify(fv.body));
+    assert((await other.c.get(B)).status === 404 && (await anon.get(B)).status === 401, 'fiche : propriétaire seulement');
+    assert((await other.c.post(B + '/annuler')).status === 404 && (await other.c.post(B + '/deplacer', { date: dz.date, time: '10:45' })).status === 404 && (await anon.post(B + '/annuler')).status === 401, 'déplacer / annuler par identifiant : propriétaire seulement');
+    // modifier : note, rattachement
+    let pr = await c.patch(B, { note: 'x'.repeat(501) });
+    assert(pr.status === 400, 'modifier : note de 501 caractères refusée');
+    pr = await c.patch(B, { note: 'Nouvelle note' });
+    assert(pr.status === 200 && (await c.get(B)).body.note === 'Nouvelle note', 'modifier : note mise à jour');
+    pr = await c.patch(B, { act: A, pole: p2 });
+    let fa = (await c.get(B)).body;
+    assert(pr.status === 200 && fa.aff && fa.aff.pole === p2 && fa.aff.sectorKey === null && fa.affModified === true, 'modifier : rattachement au pôle P2');
+    assert((await evOf(dz.date, 'Luc Gagné')).pole === p2, 'l’événement suit le rattachement modifié');
+    pr = await c.patch(B, { act: A, pole: p1, sectorKey: s1, sectorLabel: 'S1' });
+    assert(pr.status === 200 && (await evOf(dz.date, 'Luc Gagné')).sectorKey === s1, 'modifier : rattachement à un secteur');
+    assert((await c.patch(B, { act: other.activityId, pole: p1 })).status === 400, 'modifier : activité dont le propriétaire n’est pas membre refusée');
+    assert((await other.c.patch(B, { note: 'pirate' })).status === 404, 'modifier : autre compte refusé');
+    pr = await c.patch(B, { none: true });
+    const evNone = await evOf(dz.date, 'Luc Gagné');
+    assert(pr.status === 200 && (await c.get(B)).body.aff === null && evNone && evNone.act === null && evNone.pole === null, 'modifier : « aucun » explicite = aucun rattachement');
+    // modifier : date et heure (courriel au client, ancien et nouveau)
+    assert((await c.patch(B, { date: '2020-01-01', time: '10:00' })).status === 400, 'modifier : le passé est refusé');
+    assert((await c.patch(B, { date: dz.date, time: '10:15' })).status === 409, 'modifier : chevauchement refusé');
+    const n5 = mails().length;
+    pr = await c.patch(B, { date: dz.date, time: '10:45' });
+    const m5 = mails().slice(n5)[0];
+    assert(pr.status === 200 && pr.body.mail === 'ok' && m5 && m5.to === 'luc@exemple.test' && /déplacé/.test(m5.subject) && /Nouveau moment/.test(m5.text) && /Ancien moment/.test(m5.text) && !/rappeler|Nouvelle note/.test(m5.text), 'modifier : date/heure déplacent et préviennent le client (ancien et nouveau moment, sans la note)');
+    assert((await c.get(B)).body.time === '10:45' && (await evOf(dz.date, 'Luc Gagné')).from === '10:45', 'modifier : la fiche et l’événement montrent le nouveau moment');
+    const n6 = mails().length;
+    assert((await c.patch(B, { date: dz.date, time: '10:45', note: 'idem' })).status === 200 && mails().length === n6, 'modifier : même moment = aucun courriel');
+    pr = await c.post(B + '/deplacer', { date: dz.date, time: '11:30' });
+    assert(pr.status === 200 && pr.body.mail === 'ok', 'déplacer par identifiant : accepté, client prévenu');
+    // résumé
+    let sm = await c.get('/api/rendez-vous/summary');
+    assert(sm.status === 200 && sm.body.enabled === true && sm.body.links >= 1 && sm.body.bookings >= 1 && sm.body.visits >= 1 && Number.isInteger(sm.body.rate) && sm.body.rate >= 0 && sm.body.rate <= 100, 'résumé : liens actifs, rendez-vous, visites, taux entier : ' + JSON.stringify(sm.body));
+    const so = await other.c.get('/api/rendez-vous/summary');
+    assert(so.status === 200 && so.body.enabled === false && so.body.links === 0 && so.body.bookings === 0 && so.body.visits === 0 && so.body.rate === 0, 'résumé : rien d’un autre compte ne fuit');
+    assert((await anon.get('/api/rendez-vous/summary')).status === 401, 'résumé : session requise');
+    // annulation par identifiant
+    const n7 = mails().length;
+    pr = await c.post(B + '/annuler');
+    const m7 = mails().slice(n7)[0];
+    assert(pr.status === 200 && pr.body.mail === 'ok' && m7 && /annulé/.test(m7.subject) && m7.to === 'luc@exemple.test' && (await c.get(B)).status === 404 && !(await evOf(dz.date, 'Luc Gagné')), 'annuler par identifiant : client prévenu, ligne et événement supprimés');
     // annuler : le client est prévenu, la tâche disparaît, le créneau se libère
     const n3 = mails().length;
     r = await c.post('/api/rendez-vous/' + taskZ.id + '/annuler');
@@ -302,7 +396,8 @@ const findTask = (o, re) => { if (Array.isArray(o)) { for (const x of o) { const
     await u.c.post('/api/activities/' + u.activityId + '/goals/categories', { label: 'P1' }); // un pôle pour recevoir la tâche
     const vv = (await a2.get('/api/rdv/' + t)).body, dd = vv.days[1];
     assert((await a2.post('/api/rdv/' + t + '/reserver', { date: dd.date, time: dd.times[0], prenom: 'Ève', nom: 'Roy', courriel: 'eve@exemple.test', note: '', consentement: true })).status === 201, 'repli : réservation acceptée même si le courriel ne peut pas partir');
-    const tk = findTask((await u.c.get('/api/activities/' + u.activityId + '/goals/tasks/overview')).body, /Ève Roy/);
+    const lg2 = legacyMaker(s2, u.c, u.activityId), p1k = (await u.c.get('/api/activities/' + u.activityId + '/goals/categories')).body.categories[0].key;
+    const tk = await lg2.make('Ève Roy', 'Rendez-vous à ' + Number(dd.times[0].slice(0, 2)) + ' h ' + dd.times[0].slice(3) + ' (30 min) – Ève Roy', p1k, dd.date); // ancienne réservation liée
     assert(!!findTask((await u.c.get('/api/goals/today?today=' + dd.date + '&day=' + dd.date)).body, /Ève Roy/), 'le rendez-vous apparaît comme tâche dans l’onglet Tâches (même route), le jour du rendez-vous');
     for (let i = 0; i < 20 && (await u.c.get('/api/rendez-vous/' + tk.id)).body.mail !== 'failed'; i++) await sleep(100);
     const dt = await u.c.get('/api/rendez-vous/' + tk.id);
