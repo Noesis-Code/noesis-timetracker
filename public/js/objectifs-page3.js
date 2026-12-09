@@ -876,13 +876,16 @@
     }
     paintCalTasks(grid, periods, start, rows);
   }
-  // Événements du jour choisi : titre + heures (calendriers importés). Rien si aucun calendrier importé ou jour libre.
-  // Sous chaque numéro : le NOM du premier événement (calendrier importé) puis « n tâches ». Partagé avec la bande de Tâches (aujourdhui.js).
+  // Sous chaque numéro (9 déc. 2026, maquette P1 validée par Gaspard) : des POINTS, jamais de nom ni de nombre. Un jour avec 2 événements ou plus (après TMT.evFilter) = un point par événement (3 au plus),
+  // de la couleur de l'activité ou du pôle affilié, anneau gris neutre sans couleur si l'événement n'est pas affilié ; 0 ou 1 événement = rien. Partagé avec la bande de Tâches (aujourdhui.js).
   TMT.fillDayChips = function (box, tasks, events) {
     box.textContent = ''; events = TMT.evFilter ? TMT.evFilter(events) : events;
-    if (events && events.length) { var b = document.createElement('span'); b.className = 'goalsCalChip ev'; b.textContent = events[0].title || t('Événement'); b.title = events.map(function (e) { return e.title; }).join(' · '); box.appendChild(b); }
-    var n = (tasks || []).length;
-    if (n) { var k = document.createElement('span'); k.className = 'goalsCalChip'; k.textContent = String(n); k.title = n + ' ' + (n > 1 ? t('tâches') : t('tâche')); box.appendChild(k); }
+    if (!events || events.length < 2) return;
+    var dots = document.createElement('span'); dots.className = 'goalsCalDots'; dots.title = events.map(function (e) { return e.title; }).join(' · ');
+    events.slice(0, 3).forEach(function (ev) {
+      var d = document.createElement('i'), c = TMT.eventColor(ev); d.className = 'goalsCalDot' + (c ? '' : ' none'); if (c) d.style.background = c; dots.appendChild(d);
+    });
+    box.appendChild(dots);
   };
   var evDaysCache = { key: '', at: 0, days: {} };
   TMT.loadEventDays = function (from, to) { // → Promise({iso: [{title, from, to, allDay}]}) ; cache 60 s
@@ -899,17 +902,24 @@
     if (dayTapLast.iso === iso && now - dayTapLast.at < 350) { dayTapLast = { iso: '', at: 0 }; TMT.openDayDetail(iso); return; }
     dayTapLast = { iso: iso, at: now }; single();
   };
-  // Barre fine à gauche d'un événement rattaché : couleur du pôle (ou du pôle du secteur), sinon de l'activité ; rien sans rattachement.
-  TMT.eventBar = function (ev) {
-    if (!ev || !ev.act) return null;
+  // Couleur d'un événement rattaché : celle du pôle (ou du pôle du secteur), sinon de l'activité ; '' sans rattachement.
+  TMT.eventColor = function (ev) {
+    if (!ev || !ev.act) return '';
     var st = TMT.tasksScope ? TMT.tasksScope.struct() : null, c = '';
     if (ev.pole && TMT.scopeFilter) c = TMT.scopeFilter.poleColor(st, ev.act, ev.pole);
     if (!c) { var a = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (x) { return String(x.id) === String(ev.act); })[0]; c = (a && a.color) || ''; }
-    if (!c) return null;
+    return c || '';
+  };
+  // Barre fine à gauche d'un événement rattaché (couleur : TMT.eventColor) ; rien sans rattachement.
+  TMT.eventBar = function (ev) {
+    var c = TMT.eventColor(ev); if (!c) return null;
     var bar = document.createElement('i'); bar.className = 'evBar'; bar.style.background = c; return bar;
   };
-  // Événements du jour choisi, sous le calendrier : titre + heures.
+  // Événements du jour choisi, sous le calendrier (maquette P1) : heures à gauche, initiales du client pour un rendez-vous, nom + sous-ligne, barre colorée, chevron.
+  // Toucher : rendez-vous -> sa fiche ; événement créé dans l'app -> fiche perso ; événement importé -> rien (pas de chevron).
   var calBusySeq = 0;
+  function initialsOf(n) { return String(n || '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); }
+  function actName(id) { var a = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (x) { return String(x.id) === String(id); })[0]; return a ? (a.name || a.label || '') : ''; }
   TMT.paintDayBusy = function (iso) {
     var box = $('goalsCalBusy'); if (!box) return;
     var seq = ++calBusySeq;
@@ -918,9 +928,19 @@
       if (seq !== calBusySeq) return;
       box.textContent = '';
       (TMT.evFilter ? TMT.evFilter(days[iso]) : (days[iso] || [])).forEach(function (ev) {
-        var row = document.createElement('div'); row.className = 'goalsCalBusyRow'; var bar = TMT.eventBar(ev); if (bar) row.appendChild(bar);
-        var a = document.createElement('b'); a.textContent = ev.title || t('Événement'); var h = document.createElement('span'); h.textContent = ev.allDay ? t('Journée entière') : ev.from + ' – ' + ev.to;
-        row.appendChild(a); row.appendChild(h); box.appendChild(row);
+        var open = ev.rdv && ev.rdvId != null ? function () { if (TMT.rdvAgenda) TMT.rdvAgenda.openRdv(ev.rdvId); } : (ev.own && ev.id != null ? function () { if (TMT.rdvAgenda) TMT.rdvAgenda.openOwn(ev.id); } : null);
+        var row = document.createElement(open ? 'button' : 'div'); row.className = 'goalsCalBusyRow' + (open ? ' tap' : ''); if (open) { row.type = 'button'; row.addEventListener('click', open); }
+        var bar = TMT.eventBar(ev); if (bar) row.appendChild(bar);
+        var tm = document.createElement('span'); tm.className = 'goalsCalBusyTime';
+        if (ev.allDay) tm.textContent = t('Journée entière'); else { tm.appendChild(document.createTextNode(ev.from)); tm.appendChild(document.createElement('br')); tm.appendChild(document.createTextNode(ev.to)); }
+        row.appendChild(tm);
+        if (ev.rdv) { var av = document.createElement('span'); av.className = 'goalsCalBusyAv'; av.textContent = initialsOf(ev.name || ev.title); row.appendChild(av); }
+        var nm = document.createElement('span'); nm.className = 'goalsCalBusyName';
+        var a = document.createElement('b'); a.textContent = ev.rdv ? (ev.name || ev.title || t('Rendez-vous')) : (ev.title || t('Événement'));
+        var h = document.createElement('span'); h.textContent = ev.rdv ? (ev.via ? t('Réservé via') + ' ' + ev.via : t('Rendez-vous')) : (actName(ev.act) || t('Sans activité'));
+        nm.appendChild(a); nm.appendChild(h); row.appendChild(nm);
+        if (open) { var ch = document.createElement('span'); ch.className = 'cmpChev'; ch.setAttribute('aria-hidden', 'true'); row.appendChild(ch); }
+        box.appendChild(row);
       });
     });
   };
@@ -988,36 +1008,57 @@
     title = title.replace(/\s+/g, ' ').replace(/\s+[,;]/g, '').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, '') || s.trim();
     return { title: title.charAt(0).toUpperCase() + title.slice(1), day: day, from: from, to: to };
   };
+  // Mode édition (9 déc. 2026) : pre.edit = { kind: 'rdv' | 'own', id, note, act, pole, sectorKey, sector, duration } ; titre « Modifier le rendez-vous / l'événement », champ Note, « Enregistrer »,
+  // titre verrouillé pour un rendez-vous (le client reçoit un courriel avec le nouveau moment). PATCH /api/rdv-bookings/:id ou /api/calendar/user-events/:id.
   TMT.openEventForm = function (iso, pre, onDone) {
+    var ed = pre && pre.edit, isRdv = !!ed && ed.kind === 'rdv';
     var ov = document.createElement('div'); ov.className = 'eventForm';
     var card = document.createElement('div'); card.className = 'eventFormCard cmpGlass';
     var head = document.createElement('div'); head.className = 'eventFormHead';
-    var h = document.createElement('b'); h.textContent = t('Nouvel événement'); head.appendChild(h);
+    var h = document.createElement('b'); h.textContent = ed ? t(isRdv ? 'Modifier le rendez-vous' : 'Modifier l’événement') : t('Nouvel événement'); head.appendChild(h);
     function close() { ov.remove(); }
     head.appendChild(TMT.ui.closeBtn(close, t('Fermer'))); card.appendChild(head);
     function field(label, input) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = label; l.appendChild(s); l.appendChild(input); card.appendChild(l); return input; }
     function inp(type, val) { var i = document.createElement('input'); i.type = type; i.className = 'eventFormInput'; if (val != null) i.value = val; return i; }
-    var title = field(t('Titre'), inp('text', pre && pre.title)); title.maxLength = 100;
+    var title = field(t('Titre'), inp('text', pre && pre.title)); title.maxLength = 100; if (isRdv) title.disabled = true;
     var day = field(t('Jour'), inp('date', iso));
     var row = document.createElement('div'); row.className = 'eventFormRow'; card.appendChild(row);
     var from = inp('time', (pre && pre.from) || '09:00'), to = inp('time', (pre && pre.to) || '10:00');
     [[t('Début'), from], [t('Fin'), to]].forEach(function (p) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = p[0]; l.appendChild(s); l.appendChild(p[1]); row.appendChild(l); });
     // Rattacher à : le filtre de Tâches (composant unique TMT.scopeFilter), un seul choix ; préchargé avec le filtre actif.
-    var sc = TMT.tasksScope, cur = sc ? JSON.parse(JSON.stringify(sc.filt())) : { act: null, pole: null, sector: null }, sv = { open: false, browse: null, pole: null, page: 0 };
+    var sc = TMT.tasksScope, cur = ed ? { act: ed.act != null ? String(ed.act) : null, pole: ed.pole || null, sectorKey: ed.sectorKey || null, sector: ed.sector || null } : (sc ? JSON.parse(JSON.stringify(sc.filt())) : { act: null, pole: null, sector: null }), cur0 = JSON.stringify(cur), sv = { open: false, browse: null, pole: null, page: 0 };
     var scLab = document.createElement('div'); scLab.className = 'eventFormField'; var scs = document.createElement('span'); scs.textContent = t('Rattacher à'); scLab.appendChild(scs);
     var scBox = document.createElement('div'); scBox.className = 'eventFormScope tasksFilter'; scLab.appendChild(scBox); card.appendChild(scLab);
     var sctx = { view: sv, filt: function () { return cur; }, data: function (a) { return TMT.scopeFilter.structData(sc && sc.struct(), a); }, poleColor: function (a, k) { return TMT.scopeFilter.poleColor(sc && sc.struct(), a, k); },
       apply: function (n) { cur = n; sv.open = false; sv.browse = null; paintScope(); }, set: function (n) { cur = n; }, refresh: function () {}, repaint: function () { paintScope(); }, onOpen: function () { if (sc) sc.load().then(function () { if (sv.open) paintScope(); }); } };
     function paintScope() { TMT.scopeFilter.paint(scBox, sctx); var s0 = scBox.querySelector('.tasksFilterBtn > span'); if (s0 && !cur.act) s0.textContent = t('Aucun'); }
     paintScope();
+    var noteTa = null;
+    if (ed) { noteTa = document.createElement('textarea'); noteTa.className = 'eventFormInput eventFormNote'; noteTa.rows = 3; noteTa.maxLength = 1000; noteTa.value = ed.note || ''; noteTa.placeholder = t('Ajouter une note'); field(t('Note'), noteTa); }
     var allL = document.createElement('label'); allL.className = 'eventFormAll'; var all = document.createElement('input'); all.type = 'checkbox'; allL.appendChild(all); var as = document.createElement('span'); as.textContent = t('Journée entière'); allL.appendChild(as); card.appendChild(allL);
     all.addEventListener('change', function () { row.style.display = all.checked ? 'none' : ''; });
+    if (ed && pre.allDay) { all.checked = true; row.style.display = 'none'; }
+    if (isRdv) { allL.style.display = 'none'; to.disabled = true; var dur = Number(ed.duration) || 30; from.addEventListener('input', function () { if (!from.value) return; var m = (+from.value.slice(0, 2)) * 60 + (+from.value.slice(3, 5)) + dur; to.value = pad2(Math.floor(m / 60) % 24) + ':' + pad2(m % 60); }); } // la durée du rendez-vous ne change pas : la fin suit le début
     var msg = document.createElement('p'); msg.className = 'eventFormMsg'; card.appendChild(msg);
-    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cmpBtn'; ok.textContent = t('Créer'); ok.disabled = !title.value.trim(); card.appendChild(ok); // inactif (style standard R52) tant que le titre est vide
+    if (isRdv) { var mail = document.createElement('p'); mail.className = 'eventFormMsg'; mail.textContent = t('Le client reçoit un courriel avec le nouveau moment.'); card.appendChild(mail); }
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cmpBtn'; ok.textContent = t(ed ? 'Enregistrer' : 'Créer'); ok.disabled = !title.value.trim(); card.appendChild(ok); // inactif (style standard R52) tant que le titre est vide
     title.addEventListener('input', function () { ok.disabled = !title.value.trim(); msg.textContent = ''; });
     ok.addEventListener('click', function () {
       if (!title.value.trim()) { msg.textContent = t('Titre requis.'); return; }
       ok.disabled = true;
+      if (ed) {
+        var body, url;
+        if (isRdv) {
+          body = { date: day.value, time: from.value, note: noteTa.value.trim() }; url = '/api/rdv-bookings/' + ed.id;
+          if (JSON.stringify(cur) !== cur0) { if (cur.act == null) body.none = true; else { body.act = cur.act; body.pole = cur.pole; body.sectorKey = cur.sectorKey; body.sectorLabel = cur.sector; } }
+        } else {
+          body = { title: title.value.trim(), day: day.value, from: from.value, to: to.value, allDay: all.checked, note: noteTa.value.trim(), activityId: cur.act, poleKey: cur.pole, sectorKey: cur.sectorKey, sectorLabel: cur.sector }; url = '/api/calendar/user-events/' + ed.id;
+        }
+        api('PATCH', url, body).then(function () {
+          evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
+        }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });
+        return;
+      }
       api('POST', '/api/calendar/user-events', { title: title.value.trim(), day: day.value, from: from.value, to: to.value, allDay: all.checked, activityId: cur.act, poleKey: cur.pole, sectorKey: cur.sectorKey, sectorLabel: cur.sector }).then(function () {
         evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
       }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });

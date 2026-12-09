@@ -43,6 +43,7 @@
       // Étape 1 : durée et battement, réglés au curseur (valeur exacte en minutes, jamais une liste)
       if (stepN === 1) body.appendChild(slider('Durée', DUR_MIN, DUR_MAX, function () { return st.duration; }, function (v) { st.duration = v; }));
       if (stepN === 1) body.appendChild(slider('Battement', 0, BUF_MAX, function () { return st.buffer; }, function (v) { st.buffer = v; }));
+      if (stepN === 1) autoTasksBlock();
       // 3. Disponibilités par jour (offertes aux clients) : interrupteur + nom du jour, puis la plage dessous
       // Étape 2 : les créneaux offerts
       if (stepN === 2) { body.appendChild(el('p', 'cmpBlockTitle', tr('Un jour précis'))); body.appendChild(dayAdjust()); body.appendChild(el('p', 'cmpBlockTitle', tr('Semaine type'))); }
@@ -71,6 +72,44 @@
       if (stepN === 2) body.appendChild(days);
       if (stepN === 3) paintLast();
       if (root.rdv && root.rdv.onStep) root.rdv.onStep();
+    }
+    // Tâches de chaque rendez-vous (9 déc. 2026, maquettes P3/P4) : interrupteur, nombre de tâches (1 à 5), une carte par tâche (titre, durée en minutes, moment). Réglages `autoTasks` et `tasks`.
+    var TASKS_MAX = 5, openTask = -1;
+    var WHEN = [['veille', 'la veille'], ['jour', 'le jour même'], ['lendemain', 'le lendemain']];
+    var TASK_DEFS = [{ title: 'Préparer le rendez-vous', minutes: 15, when: 'veille' }, { title: 'Envoyer le compte rendu', minutes: 10, when: 'lendemain' }];
+    function whenLabel(w) { var x = WHEN.filter(function (k) { return k[0] === w; })[0]; return tr(x ? x[1] : WHEN[1][1]); }
+    function newTask(n) { var d = TASK_DEFS[n]; return d ? { title: tr(d.title), minutes: d.minutes, when: d.when } : { title: tr('Tâche') + ' ' + (n + 1), minutes: 15, when: 'jour' }; }
+    function autoTasksBlock() {
+      var row = el('label', 'activityEditRow activityEditVis'), sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!st.autoTasks; cb.setAttribute('role', 'switch');
+      sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(el('span', null, tr('Créer des tâches pour chaque rendez-vous'))); row.appendChild(sw);
+      cb.addEventListener('change', function () { st.autoTasks = cb.checked; if (cb.checked && !(st.tasks && st.tasks.length)) st.tasks = [newTask(0)]; openTask = -1; paint(); changed(); });
+      body.appendChild(row);
+      if (!st.autoTasks) return;
+      var list = st.tasks = st.tasks || [];
+      var stp = el('div', 'rdvStep'), ctl = el('span', 'rdvStepCtl'), minus = el('button', null, '−'), plus = el('button', null, '+'), num = el('b', null, String(list.length));
+      minus.type = 'button'; plus.type = 'button'; minus.setAttribute('aria-label', tr('Moins')); plus.setAttribute('aria-label', tr('Plus'));
+      minus.disabled = list.length <= 1; plus.disabled = list.length >= TASKS_MAX;
+      minus.addEventListener('click', function () { if (list.length > 1) { list.pop(); openTask = -1; paint(); changed(); } });
+      plus.addEventListener('click', function () { if (list.length < TASKS_MAX) { list.push(newTask(list.length)); paint(); changed(); } });
+      ctl.appendChild(minus); ctl.appendChild(num); ctl.appendChild(plus); stp.appendChild(el('span', null, tr('Nombre de tâches'))); stp.appendChild(ctl); body.appendChild(stp);
+      list.forEach(function (tk, i) {
+        var card = el('div', 'rdvTaskCard' + (openTask === i ? ' open' : '')), head = el('button', 'rdvTaskHead'); head.type = 'button'; head.setAttribute('aria-expanded', openTask === i ? 'true' : 'false');
+        head.appendChild(el('small', null, tr('Tâche') + ' ' + (i + 1)));
+        if (openTask !== i) { head.appendChild(el('b', null, tk.title || tr('Tâche') + ' ' + (i + 1))); head.appendChild(el('span', null, tr('Durée') + ' ' + tk.minutes + ' min · ' + whenLabel(tk.when))); }
+        head.addEventListener('click', function () { openTask = openTask === i ? -1 : i; paint(); });
+        card.appendChild(head);
+        if (openTask === i) {
+          var ti = el('input'); ti.type = 'text'; ti.maxLength = 100; ti.value = tk.title || ''; ti.setAttribute('aria-label', tr('Titre'));
+          ti.addEventListener('input', function () { tk.title = ti.value; changed(); });
+          var mi = el('input'); mi.type = 'number'; mi.min = 5; mi.max = 240; mi.step = 5; mi.value = tk.minutes; mi.setAttribute('aria-label', tr('Durée') + ' (min)');
+          mi.addEventListener('input', function () { var v = Math.round(Number(mi.value)); if (v >= 1 && v <= 480) { tk.minutes = v; changed(); } });
+          var seg = el('div', 'cmpSeg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Moment'));
+          WHEN.forEach(function (w) { var b = el('button', null, tr(w[1])); b.type = 'button'; b.setAttribute('aria-pressed', tk.when === w[0] ? 'true' : 'false'); b.addEventListener('click', function () { tk.when = w[0]; paint(); changed(); }); seg.appendChild(b); });
+          var mrow = el('label', 'rdvTaskMin'); mrow.appendChild(el('span', null, tr('Durée') + ' (min)')); mrow.appendChild(mi);
+          card.appendChild(ti); card.appendChild(mrow); card.appendChild(seg);
+        }
+        body.appendChild(card);
+      });
     }
     // Un jour précis : on touche une heure pour l'offrir ou la retirer ; une heure déjà prise est grisée. Sans réglage du jour : la semaine type.
     function isoPlus(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -185,7 +224,7 @@
   }
   // Pop-up « Rendez-vous » (7 déc. 2026, demande d'Émilien) : la ligne « Rendez-vous » de Avancé ouvre une fenêtre ; on y choisit la portée (toute l'activité, un pôle ou un secteur) puis on règle.
   // Un pôle ou un secteur sans réglages propres reprend ceux du niveau au-dessus ; le pop-up a son propre Enregistrer.
-  function open(activityId, onSaved) {
+  function open(activityId, onSaved, startStep) { // startStep (2 ou 3, facultatif) : étape ouverte d'emblée (carte « Prise de rendez-vous » de l'agenda)
     var veil = el('div', 'cmpConfirmVeil rdvVeil'), card = el('div', 'cmpConfirmCard cmpGlass rdvCard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
     var head = el('div', 'cmpConfirmHead rdvHead'), x = TMT.ui.closeBtn(null), back = el('button', 'rdvBack hidden', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Précédent')); head.appendChild(back); head.appendChild(x);
     var sel = el('select', 'rdvScope'); sel.setAttribute('aria-label', tr('Portée'));
@@ -204,7 +243,7 @@
       else { label = tr('Enregistrer'); active = d; }
       save.textContent = label; save.disabled = !active; save.classList.toggle('cmpBtnInactif', !active);
     }
-    function load(key) { current = key; finished = false; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync, function () { cur.rdv.onStep = sync; sync(); }); holder.appendChild(cur); }
+    function load(key) { current = key; finished = false; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync, function () { cur.rdv.onStep = sync; if (startStep) { var n0 = startStep; startStep = 0; if (cur.rdv.enabled()) cur.rdv.goto(n0); } sync(); }); holder.appendChild(cur); }
     function add(v, label) { var o = el('option', null, label); o.value = v; sel.appendChild(o); }
     add('_', tr('Toute l’activité'));
     TMT.api('GET', '/api/objectifs/structure').then(function (st) {
