@@ -31,7 +31,7 @@ Cinq chantiers tournent en veille permanente (décision d'Émilien, 20 oct. 2026
 **Règles de rangement (20 oct. 2026) — obligatoires pour tout agent** : `docs/regles/regles-rangement.md` (R1 à R13, modèles Linear, Apple, Things 3, Bear, Oura).
 **Référence design unique** : ce même fichier fait foi pour la palette « Violet cendré » (R11), les couleurs sémantiques (R12) et la fermeture ✕ (R13) ; le code garde l'ancienne palette jusqu'à demande d'Émilien.
 - Lire ce fichier avant toute modification d'interface (`public/`) ; ne pas l'assouplir sans accord d'Émilien.
-- Joindre au compte rendu la checklist R1–R29 (cochée ou justifiée) et les captures avant/après à 390 px et 360 px. **R30 (21 oct. 2026)** : toute modification visuelle a d'abord une capture du plan (champ `capture` de la liste Prochaines tâches), une nouvelle modification visuelle attend le Oui d'Émilien, et la capture finale doit être conforme au plan (mode d'emploi : `docs/fonctionnalites/chantiers-planifies.md`).
+- Joindre au compte rendu la checklist R1–R29 (cochée ou justifiée) et les captures avant/après à 390 px et 360 px. **R30 (21 oct. 2026)** : toute modification visuelle a d'abord une capture du plan (champ `capture` de la liste Prochaines tâches), depuis le 9 déc. 2026 plus d'attente du Oui d'Émilien avant de coder ou pousser sur `staging` (il valide APRÈS sur `staging`, avant `main`), et la capture finale doit être conforme au plan (mode d'emploi : `docs/fonctionnalites/chantiers-planifies.md`).
 - Nouvelle règle = application partout : chaque règle ajoutée à `docs/regles/regles-rangement.md` déclenche un audit de toute l'app (`public/`, `trade-tracker/`, Expansion) par le chantier « Simplification et design général » (ou tâche « à venir »), en réutilisant le composant unique de R29 (jamais recopié).
 - Le relecteur refuse toute branche touchant `public/` sans cette checklist ou avec une règle violée sans justification.
 
@@ -54,7 +54,7 @@ Chacun dirige sa propre discussion Claude sur le même dépôt. Pour ne pas s'é
 - **Une branche par chantier** : `claude/<sujet>` depuis `origin/staging` à jour.
 - **Rebase obligatoire avant chaque push** : `git fetch origin && git rebase origin/staging`, puis vérifier `git diff origin/staging` (que ce qui est voulu), puis `git push origin HEAD:staging`. Jamais de `--force` sur `staging`. Un push refusé (non fast-forward) = refaire le rebase, pas forcer.
 - Fichiers très partagés : petits commits, rebase juste avant le push. Un conflit que Claude ne peut pas résoudre sans perdre le travail de l'autre → s'arrêter et prévenir.
-- **Tout changement de `public/` (design) passe par une demande de fusion vers `staging`** avec le modèle `.github/pull_request_template.md` (maquette validée, captures 390/360 px, checklist R1 à R30) : Émilien est prévenu par GitHub et valide avant la fusion. Le reste (serveur, tests, docs) peut aller direct sur `staging` après rebase.
+- **Tout changement de `public/` (design) passe par une demande de fusion vers `staging`** avec le modèle `.github/pull_request_template.md` (maquette validée, captures 390/360 px, checklist R1 à R30) : Émilien est prévenu par GitHub ; il valide sur `staging` avant toute fusion vers `main`. Le reste (serveur, tests, docs) peut aller direct sur `staging` après rebase.
 - Les zones de travail de chacun sont dans `docs/produit/etat.md` (« Qui travaille sur quoi »).
 - `main` : toujours fusionné par Émilien seulement.
 
