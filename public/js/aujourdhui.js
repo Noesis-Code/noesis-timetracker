@@ -296,6 +296,17 @@
   function applyFilt(next) { filt = next; fv.open = false; fv.browse = null; fv.pole = null; fv.page = 0; if (composerOpen && !canAddHere()) setComposer(false); else document.dispatchEvent(new CustomEvent('tmt:composer')); paintFilter(); if (lastData) render(lastData); syncCalendar(); }
   function poleColorOf(actId, key) { return TMT.scopeFilter.poleColor(struct, actId, key); } // nuance standard du pôle (composant commun)
   var fctx = { view: null, filt: function () { return filt; }, data: filtData, poleColor: poleColorOf, apply: applyFilt, set: function (n) { filt = n; }, refresh: function () { if (lastData) render(lastData); syncCalendar(); }, repaint: function () { paintFilter(); }, onOpen: function () { loadStruct(); } }; // le dessin du filtre est le composant commun js/filtre-niveau.js (partagé avec le Bilan)
+  // Événements rattachés (9 déc. 2026) : le filtre actif ne garde que les événements rattachés à ce niveau ; les événements sans rattachement (importés) restent toujours visibles.
+  TMT.tasksScope = { struct: function () { return struct; }, filt: function () { return filt; }, load: function () { return loadStruct(); } };
+  TMT.evFilter = function (list) {
+    return (list || []).filter(function (e) {
+      if (!e.act || filt.act == null) return true;
+      if (String(e.act) !== filt.act) return false;
+      if (filt.pole != null && e.pole !== filt.pole) return false;
+      if (filt.sector && e.sector !== filt.sector) return false;
+      return true;
+    });
+  };
   function paintFilter() {
     if (!filterBox) return; fctx.view = fv; if (filterRow) filterRow.classList.toggle('open', fv.open);
     TMT.scopeFilter.paint(filterBox, fctx);
