@@ -6,6 +6,7 @@ Chaque fichier fait 40 lignes au plus. Au-delà : prévenir Émilien et découpe
 ## Routage : de quoi parle le message ?
 | Sujet du message | Fichier à relire |
 |---|---|
+| État de tout : fait, à faire, bloqué | `etat.md` (lire en premier) |
 | Apparence, couleur, bouton, fenêtre, composant | `design.md` |
 | Créer un compte, se connecter, mot de passe, Face ID, installation | `01-compte-connexion.md` |
 | Connexion Apple / Google, variables Railway | `connexion-apple-google.md` |
