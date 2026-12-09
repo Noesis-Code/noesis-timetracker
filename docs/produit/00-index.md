@@ -10,6 +10,7 @@ Chaque fichier fait 40 lignes au plus. Au-delà : prévenir Émilien et découpe
 | Créer un compte, se connecter, mot de passe, Face ID, installation | `01-compte-connexion.md` |
 | Connexion Apple / Google, variables Railway | `connexion-apple-google.md` |
 | Première arrivée, premières fonctions | (à créer, dans l'ordre du parcours) |
+| IA dans l'app, qui paie, ChatGPT, appareil | `ia-dans-lapp.md` |
 | Une fonction retirée de l'app | `mis-de-cote/` (une fiche par fonction) |
 
 ## Règles de travail
