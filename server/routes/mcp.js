@@ -12,6 +12,7 @@ const goalsauto = require('../lib/goalsauto');
 const sp = require('../lib/subprojects');
 const push = require('../lib/push');
 const modules = require('../lib/modules');
+const aireasoning = require('../lib/aireasoning');
 const { requireAuth } = require('../lib/session');
 
 const router = express.Router();
@@ -708,13 +709,16 @@ function handleRpc(msg, ctx) {
   const isNotification = msg.id === undefined;
   const ok = (result) => (isNotification ? null : { jsonrpc: '2.0', id: msg.id, result });
   switch (msg.method) {
-    case 'initialize':
+    case 'initialize': {
+      const ci = msg.params && msg.params.clientInfo;
+      aireasoning.logCall(ctx, 'initialize', null, { clientName: ci && ci.name, clientVersion: ci && ci.version });
       return ok({
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: { name: 'timetracker', version: '1.1.0' },
         instructions: "Noèsis : les tâches et objectifs de l'utilisateur. Commence par lister_activites. Avec un jeton en écriture, tu peux organiser (créer, modifier, ordonner, planifier, objectifs) mais seulement à la demande de l'utilisateur, jamais de ta propre initiative ; chaque écriture renvoie un numéro de journal pour annuler_modification.",
       });
+    }
     case 'notifications/initialized':
     case 'notifications/cancelled':
       return null;
@@ -729,6 +733,7 @@ function handleRpc(msg, ctx) {
       if (!toolOn(userId, p.name)) return isNotification ? null : ok({ isError: true, content: [{ type: 'text', text: 'Module désactivé dans Noèsis pour cet outil.' }] });
       if (tool.write && !ctx.canWrite) { const e = new Error("Ce jeton est en lecture seule."); e.forbidden = true; throw e; }
       if (tool.journal && !wlog.unlimited(userId) && !wlog.takeWriteSlot(ctx.tokenId)) return ok({ isError: true, content: [{ type: 'text', text: 'Limite atteinte : ' + wlog.WRITES_PER_MINUTE + ' écritures par minute et ' + wlog.WRITES_PER_DAY + ' par 24 h.' }] });
+      aireasoning.logCall(ctx, p.name, p.arguments, { write: !!tool.write }); // séquence seulement (outil, niveau, taille du lot), jamais le contenu ; consentement requis
       try {
         const data = tool.run(userId, p.arguments && typeof p.arguments === 'object' ? p.arguments : {}, ctx);
         return ok({ content: [{ type: 'text', text: JSON.stringify(data, null, 1) }] });

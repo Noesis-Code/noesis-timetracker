@@ -90,6 +90,7 @@ function retirerContributions(userId) {
     db.prepare('DELETE FROM rangement_motifs WHERE userKey = ?').run(k);
     db.prepare('DELETE FROM paliers_delais_globaux WHERE userKey = ?').run(k);
     db.prepare('DELETE FROM rangement_exemples_connecteur WHERE userKey = ?').run(k);
+    db.prepare('DELETE FROM ai_call_log WHERE userId = ?').run(userId); // séquences de raisonnement du connecteur (lib/aireasoning.js)
   } catch (e) { /* non bloquant */ }
 }
 
