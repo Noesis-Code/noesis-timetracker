@@ -270,7 +270,17 @@
   function filtMatch(t) { return filt.act == null || (String(t.activityId) === filt.act && (filt.pole == null || t.pole === filt.pole) && (filt.sector == null || (t.sectorKey !== undefined && filt.sectorKey ? t.sectorKey === filt.sectorKey : t.sector === filt.sector))); }
   var filterRow = null, periodHost = null;
   // Rangée du haut : icône de filtre à gauche ; à sa droite, la ligne de période du calendrier importé (masquée quand le panneau de filtre est ouvert).
-  function buildFilter() { filterRow = el('div', 'tasksFilterRow'); filterBox = el('div', 'tasksFilter'); periodHost = el('div', 'tasksPeriodHost'); filterRow.appendChild(filterBox); filterRow.appendChild(periodHost); paintFilter(); return filterRow; }
+  function buildFilter() { filterRow = el('div', 'tasksFilterRow'); filterBox = el('div', 'tasksFilter'); periodHost = el('div', 'tasksPeriodHost'); filterRow.appendChild(filterBox); filterRow.appendChild(periodHost); filterRow.appendChild(buildRdvBtn()); paintFilter(); return filterRow; }
+  // Prise de rendez-vous par des clients (9 déc. 2026, demande de Gaspard) : le bouton ouvre le pop-up existant (TMT.rendezVous.open) pour l'activité du filtre, sinon la première où l'on peut régler.
+  function buildRdvBtn() {
+    var b = el('button', 'caSubProjectBtn tasksFilterBtn tasksRdvBtn'); b.type = 'button'; b.textContent = tr('Rendez-vous');
+    b.addEventListener('click', function () {
+      var l = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id != null && a.canManage !== false; });
+      var id = filt.act != null ? filt.act : (l.length ? l[0].id : null);
+      if (id != null && TMT.rendezVous) TMT.rendezVous.open(id, function () { document.dispatchEvent(new CustomEvent('tmt:events')); });
+    });
+    return b;
+  }
   var struct = null; // { activityId: [{ key, label, secteurs: [{ key, label }] }] }, lu comme l'arbre (GET /api/objectifs/structure)
   function loadStruct() {
     return TMT.api('GET', '/api/objectifs/structure').then(function (r) { var m = {}; ((r && r.activities) || []).forEach(function (a) { m[String(a.id)] = a.poles || []; }); struct = m; return TMT.ui.couleur(0); }).then(function () { paintFilter(); }).catch(function () {});
@@ -1134,7 +1144,8 @@
     var me = TMT.getProfile().id, foreign = function (t) { return !!t.plannedUserId && t.plannedUserId !== me; }; if (sortMode !== 'assignee') list = list.filter(function (t) { return !foreign(t); }); // tâches d'un autre membre : seulement dans le tri « Responsable »
     fresh.forEach(function (t) { addRow(t, listBox); });
     if (sortMode === 'objective') { paintObjectives(list); return; }
-    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
+    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }
+    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
     group(list.concat(upc), function (t) { return t.activityId; }).forEach(function (a) {
       var inAct = function (aBody) {
         group(a.items, function (t) { return t.pole || ''; }).sort(function (x, y) { return (x.items[0].poleIndex || 0) - (y.items[0].poleIndex || 0); }).forEach(function (p) { // pôles dans l'ordre de leur rang (même ordre et même nuance que l'écran Objectifs)

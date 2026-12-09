@@ -178,6 +178,22 @@ function addUserEvent(userId, e) {
 function userEventsInRange(userId, from, to) {
   return db.prepare('SELECT title, day, fromTime, toTime, allDay, activityId, poleKey, sectorKey, sectorLabel FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
 }
+// Rendez-vous pris par des clients (9 déc. 2026) : affichés comme événements (nom du client et heure seulement, jamais courriel ni note), rattachés au pôle/secteur du lien.
+function rdvEventsInRange(userId, from, to, off) {
+  const lo = Date.parse(from + 'T00:00:00Z') + off * 60000 - 86400000, hi = Date.parse(to + 'T00:00:00Z') + off * 60000 + 2 * 86400000;
+  let rows = [];
+  try { rows = db.prepare('SELECT activityId, categoryKey, startMs, endMs, name FROM rdv_bookings WHERE ownerUserId = ? AND itemId IS NOT NULL AND startMs >= ? AND startMs < ? ORDER BY startMs').all(userId, lo, hi); } catch (e) { return []; }
+  const g = require('./goals'), hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
+  return rows.map((r) => {
+    const day = new Date(r.startMs - off * 60000).toISOString().slice(0, 10);
+    let pole = null, sk = null, sl = null;
+    if (r.categoryKey) {
+      const par = g.parentKeyFor(r.activityId, r.categoryKey);
+      if (par) { pole = par; sk = r.categoryKey; try { const sec = g.secteursForPole(r.activityId, par).find((x) => x.key === r.categoryKey); sl = sec ? sec.label : null; } catch (e) { /* secteur retiré */ } } else pole = r.categoryKey;
+    }
+    return { day, from: hm(r.startMs), to: hm(r.endMs), title: 'Rendez-vous – ' + r.name, act: r.activityId, pole, sectorKey: sk, sector: sl };
+  }).filter((r) => r.day >= from && r.day <= to);
+}
 // Événements par jour avec leur TITRE (9 déc. 2026, demande de Gaspard ; données de test) : { 'AAAA-MM-JJ': [{ title, from, to, allDay }] }, 42 jours au plus, un seul téléchargement des calendriers.
 // Limite connue : pas de récurrence (RRULE). Le texte de consentement (Loi 25) doit couvrir l'affichage des titres avant la mise en production.
 async function eventsForUser(userId, from, to, tzOffset) {
@@ -190,8 +206,9 @@ async function eventsForUser(userId, from, to, tzOffset) {
     } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
   }
   const own = userEventsInRange(userId, from, to);
-  if (!texts.length && !own.length) return null;
   const off = Number.isFinite(tzOffset) && Math.abs(tzOffset) <= 840 ? Math.round(tzOffset) : 0;
+  const rdv = rdvEventsInRange(userId, from, to, off);
+  if (!texts.length && !own.length && !rdv.length) return null;
   const hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
   const events = [];
   texts.forEach((txt) => parseIcsEvents(txt).forEach((e) => events.push(e)));
@@ -206,6 +223,7 @@ async function eventsForUser(userId, from, to, tzOffset) {
       if (b > a) list.push({ title: e.summary, from: hm(a), to: b === dayEnd ? '24:00' : hm(b), allDay: false });
     });
     own.forEach((o) => { if (o.day === iso) list.push({ title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true, act: o.activityId, pole: o.poleKey, sectorKey: o.sectorKey, sector: o.sectorLabel }); });
+    rdv.forEach((r) => { if (r.day === iso) list.push({ title: r.title, from: r.from, to: r.to, allDay: false, rdv: true, act: r.act, pole: r.pole, sectorKey: r.sectorKey, sector: r.sector }); });
     list.sort((x, y) => (x.allDay === y.allDay ? 0 : x.allDay ? -1 : 1) || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
     if (list.length) out[iso] = list;
   }

@@ -161,7 +161,9 @@
 .tasksFilterRow { display: flex; align-items: center; gap: 8px; }
 .tasksFilterRow .tasksFilter { flex: none; }
 .tasksFilterRow.open .tasksFilter { flex: 1; }
-.tasksFilterRow.open .tasksPeriodHost { display: none; }
+.tasksFilterRow.open .tasksPeriodHost, .tasksFilterRow.open .tasksRdvBtn { display: none; }
+.tasksRdvBtn { flex: none; margin-left: auto; }
+.tasksRdvBtn::after { content: none; }
 .tasksPeriodHost { flex: 1; min-width: 0; }
 .tasksPeriodHost .goalsTopLine { margin: 0; justify-content: flex-start; min-width: 0; }
 .tasksPeriodHost .cmpNavArrow { flex: none; }
