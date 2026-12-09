@@ -133,4 +133,21 @@ function archiveAll(userId) {
   return { tasks: out };
 }
 
-module.exports = { tasksToday, archiveAll };
+// Tâches datées d'une plage de jours (42 au plus), toutes activités de l'utilisateur ou une seule : sert aux étiquettes du calendrier de Tâches. Lecture seule.
+function daysRange(userId, from, to, activityId) {
+  const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (!ok(from) || !ok(to) || to < from || (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000 > 42) return { days: [] };
+  const acts = db.prepare(`SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id`).all(userId)
+    .filter((a) => !Number.isFinite(activityId) || a.id === activityId);
+  const by = {};
+  acts.forEach((a) => {
+    goalstasks.allTasksWithGroup(a.id, false, userId).forEach((t) => {
+      if (!t.dueDate || t.dueDate < from || t.dueDate > to) return;
+      if (t.plannedUserId && t.plannedUserId !== userId) return;
+      (by[t.dueDate] = by[t.dueDate] || []).push({ id: t.id, label: t.label, done: !!t.done });
+    });
+  });
+  return { days: Object.keys(by).sort().map((date) => ({ date, tasks: by[date] })) };
+}
+
+module.exports = { tasksToday, archiveAll, daysRange };

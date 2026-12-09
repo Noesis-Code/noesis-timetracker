@@ -402,13 +402,13 @@
 .goalsDayDock .tasksProposeBody input, .goalsDayDock .tasksProposeBody textarea { background: transparent; border: 1px solid var(--border); }
 
 /* Calendrier agrandi (Tâches › Agenda, 9 déc. 2026) : la rangée des jours monte à 74 px et montre les tâches de chaque jour sous son numéro (2 au plus, puis « +n »). Jetons existants seulement ; limité à la grille de la page 3. */
-#goalsCalGrid .goalsCalCol { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0 2px; box-sizing: border-box; min-height: 74px; cursor: pointer; }
-#goalsCalGrid .goalsCalCol.out { opacity: .45; }
-#goalsCalGrid .goalsCalCol .goalsCalDay.out { opacity: 1; }
-#goalsCalGrid .goalsCalChips { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; pointer-events: none; }
-#goalsCalGrid .goalsCalChip { display: block; max-width: 100%; padding: 2px 4px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#goalsCalGrid .goalsCalChip.done { opacity: .7; text-decoration: line-through; }
-#goalsCalGrid .goalsCalMore { font-size: 13px; line-height: 1.2; color: var(--text-light); text-align: center; }
+.tasksWeekGrid .goalsCalCol { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 0 2px; box-sizing: border-box; min-height: 74px; cursor: pointer; }
+.tasksWeekGrid .goalsCalCol.out { opacity: .45; }
+.tasksWeekGrid .goalsCalCol .goalsCalDay.out { opacity: 1; }
+.tasksWeekGrid .goalsCalChips { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; pointer-events: none; }
+.tasksWeekGrid .goalsCalChip { display: block; max-width: 100%; padding: 2px 4px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tasksWeekGrid .goalsCalChip.done { opacity: .7; text-decoration: line-through; }
+.tasksWeekGrid .goalsCalMore { font-size: 13px; line-height: 1.2; color: var(--text-light); text-align: center; }
 
 /* Événements du jour (Tâches › calendrier) : « Occupé » + heures, entre la grille et la liste des tâches. Jetons existants seulement. */
 .goalsCalBusy { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }

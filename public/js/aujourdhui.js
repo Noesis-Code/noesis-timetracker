@@ -134,13 +134,37 @@
         var di = addDays(first, r * 7 + c);
         var cell = el('button', 'goalsCalDay' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '') + (di === today ? ' today' : '') + (di === sel && viewDay !== 'all' ? ' sel' : ''), String(+di.slice(8, 10)));
         cell.type = 'button'; cell.setAttribute('data-day', di);
-        (function (d) { cell.addEventListener('click', function () { pickDay(d); }); })(di);
-        days.appendChild(cell);
+        // Colonne du jour : numéro (bouton existant) + tâches du jour dessous, comme le calendrier de la page 3 (mêmes classes, mêmes étiquettes).
+        var col = el('div', 'goalsCalCol' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '')), chips = el('div', 'goalsCalChips'); chips.setAttribute('data-iso', di);
+        (function (d) { col.addEventListener('click', function () { pickDay(d); }); })(di);
+        col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
       week.appendChild(days); wrow.appendChild(week); grid.appendChild(wrow);
     }
     frame.appendChild(prev); frame.appendChild(grid); frame.appendChild(next); calBox.appendChild(frame);
-    syncCalSel();
+    syncCalSel(); paintBand(false);
+  }
+  // Étiquettes des tâches sous chaque jour de la bande / du mois (2 au plus, puis « +n »), toutes activités ou celle du filtre : GET /api/goals/days. Rafraîchies avec la liste.
+  var bandCache = { key: '', at: 0, by: null }, bandSeq = 0;
+  function fillBand(by) {
+    if (!calBox) return;
+    Array.prototype.forEach.call(calBox.querySelectorAll('.goalsCalChips'), function (box) {
+      var list = by[box.getAttribute('data-iso')] || []; box.textContent = '';
+      list.slice(0, 2).forEach(function (t) { var c = el('span', 'goalsCalChip' + (t.done ? ' done' : ''), t.label); c.title = t.label; box.appendChild(c); });
+      if (list.length > 2) box.appendChild(el('span', 'goalsCalMore', '+' + (list.length - 2)));
+    });
+  }
+  function paintBand(force) {
+    if (!calBox || calOn) return;
+    var boxes = calBox.querySelectorAll('.goalsCalChips'); if (!boxes.length) return;
+    var from = boxes[0].getAttribute('data-iso'), to = boxes[boxes.length - 1].getAttribute('data-iso'), key = from + '|' + to + '|' + (filt.act == null ? '' : filt.act);
+    if (bandCache.key === key && bandCache.by) { fillBand(bandCache.by); if (!force && Date.now() - bandCache.at < 5000) return; }
+    var seq = ++bandSeq;
+    TMT.api('GET', '/api/goals/days?from=' + from + '&to=' + to + (filt.act == null ? '' : '&activityId=' + filt.act)).then(function (d) {
+      if (seq !== bandSeq) return;
+      var by = {}; ((d && d.days) || []).forEach(function (x) { by[x.date] = x.tasks || []; });
+      bandCache = { key: key, at: Date.now(), by: by }; fillBand(by);
+    }).catch(function () {});
   }
   // Balayage sur le calendrier : change de semaine (ou de mois déployé), jamais de page (les écouteurs de page ne voient pas le geste).
   function bindCalSwipe(node) {
@@ -1120,7 +1144,7 @@
   function refresh() {
     if (leaving > 0 || !root || !root.getClientRects().length || listBox.querySelector('.goalsTaskEditPanel')) return; // une tâche en cours de modification : la liste ne se redessine pas sous elle // vue masquée (autre volet, autre page) : rien à charger
     var seq = ++loadSeq;
-    var day = viewKey();
+    var day = viewKey(); paintBand(true);
     var t0 = Date.now(); TMT.api('GET', '/api/goals/today?today=' + localIso() + (viewDay ? '&day=' + viewDay : '')).then(function (d) { if (d && d.tasks) cachePut(day, d); if (seq === loadSeq && shown) { if (d && d.tasks) { var inSrv = {}; d.tasks.forEach(function (x) { inSrv[x.id] = true; }); state.added = state.added.filter(function (a) { return inSrv[a.id] || !(a.addedAt < t0); }); } render(d); } }) // une tâche ajoutée que le serveur a rangée à un autre jour (rééquilibrage silencieux) quitte la liste : liste et compteur « faites / prévues ce jour » restent d'accord.catch(function () {});
   }
 
