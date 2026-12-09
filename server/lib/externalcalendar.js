@@ -110,6 +110,41 @@ function busyMinutesForTexts(texts, isoDate) {
   return Math.round(minutes);
 }
 
+// Plages occupées d'un jour, fusionnées, en « HH:MM » (UTC, même limite que les minutes occupées). Heures seulement : jamais le titre (règle d'Émilien, inchangée).
+function busySlotsForTexts(texts, isoDate) {
+  const dayStart = new Date(isoDate + 'T00:00:00Z');
+  const dayEnd = new Date(isoDate + 'T23:59:59Z');
+  const spans = [];
+  texts.forEach((txt) => {
+    for (const ev of parseIcsBusyIntervals(txt)) {
+      const start = ev.start < dayStart ? dayStart : ev.start;
+      const end = ev.end > dayEnd ? dayEnd : ev.end;
+      if (end > start) spans.push([start.getTime(), end.getTime()]);
+    }
+  });
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  spans.forEach(([a, b]) => {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
+  });
+  const hm = (ms) => new Date(ms).toISOString().slice(11, 16);
+  return merged.map(([a, b]) => ({ from: hm(a), to: hm(b) }));
+}
+
+async function busySlotsForUser(userId, isoDate) {
+  const urls = listUrls(userId);
+  if (!urls.length) return null;
+  const texts = [];
+  for (const u of urls) {
+    try {
+      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) texts.push(await res.text());
+    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+  }
+  return texts.length ? busySlotsForTexts(texts, isoDate) : null;
+}
+
 // Va chercher le flux ICS de l'utilisateur et calcule ses minutes occupées
 // pour isoDate. Retourne null si aucun abonnement n'est configuré (signal
 // ABSENT, jamais zéro — pour que l'appelant sache distinguer
@@ -357,4 +392,6 @@ module.exports = {
   addUrl,
   removeUrl,
   busyMinutesTodayForUser,
+  busySlotsForTexts,
+  busySlotsForUser,
 };

@@ -39,7 +39,7 @@
   }
 
   // ---------- Pop-up ----------
-  var listBox = null, counter = null, timer = null, loadSeq = 0;
+  var busyBox = null, listBox = null, counter = null, timer = null, loadSeq = 0;
   var ui = {}; // éléments de la barre d'ajout
   var state = { added: [], proposal: null, options: [], choice: null, proposedFor: '', files: [], busy: false, seq: 0, debounce: null, date: null, who: null, poleId: null, open: '', members: {}, flash: null, exp: null, essor: null, expStep: 0, review: false };
 
@@ -81,7 +81,8 @@
   function build(container) {
     root = el('div', 'tasksToday');
     listBox = el('div', 'tasksPopList tasksTree'); listBox.id = 'tasksListBox';
-    root.appendChild(buildFilter()); root.appendChild(buildCal()); root.appendChild(buildCalHost()); root.appendChild(buildTopRow()); root.appendChild(listBox); root.appendChild(buildArchive());
+    busyBox = el('div', 'goalsCalBusy'); busyBox.id = 'goalsCalBusy'; // événements « Occupé » du jour choisi, toujours juste au-dessus de la liste des tâches (rempli par objectifs-page3.js)
+    root.appendChild(buildFilter()); root.appendChild(buildCal()); root.appendChild(buildCalHost()); root.appendChild(buildTopRow()); root.appendChild(busyBox); root.appendChild(listBox); root.appendChild(buildArchive());
     // La barre d'ajout est AU PREMIER PLAN, fixée au-dessus de la barre des volets (comme elle). Défilé = glissement latéral entre les pages :
     // elle prend le même décalage que la page (#tab-goals) pendant le glissement, puis disparaît avec elle.
     dock = buildAdd(); dock.classList.add('tasksDock', 'hidden'); document.body.appendChild(dock); buildDayPop(); listHome = root;
@@ -180,6 +181,8 @@
     var on = viewDay !== 'all' && calExpanded; // pop-up seulement calendrier DÉPLIÉ ; replié : la liste du jour, comme d'habitude
     if (on) { dayPopKick.textContent = cap1(fromIso(dayIso()).toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' })); if (listBox.parentNode !== dayPopBody) dayPopBody.appendChild(listBox); }
     else if (listBox.parentNode !== listHome) listHome.insertBefore(listBox, document.getElementById('goalsTodayArchiveSection'));
+    if (TMT.paintDayBusy) TMT.paintDayBusy(viewDay === 'all' ? null : dayIso()); // événements « Occupé » du jour choisi
+    if (busyBox && listBox.parentNode) listBox.parentNode.insertBefore(busyBox, listBox); // même place dans le pop-up (mois déplié) et dans la page (semaine)
     dayPop.classList.toggle('hidden', !on); syncDock();
     if (root) { root.classList.toggle('dayPopOn', on); root.classList.toggle('calUnfolded', !!calExpanded); }
   }
@@ -1096,7 +1099,8 @@
     var me = TMT.getProfile().id, foreign = function (t) { return !!t.plannedUserId && t.plannedUserId !== me; }; if (sortMode !== 'assignee') list = list.filter(function (t) { return !foreign(t); }); // tâches d'un autre membre : seulement dans le tri « Responsable »
     fresh.forEach(function (t) { addRow(t, listBox); });
     if (sortMode === 'objective') { paintObjectives(list); return; }
-    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
+    if (sortMode === 'assignee') { paintAssignees(list, foreign, me); return; }
+    if (sortMode !== 'activity') { list.forEach(function (t) { addRow(t, listBox); }); return; }
     group(list.concat(upc), function (t) { return t.activityId; }).forEach(function (a) {
       var inAct = function (aBody) {
         group(a.items, function (t) { return t.pole || ''; }).sort(function (x, y) { return (x.items[0].poleIndex || 0) - (y.items[0].poleIndex || 0); }).forEach(function (p) { // pôles dans l'ordre de leur rang (même ordre et même nuance que l'écran Objectifs)

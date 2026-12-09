@@ -874,6 +874,22 @@
     }
     paintCalTasks(grid, periods, start, rows);
   }
+  // Événements du jour choisi : « Occupé 12:00 – 13:00 » (heures des calendriers importés, jamais le titre). Rien si aucun calendrier importé ou jour libre.
+  var calBusySeq = 0;
+  TMT.paintDayBusy = function (iso) {
+    var box = $('goalsCalBusy'); if (!box) return;
+    var seq = ++calBusySeq;
+    if (!iso) { box.textContent = ''; return; }
+    api('GET', '/api/calendar/busy?date=' + iso).then(function (d) {
+      if (seq !== calBusySeq) return;
+      box.textContent = '';
+      ((d && d.slots) || []).forEach(function (sl) {
+        var row = document.createElement('div'); row.className = 'goalsCalBusyRow';
+        var a = document.createElement('b'); a.textContent = t('Occupé'); var h = document.createElement('span'); h.textContent = sl.from + ' – ' + sl.to;
+        row.appendChild(a); row.appendChild(h); box.appendChild(row);
+      });
+    }).catch(function () { if (seq === calBusySeq) box.textContent = ''; });
+  };
   // Tâches de chaque jour sous son numéro : 2 au plus, puis « +n » (données de /goals-days, déjà utilisées par le panneau du jour). Cache lié au planning courant : tout rechargement du planning le vide.
   var calTaskCache = { planning: null, byPeriod: {} };
   function paintCalTasks(grid, planningPeriods, start, rows) {

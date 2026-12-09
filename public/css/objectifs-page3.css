@@ -409,3 +409,9 @@
 #goalsCalGrid .goalsCalChip { display: block; max-width: 100%; padding: 2px 4px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #goalsCalGrid .goalsCalChip.done { opacity: .45; text-decoration: line-through; }
 #goalsCalGrid .goalsCalMore { font-size: 11px; line-height: 1.2; color: var(--text-light); text-align: center; }
+
+/* Événements du jour (Tâches › calendrier) : « Occupé » + heures, entre la grille et la liste des tâches. Jetons existants seulement. */
+.goalsCalBusy { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
+.goalsCalBusy:empty { display: none; }
+.goalsCalBusyRow { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); font-size: 14px; }
+.goalsCalBusyRow span { color: var(--text-light); }
