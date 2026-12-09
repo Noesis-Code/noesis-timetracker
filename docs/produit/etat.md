@@ -24,7 +24,7 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Bugs App Store · à lister petit à petit
 
 ## Qui travaille sur quoi (un propriétaire par zone)
-- Calendrier agrandi lié aux tâches (tâches sous chaque jour, y compris vue « Tous ») · vue « Tous », noms des événements sous les jours, journée heure par heure au double toucher (9 déc., en relecture) ; n°26 déjà sur staging · `docs/maquettes/calendrier-agrandi.html`; jour choisi : événements « Occupé » (heures seulement) puis liste complète des tâches ; titres des événements = BLOQUÉ (règle d'Émilien + texte de consentement) 
+- Calendrier agrandi lié aux tâches (tâches sous chaque jour, y compris vue « Tous ») · vue « Tous », noms des événements sous les jours, journée heure par heure au double toucher (9 déc., en relecture) ; n°26 déjà sur staging · `docs/maquettes/calendrier-agrandi.html`; jour choisi : événements « Occupé » (heures seulement) puis liste complète des tâches ; titres des événements affichés (données de test) = à valider par Émilien + texte de consentement Loi 25 avant `main` 
 - Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Maquette fidèle au code, sans attendre le Oui d'Émilien (R30 modifiée le 9 déc.).
 - Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
 - Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.
