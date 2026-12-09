@@ -435,3 +435,14 @@
 .dayDetailRest { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; font-size: 14px; }
 .dayDetailRest span { color: var(--text-light); }
 .dayDetailEmpty { padding: 24px 0; text-align: center; color: var(--text-light); font-size: 14px; }
+
+/* Popup « Nouvel événement » (barre d'ajout de Tâches). Au-dessus du plein écran de la journée (102). */
+.eventForm { position: fixed; inset: 0; z-index: 103; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.5); }
+.eventFormCard { width: 100%; max-width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-lg); }
+.eventFormHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 18px; }
+.eventFormField { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; font-size: 13px; color: var(--text-light); }
+.eventFormInput { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.eventFormRow { display: flex; gap: 12px; }
+.eventFormAll { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 14px; }
+.eventFormAll input { width: 24px; height: 24px; }
+.eventFormMsg { margin: 0; min-height: 0; font-size: 13px; color: var(--text-light); }

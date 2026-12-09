@@ -942,6 +942,34 @@
     });
     return { events: evs, tasks: placed, rest: rest };
   };
+  // Popup « Nouvel événement » (9 déc. 2026, Gaspard) : événement propre à l'app (POST /api/calendar/user-events), jour touché prérempli ; ✕ pour fermer.
+  TMT.openEventForm = function (iso) {
+    var ov = document.createElement('div'); ov.className = 'eventForm';
+    var card = document.createElement('div'); card.className = 'eventFormCard cmpGlass';
+    var head = document.createElement('div'); head.className = 'eventFormHead';
+    var h = document.createElement('b'); h.textContent = t('Nouvel événement'); head.appendChild(h);
+    function close() { ov.remove(); }
+    head.appendChild(TMT.ui.closeBtn(close, t('Fermer'))); card.appendChild(head);
+    function field(label, input) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = label; l.appendChild(s); l.appendChild(input); card.appendChild(l); return input; }
+    function inp(type, val) { var i = document.createElement('input'); i.type = type; i.className = 'eventFormInput'; if (val != null) i.value = val; return i; }
+    var title = field(t('Titre'), inp('text')); title.maxLength = 100;
+    var day = field(t('Jour'), inp('date', iso));
+    var row = document.createElement('div'); row.className = 'eventFormRow'; card.appendChild(row);
+    var from = inp('time', '09:00'), to = inp('time', '10:00');
+    [[t('Début'), from], [t('Fin'), to]].forEach(function (p) { var l = document.createElement('label'); l.className = 'eventFormField'; var s = document.createElement('span'); s.textContent = p[0]; l.appendChild(s); l.appendChild(p[1]); row.appendChild(l); });
+    var allL = document.createElement('label'); allL.className = 'eventFormAll'; var all = document.createElement('input'); all.type = 'checkbox'; allL.appendChild(all); var as = document.createElement('span'); as.textContent = t('Journée entière'); allL.appendChild(as); card.appendChild(allL);
+    all.addEventListener('change', function () { row.style.display = all.checked ? 'none' : ''; });
+    var msg = document.createElement('p'); msg.className = 'eventFormMsg'; card.appendChild(msg);
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'cmpBtn'; ok.textContent = t('Créer'); card.appendChild(ok);
+    ok.addEventListener('click', function () {
+      if (!title.value.trim()) { msg.textContent = t('Titre requis.'); return; }
+      ok.disabled = true;
+      api('POST', '/api/calendar/user-events', { title: title.value.trim(), day: day.value, from: from.value, to: to.value, allDay: all.checked }).then(function () {
+        evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events'));
+      }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });
+    });
+    ov.appendChild(card); document.body.appendChild(ov); title.focus();
+  };
   var dayDetailEl = null;
   TMT.openDayDetail = function (iso) {
     if (!dayDetailEl) {
