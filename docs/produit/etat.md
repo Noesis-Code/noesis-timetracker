@@ -23,6 +23,11 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Pas de défilement vers le bas dans les onglets (marche dans les pop-up) · À FAIRE
 - Bugs App Store · à lister petit à petit
 
+## Qui travaille sur quoi (un propriétaire par zone)
+- Gaspard : volet Tâches (amélioration), calendrier, rendez-vous · depuis le 9 déc.
+- Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
+- Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.
+
 ## Méthode
 - Chaque remarque d'Émilien : une ligne ici, la règle qui s'y applique dans `design.md` ou la fiche du sujet.
 - Lire dans l'ordre : `DECISIONS.md`, ce fichier, `00-index.md`, puis les 2 fiches du sujet.
