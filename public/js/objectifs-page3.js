@@ -812,6 +812,8 @@
   function isoAddDays(iso, n) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)); var p = function (x) { return String(x).padStart(2, '0'); }; return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()); }
   function isoToday() { var d = new Date(), p = function (x) { return String(x).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function cap1(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Période de 4 semaines (P1…P13) qui contient ce jour : début (lundi). Même calcul que la bande de Tâches (aujourdhui.js).
+  function periodStartIso(iso) { return isoAddDays(mondayIso(iso), -((TMT.calNums.week(iso) - 1) % 4) * 7); }
   function renderGoalsMonthCal() {
     var planning = TMT.currentGoalsPlanning, grid = $('goalsCalGrid');
     if (!grid || !planning) return;
@@ -821,15 +823,15 @@
     calMonth = { y: +ref.slice(0, 4), m: +ref.slice(5, 7) - 1, forPeriod: view ? view.periodNumber : null };
     var loc = TMT.dateLocale || undefined, pad = function (x) { return String(x).padStart(2, '0'); };
     var titleEl = $('goalsCalTitle'); titleEl.textContent = '';
-    titleEl.appendChild(document.createTextNode(cap1(new Date(Date.UTC(calMonth.y, calMonth.m, 1)).toLocaleDateString(loc, { month: 'long', year: 'numeric', timeZone: 'UTC' }))));
-    var chev = document.createElement('span'); chev.className = 'cmpChev' + (nav.expanded ? ' open' : ''); titleEl.appendChild(chev);
-    titleEl.setAttribute('aria-expanded', nav.expanded ? 'true' : 'false');
+    var pStart = periodStartIso(nav.anchor), pEnd = isoAddDays(pStart, 27), dm = function (s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString(loc, { day: 'numeric', month: 'short' }); };
+    titleEl.appendChild(document.createTextNode('P' + TMT.calNums.period(pStart) + ' · ' + dm(pStart) + ' – ' + dm(pEnd))); // libellé de période, sans flèche (9 déc. 2026)
+    titleEl.removeAttribute('aria-expanded'); titleEl.style.pointerEvents = 'none'; titleEl.tabIndex = -1;
     var head = $('goalsCalHead'); head.textContent = '';
     for (var k = 0; k < 7; k++) { var hd = document.createElement('span'); hd.textContent = cap1(new Date(Date.UTC(2024, 0, 1 + k)).toLocaleDateString(loc, { weekday: 'narrow', timeZone: 'UTC' })); head.appendChild(hd); } // 1er janv. 2024 = lundi
     var first = calMonth.y + '-' + pad(calMonth.m + 1) + '-01', lastDay = new Date(Date.UTC(calMonth.y, calMonth.m + 1, 0)).getUTCDate();
     var dow = (new Date(Date.UTC(calMonth.y, calMonth.m, 1)).getUTCDay() + 6) % 7; // lundi = 0
     var start = isoAddDays(first, -dow), rows = Math.ceil((dow + lastDay) / 7);
-    if (!nav.expanded) { start = mondayIso(nav.anchor); rows = 1; }
+    start = pStart; rows = 4; // toujours la période entière
     var slots = [];
     periods.forEach(function (p) {
       for (var wi = 1; wi <= (p.weeksCount || 4); wi++) {
@@ -861,10 +863,10 @@
       var days = document.createElement('div'); days.className = 'goalsCalDays';
       for (var c = 0; c < 7; c++) {
         var di = isoAddDays(rs, c), cell = document.createElement('button'); cell.type = 'button';
-        cell.className = 'goalsCalDay' + (nav.expanded && +di.slice(5, 7) - 1 !== calMonth.m ? ' out' : '') + (di === today ? ' today' : '') + (di === selDay ? ' sel' : '');
+        cell.className = 'goalsCalDay' + '' + (di === today ? ' today' : '') + (di === selDay ? ' sel' : '');
         cell.textContent = String(+di.slice(8, 10));
         // Colonne du jour : le numéro (bouton existant) + les tâches du jour dessous (calendrier agrandi, Tâches › volet Agenda). Un toucher n'importe où dans la colonne choisit le jour.
-        var col = document.createElement('div'); col.className = 'goalsCalCol' + (nav.expanded && +di.slice(5, 7) - 1 !== calMonth.m ? ' out' : '');
+        var col = document.createElement('div'); col.className = 'goalsCalCol';
         var chips = document.createElement('div'); chips.className = 'goalsCalChips'; chips.setAttribute('data-iso', di);
         (function (iso) { col.addEventListener('click', function () { TMT.dayTap(iso, function () { selectGoalsDay(iso); }); }); })(di);
         col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
@@ -1160,13 +1162,12 @@
   // La période affichée suit le calendrier : celle qui contient le jeudi de la semaine (replié) ou le milieu du mois (déployé).
   TMT.goalsCalNavChanged = function () {
     if (!calIntegrated()) return;
-    var nav = calNavState(), ref = nav.expanded ? nav.anchor.slice(0, 8) + '15' : isoAddDays(mondayIso(nav.anchor), 3), hit = null;
+    var nav = calNavState(), ref = isoAddDays(periodStartIso(nav.anchor), 14), hit = null; // milieu de la période affichée
     ((TMT.currentGoalsPlanning && TMT.currentGoalsPlanning.periods) || []).forEach(function (p) { if (!hit && p.startDate <= ref && p.endDate >= ref) hit = p; });
     if (hit && hit.periodNumber !== TMT.currentGoalsViewPeriodNumber) { TMT.currentGoalsViewPeriodNumber = hit.periodNumber; renderActivityGoals(); } else renderGoalsMonthCal();
   };
   $('goalsCalPrev').addEventListener('click', function () { if (calHook && calHook.step) calHook.step(-1); });
   $('goalsCalNext').addEventListener('click', function () { if (calHook && calHook.step) calHook.step(1); });
-  $('goalsCalTitle').addEventListener('click', function () { if (calHook && calHook.toggle) calHook.toggle(); });
 
 
   function renderActivityGoals() {
