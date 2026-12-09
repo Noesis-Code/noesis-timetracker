@@ -172,7 +172,7 @@
 .tasksPropose, .tasksProposeBody, .tasksDayPop .tasksPopList { overscroll-behavior: contain; touch-action: pan-y; } /* le défilement reste dans le pop-up (jour touché, création de tâches) */
 html.composerOn, html.composerOn body { overflow: hidden; overscroll-behavior: none; } /* barre d'écriture ou pop-up ouvert : la page derrière ne bouge pas (le clavier ne la fait plus remonter) ; calendrier et tâches restent visibles */
 .tasksDayPop .tasksPopRow:last-child, .tasksDayPop .tasksPopList > :last-child .tasksPopRow:last-child { border-bottom: 0; } /* pas de trait sous la dernière tâche */
-.tasksToday.calUnfolded > .tasksPopList, .tasksToday.calUnfolded > .tasksTopRow { display: none; } /* calendrier déplié : la liste et le compteur n'existent que dans le pop-up du jour touché (jamais dessous) ; replié : liste normale */
+/* 9 déc. 2026 (Gaspard) : la période étant toujours ouverte, la liste et le compteur du jour restent sous le calendrier (plus de pop-up). */
 .tasksDayPop .tasksProposeHead .tasksDayCount { margin-left: auto; margin-right: 8px; align-self: center; }
 /* Calendrier importé : la ligne de période monte tout en haut ; l'icône de filtre se centre entre elle et le libellé du mois (plus de chevron « période suivante » : on change de période avec les flèches du calendrier). */
 .tasksPeriodHost #goalsPeriodNext { display: none; }
