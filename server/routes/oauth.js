@@ -13,7 +13,7 @@ const MESSAGES = {
   jeton_invalide: [401, 'Connexion refusée. Réessaie.'],
   jeton_expire: [401, 'Connexion expirée. Réessaie.'],
   courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
-  compte_existe: [409, 'Un compte existe déjà avec ce courriel. Connecte-toi avec ton courriel.'],
+  aucun_compte: [404, 'Aucun compte avec ce courriel. Utilise « Commencer » pour en créer un.'],
 };
 function fail(res, e) {
   if (e && e.code === 'non_configure') return res.status(503).json({ error: 'non_configure' });
@@ -61,11 +61,9 @@ async function signIn(provider, req, res) {
   if (!userId) {
     if (!info.emailVerified || !isValidEmail(info.email)) return fail(res, { code: 'courriel_non_verifie' });
     const byMail = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(info.email);
-    // Liaison par courriel SEULEMENT si ce compte est déjà relié à un fournisseur (courriel déjà vérifié). Un compte créé par courriel et mot de passe n'a jamais confirmé son courriel : le lier ici permettrait à quelqu'un d'avoir créé ce compte à l'avance avec le courriel d'autrui.
-    if (byMail) {
-      if (!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(byMail.id)) return fail(res, { code: 'compte_existe' });
-      userId = byMail.id;
-    }
+    // Courriel vérifié par le fournisseur + compte existant : on connecte ce compte et on mémorise le fournisseur (sub) ci-dessous.
+    if (byMail) userId = byMail.id;
+    else if (req.body && req.body.mode === 'login') return fail(res, { code: 'aucun_compte' }); // « J'ai déjà un compte » : jamais de création implicite
     else { userId = createFromIdentity(info, req.body && req.body.name, req.body && req.body.lang); isNew = true; }
     db.prepare('INSERT OR IGNORE INTO user_oauth (provider, sub, userId, createdAt) VALUES (?, ?, ?, ?)').run(provider, info.sub, userId, new Date().toISOString());
   }
