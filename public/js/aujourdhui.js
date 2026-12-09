@@ -97,7 +97,7 @@
   }
 
   // ---------- Bande de la SEMAINE (modèle B, 6 nov. 2026) : jours cliquables ; le libellé du mois déploie le mois en place (classes .goalsCal*, .cmpNav de la page 3) ----------
-  var calBox = null, calExpanded = false, calAnchor = null;
+  var calBox = null, calExpanded = true, calAnchor = null; // 9 déc. 2026 : la période de 4 semaines est toujours ouverte (calExpanded reste vrai)
   function pad2(n) { return String(n).padStart(2, '0'); }
   function isoOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function fromIso(s) { return new Date(s + 'T12:00:00'); }
@@ -110,13 +110,12 @@
     calBox.textContent = '';
     var loc = TMT.dateLocale || undefined, sel = dayIso(), today = localIso(), anchor = calAnchor || sel;
     var nav = el('div', 'cmpNav cmpNav--sm goalsCalNav');
-    var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr(calExpanded ? 'Mois précédent' : 'Semaine précédente'));
-    var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr(calExpanded ? 'Mois suivant' : 'Semaine suivante'));
-    var label = el('button', 'cmpNavLabel tasksWeekLabel'); label.type = 'button'; label.setAttribute('aria-expanded', calExpanded ? 'true' : 'false');
-    var ref = calExpanded ? anchor.slice(0, 8) + '01' : addDays(mondayOf(anchor), 3); // semaine à cheval sur deux mois : le mois du jeudi (norme ISO)
-    label.appendChild(document.createTextNode(cap1(fromIso(ref).toLocaleDateString(loc, { month: 'long', year: 'numeric' }))));
-    label.appendChild(el('span', 'cmpChev' + (calExpanded ? ' open' : '')));
-    label.addEventListener('click', function () { toggleExpand(false); });
+    var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr('Période précédente'));
+    var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr('Période suivante'));
+    var pStart = periodStart(anchor), pEnd = addDays(pStart, 27);
+    var label = el('span', 'cmpNavLabel tasksWeekLabel'); // libellé de période, sans flèche : plus rien à ouvrir
+    var dm = function (s) { return fromIso(s).toLocaleDateString(loc, { day: 'numeric', month: 'short' }); };
+    label.textContent = (TMT.calNums ? 'P' + TMT.calNums.period(pStart) + ' · ' : '') + dm(pStart) + ' – ' + dm(pEnd);
     prev.addEventListener('click', function () { stepCal(-1); });
     next.addEventListener('click', function () { stepCal(1); });
     nav.appendChild(label); calBox.appendChild(nav); // libellé du mois seul en haut ; les flèches encadrent le calendrier (centrées sur lui, elles descendent quand le mois se déploie)
@@ -124,18 +123,16 @@
     var head = el('div', 'goalsCalHead');
     for (var k = 0; k < 7; k++) head.appendChild(el('span', null, cap1(new Date(2024, 0, 1 + k).toLocaleDateString(loc, { weekday: 'narrow' })))); // 1er janv. 2024 = lundi
     var hw = el('div', 'tasksWeekHead'); hw.appendChild(head); calBox.appendChild(hw); // initiales des jours HORS du cadre : les flèches se centrent sur les cases des numéros
-    var first, rows, month = fromIso(anchor).getMonth();
-    if (calExpanded) { var f = anchor.slice(0, 8) + '01', fd = fromIso(f); first = mondayOf(f); rows = Math.ceil((((fd.getDay() + 6) % 7) + new Date(fd.getFullYear(), month + 1, 0).getDate()) / 7); }
-    else { first = mondayOf(anchor); rows = 1; }
+    var first = periodStart(anchor), rows = 4;
     for (var r = 0; r < rows; r++) {
       var wrow = el('div', 'calWeekRow'), week = el('div', 'goalsCalWeek'), days = el('div', 'goalsCalDays');
       if (TMT.calNums) { var wn = el('span', 'calWeekNum', 'S' + TMT.calNums.week(addDays(first, r * 7))); wn.appendChild(el('i', null, 'P' + TMT.calNums.period(addDays(first, r * 7)))); wrow.appendChild(wn); } // numéro de la semaine, à gauche de sa rangée
       for (var c = 0; c < 7; c++) {
         var di = addDays(first, r * 7 + c);
-        var cell = el('button', 'goalsCalDay' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '') + (di === today ? ' today' : '') + (di === sel && viewDay !== 'all' ? ' sel' : ''), String(+di.slice(8, 10)));
+        var cell = el('button', 'goalsCalDay' + '' + (di === today ? ' today' : '') + (di === sel && viewDay !== 'all' ? ' sel' : ''), String(+di.slice(8, 10)));
         cell.type = 'button'; cell.setAttribute('data-day', di);
         // Colonne du jour : numéro (bouton existant) + tâches du jour dessous, comme le calendrier de la page 3 (mêmes classes, mêmes étiquettes).
-        var col = el('div', 'goalsCalCol' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '')), chips = el('div', 'goalsCalChips'); chips.setAttribute('data-iso', di);
+        var col = el('div', 'goalsCalCol' + ''), chips = el('div', 'goalsCalChips'); chips.setAttribute('data-iso', di);
         (function (d) { col.addEventListener('click', function () { if (TMT.dayTap) TMT.dayTap(d, function () { pickDay(d); }); else pickDay(d); }); })(di);
         col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
@@ -177,9 +174,10 @@
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) stepCal(dx < 0 ? 1 : -1);
     }, { passive: true });
   }
+  // Début (lundi) de la période de 4 semaines (P1…P13, numérotation de calendrier-numeros.js) qui contient ce jour.
+  function periodStart(iso) { var m = mondayOf(iso), w = TMT.calNums ? TMT.calNums.week(iso) : 1; return addDays(m, -((w - 1) % 4) * 7); }
   function stepCal(n) {
-    if (calExpanded) { var d = fromIso((calAnchor || dayIso()).slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); calAnchor = isoOf(d); }
-    else calAnchor = addDays(calAnchor || dayIso(), 7 * n);
+    calAnchor = addDays(periodStart(calAnchor || dayIso()), 28 * n);
     paintCal(); calNavChanged();
   }
   // Libellé du mois : replie / déploie (jamais au choix d'un jour). resetAnchor (calendrier importé) : en repliant, la semaine est celle du jour choisi, sinon d'aujourd'hui.
@@ -223,7 +221,7 @@
   function rollDay() { var t = localIso(); if (t === lastToday) return; lastToday = t; if (!viewDay || viewDay === 'all') calAnchor = t; paintCal(); if (shown) { var c = cacheGet(viewKey()); if (c) render(c); refresh(); } }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) rollDay(); });
   setInterval(rollDay, 30000);
-  function resetDay() { viewDay = 'all'; calAnchor = localIso(); calExpanded = false; paintCal(); syncDayPop(); }
+  function resetDay() { viewDay = 'all'; calAnchor = localIso(); calExpanded = true; paintCal(); syncDayPop(); }
 
   // ---------- Calendrier de la page 3 intégré (7 nov. 2026, demande d'Émilien) : UN SEUL calendrier, celui de la page 3 (objectifs-page3.js : TMT.showGoalsCalendar, aucune copie) ----------
   // Il remplace la bande de la semaine QUAND le filtre désigne un pôle (sans secteurs) ou un secteur ; sans filtre ou avec une activité seule, la bande reste telle quelle.
@@ -1178,7 +1176,7 @@
       return syncCalendar(o.date || null, true).then(function (ok) {
         if (!ok) { filt = prev; paintFilter(); syncCalendar(); return false; }
         fv.open = false; fv.browse = null;
-        if (o.date) { calAnchor = o.date; calExpanded = false; }
+        if (o.date) { calAnchor = o.date; calExpanded = true; }
         viewDay = 'all'; paintCal(); syncDayPop(); paintFilter(); if (lastData) render(lastData);
         if (composerOpen && !canAddHere()) setComposer(false); else document.dispatchEvent(new CustomEvent('tmt:composer'));
         if (TMT.setGoalsPage1View) TMT.setGoalsPage1View('today');
