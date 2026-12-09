@@ -875,6 +875,21 @@
     paintCalTasks(grid, periods, start, rows);
   }
   // Événements du jour choisi : « Occupé 12:00 – 13:00 » (heures des calendriers importés, jamais le titre). Rien si aucun calendrier importé ou jour libre.
+  // Sous chaque numéro : une puce « Occupé » (s'il y a un événement) et « n tâches ». Partagé avec la bande de Tâches (aujourdhui.js).
+  TMT.fillDayChips = function (box, tasks, busyN) {
+    box.textContent = '';
+    if (busyN) { var b = document.createElement('span'); b.className = 'goalsCalChip busy'; b.textContent = '\u25CF'; b.title = t('Occupé'); b.setAttribute('aria-label', t('Occupé')); box.appendChild(b); }
+    var n = (tasks || []).length;
+    if (n) { var k = document.createElement('span'); k.className = 'goalsCalChip'; k.textContent = String(n); k.title = n + ' ' + (n > 1 ? t('tâches') : t('tâche')); box.appendChild(k); }
+  };
+  var busyDaysCache = { key: '', at: 0, days: {} };
+  TMT.loadBusyDays = function (from, to) { // → Promise({iso: n}) ; mis en cache 60 s
+    var key = from + '|' + to;
+    if (busyDaysCache.key === key && Date.now() - busyDaysCache.at < 60000) return Promise.resolve(busyDaysCache.days);
+    return api('GET', '/api/calendar/busy-days?from=' + from + '&to=' + to + '&tz=' + new Date().getTimezoneOffset()).then(function (d) {
+      busyDaysCache = { key: key, at: Date.now(), days: (d && d.days) || {} }; return busyDaysCache.days;
+    }).catch(function () { return {}; });
+  };
   var calBusySeq = 0;
   TMT.paintDayBusy = function (iso) {
     var box = $('goalsCalBusy'); if (!box) return;
@@ -902,13 +917,11 @@
       var byDate = {};
       Object.keys(calTaskCache.byPeriod).forEach(function (k) { (calTaskCache.byPeriod[k] || []).forEach(function (d) { byDate[d.date] = d.tasks || []; }); });
       Array.prototype.forEach.call(grid.querySelectorAll('.goalsCalChips'), function (box) {
-        var list = byDate[box.getAttribute('data-iso')] || []; box.textContent = '';
-        list.slice(0, 2).forEach(function (task) {
-          var chip = document.createElement('span'); chip.className = 'goalsCalChip' + (task.done ? ' done' : ''); chip.textContent = task.label; chip.title = task.label; box.appendChild(chip);
-        });
-        if (list.length > 2) { var more = document.createElement('span'); more.className = 'goalsCalMore'; more.textContent = '+' + (list.length - 2); box.appendChild(more); }
+        var iso = box.getAttribute('data-iso'); TMT.fillDayChips(box, byDate[iso], busyBy[iso]);
       });
     }
+    var busyBy = {};
+    TMT.loadBusyDays(first, last).then(function (d) { busyBy = d; fill(); });
     fill();
     (planningPeriods || []).forEach(function (p) {
       if (p.endDate < first || p.startDate > last || calTaskCache.byPeriod[p.periodNumber] !== undefined) return;

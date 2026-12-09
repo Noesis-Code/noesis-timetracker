@@ -149,11 +149,10 @@
   function fillBand(by) {
     if (!calBox) return;
     Array.prototype.forEach.call(calBox.querySelectorAll('.goalsCalChips'), function (box) {
-      var list = by[box.getAttribute('data-iso')] || []; box.textContent = '';
-      list.slice(0, 2).forEach(function (t) { var c = el('span', 'goalsCalChip' + (t.done ? ' done' : ''), t.label); c.title = t.label; box.appendChild(c); });
-      if (list.length > 2) box.appendChild(el('span', 'goalsCalMore', '+' + (list.length - 2)));
+      var iso = box.getAttribute('data-iso'); if (TMT.fillDayChips) TMT.fillDayChips(box, by[iso], bandBusy[iso]);
     });
   }
+  var bandBusy = {};
   function paintBand(force) {
     if (!calBox || calOn) return;
     var boxes = calBox.querySelectorAll('.goalsCalChips'); if (!boxes.length) return;
@@ -165,6 +164,7 @@
       var by = {}; ((d && d.days) || []).forEach(function (x) { by[x.date] = x.tasks || []; });
       bandCache = { key: key, at: Date.now(), by: by }; fillBand(by);
     }).catch(function () {});
+    if (TMT.loadBusyDays) TMT.loadBusyDays(from, to).then(function (d) { if (seq === bandSeq) { bandBusy = d; if (bandCache.by) fillBand(bandCache.by); } });
   }
   // Balayage sur le calendrier : change de semaine (ou de mois déployé), jamais de page (les écouteurs de page ne voient pas le geste).
   function bindCalSwipe(node) {
@@ -202,7 +202,7 @@
   }
   function syncDayPop() {
     if (!dayPop || !listHome) return;
-    var on = viewDay !== 'all' && calExpanded; // pop-up seulement calendrier DÉPLIÉ ; replié : la liste du jour, comme d'habitude
+    var on = false; // 9 déc. 2026 (Gaspard) : plus de pop-up, la liste du jour reste sous le calendrier, mois déplié ou non
     if (on) { dayPopKick.textContent = cap1(fromIso(dayIso()).toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' })); if (listBox.parentNode !== dayPopBody) dayPopBody.appendChild(listBox); }
     else if (listBox.parentNode !== listHome) listHome.insertBefore(listBox, document.getElementById('goalsTodayArchiveSection'));
     if (TMT.paintDayBusy) TMT.paintDayBusy(viewDay === 'all' ? null : dayIso()); // événements « Occupé » du jour choisi

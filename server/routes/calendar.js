@@ -166,6 +166,19 @@ router.get('/calendar/busy', async (req, res) => {
   }
 });
 
+router.get('/calendar/busy-days', async (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  const from = String(req.query.from || ''), to = String(req.query.to || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return res.status(400).json({ error: 'dates invalides.' });
+  try {
+    res.json({ days: await externalcalendar.busyCountsForUser(userId, from, to, Number(req.query.tz)) });
+  } catch (err) {
+    console.error('[calendar]', err);
+    res.json({ days: null });
+  }
+});
+
 router.get('/calendar/external', (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });

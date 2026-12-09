@@ -138,6 +138,26 @@ function busySlotsForTexts(texts, isoDate, tzOffset) {
   return out;
 }
 
+// Nombre d'événements « Occupé » par jour (from..to inclus, 42 jours au plus), un seul téléchargement des calendriers. Jamais de titre.
+async function busyCountsForUser(userId, from, to, tzOffset) {
+  const urls = listUrls(userId);
+  if (!urls.length) return null;
+  const texts = [];
+  for (const u of urls) {
+    try {
+      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) texts.push(await res.text());
+    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+  }
+  if (!texts.length) return null;
+  const out = {};
+  for (let d = Date.parse(from + 'T00:00:00Z'), end = Date.parse(to + 'T00:00:00Z'), i = 0; d <= end && i < 42; d += 86400000, i++) {
+    const iso = new Date(d).toISOString().slice(0, 10);
+    const n = busySlotsForTexts(texts, iso, tzOffset).length;
+    if (n) out[iso] = n;
+  }
+  return out;
+}
 async function busySlotsForUser(userId, isoDate, tzOffset) {
   const urls = listUrls(userId);
   if (!urls.length) return null;
@@ -400,4 +420,5 @@ module.exports = {
   busyMinutesTodayForUser,
   busySlotsForTexts,
   busySlotsForUser,
+  busyCountsForUser,
 };
