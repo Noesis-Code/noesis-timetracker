@@ -436,6 +436,11 @@
     'Partagée': 'Shared',
     'Fermer': 'Close',
     'Occupé': 'Busy',
+    'Chargement…': 'Loading…',
+    'Ne tient pas dans la journée': 'Does not fit in the day',
+    'Rien de prévu ce jour.': 'Nothing planned this day.',
+    'tâche': 'task',
+    'tâches': 'tasks',
     'Journée entière': 'All day',
     'Voir les membres': 'View members',
     // ---- Fusion de deux activités (2 septembre 2026) ----

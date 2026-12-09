@@ -801,6 +801,12 @@ router.get('/goals/today', (req, res) => {
   if (!userId) return res.status(400).json({ error: 'userId requis.' });
   try { res.json(require('../lib/goalstoday').tasksToday(userId, req.query.today, req.query.day)); } catch (err) { handleGoalsError(res, err); }
 });
+// Tâches datées d'une plage (étiquettes du calendrier de Tâches) : GET /api/goals/days?from=&to=[&activityId=]
+router.get('/goals/days', (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  try { res.json(require('../lib/goalstoday').daysRange(userId, req.query.from, req.query.to, req.query.activityId === undefined ? NaN : Number(req.query.activityId))); } catch (err) { handleGoalsError(res, err); }
+});
 // Archive d'Aujourd'hui : tâches faites des 7 derniers jours, toutes activités (jamais supprimées de la base).
 router.get('/goals/archive', (req, res) => {
   const userId = req.userId;

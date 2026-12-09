@@ -138,6 +138,38 @@ function busySlotsForTexts(texts, isoDate, tzOffset) {
   return out;
 }
 
+// Événements par jour avec leur TITRE (9 déc. 2026, demande de Gaspard ; données de test) : { 'AAAA-MM-JJ': [{ title, from, to, allDay }] }, 42 jours au plus, un seul téléchargement des calendriers.
+// Limite connue : pas de récurrence (RRULE). Le texte de consentement (Loi 25) doit couvrir l'affichage des titres avant la mise en production.
+async function eventsForUser(userId, from, to, tzOffset) {
+  const urls = listUrls(userId);
+  if (!urls.length) return null;
+  const texts = [];
+  for (const u of urls) {
+    try {
+      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
+      if (res.ok) texts.push(await res.text());
+    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+  }
+  if (!texts.length) return null;
+  const off = Number.isFinite(tzOffset) && Math.abs(tzOffset) <= 840 ? Math.round(tzOffset) : 0;
+  const hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
+  const events = [];
+  texts.forEach((txt) => parseIcsEvents(txt).forEach((e) => events.push(e)));
+  const out = {};
+  for (let d = Date.parse(from + 'T00:00:00Z'), end = Date.parse(to + 'T00:00:00Z'), i = 0; d <= end && i < 42; d += 86400000, i++) {
+    const iso = new Date(d).toISOString().slice(0, 10);
+    const dayStart = d + off * 60000, dayEnd = dayStart + 86400000;
+    const list = [];
+    events.forEach((e) => {
+      if (e.allDay) { if (e.start.getTime() < d + 86400000 && e.end.getTime() > d) list.push({ title: e.summary, from: '00:00', to: '24:00', allDay: true }); return; }
+      const a = Math.max(e.start.getTime(), dayStart), b = Math.min(e.end.getTime(), dayEnd);
+      if (b > a) list.push({ title: e.summary, from: hm(a), to: b === dayEnd ? '24:00' : hm(b), allDay: false });
+    });
+    list.sort((x, y) => (x.allDay === y.allDay ? 0 : x.allDay ? -1 : 1) || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
+    if (list.length) out[iso] = list;
+  }
+  return out;
+}
 async function busySlotsForUser(userId, isoDate, tzOffset) {
   const urls = listUrls(userId);
   if (!urls.length) return null;
@@ -400,4 +432,5 @@ module.exports = {
   busyMinutesTodayForUser,
   busySlotsForTexts,
   busySlotsForUser,
+  eventsForUser,
 };

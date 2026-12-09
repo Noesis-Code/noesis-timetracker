@@ -134,13 +134,37 @@
         var di = addDays(first, r * 7 + c);
         var cell = el('button', 'goalsCalDay' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '') + (di === today ? ' today' : '') + (di === sel && viewDay !== 'all' ? ' sel' : ''), String(+di.slice(8, 10)));
         cell.type = 'button'; cell.setAttribute('data-day', di);
-        (function (d) { cell.addEventListener('click', function () { pickDay(d); }); })(di);
-        days.appendChild(cell);
+        // Colonne du jour : numéro (bouton existant) + tâches du jour dessous, comme le calendrier de la page 3 (mêmes classes, mêmes étiquettes).
+        var col = el('div', 'goalsCalCol' + (calExpanded && fromIso(di).getMonth() !== month ? ' out' : '')), chips = el('div', 'goalsCalChips'); chips.setAttribute('data-iso', di);
+        (function (d) { col.addEventListener('click', function () { if (TMT.dayTap) TMT.dayTap(d, function () { pickDay(d); }); else pickDay(d); }); })(di);
+        col.appendChild(cell); col.appendChild(chips); days.appendChild(col);
       }
       week.appendChild(days); wrow.appendChild(week); grid.appendChild(wrow);
     }
     frame.appendChild(prev); frame.appendChild(grid); frame.appendChild(next); calBox.appendChild(frame);
-    syncCalSel();
+    syncCalSel(); paintBand(false);
+  }
+  // Étiquettes des tâches sous chaque jour de la bande / du mois (2 au plus, puis « +n »), toutes activités ou celle du filtre : GET /api/goals/days. Rafraîchies avec la liste.
+  var bandCache = { key: '', at: 0, by: null }, bandSeq = 0;
+  function fillBand(by) {
+    if (!calBox) return;
+    Array.prototype.forEach.call(calBox.querySelectorAll('.goalsCalChips'), function (box) {
+      var iso = box.getAttribute('data-iso'); if (TMT.fillDayChips) TMT.fillDayChips(box, by[iso], bandBusy[iso]);
+    });
+  }
+  var bandBusy = {};
+  function paintBand(force) {
+    if (!calBox || calOn) return;
+    var boxes = calBox.querySelectorAll('.goalsCalChips'); if (!boxes.length) return;
+    var from = boxes[0].getAttribute('data-iso'), to = boxes[boxes.length - 1].getAttribute('data-iso'), key = from + '|' + to + '|' + (filt.act == null ? '' : filt.act);
+    if (bandCache.key === key && bandCache.by) { fillBand(bandCache.by); if (!force && Date.now() - bandCache.at < 5000) return; }
+    var seq = ++bandSeq;
+    TMT.api('GET', '/api/goals/days?from=' + from + '&to=' + to + (filt.act == null ? '' : '&activityId=' + filt.act)).then(function (d) {
+      if (seq !== bandSeq) return;
+      var by = {}; ((d && d.days) || []).forEach(function (x) { by[x.date] = x.tasks || []; });
+      bandCache = { key: key, at: Date.now(), by: by }; fillBand(by);
+    }).catch(function () {});
+    if (TMT.loadEventDays) TMT.loadEventDays(from, to).then(function (d) { if (seq === bandSeq) { bandBusy = d; if (bandCache.by) fillBand(bandCache.by); } });
   }
   // Balayage sur le calendrier : change de semaine (ou de mois déployé), jamais de page (les écouteurs de page ne voient pas le geste).
   function bindCalSwipe(node) {
@@ -178,7 +202,7 @@
   }
   function syncDayPop() {
     if (!dayPop || !listHome) return;
-    var on = viewDay !== 'all' && calExpanded; // pop-up seulement calendrier DÉPLIÉ ; replié : la liste du jour, comme d'habitude
+    var on = false; // 9 déc. 2026 (Gaspard) : plus de pop-up, la liste du jour reste sous le calendrier, mois déplié ou non
     if (on) { dayPopKick.textContent = cap1(fromIso(dayIso()).toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' })); if (listBox.parentNode !== dayPopBody) dayPopBody.appendChild(listBox); }
     else if (listBox.parentNode !== listHome) listHome.insertBefore(listBox, document.getElementById('goalsTodayArchiveSection'));
     if (TMT.paintDayBusy) TMT.paintDayBusy(viewDay === 'all' ? null : dayIso()); // événements « Occupé » du jour choisi
@@ -1120,7 +1144,7 @@
   function refresh() {
     if (leaving > 0 || !root || !root.getClientRects().length || listBox.querySelector('.goalsTaskEditPanel')) return; // une tâche en cours de modification : la liste ne se redessine pas sous elle // vue masquée (autre volet, autre page) : rien à charger
     var seq = ++loadSeq;
-    var day = viewKey();
+    var day = viewKey(); paintBand(true);
     var t0 = Date.now(); TMT.api('GET', '/api/goals/today?today=' + localIso() + (viewDay ? '&day=' + viewDay : '')).then(function (d) { if (d && d.tasks) cachePut(day, d); if (seq === loadSeq && shown) { if (d && d.tasks) { var inSrv = {}; d.tasks.forEach(function (x) { inSrv[x.id] = true; }); state.added = state.added.filter(function (a) { return inSrv[a.id] || !(a.addedAt < t0); }); } render(d); } }) // une tâche ajoutée que le serveur a rangée à un autre jour (rééquilibrage silencieux) quitte la liste : liste et compteur « faites / prévues ce jour » restent d'accord.catch(function () {});
   }
 
