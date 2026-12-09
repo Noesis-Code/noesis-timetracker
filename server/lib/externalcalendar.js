@@ -138,11 +138,34 @@ function busySlotsForTexts(texts, isoDate, tzOffset) {
   return out;
 }
 
+// Événements créés dans l'app (9 déc. 2026, Gaspard) : table propre, heures locales saisies ('HH:MM'), jamais envoyés vers un calendrier externe.
+db.exec(`CREATE TABLE IF NOT EXISTS user_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL,
+  title TEXT NOT NULL,
+  day TEXT NOT NULL,
+  fromTime TEXT NOT NULL,
+  toTime TEXT NOT NULL,
+  allDay INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL
+)`);
+function addUserEvent(userId, e) {
+  const title = String(e.title || '').trim().slice(0, 100);
+  if (!title) throw new Error('Titre requis.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.day || '')) || !(Date.parse(e.day + 'T00:00:00Z') >= 0) || new Date(e.day + 'T00:00:00Z').toISOString().slice(0, 10) !== e.day) throw new Error('Jour invalide.');
+  const allDay = !!e.allDay, t = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const from = allDay ? '00:00' : String(e.from || ''), to = allDay ? '24:00' : String(e.to || '');
+  if (!allDay && (!t.test(from) || !t.test(to) || to <= from)) throw new Error('Heures invalides.');
+  const r = db.prepare('INSERT INTO user_events (userId, title, day, fromTime, toTime, allDay, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, title, e.day, from, to, allDay ? 1 : 0, new Date().toISOString());
+  return { id: Number(r.lastInsertRowid) };
+}
+function userEventsInRange(userId, from, to) {
+  return db.prepare('SELECT title, day, fromTime, toTime, allDay FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
+}
 // Événements par jour avec leur TITRE (9 déc. 2026, demande de Gaspard ; données de test) : { 'AAAA-MM-JJ': [{ title, from, to, allDay }] }, 42 jours au plus, un seul téléchargement des calendriers.
 // Limite connue : pas de récurrence (RRULE). Le texte de consentement (Loi 25) doit couvrir l'affichage des titres avant la mise en production.
 async function eventsForUser(userId, from, to, tzOffset) {
   const urls = listUrls(userId);
-  if (!urls.length) return null;
   const texts = [];
   for (const u of urls) {
     try {
@@ -150,7 +173,8 @@ async function eventsForUser(userId, from, to, tzOffset) {
       if (res.ok) texts.push(await res.text());
     } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
   }
-  if (!texts.length) return null;
+  const own = userEventsInRange(userId, from, to);
+  if (!texts.length && !own.length) return null;
   const off = Number.isFinite(tzOffset) && Math.abs(tzOffset) <= 840 ? Math.round(tzOffset) : 0;
   const hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
   const events = [];
@@ -165,6 +189,7 @@ async function eventsForUser(userId, from, to, tzOffset) {
       const a = Math.max(e.start.getTime(), dayStart), b = Math.min(e.end.getTime(), dayEnd);
       if (b > a) list.push({ title: e.summary, from: hm(a), to: b === dayEnd ? '24:00' : hm(b), allDay: false });
     });
+    own.forEach((o) => { if (o.day === iso) list.push({ title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true }); });
     list.sort((x, y) => (x.allDay === y.allDay ? 0 : x.allDay ? -1 : 1) || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
     if (list.length) out[iso] = list;
   }
@@ -433,4 +458,5 @@ module.exports = {
   busySlotsForTexts,
   busySlotsForUser,
   eventsForUser,
+  addUserEvent,
 };

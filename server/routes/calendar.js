@@ -179,6 +179,16 @@ router.get('/calendar/events', async (req, res) => {
   }
 });
 
+router.post('/calendar/user-events', (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  try {
+    res.status(201).json(externalcalendar.addUserEvent(userId, req.body || {}));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 router.get('/calendar/external', (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });
