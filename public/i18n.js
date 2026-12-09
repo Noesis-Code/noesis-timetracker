@@ -737,6 +737,11 @@
     '{name} souhaite te suivre.': '{name} wants to follow you.',
     'Membres · {name}': 'Members · {name}',
     // Actions sous la liste des membres (Activité solo, 5 septembre 2026).
+    'Mes disponibilités': 'My availability', 'Mes liens de réservation': 'My booking links', 'Durée et créneaux offerts': 'Duration and offered slots', 'Découvrir': 'Discover', 'Laissez vos clients réserver un moment avec vous, sans compte.': 'Let your clients book a time with you, no account needed.', 'lien': 'link', 'cette semaine': 'this week',
+    'Compte Noèsis': 'Noèsis account', 'Sans compte Noèsis': 'No Noèsis account', 'Courriel': 'Email', 'Réservé via': 'Booked via', 'Lien utilisé': 'Link used', 'Activité liée': 'Linked activity', 'Plus de détails': 'More details', 'Moins de détails': 'Fewer details', 'Note du client': 'Client note', 'Associé par le client (compte Noèsis seulement)': 'Linked by the client (Noèsis account only)',
+    'Modifier le rendez-vous': 'Edit appointment', 'Modifier l’événement': 'Edit event', 'Le client reçoit un courriel avec le nouveau moment.': 'The client receives an email with the new time.', 'Sans activité': 'No activity',
+    'Combien de personnes ouvrent votre lien, et combien réservent.': 'How many people open your link, and how many book.', 'Créer des tâches pour chaque rendez-vous': 'Create tasks for each appointment', 'Nombre de tâches': 'Number of tasks', 'Moment': 'When', 'Moins': 'Less', 'Plus': 'More',
+    'la veille': 'the day before', 'le jour même': 'the same day', 'le lendemain': 'the day after', 'Préparer le rendez-vous': 'Prepare the appointment', 'Envoyer le compte rendu': 'Send the summary',
     'Ajouter un membre': 'Add a member',
     'Quitter la communauté': 'Leave the community',
     'Quitter "{activity}" ? Tu gardes ta propre activité personnelle du même nom, avec tout ton historique déjà enregistré. Les autres membres ne sont pas concernés.':

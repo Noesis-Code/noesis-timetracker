@@ -82,7 +82,7 @@
     root = el('div', 'tasksToday');
     listBox = el('div', 'tasksPopList tasksTree'); listBox.id = 'tasksListBox';
     busyBox = el('div', 'goalsCalBusy'); busyBox.id = 'goalsCalBusy'; // événements « Occupé » du jour choisi, toujours juste au-dessus de la liste des tâches (rempli par objectifs-page3.js)
-    root.appendChild(buildFilter()); root.appendChild(buildCal()); root.appendChild(buildCalHost()); var topRow = buildTopRow(); root.appendChild(busyBox); root.appendChild(topRow); root.appendChild(listBox); root.appendChild(buildArchive()); // ordre sous le calendrier : événements du jour, compteur, liste des tâches du jour, archive
+    root.appendChild(buildFilter()); var rdvHosts = TMT.rdvAgenda ? TMT.rdvAgenda.mount(openRdvPopup) : null; if (rdvHosts) root.appendChild(rdvHosts.card); root.appendChild(buildCal()); root.appendChild(buildCalHost()); var topRow = buildTopRow(); root.appendChild(busyBox); if (rdvHosts) root.appendChild(rdvHosts.section); root.appendChild(topRow); root.appendChild(listBox); root.appendChild(buildArchive()); // ordre sous le calendrier : événements du jour, compteur, liste des tâches du jour, archive
     // La barre d'ajout est AU PREMIER PLAN, fixée au-dessus de la barre des volets (comme elle). Défilé = glissement latéral entre les pages :
     // elle prend le même décalage que la page (#tab-goals) pendant le glissement, puis disparaît avec elle.
     dock = buildAdd(); dock.classList.add('tasksDock', 'hidden'); document.body.appendChild(dock); buildDayPop(); listHome = root;
@@ -272,13 +272,14 @@
   // Rangée du haut : icône de filtre à gauche ; à sa droite, la ligne de période du calendrier importé (masquée quand le panneau de filtre est ouvert).
   function buildFilter() { filterRow = el('div', 'tasksFilterRow'); filterBox = el('div', 'tasksFilter'); periodHost = el('div', 'tasksPeriodHost'); filterRow.appendChild(filterBox); filterRow.appendChild(periodHost); filterRow.appendChild(buildRdvBtn()); paintFilter(); return filterRow; }
   // Prise de rendez-vous par des clients (9 déc. 2026, demande de Gaspard) : le bouton ouvre le pop-up existant (TMT.rendezVous.open) pour l'activité du filtre, sinon la première où l'on peut régler.
+  function openRdvPopup(step) { // step (2 = disponibilités, 3 = liens) : étape du pop-up à l'ouverture
+    var l = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id != null && a.canManage !== false; });
+    var id = filt.act != null ? filt.act : (l.length ? l[0].id : null);
+    if (id != null && TMT.rendezVous) TMT.rendezVous.open(id, function () { document.dispatchEvent(new CustomEvent('tmt:events')); }, step);
+  }
   function buildRdvBtn() {
     var b = el('button', 'caSubProjectBtn tasksFilterBtn tasksRdvBtn'); b.type = 'button'; b.textContent = tr('Rendez-vous');
-    b.addEventListener('click', function () {
-      var l = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id != null && a.canManage !== false; });
-      var id = filt.act != null ? filt.act : (l.length ? l[0].id : null);
-      if (id != null && TMT.rendezVous) TMT.rendezVous.open(id, function () { document.dispatchEvent(new CustomEvent('tmt:events')); });
-    });
+    b.addEventListener('click', function () { openRdvPopup(); });
     return b;
   }
   var struct = null; // { activityId: [{ key, label, secteurs: [{ key, label }] }] }, lu comme l'arbre (GET /api/objectifs/structure)
