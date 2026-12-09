@@ -686,7 +686,9 @@ Object.assign(tools, {
             if (before.existait) goals.setWeekly(act, before.key, before.periode, before.semaine, before.text, before.description);
             else goals.deleteWeekly(act, before.key, before.periode, before.semaine);
             break;
-          default: throw toolError('Cette entrée ne peut pas être annulée.');
+          default:
+            if (actions.undo[row.tool]) { actions.undo[row.tool](ctx, userId, row, before, after); break; }
+            throw toolError('Cette entrée ne peut pas être annulée.');
         }
       } catch (e) { if (e.toolError) throw e; throw toolError(e.statusCode ? e.message : 'Annulation impossible.'); }
       wlog.markUndone(row.id);
@@ -695,9 +697,13 @@ Object.assign(tools, {
   },
 });
 
-// Modules : module requis par outil (défaut roadmap ; lister_activites = noyau ; notifier = notifications).
+// Outils d'action (chrono, feuille de temps, statistiques, stratégie, calendrier) : voir mcp-actions.js (9 déc. 2026).
+const actions = require('./mcp-actions')({ toolError, memberActivity, resolveTarget, poleMatches, periodNumber, wlog, done, checkText });
+Object.assign(tools, actions.tools);
+
+// Modules : module requis par outil (défaut roadmap ; lister_activites = noyau ; notifier = notifications ; les outils d'action portent leur module).
 // Un outil dont le module est désactivé pour l'utilisateur disparaît de tools/list et refuse l'appel ; « Assistant IA » désactivé = tout le MCP refusé (voir handleMcpPost).
-for (const n of Object.keys(tools)) tools[n].module = n === 'lister_activites' ? 'core' : (n === 'notifier' ? 'notifications' : 'roadmap');
+for (const n of Object.keys(tools)) tools[n].module = tools[n].module || (n === 'lister_activites' ? 'core' : (n === 'notifier' ? 'notifications' : 'roadmap'));
 const toolOn = (userId, name) => modules.isEnabled(userId, tools[name].module);
 
 // ---------------------------------------------------------------- JSON-RPC

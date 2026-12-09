@@ -15,6 +15,13 @@ Un compte gratuit peut tout organiser avec SA propre IA (Claude, ChatGPT...) bra
 - `definir_objectif_periodique`, `definir_objectif_hebdomadaire` : écrit l'objectif d'une période ou d'une semaine (jamais de suppression).
 - `creer_secteur` (un secteur dans un pôle dont on est responsable) et `creer_objectif` (un objectif de l'arbre : niveau pôle = annuel, niveau secteur = période ; échéance précise jusqu'à 15 ans, heures par semaine facultatives) : sans appel IA de Noèsis, réversibles (27 nov. 2026).
 - `creer_secteurs` et `creer_objectifs` : envoi GROUPÉ (10 secteurs, 100 objectifs au plus), tout ou rien dans une seule transaction, compté comme UNE écriture et annulable d'un seul numéro de journal ; une case occupée est refusée ; garde-fou : 3 000 objectifs créés par l'IA par 24 h, jamais de limite par minute pour un lot (27 nov. 2026).
+- Outils d'ACTION (9 déc. 2026, `server/routes/mcp-actions.js`) : l'IA agit dans l'app en rappelant les routes existantes (mêmes règles, rien recopié), chacun dans le module de sa fonction (invisible si désactivé) :
+  - Chrono (module Statistiques) : `chrono_etat` (lecture), `chrono_demarrer`, `chrono_arreter`, `chrono_changer` (catégorie et/ou activité).
+  - Feuille de temps : `lire_feuille_de_temps` (lecture), `ajouter_entree_temps`, `corriger_entree_temps` (règles de l'app : pas de chevauchement, 24 h, 48 h en arrière).
+  - Statistiques, lecture seule (calculées) : `lire_statistiques`, `lire_statistiques_activite`.
+  - Stratégie (module Feuille de route) : `lire_strategie`, `ecrire_strategie` (propriétaire), `ecrire_strategie_categorie` (responsables de la catégorie).
+  - Calendrier : `lire_calendrier` ; placer une tâche sur un jour = `planifier_jour` (déjà là).
+  - Écritures annulables par `annuler_modification` (l'annulation d'un arrêt de chrono retire la session, copie gardée au journal). Exclus : Communauté, messages, autres membres, sécurité, flux .ics et URLs d'agenda externe.
 - `annuler_modification` : défait n'importe quelle écriture du journal (30 jours).
 Existants inchangés : `marquer_tache_faite`, `ajouter_tache_note`, `notifier`.
 

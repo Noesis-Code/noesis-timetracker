@@ -150,6 +150,7 @@ const SUITE_FILES = [
   'mcp-test.js',
   'mcp-ecriture-libre-test.js',
   'mcp-secteur-objectif-test.js',
+  'mcp-actions-ia-test.js',
   'ai-raisonnement-test.js',
   'zone-fichier-test.js',
   'fonctionnel-chrono.js',
