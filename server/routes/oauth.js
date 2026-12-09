@@ -3,7 +3,7 @@ const express = require('express');
 const db = require('../db');
 const oauth = require('../lib/oauth');
 const { createUser } = require('../lib/usercreate');
-const { setSessionCookie, requireAuth, markReauth } = require('../lib/session');
+const { setSessionCookie, requireAuth, markReauth, bumpSessionEpoch } =require('../lib/session');
 const profile = require('./profile');
 const { isValidEmail } = require('../../public/js/saisie');
 
@@ -13,7 +13,6 @@ const MESSAGES = {
   jeton_invalide: [401, 'Connexion refusée. Réessaie.'],
   jeton_expire: [401, 'Connexion expirée. Réessaie.'],
   courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
-  aucun_compte: [404, 'Aucun compte avec ce courriel. Utilise « Commencer » pour en créer un.'],
 };
 function fail(res, e) {
   if (e && e.code === 'non_configure') return res.status(503).json({ error: 'non_configure' });
@@ -61,9 +60,14 @@ async function signIn(provider, req, res) {
   if (!userId) {
     if (!info.emailVerified || !isValidEmail(info.email)) return fail(res, { code: 'courriel_non_verifie' });
     const byMail = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(info.email);
-    // Courriel vérifié par le fournisseur + compte existant : on connecte ce compte et on mémorise le fournisseur (sub) ci-dessous.
-    if (byMail) userId = byMail.id;
-    else if (req.body && req.body.mode === 'login') return fail(res, { code: 'aucun_compte' }); // « J'ai déjà un compte » : jamais de création implicite
+    // Point d'entrée unique : courriel connu = connexion, inconnu = création.
+    // Rattachement d'un compte courriel/mot de passe : son courriel n'a jamais été confirmé, quelqu'un a pu le créer à l'avance avec le courriel d'autrui. Pour qu'il ne garde pas la main, on rend l'ancien mot de passe inutilisable (pin = NULL ; « mot de passe oublié » le rétablit) et on révoque toutes les sessions existantes (sessionEpoch), puis on ouvre la session du fournisseur plus bas. Compte déjà lié à ce fournisseur : connexion simple plus haut, rien n'est effacé.
+    if (byMail) {
+      userId = byMail.id;
+      const row = db.prepare('SELECT pin FROM users WHERE id = ?').get(userId);
+      if (row && row.pin) db.prepare('UPDATE users SET pin = NULL WHERE id = ?').run(userId);
+      bumpSessionEpoch(userId);
+    }
     else { userId = createFromIdentity(info, req.body && req.body.name, req.body && req.body.lang); isNew = true; }
     db.prepare('INSERT OR IGNORE INTO user_oauth (provider, sub, userId, createdAt) VALUES (?, ?, ?, ?)').run(provider, info.sub, userId, new Date().toISOString());
   }
