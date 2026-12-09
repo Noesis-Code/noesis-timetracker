@@ -1077,7 +1077,11 @@
     var head = document.createElement('div'); head.className = 'dayDetailHead';
     var ttl = document.createElement('span'); ttl.className = 'dayDetailTitle';
     var d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); ttl.textContent = d.toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    head.appendChild(ttl); head.appendChild(TMT.ui.closeBtn(function () { root.classList.add('hidden'); root.textContent = ''; }, t('Fermer')));
+    // Jour précédent / suivant (10 déc. 2026, demande de Gaspard) : flèches de part et d'autre du titre (.cmpNavArrow) ; la croix reste en haut à droite (R13).
+    var nav = document.createElement('div'); nav.className = 'dayDetailNav';
+    function arrow(txt, label, n) { var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpNavArrow'; b.textContent = txt; b.setAttribute('aria-label', label); b.addEventListener('click', function () { TMT.openDayDetail(isoAddDays(iso, n)); }); return b; }
+    nav.appendChild(arrow('‹', t('Jour précédent'), -1)); nav.appendChild(ttl); nav.appendChild(arrow('›', t('Jour suivant'), 1));
+    head.appendChild(nav); head.appendChild(TMT.ui.closeBtn(function () { root.classList.add('hidden'); root.textContent = ''; }, t('Fermer')));
     var body = document.createElement('div'); body.className = 'dayDetailBody'; root.appendChild(head); root.appendChild(body);
     var loading = document.createElement('div'); loading.className = 'dayDetailEmpty'; loading.textContent = t('Chargement…'); body.appendChild(loading);
     var now = new Date(), isToday = iso === now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
