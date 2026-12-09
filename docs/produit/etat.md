@@ -24,6 +24,7 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Bugs App Store · à lister petit à petit
 
 ## Qui travaille sur quoi (un propriétaire par zone)
+- Calendrier agrandi lié aux tâches (calendrier de Tâches filtré par pôle/secteur : tâches sous chaque jour) · EN COURS, demande de fusion ouverte 9 déc. · `docs/maquettes/calendrier-agrandi.html`; la bande sans filtre n'est pas agrandie (à décider)
 - Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Design : maquette validée par Émilien d'abord.
 - Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
 - Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.
