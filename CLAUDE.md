@@ -2,6 +2,8 @@
 
 Source unique de vérité du fonctionnement du dépôt. Historique détaillé des chantiers : projet Claude NOÈSIS (`noesis-timetracker-*.md`) — à ne consulter que pour retracer une décision passée.
 
+**À lire en premier, à chaque session et avant toute proposition : `docs/produit/etat.md` (fait / à faire / bloqué), puis `docs/produit/00-index.md` et les 2 fiches du sujet. Le mettre à jour à chaque fusion ; si un sujet est déjà FAIT, le dire à Émilien au lieu de le refaire.**
+
 ## Mode de travail (depuis le 30 sept. 2026)
 
 Émilien dirige, Claude exécute comme une équipe. **Une seule session coordinatrice** reçoit les directives d'Émilien, les découpe et les confie à des sous-agents (`.claude/agents/`) qui travaillent en parallèle, chacun dans son **worktree Git** et sur sa **branche**. Plus de discussions par segment, plus d'Aiguillage, plus de verrous 🔒, plus de vérification SHA-256 : Git règle les collisions.
