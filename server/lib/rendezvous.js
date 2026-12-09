@@ -2,7 +2,8 @@
 // - Les réglages vivent dans les réglages d'une activité, d'un pôle ou d'un secteur (option « Avancé »), jamais dans les objectifs. Héritage comme « responsable » : un secteur reprend ceux de son pôle,
 //   un pôle ceux de l'activité, sauf s'il a les siens. Une ligne propre « désactivée » arrête l'héritage.
 // - Les disponibilités sont OFFERTES aux clients : ce n'est pas un horaire de tâches (règle verrouillée : une liste de tâches, jamais un horaire à créneaux fixes).
-// - Une personne sans compte réserve par un lien non devinable (jeton). Le rendez-vous devient une TÂCHE du jour du propriétaire des réglages ; jamais un objectif.
+// - Une personne sans compte réserve par un lien non devinable (jeton). Le rendez-vous est un ÉVÉNEMENT du calendrier du propriétaire des réglages (9 déc. 2026, Gaspard) ; jamais un objectif.
+//   Tâches facultatives (réglage autoTasks) : de 1 à 5 tâches de préparation, NON liées à la réservation. Les anciennes réservations (itemId non nul) gardent leur tâche liée.
 // - Hors périmètre (attend un juriste ou la phase 2) : prix, paiement, commission, création de compte client, bouton sur le profil d'un expert, courriel de confirmation (aucune infrastructure
 //   d'envoi vers un tiers n'est branchée ici : la confirmation s'affiche sur la page).
 // Fuseau : celui de la personne qui règle (en-tête du client), America/Toronto par défaut. Semaine : lundi = 1 … dimanche = 7.
@@ -54,6 +55,12 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_rdv_bookings_slot ON rdv_bookings
   if (!has('rdv_settings', 'slots')) db.exec("ALTER TABLE rdv_settings ADD COLUMN slots TEXT NOT NULL DEFAULT '{}'"); // créneaux ajoutés (true) ou retirés (false) pour un jour précis : { 'AAAA-MM-JJ': { 'HH:MM': bool } }
   if (!has('rdv_settings', 'platforms')) db.exec("ALTER TABLE rdv_settings ADD COLUMN platforms TEXT NOT NULL DEFAULT '[]'"); // plateformes de rendez-vous : [{ id, name, url }], un lien de réservation par plateforme
   if (!has('rdv_bookings', 'platformName')) { db.exec("ALTER TABLE rdv_bookings ADD COLUMN platformName TEXT NOT NULL DEFAULT ''"); db.exec("ALTER TABLE rdv_bookings ADD COLUMN platformUrl TEXT NOT NULL DEFAULT ''"); }
+  if (!has('rdv_settings', 'autoTasks')) { db.exec('ALTER TABLE rdv_settings ADD COLUMN autoTasks INTEGER NOT NULL DEFAULT 0'); db.exec("ALTER TABLE rdv_settings ADD COLUMN tasks TEXT NOT NULL DEFAULT '[]'"); } // tâches créées à la réservation (facultatif) : [{ title, minutes, when }]
+  if (!has('rdv_bookings', 'affSet')) { // rattachement modifié par le propriétaire (affSet = 1 ; affAct NULL = « aucun » explicite) ; taskIds = tâches de préparation non liées (purge du nom seulement)
+    db.exec('ALTER TABLE rdv_bookings ADD COLUMN affSet INTEGER NOT NULL DEFAULT 0'); db.exec('ALTER TABLE rdv_bookings ADD COLUMN affAct INTEGER'); db.exec('ALTER TABLE rdv_bookings ADD COLUMN affPole TEXT');
+    db.exec('ALTER TABLE rdv_bookings ADD COLUMN affSector TEXT'); db.exec('ALTER TABLE rdv_bookings ADD COLUMN affSectorLabel TEXT');
+  }
+  if (!has('rdv_bookings', 'taskIds')) db.exec('ALTER TABLE rdv_bookings ADD COLUMN taskIds TEXT');
   if (!has('rdv_links', 'visits')) db.exec('ALTER TABLE rdv_links ADD COLUMN visits INTEGER NOT NULL DEFAULT 0'); // 7 déc. 2026 : une visite = une ouverture de la page publique (supposition de la maquette V4, à confirmer)
 })();
 
@@ -68,7 +75,8 @@ db.exec('CREATE TABLE IF NOT EXISTS rdv_move_ok (x INTEGER)');
     BEGIN SELECT RAISE(IGNORE); END`);
 })();
 db.exec('CREATE TABLE IF NOT EXISTS rdv_plat_links (token TEXT PRIMARY KEY, activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE, categoryKey TEXT NOT NULL, platformId TEXT NOT NULL, visits INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL, UNIQUE (activityId, categoryKey, platformId))');
-const MAX_MESSAGE = 500, MAX_PLATFORMS = 5, MAX_SLOT_DAYS = 60; // message type du courriel : 500 caractères au plus
+const MAX_MESSAGE = 500, MAX_PLATFORMS = 5, MAX_SLOT_DAYS = 60, MAX_TASKS = 5, WHEN = ['veille', 'jour', 'lendemain'];
+const DEFAULT_TASK = { title: 'Préparer le rendez-vous', minutes: 15, when: 'veille' }; // message type du courriel : 500 caractères au plus
 const MIN_DURATION = 5, MAX_DURATION = 240, MAX_BUFFER = 60; // minutes entières : durée et battement réglés librement au curseur (lot 2, 6 déc. 2026)
 const HORIZON_DAYS = 28; // quatre semaines offertes (au moins deux exigées)
 const MIN_NOTICE_MIN = 60; // pas de rendez-vous qui commence dans moins d'une heure
@@ -112,7 +120,7 @@ function toMin(hhmm) { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(hhmm 
 function toHHMM(min) { return pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
 
 // ---------- réglages : validation ----------
-function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, message: '', avail: {}, slots: {}, platforms: [], tz: validTz(tz) ? tz : DEFAULT_TZ }; }
+function emptySettings(tz) { return { enabled: false, duration: 30, buffer: 0, message: '', avail: {}, slots: {}, platforms: [], autoTasks: false, tasks: [], tz: validTz(tz) ? tz : DEFAULT_TZ }; }
 // Valide un corps de requête ; refuse (400) plutôt que de corriger en silence.
 function cleanSettings(body, tz) {
   const b = body && typeof body === 'object' ? body : {};
@@ -154,19 +162,32 @@ function cleanSettings(body, tz) {
     if (seen.has(id)) id = crypto.randomBytes(6).toString('base64url');
     seen.add(id); platforms.push({ id, name, url });
   });
+  // Tâches de préparation (facultatif) : 5 au plus ; refus plutôt que correction.
+  if (b.autoTasks != null && typeof b.autoTasks !== 'boolean') throw bad('Tâches automatiques : oui ou non.', 'rdv_invalide');
+  const autoTasks = b.autoTasks === true, tasks = [];
+  if (b.tasks != null && !Array.isArray(b.tasks)) throw bad('Tâches : une liste est attendue.', 'rdv_invalide');
+  if ((b.tasks || []).length > MAX_TASKS) throw bad('Au plus ' + MAX_TASKS + ' tâches.', 'rdv_invalide');
+  (b.tasks || []).forEach((x) => {
+    const title = cleanText(x && x.title, 100, 'Titre de la tâche', true);
+    if (!x || !Number.isInteger(x.minutes) || x.minutes < 1 || x.minutes > 240) throw bad('Durée de la tâche : de 1 à 240 minutes entières.', 'rdv_invalide');
+    if (!WHEN.includes(x.when)) throw bad('Moment de la tâche : veille, jour ou lendemain.', 'rdv_invalide');
+    tasks.push({ title, minutes: x.minutes, when: x.when });
+  });
   const message = b.message == null ? '' : b.message;
   if (typeof message !== 'string' || message.length > MAX_MESSAGE) throw bad('Message : ' + MAX_MESSAGE + ' caractères au plus.', 'rdv_invalide');
   const clean = message.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/\r\n?/g, '\n').trim();
-  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, message: clean, avail, slots, platforms, tz: validTz(tz) ? tz : DEFAULT_TZ };
+  return { enabled: b.enabled, duration: b.duration, buffer: b.buffer, message: clean, avail, slots, platforms, autoTasks, tasks, tz: validTz(tz) ? tz : DEFAULT_TZ };
 }
 function rowToSettings(r) {
-  let duration = 30, avail = {}, slots = {}, platforms = [];
+  let duration = 30, avail = {}, slots = {}, platforms = [], tasks = [];
   // Colonne `durations` (JSON) : une seule durée par lien ; une ancienne liste (15/30/45) reste valide, sa première valeur est reprise.
   try { const l = JSON.parse(r.durations); const d = Array.isArray(l) ? Number(l[0]) : Number(l); if (Number.isInteger(d) && d >= MIN_DURATION && d <= MAX_DURATION) duration = d; } catch (e) { /* valeur par défaut */ }
   try { avail = JSON.parse(r.avail); } catch (e) { /* aucune disponibilité */ }
   try { slots = JSON.parse(r.slots || '{}'); } catch (e) { /* aucun ajustement */ }
   try { platforms = JSON.parse(r.platforms || '[]'); } catch (e) { /* aucune plateforme */ }
-  return { enabled: !!r.enabled, duration, buffer: r.buffer, message: r.message || '', avail, slots, platforms, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
+  try { tasks = JSON.parse(r.tasks || '[]'); if (!Array.isArray(tasks)) tasks = []; } catch (e) { /* aucune tâche */ }
+  if (r.autoTasks && !tasks.length) tasks = [Object.assign({}, DEFAULT_TASK)]; // activé sans définition : tâche par défaut
+  return { enabled: !!r.enabled, duration, buffer: r.buffer, message: r.message || '', avail, slots, platforms, autoTasks: !!r.autoTasks, tasks, tz: validTz(r.tz) ? r.tz : DEFAULT_TZ, userId: r.userId };
 }
 
 // ---------- activité, catégories, droits ----------
@@ -255,16 +276,16 @@ function view(userId, activityId, key, tz) {
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
-    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail, slots: s.slots || {}, platforms: s.platforms || [] }, token: link,
+    settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail, slots: s.slots || {}, platforms: s.platforms || [], autoTasks: !!s.autoTasks, tasks: s.tasks || [] }, token: link,
     platformLinks: link ? (s.platforms || []).reduce((o, x) => { o[x.id] = platLinkFor(a.id, k, x.id, true); return o; }, {}) : {}, taken: takenFor(a.id, k, s.tz), canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
   const a = exigerDroit(userId, activityId, k);
   const s = cleanSettings(body, tz);
-  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, message, avail, slots, platforms, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, message = excluded.message, avail = excluded.avail, slots = excluded.slots, platforms = excluded.platforms, tz = excluded.tz, updatedAt = excluded.updatedAt`)
-    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, s.message, JSON.stringify(s.avail), JSON.stringify(s.slots), JSON.stringify(s.platforms), s.tz, new Date().toISOString());
+  db.prepare(`INSERT INTO rdv_settings (activityId, categoryKey, userId, enabled, durations, buffer, message, avail, slots, platforms, autoTasks, tasks, tz, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(activityId, categoryKey) DO UPDATE SET userId = excluded.userId, enabled = excluded.enabled, durations = excluded.durations, buffer = excluded.buffer, message = excluded.message, avail = excluded.avail, slots = excluded.slots, platforms = excluded.platforms, autoTasks = excluded.autoTasks, tasks = excluded.tasks, tz = excluded.tz, updatedAt = excluded.updatedAt`)
+    .run(a.id, k, userId, s.enabled ? 1 : 0, JSON.stringify([s.duration]), s.buffer, s.message, JSON.stringify(s.avail), JSON.stringify(s.slots), JSON.stringify(s.platforms), s.autoTasks ? 1 : 0, JSON.stringify(s.tasks), s.tz, new Date().toISOString());
   // Une plateforme retirée coupe son lien.
   const keep = s.platforms.map((x) => x.id), olds = db.prepare('SELECT platformId FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ?').all(a.id, k);
   olds.forEach((o) => { if (!keep.includes(o.platformId)) db.prepare('DELETE FROM rdv_plat_links WHERE activityId = ? AND categoryKey = ? AND platformId = ?').run(a.id, k, o.platformId); });
@@ -363,6 +384,12 @@ function purgeOldContacts(nowMs) {
     const old = db.prepare("SELECT itemId FROM rdv_bookings WHERE endMs < ? AND itemId IS NOT NULL").all(cutoff);
     const strip = db.prepare("UPDATE sub_project_items SET label = substr(label, 1, instr(label, ' – ') - 1) WHERE id = ? AND label LIKE 'Rendez-vous à%' AND instr(label, ' – ') > 0");
     old.forEach((r) => strip.run(r.itemId));
+    // Tâches de préparation (non liées) : le nom du client est retiré de leur titre (suffixe « – Prénom Nom »).
+    db.prepare("SELECT taskIds, name FROM rdv_bookings WHERE endMs < ? AND taskIds IS NOT NULL AND name != ''").all(cutoff).forEach((r) => {
+      let ids = []; try { ids = JSON.parse(r.taskIds); } catch (e) { /* illisible */ }
+      const suf = ' – ' + r.name;
+      (Array.isArray(ids) ? ids : []).forEach((id) => { const it = db.prepare('SELECT label FROM sub_project_items WHERE id = ?').get(Number(id)); if (it && it.label.endsWith(suf)) db.prepare('UPDATE sub_project_items SET label = ? WHERE id = ?').run(it.label.slice(0, -suf.length), Number(id)); });
+    });
     db.prepare("UPDATE rdv_bookings SET name = '', email = '', note = '' WHERE endMs < ? AND (name != '' OR email != '' OR note != '')").run(cutoff);
   } catch (e) { /* jamais bloquant */ }
 }
@@ -398,12 +425,22 @@ function book(token, body, nowMs) {
     if (/UNIQUE/i.test(String(e && e.message))) throw bad('Ce créneau vient d’être pris.', 'pris', 409);
     throw e;
   }
-  // La tâche du jour du propriétaire (jamais un objectif). Un échec ici n'annule pas le rendez-vous : il reste enregistré.
-  try {
-    const cat = leafCategory(c.activityId, c.categoryKey);
-    const item = require('./goalstasks').addCategoryTask(c.activityId, s.userId, cat, taskLabel(b.time, duration, prenom + ' ' + nom), { dueDate: b.date, plannedUserId: s.userId, noSpellfix: true });
-    db.prepare('UPDATE rdv_bookings SET itemId = ? WHERE id = ?').run(item.id, id);
-  } catch (e) { console.error('[rendez-vous] tâche non créée', e && e.message); }
+  // Le rendez-vous est un événement du calendrier (aucune tâche liée). Tâches de préparation facultatives, jamais liées à la réservation ; un échec n'annule pas le rendez-vous.
+  if (s.autoTasks && s.tasks && s.tasks.length) {
+    const ids = [];
+    try {
+      const cat = leafCategory(c.activityId, c.categoryKey), gt = require('./goalstasks');
+      s.tasks.slice(0, MAX_TASKS).forEach((t) => {
+        try {
+          let day = t.when === 'veille' ? addDays(b.date, -1) : t.when === 'lendemain' ? addDays(b.date, 1) : b.date;
+          if (day < today) day = today; // jamais une tâche déjà en retard à sa création
+          const item = gt.addCategoryTask(c.activityId, s.userId, cat, t.title + ' – ' + prenom + ' ' + nom, { dueDate: day, plannedUserId: s.userId, noSpellfix: true, estimate: { min: t.minutes, median: t.minutes, max: t.minutes, confidence: 1, source: 'saisie' }, durSource: 'saisie' });
+          ids.push(item.id);
+        } catch (e) { console.error('[rendez-vous] tâche non créée', e && e.message); }
+      });
+    } catch (e) { console.error('[rendez-vous] tâches non créées', e && e.message); }
+    if (ids.length) db.prepare('UPDATE rdv_bookings SET taskIds = ? WHERE id = ?').run(JSON.stringify(ids), id);
+  }
   purgeOldContacts(now);
   return { id, date: b.date, time: b.time, duration, name: c.ownerName, platform: c.platform ? c.platform.name : null, tz: s.tz };
 }
@@ -457,14 +494,21 @@ function bookingRow(id) { return db.prepare('SELECT * FROM rdv_bookings WHERE id
 function setMail(id, status) { try { db.prepare('UPDATE rdv_bookings SET mailStatus = ? WHERE id = ?').run(status, Number(id)); } catch (e) { /* ligne supprimée entre-temps */ } }
 async function sendConfirmation(bookingId) { const st = await mailClient(bookingRow(bookingId), 'confirme'); setMail(bookingId, st); return st; }
 
+// Une réservation du propriétaire : par identifiant de réservation (nouveau) ou par identifiant de tâche (anciennes réservations liées).
+function ownBookingById(userId, id) {
+  const b = db.prepare('SELECT * FROM rdv_bookings WHERE id = ? AND ownerUserId = ?').get(Number(id), userId);
+  if (!b) throw bad('Rendez-vous introuvable.', null, 404);
+  return b;
+}
 function ownBooking(userId, itemId) {
   const b = db.prepare('SELECT * FROM rdv_bookings WHERE itemId = ? AND ownerUserId = ?').get(Number(itemId), userId);
   if (!b) throw bad('Rendez-vous introuvable.', null, 404);
   return b;
 }
 // Déplacer : nouveau jour et nouvelle heure (par pas de 5 min), dans le futur, sans chevaucher un autre rendez-vous de la même personne (durée + battement).
-async function move(userId, itemId, body, nowMs) {
-  const b = ownBooking(userId, itemId), x = body && typeof body === 'object' ? body : {}, now = nowMs == null ? Date.now() : nowMs;
+// Une ancienne réservation liée à une tâche déplace aussi la tâche.
+async function moveBooking(userId, b, body, nowMs) {
+  const x = body && typeof body === 'object' ? body : {}, now = nowMs == null ? Date.now() : nowMs;
   if (!isRealIso(x.date) || toMin(x.time) == null || toMin(x.time) % 5) throw bad('Date ou heure invalide.', 'rdv_invalide');
   if (!b.name) throw bad('Rendez-vous trop ancien : les coordonnées ont été effacées.', 'rdv_invalide');
   const tz = tzFor(b.activityId, b.categoryKey), start = zonedEpoch(x.date, toMin(x.time), tz), end = start + b.durationMin * 60000, bufMs = b.bufferMin * 60000;
@@ -474,8 +518,10 @@ async function move(userId, itemId, body, nowMs) {
   try {
     db.exec('BEGIN IMMEDIATE');
     db.prepare('UPDATE rdv_bookings SET startMs = ?, endMs = ? WHERE id = ?').run(start, end, b.id);
-    db.prepare('INSERT INTO rdv_move_ok VALUES (1)').run();
-    try { db.prepare('UPDATE sub_project_items SET label = ?, dueDate = ?, dueDateAuto = 0 WHERE id = ?').run(taskLabel(x.time, b.durationMin, b.name), x.date, b.itemId); } finally { db.prepare('DELETE FROM rdv_move_ok').run(); }
+    if (b.itemId) {
+      db.prepare('INSERT INTO rdv_move_ok VALUES (1)').run();
+      try { db.prepare('UPDATE sub_project_items SET label = ?, dueDate = ?, dueDateAuto = 0 WHERE id = ?').run(taskLabel(x.time, b.durationMin, b.name), x.date, b.itemId); } finally { db.prepare('DELETE FROM rdv_move_ok').run(); }
+    }
     db.exec('COMMIT');
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulé */ }
@@ -486,13 +532,85 @@ async function move(userId, itemId, body, nowMs) {
   setMail(b.id, mail);
   return { ok: true, mail, email: mail === 'ok' ? undefined : b.email, name: b.name };
 }
-// Annuler : le client est prévenu, puis la tâche est supprimée (le déclencheur efface la ligne et libère le créneau). Le repli (courriel à écrire soi-même) est renvoyé ici, car la ligne disparaît.
-async function cancel(userId, itemId) {
-  const b = ownBooking(userId, itemId);
+// Annuler : le client est prévenu, puis la ligne est supprimée (et la tâche d'une ancienne réservation liée). Le repli (courriel à écrire soi-même) est renvoyé ici, car la ligne disparaît.
+async function cancelBooking(userId, b) {
   const mail = await mailClient(b, 'annule');
-  db.prepare('DELETE FROM sub_project_items WHERE id = ?').run(b.itemId);
+  if (b.itemId) db.prepare('DELETE FROM sub_project_items WHERE id = ?').run(b.itemId);
   db.prepare('DELETE FROM rdv_bookings WHERE id = ?').run(b.id);
   return { ok: true, mail, email: mail === 'ok' ? undefined : b.email, name: b.name };
+}
+const move = (userId, itemId, body, nowMs) => moveBooking(userId, ownBooking(userId, itemId), body, nowMs);
+const cancel = (userId, itemId) => cancelBooking(userId, ownBooking(userId, itemId));
+const moveById = (userId, id, body, nowMs) => moveBooking(userId, ownBookingById(userId, id), body, nowMs);
+const cancelById = (userId, id) => cancelBooking(userId, ownBookingById(userId, id));
+
+// ---------- rattachement, fiche, modification ----------
+// Rattachement du lien (activité, pôle, secteur) d'une catégorie.
+function linkAttach(activityId, key) {
+  let pole = null, sk = null, sl = null;
+  if (key) {
+    const g = goals(), par = g.parentKeyFor(activityId, key);
+    if (par) { pole = par; sk = key; try { const sec = g.secteursForPole(activityId, par).find((x) => x.key === key); sl = sec ? sec.label : null; } catch (e) { /* secteur retiré */ } } else pole = key;
+  }
+  return { act: activityId, pole, sectorKey: sk, sector: sl };
+}
+// Rattachement effectif d'une réservation : celui du lien, sauf s'il a été modifié par le propriétaire (null = « aucun »).
+function attachOf(r) {
+  if (r.affSet) return r.affAct == null ? null : { act: r.affAct, pole: r.affPole || null, sectorKey: r.affSector || null, sector: r.affSectorLabel || null };
+  return linkAttach(r.activityId, r.categoryKey);
+}
+function baseUrl(host) {
+  const env = process.env.APP_BASE_URL ? String(process.env.APP_BASE_URL).replace(/[/]+$/, '') : process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '';
+  return env || (host ? 'https://' + host : '');
+}
+// Fiche d'un rendez-vous (propriétaire seulement). `host` : hôte de la requête, pour composer le lien.
+function bookingView(userId, id, host) {
+  const r = ownBookingById(userId, id), tz = tzFor(r.activityId, r.categoryKey);
+  const eff = resolve(r.activityId, r.categoryKey), plat = r.platformName ? ((eff.settings && eff.settings.platforms) || []).find((x) => x.name === r.platformName) : null;
+  const tok = (plat && platLinkFor(r.activityId, r.categoryKey, plat.id, false)) || linkFor(r.activityId, r.categoryKey, false);
+  const act = db.prepare('SELECT name FROM activities WHERE id = ?').get(r.activityId);
+  const sp = parts(r.startMs, tz), ep = parts(r.endMs, tz);
+  return { id: r.id, date: isoOf(r.startMs, tz), time: toHHMM(sp.hour * 60 + sp.minute), endTime: toHHMM(ep.hour * 60 + ep.minute), duration: r.durationMin, name: r.name, email: r.email,
+    via: r.platformName || '', linkUrl: tok && baseUrl(host) ? baseUrl(host) + '/rdv/' + tok : '', activityName: act ? act.name : '', calendarName: 'TimeTracker (rendez-vous)', note: r.note,
+    mailStatus: r.mailStatus || null, aff: attachOf(r), affModified: !!r.affSet, client: null };
+}
+// Modifier : date/heure (même logique que déplacer, client prévenu), note, rattachement. Un champ absent n'est pas touché.
+async function patchBooking(userId, id, body, nowMs) {
+  const x = body && typeof body === 'object' ? body : {}, b = ownBookingById(userId, id);
+  let note = null, aff = null;
+  if (x.note !== undefined) note = cleanText(x.note, 500, 'Note', false);
+  const touchAff = x.none === true || x.act != null || x.pole != null || x.sectorKey != null;
+  if (touchAff) {
+    if (x.none === true) aff = { act: null, pole: null, sk: null, sl: null };
+    else {
+      const act = Number(x.act);
+      if (x.act == null || x.act === '' || !Number.isInteger(act) || !activityRowOk(act) || !isMember(userId, act)) throw bad('Activité invalide.', 'rdv_invalide');
+      const g = goals();
+      let pole = x.pole ? String(x.pole).slice(0, 80) : null, sk = pole && x.sectorKey ? String(x.sectorKey).slice(0, 80) : null;
+      if (pole && !g.isValidCategoryOrSecteurForActivity(act, pole)) throw bad('Pôle invalide.', 'rdv_invalide');
+      if (sk && !g.isValidCategoryOrSecteurForActivity(act, sk)) throw bad('Secteur invalide.', 'rdv_invalide');
+      aff = { act, pole, sk, sl: pole && x.sectorLabel ? String(x.sectorLabel).slice(0, 100) : null };
+    }
+  }
+  const tz = tzFor(b.activityId, b.categoryKey), sp = parts(b.startMs, tz);
+  const moving = (x.date !== undefined || x.time !== undefined) && !((x.date === undefined || x.date === isoOf(b.startMs, tz)) && (x.time === undefined || x.time === toHHMM(sp.hour * 60 + sp.minute)));
+  let mv = null;
+  if (moving) mv = await moveBooking(userId, b, { date: x.date === undefined ? isoOf(b.startMs, tz) : x.date, time: x.time === undefined ? toHHMM(sp.hour * 60 + sp.minute) : x.time }, nowMs);
+  if (note !== null) db.prepare('UPDATE rdv_bookings SET note = ? WHERE id = ?').run(note, b.id);
+  if (aff) db.prepare('UPDATE rdv_bookings SET affSet = 1, affAct = ?, affPole = ?, affSector = ?, affSectorLabel = ? WHERE id = ?').run(aff.act, aff.pole, aff.sk, aff.sl, b.id);
+  return Object.assign({ ok: true, id: b.id }, mv ? { mail: mv.mail, email: mv.email } : {});
+}
+function activityRowOk(id) { return !!db.prepare('SELECT 1 FROM activities WHERE id = ? AND active = 1').get(Number(id)); }
+// Chiffres cumulés des liens actifs du propriétaire (jamais ceux d'un autre compte).
+function summary(userId) {
+  let links = 0, bookings = 0, visits = 0;
+  db.prepare('SELECT l.activityId, l.categoryKey FROM rdv_links l JOIN activity_members m ON m.activityId = l.activityId AND m.userId = ?').all(userId).forEach((l) => {
+    const e = resolve(l.activityId, l.categoryKey);
+    if (!e.settings || !e.settings.enabled || e.settings.userId !== userId || !activityRowOk(l.activityId)) return;
+    const st = statsFor(l.activityId, l.categoryKey);
+    links++; if (st) { bookings += st.bookings; visits += st.visits; }
+  });
+  return { enabled: links > 0, links, bookings, visits, rate: visits ? Math.min(100, Math.round(100 * bookings / visits)) : 0 };
 }
 // Lien de réservation à montrer sur le profil d'un membre de Communauté (bouton « Réserver ») : celui de ses réglages actifs, l'activité d'abord. null s'il n'en a pas.
 function profileLink(userId) {
@@ -501,4 +619,4 @@ function profileLink(userId) {
   return null;
 }
 
-module.exports = { countVisit, sendConfirmation, move, cancel, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { countVisit, sendConfirmation, move, cancel, moveById, cancelById, bookingView, patchBooking, summary, attachOf, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

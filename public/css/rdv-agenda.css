@@ -1,0 +1,61 @@
+/* Prise de rendez-vous dans l'agenda (9 déc. 2026, maquettes P1 à P4). Jetons existants seulement (--glass-*, --sep, --text-light, --purple, --radius-lg) ; espacements 8, 12, 16, 24. */
+.rdvAgendaCard { display: flex; flex-direction: column; gap: 12px; margin: 8px 0; padding: 16px; border-radius: var(--radius-lg); }
+.rdvAgendaCard b { font-size: 18px; font-weight: 600; }
+.rdvAgendaCard p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+.rdvAgendaBtns { display: flex; gap: 8px; }
+.rdvAgendaBtns .cmpBtn { flex: 1; }
+.rdvAgendaSec { margin: 16px 0 8px; }
+.rdvAgendaList { border-radius: var(--radius-lg); overflow: hidden; }
+.rdvAgendaLine { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; box-sizing: border-box; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rdvAgendaLineT { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rdvAgendaLineT b { font-size: 16px; font-weight: 500; }
+.rdvAgendaLineT small { font-size: 13px; color: var(--text-light); }
+
+/* Fiche plein écran (rendez-vous, événement perso) : au-dessus de la page 3 (101), sous le formulaire de modification (103). */
+.rdvFiche { position: fixed; inset: 0; z-index: 102; display: flex; flex-direction: column; background: var(--bg); }
+.rdvFicheHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; }
+.rdvFicheHead h2 { margin: 0; font-size: 24px; font-weight: 600; }
+.rdvFicheBody { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; display: flex; flex-direction: column; gap: 8px; }
+.rdvFicheId { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.rdvFicheId b { display: block; font-size: 18px; font-weight: 600; }
+.rdvFicheId span:last-child { color: var(--text-light); font-size: 15px; }
+.rdvFicheAv { flex: none; display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--glass-bg); font-size: 18px; font-weight: 600; color: var(--purple); }
+.rdvFicheName { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.rdvFicheRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 12px 0; box-sizing: border-box; font-size: 15px; }
+.rdvFicheRow span:first-child { flex: none; color: var(--text-light); }
+.rdvFicheRow span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.rdvFicheRow .rdvFicheLink { color: var(--purple); }
+.rdvFicheMore { display: block; width: 100%; min-height: 48px; background: none; border: 0; color: var(--purple); font: inherit; font-size: 15px; text-align: center; cursor: pointer; }
+.rdvFicheBox { padding: 12px 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); }
+.rdvFicheBox small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--text-light); }
+.rdvFicheBox b { display: block; font-size: 16px; font-weight: 600; }
+.rdvFicheBox p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+.rdvFicheBody > .cmpBtn { margin-top: 8px; flex: none; }
+.rdvFicheBody > .cmpBtn.rdvFicheCancel { background: var(--btn-idle-bg); color: var(--danger); } /* action rare et destructrice (R4) : rouge, en bas, séparée de l'action principale (plan P2/P4) */
+.rdvFicheBody > .cmpBlockTitle { margin: 16px 0 0; }
+.eventFormInput:disabled { opacity: .6; }
+.eventFormNote { min-height: 88px; padding: 12px; line-height: 1.4; resize: vertical; font: inherit; }
+
+/* Bilan : bloc « Rendez-vous » (mêmes classes de carte que la Répartition). Trois chiffres grands, sans décor (Oura). */
+.rdvBilan .hint { margin: 8px 0 0; }
+.rdvBilanNums { display: flex; justify-content: space-between; text-align: center; margin-top: 16px; }
+.rdvBilanNums > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rdvBilanNums b { font-size: 28px; font-weight: 600; }
+.rdvBilanNums span { font-size: 13px; color: var(--text-light); }
+
+/* Réglage : tâches de chaque rendez-vous (nombre, une carte par tâche). */
+.rdvStep { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; box-sizing: border-box; font-size: 15px; }
+.rdvStepCtl { display: flex; align-items: center; gap: 12px; }
+.rdvStepCtl b { min-width: 16px; text-align: center; font-size: 16px; font-weight: 600; }
+.rdvStepCtl button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--glass-border); background: none; color: var(--text); font: inherit; font-size: 20px; cursor: pointer; }
+.rdvStepCtl button:disabled { opacity: .4; cursor: default; }
+.rdvTaskCard { margin: 8px 0; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); }
+.rdvTaskHead { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 16px; box-sizing: border-box; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rdvTaskHead small { font-size: 13px; color: var(--text-light); }
+.rdvTaskHead b { font-size: 16px; font-weight: 600; }
+.rdvTaskHead span { font-size: 14px; color: var(--text-light); }
+.rdvTaskCard input { padding: 0 12px; border-radius: 12px; color: var(--text); }
+.rdvTaskCard > input { display: block; width: calc(100% - 32px); margin: 0 16px 8px; min-height: 44px; box-sizing: border-box; }
+.rdvTaskMin { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 16px 8px; font-size: 14px; color: var(--text-light); }
+.rdvTaskMin input { width: 96px; min-height: 44px; box-sizing: border-box; }
+.rdvTaskCard .cmpSeg { margin: 0 8px 8px; width: calc(100% - 16px); }

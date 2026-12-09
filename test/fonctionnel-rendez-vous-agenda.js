@@ -27,6 +27,27 @@ const T = makeCounter(); const assert = T.assert;
     assert(e && String(e.act) === String(A) && e.pole === p1 && e.sectorKey === sk && e.sector === 'S1', 'rattaché au pôle et au secteur du lien : ' + JSON.stringify(e));
     assert(e && e.from === day.times[0], 'heure du client : ' + (e && e.from) + ' attendu ' + day.times[0]);
     assert(JSON.stringify(list).indexOf('pat@exemple') === -1 && JSON.stringify(list).indexOf('secret') === -1, 'ni courriel ni note dans l’événement');
+    assert(e && e.rdvId > 0 && e.name === 'Pat Test' && e.via === '', 'événement : rdvId, nom du client et plateforme (vide)');
+    assert(!/Rendez-vous à/.test(JSON.stringify((await c.get(`/api/activities/${A}/goals/tasks/overview`)).body)), 'la réservation ne crée aucune tâche');
+    // événements personnels : id et note, lecture et modification par identifiant
+    const other = await newUser(s.base, 'rdvag2');
+    const cr = await c.post('/api/calendar/user-events', { title: 'Dentiste', day: day.date, from: '14:00', to: '15:00', note: 'Apporter la carte', activityId: A, poleKey: p1 });
+    assert(cr.status === 201 && cr.body.id > 0, 'événement personnel créé');
+    const ev2 = (await c.get(`/api/calendar/events?from=${day.date}&to=${day.date}&tz=300`)).body.days[day.date].find((x) => x.own);
+    assert(ev2 && ev2.id === cr.body.id && ev2.note === 'Apporter la carte', 'événement personnel : id et note dans la liste');
+    const g1 = await c.get('/api/calendar/user-events/' + cr.body.id);
+    assert(g1.status === 200 && g1.body.title === 'Dentiste' && g1.body.from === '14:00' && g1.body.to === '15:00' && g1.body.note === 'Apporter la carte' && String(g1.body.activityId) === String(A) && g1.body.poleKey === p1 && g1.body.allDay === false, 'GET événement : tous les champs');
+    const pa = await c.patch('/api/calendar/user-events/' + cr.body.id, { title: 'Dentiste 2', day: day.date, from: '15:00', to: '16:30', allDay: false, note: 'Autre note', activityId: A, poleKey: p1, sectorKey: sk, sectorLabel: 'S1' });
+    assert(pa.status === 200 && pa.body.title === 'Dentiste 2' && pa.body.from === '15:00' && pa.body.sectorKey === sk && pa.body.note === 'Autre note', 'PATCH événement : modifié');
+    assert((await c.patch('/api/calendar/user-events/' + cr.body.id, { title: 'x', day: day.date, from: '16:00', to: '15:00' })).status === 400, 'PATCH : heures invalides refusées');
+    assert((await c.patch('/api/calendar/user-events/' + cr.body.id, { title: 'x', day: day.date, from: '10:00', to: '11:00', note: 'n'.repeat(501) })).status === 400, 'PATCH : note de 501 caractères refusée');
+    assert((await c.patch('/api/calendar/user-events/' + cr.body.id, { title: 'x', day: day.date, from: '10:00', to: '11:00', activityId: other.activityId })).status === 400, 'PATCH : activité dont on n’est pas membre refusée');
+    assert((await other.c.get('/api/calendar/user-events/' + cr.body.id)).status === 404 && (await other.c.patch('/api/calendar/user-events/' + cr.body.id, { title: 'pirate', day: day.date, from: '10:00', to: '11:00' })).status === 404, 'événement d’un autre compte : 404');
+    assert([400, 401].includes((await anon.get('/api/calendar/user-events/' + cr.body.id)).status), 'sans session : refusé');
+    // aucun courriel ni note de rendez-vous chez un autre compte
+    const evOther = await other.c.get(`/api/calendar/events?from=${day.date}&to=${day.date}&tz=300`);
+    assert(!evOther.body.days || !JSON.stringify(evOther.body.days).match(/Pat|pat@|secret|Dentiste/), 'un autre compte ne voit ni le rendez-vous ni l’événement');
+    assert(JSON.stringify((await c.get(`/api/calendar/events?from=${day.date}&to=${day.date}&tz=300`)).body).indexOf('pat@exemple') === -1, 'aucune fuite de courriel dans les événements');
   } finally { s.stop(); }
   console.log(`\n${T.passed} ok, ${T.failed} échec(s)`);
   process.exit(T.failed ? 1 : 0);

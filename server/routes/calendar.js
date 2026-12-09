@@ -189,6 +189,20 @@ router.post('/calendar/user-events', (req, res) => {
   }
 });
 
+router.get('/calendar/user-events/:id', (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  res.set('Cache-Control', 'no-store');
+  try { res.json(externalcalendar.getUserEvent(userId, req.params.id)); } catch (err) { res.status(err.statusCode || 400).json({ error: err.message }); }
+});
+
+router.patch('/calendar/user-events/:id', (req, res) => {
+  const userId = req.userId;
+  if (!userId) return res.status(400).json({ error: 'userId requis.' });
+  res.set('Cache-Control', 'no-store');
+  try { res.json(externalcalendar.updateUserEvent(userId, req.params.id, req.body || {})); } catch (err) { res.status(err.statusCode || 400).json({ error: err.message }); }
+});
+
 router.get('/calendar/external', (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });

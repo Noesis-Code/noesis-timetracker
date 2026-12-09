@@ -156,8 +156,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS user_events (
   if (!cols.includes('poleKey')) db.exec('ALTER TABLE user_events ADD COLUMN poleKey TEXT');
   if (!cols.includes('sectorKey')) db.exec('ALTER TABLE user_events ADD COLUMN sectorKey TEXT');
   if (!cols.includes('sectorLabel')) db.exec('ALTER TABLE user_events ADD COLUMN sectorLabel TEXT');
+  if (!cols.includes('note')) db.exec('ALTER TABLE user_events ADD COLUMN note TEXT'); // note libre (500 caractères au plus)
 })();
-function addUserEvent(userId, e) {
+// Valide un événement saisi (création et modification) ; refuse plutôt que corriger.
+function cleanUserEvent(userId, e) {
   const title = String(e.title || '').trim().slice(0, 100);
   if (!title) throw new Error('Titre requis.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.day || '')) || !(Date.parse(e.day + 'T00:00:00Z') >= 0) || new Date(e.day + 'T00:00:00Z').toISOString().slice(0, 10) !== e.day) throw new Error('Jour invalide.');
@@ -172,26 +174,40 @@ function addUserEvent(userId, e) {
     if (pole && e.sectorKey) sk = String(e.sectorKey).slice(0, 80);
     if (pole && e.sectorLabel) sl = String(e.sectorLabel).slice(0, 100);
   }
-  const r = db.prepare('INSERT INTO user_events (userId, title, day, fromTime, toTime, allDay, createdAt, activityId, poleKey, sectorKey, sectorLabel) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(userId, title, e.day, from, to, allDay ? 1 : 0, new Date().toISOString(), act, pole, sk, sl);
+  if (e.note != null && typeof e.note !== 'string') throw new Error('Note invalide.');
+  const note = String(e.note || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (note.length > 500) throw new Error('Note : 500 caractères au plus.');
+  return { title, day: e.day, from, to, allDay, act, pole, sk, sl, note: note || null };
+}
+function addUserEvent(userId, e) {
+  const v = cleanUserEvent(userId, e);
+  const r = db.prepare('INSERT INTO user_events (userId, title, day, fromTime, toTime, allDay, createdAt, activityId, poleKey, sectorKey, sectorLabel, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(userId, v.title, v.day, v.from, v.to, v.allDay ? 1 : 0, new Date().toISOString(), v.act, v.pole, v.sk, v.sl, v.note);
   return { id: Number(r.lastInsertRowid) };
 }
+// Lecture / modification d'un événement du propriétaire (404 pour tout autre compte).
+function getUserEvent(userId, id) {
+  const r = db.prepare('SELECT id, title, day, fromTime, toTime, allDay, note, activityId, poleKey, sectorKey, sectorLabel FROM user_events WHERE id = ? AND userId = ?').get(Number(id), userId);
+  if (!r) throw Object.assign(new Error('Événement introuvable.'), { statusCode: 404 });
+  return { id: r.id, title: r.title, day: r.day, from: r.fromTime, to: r.toTime, allDay: !!r.allDay, note: r.note || '', activityId: r.activityId, poleKey: r.poleKey, sectorKey: r.sectorKey, sectorLabel: r.sectorLabel };
+}
+function updateUserEvent(userId, id, e) {
+  getUserEvent(userId, id);
+  const v = cleanUserEvent(userId, e);
+  db.prepare('UPDATE user_events SET title = ?, day = ?, fromTime = ?, toTime = ?, allDay = ?, activityId = ?, poleKey = ?, sectorKey = ?, sectorLabel = ?, note = ? WHERE id = ? AND userId = ?').run(v.title, v.day, v.from, v.to, v.allDay ? 1 : 0, v.act, v.pole, v.sk, v.sl, v.note, Number(id), userId);
+  return getUserEvent(userId, id);
+}
 function userEventsInRange(userId, from, to) {
-  return db.prepare('SELECT title, day, fromTime, toTime, allDay, activityId, poleKey, sectorKey, sectorLabel FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
+  return db.prepare('SELECT id, note, title, day, fromTime, toTime, allDay, activityId, poleKey, sectorKey, sectorLabel FROM user_events WHERE userId = ? AND day >= ? AND day <= ? ORDER BY day, fromTime').all(userId, from, to);
 }
 // Rendez-vous pris par des clients (9 déc. 2026) : affichés comme événements (nom du client et heure seulement, jamais courriel ni note), rattachés au pôle/secteur du lien.
 function rdvEventsInRange(userId, from, to, off) {
   const lo = Date.parse(from + 'T00:00:00Z') + off * 60000 - 86400000, hi = Date.parse(to + 'T00:00:00Z') + off * 60000 + 2 * 86400000;
   let rows = [];
-  try { rows = db.prepare('SELECT activityId, categoryKey, startMs, endMs, name FROM rdv_bookings WHERE ownerUserId = ? AND itemId IS NOT NULL AND startMs >= ? AND startMs < ? ORDER BY startMs').all(userId, lo, hi); } catch (e) { return []; }
-  const g = require('./goals'), hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16);
+  try { require('./rendezvous'); rows = db.prepare('SELECT id, activityId, categoryKey, startMs, endMs, name, platformName, affSet, affAct, affPole, affSector, affSectorLabel FROM rdv_bookings WHERE ownerUserId = ? AND startMs >= ? AND startMs < ? ORDER BY startMs').all(userId, lo, hi); } catch (e) { return []; }
+  const hm = (ms) => new Date(ms - off * 60000).toISOString().slice(11, 16), attachOf = require('./rendezvous').attachOf;
   return rows.map((r) => {
-    const day = new Date(r.startMs - off * 60000).toISOString().slice(0, 10);
-    let pole = null, sk = null, sl = null;
-    if (r.categoryKey) {
-      const par = g.parentKeyFor(r.activityId, r.categoryKey);
-      if (par) { pole = par; sk = r.categoryKey; try { const sec = g.secteursForPole(r.activityId, par).find((x) => x.key === r.categoryKey); sl = sec ? sec.label : null; } catch (e) { /* secteur retiré */ } } else pole = r.categoryKey;
-    }
-    return { day, from: hm(r.startMs), to: hm(r.endMs), title: 'Rendez-vous – ' + r.name, act: r.activityId, pole, sectorKey: sk, sector: sl };
+    const day = new Date(r.startMs - off * 60000).toISOString().slice(0, 10), at = attachOf(r) || {};
+    return { day, from: hm(r.startMs), to: hm(r.endMs), title: r.name ? 'Rendez-vous – ' + r.name : 'Rendez-vous', rdv: true, rdvId: r.id, name: r.name, via: r.platformName || '', act: at.act == null ? null : at.act, pole: at.pole || null, sectorKey: at.sectorKey || null, sector: at.sector || null };
   }).filter((r) => r.day >= from && r.day <= to);
 }
 // Événements par jour avec leur TITRE (9 déc. 2026, demande de Gaspard ; données de test) : { 'AAAA-MM-JJ': [{ title, from, to, allDay }] }, 42 jours au plus, un seul téléchargement des calendriers.
@@ -222,8 +238,8 @@ async function eventsForUser(userId, from, to, tzOffset) {
       const a = Math.max(e.start.getTime(), dayStart), b = Math.min(e.end.getTime(), dayEnd);
       if (b > a) list.push({ title: e.summary, from: hm(a), to: b === dayEnd ? '24:00' : hm(b), allDay: false });
     });
-    own.forEach((o) => { if (o.day === iso) list.push({ title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true, act: o.activityId, pole: o.poleKey, sectorKey: o.sectorKey, sector: o.sectorLabel }); });
-    rdv.forEach((r) => { if (r.day === iso) list.push({ title: r.title, from: r.from, to: r.to, allDay: false, rdv: true, act: r.act, pole: r.pole, sectorKey: r.sectorKey, sector: r.sector }); });
+    own.forEach((o) => { if (o.day === iso) list.push({ id: o.id, note: o.note || '', title: o.title, from: o.fromTime, to: o.toTime, allDay: !!o.allDay, own: true, act: o.activityId, pole: o.poleKey, sectorKey: o.sectorKey, sector: o.sectorLabel }); });
+    rdv.forEach((r) => { if (r.day === iso) list.push({ title: r.title, from: r.from, to: r.to, allDay: false, rdv: true, rdvId: r.rdvId, name: r.name, via: r.via, act: r.act, pole: r.pole, sectorKey: r.sectorKey, sector: r.sector }); });
     list.sort((x, y) => (x.allDay === y.allDay ? 0 : x.allDay ? -1 : 1) || (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
     if (list.length) out[iso] = list;
   }
@@ -493,4 +509,6 @@ module.exports = {
   busySlotsForUser,
   eventsForUser,
   addUserEvent,
+  getUserEvent,
+  updateUserEvent,
 };
