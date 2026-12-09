@@ -82,7 +82,7 @@
     root = el('div', 'tasksToday');
     listBox = el('div', 'tasksPopList tasksTree'); listBox.id = 'tasksListBox';
     busyBox = el('div', 'goalsCalBusy'); busyBox.id = 'goalsCalBusy'; // événements « Occupé » du jour choisi, toujours juste au-dessus de la liste des tâches (rempli par objectifs-page3.js)
-    root.appendChild(buildFilter()); root.appendChild(buildCal()); root.appendChild(buildCalHost()); var topRow = buildTopRow(); root.appendChild(busyBox); root.appendChild(topRow); root.appendChild(listBox); // ordre sous le calendrier : événements du jour, compteur, liste des tâches du jour root.appendChild(buildArchive());
+    root.appendChild(buildFilter()); root.appendChild(buildCal()); root.appendChild(buildCalHost()); var topRow = buildTopRow(); root.appendChild(busyBox); root.appendChild(topRow); root.appendChild(listBox); root.appendChild(buildArchive()); // ordre sous le calendrier : événements du jour, compteur, liste des tâches du jour, archive
     // La barre d'ajout est AU PREMIER PLAN, fixée au-dessus de la barre des volets (comme elle). Défilé = glissement latéral entre les pages :
     // elle prend le même décalage que la page (#tab-goals) pendant le glissement, puis disparaît avec elle.
     dock = buildAdd(); dock.classList.add('tasksDock', 'hidden'); document.body.appendChild(dock); buildDayPop(); listHome = root;
@@ -201,16 +201,15 @@
   }
   function syncDayPop() {
     if (!dayPop || !listHome) return;
-    var on = false; // 9 déc. 2026 (Gaspard) : plus de pop-up, la liste du jour reste sous le calendrier, mois déplié ou non
-    if (on) { dayPopKick.textContent = cap1(fromIso(dayIso()).toLocaleDateString(TMT.dateLocale || undefined, { weekday: 'long', day: 'numeric', month: 'long' })); if (listBox.parentNode !== dayPopBody) dayPopBody.appendChild(listBox); }
-    else if (listBox.parentNode !== listHome) listHome.insertBefore(listBox, document.getElementById('goalsTodayArchiveSection'));
+    var on = false; // 9 déc. 2026 (Gaspard) : plus de pop-up, la liste du jour reste toujours sous le calendrier
+    if (listBox.parentNode !== listHome) listHome.insertBefore(listBox, document.getElementById('goalsTodayArchiveSection'));
     if (TMT.paintDayBusy) TMT.paintDayBusy(viewDay === 'all' ? null : dayIso()); // événements « Occupé » du jour choisi
     dayPop.classList.toggle('hidden', !on); syncDock();
     if (root) { root.classList.toggle('dayPopOn', on); root.classList.toggle('calUnfolded', !!calExpanded); }
   }
   function pickDay(d) {
     if (calExpanded && !composerOpen) setComposer(true); // un jour touché dans le calendrier déplié : la barre d'ajout est là
-    var nv = d === localIso() ? null : d; viewDay = nv; if (!calExpanded) calAnchor = d; // retoucher le jour choisi = retour à toutes les tâches ; mois déployé : il le reste (8 nov. 2026, Émilien), même mois
+    var nv = d === localIso() ? null : d; viewDay = nv; if (!calExpanded) calAnchor = d; // retoucher le jour choisi le garde (plus de vue « toutes » depuis le 9 déc. 2026) ; la période reste affichée
     state.date = null;
     paintCal(); syncDayPop();
     var c = cacheGet(viewKey()); if (c) render(c); else { listBox.textContent = ''; }
