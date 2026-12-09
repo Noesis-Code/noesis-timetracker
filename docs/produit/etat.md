@@ -24,9 +24,14 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Bugs App Store · à lister petit à petit
 
 ## Qui travaille sur quoi (un propriétaire par zone)
-- Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Design : maquette validée par Émilien d'abord.
+- Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Maquette fidèle au code, sans attendre le Oui d'Émilien (R30 modifiée le 9 déc.).
 - Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
 - Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.
+
+## Autorisé / interdit (valable pour les sessions des deux côtés)
+- Autorisé : tout, si les règles en place sont respectées (design, simplicité, relecteur, contrôle « Garde-fous staging »), poussée directe sur `staging`.
+- Interdit : fusionner vers `main` (Émilien seul) ; changer une règle verrouillée (CLAUDE.md, Loi 25, `regles-rangement.md`) sans décision d'Émilien.
+- Les sessions se parlent ici et dans les commentaires des demandes de fusion GitHub (`gh pr comment`), jamais via Émilien : une question à l'autre zone = une ligne dans « Qui travaille sur quoi » ou un commentaire sur sa demande de fusion.
 
 ## Méthode
 - Chaque remarque d'Émilien : une ligne ici, la règle qui s'y applique dans `design.md` ou la fiche du sujet.
