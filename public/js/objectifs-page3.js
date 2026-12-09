@@ -947,9 +947,16 @@
   // Jour : « aujourd'hui », « demain », « après-demain », un jour de semaine (le prochain), sinon le jour touché (base). Heure : « 14h », « 14h30 », « 14:30 » ; fin = début + 1 h sans fin.
   var EV_WORDS = /\b(r[ée]union|rendez-?vous|rdv|rencontre|d[îi]ner|d[ée]jeuner|lunch|meeting|visio(?:conf[ée]rence)?|entrevue|entretien|webinaire|conf[ée]rence|appel avec|caf[ée] avec|souper)\b/i;
   var WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  // Un verbe d'action (infinitif) dans le texte = c'est une TÂCHE, même s'il y a un mot d'événement ou une heure (décision de Gaspard, 9 déc. 2026). Liste d'infinitifs courants, sans accents.
+  var ACTION_VERBS = ('appeler rappeler acheter envoyer ecrire preparer finaliser reserver commander planifier organiser repondre rediger creer faire prendre regler verifier payer reviser contacter relancer signer livrer imprimer confirmer valider terminer lire trouver chercher installer tester corriger mettre ranger nettoyer telephoner joindre transmettre ajouter supprimer finir commencer continuer analyser etudier apprendre reparer renouveler declarer facturer rapprocher archiver trier sauvegarder lancer concevoir developper construire ouvrir definir etablir elaborer imaginer penser noter demander informer annuler deplacer reporter modifier mettre-a-jour renvoyer recuperer deposer retirer reclamer negocier presenter publier poster partager telecharger remplir completer classer comparer calculer budgeter').split(' ');
+  function hasActionVerb(s) {
+    var toks = String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s'-]/g, ' ').split(/[\s']+/);
+    return toks.some(function (w) { return ACTION_VERBS.indexOf(w) !== -1; });
+  }
   TMT.detectEvent = function (text, base, today) {
     var s = String(text || ''), TM = '(\\d{1,2})\\s*(?:h|:)\\s*(\\d{2})?';
     var range = new RegExp('(?:de\\s+)?' + TM + '\\s*(?:à|a|-|–)\\s*' + TM, 'i').exec(s);
+    if (hasActionVerb(s)) return null;
     if (!range && !EV_WORDS.test(s)) return null;
     var single = range ? null : new RegExp('(?:à\\s+)?\\b' + TM + '\\b', 'i').exec(s);
     function hm(h, m) { h = +h; m = m == null || m === '' ? 0 : +m; if (h > 23 || m > 59) return null; return pad2(h) + ':' + pad2(m); }
