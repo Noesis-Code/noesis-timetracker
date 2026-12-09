@@ -38,7 +38,7 @@
         if (!on) return;
         list.textContent = '';
         line('Mes disponibilités', tr('Durée et créneaux offerts'), 2);
-        line('Mes liens de réservation', (d.links || 0) + ' ' + tr(d.links > 1 ? 'liens' : 'lien') + ' · ' + (d.bookings || 0) + ' ' + tr('cette semaine'), 3);
+        line('Mes liens de réservation', (d.links || 0) + ' ' + tr(d.links > 1 ? 'liens' : 'lien') + ' · ' + (d.bookings || 0) + ' ' + tr('rendez-vous'), 3);
       });
     }
     document.addEventListener('tmt:events', refresh); refresh();
@@ -98,7 +98,7 @@
           mod = el('button', 'cmpBtn hidden', tr('Modifier')); mod.type = 'button';
           mod.addEventListener('click', function () {
             var af = d.aff || {};
-            TMT.openEventForm(d.date, { title: tr('Rendez-vous') + ' – ' + (d.name || ''), from: d.time, to: d.endTime, edit: { kind: 'rdv', id: d.id, note: d.note || '', act: af.act, pole: af.pole, sectorKey: af.sectorKey, sector: af.sector, duration: d.duration } }, reload);
+            TMT.openEventForm(d.date, { title: tr('Rendez-vous') + ' – ' + (d.name || ''), from: d.time, to: d.endTime, edit: { kind: 'rdv', id: d.id, note: d.note || '', act: af.act, pole: af.pole, sectorKey: af.sectorKey, sector: af.sector, duration: d.duration, name: d.name, email: d.email } }, reload);
           });
           var cn = el('button', 'cmpBtn rdvFicheCancel', tr('Annuler le rendez-vous')); cn.type = 'button';
           cn.addEventListener('click', function () {

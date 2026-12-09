@@ -102,7 +102,7 @@
           var ti = el('input'); ti.type = 'text'; ti.maxLength = 100; ti.value = tk.title || ''; ti.setAttribute('aria-label', tr('Titre'));
           ti.addEventListener('input', function () { tk.title = ti.value; changed(); });
           var mi = el('input'); mi.type = 'number'; mi.min = 5; mi.max = 240; mi.step = 5; mi.value = tk.minutes; mi.setAttribute('aria-label', tr('Durée') + ' (min)');
-          mi.addEventListener('input', function () { var v = Math.round(Number(mi.value)); if (v >= 1 && v <= 480) { tk.minutes = v; changed(); } });
+          mi.addEventListener('input', function () { var v = Math.round(Number(mi.value)); if (v >= 1 && v <= 240) { tk.minutes = v; changed(); } });
           var seg = el('div', 'cmpSeg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Moment'));
           WHEN.forEach(function (w) { var b = el('button', null, tr(w[1])); b.type = 'button'; b.setAttribute('aria-pressed', tk.when === w[0] ? 'true' : 'false'); b.addEventListener('click', function () { tk.when = w[0]; paint(); changed(); }); seg.appendChild(b); });
           var mrow = el('label', 'rdvTaskMin'); mrow.appendChild(el('span', null, tr('Durée') + ' (min)')); mrow.appendChild(mi);

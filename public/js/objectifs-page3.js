@@ -932,7 +932,7 @@
         var row = document.createElement(open ? 'button' : 'div'); row.className = 'goalsCalBusyRow' + (open ? ' tap' : ''); if (open) { row.type = 'button'; row.addEventListener('click', open); }
         var bar = TMT.eventBar(ev); if (bar) row.appendChild(bar);
         var tm = document.createElement('span'); tm.className = 'goalsCalBusyTime';
-        if (ev.allDay) tm.textContent = t('Journée entière'); else { tm.appendChild(document.createTextNode(ev.from)); tm.appendChild(document.createElement('br')); tm.appendChild(document.createTextNode(ev.to)); }
+        if (ev.allDay) tm.textContent = t('Journée entière'); else { tm.appendChild(document.createTextNode(String(ev.from).replace(/^0(\d:)/, '$1'))); tm.appendChild(document.createElement('br')); tm.appendChild(document.createTextNode(String(ev.to).replace(/^0(\d:)/, '$1'))); }
         row.appendChild(tm);
         if (ev.rdv) { var av = document.createElement('span'); av.className = 'goalsCalBusyAv'; av.textContent = initialsOf(ev.name || ev.title); row.appendChild(av); }
         var nm = document.createElement('span'); nm.className = 'goalsCalBusyName';
@@ -1034,7 +1034,7 @@
     function paintScope() { TMT.scopeFilter.paint(scBox, sctx); var s0 = scBox.querySelector('.tasksFilterBtn > span'); if (s0 && !cur.act) s0.textContent = t('Aucun'); }
     paintScope();
     var noteTa = null;
-    if (ed) { noteTa = document.createElement('textarea'); noteTa.className = 'eventFormInput eventFormNote'; noteTa.rows = 3; noteTa.maxLength = 1000; noteTa.value = ed.note || ''; noteTa.placeholder = t('Ajouter une note'); field(t('Note'), noteTa); }
+    if (ed) { noteTa = document.createElement('textarea'); noteTa.className = 'eventFormInput eventFormNote'; noteTa.rows = 3; noteTa.maxLength = 500; noteTa.value = ed.note || ''; noteTa.placeholder = t('Ajouter une note'); field(t('Note'), noteTa); }
     var allL = document.createElement('label'); allL.className = 'eventFormAll'; var all = document.createElement('input'); all.type = 'checkbox'; allL.appendChild(all); var as = document.createElement('span'); as.textContent = t('Journée entière'); allL.appendChild(as); card.appendChild(allL);
     all.addEventListener('change', function () { row.style.display = all.checked ? 'none' : ''; });
     if (ed && pre.allDay) { all.checked = true; row.style.display = 'none'; }
@@ -1054,8 +1054,10 @@
         } else {
           body = { title: title.value.trim(), day: day.value, from: from.value, to: to.value, allDay: all.checked, note: noteTa.value.trim(), activityId: cur.act, poleKey: cur.pole, sectorKey: cur.sectorKey, sectorLabel: cur.sector }; url = '/api/calendar/user-events/' + ed.id;
         }
-        api('PATCH', url, body).then(function () {
-          evDaysCache = { key: '', at: 0, days: {} }; close(); document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
+        api('PATCH', url, body).then(function (r) {
+          evDaysCache = { key: '', at: 0, days: {} }; document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
+          if (isRdv && r && r.mail === 'failed') { msg.textContent = t('Le courriel n’a pas pu partir. Écris toi-même à') + ' ' + ((ed && ed.name) || '') + ' : ' + ((ed && ed.email) || r.email || ''); ok.disabled = false; ok.textContent = t('Fermer'); ok.onclick = function (e) { e.preventDefault(); close(); }; return; } // repli visible, comme à l'annulation
+          close();
         }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });
         return;
       }
