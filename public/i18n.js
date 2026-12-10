@@ -434,7 +434,7 @@
     'Suivi': 'Following',
     'Mes activités partagées': 'My shared activities',
     'Partagée': 'Shared',
-    'Fermer': 'Close', 'rendez-vous': 'appointments',
+    'Fermer': 'Close', 'Jour précédent': 'Previous day', 'Jour suivant': 'Next day', 'rendez-vous': 'appointments',
     'Occupé': 'Busy',
     'Chargement…': 'Loading…',
     'Nouvel événement': 'New event',
