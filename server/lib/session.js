@@ -114,7 +114,7 @@ function base64url(input) {
 // `act` = dernière activité (inactivité des comptes entreprise) ; `ra` = dernière revérification du mot de passe (export), 30 oct. 2026.
 function sign(userId, epoch, extra) {
   const now = Date.now();
-  const payload = JSON.stringify({ userId, epoch: epoch || 0, exp: now + MAX_AGE_MS, act: now, ...(extra && extra.ra ? { ra: extra.ra } : {}) });
+  const payload = JSON.stringify({ userId, epoch: epoch || 0, exp: now + MAX_AGE_MS, act: now, ...(extra && extra.ra ? { ra: extra.ra } : {}), ...(extra && extra.pk ? { pk: extra.pk } : {}) });
   const b64 = base64url(payload);
   const sig = crypto.createHmac('sha256', getSecret()).update(b64).digest('base64url');
   return b64 + '.' + sig;
@@ -145,7 +145,7 @@ function verify(token) {
   // personne au moment de ce déploiement (la colonne sessionEpoch démarre
   // elle aussi à 0 pour tout le monde, voir server/db.js).
   const epoch = typeof payload.epoch === 'number' ? payload.epoch : 0;
-  return { userId: payload.userId, epoch, act: Number(payload.act) || 0, ra: Number(payload.ra) || 0 };
+  return { userId: payload.userId, epoch, act: Number(payload.act) || 0, ra: Number(payload.ra) || 0, pk: Number(payload.pk) || 0 };
 }
 
 // Parseur minimal, suffisant pour un seul cookie de valeur : pas besoin
@@ -199,6 +199,12 @@ function markReauth(req, res) {
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
 }
 
+// Activer/retirer Face ID : revérification récente (« ra ») OU connexion toute fraîche par code ou Face ID (« pk »).
+function hasPasskeyGrant(req) {
+  const pk = req.sessionClaims && req.sessionClaims.pk;
+  return hasRecentReauth(req) || (!!pk && Date.now() - pk < REAUTH_MS);
+}
+
 function hasRecentReauth(req) {
   const ra = req.sessionClaims && req.sessionClaims.ra;
   return !!ra && Date.now() - ra < REAUTH_MS;
@@ -221,10 +227,10 @@ function cookieAttributes(req, maxAgeSeconds) {
   return parts;
 }
 
-// opts.reauth : la connexion vient de prouver la personne (code courriel ou Face ID) ; le témoin porte la revérification récente (activer/retirer Face ID, 5 min).
+// opts.passkeyGrant : la connexion vient de prouver la personne (code courriel ou Face ID) ; le témoin porte une autorisation de 5 min limitée à activer/retirer Face ID (jamais l'export ni la suppression du compte, qui gardent la revérification « ra »).
 function setSessionCookie(req, res, userId, opts) {
   const row = db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get(userId);
-  const token = sign(userId, row ? row.sessionEpoch || 0 : 0, opts && opts.reauth ? { ra: Date.now() } : undefined);
+  const token = sign(userId, row ? row.sessionEpoch || 0 : 0, opts && opts.passkeyGrant ? { pk: Date.now() } : undefined);
   const attrs = cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000));
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${attrs.join('; ')}`);
 }
@@ -300,7 +306,7 @@ function middleware(req, res, next) {
   // Mémoire Horaire éphémère : effacée quand cette session expire (1 heure sans appel, server/lib/horaire-ephemere.js).
   if (sc && sc.entreprise) require('./horaire-ephemere').sessionSeen(sc.userId);
   if (sc && sc.entreprise && Date.now() - sc.act > 60 * 1000) {
-    res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(sign(sc.userId, sc.epoch, { ra: sc.ra }))}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
+    res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(sign(sc.userId, sc.epoch, { ra: sc.ra, pk: sc.pk }))}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
   }
   if (req.userId && req.path.indexOf('/api/') === 0 && !PASSWORD_FREE.test(req.path)) {
     const row = db.prepare('SELECT passwordStrong, email FROM users WHERE id = ?').get(req.userId);
@@ -336,6 +342,7 @@ module.exports = {  middleware,
   bumpSessionEpoch,
   markReauth,
   hasRecentReauth,
+  hasPasskeyGrant,
   IDLE_ENTREPRISE_MS,
   REAUTH_MS,
 };

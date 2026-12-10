@@ -4,7 +4,7 @@ Branche `claude/face-id`. Décision d'Émilien : « si c'est une connexion, pouv
 La base serveur (`server/lib/passkeys.js`, `routes/passkeys.js`, table `user_passkeys`, `@simplewebauthn/server`) existait depuis le 26 oct. 2026 ; ce chantier l'adapte à la connexion par code (plus de mot de passe exigé pour activer).
 
 - Écrans touchés : pop-up « Activer Face ID ? » (après connexion par code) et Réglages > Compte > Sécurité (ligne Face ID). Captures (après) : `docs/audits/face-id/popup-390.png`, `popup-360.png`, `reglages-actif-390.png`, `reglages-actif-360.png`. Capture « avant » : le pop-up n'existait pas ; la ligne Réglages avait un champ « Mot de passe actuel », retiré.
-- Auto-lancement à l'ouverture de « Mon courriel » : branché sur l'entrée actuelle (`bsWelcomeAction('start')`), à rebaser sur `claude/feuille-courriel`.
+- Auto-lancement : à l'ouverture de la vue « Mon courriel » de la feuille (#bsEmailView, geste = choix « Courriel »), `window.bsFaceId` ; proposition « Activer Face ID ? » après le code via `window.bsEmailDone`. Autorisation d'activer/retirer = témoin « pk » de 5 min (connexion par code ou Face ID), distincte de la revérification « ra » de l'export et de la suppression.
 
 | Règle | État | Justification |
 |---|---|---|
