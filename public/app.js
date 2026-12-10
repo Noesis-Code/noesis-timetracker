@@ -2026,7 +2026,7 @@
       var viaMail = document.createElement('a');
       viaMail.href = '#';
       viaMail.textContent = t('Connecte-toi avec ton courriel.');
-      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); }); // retour à l'accueil : feuille courriel + code
+      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); clearProfile(); location.reload(); }); // retour à l'accueil : feuille courriel + code
       none.appendChild(viaMail);
       box.appendChild(none);
       return;
@@ -17096,7 +17096,7 @@
             clearProfile();
             applyTheme('dark');
             applyLang('fr');
-            location.reload(); // sans profil local, l'accueil (feuille « Continuer avec ») s'affiche
+            try { if (!localStorage.getItem(STORAGE_KEY)) location.reload(); } catch (e) { /* jamais de boucle : sans profil local effacé, on ne recharge pas */ } // l'accueil (feuille « Continuer avec ») s'affiche
             return;
           }
           showOnboarding();

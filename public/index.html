@@ -379,6 +379,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var ttl = T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
+      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
