@@ -48,8 +48,9 @@ router.post('/session/logout-all', requireAuth, (req, res) => {
 router.post('/session/reauth', requireAuth, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
   // Compte sans mot de passe (connexion par code, 10 déc. 2026) : la revérification se fait par un code envoyé à son courriel (même mécanisme que /email-code : 10 min, usage unique, 5 essais).
-  if (user && !user.pin && user.email) {
-    const code = String((req.body && req.body.code) || '').trim();
+  const linkedOAuth = !!(user && !user.pin && db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id));
+  const code = String((req.body && req.body.code) || '').trim();
+  if (user && !user.pin && user.email && (code || !linkedOAuth)) {
     const mail = String(user.email).trim().toLowerCase();
     if (!/^[0-9]{6}$/.test(code) || !emailCode.check(mail, code) || !emailCode.consume(mail)) return res.status(401).json({ error: 'Code incorrect ou expiré.', needsCode: true });
     markReauth(req, res);
