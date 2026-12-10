@@ -1829,6 +1829,10 @@
     var email = $('onbEmail').value.trim();
     var pin = $('onbPin').value.trim();
     if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
+    // Interrupteur coché = envie de créer un compte : la force du mot de passe est vérifiée ici (le serveur répond pareil à un refus de création et à un mauvais mot de passe).
+    var wantsCreate = $('onbLegalTermsCheckbox').checked;
+    var weak = wantsCreate ? passwordProblem(pin) : '';
+    if (weak) { showMsg($('onbMsg'), weak); return; }
     $('onbMsg').textContent = '';
     $('onbNextBtn').disabled = true;
     api('POST', '/api/email-continue', { email: email, password: pin, lang: currentLang, termsAccepted: $('onbLegalTermsCheckbox').checked })
@@ -1837,8 +1841,9 @@
         if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); });
         else onbAfterAuth(p);
       })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
+      .catch(function (err) { showMsg($('onbMsg'), wantsCreate ? err.message : err.message + ' ' + t('Pour créer un compte, accepte les conditions ci-dessus.')); onbUpdateCreateBtnState(); });
   });
+  $('onbLegalTermsCheckbox').addEventListener('change', function () { $('onbPin').autocomplete = this.checked ? 'new-password' : 'current-password'; }); // création : le gestionnaire de mots de passe propose d'en générer un
   function onbAfterAuth(p) {
     if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
   }

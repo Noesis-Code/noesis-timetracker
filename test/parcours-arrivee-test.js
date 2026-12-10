@@ -24,14 +24,15 @@ app.use('/api', require('../server/routes/profile'));
 
   // Création : courriel inconnu
   let r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD });
-  assert(r.status === 400, 'création sans acceptation des conditions : refusée');
+  assert(r.status === 401 && r.json.error === 'Courriel ou mot de passe incorrect.', 'création sans acceptation des conditions : même réponse d un mauvais mot de passe');
   r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: 'court', termsAccepted: true });
-  assert(r.status === 400, 'mot de passe faible : refusé');
+  assert(r.status === 401, 'mot de passe faible : même réponse (aucune énumération)');
   r = await call('POST', '/email-continue', { email: 'pas-un-courriel', password: PWD, termsAccepted: true });
   assert(r.status === 400, 'courriel invalide : refusé');
   r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD, termsAccepted: true });
   assert(r.status === 201 && r.json.isNew === true && r.json.onboardingStep === 'profil', 'nouveau courriel : compte créé à l\'étape « profil »');
   const cookie = r.cookie, id = r.json.id;
+  assert(db.prepare('SELECT shareProfile FROM users WHERE id = ?').get(id).shareProfile === 0 && r.json.shareProfile === false, 'profil non partagé pendant le début du parcours');
 
   // Étapes
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' });
@@ -48,6 +49,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 400, 'détails : prénom vide refusé');
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, cookie);
   assert(r.status === 200 && r.json.name === 'Camille' && r.json.onboardingStep === 'ia', 'détails : prénom enregistré, étape « ia »');
+  assert(db.prepare('SELECT shareProfile FROM users WHERE id = ?').get(id).shareProfile === 1, 'détails : partage du profil rétabli (valeur par défaut des comptes)');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, cookie);
   assert(r.status === 200 && r.json.onboardingStep === 'ia' && db.prepare('SELECT profileType FROM users WHERE id = ?').get(id).profileType === 'etudiant', 'étape déjà passée : rien ne change');
   r = await call('PUT', '/profile/onboarding', { step: 'ia' }, cookie);
@@ -60,6 +62,11 @@ app.use('/api', require('../server/routes/profile'));
   // Connexion : courriel connu, aucun parcours
   r = await call('POST', '/email-continue', { email: 'CAMILLE@exemple.com', password: 'mauvais-mot-de-passe' });
   assert(r.status === 401, 'courriel connu, mauvais mot de passe : 401');
+  const sameBad = await call('POST', '/email-continue', { email: 'CAMILLE@exemple.com', password: 'court', termsAccepted: true });
+  const sameUnk = await call('POST', '/email-continue', { email: 'inconnu@exemple.com', password: 'court', termsAccepted: true });
+  const noTerms = await call('POST', '/email-continue', { email: 'inconnu@exemple.com', password: PWD });
+  assert(sameBad.status === sameUnk.status && sameBad.status === noTerms.status && JSON.stringify(sameBad.json) === JSON.stringify(sameUnk.json) && JSON.stringify(sameBad.json) === JSON.stringify(noTerms.json), 'courriel connu ou inconnu : même code et même message tant que la création est impossible');
+  assert(!db.prepare('SELECT 1 FROM users WHERE email = ?').get('inconnu@exemple.com'), 'aucun compte créé dans ces cas');
   r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD });
   assert(r.status === 200 && r.json.id === id && !r.json.isNew && !r.json.onboardingStep, 'courriel connu : connexion directe, pas de parcours');
 
@@ -69,7 +76,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise' }, c2);
   assert(r.json.accountType === 'entreprise', 'type entreprise : compte entreprise');
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, c2);
-  assert(r.status === 200 && r.json.name === 'Camille', 'nom déjà pris : accepté (suffixe sur le nom de famille)');
+  assert(r.status === 200 && r.json.name === 'Camille' && /^#[0-9a-f]+$/.test(r.json.lastName || ''), 'nom déjà pris : accepté, repère « #xxxx » sur le nom de famille');
 
   // Un compte ancien (sans étape) n'est jamais renvoyé dans le parcours
   db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(id2);

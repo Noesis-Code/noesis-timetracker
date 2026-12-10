@@ -545,11 +545,11 @@ router.get('/profile/:id', (req, res) => {
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
 const ONB_STEPS = ['profil', 'details', 'ia', 'activites'];
 const PROFILE_TYPES = ['entreprise', 'etudiant', 'independant', 'parent', 'autre'];
-// Prénom ou nom d'entreprise déjà pris avec le même nom de famille : suffixe, jamais de refus (même règle que la connexion Apple/Google).
-function freeLastName(name, last, selfId) {
-  let out = last;
+// La paire prénom + nom de famille est unique (base). Nom de famille laissé vide si le prénom est libre ; sinon un repère court « #a3f9 », jamais un refus.
+function freeLastName(name, selfId) {
   const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, selfId || '');
-  for (let n = 2; taken(out) && n < 100; n++) out = (last + ' ' + n).trim();
+  let out = '';
+  for (let n = 0; taken(out) && n < 50; n++) out = '#' + randomUUID().slice(0, 4 + (n >> 3));
   return out;
 }
 router.put('/profile/onboarding', (req, res) => {
@@ -569,7 +569,7 @@ router.put('/profile/onboarding', (req, res) => {
   } else if (body.step === 'details') {
     const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
     if (!name) return res.status(400).json({ error: user.accountType === 'entreprise' ? "Indique le nom de l'entreprise." : 'Indique ton prénom.' });
-    db.prepare('UPDATE users SET name = ?, lastName = ? WHERE id = ?').run(name, freeLastName(name, '', user.id), user.id);
+    db.prepare('UPDATE users SET name = ?, lastName = ?, shareProfile = 1 WHERE id = ?').run(name, freeLastName(name, user.id), user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
   }
   const next = ONB_STEPS[step + 1] || null;
   db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);
@@ -845,7 +845,6 @@ router.post('/login-email', (req, res) => {
 // « Continuer avec mon courriel » (9 déc. 2026) : un seul formulaire courriel + mot de passe.
 // Courriel connu = connexion (mêmes vérifications, limites et verrou que login-email). Courriel inconnu = création du compte ; le nom vient du courriel, le profil se précise ensuite (PUT /profile/onboarding).
 router.post('/email-continue', (req, res) => {
-  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
   const email = normalizeEmail(req.body && req.body.email);
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
   const pin = String((req.body && req.body.password) || '').trim();
@@ -854,18 +853,20 @@ router.post('/email-continue', (req, res) => {
     if (!known.pin) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
     req.params = { id: known.id };
     req.body = { pin };
-    return verifyPin(req, res);
+    const send = res.json.bind(res);
+    res.json = (b) => send(res.statusCode === 401 && b && b.error ? { ...b, error: 'Courriel ou mot de passe incorrect.' } : b); // même message qu'un courriel inconnu
+    return verifyPin(req, res); // compte la tentative (limite de débit)
   }
-  if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'Tu dois accepter les conditions d\'utilisation et la politique de confidentialité.' });
+  // Courriel inconnu : une seule tentative comptée, et toute demande qui ne peut pas créer le compte (conditions non acceptées, mot de passe faible) reçoit la MÊME réponse qu'un mauvais mot de passe, pour ne jamais révéler si un courriel existe. Le client valide la force du mot de passe avant d'envoyer.
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
   const name = (email.split('@')[0] || 'Moi').slice(0, 40);
-  const strength = checkPasswordStrength(pin, { name, lastName: '', email });
-  if (!strength.ok) return res.status(400).json({ error: strength.error });
+  if (req.body.termsAccepted !== true || !checkPasswordStrength(pin, { name, lastName: '', email }).ok) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
-  const lastName = freeLastName(name, '');
+  const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
   const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin, lang, marketingConsent: false, directoryConsent: false, onboarding: true });
   setSessionCookie(req, res, id);
-  res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: true, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
+  res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
 });
 
 // Définit le code d'un profil qui n'en a pas encore (comptes créés avant

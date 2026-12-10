@@ -999,6 +999,7 @@
     'Autre': 'Other',
     // Parcours d'arrivée (9 déc. 2026)
     'Continuer avec mon courriel': 'Continue with my email',
+    'Pour créer un compte, accepte les conditions ci-dessus.': 'To create an account, accept the terms above.',
     'Mot de passe (10 caractères ou plus)': 'Password (10 characters or more)',
     'Quel est votre profil ?': 'What is your profile?',
     'Pour adapter la suite.': 'To tailor what comes next.',

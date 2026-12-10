@@ -15,7 +15,7 @@ function createUser({ name, lastName, phone, email, color, pin, lang, marketingC
     .run(id, name, lastName, phone, email, color, createdAt, pin ? makePinRecord(pin) : null, 'dark', lang, mk, createdAt, MARKETING_CONSENT_VERSION, dir, createdAt, TERMS_VERSION, PRIVACY_VERSION);
   db.prepare('UPDATE users SET passwordStrong = 1 WHERE id = ?').run(id); // mot de passe fort dès la création (Apple/Google : aucun mot de passe à renforcer)
   if (accountType === 'entreprise') db.prepare("UPDATE users SET accountType = 'entreprise' WHERE id = ?").run(id);
-  if (onboarding) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(id); // nouveau compte : parcours profil -> détails -> IA -> activités
+  if (onboarding) db.prepare("UPDATE users SET onboardingStep = 'profil', shareProfile = 0 WHERE id = ?").run(id); // profil non partagé tant que le parcours n'a pas passé l'étape « détails » // nouveau compte : parcours profil -> détails -> IA -> activités
   db.prepare('UPDATE users SET modules = ?, modulesChosen = 0 WHERE id = ?').run(JSON.stringify(require('./modules').defaults()), id);
   return { id, createdAt, marketingConsent: mk, directoryConsent: dir };
 }
