@@ -1785,9 +1785,6 @@
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
   });
 
-  // Règles du mot de passe (création individu ou entreprise) : visibles seulement pendant la saisie d'un des deux champs.
-  $('onbPin').addEventListener('focus', function () { $('onbPwdRules').classList.remove('hidden'); });
-  $('onbPin').addEventListener('blur', function () { $('onbPwdRules').classList.add('hidden'); });
   $('onbSwitchToExisting').addEventListener('click', function (e) {
     e.preventDefault();
     $('onbCreate').classList.add('hidden');
@@ -1818,34 +1815,69 @@
     if (text && isError && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  // Formulaire courriel + mot de passe (9 déc. 2026, Émilien) : courriel connu = connexion directe dans l'app ; courriel inconnu = création du compte,
-  // puis le parcours d'arrivée (profil, détails, IA, activités). L'interrupteur (conditions, politique, 16 ans) n'est exigé que pour une création (le serveur refuse sinon).
+  // Formulaire courriel + code (10 déc. 2026, Émilien) : le courriel seul ; un code à 6 chiffres reçu par courriel prouve l'adresse.
+  // Courriel inconnu = création du compte, puis le parcours d'arrivée (profil, détails, IA, activités) ; courriel connu = connexion directe.
+  // Le mot de passe n'est demandé qu'en double vérification (Réglages > Sécurité), après le code. En continuant, l'utilisateur accepte les conditions (le serveur l'enregistre à la création).
+  var onbCodeEmail = '';
   function onbUpdateCreateBtnState() {
-    $('onbNextBtn').disabled = !($('onbEmail').value.trim() && $('onbPin').value.trim());
+    $('onbNextBtn').disabled = !$('onbEmail').value.trim();
+    $('onbCodeBtn').disabled = !/^[0-9]{6}$/.test($('onbCode').value.trim()) || (!$('onbCodePwd').classList.contains('hidden') && !$('onbCodePwd').value.trim());
   }
   $('onbEmail').addEventListener('input', onbUpdateCreateBtnState);
-  $('onbPin').addEventListener('input', onbUpdateCreateBtnState);
+  $('onbCode').addEventListener('input', onbUpdateCreateBtnState);
+  $('onbCodePwd').addEventListener('input', onbUpdateCreateBtnState);
+  function onbShowCodeStep(show) {
+    $('onbIdStep').classList.toggle('hidden', show);
+    $('onbCodeStep').classList.toggle('hidden', !show);
+    $('onbMsg').textContent = '';
+    if (!show) { $('onbCode').value = ''; $('onbCodePwd').value = ''; $('onbCodePwd').classList.add('hidden'); }
+    onbUpdateCreateBtnState();
+  }
   $('onbNextBtn').addEventListener('click', function () {
     var email = $('onbEmail').value.trim();
-    var pin = $('onbPin').value.trim();
     if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    // Interrupteur coché = envie de créer un compte : la force du mot de passe est vérifiée ici (le serveur répond pareil à un refus de création et à un mauvais mot de passe).
-    var wantsCreate = $('onbLegalTermsCheckbox').checked;
-    var weak = wantsCreate ? passwordProblem(pin) : '';
-    if (weak) { showMsg($('onbMsg'), weak); return; }
     $('onbMsg').textContent = '';
     $('onbNextBtn').disabled = true;
-    api('POST', '/api/email-continue', { email: email, password: pin, lang: currentLang, termsAccepted: $('onbLegalTermsCheckbox').checked })
+    api('POST', '/api/email-code', { email: email })
+      .then(function () {
+        onbCodeEmail = email;
+        $('onbCodeHint').textContent = t('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
+        onbShowCodeStep(true);
+        $('onbCode').focus();
+      })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
+  });
+  $('onbCodeBtn').addEventListener('click', function () {
+    var body = { email: onbCodeEmail, code: $('onbCode').value.trim(), lang: currentLang };
+    var pin = $('onbCodePwd').value.trim();
+    if (pin) body.password = pin;
+    $('onbMsg').textContent = '';
+    $('onbCodeBtn').disabled = true;
+    api('POST', '/api/email-verify', body)
       .then(function (p) {
+        if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
+          $('onbCodePwd').classList.remove('hidden'); $('onbCodePwd').focus();
+          $('onbCodeHint').textContent = t('Code bon. Entre aussi ton mot de passe.');
+          onbUpdateCreateBtnState();
+          return;
+        }
         saveProfile(p);
         if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); });
         else onbAfterAuth(p);
       })
-      .catch(function (err) { showMsg($('onbMsg'), wantsCreate ? err.message : err.message + ' ' + t('Pour créer un compte, accepte les conditions ci-dessus.')); onbUpdateCreateBtnState(); });
+      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
   });
-  $('onbLegalTermsCheckbox').addEventListener('change', function () { $('onbPin').autocomplete = this.checked ? 'new-password' : 'current-password'; }); // création : le gestionnaire de mots de passe propose d'en générer un
+  function onbRelogin(email) {
+    ['onbExisting', 'onbPinStep', 'onbActivities', 'onbSteps'].forEach(function (x) { $(x).classList.add('hidden'); });
+    $('onbCreate').classList.remove('hidden');
+    $('onbEmail').value = email;
+    onbShowCodeStep(false);
+    $('onbNextBtn').click();
+  }
+  $('onbCodeBack').addEventListener('click', function (e) { e.preventDefault(); onbShowCodeStep(false); });
   function onbAfterAuth(p) {
-    if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
+    if (p.isNew) onbShowStepPanel('onbPwdStep', true); // nouveau compte : mot de passe facultatif avant le parcours
+    else if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
   }
 
   // ----- Parcours d'arrivée d'un nouveau compte : profil -> détails -> connexion d'IA -> activités (étape gardée côté serveur : reprise après une sortie) -----
@@ -1860,10 +1892,11 @@
       return r;
     });
   }
-  function onbShowStepPanel(id) {
+  function onbShowStepPanel(id, fresh) {
+    if (fresh) { showOnboarding(); $('onbPwdNew').value = ''; $('onbPwdNext').disabled = true; }
     ['onbCreate', 'onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
     $('onbSteps').classList.remove('hidden');
-    ['onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    ['onbPwdStep', 'onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     $('onbMsg').textContent = '';
     if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
   }
@@ -1909,6 +1942,18 @@
     if (!profile || !profile.onboardingStep) return;
     onbStepSave({ step: 'activites' }).catch(function () {});
   }
+  // Mot de passe facultatif à la création : saisi = double vérification activée (set-pin) ; « Passer » = aucun mot de passe.
+  $('onbPwdNew').addEventListener('input', function () { $('onbPwdNext').disabled = !$('onbPwdNew').value.trim(); });
+  $('onbPwdNext').addEventListener('click', function () {
+    var pw = $('onbPwdNew').value.trim();
+    var problem = passwordProblem(pw);
+    if (problem) { showMsg($('onbMsg'), problem); return; }
+    $('onbPwdNext').disabled = true;
+    api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw })
+      .then(function () { onbResume('profil'); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbPwdNext').disabled = false; });
+  });
+  $('onbPwdSkip').addEventListener('click', function () { onbResume('profil'); });
   $('onbProfileNext').addEventListener('click', function () {
     if (!onbProfileType) return;
     $('onbProfileNext').disabled = true;
@@ -2186,6 +2231,8 @@
   });
 
   function showOnbPinStep(user, fromSearch) {
+    // Compte sans mot de passe (connexion par code, 10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil.
+    if (!user.hasPin && !fromSearch && profile && profile.email) { onbRelogin(profile.email); return; }
     // Garde-fou : cette fonction est aussi appelée directement (hors clic
     // sur une carte de résultat de recherche) par le flux de
     // revérification de session au démarrage — voir plus bas,
@@ -10009,6 +10056,7 @@
         : container.querySelector('.settingsSectionBody');
       if (body) body.classList.remove('hidden');
       if (body && body.querySelector('#passkeyBlock') && TMT.loadPasskeys) TMT.loadPasskeys(); // liste des appareils Face ID
+      if (body && body.querySelector('#settingsDoubleVerif') && TMT.syncDoubleVerif) TMT.syncDoubleVerif(); // état de la double vérification
       head.setAttribute('aria-expanded', 'true');
       // Maquette Réglages (25 oct. 2026) : une section ouverte est un sous-écran (« ‹ Retour » + titre), pas un accordéon.
       if (!isNested) {
@@ -11348,6 +11396,34 @@
       .finally(function () { btn.disabled = false; });
   });
 
+  // Double vérification (10 déc. 2026) : le mot de passe est une option en plus du code reçu par courriel.
+  // Interrupteur actif = un mot de passe existe (changer : actuel + nouveau) ; en l'allumant sans mot de passe, seuls les champs « nouveau » apparaissent ; l'éteindre l'efface (mot de passe actuel exigé).
+  var hasPasswordNow = false;
+  function renderDoubleVerif() {
+    $('settingsDoubleVerif').checked = hasPasswordNow || !$('settingsPwdBlock').classList.contains('hidden');
+    $('settingsPwdBlock').classList.toggle('hidden', !$('settingsDoubleVerif').checked);
+    $('settingsCurrentPin').classList.toggle('hidden', !hasPasswordNow);
+    $('settingsPinSaveBtn').textContent = t(hasPasswordNow ? 'Changer mon mot de passe' : 'Activer');
+  }
+  TMT.syncDoubleVerif = function () {
+    api('GET', '/api/profile/' + profile.id).then(function (p) {
+      hasPasswordNow = !!p.hasPassword;
+      $('settingsPwdBlock').classList.toggle('hidden', !hasPasswordNow);
+      renderDoubleVerif();
+    }).catch(function () {});
+  };
+  $('settingsDoubleVerif').addEventListener('change', function () {
+    var on = this.checked;
+    $('settingsPinMsg').textContent = '';
+    if (on) { $('settingsPwdBlock').classList.remove('hidden'); renderDoubleVerif(); return; }
+    if (!hasPasswordNow) { $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); return; }
+    TMT.ui.confirm(t('Saisis ton mot de passe pour désactiver la double vérification.'), { ok: t('Désactiver'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
+      if (pwd === false) { renderDoubleVerif(); return; }
+      api('POST', '/api/profile/' + profile.id + '/remove-pin', { pin: String(pwd || '').trim() })
+        .then(function () { hasPasswordNow = false; $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); showMsg($('settingsPinMsg'), t('Double vérification désactivée.'), false); })
+        .catch(function (err) { showMsg($('settingsPinMsg'), err.message); renderDoubleVerif(); });
+    });
+  });
   $('settingsPinSaveBtn').addEventListener('click', function () {
     var currentPin = $('settingsCurrentPin').value.trim();
     var newPin = $('settingsNewPin').value.trim();
@@ -11358,7 +11434,9 @@
     $('settingsPinSaveBtn').disabled = true;
     api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: newPin, currentPin: currentPin })
       .then(function () {
-        showMsg($('settingsPinMsg'), t('Mot de passe mis à jour.'), false);
+        var activated = !hasPasswordNow;
+        hasPasswordNow = true; renderDoubleVerif();
+        showMsg($('settingsPinMsg'), t(activated ? 'Double vérification activée.' : 'Mot de passe mis à jour.'), false);
         $('settingsCurrentPin').value = '';
         $('settingsNewPin').value = '';
         $('settingsNewPinConfirm').value = '';

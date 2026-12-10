@@ -539,7 +539,7 @@ router.get('/profile/:id', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
@@ -826,7 +826,10 @@ function verifyPin(req, res) {
   // (bon PIN) vaut connexion sur CET appareil, exactement comme la création
   // ci-dessus — c'est le seul autre point d'entrée qui doit poser le témoin.
   setSessionCookie(req, res, user.id);
-  res.json({ mustChangePassword: !user.passwordStrong, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled });
+  res.json(loginBody(user));
+}
+function loginBody(user) {
+  return { mustChangePassword: !user.passwordStrong, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -842,33 +845,76 @@ router.post('/login-email', (req, res) => {
   return verifyPin(req, res);
 });
 
-// « Continuer avec mon courriel » (9 déc. 2026) : un seul formulaire courriel + mot de passe.
-// Courriel connu = connexion (mêmes vérifications, limites et verrou que login-email). Courriel inconnu = création du compte ; le nom vient du courriel, le profil se précise ensuite (PUT /profile/onboarding).
-// Hachage factice (même coût que la vérification d'un vrai mot de passe) : une réponse « refusée » met autant de temps pour un courriel inconnu que pour un courriel connu.
-const DUMMY_PIN_RECORD = 'f'.repeat(32) + ':' + '0'.repeat(128);
-router.post('/email-continue', (req, res) => {
-  const email = normalizeEmail(req.body && req.body.email);
-  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
-  const pin = String((req.body && req.body.password) || '').trim();
-  const known = db.prepare('SELECT id, pin FROM users WHERE LOWER(email) = ?').get(email.toLowerCase());
-  if (known) {
-    if (!known.pin) { verifyPinRecord(pin, DUMMY_PIN_RECORD); return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' }); }
-    req.params = { id: known.id };
-    req.body = { pin };
-    const send = res.json.bind(res);
-    res.json = (b) => send(res.statusCode === 401 && b && b.error ? { ...b, error: 'Courriel ou mot de passe incorrect.' } : b); // même message qu'un courriel inconnu
-    return verifyPin(req, res); // compte la tentative (limite de débit)
-  }
-  // Courriel inconnu : une seule tentative comptée, et toute demande qui ne peut pas créer le compte (conditions non acceptées, mot de passe faible) reçoit la MÊME réponse qu'un mauvais mot de passe, pour ne jamais révéler si un courriel existe. Le client valide la force du mot de passe avant d'envoyer.
+// Connexion par courriel + code (10 déc. 2026, Émilien) : le courriel seul ; un code à 6 chiffres envoyé par courriel prouve l'adresse.
+// Courriel inconnu = création du compte (le nom vient du courriel, le profil se précise ensuite) ; courriel connu = connexion ;
+// si le compte a un mot de passe (double vérification, Réglages > Sécurité), il est demandé en plus du code.
+// L'envoi du code répond pareil pour un courriel connu ou inconnu (aucune énumération de comptes) ; l'envoi lui-même se fait après la réponse.
+const emailCode = require('../lib/emailcode');
+const { sendMail, configured: mailConfigured } = require('../lib/mail');
+const CODE_SENT = { ok: true, message: 'Si l’adresse est valide, un code vient d’être envoyé.' };
+const CODE_BAD = 'Code incorrect ou expiré.';
+router.post('/email-code', (req, res) => {
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
+  if (emailCode.mailLimited(email)) return res.json(CODE_SENT); // au plus 5 codes par heure pour une même adresse, sans rien révéler
+  const code = emailCode.issue(email);
+  if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[email-code] (local) code pour ' + email + ' : ' + code); // jamais en production ni sur Railway
+  sendMail({
+    to: email,
+    subject: 'Noèsis : ton code ' + code,
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#222;max-width:480px">'
+      + '<p>Ton code Noèsis :</p>'
+      + '<p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">' + code + '</p>'
+      + '<p style="font-size:14px;color:#555">Il est valable 10 minutes. Si tu n’as pas fait cette demande, ignore ce courriel.</p>'
+      + '<p style="font-size:14px;color:#555">L’équipe Noèsis</p></div>',
+    text: 'Ton code Noèsis : ' + code + '\n\nIl est valable 10 minutes. Si tu n’as pas fait cette demande, ignore ce courriel.\n\nL’équipe Noèsis',
+  }).catch((e) => console.error('[email-code] échec de l’envoi : ' + (e && e.message ? e.message : e))); // jamais le code dans les journaux
+  res.json(CODE_SENT);
+});
+router.post('/email-verify', (req, res) => {
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  const code = String((req.body && req.body.code) || '').trim();
+  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code)) return res.status(401).json({ error: CODE_BAD });
+  const known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+  if (known && known.pin) { // double vérification : le mot de passe en plus du code (le code reste valable pour l'étape suivante)
+    const pin = String((req.body && req.body.password) || '').trim();
+    if (!pin) return res.json({ needsPassword: true });
+    const state = pin.length > 128 ? 'bad' : checkPin(known, pin);
+    if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+    if (state === 'bad') { emailCode.fail(email); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+  }
+  if (!emailCode.consume(email)) return res.status(401).json({ error: CODE_BAD }); // usage unique
+  if (known) {
+    setSessionCookie(req, res, known.id);
+    return res.json(loginBody(known));
+  }
   const name = (email.split('@')[0] || 'Moi').slice(0, 40);
-  if (req.body.termsAccepted !== true || !checkPasswordStrength(pin, { name, lastName: '', email }).ok) { verifyPinRecord(pin, DUMMY_PIN_RECORD); return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' }); }
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
   const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
-  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin, lang, marketingConsent: false, directoryConsent: false, onboarding: true });
+  // Création sans mot de passe ; l'acceptation des conditions et de la politique est enregistrée par createUser (termsAcceptedAt, versions).
+  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true });
   setSessionCookie(req, res, id);
   res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
+});
+
+// Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.
+router.post('/profile/:id/remove-pin', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  if (!user.pin) return res.json({ ok: true });
+  const pin = String((req.body && req.body.pin) || '').trim();
+  const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
+  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+  db.prepare('UPDATE users SET pin = NULL, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(user.id);
+  bumpSessionEpoch(user.id);
+  setSessionCookie(req, res, user.id);
+  res.json({ ok: true });
 });
 
 // Définit le code d'un profil qui n'en a pas encore (comptes créés avant

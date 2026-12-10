@@ -168,10 +168,14 @@
 #onbSteps .lead { margin: 0 0 8px; font-size: 20px; }
 #onbSteps .hint { margin: 0 0 24px; font-size: 14px; text-align: left; }
 #onbSteps .aiModeChoices { margin: 0 0 16px; }
-#onbSteps input[type=text] { margin-bottom: 16px; }
+#onbSteps input[type=text], #onbSteps input[type=password] { margin-bottom: 16px; }
 #onbSteps .btnBrique, #onbSteps .cmpBtn { width: 100%; }
 #onbAiHost { text-align: left; margin-bottom: 16px; }
 #onbIdStep .btnBrique { margin-top: 8px; }
+#onbIdStep .onbLegalText { margin: 8px 0 0; font-size: 13px; color: var(--text-light); text-align: center; } /* « En continuant, tu acceptes… » : phrase discrète sous Continuer (10 déc. 2026) */
+#onbCodeStep .btnBrique { margin-top: 8px; }
+#onbPwdStep .cmpBtn { margin-top: 8px; }
+#onbCodeStep input { margin-bottom: 8px; }
 
 /* Réglages retriés (27 oct. 2026) : trois cartes ; une ligne = titre à gauche, valeur grise à droite, chevron (R21). Mon IA : titre plus grand. */
 .settingsParamsWrap { display: flex; flex-direction: column; }

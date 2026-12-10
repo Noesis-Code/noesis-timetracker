@@ -31,7 +31,7 @@ const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf
     assert(/Mentions légales/i.test(html) && /Conditions d.utilisation/i.test(html) && /Politique de confidentialité/i.test(html), 'textes juridiques présents dans la page');
 
     // --- #1284 vérification de l'âge : case 16 ans+ obligatoire à la création, déclaration d'âge à l'achat ---
-    assert(/j'ai 16 ans ou plus/.test(html), 'case « 16 ans ou plus » à l\'inscription');
+    assert(/tu as 16 ans ou plus/.test(html), 'case « 16 ans ou plus » à l\'inscription');
     const raw = client(s.base);
     const sansCase = await raw.post('/api/profile', { name: 'SansCase', lastName: 'X', phone: '5145550111', email: 'sc@exemple.test', pin: 'Xk9#Longue-2026!' });
     assert(sansCase.status === 400, 'création sans acceptation (16 ans+) refusée');

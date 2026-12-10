@@ -277,8 +277,8 @@
    * ---------------------------------------------------------------- */
   var NODE_ITEMS = [
     // Inscription
-    { pick: 'label[for="onbLegalTermsCheckbox"]',
-      en: ['I have read and I accept the ', 'terms of use', ' and the ', 'privacy policy', ', and I am 16 years of age or older.'] },
+    { pick: '#onbLegalTermsText',
+      en: ['By continuing, you accept the ', 'terms', ' and the ', 'privacy policy', ', and you are 16 years of age or older.'] },
     { pick: 'label[for="onbMarketingCheckbox"]', en: ['Commercial use of my data'] },
     { pick: '.onbConsentRow:nth-child(1) .onbLegalText',
       en: ['I agree that Noesis may use the data I enter to analyze usage, produce statistics, send me commercial communications and target its own advertising campaigns. My password and my private messages are never used. I can withdraw my consent at any time in Settings, Security section. (Privacy Policy, ', '§2.4', ')'] },

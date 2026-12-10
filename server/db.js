@@ -1337,6 +1337,17 @@ CREATE TABLE IF NOT EXISTS password_resets (
 );
 CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(userId);
 `);
+// Connexion par code (10 déc. 2026) : un code à 6 chiffres envoyé au courriel, jamais gardé en clair (empreinte salée), 10 min, 5 essais.
+db.exec(`
+CREATE TABLE IF NOT EXISTS email_codes (
+  email TEXT PRIMARY KEY,
+  salt TEXT NOT NULL,
+  codeHash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  expiresAt TEXT NOT NULL
+);
+`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS user_passkeys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -591,28 +591,36 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <h1>Noèsis</h1>
 
     <div id="onbCreate">
-      <!-- 9 déc. 2026 (Émilien) : un seul formulaire, courriel + mot de passe (connexion si le courriel est connu, sinon création). Le profil se précise ensuite dans #onbSteps. -->
+      <!-- 10 déc. 2026 (Émilien) : courriel seul, puis un code à 6 chiffres reçu par courriel (connexion si le courriel est connu, sinon création). Le mot de passe n'est demandé que si le compte a la double vérification (Réglages > Sécurité). Le profil se précise ensuite dans #onbSteps. -->
       <div id="onbIdStep">
-      <p class="lead">Continuer avec mon courriel</p>
+      <p class="lead">Mon courriel</p>
       <input type="email" id="onbEmail" placeholder="Adresse email" maxlength="254" autocomplete="email">
-      <input type="password" id="onbPin" placeholder="Mot de passe (10 caractères ou plus)" maxlength="128" autocomplete="current-password">
-      <p class="hint pwdRules hidden" id="onbPwdRules">10 caractères ou plus.</p>
-      <!-- Consentement (11 sept. 2026) : même interrupteur qu'avant, exigé par le serveur à la création d'un compte ; les liens ouvrent les mêmes fenêtres (#onbLegalTermsLink, #onbPrivacyPolicyLink). -->
-      <p class="onbLegalCheck">
-        <label class="toggleSwitch">
-          <input type="checkbox" id="onbLegalTermsCheckbox" role="switch">
-          <span class="toggleSwitchTrack"></span>
-        </label>
-        <label for="onbLegalTermsCheckbox" id="onbLegalTermsText" class="onbLegalText">J'ai lu et j'accepte les <a href="#" id="onbLegalTermsLink">conditions d'utilisation</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</label>
-      </p>
       <button class="btn btn-primary btnBrique" id="onbNextBtn" disabled>Continuer</button>
+      <!-- Acceptation en continuant (remplace l'interrupteur) : les liens ouvrent les mêmes fenêtres (#onbLegalTermsLink, #onbPrivacyPolicyLink) ; le serveur l'enregistre à la création. -->
+      <p class="hint onbLegalText" id="onbLegalTermsText">En continuant, tu acceptes les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et tu as 16 ans ou plus.</p>
       <p class="switchLink"><a href="#" id="onbSwitchToExisting">J'ai déjà un profil</a></p>
+      </div>
+      <div id="onbCodeStep" class="hidden">
+        <p class="lead">Entre le code reçu</p>
+        <p class="hint" id="onbCodeHint"></p>
+        <input type="text" id="onbCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
+        <input type="password" id="onbCodePwd" class="hidden" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
+        <button class="btn btn-primary btnBrique" id="onbCodeBtn" disabled>Continuer</button>
+        <p class="switchLink"><a href="#" id="onbCodeBack">Changer de courriel</a></p>
       </div>
     </div>
 
     <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA ; ✕ en haut à droite (R13) = quitter, le parcours reprend à la même étape. -->
     <div id="onbSteps" class="hidden">
       <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Fermer"></button>
+      <!-- Création d'un compte (10 déc. 2026) : après le code, un mot de passe facultatif = double vérification (code + mot de passe aux connexions suivantes). « Passer » = aucun mot de passe. -->
+      <div id="onbPwdStep" class="hidden">
+        <p class="lead">Crée ton mot de passe</p>
+        <p class="hint">10 caractères ou plus, en plus du code reçu par courriel. Facultatif.</p>
+        <input type="password" id="onbPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password">
+        <button class="btn btn-primary btnBrique" id="onbPwdNext" disabled>Continuer</button>
+        <button type="button" class="cmpBtn cmpBtnIdle" id="onbPwdSkip">Passer</button>
+      </div>
       <div id="onbProfileStep" class="hidden">
         <p class="lead">Quel est votre profil ?</p>
         <p class="hint">Pour adapter la suite.</p>
@@ -2881,6 +2889,17 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                   <span class="cmpChev" aria-hidden="true"></span>
                 </button>
                 <div class="settingsSectionBody hidden">
+              <!-- Double vérification (10 déc. 2026) : la connexion se fait par code reçu par courriel ; le mot de passe est une option, demandée en plus du code. Activer = en définir un ; désactiver = l'effacer. -->
+              <div class="settingsCard">
+                <div class="notifRow">
+                  <span class="notifRowLabel">Double vérification : mot de passe en plus du code</span>
+                  <label class="toggleSwitch">
+                    <input type="checkbox" id="settingsDoubleVerif" role="switch" aria-label="Double vérification : mot de passe en plus du code">
+                    <span class="toggleSwitchTrack"></span>
+                  </label>
+                </div>
+              </div>
+              <div id="settingsPwdBlock" class="hidden">
               <div class="settingsCard settingsFieldList">
                 <input type="password" id="settingsCurrentPin" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password">
                 <input type="password" id="settingsNewPin" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
@@ -2888,6 +2907,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                 <p class="hint pwdRules">10 caractères ou plus.</p>
               </div>
               <button id="settingsPinSaveBtn" class="btn btn-primary btn-small">Changer mon mot de passe</button>
+              </div>
               <p id="settingsPinMsg" class="msg"></p>
               <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer exige le mot de passe actuel. -->
               <div id="passkeyBlock" class="passkeyBlock hidden">

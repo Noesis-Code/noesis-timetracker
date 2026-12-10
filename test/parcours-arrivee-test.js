@@ -1,5 +1,8 @@
-// Parcours d'arrivée : courriel (connexion ou création), puis profil -> détails -> IA -> activités avec reprise. Usage : node test/parcours-arrivee-test.js
+// Parcours d'arrivée : courriel + code reçu par courriel (connexion ou création), puis profil -> détails -> IA -> activités avec reprise. Usage : node test/parcours-arrivee-test.js
 process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-arrivee-');
+process.env.NODE_ENV = 'test';
+process.env.NOESIS_MAIL_DIR = require('./lib/tmpdir').mkTmp('tmt-arrivee-mail-');
+const fs = require('fs'), path = require('path');
 const express = require('express');
 const db = require('../server/db');
 let failed = 0;
@@ -21,18 +24,52 @@ app.use('/api', require('../server/routes/profile'));
     return { status: r.status, json: await r.json().catch(() => ({})), cookie: set };
   };
   const PWD = 'Zq7-vitrail-lumen-83';
+  // Dernier code envoyé à une adresse (le banc d'essai écrit les courriels dans un dossier au lieu de les envoyer).
+  const mails = (to) => fs.readdirSync(process.env.NOESIS_MAIL_DIR).sort().map((n) => JSON.parse(fs.readFileSync(path.join(process.env.NOESIS_MAIL_DIR, n), 'utf8'))).filter((m) => m.to === to);
+  const lastCode = (to) => { const f = mails(to); return f.length ? (f[f.length - 1].text.match(/\b(\d{6})\b/) || [])[1] : null; };
+  const login = async (email, extra) => { await call('POST', '/email-code', { email }); return call('POST', '/email-verify', { email, code: lastCode(email.toLowerCase()), lang: 'fr', ...(extra || {}) }); };
 
-  // Création : courriel inconnu
-  let r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD });
-  assert(r.status === 401 && r.json.error === 'Courriel ou mot de passe incorrect.', 'création sans acceptation des conditions : même réponse d un mauvais mot de passe');
-  r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: 'court', termsAccepted: true });
-  assert(r.status === 401, 'mot de passe faible : même réponse (aucune énumération)');
-  r = await call('POST', '/email-continue', { email: 'pas-un-courriel', password: PWD, termsAccepted: true });
+  // Création : courriel inconnu, code par courriel
+  let r = await call('POST', '/email-code', { email: 'pas-un-courriel' });
   assert(r.status === 400, 'courriel invalide : refusé');
-  r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD, termsAccepted: true });
-  assert(r.status === 201 && r.json.isNew === true && r.json.onboardingStep === 'profil', 'nouveau courriel : compte créé à l\'étape « profil »');
+  r = await call('POST', '/email-code', { email: 'camille@exemple.com' });
+  assert(r.status === 200 && r.json.ok === true && /^\d{6}$/.test(lastCode('camille@exemple.com') || ''), 'code à 6 chiffres envoyé par courriel');
+  const stored = db.prepare('SELECT * FROM email_codes WHERE email = ?').get('camille@exemple.com');
+  assert(stored && stored.codeHash && !JSON.stringify(stored).includes(lastCode('camille@exemple.com')), 'le code n est pas gardé en clair');
+  assert(Date.parse(stored.expiresAt) - Date.parse(stored.createdAt) === 10 * 60 * 1000, 'valable 10 minutes');
+  const good = lastCode('camille@exemple.com'), wrong = good === '000000' ? '000001' : '000000';
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: wrong });
+  assert(r.status === 401 && r.json.error === 'Code incorrect ou expiré.', 'mauvais code : refusé');
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: good, lang: 'fr' });
+  assert(r.status === 201 && r.json.isNew === true && r.json.onboardingStep === 'profil', 'bon code : compte créé à l\'étape « profil »');
   const cookie = r.cookie, id = r.json.id;
-  assert(db.prepare('SELECT shareProfile FROM users WHERE id = ?').get(id).shareProfile === 0 && r.json.shareProfile === false, 'profil non partagé pendant le début du parcours');
+  const row = db.prepare('SELECT pin, termsAcceptedAt, termsVersion, privacyVersion, shareProfile FROM users WHERE id = ?').get(id);
+  assert(row.pin === null && row.termsAcceptedAt && row.termsVersion && row.privacyVersion, 'création sans mot de passe, acceptation des conditions enregistrée');
+  assert(row.shareProfile === 0 && r.json.shareProfile === false, 'profil non partagé pendant le début du parcours');
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: good });
+  assert(r.status === 401, 'usage unique : le même code ne sert pas deux fois');
+
+  // Essais, expiration, limites
+  await call('POST', '/email-code', { email: 'essais@exemple.com' });
+  const g2 = lastCode('essais@exemple.com'), w2 = g2 === '111111' ? '222222' : '111111';
+  for (let i = 0; i < 5; i++) r = await call('POST', '/email-verify', { email: 'essais@exemple.com', code: w2 });
+  r = await call('POST', '/email-verify', { email: 'essais@exemple.com', code: g2 });
+  assert(r.status === 401 && !db.prepare('SELECT 1 FROM users WHERE email = ?').get('essais@exemple.com'), '5 essais ratés : même le bon code est ensuite refusé');
+  await call('POST', '/email-code', { email: 'expire@exemple.com' });
+  const g3 = lastCode('expire@exemple.com');
+  db.prepare('UPDATE email_codes SET expiresAt = ? WHERE email = ?').run(new Date(Date.now() - 1000).toISOString(), 'expire@exemple.com');
+  r = await call('POST', '/email-verify', { email: 'expire@exemple.com', code: g3 });
+  assert(r.status === 401, 'code expiré : refusé');
+  for (let i = 0; i < 7; i++) r = await call('POST', '/email-code', { email: 'rafale@exemple.com' });
+  assert(r.status === 200 && mails('rafale@exemple.com').length === 5, 'limite par courriel : 5 envois par heure, réponse inchangée');
+  let last;
+  for (let i = 0; i < 12; i++) last = await fetch(base + '/email-code', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.9' }, body: JSON.stringify({ email: 'ip' + i + '@exemple.com' }) });
+  assert(last.status === 429, 'limite par adresse IP : 429');
+
+  // Énumération : courriel connu ou inconnu, même réponse à l'envoi du code
+  const kn = await call('POST', '/email-code', { email: 'camille@exemple.com' });
+  const un = await call('POST', '/email-code', { email: 'jamais-vu@exemple.com' });
+  assert(kn.status === un.status && JSON.stringify(kn.json) === JSON.stringify(un.json), 'envoi du code : même réponse pour un courriel connu ou inconnu');
 
   // Étapes
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' });
@@ -59,19 +96,47 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('GET', '/profile/' + id, null, cookie);
   assert(r.json.onboardingStep === null, 'profil terminé : plus d\'étape');
 
-  // Connexion : courriel connu, aucun parcours
-  r = await call('POST', '/email-continue', { email: 'CAMILLE@exemple.com', password: 'mauvais-mot-de-passe' });
-  assert(r.status === 401, 'courriel connu, mauvais mot de passe : 401');
-  const sameBad = await call('POST', '/email-continue', { email: 'CAMILLE@exemple.com', password: 'court', termsAccepted: true });
-  const sameUnk = await call('POST', '/email-continue', { email: 'inconnu@exemple.com', password: 'court', termsAccepted: true });
-  const noTerms = await call('POST', '/email-continue', { email: 'inconnu@exemple.com', password: PWD });
-  assert(sameBad.status === sameUnk.status && sameBad.status === noTerms.status && JSON.stringify(sameBad.json) === JSON.stringify(sameUnk.json) && JSON.stringify(sameBad.json) === JSON.stringify(noTerms.json), 'courriel connu ou inconnu : même code et même message tant que la création est impossible');
-  assert(!db.prepare('SELECT 1 FROM users WHERE email = ?').get('inconnu@exemple.com'), 'aucun compte créé dans ces cas');
-  r = await call('POST', '/email-continue', { email: 'camille@exemple.com', password: PWD });
-  assert(r.status === 200 && r.json.id === id && !r.json.isNew && !r.json.onboardingStep, 'courriel connu : connexion directe, pas de parcours');
+  // Connexion : courriel connu = même écran de code, aucun parcours
+  r = await login('CAMILLE@exemple.com');
+  assert(r.status === 200 && r.json.id === id && !r.json.isNew && !r.json.onboardingStep, 'courriel connu : connexion par le code, pas de parcours');
+
+  // Double vérification : le mot de passe en plus du code
+  r = await call('POST', '/profile/' + id + '/set-pin', { pin: PWD }, cookie);
+  assert(r.status === 200 && r.json.ok, 'activer la double vérification : définir un mot de passe');
+  r = await call('GET', '/profile/' + id, null, r.cookie);
+  assert(r.json.hasPassword === true, 'le profil indique la double vérification');
+  await call('POST', '/email-code', { email: 'camille@exemple.com' });
+  const g4 = lastCode('camille@exemple.com');
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4 });
+  assert(r.status === 200 && r.json.needsPassword === true && !r.cookie, 'code bon, compte avec mot de passe : le mot de passe est demandé, pas de session');
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4, password: 'mauvais-mot-de-passe' });
+  assert(r.status === 401 && !r.cookie, 'mauvais mot de passe : refusé');
+  r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4, password: PWD });
+  assert(r.status === 200 && r.json.id === id && r.cookie, 'code + mot de passe : connecté');
+  const cookie2 = r.cookie;
+  r = await call('POST', '/profile/' + id + '/remove-pin', { pin: 'faux-mot-de-passe' }, cookie2);
+  assert(r.status === 401, 'désactiver : le mot de passe actuel est exigé');
+  r = await call('POST', '/profile/' + id + '/remove-pin', { pin: PWD }, cookie2);
+  assert(r.status === 200 && db.prepare('SELECT pin FROM users WHERE id = ?').get(id).pin === null, 'désactiver la double vérification : mot de passe effacé');
+  r = await login('camille@exemple.com');
+  assert(r.status === 200 && r.json.id === id, 'sans double vérification : le code suffit');
+
+  // Création avec mot de passe facultatif (écran « Crée ton mot de passe ») : saisi = double vérification dès ce compte ; « Passer » = rien
+  r = await login('avecmdp@exemple.com');
+  const cNew = r.cookie, idNew = r.json.id;
+  r = await call('POST', '/profile/' + idNew + '/set-pin', { pin: 'court' }, cNew);
+  assert(r.status === 400, 'mot de passe trop court : refusé');
+  r = await call('POST', '/profile/' + idNew + '/set-pin', { pin: PWD }, cNew);
+  assert(r.status === 200 && db.prepare('SELECT pin FROM users WHERE id = ?').get(idNew).pin, 'mot de passe saisi à la création : double vérification activée');
+  r = await login('avecmdp@exemple.com');
+  assert(r.status === 200 && r.json.needsPassword === true, 'connexion suivante : code puis mot de passe demandé');
+  r = await login('passer@exemple.com');
+  assert(r.status === 201 && db.prepare('SELECT pin FROM users WHERE id = ?').get(r.json.id).pin === null, '« Passer » : aucun mot de passe, le code suffit');
+  r = await login('passer@exemple.com');
+  assert(r.status === 200 && !r.json.needsPassword, '« Passer » : connexion suivante par le code seul');
 
   // Entreprise : le nom de l'entreprise devient le nom du compte ; doublon accepté (suffixe)
-  r = await call('POST', '/email-continue', { email: 'direction@atelier.com', password: PWD, termsAccepted: true });
+  r = await login('direction@atelier.com');
   const c2 = r.cookie, id2 = r.json.id;
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise' }, c2);
   assert(r.json.accountType === 'entreprise', 'type entreprise : compte entreprise');
