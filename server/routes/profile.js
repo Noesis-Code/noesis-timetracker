@@ -857,7 +857,7 @@ router.post('/login-email', (req, res) => {
 const { sendMail, configured: mailConfigured } = require('../lib/mail');
 const CODE_SENT = { ok: true, message: 'Si l’adresse est valide, un code vient d’être envoyé.' };
 const CODE_BAD = 'Code incorrect ou expiré.';
-router.post('/email-code', (req, res) => {
+router.post('/email-code', async (req, res) => {
   if (emailCode.ipLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans quelques minutes.' });
   // Usage « revérification » (export, suppression) : session obligatoire, le code part toujours au courriel du compte connecté.
   const reauth = !!(req.body && req.body.purpose === 'reauth');
@@ -869,10 +869,11 @@ router.post('/email-code', (req, res) => {
   }
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
   const purpose = reauth ? 'reauth' : 'login';
-  if (emailCode.mailLimited(email, purpose)) return res.json(CODE_SENT); // au plus 5 codes par heure pour une même adresse, sans rien révéler
+  if (emailCode.mailLimited(email, purpose)) return res.status(429).json({ error: 'Trop de codes demandés, réessaie plus tard.' }); // au plus 5 codes par heure pour une même adresse (même réponse que l'adresse soit connue ou non)
   const code = emailCode.issue(email, purpose);
   if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[email-code] (local) code pour ' + email + ' : ' + code); // jamais en production ni sur Railway
-  sendMail({
+  try {
+    await sendMail({
     to: email,
     subject: 'Noèsis : ton code ' + code,
     html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#222;max-width:480px">'
@@ -881,7 +882,12 @@ router.post('/email-code', (req, res) => {
       + '<p style="font-size:14px;color:#555">Il est valable 10 minutes. Si tu n’as pas fait cette demande, ignore ce courriel.</p>'
       + '<p style="font-size:14px;color:#555">L’équipe Noèsis</p></div>',
     text: 'Ton code Noèsis : ' + code + '\n\nIl est valable 10 minutes. Si tu n’as pas fait cette demande, ignore ce courriel.\n\nL’équipe Noèsis',
-  }).catch((e) => console.error('[email-code] échec de l’envoi : ' + (e && e.message ? e.message : e))); // jamais le code dans les journaux
+    });
+  } catch (e) {
+    console.error('[email-code] échec de l’envoi : ' + (e && e.message ? e.message : e)); // jamais le code dans les journaux
+    // Hors production sans service de courriel (poste local) : le code est dans la console, on continue ; sinon message clair, identique pour une adresse connue ou inconnue.
+    if (mailConfigured() || process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT_NAME) return res.status(502).json({ error: 'Courriel non envoyé, réessaie.' });
+  }
   res.json(CODE_SENT);
 });
 router.post('/email-verify', (req, res) => {

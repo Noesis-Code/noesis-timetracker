@@ -167,7 +167,18 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
   transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s;
 }
 #bootSplash .spSh h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #C4B9E6; }
-#bootSplash .spX { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #9C8CC8; font: 300 22px/1 "BsJost", -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+#bootSplash .spSh .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: #9C8CC8; }   /* ✕ officiel (R13/R29), zone de toucher de 44 px */
+#bootSplash .bsView { display: flex; flex-direction: column; gap: 12px; }
+#bootSplash .bsView[hidden], #bootSplash .spIn[hidden], #bootSplash .spLk[hidden] { display: none; }
+#bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+#bootSplash .spIn::placeholder { color: #A59E96; }
+#bootSplash .spIn:focus { border-color: #9C8CC8; }
+#bootSplash .spO:disabled { opacity: .5; cursor: default; }
+#bootSplash .spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
+#bootSplash .spHint { margin: 0; text-align: center; font-size: 14px; line-height: 1.4; color: #A59E96; }
+#bootSplash .spLegal { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #A59E96; }
+#bootSplash .spLegal a { color: #C4B9E6; }
+body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
 #bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
 #bootSplash .spO.spMain { background: #9C8CC8; border-color: #9C8CC8; color: #15111C; font-weight: 500; }
 #bootSplash .spMsg { margin: 0; min-height: 20px; text-align: center; font-size: 14px; color: #9C8CC8; }
@@ -261,10 +272,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var el = document.getElementById('bootSplash');
       if (!el || done) return;
       var sh = document.getElementById('bsSheet'), cta = el.querySelector('.spCta');
-      if (open) {
-        var ttl = title || 'Continuer avec';
-        document.getElementById('bsTitle').textContent = ttl; sh.setAttribute('aria-label', ttl);
-      }
+      if (open) view('bsChoices'); // la feuille s'ouvre toujours sur les trois choix
       el.classList.toggle('bsSheet', open);
       el.classList.toggle('bsUnsheet', !open);
       if (open) { sh.removeAttribute('inert'); cta.setAttribute('inert', ''); document.getElementById('bsMsg').textContent = ''; }
@@ -352,8 +360,83 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (!o) return;
       // Courriel = connexion existante (ou création si la feuille est ouverte en mode 'start') (recherche du profil). Apple/Google : vrai flux si le serveur est configuré, sinon « Bientôt disponible ».
       var k = o.getAttribute('data-bs');
-      if (k === 'email') press('start');
+      if (k === 'email') view('bsEmailView');
       else oauthStart(k);
+    });
+
+    // Courriel + code dans la même feuille (10 déc. 2026). Les routes serveur sont celles de toujours (/api/email-code, /api/email-verify) ;
+    // la suite (mot de passe facultatif « Passer », profil, détails, IA, activités) est le parcours d'arrivée d'app.js (window.bsEmailDone).
+    function T(s, v) {
+      var r = s;
+      try { if (window.NoesisI18n && NoesisI18n.t) r = NoesisI18n.t(s); } catch (e) { /* français */ }
+      if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
+      return r;
+    }
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entre le code reçu' };
+    function $b(id) { return document.getElementById(id); }
+    function view(name) {
+      for (var id in VIEWS) $b(id).hidden = id !== name;
+      var ttl = T(VIEWS[name]);
+      $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
+      say('');
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : null;
+      if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
+    }
+    function post(url, body) {
+      return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: (j && j.error) || 'Réessaie' }; return j; });
+      }, function () { throw { message: 'Pas de connexion. Réessaie.' }; });
+    }
+    var bsMail = '', bsBusy = false;
+    function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
+    function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
+    function codeState() { $b('bsCodeGo').disabled = !/^[0-9]{6}$/.test($b('bsCode').value.trim()) || (!$b('bsPwd').hidden && !$b('bsPwd').value.trim()) || bsBusy; }
+    function sendCode() {
+      var email = $b('bsEmail').value.trim();
+      if (!validMail(email)) { say(T('Indique une adresse courriel valide (ex. nom@domaine.com).')); return; }
+      bsBusy = true; mailState(); say('');
+      post('/api/email-code', { email: email }).then(function () {
+        bsBusy = false; bsMail = email;
+        $b('bsCode').value = ''; $b('bsPwd').value = ''; $b('bsPwd').hidden = true; $b('bsForgot').hidden = true;
+        $b('bsCodeHint').textContent = T('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
+        view('bsCodeView'); codeState();
+      }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
+    }
+    function verifyCode() {
+      var body = { email: bsMail, code: $b('bsCode').value.trim(), lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' };
+      var pin = $b('bsPwd').value.trim();
+      if (pin) body.password = pin;
+      bsBusy = true; codeState(); say('');
+      post('/api/email-verify', body).then(function (p) {
+        bsBusy = false;
+        if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
+          $b('bsPwd').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
+          $b('bsCodeHint').textContent = T('Code bon. Entre aussi ton mot de passe.');
+          codeState(); return;
+        }
+        removeSplash();
+        if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p, pin);
+      }).catch(function (e) { bsBusy = false; codeState(); say(T(e.message)); });
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target : null;
+      if (!t || done) return;
+      if (t.closest('#bsEmailGo')) sendCode();
+      else if (t.closest('#bsCodeGo')) verifyCode();
+      else if (t.closest('#bsBack')) view('bsEmailView');
+      else if (t.closest('#bsForgot')) {
+        post('/api/password/forgot', { email: bsMail }).then(function (r) { say(T((r && r.message) || 'Un lien vient d’être envoyé.')); }).catch(function (er) { say(T(er.message)); });
+      }
+    });
+    document.addEventListener('input', function (e) {
+      var id = e.target && e.target.id;
+      if (id === 'bsEmail') mailState(); else if (id === 'bsCode' || id === 'bsPwd') codeState();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || done) return;
+      var id = e.target && e.target.id;
+      if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
+      else if ((id === 'bsCode' || id === 'bsPwd') && !$b('bsCodeGo').disabled) verifyCode();
     });
 
     function removeSplash() {
@@ -551,12 +634,29 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
   </div>
   <div class="spOv" id="bsOv"></div>
   <div class="spSh" id="bsSheet" role="dialog" aria-label="Continuer avec" inert>
-    <button type="button" class="spX" id="bsClose" aria-label="Fermer">✕</button>
+    <button type="button" class="cmpClose" id="bsClose" aria-label="Fermer"></button>
     <h2 id="bsTitle">Continuer avec</h2>
+    <!-- Feuille à trois vues (10 déc. 2026) : #bsChoices (Apple / Google / courriel), #bsEmailView (#bsEmail), #bsCodeView (#bsCode, #bsPwd si double vérification). Une seule vue visible (attribut hidden) ; #bsMsg et #bsLegal sont communs. -->
+    <div class="bsView" id="bsChoices">
     <button type="button" class="spO spMain" data-bs="apple"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Continuer avec Apple</button>
     <button type="button" class="spO" data-bs="google"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>Continuer avec Google</button>
     <button type="button" class="spO" data-bs="email"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>Continuer avec mon courriel</button>
+    </div>
+    <div class="bsView" id="bsEmailView" hidden>
+      <input type="email" class="spIn" id="bsEmail" placeholder="Adresse email" maxlength="254" autocomplete="email" aria-label="Mon courriel">
+      <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
+    </div>
+    <div class="bsView" id="bsCodeView" hidden>
+      <p class="spHint" id="bsCodeHint"></p>
+      <input type="text" class="spIn" id="bsCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres">
+      <input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" aria-label="Mot de passe" hidden>
+      <button type="button" class="spO spMain" id="bsCodeGo" disabled>Continuer</button>
+      <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
+      <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
+    </div>
     <p class="spMsg" id="bsMsg" role="status"></p>
+    <!-- Phrase de consentement (Loi 25) : le même paragraphe et les mêmes liens qu'avant (#onbLegalTermsText), déplacé ici pour couvrir Apple, Google et courriel ; texte inchangé. -->
+    <p class="spLegal" id="onbLegalTermsText">En continuant, tu acceptes les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et tu as 16 ans ou plus.</p>
   </div>
 </div>
 <!-- Feuilles de style placées APRÈS l'écran de chargement : elles ne bloquent plus son premier rendu (le N est déjà là à l'arrivée, sans flash blanc). L'écran les recouvre jusqu'à ce que l'app soit prête. -->
@@ -596,9 +696,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <p class="lead">Mon courriel</p>
       <input type="email" id="onbEmail" placeholder="Adresse email" maxlength="254" autocomplete="email">
       <button class="btn btn-primary btnBrique" id="onbNextBtn" disabled>Continuer</button>
-      <!-- Acceptation en continuant (remplace l'interrupteur) : les liens ouvrent les mêmes fenêtres (#onbLegalTermsLink, #onbPrivacyPolicyLink) ; le serveur l'enregistre à la création. -->
-      <p class="hint onbLegalText" id="onbLegalTermsText">En continuant, tu acceptes les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et tu as 16 ans ou plus.</p>
-      <p class="switchLink"><a href="#" id="onbSwitchToExisting">J'ai déjà un profil</a></p>
+      <!-- Phrase « En continuant… » : déplacée dans la feuille de l'accueil (#bsSheet, #onbLegalTermsText). Lien « J'ai déjà un profil » retiré (10 déc. 2026) : le courriel + code est le seul chemin. -->
       </div>
       <div id="onbCodeStep" class="hidden">
         <p class="lead">Entre le code reçu</p>
@@ -657,12 +755,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <button type="button" class="btn btn-primary btnBrique" id="onbContinueBtn" disabled>Continuer</button>
       <p class="switchLink"><a href="#" id="onbSwitchToCreate">Créer un nouveau profil</a></p>
       <!-- Nom d'utilisateur oublié : sous Face ID et « Créer un nouveau profil » ; « Mot de passe oublié » n'apparaît qu'une fois le nom choisi (écran suivant). -->
-      <p class="switchLink"><a href="#" id="onbEmailLoginLink">Nom d'utilisateur oublié ?</a></p>
-      <div id="onbEmailLogin" class="hidden">
-        <p class="hint">Entre le courriel de ton compte : un code te sera envoyé.</p>
-        <input type="email" id="onbEmailLoginEmail" placeholder="Courriel du compte" maxlength="254" autocomplete="email">
-        <button type="button" class="btn btn-primary btnBrique" id="onbEmailLoginBtn">Continuer</button>
-      </div>
     </div>
 
     <!-- 26 oct. 2026 (Émilien) : un individu crée au moins une activité après le choix des modules (une entreprise : l'activité porte son nom, créée seule). -->

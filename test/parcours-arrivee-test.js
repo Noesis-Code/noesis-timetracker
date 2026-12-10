@@ -72,7 +72,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('POST', '/email-verify', { email: 'expire@exemple.com', code: g3 });
   assert(r.status === 401, 'code expiré : refusé');
   for (let i = 0; i < 7; i++) r = await call('POST', '/email-code', { email: 'rafale@exemple.com' });
-  assert(r.status === 200 && mails('rafale@exemple.com').length === 5, 'limite par courriel : 5 envois par heure, réponse inchangée');
+  assert(r.status === 429 && /Trop de codes/.test(r.json.error) && mails('rafale@exemple.com').length === 5, 'limite par courriel : 5 envois par heure, message clair au 6e');
   let last;
   for (let i = 0; i < 32; i++) last = await fetch(base + '/email-code', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.9' }, body: JSON.stringify({ email: 'ip' + i + '@exemple.com' }) });
   assert(last.status === 429, 'limite par adresse IP : 429');

@@ -47,7 +47,7 @@ function createFromIdentity(info, bodyName, lang) {
   const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE').get(name, l);
   for (let n = 2; taken(lastName) && n < 100; n++) lastName = (l0 + ' ' + n).trim(); // paire prénom + nom déjà prise : suffixe, jamais de refus
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
-  return createUser({ name, lastName, phone: '', email: info.email, color, pin: null, lang: lang === 'en' ? 'en' : 'fr', marketingConsent: false, directoryConsent: false, onboarding: true }).id;
+  return createUser({ name, lastName, phone: '', email: info.email, color, pin: null, lang: lang === 'en' ? 'en' : 'fr', marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }).id; // « en continuant » : la phrase est dans la feuille de l'accueil
 }
 
 async function signIn(provider, req, res) {

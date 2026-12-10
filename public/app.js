@@ -1109,11 +1109,12 @@
   // Boutons de l'accueil : « Commencer » = premier écran de l'onboarding (création, déjà affiché dessous) ;
   // « J’ai déjà un compte » = même bascule que le lien « J'ai déjà un compte » de l'onboarding (recherche du profil).
   window.bsWelcomeAction = function (kind) {
-    if (kind === 'login') { $('onbSwitchToExisting').click(); return; }
-    if ($('onbCreate').classList.contains('hidden')) $('onbSwitchToCreate').click();
+    $('onbCreate').classList.remove('hidden');
   };
 
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
+  // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
+  window.bsEmailDone = function (p, pin) { saveProfile(p); if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
   window.bsOAuthDone = function (user, isNew) { saveProfile(user); if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
@@ -1786,20 +1787,7 @@
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
   });
 
-  $('onbSwitchToExisting').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbCreate').classList.add('hidden');
-    $('onbExisting').classList.remove('hidden');
-    $('onbMsg').textContent = '';
-    $('onbSearch').value = '';
-    loadUserListForOnboarding();
-  });
-  $('onbSwitchToCreate').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbExisting').classList.add('hidden');
-    $('onbCreate').classList.remove('hidden');
-    $('onbMsg').textContent = '';
-  });
+  // Liens « J'ai déjà un profil » et « Créer un nouveau profil » retirés (10 déc. 2026) : un seul chemin, le courriel + code de la feuille de l'accueil.
 
   // Identité complète (nom de famille, téléphone, email) demandée dès la
   // création du profil, en plus du prénom/pseudo (29 août 2026, demande
@@ -1862,9 +1850,7 @@
           onbUpdateCreateBtnState();
           return;
         }
-        saveProfile(p);
-        if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); });
-        else onbAfterAuth(p);
+        window.bsEmailDone(p, pin);
       })
       .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
   });
@@ -2040,7 +2026,7 @@
       var viaMail = document.createElement('a');
       viaMail.href = '#';
       viaMail.textContent = t('Connecte-toi avec ton courriel.');
-      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); var l = $('onbEmailLoginLink'); if (l) l.click(); });
+      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); }); // retour à l'accueil : feuille courriel + code
       none.appendChild(viaMail);
       box.appendChild(none);
       return;
@@ -2147,17 +2133,7 @@
 
   // ----- Mot de passe oublié : demander le lien (écran de connexion) -----
   // ----- Connexion par courriel + mot de passe (« nom d'utilisateur oublié ») -----
-  $('onbEmailLoginLink').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbEmailLogin').classList.toggle('hidden');
-    $('onbMsg').textContent = '';
-  });
-  // Courriel du compte : même flux que l'écran d'accueil (code par courriel, puis mot de passe si la double vérification est active).
-  $('onbEmailLoginBtn').addEventListener('click', function () {
-    var email = $('onbEmailLoginEmail').value.trim();
-    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    onbRelogin(email);
-  });
+  // Lien « Nom d'utilisateur oublié ? » retiré (10 déc. 2026) : le courriel + code de la feuille de l'accueil le remplace.
 
   // « Mot de passe oublié ? » : le bloc courriel REMPLACE le bloc du mot de passe (champ, Valider, Face ID, lien) ; Retour ramène à l'écran du mot de passe, remis à zéro.
   function setForgotMode(on) {
@@ -17120,7 +17096,7 @@
             clearProfile();
             applyTheme('dark');
             applyLang('fr');
-            showOnboarding();
+            location.reload(); // sans profil local, l'accueil (feuille « Continuer avec ») s'affiche
             return;
           }
           showOnboarding();
