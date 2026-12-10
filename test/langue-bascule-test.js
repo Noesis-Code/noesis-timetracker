@@ -33,7 +33,7 @@ assert(missing.length === 0, 't() : aucune chaîne sans traduction anglaise' + (
 // ---- 2. Messages serveur du Chrono, de l'Historique et des Stats : traduits ----
 const serverMsgs = ['Aucun chrono en cours.', "L'heure de fin doit être après l'heure de début.", 'Heures invalides (fin doit être après le début).', 'Heures invalides.',
   'Une entrée ne peut pas durer plus de 24 h.', 'Les heures ne peuvent pas être dans le futur.', 'Ces heures chevauchent une autre de tes entrées.', 'Activité invalide.',
-  "Cette activité ne t'appartient pas.", 'Enregistrement introuvable.', "Ce n'est pas ton enregistrement.", 'Heure de début invalide.', 'Heure de fin invalide.',
+  "Cette activité ne vous appartient pas.", 'Enregistrement introuvable.', "Ce n'est pas votre enregistrement.", 'Heure de début invalide.', 'Heure de fin invalide.',
   'Pôle ou secteur invalide pour cette activité.', 'Note trop longue (5000 caractères maximum).', 'Maximum 4 pièces jointes par session.', 'Fichier trop lourd (5 Mo max).',
   'Connexion impossible. Réessaie.', 'Erreur serveur', 'Profil introuvable.'];
 const missingSrv = serverMsgs.filter((k) => toEn(k) === k);
