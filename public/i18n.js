@@ -1018,7 +1018,7 @@
     'Changer de courriel': 'Change email',
     'Un code a été envoyé à {email}. Il est valable 10 minutes.': 'A code was sent to {email}. It is valid for 10 minutes.',
     'Code bon. Entre aussi ton mot de passe.': 'Code accepted. Also enter your password.',
-    'Code incorrect, essayez à nouveau.': 'Incorrect code, please try again.',
+    'Code incorrect. Veuillez réessayer.': 'Incorrect code, please try again.',
     'Double vérification : mot de passe en plus du code': 'Two-step verification: password in addition to the code',
     'Saisis ton mot de passe pour désactiver la double vérification.': 'Enter your password to turn off two-step verification.',
     'Désactiver': 'Turn off',

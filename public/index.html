@@ -453,7 +453,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         bsBusy = false;
         if ($b('bsPwdBox').hidden) { $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } } // code refusé : on repart à zéro
         codeState();
-        say(T(e.status && e.status < 500 && e.status !== 429 && $b('bsPwdBox').hidden ? 'Code incorrect, essayez à nouveau.' : e.message));
+        say(T(e.status && e.status < 500 && e.status !== 429 && $b('bsPwdBox').hidden ? 'Code incorrect. Veuillez réessayer.' : e.message));
       });
     }
     function otpPaint() {
