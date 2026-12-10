@@ -116,6 +116,13 @@
 /* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe, qui apparaît en fondu à 6,4 s (le N commence à rapetisser), très lent, départ imperceptible puis courbe douce (sinus), complet à 11 s (avant le bouton à 12 s) (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
 #bootSplash .bsFx { display: none; }
 html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: var(--fond, url(/img/accueil/church-twilight.webp)) var(--fx, 34%) var(--fy, 79%) / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
+/* Lisibilité du texte, propre à chaque fond (réglages d'Émilien) : voile en dégradé + filtre noir général (--f) + zone sombre derrière le texte (--z) + ombre du texte (--ts). Noir neutre, sans teinte ; ces calques font partie de .bsFx et arrivent avec l'image. */
+#bootSplash .bsVoile, #bootSplash .bsFlt, #bootSplash .bsZone { position: absolute; pointer-events: none; }
+#bootSplash .bsVoile { inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .15) 40%, rgba(0, 0, 0, .2) 65%, rgba(0, 0, 0, .75)); }
+#bootSplash .bsFlt { inset: 0; background: #000; opacity: var(--f, 0); }
+#bootSplash .bsZone { left: 0; right: 0; top: 150px; height: 330px; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(0, 0, 0, var(--z, 0)), rgba(0, 0, 0, 0) 100%); }
+html.bsNew #bootSplash .spN { filter: drop-shadow(0 1px calc(var(--ts, 0) * 8px) rgba(0, 0, 0, var(--ts, 0))); }
+html.bsNew #bootSplash .spPhr { filter: drop-shadow(0 1px calc(var(--ts, 0) * 14px) rgba(0, 0, 0, var(--ts, 0))); }
 @keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
 /* Bas du N en verre le moins opaque du design (verre calme, encore plus léger que le .05 du DESIGN §2.3 (blanc .025, demande d'Émilien) ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
 html.bsNew #bootSplash .spN g.spO polygon { fill: rgba(255, 255, 255, .025); animation: bsGlassIn 4.6s ease-out 6.4s both; }
@@ -231,8 +238,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
     if (isNew) {
       document.documentElement.classList.add('bsNew'); FAILSAFE = 15500;
-      // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %]
-      var FONDS = [['blue-cliff', 49, 50], ['navire-qui-passe', 47, 50], ['sierra-nevada', 29, 50], ['hodler', 50, 50], ['church-twilight', 34, 79]];
+      // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
+      var FONDS = [['blue-cliff', 49, 50, .32, 0, 0], ['navire-qui-passe', 47, 50, .07, .19, .31], ['sierra-nevada', 29, 50, .37, .08, 1], ['hodler', 50, 50, .45, .20, 0], ['church-twilight', 34, 79, .12, 0, 1]];
       var fond = Math.floor(Math.random() * FONDS.length);
       try {
         var dernier = parseInt(localStorage.getItem('noesis_accueil_fond'), 10);
@@ -242,6 +249,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var st = document.documentElement.style;
       st.setProperty('--fond', 'url(/img/accueil/' + FONDS[fond][0] + '.webp)');
       st.setProperty('--fx', FONDS[fond][1] + '%'); st.setProperty('--fy', FONDS[fond][2] + '%');
+      st.setProperty('--f', FONDS[fond][3]); st.setProperty('--z', FONDS[fond][4]); st.setProperty('--ts', FONDS[fond][5]);
     }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
@@ -627,7 +635,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
      Le CSS qui le porte est inliné dans <head> (voir le commentaire détaillé
      à cet endroit) ; app.js ne fait que l'effacer, jamais l'afficher. -->
 <div id="bootSplash" role="status" aria-label="Chargement de Noèsis">
-  <div class="bsFx" aria-hidden="true"></div>
+  <div class="bsFx" aria-hidden="true"><div class="bsVoile"></div><div class="bsFlt"></div><div class="bsZone"></div></div>
   <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.011"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.040"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.090"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.154"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.222"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.303"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.385"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.475"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.571"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.673"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.778"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.886"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.000"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.018"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.057"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.108"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.172"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.246"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.330"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.422"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.523"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.629"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.747"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.870"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.000"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.029"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.081"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.143"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.215"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.292"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.380"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.470"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.567"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.668"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.774"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.886"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient></defs>
 <polygon class="spP" id="sp-piece-LU" points="308,318 400,462 400,598 306,642" fill="url(#sp-fondu-LU)"/>
 <polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
