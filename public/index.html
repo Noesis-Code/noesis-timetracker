@@ -280,7 +280,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 
     // L'écran s'efface au PLUS TARD des deux conditions, jamais à la première.
     function maybeHide() {
-      if (done || !identDone || !appReady) return;
+      if (done || hold || !identDone || !appReady) return;
       removeSplash();
     }
 
@@ -388,7 +388,10 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var t = e.target && e.target.closest ? e.target : null;
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
-      if (t.closest('#bsClose') || t.closest('#bsOv')) { sheet(false); return; }
+      if (t.closest('#bsClose') || t.closest('#bsOv')) {
+        if (!$b('bsPwdNewView').hidden && !isNew) { location.reload(); return; } // reprise sans bouton « Commencer » : on repart de l'ouverture, la feuille revient tant que le mot de passe n'est pas créé
+        sheet(false); return;
+      }
       var o = t.closest('[data-bs]');
       if (!o) return;
       // Courriel = connexion existante (ou création si la feuille est ouverte en mode 'start') (recherche du profil). Apple/Google : vrai flux si le serveur est configuré, sinon « Bientôt disponible ».
@@ -398,23 +401,23 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     });
 
     // Courriel + code dans la même feuille (10 déc. 2026). Les routes serveur sont celles de toujours (/api/email-code, /api/email-verify) ;
-    // la suite (mot de passe facultatif « Passer », profil, détails, IA, activités) est le parcours d'arrivée d'app.js (window.bsEmailDone).
+    // la suite (mot de passe obligatoire pour un nouveau compte, vue de la feuille ; puis profil, détails, IA, activités) est le parcours d'arrivée d'app.js (window.bsEmailDone).
     function T(s, v) {
       var r = s;
       try { if (window.NoesisI18n && NoesisI18n.t) r = NoesisI18n.t(s); } catch (e) { /* français */ }
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe' };
     function $b(id) { return document.getElementById(id); }
     function view(name) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
       var ttl = T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
-      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
-      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : null;
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
     function post(url, body) {
@@ -425,6 +428,23 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     var bsMail = '', bsBusy = false;
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
     function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
+    // Vue « Créez votre mot de passe » : la feuille reste ouverte (l'écran d'accueil n'est ni effacé par le filet de sécurité ni par app.js) jusqu'à l'enregistrement.
+    var hold = false;
+    function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
+    window.bsPwdOpen = function () { // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
+      var el = $b('bootSplash'); if (done || !el) return false;
+      bsHold();
+      el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
+      $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      $b('bsPwdNew').value = ''; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView');
+      return true;
+    };
+    function savePwd() {
+      var pw = $b('bsPwdNew').value.trim();
+      if (!pw || bsBusy || typeof window.bsPwdSave !== 'function') return;
+      bsBusy = true; $b('bsPwdNewGo').disabled = true; say('');
+      window.bsPwdSave(pw).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
+    }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
       var email = $b('bsEmail').value.trim();
@@ -447,7 +467,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
           $b('bsPwdBox').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
           codeState(); return;
         }
-        removeSplash();
+        if (p.isNew) bsHold(); else removeSplash(); // nouveau compte : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsEmailDone)
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p, pin);
       }).catch(function (e) {
         bsBusy = false;
@@ -464,6 +484,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var t = e.target && e.target.closest ? e.target : null;
       if (!t || done) return;
       if (t.closest('#bsEmailGo')) sendCode();
+      else if (t.closest('#bsPwdNewGo')) savePwd();
             else if (t.closest('#bsBack')) view('bsEmailView');
       else if (t.closest('#bsForgot')) {
         post('/api/password/forgot', { email: bsMail }).then(function (r) { say(T((r && r.message) || 'Un lien vient d’être envoyé.')); }).catch(function (er) { say(T(er.message)); });
@@ -476,6 +497,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
         if (e.target.value.length === 6 && $b('bsPwdBox').hidden && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
       } else if (id === 'bsPwd') codeState();
+      else if (id === 'bsPwdNew') $b('bsPwdNewGo').disabled = !e.target.value.trim() || bsBusy;
     });
     document.addEventListener('change', function (e) { if (e.target && e.target.id === 'bsEmail') mailState(); }); // remplissage automatique du courriel
     document.addEventListener('keydown', function (e) {
@@ -483,6 +505,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var id = e.target && e.target.id;
       if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
       else if (id === 'bsPwd' && $b('bsPwd').value.trim() && !bsBusy) verifyCode();
+      else if (id === 'bsPwdNew') savePwd();
     });
 
     // Clavier (app native : la page ne se déplace pas) : la feuille se pose juste au-dessus. Événements du plugin Keyboard, puis visualViewport en secours.
@@ -705,6 +728,12 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
             <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
     </div>
+    <!-- Nouveau compte (10 déc. 2026) : le mot de passe est obligatoire, dans la même feuille, juste après le code. Ni « Passer » ni « Changer de courriel ». -->
+    <div class="bsView" id="bsPwdNewView" hidden>
+      <input type="password" class="spIn" id="bsPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Mot de passe">
+      <p class="spHint">10 caractères ou plus.</p>
+      <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
+    </div>
     <p class="spMsg" id="bsMsg" role="status"></p>
     <!-- Phrase de consentement (Loi 25) : le même paragraphe et les mêmes liens qu'avant (#onbLegalTermsText), déplacé ici pour couvrir Apple, Google et courriel ; texte inchangé. -->
     <p class="spLegal" id="onbLegalTermsText">En continuant, vous acceptez les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et vous avez 16 ans ou plus.</p>
@@ -762,14 +791,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA ; ✕ en haut à droite (R13) = quitter, le parcours reprend à la même étape. -->
     <div id="onbSteps" class="hidden">
       <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Fermer"></button>
-      <!-- Création d'un compte (10 déc. 2026) : après le code, un mot de passe facultatif = double vérification (code + mot de passe aux connexions suivantes). « Passer » = aucun mot de passe. -->
-      <div id="onbPwdStep" class="hidden">
-        <p class="lead">Créez votre mot de passe</p>
-        <p class="hint">10 caractères ou plus, en plus du code reçu par courriel. Facultatif.</p>
-        <input type="password" id="onbPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password">
-        <button class="btn btn-primary btnBrique" id="onbPwdNext" disabled>Continuer</button>
-        <button type="button" class="cmpBtn cmpBtnIdle" id="onbPwdSkip">Passer</button>
-      </div>
       <div id="onbProfileStep" class="hidden">
         <p class="lead">Quel est votre profil ?</p>
         <p class="hint">Pour adapter la suite.</p>

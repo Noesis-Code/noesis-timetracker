@@ -1115,8 +1115,20 @@
 
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
   // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
+  // Mot de passe à créer : compte neuf, ou parcours d'arrivée à l'étape « profil » sans mot de passe (reprise). Strictement `false` : Apple/Google et anciens profils locaux n'en ont pas.
+  function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil'); }
+  // Enregistrement depuis la vue de la feuille (index.html : bsPwdSave) ; la promesse refusée porte le message affiché sous le champ.
+  window.bsPwdSave = function (pw) {
+    var problem = passwordProblem(pw);
+    if (problem) return Promise.reject({ message: problem });
+    return api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw }).then(function () {
+      profile.hasPassword = true; saveProfile(profile);
+      setTimeout(function () { onbResume('profil'); }, 0);
+    });
+  };
   window.bsEmailDone = function (p, pin) {
     saveProfile(p);
+    if (onbNeedsPwd(p) && window.bsPwdOpen && window.bsPwdOpen()) return; // nouveau compte : « Créez votre mot de passe » dans la même feuille, obligatoire
     var go = function () { if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
     if (p.passkeyCount === 0 && !p.isNew && TMT.passkeyOffer) TMT.passkeyOffer().then(go, go); else go(); // une seule proposition « Activer Face ID ? » (appareil compatible, aucune clé, jamais refusée)
   };
@@ -1881,8 +1893,7 @@
   }
   $('onbCodeBack').addEventListener('click', function (e) { e.preventDefault(); onbShowCodeStep(false); });
   function onbAfterAuth(p) {
-    if (p.isNew) onbShowStepPanel('onbPwdStep', true); // nouveau compte : mot de passe facultatif avant le parcours
-    else if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
+    if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
   }
 
   // ----- Parcours d'arrivée d'un nouveau compte : profil -> détails -> connexion d'IA -> activités (étape gardée côté serveur : reprise après une sortie) -----
@@ -1897,15 +1908,15 @@
       return r;
     });
   }
-  function onbShowStepPanel(id, fresh) {
-    if (fresh) { showOnboarding(); $('onbPwdNew').value = ''; $('onbPwdNext').disabled = true; }
+  function onbShowStepPanel(id) {
     ['onbCreate', 'onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
     $('onbSteps').classList.remove('hidden');
-    ['onbPwdStep', 'onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    ['onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     $('onbMsg').textContent = '';
     if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
   }
   function onbResume(step) {
+    if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
     showOnboarding();
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
@@ -1947,18 +1958,6 @@
     if (!profile || !profile.onboardingStep) return;
     onbStepSave({ step: 'activites' }).catch(function () {});
   }
-  // Mot de passe facultatif à la création : saisi = double vérification activée (set-pin) ; « Passer » = aucun mot de passe.
-  $('onbPwdNew').addEventListener('input', function () { $('onbPwdNext').disabled = !$('onbPwdNew').value.trim(); });
-  $('onbPwdNext').addEventListener('click', function () {
-    var pw = $('onbPwdNew').value.trim();
-    var problem = passwordProblem(pw);
-    if (problem) { showMsg($('onbMsg'), problem); return; }
-    $('onbPwdNext').disabled = true;
-    api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw })
-      .then(function () { onbResume('profil'); })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbPwdNext').disabled = false; });
-  });
-  $('onbPwdSkip').addEventListener('click', function () { onbResume('profil'); });
   // Loi 25 : « Continuer » exige un profil choisi ET la case des conditions cochée.
   function onbProfileSync() { $('onbProfileNext').disabled = !(onbProfileType && $('onbProfileTerms').checked); }
   $('onbProfileTerms').addEventListener('change', onbProfileSync);

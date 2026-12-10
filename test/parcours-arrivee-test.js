@@ -41,7 +41,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: wrong });
   assert(r.status === 401 && r.json.error === 'Code incorrect ou expiré.', 'mauvais code : refusé');
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: good, lang: 'fr' });
-  assert(r.status === 201 && r.json.isNew === true && r.json.onboardingStep === 'profil', 'bon code : compte créé à l\'étape « profil »');
+  assert(r.status === 201 && r.json.isNew === true && r.json.hasPassword === false && r.json.onboardingStep === 'profil', 'bon code : compte créé à l\'étape « profil »');
   const cookie = r.cookie, id = r.json.id;
   const row = db.prepare('SELECT pin, termsAcceptedAt, termsAcceptMethod, termsVersion, privacyVersion, shareProfile FROM users WHERE id = ?').get(id);
   assert(row.termsAcceptMethod === 'implicite', 'Loi 25 : acceptation enregistrée comme IMPLICITE (« en continuant »)');
@@ -114,7 +114,7 @@ app.use('/api', require('../server/routes/profile'));
 
   // Connexion : courriel connu = même écran de code, aucun parcours
   r = await login('CAMILLE@exemple.com');
-  assert(r.status === 200 && r.json.id === id && !r.json.isNew && !r.json.onboardingStep, 'courriel connu : connexion par le code, pas de parcours');
+  assert(r.status === 200 && r.json.id === id && !r.json.isNew && r.json.hasPassword === false && !r.json.onboardingStep, 'courriel connu : connexion par le code, pas de parcours');
 
   // Double vérification : le mot de passe en plus du code
   r = await call('POST', '/profile/' + id + '/set-pin', { pin: PWD }, cookie);

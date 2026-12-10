@@ -839,7 +839,7 @@ function verifyPin(req, res) {
   res.json(loginBody(user));
 }
 function loginBody(user) {
-  return { mustChangePassword: !user.passwordStrong, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
+  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -916,7 +916,7 @@ router.post('/email-verify', (req, res) => {
   // Création sans mot de passe ; l'acceptation des conditions et de la politique est enregistrée par createUser (termsAcceptedAt, versions).
   const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
   setSessionCookie(req, res, id, { passkeyGrant: true });
-  res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
+  res.status(201).json({ isNew: true, hasPassword: false, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
 });
 
 // Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.

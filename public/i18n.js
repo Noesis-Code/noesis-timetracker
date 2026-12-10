@@ -1068,7 +1068,6 @@
     'Code reçu par courriel': 'Code received by email',
     'Saisissez le code reçu par courriel.': 'Enter the code received by email.',
     'Créez votre mot de passe': 'Create your password',
-    '10 caractères ou plus, en plus du code reçu par courriel. Facultatif.': '10 characters or more, in addition to the code sent by email. Optional.',
     'Entrez le code reçu': 'Enter the code you received',
     'Code à 6 chiffres': '6-digit code',
     'Changer de courriel': 'Change email',
