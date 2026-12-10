@@ -21,7 +21,7 @@
         <span id="goalsActivityName" class="hidden"></span><!-- pas d'en-tête propre à l'activité : la barre habituelle reste en haut ; retour à la liste = toucher la barre des volets -->
         <div id="goalsNoPoleState" class="goalsNoPoleState hidden">
           <p class="goalsNoPoleTitle">Cette activité n’a pas encore de pôle.</p>
-          <p class="hint">Crée ton premier pôle pour organiser tes tâches et tes objectifs.</p>
+          <p class="hint">Créez votre premier pôle pour organiser vos tâches et vos objectifs.</p>
           <div class="goalsNoPoleForm">
             <input type="text" id="goalsNoPoleInput" maxlength="40" placeholder="Nom du pôle" aria-label="Nom du pôle">
             <button type="button" id="goalsNoPoleAddBtn" class="cmpAdd" aria-label="Ajouter un pôle"><b>+</b>Ajouter un pôle</button>
@@ -131,7 +131,7 @@
   $('goalsPage2AddBtn').addEventListener('click', function () {
     if (goalsHasExpansion) { if (TMT.openDocTasks) TMT.openDocTasks(); return; }
     function soon() {
-      TMT.ui.confirm(t('Expansion — à venir.') + ' ' + t('Génère automatiquement tes objectifs et tâches tous les mois en passant à Expansion.') + ' ' + t('Elle n’est pas encore disponible.'), { ok: t('Compris') });
+      TMT.ui.confirm(t('Expansion — à venir.') + ' ' + t('Générez automatiquement vos objectifs et tâches tous les mois en passant à Expansion.') + ' ' + t('Elle n’est pas encore disponible.'), { ok: t('Compris') });
     }
     TMT.api('GET', '/api/offer/available').then(function (r) {
       if (r && r.available && TMT.openOffer1CheckoutModal) TMT.openOffer1CheckoutModal(); else soon();

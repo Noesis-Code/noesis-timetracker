@@ -23,7 +23,7 @@
   var PASSWORD_MAX = 128;
   var MSG_PASSWORD_MIN = 'Le mot de passe doit avoir 10 caractères ou plus.';
   function passwordProblem(pw) {
-    if (typeof pw !== 'string' || !pw) return 'Choisis un mot de passe.';
+    if (typeof pw !== 'string' || !pw) return 'Choisissez un mot de passe.';
     if (pw.length < PASSWORD_MIN) return MSG_PASSWORD_MIN;
     if (pw.length > PASSWORD_MAX) return 'Le mot de passe est trop long (128 caractères au plus).';
     return '';

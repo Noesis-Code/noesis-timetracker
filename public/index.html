@@ -41,7 +41,7 @@
      (plein écran, sans barre d'adresse). Aucun impact sur le comportement
      de l'app dans un navigateur de bureau.
      Voir public/manifest.webmanifest, public/sw.js et public/icons/. -->
-<meta name="description" content="Chrono, statistiques et communauté : suis le temps que tu passes sur tes activités.">
+<meta name="description" content="Chrono, statistiques et communauté : suivez le temps que vous passez sur vos activités.">
 <!-- Teinte de la barre d'état sur Android : noire (31 août 2026, demande
      d'Emilien — d'abord violette ce même jour, en accord avec le dégradé de
      .topbar ; Emilien a ensuite préféré l'inverse : que .topbar elle-même
@@ -1304,7 +1304,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
            les fils de la communauté pour les gens qui le suivent ». -->
       <div id="communitySectionFeed" class="communitySection">
         <div id="followingFeed"></div>
-        <p id="followingFeedEmptyHint" class="hint hidden">Rien à afficher pour l'instant : soit personne ne partage encore son profil avec toi, soit personne n'a encore écrit.</p>
+        <p id="followingFeedEmptyHint" class="hint hidden">Rien à afficher pour l'instant : soit personne ne partage encore son profil avec vous, soit personne n'a encore écrit.</p>
       </div>
       </div><!-- /#communityPage1 -->
 
@@ -1671,7 +1671,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
             </div>
             <div id="communityGroupThreadBody">
             <div id="communityGroupPosts" class="discussionList chatThread"></div>
-            <p id="communityGroupPostsEmpty" class="hint hidden">Aucun message pour l'instant — écris le premier ci-dessous.</p>
+            <p id="communityGroupPostsEmpty" class="hint hidden">Aucun message pour l'instant — écrivez le premier ci-dessous.</p>
             <div class="discussionComposer chatComposer">
               <div class="chatComposerRow">
                 <textarea id="communityGroupInput" rows="1" maxlength="2000" placeholder="Écrire aux membres..."></textarea>
@@ -1715,7 +1715,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
             <p class="sectionTitle" id="deleteActivityModalTitle"></p>
             <button type="button" class="cmpClose" id="deleteActivityModalClose" aria-label="Fermer">✕</button>
           </div>
-          <p class="hint">Elle disparaîtra de ton Chrono et de ta liste d'activités. Les autres personnes qui la partagent avec toi ne sont pas concernées. Conserver : tes heures restent comptées dans tes statistiques. Supprimer : tes enregistrements sont effacés définitivement.</p>
+          <p class="hint">Elle disparaîtra de votre Chrono et de votre liste d'activités. Les autres personnes qui la partagent avec vous ne sont pas concernées. Conserver : vos heures restent comptées dans vos statistiques. Supprimer : tes enregistrements sont effacés définitivement.</p>
           <div class="rowActions deleteActivityChoices">
             <button type="button" id="deleteActivityKeepBtn" class="iconBtn">Conserver les anciens enregistrements</button>
             <button type="button" id="deleteActivityPurgeBtn" class="iconBtn danger">Supprimer les anciens enregistrements</button>
@@ -2061,7 +2061,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
              canViewTrackedContent). Même motif d'invitation à suivre que
              #viewProfilePostsLockedHint plus bas. Le NOMBRE de projets, lui,
              reste visible de tous — il vient de la recherche, pas d'ici. -->
-        <p id="viewProfileProjectsLockedHint" class="hint hidden">Suis ce profil pour voir ses projets.</p>
+        <p id="viewProfileProjectsLockedHint" class="hint hidden">Suivez ce profil pour voir ses projets.</p>
         <div id="viewProfileProjectDetail" class="activityRow viewProfileProjectDetail hidden"></div>
 
         <!-- Statistiques du profil visité (2 septembre 2026) : Répartition +
@@ -2118,7 +2118,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
               <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
             </svg>
           </span>
-          <p class="hint">Suis ce profil pour voir ses statistiques.</p>
+          <p class="hint">Suivez ce profil pour voir ses statistiques.</p>
         </div>
         <!-- 9 oct. 2026 : deux pages horizontales (glisser vers la gauche) : 1 = Répartition + Graphique (temps), 2 = Tâches | Objectifs (public/js/stats-avance.js, TMT.visitorStats). -->
         <div id="viewProfileStatsPages">
@@ -2235,7 +2235,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                 <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
               </svg>
             </span>
-            <p class="hint">Suis ce profil pour voir ses publications.</p>
+            <p class="hint">Suivez ce profil pour voir ses publications.</p>
           </div>
         </div>
         <div id="viewProfileBlockSlot" class="viewProfileBlockSlot hidden"></div>
@@ -2572,7 +2572,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
           .pollFormCancel pour rester au coin haut droit quelle que soit
           la hauteur des champs. -->
           <button type="button" class="cmpClose pollFormCancel" id="profilePollsCancelBtn" aria-label="Annuler la création du sondage" title="Annuler">✕</button>
-          <textarea id="profilePollsQuestion" class="pollAutoGrow" rows="1" maxlength="300" placeholder="Ta question..."></textarea>
+          <textarea id="profilePollsQuestion" class="pollAutoGrow" rows="1" maxlength="300" placeholder="Votre question..."></textarea>
           <div class="pollFormOptions" id="profilePollsOptions"></div>
           <div class="pollFormActions">
           <button type="button" class="cmpAdd" id="profilePollsAddOptionBtn"><b>+</b>Ajouter une réponse</button>
@@ -2605,7 +2605,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
           au flux de Communauté, où mes messages côtoient ceux des
           autres. -->
           <div id="profileDiscussionCommunityList" class="discussionList"></div>
-          <p id="profileDiscussionCommunityEmptyHint" class="hint hidden">Aucun message pour l'instant — écris le premier ci-dessus.</p>
+          <p id="profileDiscussionCommunityEmptyHint" class="hint hidden">Aucun message pour l'instant — écrivez le premier ci-dessus.</p>
           </div>
 
           <!-- Le formulaire de création de sondage (#profilePollsBlock) est
@@ -2649,11 +2649,11 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         <div id="followsScroll">
         <div id="followsSectionFollowers">
         <div id="settingsFollowersList" class="activitiesList"></div>
-        <p id="settingsFollowersEmptyHint" class="hint hidden">Personne ne te suit pour l'instant.</p>
+        <p id="settingsFollowersEmptyHint" class="hint hidden">Personne ne vous suit pour l'instant.</p>
         </div>
         <div id="followsSectionFollowing" class="hidden">
         <div id="settingsFollowingList" class="activitiesList"></div>
-        <p id="settingsFollowingEmptyHint" class="hint hidden">Tu ne suis personne pour l'instant.</p>
+        <p id="settingsFollowingEmptyHint" class="hint hidden">Vous ne suivez personne pour l'instant.</p>
         </div>
         <!-- Bloqués (8 septembre 2026, demande d'Emilien : « je souhaite
         que l'on puisse bloquer les utilisateurs qui nous suivent [...]
@@ -3046,7 +3046,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
               <div class="settingsCard settingsFieldList">
                 <input type="password" id="settingsCurrentPin" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password">
                 <input type="password" id="settingsNewPin" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-                <input type="password" id="settingsNewPinConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+                <input type="password" id="settingsNewPinConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
                 <p class="hint pwdRules">10 caractères ou plus.</p>
               </div>
               <button id="settingsPinSaveBtn" class="btn btn-primary btn-small">Changer mon mot de passe</button>
@@ -3141,7 +3141,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                    #privacyPolicyModal/#legalNoticesModal/#legalTermsModal plus
                    bas dans ce fichier. -->
               <div class="settingsCard">
-                <p class="hint">Comment Noèsis fonctionne, ce qu'il fait de tes renseignements, et les règles d'utilisation du service.</p>
+                <p class="hint">Comment Noèsis fonctionne, ce qu'il fait de vos renseignements, et les règles d'utilisation du service.</p>
                 <button type="button" id="openPrivacyPolicyBtn" class="iconBtn">Lire la politique de confidentialité<span class="cmpChev" aria-hidden="true"></span></button>
                 <button type="button" id="openGovernanceBtn" class="iconBtn governanceLink">Gouvernance des renseignements personnels<span class="cmpChev" aria-hidden="true"></span></button>
                 <button type="button" id="openLegalNoticesBtn" class="iconBtn">Lire les mentions légales<span class="cmpChev" aria-hidden="true"></span></button>
@@ -3210,7 +3210,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
               </div>
               <!-- 9 oct. 2026 : agenda externe lu par Noèsis (sens inverse du flux ci-dessus). -->
               <div class="settingsFlat" data-module="calendar">
-                <p class="sectionTitle settingsFlatTitle">Importer un calendrier dans l'appli <span class="infoTipWrap"><button type="button" class="infoTipBtn" aria-label="Informations" aria-expanded="false" data-tip="Colle l'adresse ICS d'un agenda (Google Agenda, Apple Calendar…) ; tu peux en ajouter plusieurs. Noèsis ne garde que les heures occupées et compare les titres à tes règles, rien d'autre.">i</button></span></p>
+                <p class="sectionTitle settingsFlatTitle">Importer un calendrier dans l'appli <span class="infoTipWrap"><button type="button" class="infoTipBtn" aria-label="Informations" aria-expanded="false" data-tip="Collez l'adresse ICS d'un agenda (Google Agenda, Apple Calendar…) ; vous pouvez en ajouter plusieurs. Noèsis ne garde que les heures occupées et compare les titres à vos règles, rien d'autre.">i</button></span></p>
                 <input type="text" id="externalCalendarUrl" class="calendarFeedUrl" inputmode="url" placeholder="https://…/basic.ics" autocomplete="off">
                 <div class="shareActions">
                   <button type="button" id="externalCalendarSaveBtn" class="iconBtn">Ajouter</button>
@@ -3274,7 +3274,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                     <button type="button" class="themeBtn" data-feedback-category="bug">Signaler un bug</button>
                   </div>
                   <div class="discussionComposer">
-                    <div class="composerBubble"><textarea id="feedbackMessageInput" class="pollAutoGrow" rows="3" placeholder="Ton message..." maxlength="4000"></textarea>
+                    <div class="composerBubble"><textarea id="feedbackMessageInput" class="pollAutoGrow" rows="3" placeholder="Votre message..." maxlength="4000"></textarea>
                     <div class="rowActions">
                       <div class="attachmentMenuWrap">
                         <button type="button" class="menuBtn attachMenuIconBtn" id="feedbackAttachBtn" aria-label="Joindre une photo ou un document">
@@ -3284,7 +3284,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                       </div>
                       <button type="button" id="feedbackSendBtn" class="cmpSend" aria-label="Envoyer"></button>
                     </div></div>
-                    <p class="hint">N'écris pas de mot de passe, de NIP, de numéro de carte ni d'autre renseignement sensible dans ce message ou dans une pièce jointe.</p>
+                    <p class="hint">N'écrivez pas de mot de passe, de NIP, de numéro de carte ni d'autre renseignement sensible dans ce message ou dans une pièce jointe.</p>
                     <div id="feedbackPendingList" class="attachmentList hidden"></div>
                   </div>
                   <p id="feedbackMsg" class="msg"></p>
@@ -3961,7 +3961,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       </div>
 
       <div id="offer1GuardianFields" class="hidden">
-        <p class="hint">La loi québécoise (art. 157 du Code civil du Québec) exige le consentement de ton représentant légal pour cet abonnement. Un courriel de confirmation lui sera envoyé — l'abonnement ne débute qu'une fois ce consentement confirmé.</p>
+        <p class="hint">La loi québécoise (art. 157 du Code civil du Québec) exige le consentement de votre représentant légal pour cet abonnement. Un courriel de confirmation lui sera envoyé — l'abonnement ne débute qu'une fois ce consentement confirmé.</p>
         <input type="text" id="offer1GuardianName" placeholder="Nom du représentant légal" maxlength="80">
         <input type="email" id="offer1GuardianEmail" placeholder="Courriel du représentant légal" maxlength="120">
       </div>
@@ -3971,8 +3971,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
 
     <div id="offer1CheckoutPending" class="hidden">
-      <p class="hint">Un courriel a été envoyé à <strong id="offer1PendingEmail"></strong> pour recueillir le consentement de ton représentant légal.</p>
-      <p class="hint">Ce lien expire le <span id="offer1PendingExpiry"></span>. Reviens ici une fois qu'il ou elle aura confirmé.</p>
+      <p class="hint">Un courriel a été envoyé à <strong id="offer1PendingEmail"></strong> pour recueillir le consentement de votre représentant légal.</p>
+      <p class="hint">Ce lien expire le <span id="offer1PendingExpiry"></span>. Revenez ici une fois qu'il ou elle aura confirmé.</p>
       <button type="button" id="offer1CheckoutRecheckBtn" class="iconBtn">Vérifier maintenant</button>
       <p id="offer1CheckoutPendingMsg" class="msg"></p>
     </div>
@@ -4014,7 +4014,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
   <div class="forcePwdCard cmpGlass">
     <p class="sectionTitle" id="forceEmailTitle">Ajoutez votre courriel</p>
     <p class="hint">Votre courriel sert à retrouver votre compte si vous oubliez votre mot de passe. Il est obligatoire pour tout le monde.</p>
-    <input type="email" id="forceEmailInput" placeholder="Ton courriel" maxlength="254" autocomplete="email">
+    <input type="email" id="forceEmailInput" placeholder="Votre courriel" maxlength="254" autocomplete="email">
     <button type="button" class="cmpBtn" id="forceEmailSave">Enregistrer</button>
     <p id="forceEmailMsg" class="msg"></p>
   </div>
@@ -4041,8 +4041,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <p class="sectionTitle">Supprimer mon compte</p>
       <button type="button" class="cmpClose" id="deleteAccountClose" aria-label="Fermer">✕</button>
     </div>
-    <p class="hint">Cette action est définitive : ton profil, ton historique, tes notes, tes invitations et tes abonnements sont supprimés. Les activités que tu partages avec d'autres personnes continuent d'exister pour elles.</p>
-    <input type="password" id="deleteAccountPin" placeholder="Saisis ton mot de passe pour confirmer" maxlength="128" autocomplete="current-password">
+    <p class="hint">Cette action est définitive : votre profil, votre historique, vos notes, vos invitations et vos abonnements sont supprimés. Les activités que vous partagez avec d'autres personnes continuent d'exister pour elles.</p>
+    <input type="password" id="deleteAccountPin" placeholder="Saisissez votre mot de passe pour confirmer" maxlength="128" autocomplete="current-password">
     <button id="deleteAccountBtn" class="iconBtn danger">Supprimer définitivement mon compte</button>
     <p id="deleteAccountMsg" class="msg"></p>
     <button type="button" id="deleteAccountCancel" class="settingsCancelLink">Annuler</button>

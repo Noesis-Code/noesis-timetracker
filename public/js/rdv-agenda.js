@@ -130,7 +130,7 @@
             TMT.ui.confirm(tr('Annuler ce rendez-vous ? Le client sera prévenu par courriel.'), { ok: tr('Annuler le rendez-vous'), danger: true }).then(function (ok) {
               if (!ok) return;
               api('POST', '/api/rdv-bookings/' + d.id + '/annuler').then(function (r) {
-                var p = r && r.mail === 'failed' ? say(tr('Le courriel n’a pas pu partir. Écris toi-même à') + ' ' + (d.name || '') + ' : ' + (d.email || '')) : Promise.resolve();
+                var p = r && r.mail === 'failed' ? say(tr('Le courriel n’a pas pu partir. Écrivez vous-même à') + ' ' + (d.name || '') + ' : ' + (d.email || '')) : Promise.resolve();
                 p.then(function () { close(); document.dispatchEvent(new CustomEvent('tmt:events')); });
               }, function (e) { say((e && e.message) || tr('Erreur.')); });
             });

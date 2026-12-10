@@ -34,7 +34,7 @@
       else showLink(d.url);
     }).catch(function (e) {
       var offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-      showState(offline ? tr('Hors ligne — connecte-toi à internet pour continuer.') : (e && !(e instanceof TypeError) && e.message) ? tr(e.message) : tr('Trade Tracker est indisponible.'));
+      showState(offline ? tr('Hors ligne — connectez-vous à internet pour continuer.') : (e && !(e instanceof TypeError) && e.message) ? tr(e.message) : tr('Trade Tracker est indisponible.'));
     })
       .then(function () { loading = false; });
   }

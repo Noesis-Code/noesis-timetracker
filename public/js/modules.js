@@ -25,7 +25,7 @@
   function call(method, body) {
     return fetch('/api/profile/' + encodeURIComponent(pid()) + '/modules', { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(tr(d.error || 'Erreur.')); throw e; } return d; }); },
-        function (e) { try { e.message = tr('Connexion impossible. Réessaie.'); } catch (e2) {} throw e; }); // coupure réseau : plus de « Load failed » brut
+        function (e) { try { e.message = tr('Connexion impossible. Réessayez.'); } catch (e2) {} throw e; }); // coupure réseau : plus de « Load failed » brut
   }
   function on(id) { return id === 'core' || !state || state[id] !== false; }
   // Onglets de la barre du bas : Activité = noyau ; ensemble « Temps » = onglets Chrono ET Stats ensemble ; le reste = son module.
@@ -121,7 +121,7 @@
       var inp = document.createElement('input'); inp.type = 'checkbox'; inp.checked = true; inp.setAttribute('role', 'switch'); inp.setAttribute('aria-label', tr(r.label));
       var track = document.createElement('span'); track.className = 'toggleSwitchTrack';
       inp.addEventListener('change', function () {
-        if (nb.mayRemove && !nb.mayRemove(tab)) { setMsg(tr('Garde au moins un volet.')); paint(); return; } // au moins un des volets Chrono, Tâches, Objectifs (ou Horaire) reste dans la barre
+        if (nb.mayRemove && !nb.mayRemove(tab)) { setMsg(tr('Gardez au moins un volet.')); paint(); return; } // au moins un des volets Chrono, Tâches, Objectifs (ou Horaire) reste dans la barre
         if (r.ids) { var patch = {}; r.ids.forEach(function (id) { patch[id] = false; }); put(patch); }
         else { nb.remove(tab); paint(); }
       });
@@ -199,7 +199,7 @@
         paint();
         var offline = typeof navigator !== 'undefined' && navigator.onLine === false;
         var net = !e || e instanceof TypeError || !e.message;
-        return { ok: false, message: offline ? tr('Hors ligne — connecte-toi à internet pour continuer.') : net ? tr('Trade Tracker est indisponible.') : tr(e.message) };
+        return { ok: false, message: offline ? tr('Hors ligne — connectez-vous à internet pour continuer.') : net ? tr('Trade Tracker est indisponible.') : tr(e.message) };
       });
     },
     // Active le module d'un volet ajouté par le « + » de la barre (26 oct. 2026, Émilien : chaque volet s'ajoute comme Trade Tracker).
@@ -211,7 +211,7 @@
       var patch = {}; ids.forEach(function (id) { patch[id] = true; });
       return call('PUT', { modules: patch }).then(function (d) {
         state = d.modules; remember(); apply(); paint(); return { ok: true };
-      }).catch(function (e) { paint(); return { ok: false, message: tr(e.message || 'Connexion impossible. Réessaie.') }; });
+      }).catch(function (e) { paint(); return { ok: false, message: tr(e.message || 'Connexion impossible. Réessayez.') }; });
     },
     mountChoice: mountChoice
   };

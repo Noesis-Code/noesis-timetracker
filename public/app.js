@@ -548,20 +548,20 @@
               ? (doc.categories || []).map(function (c) { return String(c.key); })
               : (cur && cur.entity.secteurs ? cur.entity.secteurs.map(function (s) { return String(s.key); }) : []);
             if (op.before && op.before.order && order.join(',') !== op.before.order.join(',')) {
-              ask = t('L\'ordre a été modifié pendant que tu étais hors ligne. Souhaites-tu appliquer tes modifications hors ligne ?');
+              ask = t('L\'ordre a été modifié pendant que vous étiez hors ligne. Souhaitez-vous appliquer vos modifications hors ligne ?');
             }
           } else if (!cur) {
-            notes.push(t('Le {type} « {label} » a été retiré ailleurs : ta modification hors ligne est ignorée.',
+            notes.push(t('Le {type} « {label} » a été retiré ailleurs : votre modification hors ligne est ignorée.',
               { type: typeLabel(op.before && op.before.type), label: (op.before && op.before.label) || targetKey }));
             return 'skip';
           } else if (op.before && cur.entity.label !== op.before.label) {
-            ask = t('Le {type} « {label} » a été modifié pendant que tu étais hors ligne. Souhaites-tu appliquer tes modifications hors ligne ?',
+            ask = t('Le {type} « {label} » a été modifié pendant que vous étiez hors ligne. Souhaitez-vous appliquer vos modifications hors ligne ?',
               { type: typeLabel(cur.type), label: cur.entity.label });
           }
         } else if (op.kind === 'reorderPoles' && op.before && op.before.order) {
           var ord = (doc.categories || []).map(function (c) { return String(c.key); });
           if (ord.join(',') !== op.before.order.map(resolveTmp).join(',')) {
-            ask = t('L\'ordre a été modifié pendant que tu étais hors ligne. Souhaites-tu appliquer tes modifications hors ligne ?');
+            ask = t('L\'ordre a été modifié pendant que vous étiez hors ligne. Souhaitez-vous appliquer vos modifications hors ligne ?');
           }
         }
         return (ask ? TMT.ui.confirm(ask, { ok: t('Appliquer') }) : Promise.resolve(true)).then(function (go) {
@@ -2626,7 +2626,7 @@
           return done(); // rejeu : ce chrono hors ligne a déjà été démarré côté serveur
         }
         if (status.running) {
-          notes.push(t('Un chrono tournait déjà sur un autre appareil : ton chrono hors ligne ({activity}, {time}) n\'a pas été repris.',
+          notes.push(t('Un chrono tournait déjà sur un autre appareil : votre chrono hors ligne ({activity}, {time}) n\'a pas été repris.',
             { activity: rec.activity.name, time: formatClock(rec.startTime) }));
           return done();
         }
@@ -2638,7 +2638,7 @@
           return api('POST', '/api/timer/start', startBody, { tz: rec.tz });
         }).then(function (data) {
           if (data && data.alreadyRunning) {
-            notes.push(t('Un chrono tournait déjà sur un autre appareil : ton chrono hors ligne ({activity}, {time}) n\'a pas été repris.',
+            notes.push(t('Un chrono tournait déjà sur un autre appareil : votre chrono hors ligne ({activity}, {time}) n\'a pas été repris.',
               { activity: rec.activity.name, time: formatClock(rec.startTime) }));
           }
           return done();
@@ -2657,7 +2657,7 @@
             return String(r.activityId) === String(rec.activity.id) && Math.abs(new Date(r.startTime).getTime() - t0) <= 2000;
           });
           if (dup) {
-            notes.push(t('Ce chrono avait déjà été arrêté sur un autre appareil : ton arrêt hors ligne n\'a pas été appliqué.'));
+            notes.push(t('Ce chrono avait déjà été arrêté sur un autre appareil : votre arrêt hors ligne n\'a pas été appliqué.'));
             return done();
           }
           var cat2 = rec.stop.category !== undefined ? rec.stop.category : (rec.category ? rec.category.key : undefined);
@@ -2668,7 +2668,7 @@
         });
       }
       if (!same) {
-        notes.push(t('Ce chrono avait déjà été arrêté sur un autre appareil : ton arrêt hors ligne n\'a pas été appliqué.'));
+        notes.push(t('Ce chrono avait déjà été arrêté sur un autre appareil : votre arrêt hors ligne n\'a pas été appliqué.'));
         return done();
       }
       var stopBody = { userId: profile.id, startTime: rec.stop.startTime, endTime: rec.stop.endTime };
@@ -6457,7 +6457,7 @@
   }
 
   function enqueueOfflineAutoTask(activityId, label, extra) {
-    if (!autoTaskQueue) return Promise.reject(new Error(t('Hors ligne — connecte-toi à internet pour continuer.')));
+    if (!autoTaskQueue) return Promise.reject(new Error(t('Hors ligne — connectez-vous à internet pour continuer.')));
     return autoTaskQueue.add({ activityId: activityId, label: label, tz: clientTimezone, dueDate: extra && extra.dueDate, plannedUserId: extra && extra.plannedUserId }).then(function () {
       return reloadOfflineAutoTasks();
     }).then(function () {
@@ -6468,7 +6468,7 @@
   // Création d'un objectif sans réseau (objectifs-creer.js) : même file, même voie d'envoi.
   window.TMT.offlineObjectifs = {
     add: function (activityId, label, body) {
-      if (!autoTaskQueue) return Promise.reject(new Error(t('Hors ligne — connecte-toi à internet pour continuer.')));
+      if (!autoTaskQueue) return Promise.reject(new Error(t('Hors ligne — connectez-vous à internet pour continuer.')));
       return autoTaskQueue.addObjectif({ activityId: activityId, label: label, body: body, tz: clientTimezone }).then(function () { return reloadOfflineAutoTasks(); }).then(function () { syncOfflineAutoTasks(); });
     },
     list: function () { return offlineObjectifs.slice(); },
@@ -6596,7 +6596,7 @@
     function submit() {
       if (btn.disabled) return; // appel IA déjà en cours : pas de double envoi (Entrée)
       var label = textarea.value.trim();
-      if (!label) { msg.textContent = t('Écris une tâche avant d\'ajouter.'); return; }
+      if (!label) { msg.textContent = t('Écrivez une tâche avant d\'ajouter.'); return; }
       msg.textContent = '';
       btn.disabled = true;
       // Hors ligne connu d'avance : directement en file, sans attendre
@@ -6995,7 +6995,7 @@
     nameIn.enterKeyHint = 'next';
     var descIn = document.createElement('textarea');
     descIn.rows = 3; descIn.maxLength = 200; descIn.autocomplete = 'off';
-    descIn.placeholder = t('Décris ce pôle en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour toi.');
+    descIn.placeholder = t('Décrivez ce pôle en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour vous.');
     descIn.enterKeyHint = 'send';
     var msg = document.createElement('p');
     msg.className = 'msg';
@@ -7058,7 +7058,7 @@
     nameIn.placeholder = t('Nom du secteur'); nameIn.enterKeyHint = 'next'; nameIn.value = st.name;
     var descIn = document.createElement('textarea');
     descIn.rows = 3; descIn.maxLength = 200; descIn.autocomplete = 'off';
-    descIn.placeholder = t('Décris ce secteur en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour toi.');
+    descIn.placeholder = t('Décrivez ce secteur en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour vous.');
     descIn.enterKeyHint = 'send'; descIn.value = st.desc;
     var msg = document.createElement('p'); msg.className = 'msg';
     var actions = document.createElement('div'); actions.className = 'catNewPoleActions';
@@ -7195,7 +7195,7 @@
       bar.className = 'activityEditBar';
       var hint = document.createElement('span');
       hint.className = 'meta';
-      hint.textContent = t('Glisse pour réordonner, touche le nom pour le modifier.');
+      hint.textContent = t('Glissez pour réordonner, touchez le nom pour le modifier.');
       var done = document.createElement('button');
       done.type = 'button';
       done.className = 'iconBtn';
@@ -7561,7 +7561,7 @@
     nameIn.placeholder = t(st.poleKey ? 'Nom du secteur' : 'Nom du pôle'); nameIn.enterKeyHint = 'next'; nameIn.value = st.name;
     var descIn = document.createElement('textarea');
     descIn.rows = 3; descIn.maxLength = 200; descIn.autocomplete = 'off';
-    descIn.placeholder = t(st.poleKey ? 'Décris ce secteur en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour toi.' : 'Décris ce pôle en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour toi.');
+    descIn.placeholder = t(st.poleKey ? 'Décrivez ce secteur en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour vous.' : 'Décrivez ce pôle en une ou deux phrases : à quoi il sert, quelles tâches il contient. Plus c’est précis, mieux Noèsis planifie pour vous.');
     descIn.enterKeyHint = 'send'; descIn.value = st.desc;
     var msg = document.createElement('p'); msg.className = 'msg';
     var actions = document.createElement('div'); actions.className = 'catNewPoleActions';
@@ -7832,7 +7832,7 @@
         if (mode !== 'autonome' && (info.tasks || []).length && (info.targets || []).length) {
           var cap = document.createElement('p');
           cap.className = 'meta';
-          cap.textContent = mode === 'partiel' ? t('Noèsis propose où placer les tâches de ce secteur — valide ou change.') : t('Choisis où placer les tâches de ce secteur.');
+          cap.textContent = mode === 'partiel' ? t('Noèsis propose où placer les tâches de ce secteur — validez ou changez.') : t('Choisissez où placer les tâches de ce secteur.');
           assignBox.appendChild(cap);
           info.tasks.forEach(function (tk) {
             var rowEl = document.createElement('label');
@@ -7943,7 +7943,7 @@
       var cap = document.createElement('span'); cap.className = 'meta'; cap.textContent = t('Où');
       var wrap = document.createElement('div'); wrap.className = 'goalsPlacementWhere';
       wrap.appendChild(sel); field.appendChild(cap); field.appendChild(wrap);
-      var msg = render(t('Choisis le secteur qui recevra les {tasks}.', { tasks: nTasks() }), field);
+      var msg = render(t('Choisissez le secteur qui recevra les {tasks}.', { tasks: nTasks() }), field);
       if (TMT.floatingWhereMenu) TMT.floatingWhereMenu(sel);
       var ok = btn(t('Confirmer'), true, function () { run({ mode: 'move', target: sel.value }, ok, msg); });
       if (!sel.options.length) { ok.disabled = true; msg.textContent = t('Aucun autre secteur disponible.'); }
@@ -8565,7 +8565,7 @@
     row.innerHTML =
       '<div class="activityRowHeader">' +
       '<span class="dot" style="background:' + m.color + '"></span>' +
-      '<span class="activityRowName">' + escapeHtml(displayName) + (profile && m.userId === profile.id ? t(' (toi)') : '') + '</span>' +
+      '<span class="activityRowName">' + escapeHtml(displayName) + (profile && m.userId === profile.id ? t(' (vous)') : '') + '</span>' +
       (m.isRunning ? '<span class="memberLiveDot" title="' + t('Chrono en cours sur cette activité') + '"></span>' : '') +
       '</div>';
 
@@ -8642,7 +8642,7 @@
       leaveBtn.className = 'iconBtn btnBrique btnDanger';
       leaveBtn.textContent = t('Quitter la communauté');
       leaveBtn.addEventListener('click', function () {
-        TMT.ui.confirm(t('Quitter "{activity}" ? Tu gardes ta propre activité personnelle du même nom, avec tout ton historique déjà enregistré. Les autres membres ne sont pas concernés.', { activity: a.name }), { ok: t('Quitter') }).then(function (ok) { if (!ok) return;
+        TMT.ui.confirm(t('Quitter "{activity}" ? Vous gardez votre propre activité personnelle du même nom, avec tout votre historique déjà enregistré. Les autres membres ne sont pas concernés.', { activity: a.name }), { ok: t('Quitter') }).then(function (ok) { if (!ok) return;
         api('POST', '/api/activities/' + a.id + '/separate', { userId: profile.id })
           .then(function (res) {
             $('communityMembersModal').classList.add('hidden');
@@ -9371,7 +9371,7 @@
 
       var label = document.createElement('p');
       label.className = 'meta';
-      label.innerHTML = '<span class="dot" style="background:' + r.followerColor + '"></span> ' + t('{name} souhaite te suivre.', { name: escapeHtml(r.followerName) });
+      label.innerHTML = '<span class="dot" style="background:' + r.followerColor + '"></span> ' + t('{name} souhaite vous suivre.', { name: escapeHtml(r.followerName) });
       row.appendChild(label);
 
       var actionsWrap = document.createElement('div');
@@ -9477,7 +9477,7 @@
     btn.className = 'iconBtn danger';
     btn.textContent = t('Bloquer');
     btn.addEventListener('click', function () {
-      TMT.ui.confirm(t('Bloquer {name} ? Cette personne sera retirée de tes abonnés et ne pourra plus te suivre tant que tu ne l\'auras pas débloquée.', { name: name }), { ok: t('Bloquer') }).then(function (ok) { if (!ok) return;
+      TMT.ui.confirm(t('Bloquer {name} ? Cette personne sera retirée de vos abonnés et ne pourra plus vous suivre tant que vous ne l\'aurez pas débloquée.', { name: name }), { ok: t('Bloquer') }).then(function (ok) { if (!ok) return;
       api('POST', '/api/blocks', { blockedId: userId })
         .then(onDone)
         .catch(function (err) { TMT.ui.confirm(err.message, { ok: "OK" }); });
@@ -9618,7 +9618,7 @@
   // (buildProfilePostCard ne montre jamais que "toi").
   // Bloquer un auteur (App Store 1.2 / Google Play) : confirmation puis POST /api/blocks existant ; le fil est ensuite rechargé (ses publications et sondages disparaissent).
   function confirmBlockMember(userId, name, onDone) {
-    TMT.ui.confirm(t('Bloquer {name} ? Ses publications disparaîtront de ton fil et cette personne ne pourra plus te suivre tant que tu ne l\'auras pas débloquée.', { name: name }), { ok: t('Bloquer') }).then(function (ok) {
+    TMT.ui.confirm(t('Bloquer {name} ? Ses publications disparaîtront de votre fil et cette personne ne pourra plus vous suivre tant que vous ne l\'aurez pas débloquée.', { name: name }), { ok: t('Bloquer') }).then(function (ok) {
       if (!ok) return;
       api('POST', '/api/blocks', { blockedId: userId })
         .then(function () { if (onDone) onDone(); loadFollowingFeed(); })
@@ -9634,7 +9634,7 @@
       { value: 'block', label: t('Bloquer cet auteur') },
     ] }).then(function (choice) {
       if (choice === 'report') {
-        TMT.ui.confirm(t('Signaler cette publication à l\'équipe Noèsis ? Elle disparaîtra de ton fil.'), { ok: t('Signaler') }).then(function (ok) {
+        TMT.ui.confirm(t('Signaler cette publication à l\'équipe Noèsis ? Elle disparaîtra de votre fil.'), { ok: t('Signaler') }).then(function (ok) {
           if (!ok) return;
           api('POST', '/api/community/posts/' + entry.id + '/report', {})
             .then(function () { loadFollowingFeed(); })
@@ -9696,7 +9696,7 @@
     // sixième passage — entry.userLastName vient de followingFeedForUser
     // (server/lib/community.js), voir fullName() plus haut.
     authorSpan.appendChild(document.createTextNode(
-      ' ' + fullName(entry.userName, entry.userLastName) + (isMine ? t(' (toi)') : '')));
+      ' ' + fullName(entry.userName, entry.userLastName) + (isMine ? t(' (vous)') : '')));
     // Ouvrir sa PROPRE page de visite de profil depuis son propre message
     // n'aurait aucun sens : le clic n'est proposé que sur les autres.
     if (!isMine && !isAnnouncement) {
@@ -10346,7 +10346,7 @@
   }
   if ($('extCalAddRuleBtn')) $('extCalAddRuleBtn').addEventListener('click', function () {
     extCalRules = extCalRulesFromDom();
-    if (extCalRules.length >= 20) { $('extCalSettingsMsg').textContent = t('Tu peux créer 20 règles au maximum.'); return; }
+    if (extCalRules.length >= 20) { $('extCalSettingsMsg').textContent = t('Vous pouvez créer 20 règles au maximum.'); return; }
     extCalRules.push({ words: [], mode: 'none', maxMinutes: null });
     renderExtCalRules();
   });
@@ -10382,7 +10382,7 @@
     var msg = $('externalCalendarMsg');
     var url = $('externalCalendarUrl').value.trim();
     msg.textContent = '';
-    if (!url) { msg.textContent = t('Colle d\u2019abord l\u2019adresse de ton agenda.'); return; }
+    if (!url) { msg.textContent = t('Collez d\u2019abord l\u2019adresse de votre agenda.'); return; }
     api('POST', '/api/calendar/external', { userId: profile.id, icsUrl: url })
       .then(function (res) {
         msg.textContent = t('Agenda enregistré.');
@@ -10394,7 +10394,7 @@
 
   $('calendarFeedCreateBtn').addEventListener('click', function () {
     if (!profile) return;
-    issueCalendarFeed('Lien créé. Colle-le dans ton calendrier comme un abonnement.');
+    issueCalendarFeed('Lien créé. Collez-le dans votre calendrier comme un abonnement.');
   });
 
   // ⚠️ 10 septembre 2026 — CORRECTIF BLOQUANT, hors périmètre de ce chantier.
@@ -10420,15 +10420,15 @@
   var calFeedRenewBtn = $('calendarFeedRenewBtn');
   if (calFeedRenewBtn) calFeedRenewBtn.addEventListener('click', function () {
     if (!profile) return;
-    TMT.ui.confirm(t("Régénérer l'adresse ? L'ancienne cessera immédiatement de fonctionner, et tu devras refaire l'abonnement sur chaque appareil."), { ok: t('Régénérer') }).then(function (ok) { if (!ok) return;
-    issueCalendarFeed('Lien créé. Colle-le dans ton calendrier comme un abonnement.');
+    TMT.ui.confirm(t("Régénérer l'adresse ? L'ancienne cessera immédiatement de fonctionner, et vous devrez refaire l'abonnement sur chaque appareil."), { ok: t('Régénérer') }).then(function (ok) { if (!ok) return;
+    issueCalendarFeed('Lien créé. Collez-le dans votre calendrier comme un abonnement.');
   });
   });
 
   var calFeedRevokeBtn = $('calendarFeedRevokeBtn');
   if (calFeedRevokeBtn) calFeedRevokeBtn.addEventListener('click', function () {
     if (!profile) return;
-    TMT.ui.confirm(t("Désactiver le calendrier ? L'adresse cesse de fonctionner et les échéances disparaîtront de ton agenda."), { ok: t('Désactiver') }).then(function (ok) { if (!ok) return;
+    TMT.ui.confirm(t("Désactiver le calendrier ? L'adresse cesse de fonctionner et les échéances disparaîtront de votre agenda."), { ok: t('Désactiver') }).then(function (ok) { if (!ok) return;
     api('DELETE', '/api/calendar/feed?userId=' + encodeURIComponent(profile.id))
       .then(function (state) {
         renderCalendarFeedState(state);
@@ -10443,7 +10443,7 @@
     var url = $('calendarFeedUrl').value;
     if (!url) return;
     var msg = $('calendarFeedMsg');
-    var done = function () { msg.textContent = t('Copié — colle-le dans ton calendrier.'); };
+    var done = function () { msg.textContent = t('Copié — collez-le dans votre calendrier.'); };
     var failed = function () { msg.textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
     // legacyCopy() est le repli déjà utilisé par le bloc "Partage"
     // (déclaration de fonction, donc hissée : elle est définie plus bas dans
@@ -10725,7 +10725,7 @@
     return currentPushSubscription().then(function (existing) {
       if (existing) return;
       if (Notification.permission === 'denied') {
-        $('pushMsg').textContent = t("Les notifications sont bloquées pour ce site dans les réglages de ton navigateur.");
+        $('pushMsg').textContent = t("Les notifications sont bloquées pour ce site dans les réglages de votre navigateur.");
         return;
       }
       return subscribePushSilently().then(function (ok) {
@@ -10781,7 +10781,7 @@
         return;
       }
       if (Notification.permission === 'denied') {
-        msg.textContent = t('Les notifications sont bloquées pour ce site dans les réglages de ton navigateur.');
+        msg.textContent = t('Les notifications sont bloquées pour ce site dans les réglages de votre navigateur.');
         return;
       }
       communityToggle.disabled = false;
@@ -11439,7 +11439,7 @@
     $('settingsPinMsg').textContent = '';
     if (on) { $('settingsPwdBlock').classList.remove('hidden'); renderDoubleVerif(); return; }
     if (!hasPasswordNow) { $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); return; }
-    TMT.ui.confirm(t('Saisis ton mot de passe pour désactiver la double vérification.'), { ok: t('Désactiver'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
+    TMT.ui.confirm(t('Saisissez votre mot de passe pour désactiver la double vérification.'), { ok: t('Désactiver'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
       if (pwd === false) { renderDoubleVerif(); return; }
       api('POST', '/api/profile/' + profile.id + '/remove-pin', { pin: String(pwd || '').trim() })
         .then(function () { hasPasswordNow = false; $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); showMsg($('settingsPinMsg'), t('Double vérification désactivée.'), false); })
@@ -11477,7 +11477,7 @@
   // témoin valide et redemande le code, exactement comme sur un nouvel
   // appareil (voir plus haut, section "DÉMARRAGE").
   $('settingsLogoutAllBtn').addEventListener('click', function () {
-    TMT.ui.confirm(t('Se déconnecter de TOUS les appareils, y compris celui-ci ? Chacun redemandera ton code à la prochaine ouverture.'), { ok: t('Se déconnecter') }).then(function (ok) { if (!ok) return;
+    TMT.ui.confirm(t('Se déconnecter de TOUS les appareils, y compris celui-ci ? Chacun redemandera votre code à la prochaine ouverture.'), { ok: t('Se déconnecter') }).then(function (ok) { if (!ok) return;
     $('settingsLogoutAllBtn').disabled = true;
     api('POST', '/api/session/logout-all')
       .then(function () {
@@ -11509,7 +11509,7 @@
   }
   $('exportDataBtn').addEventListener('click', function () {
     $('exportDataMsg').textContent = '';
-    askReauth(t('Saisis ton mot de passe pour exporter tes données.'), t('Exporter mes données')).then(function (body) {
+    askReauth(t('Saisissez votre mot de passe pour exporter vos données.'), t('Exporter mes données')).then(function (body) {
     if (body === false) return;
     $('exportDataBtn').disabled = true;
     api('POST', '/api/session/reauth', body)
@@ -11605,7 +11605,7 @@
     sendBtn.addEventListener('click', function () {
       var message = (messageInput.value || '').trim();
       if (!message) {
-        if (msgEl) msgEl.textContent = t('Écris un message avant d\'envoyer.');
+        if (msgEl) msgEl.textContent = t('Écrivez un message avant d\'envoyer.');
         return;
       }
       sendBtn.disabled = true;
@@ -11622,7 +11622,7 @@
           if (msgEl) msgEl.textContent = t('Message envoyé. Merci !');
         })
         .catch(function () {
-          if (msgEl) msgEl.textContent = t('L\'envoi a échoué, réessaie plus tard');
+          if (msgEl) msgEl.textContent = t('L\'envoi a échoué, réessayez plus tard');
         })
         .finally(function () {
           sendBtn.disabled = false;
@@ -12112,7 +12112,7 @@
     for (var i = 0; i < handles.length; i++) {
       handles[i].classList.toggle('dragDisabled', disabled);
       handles[i].setAttribute('aria-disabled', disabled ? 'true' : 'false');
-      handles[i].title = disabled ? t('Replie les projets pour pouvoir les réordonner') : '';
+      handles[i].title = disabled ? t('Repliez les projets pour pouvoir les réordonner') : '';
     }
   }
 
@@ -12268,7 +12268,7 @@
       editBar.className = 'activityEditBar';
       var editHint = document.createElement('span');
       editHint.className = 'meta';
-      editHint.textContent = t('Glisse pour réordonner.');
+      editHint.textContent = t('Glissez pour réordonner.');
       var editDone = document.createElement('button');
       editDone.type = 'button'; editDone.className = 'iconBtn';
       editDone.textContent = t('Terminer');
@@ -13326,8 +13326,8 @@
       // survit (ON DELETE SET NULL), seul son auteur disparaît.
       var authorHtml = cfg.multiAuthor
         ? '<span class="dot" style="background:' + (post.userColor || 'transparent') + '"></span>' +
-          escapeHtml(post.userName || t('Compte supprimé')) + (mine ? t(' (toi)') : '')
-        : escapeHtml(profile ? profile.name : '') + t(' (toi)');
+          escapeHtml(post.userName || t('Compte supprimé')) + (mine ? t(' (vous)') : '')
+        : escapeHtml(profile ? profile.name : '') + t(' (vous)');
 
       var top = document.createElement('div');
       top.className = 'discussionMsgTop';
@@ -13473,7 +13473,7 @@
       var input = $(cfg.ids.input);
       var body = input.value.trim();
       var msgEl = $(cfg.ids.msg);
-      if (!body) { msgEl.textContent = t('Écris un message avant d\'envoyer.'); return; }
+      if (!body) { msgEl.textContent = t('Écrivez un message avant d\'envoyer.'); return; }
 
       msgEl.textContent = '';
       $(cfg.ids.sendBtn).disabled = true;
@@ -13685,7 +13685,7 @@
 
     var top = document.createElement('div');
     top.className = 'discussionMsgTop';
-    top.innerHTML = '<span class="discussionMsgAuthor">' + escapeHtml(profile ? profile.name : '') + t(' (toi)') + '</span>' +
+    top.innerHTML = '<span class="discussionMsgAuthor">' + escapeHtml(profile ? profile.name : '') + t(' (vous)') + '</span>' +
       '<span class="meta">' + dateLabel + ' · ' + timeLabel + '</span>';
 
     var del = TMT.ui.removeBtn(null, t('Supprimer ce message'));
@@ -13947,7 +13947,7 @@
     var author = document.createElement('span');
     author.className = 'discussionMsgAuthor';
     author.innerHTML = '<span class="dot" style="background:' + (poll.author.color || 'transparent') + '"></span> ' +
-      escapeHtml(poll.author.name || t('Compte supprimé')) + (poll.isMine ? t(' (toi)') : '');
+      escapeHtml(poll.author.name || t('Compte supprimé')) + (poll.isMine ? t(' (vous)') : '');
     if (poll.author.id && !poll.isMine && opts.authorClickable !== false) {
       author.style.cursor = 'pointer';
       author.addEventListener('click', function () {
@@ -14068,7 +14068,7 @@
         otherInput.className = 'pollAutoGrow pollOtherInput hidden';
         otherInput.rows = 1;
         otherInput.maxLength = 120;
-        otherInput.placeholder = t('Ta réponse...');
+        otherInput.placeholder = t('Votre réponse...');
         bindPollAutoGrow(otherInput);
         otherBody.appendChild(otherLabel);
         otherBody.appendChild(otherInput);
@@ -14107,11 +14107,11 @@
         var suggestion = (otherToggle && otherToggle.checked && otherInput)
           ? otherInput.value.trim() : '';
         if (otherToggle && otherToggle.checked && !suggestion) {
-          msgEl.textContent = t('Écris ta réponse.');
+          msgEl.textContent = t('Écrivez votre réponse.');
           otherInput.focus();
           return;
         }
-        if (!chosen.length && !suggestion) { msgEl.textContent = t('Choisis une réponse.'); return; }
+        if (!chosen.length && !suggestion) { msgEl.textContent = t('Choisissez une réponse.'); return; }
 
         // Validation préalable EXIGÉE par Emilien (3 septembre 2026) : « Non
         // [pas modifiable], mais demande de validation préalable avant
@@ -14126,7 +14126,7 @@
         // c'est celle qu'on vient de taper, donc celle qu'on relit le mieux.
         if (suggestion) pickedList.push(suggestion);
         var picked = pickedList.join(', ');
-        TMT.ui.confirm(t('Ton vote est définitif et ne pourra plus être modifié.') + '\n\n' + picked + '\n\n' + t('Confirmer ce vote ?'), { ok: t('Voter') }).then(function (ok) { if (!ok) return;
+        TMT.ui.confirm(t('Votre vote est définitif et ne pourra plus être modifié.') + '\n\n' + picked + '\n\n' + t('Confirmer ce vote ?'), { ok: t('Voter') }).then(function (ok) { if (!ok) return;
 
         voteBtn.disabled = true;
         msgEl.textContent = '';
@@ -14299,7 +14299,7 @@
     function syncPrivacyHint() {
       if (!ids.privacyHint) return;
       $(ids.privacyHint).textContent = isAnonymousChecked()
-        ? t("Vote anonyme : personne ne voit qui a voté quoi, pas même toi. Personne ne voit les résultats avant d'avoir voté.")
+        ? t("Vote anonyme : personne ne voit qui a voté quoi, pas même vous. Personne ne voit les résultats avant d'avoir voté.")
         : t("Le vote n'est pas anonyme : le nom des votants est visible une fois qu'on a voté. Personne ne voit les résultats avant d'avoir voté.");
     }
 
@@ -14355,7 +14355,7 @@
         .map(function (i) { return i.value.trim(); })
         .filter(function (v) { return v.length > 0; });
       var msgEl = $(ids.msg);
-      if (!question) { msgEl.textContent = t('Écris une question.'); return; }
+      if (!question) { msgEl.textContent = t('Écrivez une question.'); return; }
       if (options.length < 2) { msgEl.textContent = t('Il faut au moins deux réponses possibles.'); return; }
 
       msgEl.textContent = '';
@@ -14559,7 +14559,7 @@
     var url = currentShareUrl();
     renderShareQrCode(url);
     $('shareMsg').textContent = isLocalShareUrl(url)
-      ? t('Adresse locale : ce lien et ce QR code ne fonctionneront que depuis ton réseau.')
+      ? t('Adresse locale : ce lien et ce QR code ne fonctionneront que depuis votre réseau.')
       : '';
   }
 
@@ -14580,7 +14580,7 @@
   }
 
   function copyShareText(text) {
-    var done = function () { $('shareMsg').textContent = t('Copié — tu peux le coller où tu veux.'); };
+    var done = function () { $('shareMsg').textContent = t('Copié — vous pouvez le coller où vous voulez.'); };
     var failed = function () { $('shareMsg').textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text)
@@ -14611,11 +14611,11 @@
   }
 
   $('shareAppBtn').addEventListener('click', function () {
-    shareOrCopy(t('Noèsis, l’application partagée. Rejoins-nous ici : {url}', { url: currentShareUrl() }));
+    shareOrCopy(t('Noèsis, l’application partagée. Rejoignez-nous ici : {url}', { url: currentShareUrl() }));
   });
 
   $('shareProfileBtn').addEventListener('click', function () {
-    shareOrCopy(t("Rejoins-moi sur Noèsis : {url}\nMon pseudo est « {pseudo} » — retrouve-moi dans Communauté > Rechercher des membres pour t'abonner.", { url: currentShareUrl(), pseudo: profile.name }));
+    shareOrCopy(t("Rejoignez-moi sur Noèsis : {url}\nMon pseudo est « {pseudo} » — retrouvez-moi dans Communauté > Rechercher des membres pour vous abonner.", { url: currentShareUrl(), pseudo: profile.name }));
   });
 
   // ----- Supprimer mon compte (zone "danger" tout en bas de Réglages) -----
@@ -14635,7 +14635,7 @@
       deleteByCode = !p.hasPassword;
       $('deleteAccountPin').type = deleteByCode ? 'text' : 'password';
       $('deleteAccountPin').maxLength = deleteByCode ? 6 : 128;
-      $('deleteAccountPin').placeholder = deleteByCode ? t('Code reçu par courriel') : t('Saisis ton mot de passe pour confirmer');
+      $('deleteAccountPin').placeholder = deleteByCode ? t('Code reçu par courriel') : t('Saisissez votre mot de passe pour confirmer');
       if (deleteByCode) api('POST', '/api/email-code', { purpose: 'reauth' }).catch(function () {});
     }).catch(function () {});
   });
@@ -14645,9 +14645,9 @@
   $('deleteAccountBtn').addEventListener('click', function () {
     var pin = $('deleteAccountPin').value.trim();
     $('deleteAccountMsg').textContent = '';
-    if (!pin) { $('deleteAccountMsg').textContent = deleteByCode ? t('Saisis le code reçu par courriel.') : t('Saisis ton mot de passe pour confirmer la suppression.'); return; }
-    TMT.ui.confirm(t('Supprimer définitivement ton compte ? Cette action est irréversible.'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
-    TMT.ui.confirm(t('Dernière confirmation : tout ton historique et tes notes seront perdus. Continuer ?'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
+    if (!pin) { $('deleteAccountMsg').textContent = deleteByCode ? t('Saisissez le code reçu par courriel.') : t('Saisissez votre mot de passe pour confirmer la suppression.'); return; }
+    TMT.ui.confirm(t('Supprimer définitivement votre compte ? Cette action est irréversible.'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
+    TMT.ui.confirm(t('Dernière confirmation : tout votre historique et vos notes seront perdus. Continuer ?'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
     $('deleteAccountBtn').disabled = true;
     (deleteByCode ? api('POST', '/api/session/reauth', { code: pin }) : Promise.resolve()).then(function () { return api('DELETE', '/api/profile/' + profile.id, { pin: pin }); })
       .then(function () {
@@ -14802,7 +14802,7 @@
       editBar.className = 'activityEditBar';
       var editHint = document.createElement('span');
       editHint.className = 'meta';
-      editHint.textContent = t('Glisse pour réordonner, touche le nom ou la couleur pour les modifier.');
+      editHint.textContent = t('Glissez pour réordonner, touchez le nom ou la couleur pour les modifier.');
       var editDone = document.createElement('button');
       editDone.type = 'button';
       editDone.className = 'iconBtn';
@@ -14817,7 +14817,7 @@
       var emptyMsg = document.createElement('p');
       emptyMsg.className = 'hint';
       emptyMsg.id = 'activitiesEmptyState';
-      emptyMsg.textContent = t("Aucune activité pour l'instant. Touche « + » pour ajouter ta première activité.");
+      emptyMsg.textContent = t("Aucune activité pour l'instant. Touchez « + » pour ajouter votre première activité.");
       box.appendChild(emptyMsg);
     }
     acts.forEach(function (a) {
@@ -15744,7 +15744,7 @@
     });
     var me = svgEl('g', { class: 'netCenter' }, gNodes);
     netDot(me, 0, 0, 22);
-    svgEl('text', { class: 'netCount', x: 0, y: 0 }, me).textContent = t('Toi');
+    svgEl('text', { class: 'netCount', x: 0, y: 0 }, me).textContent = t('Vous');
     var pick = $('communityNetPick');
     pick.innerHTML = '';
     var sel = netData.groups.filter(function (g) { return g.id === netSel; })[0];
@@ -15841,7 +15841,7 @@
       msg.className = 'discussionMsg' + (mine ? ' mine' : '');
       msg.innerHTML =
         '<div class="discussionMsgTop"><span class="discussionMsgAuthor"><span class="dot" style="background:' + escapeHtml(m.userColor) + '"></span>' +
-        escapeHtml(m.userLastName ? m.userName + ' ' + m.userLastName : m.userName) + (mine ? t(' (toi)') : '') + '</span>' +
+        escapeHtml(m.userLastName ? m.userName + ' ' + m.userLastName : m.userName) + (mine ? t(' (vous)') : '') + '</span>' +
         '<span class="meta">' + dateLabel + ' · ' + timeLabel + '</span></div>' +
         '<div class="discussionMsgBody">' + escapeHtml(m.body) + '</div>';
       box.appendChild(msg);
@@ -15935,7 +15935,7 @@
         o.n.classList.toggle('sel', !!s && s.kind === 'c' && o.c.id === s.id);
       });
       if (!s) {
-        pick.textContent = t('Touche un membre ou une communauté.') + (data.total > data.members.length ? ' +' + (data.total - data.members.length) + ' ' + t('autres membres') : '');
+        pick.textContent = t('Touchez un membre ou une communauté.') + (data.total > data.members.length ? ' +' + (data.total - data.members.length) + ' ' + t('autres membres') : '');
       } else if (selM) {
         var names = selM.others ? selM.others.map(function (c) { return data.communities.filter(function (x) { return x.id === c; })[0].name; }) : [];
         pick.textContent = selM.name + ' — ' + (selM.others ? (names.length ? t('Aussi dans') + ' : ' + names.join(', ') : '') : t('Ce membre ne montre pas ses autres communautés.'));
@@ -16148,7 +16148,7 @@
     });
     var me = svgEl('g', { class: 'netCenter' }, gn);
     netDot(me, 0, 0, mini ? 8 : 20);
-    if (!mini) svgEl('text', { class: 'netCount', x: 0, y: 0 }, me).textContent = t('Toi');
+    if (!mini) svgEl('text', { class: 'netCount', x: 0, y: 0 }, me).textContent = t('Vous');
   }
 
   function netPick(id) {
@@ -16161,13 +16161,13 @@
     var pick = $('netCrmPick'), byId = {};
     net.graph.nodes.forEach(function (nd) { byId[nd.id] = nd; });
     pick.innerHTML = '';
-    if (net.sel === null) { pick.textContent = t('Touche un contact : ses liens s\'allument. Touches-en un second pour voir le chemin entre eux.'); return; }
+    if (net.sel === null) { pick.textContent = t('Touchez un contact : ses liens s\'allument. Touchez-en un second pour voir le chemin entre eux.'); return; }
     var a = byId[net.sel];
     var friends = net.graph.edges.filter(function (e) { return e.a === a.id || e.b === a.id; }).map(function (e) { return byId[e.a === a.id ? e.b : e.a].name; });
     if (net.selB !== null) {
       var path = netPath(net.sel, net.selB);
       var line = document.createElement('div');
-      line.textContent = path ? t('Chemin') + ' : ' + path.map(function (p) { return byId[p].name; }).join(' → ') : t('Aucun chemin entre eux dans ton réseau.');
+      line.textContent = path ? t('Chemin') + ' : ' + path.map(function (p) { return byId[p].name; }).join(' → ') : t('Aucun chemin entre eux dans votre réseau.');
       pick.appendChild(line);
     } else {
       var l2 = document.createElement('div');
@@ -16224,7 +16224,7 @@
     }).catch(function () { /* filtres non remplis */ });
     drawNetGraph($('netCrmGraph'), false);
     if (!net.graph || !net.graph.nodes.length) $('netCrmPick').textContent = t("Aucun contact pour l'instant.");
-    else if (net.sel === null) $('netCrmPick').textContent = t("Touche un contact : ses liens s'allument. Touches-en un second pour voir le chemin entre eux.");
+    else if (net.sel === null) $('netCrmPick').textContent = t("Touchez un contact : ses liens s'allument. Touchez-en un second pour voir le chemin entre eux.");
   }
   [['netFInterest', 'interest'], ['netFSkill', 'skill'], ['netFCity', 'city'], ['netFStrength', 'strength'], ['netFIdle', 'idle']].forEach(function (p) {
     $(p[0]).addEventListener('change', function () { net.filters = net.filters || {}; net.filters[p[1]] = $(p[0]).value; drawNetGraph($('netCrmGraph'), false); });
@@ -16497,7 +16497,7 @@
       var h = document.createElement('p'); h.className = 'cmpBlockTitle'; h.textContent = cl.label + ' · ' + cl.nodes.length; box.appendChild(h);
       cl.nodes.slice(0, 20).forEach(function (nd) { box.appendChild(netRow(nd)); });
     } else if (!globe.pins.length) box.textContent = t("Aucun contact pour l'instant.");
-    else box.textContent = t('Pince pour zoomer, glisse pour tourner. Touche un point.');
+    else box.textContent = t('Pincez pour zoomer, glissez pour tourner. Touchez un point.');
     if (globe.unplaced) { var u = document.createElement('div'); u.className = 'meta'; u.textContent = globe.unplaced + ' ' + t('sans ville reconnue'); box.appendChild(u); }
   }
   function showNetGlobe() { globePins(); drawGlobe(); fillGlobePick(); }
@@ -16990,9 +16990,9 @@
       if (myActivities && myActivities.length > 0) {
         var mergeWrap = document.createElement('label');
         mergeWrap.className = 'checkLabel';
-        mergeWrap.appendChild(document.createTextNode(t('Fusionner avec une de tes activités existantes ?')));
+        mergeWrap.appendChild(document.createTextNode(t('Fusionner avec une de vos activités existantes ?')));
         mergeSelect = document.createElement('select');
-        mergeSelect.setAttribute('aria-label', t('Fusionner avec une de tes activités existantes ?'));
+        mergeSelect.setAttribute('aria-label', t('Fusionner avec une de vos activités existantes ?'));
         var optNew = document.createElement('option');
         optNew.value = '';
         optNew.textContent = t('Non, nouvelle activité');
@@ -17029,7 +17029,7 @@
         }
         if (!mergeActivityId) { doAccept(); return; }
         var mineName = mergeSelect.options[mergeSelect.selectedIndex].textContent;
-          TMT.ui.confirm(t('Fusionner ton activité « {mine} » avec « {activity} » ? Ton historique déjà enregistré sur « {mine} » sera transféré dessus, et « {mine} » disparaîtra en tant qu\'activité séparée.', { mine: mineName, activity: inv.activityName }), { ok: t('Fusionner') }).then(function (ok) { if (ok) doAccept(); });
+          TMT.ui.confirm(t('Fusionner votre activité « {mine} » avec « {activity} » ? Votre historique déjà enregistré sur « {mine} » sera transféré dessus, et « {mine} » disparaîtra en tant qu\'activité séparée.', { mine: mineName, activity: inv.activityName }), { ok: t('Fusionner') }).then(function (ok) { if (ok) doAccept(); });
       });
 
       var declineBtn = document.createElement('button');

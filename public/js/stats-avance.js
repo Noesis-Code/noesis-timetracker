@@ -350,7 +350,7 @@
   // Chaque définition : key, title, def (par défaut, non supprimable), body(d) -> noeud ou null (donnée absente).
   var CARDS = {
     t: [
-      { key: 'weekdays', def: true, title: 'Jours où tu travailles vraiment', body: function (d) {
+      { key: 'weekdays', def: true, title: 'Jours où vous travaillez vraiment', body: function (d) {
         var a = d.tasks && d.tasks.weekdays; if (!a || !a.minutes || !a.minutes.length) return null;
         var mx = Math.max.apply(null, a.minutes.map(function (m) { return m || 0; })), w = document.createElement('div');
         var nav = el('div', 'cmpNav cmpNav--sm cmpNav--fixed saDaysNav'); nav.style.setProperty('--nav-label-w', '150px');
@@ -417,7 +417,7 @@
     var name = tr(def.title);
     TMT.confirmDelete({
       title: tr('Retirer cette information ?'),
-      text: tr('« {name} » ne sera plus affichée dans l’onglet {tab}. Tu pourras la rajouter à tout moment.', { name: name, tab: tr(def.tab === 't' ? 'Tâches' : 'Objectifs') }),
+      text: tr('« {name} » ne sera plus affichée dans l’onglet {tab}. Vous pourrez la rajouter à tout moment.', { name: name, tab: tr(def.tab === 't' ? 'Tâches' : 'Objectifs') }),
       onConfirm: function () { go(); return Promise.resolve(); }
     });
     var b = document.getElementById('categoryRemoveDeleteTasksBtn');
@@ -593,7 +593,7 @@
     },
     // BILAN : une carte d'information d'UNE activité (mode cfg.paint). key : 'graph' (courbe tâches et objectifs), 'advance', 'weekdays', 'capacity'. remover : croix rouge (retirer).
     paintFor: function (aid) { activityId = aid; load(); },
-    moveDays: function (n) { dayOff = n; load(); }, // BILAN : décale la période des « Jours où tu travailles vraiment » (utilisé pour additionner toutes les activités)
+    moveDays: function (n) { dayOff = n; load(); }, // BILAN : décale la période des « Jours où vous travaillez vraiment » (utilisé pour additionner toutes les activités)
     bodyFor: function (key, d) { var c = d && CARDS.t.concat(CARDS.o).filter(function (k) { return k.key === key; })[0]; return c ? c.body(d) : null; }, // contenu seul d'une carte (sans cadre)
     cardFor: function (key, d, remover) {
       if (!d) return null;

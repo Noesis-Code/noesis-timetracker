@@ -46,7 +46,7 @@
 // demande d'Emilien) : v6 → v7 ; objectifs-page2.js/.css remplacés par
 // fenetre-activite.js/.css et objectifs-page2-objectif.js/.css.
 // 2 oct. 2026 : v9 → v10, ajout de stats-avance.js/.css (Statistiques, page 2).
-const CACHE_VERSION = 'noesis-v1615';
+const CACHE_VERSION = 'noesis-v1616';
 
 // File d'attente des tâches capturées hors ligne (voir l'en-tête de
 // public/offline-queue.js). Chargée ici pour que Background Sync puisse la
@@ -222,7 +222,7 @@ self.addEventListener('fetch', (event) => {
         () =>
           // offline: true — lu par api() dans app.js pour reconnaître une
           // coupure réseau (capture de tâche mise en file d'attente).
-          new Response(JSON.stringify({ error: 'Hors ligne — connecte-toi à internet pour continuer.', offline: true }), {
+          new Response(JSON.stringify({ error: 'Hors ligne — connectez-vous à internet pour continuer.', offline: true }), {
             status: 503,
             headers: { 'Content-Type': 'application/json; charset=utf-8' },
           })
