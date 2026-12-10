@@ -28,7 +28,7 @@ router.get('/auth/config', (req, res) => {
 });
 
 function profileOf(u) {
-  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false };
+  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false, onboardingStep: u.onboardingStep || null, accountType: u.accountType };
 }
 
 function splitName(raw, info) {
@@ -47,7 +47,7 @@ function createFromIdentity(info, bodyName, lang) {
   const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE').get(name, l);
   for (let n = 2; taken(lastName) && n < 100; n++) lastName = (l0 + ' ' + n).trim(); // paire prénom + nom déjà prise : suffixe, jamais de refus
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
-  return createUser({ name, lastName, phone: '', email: info.email, color, pin: null, lang: lang === 'en' ? 'en' : 'fr', marketingConsent: false, directoryConsent: false }).id;
+  return createUser({ name, lastName, phone: '', email: info.email, color, pin: null, lang: lang === 'en' ? 'en' : 'fr', marketingConsent: false, directoryConsent: false, onboarding: true }).id;
 }
 
 async function signIn(provider, req, res) {

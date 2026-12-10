@@ -535,11 +535,45 @@ router.get('/profile/export', (req, res) => {
 // (comme /public) : elle sert aussi à afficher l'identité publique d'un
 // tiers, seuls les trois champs sensibles sont gated.
 router.get('/profile/:id', (req, res) => {
-  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown FROM users WHERE id = ?').get(req.params.id);
+  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, onboardingStep FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+});
+
+// Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
+const ONB_STEPS = ['profil', 'details', 'ia', 'activites'];
+const PROFILE_TYPES = ['entreprise', 'etudiant', 'independant', 'parent', 'autre'];
+// Prénom ou nom d'entreprise déjà pris avec le même nom de famille : suffixe, jamais de refus (même règle que la connexion Apple/Google).
+function freeLastName(name, last, selfId) {
+  let out = last;
+  const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, selfId || '');
+  for (let n = 2; taken(out) && n < 100; n++) out = (last + ' ' + n).trim();
+  return out;
+}
+router.put('/profile/onboarding', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(req.userId);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  const body = req.body || {};
+  const step = ONB_STEPS.indexOf(body.step);
+  if (step === -1) return res.status(400).json({ error: 'Étape invalide.' });
+  const cur = ONB_STEPS.indexOf(user.onboardingStep);
+  const out = (u) => res.json({ ok: true, onboardingStep: u.onboardingStep || null, name: u.name, lastName: u.lastName || null, accountType: u.accountType, profileType: u.profileType || null });
+  if (!user.onboardingStep || step < cur) return out(user); // déjà passée : rien à refaire
+  if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
+  if (body.step === 'profil') {
+    if (PROFILE_TYPES.indexOf(body.profileType) === -1) return res.status(400).json({ error: 'Choisis un profil.' });
+    db.prepare('UPDATE users SET profileType = ?, accountType = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', user.id);
+  } else if (body.step === 'details') {
+    const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
+    if (!name) return res.status(400).json({ error: user.accountType === 'entreprise' ? "Indique le nom de l'entreprise." : 'Indique ton prénom.' });
+    db.prepare('UPDATE users SET name = ?, lastName = ? WHERE id = ?').run(name, freeLastName(name, '', user.id), user.id);
+  }
+  const next = ONB_STEPS[step + 1] || null;
+  db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);
+  out(db.prepare('SELECT name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(user.id));
 });
 
 // 10 oct. 2026 (trames 2 et 4) : consentement commercial et annuaire de connexion, utilisateur connecté seulement.
@@ -792,7 +826,7 @@ function verifyPin(req, res) {
   // (bon PIN) vaut connexion sur CET appareil, exactement comme la création
   // ci-dessus — c'est le seul autre point d'entrée qui doit poser le témoin.
   setSessionCookie(req, res, user.id);
-  res.json({ mustChangePassword: !user.passwordStrong, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled });
+  res.json({ mustChangePassword: !user.passwordStrong, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled });
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -806,6 +840,32 @@ router.post('/login-email', (req, res) => {
   req.params = { id: user.id };
   req.body = { pin: req.body.password };
   return verifyPin(req, res);
+});
+
+// « Continuer avec mon courriel » (9 déc. 2026) : un seul formulaire courriel + mot de passe.
+// Courriel connu = connexion (mêmes vérifications, limites et verrou que login-email). Courriel inconnu = création du compte ; le nom vient du courriel, le profil se précise ensuite (PUT /profile/onboarding).
+router.post('/email-continue', (req, res) => {
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  const email = normalizeEmail(req.body && req.body.email);
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
+  const pin = String((req.body && req.body.password) || '').trim();
+  const known = db.prepare('SELECT id, pin FROM users WHERE LOWER(email) = ?').get(email.toLowerCase());
+  if (known) {
+    if (!known.pin) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
+    req.params = { id: known.id };
+    req.body = { pin };
+    return verifyPin(req, res);
+  }
+  if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'Tu dois accepter les conditions d\'utilisation et la politique de confidentialité.' });
+  const name = (email.split('@')[0] || 'Moi').slice(0, 40);
+  const strength = checkPasswordStrength(pin, { name, lastName: '', email });
+  if (!strength.ok) return res.status(400).json({ error: strength.error });
+  const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
+  const lastName = freeLastName(name, '');
+  const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
+  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin, lang, marketingConsent: false, directoryConsent: false, onboarding: true });
+  setSessionCookie(req, res, id);
+  res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: true, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
 });
 
 // Définit le code d'un profil qui n'en a pas encore (comptes créés avant

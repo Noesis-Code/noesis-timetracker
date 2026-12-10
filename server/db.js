@@ -1318,6 +1318,11 @@ if (!columnExists('users', 'hideCompany')) {
   db.exec('ALTER TABLE users ADD COLUMN companyName TEXT');
   db.exec('ALTER TABLE users ADD COLUMN managerName TEXT');
 }
+// Parcours d'arrivée (9 déc. 2026) : type de profil choisi, et étape en cours ('profil' | 'details' | 'ia' | 'activites') ; NULL = terminé (tous les comptes existants).
+if (!columnExists('users', 'profileType')) {
+  db.exec('ALTER TABLE users ADD COLUMN profileType TEXT');
+  db.exec('ALTER TABLE users ADD COLUMN onboardingStep TEXT');
+}
 if (!columnExists('users', 'passwordStrong')) {
   db.exec('ALTER TABLE users ADD COLUMN passwordStrong INTEGER NOT NULL DEFAULT 0');
 }
