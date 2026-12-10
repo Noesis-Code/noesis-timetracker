@@ -115,7 +115,7 @@
 }
 /* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe, qui apparaît en fondu à 6,4 s (le N commence à rapetisser), très lent, départ imperceptible puis courbe douce (sinus), complet à 11 s (avant le bouton à 12 s) (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
 #bootSplash .bsFx { display: none; }
-html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
+html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: var(--fond, url(/img/accueil/church-twilight.webp)) var(--fx, 34%) var(--fy, 79%) / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
 @keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
 /* Bas du N en verre le moins opaque du design (verre calme, encore plus léger que le .05 du DESIGN §2.3 (blanc .025, demande d'Émilien) ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
 html.bsNew #bootSplash .spN g.spO polygon { fill: rgba(255, 255, 255, .025); animation: bsGlassIn 4.6s ease-out 6.4s both; }
@@ -229,7 +229,20 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15500; }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
+    if (isNew) {
+      document.documentElement.classList.add('bsNew'); FAILSAFE = 15500;
+      // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %]
+      var FONDS = [['blue-cliff', 49, 50], ['navire-qui-passe', 47, 50], ['sierra-nevada', 29, 50], ['hodler', 50, 50], ['church-twilight', 34, 79]];
+      var fond = Math.floor(Math.random() * FONDS.length);
+      try {
+        var dernier = parseInt(localStorage.getItem('noesis_accueil_fond'), 10);
+        if (fond === dernier) fond = (fond + 1 + Math.floor(Math.random() * (FONDS.length - 1))) % FONDS.length;
+        localStorage.setItem('noesis_accueil_fond', String(fond));
+      } catch (e) { /* stockage indisponible : le fond tiré reste */ }
+      var st = document.documentElement.style;
+      st.setProperty('--fond', 'url(/img/accueil/' + FONDS[fond][0] + '.webp)');
+      st.setProperty('--fx', FONDS[fond][1] + '%'); st.setProperty('--fy', FONDS[fond][2] + '%');
+    }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
