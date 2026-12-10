@@ -63,7 +63,7 @@
     document.documentElement.classList.toggle('composerRest', vis && restOn);
   } // la barre d'ajout REMPLACE la barre des volets et le « + » (19 nov. 2026, Émilien)
   // Plus de « + » pour refermer : un toucher en dehors de la barre la referme (le texte écrit reste là), sauf pendant une proposition ou l'étape Enregistrer.
-  document.addEventListener('pointerdown', function (e) { if (composerOpen && !calExpanded && dock && !flowOn() && !dock.contains(e.target) && !(e.target.closest && e.target.closest('.cmpGlass, [role="dialog"]'))) setComposer(false); });
+  document.addEventListener('pointerdown', function (e) { if (composerOpen && dock && !flowOn() && !dock.contains(e.target) && !(e.target.closest && e.target.closest('.cmpGlass, [role="dialog"]'))) setComposer(false); });
   // Simple membre (ni propriétaire ni responsable) : aucune barre d'ajout là où il n'a pas le droit d'écrire ; le serveur refuse de toute façon (TACHE_RESERVEE_RESPONSABLES).
   function canAddHere() {
     if (!TMT.portee) return true;
@@ -208,7 +208,7 @@
     if (root) { root.classList.toggle('dayPopOn', on); root.classList.toggle('calUnfolded', !!calExpanded); }
   }
   function pickDay(d) {
-    if (calExpanded && !composerOpen) setComposer(true); // un jour touché dans le calendrier déplié : la barre d'ajout est là
+    // 10 déc. 2026 : toucher un jour n'ouvre plus la zone d'écriture (la période est toujours ouverte : elle restait ouverte, html.composerOn bloquait le défilement de la page) ; la barre « Nouvelle tâche » est déjà là au repos.
     var nv = d === localIso() ? null : d; viewDay = nv; if (!calExpanded) calAnchor = d; // retoucher le jour choisi le garde (plus de vue « toutes » depuis le 9 déc. 2026) ; la période reste affichée
     state.date = null;
     paintCal(); syncDayPop();
