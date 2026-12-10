@@ -19,7 +19,6 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `audits/` : audits, benchmarks, écarts de design, performance, fiabilité, sécurité, accessibilité, fuseaux, PWA.
 - `audits/verification-navigateur-arbre.md` : vérification navigateur (Chrome + CDP) de l’arbre des objectifs : décalage de page, nombre de lignes, semaine courante (scripts `scripts/verif-*.js`).
 - `audits/checklist-connexion-code-courriel.md` : checklist R1–R30 / F1–F5 de la connexion par courriel + code (10 déc. 2026), captures dans `audits/captures-connexion-code/`.
-- `audits/checklist-accueil-fonds.md` : checklist R1–R30 / F1–F5 des 5 fonds de l’écran d’accueil et du bas du N en verre (10 déc. 2026).
 - `audits/audit-design-20-nov-2026.md` : audit design du 20 nov. 2026 (écarts R6/R7/R29/R5/F2 trouvés, en suspens).
 - `ia/` : `ia-appels.md`, document IA unique (appels, modèles, budget, échecs, coûts) ; `objectifs-durees.md`, base de durées des objectifs (date butoir proposée sans IA) ; `durees-taches.md`, durée d'une tâche (fourchette stockée, micro-étapes, plan en 3 phases) ; `rangement-taches.md`, rangement des tâches dans les objectifs (modèle, choix, apprentissage, consentement).
 - `expansion/` : offre payante (accès, résiliation, courriels, Stripe, taxes, parcours commercial) ; `connecteur-ia-libre.md` (outils d'écriture du connecteur IA, gratuits) ; `lecture-organisation-ia-cadrage.md` (lecture anonyme de l'organisation IA, à trancher).
