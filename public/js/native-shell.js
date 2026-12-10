@@ -25,15 +25,17 @@
   }
   if (platform !== 'ios') return;
 
+  // Build « staging en direct » : la page est servie par le serveur distant (server.url), les chemins relatifs restent sur la même origine, rien à préfixer.
+  var distant = location.protocol !== 'capacitor:' && location.protocol !== 'ionic:';
   var SERVER = 'https://web-production-15a4a.up.railway.app';
-  window.TMT_SERVER_ORIGIN = SERVER;
+  window.TMT_SERVER_ORIGIN = distant ? location.origin : SERVER;
   // Chemins servis par le serveur (le reste, css/js/icônes, est dans le paquet).
   var SERVER_PATH = /^\/(api|mcp|healthz)(\/|\?|$)/;
-  function remote(u) { return typeof u === 'string' && SERVER_PATH.test(u) ? SERVER + u : u; }
+  function remote(u) { return !distant && typeof u === 'string' && SERVER_PATH.test(u) ? SERVER + u : u; }
 
   // fetch : l'adresse relative /api/... est préfixée ; CapacitorHttp (activé dans la config) envoie ensuite la requête en natif, avec le cookie de session.
   var nativeFetch = window.fetch;
-  if (typeof nativeFetch === 'function') {
+  if (!distant && typeof nativeFetch === 'function') {
     window.fetch = function (input, init) {
       if (typeof input === 'string') return nativeFetch.call(window, remote(input), init);
       if (input && typeof input.url === 'string') {
@@ -46,7 +48,7 @@
     };
   }
   var xhrOpen = window.XMLHttpRequest && XMLHttpRequest.prototype.open;
-  if (xhrOpen) {
+  if (!distant && xhrOpen) {
     XMLHttpRequest.prototype.open = function (method, url) {
       var args = Array.prototype.slice.call(arguments);
       args[1] = remote(typeof url === 'string' ? url : String(url));

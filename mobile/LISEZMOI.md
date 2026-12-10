@@ -24,3 +24,13 @@ Apple (guideline 4.2) refuse une coque qui ne charge qu'une adresse distante : s
 - Achat Expansion hors application (règles Apple sur les achats intégrés) : traité : masqué dans les coques, voir docs/mobile/coques-sans-achat.md.
 - Compte Apple Developer, signature, TestFlight, icône complète et écran de lancement.
 - Mises à jour : le paquet est figé ; une nouvelle version du site demande un nouveau build.
+
+### TestFlight « staging en direct » (iOS, 10 déc. 2026)
+
+Un build TestFlight qui charge le site de staging à distance (`server.url`, `CAP_IOS_STAGING=1`) : l'app affiche toujours le dernier staging déployé. **Jamais à soumettre à Apple** (guideline 4.2) : il s'appelle « Noèsis STAGING » ; seul le build `production` (paquet embarqué) part en revue.
+
+1. GitHub > Actions > « iOS » > Run workflow > `cible` = `staging` (jamais lancé automatiquement ; secrets ASC_* déjà en place).
+2. Compter environ 10 à 15 minutes ; le build apparaît ensuite dans App Store Connect > TestFlight (traitement Apple en plus, quelques minutes).
+3. Installer ou mettre à jour via l'app TestFlight sur l'iPhone (testeur interne, aucune revue).
+4. Nouveau build seulement si `mobile/`, `native-shell.js` ou `scripts/prepare-ios.js` changent ; un changement de contenu (public/, serveur) apparaît tout seul après le déploiement Railway de staging.
+5. Limites : pas de service worker, de Web Push ni de clés d'accès (Face ID natif non fait) ; l'URL se change par `CAP_STAGING_SERVER` ; le cookie de session staging est distinct de la production.
