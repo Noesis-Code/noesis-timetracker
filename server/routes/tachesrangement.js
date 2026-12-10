@@ -7,7 +7,7 @@ const choix = () => require('../lib/taches-choix');
 const fail = (res, tag, err) => {
   if (err && err.statusCode) return res.status(err.statusCode).json({ error: err.message });
   console.error('[rangement] ' + tag, err);
-  return res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+  return res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
 };
 
 // body { activityId, label, date?, itemId? } -> { proposition: { categoryKey, objectiveId, parentItemId, source, confidence } }

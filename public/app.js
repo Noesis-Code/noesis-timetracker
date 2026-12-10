@@ -758,7 +758,7 @@
     });
   }
 
-  // Erreur passagère (serveur en redémarrage, 5xx, 401/408/425/429, réponse non JSON sans statut) : la file hors ligne garde l'élément et réessaie plus tard au lieu de le perdre.
+  // Erreur passagère (serveur en redémarrage, 5xx, 401/408/425/429, réponse non JSON sans statut) : la file hors ligne garde l'élément et réessayez plus tard au lieu de le perdre.
   function isTransientApiError(err) {
     if (!err) return false;
     var st = err.status;
@@ -1010,8 +1010,8 @@
     var isImage = /^image\//.test(file.type);
     if (file.size > MAX_ATTACHMENT_SOURCE_BYTES) {
       msgEl.textContent = isImage
-        ? t('Photo trop lourde (8 Mo max) — choisis-en une autre.')
-        : t('Fichier trop lourd (8 Mo max) — choisis-en un autre.');
+        ? t('Photo trop lourde (8 Mo max) — choisissez-en une autre.')
+        : t('Fichier trop lourd (8 Mo max) — choisissez-en un autre.');
       return;
     }
     if (isImage) {
@@ -4468,7 +4468,7 @@
       // place dans le document, on s'en sert ; sinon la console suffit, mieux
       // vaut ne rien faire qu'afficher une erreur technique.
       if ($('categoryStatsMsg')) {
-        $('categoryStatsMsg').textContent = t("L'application vient d'être mise à jour. Recharge la page.");
+        $('categoryStatsMsg').textContent = t("L'application vient d'être mise à jour. Rechargez la page.");
         if ($('categoryStatsModal')) $('categoryStatsModal').classList.remove('hidden');
       }
       return;
@@ -9880,11 +9880,11 @@
     this.value = ''; // permet de resélectionner le même fichier ensuite si besoin
     if (!file) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
-      $('avatarMsg').textContent = t('Format non supporté — choisis une image PNG, JPEG ou WebP.');
+      $('avatarMsg').textContent = t('Format non supporté — choisissez une image PNG, JPEG ou WebP.');
       return;
     }
     if (file.size > MAX_AVATAR_SOURCE_BYTES) {
-      $('avatarMsg').textContent = t('Image trop lourde (8 Mo max) — choisis-en une autre.');
+      $('avatarMsg').textContent = t('Image trop lourde (8 Mo max) — choisissez-en une autre.');
       return;
     }
     $('avatarMsg').textContent = t('Traitement de la photo...');
@@ -10443,7 +10443,7 @@
     if (!url) return;
     var msg = $('calendarFeedMsg');
     var done = function () { msg.textContent = t('Copié — collez-le dans votre calendrier.'); };
-    var failed = function () { msg.textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
+    var failed = function () { msg.textContent = t('Impossible de copier automatiquement — sélectionnez le texte à la main.'); };
     // legacyCopy() est le repli déjà utilisé par le bloc "Partage"
     // (déclaration de fonction, donc hissée : elle est définie plus bas dans
     // ce fichier mais parfaitement appelable ici).
@@ -14580,7 +14580,7 @@
 
   function copyShareText(text) {
     var done = function () { $('shareMsg').textContent = t('Copié — vous pouvez le coller où vous voulez.'); };
-    var failed = function () { $('shareMsg').textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
+    var failed = function () { $('shareMsg').textContent = t('Impossible de copier automatiquement — sélectionnez le texte à la main.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text)
         .then(done)

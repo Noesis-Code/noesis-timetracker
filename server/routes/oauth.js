@@ -12,7 +12,7 @@ const PALETTE = ['#A04B52', '#A0674B', '#A0864B', '#83A04B', '#4BA075', '#4B98A0
 const MESSAGES = {
   jeton_invalide: [401, 'Connexion refusée. Réessayez.'],
   jeton_expire: [401, 'Connexion expirée. Réessayez.'],
-  courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
+  courriel_non_verifie: [403, 'Votre courriel n’est pas vérifié chez ce fournisseur.'],
 };
 function fail(res, e) {
   if (e && e.code === 'non_configure') return res.status(503).json({ error: 'non_configure' });

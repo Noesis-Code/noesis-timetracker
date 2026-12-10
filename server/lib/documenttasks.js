@@ -521,7 +521,7 @@ function balanceDays(tasks, ctx) {
 async function prepareProposal(userId, activityId, body, opts) {
   const o = opts || {};
   const instruction = String((body && body.instruction) || '').trim().slice(0, MAX_INSTRUCTION);
-  if (!instruction) throw httpError(400, 'Écris une consigne (ou choisis un raccourci).');
+  if (!instruction) throw httpError(400, 'Écrivez une consigne (ou choisissez un raccourci).');
   const doc = await documentText(body && body.files);
   if (!doc.text && !instruction) throw httpError(400, 'Joins un document ou écris une consigne.');
   if (!docanalysis.hasCaller() && !classify.configured()) throw httpError(503, "L'IA n'est pas configurée sur ce serveur. Réessayez plus tard.");

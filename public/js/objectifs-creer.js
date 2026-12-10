@@ -1232,8 +1232,8 @@
         dayBox.appendChild(wrap);
       }
       paintDays();
-      var sIn = el('input'); sIn.type = 'text'; sIn.maxLength = 200; sIn.value = form.skill; sIn.setAttribute('aria-label', tr('Ton niveau actuel'));
-      sIn.addEventListener('input', function () { form.skill = sIn.value; sync(); }); /* « Ton niveau actuel » retiré de l'écran (le niveau vit dans Stratégie > Personne > Niveau) ; l'ancien texte reste en base */ advInner.appendChild(accRow(tr('Résumé pour les membres'), function () { return String(form.resume || '').trim() ? '✓' : '—'; }, resumeField(form, sync)));
+      var sIn = el('input'); sIn.type = 'text'; sIn.maxLength = 200; sIn.value = form.skill; sIn.setAttribute('aria-label', tr('Votre niveau actuel'));
+      sIn.addEventListener('input', function () { form.skill = sIn.value; sync(); }); /* « Votre niveau actuel » retiré de l'écran (le niveau vit dans Stratégie > Personne > Niveau) ; l'ancien texte reste en base */ advInner.appendChild(accRow(tr('Résumé pour les membres'), function () { return String(form.resume || '').trim() ? '✓' : '—'; }, resumeField(form, sync)));
       // Parts d'un grand objectif (proportionnelles au temps prévu) : MODIFIABLES. Changer une part change le temps du sous-objectif et rééquilibre les autres (total constant) ; l'avant / après est montré
       // sous chaque ligne avant d'enregistrer ; « Enregistrer » applique le tout (serveur : une seule transaction).
       var partsBox = el('div', 'objField'), partRows = {}, partEdit = null, partPreview = null, partTimer = 0, partSeq = 0;

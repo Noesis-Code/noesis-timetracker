@@ -345,8 +345,8 @@
 
     // Pièces jointes de note (photo prise à l'appareil, document) — ajoutées
     // par la discussion Chrono le 29 août 2026, traduites ici avec le reste.
-    'Photo trop lourde (8 Mo max) — choisis-en une autre.': 'Photo too large (8 MB max) — choose another one.',
-    'Fichier trop lourd (8 Mo max) — choisis-en un autre.': 'File too large (8 MB max) — choose another one.',
+    'Photo trop lourde (8 Mo max) — choisissez-en une autre.': 'Photo too large (8 MB max) — choose another one.',
+    'Fichier trop lourd (8 Mo max) — choisissez-en un autre.': 'File too large (8 MB max) — choose another one.',
     'Envoi...': 'Sending...',
     'Impossible de traiter cette photo.': 'Could not process this photo.',
     'Impossible de lire ce fichier.': 'Could not read this file.',
@@ -678,7 +678,7 @@
     'Supprimer ce message': 'Delete this message',
     'Supprimer ce message ?': 'Delete this message?',
     "Écrivez un message avant d'envoyer.": 'Write a message before sending.',
-    "Écris un message avant d'envoyer.": 'Write a message before sending.',
+    "Écrivez un message avant d'envoyer.": 'Write a message before sending.',
     'Message vide.': 'Empty message.',
     'Message trop long (2000 caractères maximum).': 'Message too long (2000 characters maximum).',
     'Message introuvable.': 'Message not found.',
@@ -741,8 +741,8 @@
     'Changer mon code': 'Change my PIN',
 
     // ---- Doublons d'import (30 août 2026, rétabli le 1er septembre) ----
-    'Format non supporté — choisis une image PNG, JPEG ou WebP.': 'Unsupported format — choose a PNG, JPEG or WebP image.',
-    'Image trop lourde (8 Mo max) — choisis-en une autre.': 'Image too large (8 MB max) — choose another one.',
+    'Format non supporté — choisissez une image PNG, JPEG ou WebP.': 'Unsupported format — choose a PNG, JPEG or WebP image.',
+    'Image trop lourde (8 Mo max) — choisissez-en une autre.': 'Image too large (8 MB max) — choose another one.',
     'Traitement de la photo...': 'Processing the photo...',
     'Photo mise à jour.': 'Photo updated.',
     'Impossible de mettre à jour la photo.': 'Could not update the photo.',
@@ -827,7 +827,7 @@
     'Adresse locale : ce lien et ce QR code ne fonctionneront que depuis votre réseau.': 'Local address: this link and this QR code will only work from your own network.',
     'Partagé.': 'Shared.',
     'Copié — vous pouvez le coller où vous voulez.': 'Copied — paste it wherever you like.',
-    'Impossible de copier automatiquement — sélectionne le texte à la main.': 'Could not copy automatically — select the text by hand.',
+    'Impossible de copier automatiquement — sélectionnez le texte à la main.': 'Could not copy automatically — select the text by hand.',
     'Noèsis, l’application partagée. Rejoignez-nous ici : {url}': 'Noèsis, the shared app. Join us here: {url}',
     "Le serveur n'a pas pris en compte le changement de langue : il tourne encore sur la version d'avant la mise à jour. Arrête-le (Ctrl+C) et relance `npm start`, puis réessaie.": 'The server did not apply the language change: it is still running the version from before the update. Stop it (Ctrl+C), start it again with `npm start`, then try once more.',
 
@@ -953,7 +953,7 @@
     'Numéro de téléphone invalide.': 'Invalid phone number.',
     'Adresse email invalide.': 'Invalid email address.',
     'Format de photo invalide.': 'Invalid photo format.',
-    'Photo trop lourde — réessaie avec une image plus petite.': 'Photo too large — try again with a smaller image.',
+    'Photo trop lourde — réessayez avec une image plus petite.': 'Photo too large — try again with a smaller image.',
     "Ce profil n'a pas encore de code.": 'This profile has no PIN yet.',
     'Code incorrect.': 'Wrong PIN.',
     'Code actuel incorrect.': 'Wrong current PIN.',
@@ -992,7 +992,6 @@
     'Créer': 'Create', 'Gratuit': 'Free', 'membre': 'member', 'membres': 'members', 'Quitter': 'Leave', 'Rejoindre': 'Join',
     "Score d'exécution du créateur": "Creator's execution score", 'Supprimer la communauté': 'Delete the community',
     'Supprimer cette communauté et ses messages ?': 'Delete this community and its messages?',
-    "Aucun message pour l'instant — écrivez le premier ci-dessous.": 'No messages yet — write the first one below.',
     'Calculé sur 12 semaines à partir du chrono, des objectifs et des tâches.': 'Calculated over 12 weeks from the timer, goals and tasks.',
     "Afficher mon score d'exécution sur mon profil": 'Show my execution score on my profile',
     'Suivez ce profil pour voir ses statistiques.': 'Follow this profile to see its statistics.',
@@ -1315,7 +1314,7 @@
     // ----- Filtre par sous-projet, section Statistiques d'une activité
     //       (4 septembre 2026, troisième passage) -----
     // Décalage de version entre index.html et app.js (6 septembre 2026).
-    "L'application vient d'être mise à jour. Recharge la page.":
+    "L'application vient d'être mise à jour. Rechargez la page.":
       'The app was just updated. Please reload the page.',
     'Chargement...': 'Loading...',
     // Message renvoyé par server/routes/subprojectstats.js
@@ -1389,7 +1388,7 @@
     'Décrivez plus précisément cet objectif : ce que vous voulez accomplir, comment vous saurez que c’est fait. Plus c’est précis, mieux Noèsis planifie pour vous.': 'Describe this goal more precisely: what you want to achieve, how you will know it is done. The more precise, the better Noèsis plans for you.',
     'En cours': 'Current',
     'Bilan de la période': 'Period recap',
-    'Analyse': 'Analysis', 'Prévision': 'Forecast', 'activités': 'activities', 'h/sem': 'h/wk', 'Mesure': 'Measure', 'Où': 'Where', 'Jours travaillés': 'Working days', 'Pauses / vacances': 'Breaks / vacations', 'Pauses par jour': 'Breaks per day', 'Vacances par an': 'Vacations per year', 'sem.': 'wk', 'Nouveau paramètre': 'New parameter', 'Appliquer aux objectifs': 'Apply to goals', 'Avant → après': 'Before → after', 'Rien à appliquer : les objectifs sont déjà alignés.': 'Nothing to apply: the goals are already aligned.', 'Aucune valeur pour cette mesure.': 'No value for this measure.', 'Choisissez une activité pour régler ses paramètres.': 'Choose an activity to adjust its parameters.', 'Impossible pour le moment : réessaie dans un instant.': 'Not possible right now: try again in a moment.', 'Arbre dans le temps': 'Goal tree over time', 'Aucun objectif.': 'No goals.',
+    'Analyse': 'Analysis', 'Prévision': 'Forecast', 'activités': 'activities', 'h/sem': 'h/wk', 'Mesure': 'Measure', 'Où': 'Where', 'Jours travaillés': 'Working days', 'Pauses / vacances': 'Breaks / vacations', 'Pauses par jour': 'Breaks per day', 'Vacances par an': 'Vacations per year', 'sem.': 'wk', 'Nouveau paramètre': 'New parameter', 'Appliquer aux objectifs': 'Apply to goals', 'Avant → après': 'Before → after', 'Rien à appliquer : les objectifs sont déjà alignés.': 'Nothing to apply: the goals are already aligned.', 'Aucune valeur pour cette mesure.': 'No value for this measure.', 'Choisissez une activité pour régler ses paramètres.': 'Choose an activity to adjust its parameters.', 'Impossible pour le moment : réessayez dans un instant.': 'Not possible right now: try again in a moment.', 'Arbre dans le temps': 'Goal tree over time', 'Aucun objectif.': 'No goals.',
     'sur': 'out of',
     'objectifs hebdomadaires atteints': 'weekly goals met',
     'Aujourd’hui': 'Today',
@@ -2009,7 +2008,7 @@
     "Noèsis propose un rangement ; vous le reconfirmez et vous pouvez le modifier.": "Noèsis suggests where each task goes; you reconfirm it and can change it.",
     "Noèsis ne range rien : vous choisissez vous-même où va chaque tâche.": "Noèsis sorts nothing: you choose where each task goes yourself.",
     "Comment Noèsis gère vos tâches ?": "How should Noèsis handle your tasks?",
-    "Tu pourras changer ce choix à tout moment dans Réglages › Mon IA.": "You can change this choice at any time in Settings › My AI.",
+    "Vous pourrez changer ce choix à tout moment dans Réglages › Mon IA.": "You can change this choice at any time in Settings › My AI.",
     "Pas encore choisi : il vous sera demandé à votre première tâche.": "Not chosen yet: you will be asked at your first task.",
     "Choisissez un pôle ou un secteur pour chaque activité.": "Choose a division or a sector for each activity.",
     "Pôle et secteur": "Division and sector",
@@ -2055,7 +2054,7 @@
     "Répartition du temps par membre": "Time breakdown by member",
     "Votre accord est retiré. Vos données ne servent plus qu'au fonctionnement de l'application.": "Your consent is withdrawn. Your data is now used only to run the app.",
     "L'envoi a échoué, réessayez plus tard": "Sending failed, try again later",
-    "L'envoi a échoué, réessaie plus tard": "Sending failed, try again later",
+    "L'envoi a échoué, réessayez plus tard": "Sending failed, try again later",
     "Repliez les projets pour pouvoir les réordonner": "Collapse the projects to be able to reorder them",
     "Glissez pour réordonner.": "Drag to reorder.",
     // ---- Index.html statique ----
@@ -2108,7 +2107,7 @@
     "Cette période n'est plus d'actualité.": "This period is no longer current.",
     "Texte requis.": "Text required.",
     "Aucune catégorie sur cette activité.": "No category on this activity.",
-    "Cette activité n'a pas encore de pôle. Vide le champ, puis touche son nom pour en créer un.": "This activity has no division yet. Clear the field, then tap its name to create one.",
+    "Cette activité n'a pas encore de pôle. Videz le champ, puis touchez son nom pour en créer un.": "This activity has no division yet. Clear the field, then tap its name to create one.",
     "Catégorie choisie invalide pour cette activité.": "Chosen category invalid for this activity.",
     "Au moins une activité doit être sélectionnée.": "At least one activity must be selected.",
     "Cette tâche existe déjà dans cette activité.": "This task already exists in this activity.",

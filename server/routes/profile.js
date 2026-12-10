@@ -729,7 +729,7 @@ router.put('/profile/:id', (req, res) => {
     } else if (typeof req.body.avatar !== 'string' || !AVATAR_DATA_URL_RE.test(req.body.avatar)) {
       return res.status(400).json({ error: 'Format de photo invalide.' });
     } else if (req.body.avatar.length > MAX_AVATAR_LENGTH) {
-      return res.status(400).json({ error: 'Photo trop lourde — réessaie avec une image plus petite.' });
+      return res.status(400).json({ error: 'Photo trop lourde — réessayez avec une image plus petite.' });
     } else {
       avatar = req.body.avatar;
     }

@@ -25,15 +25,15 @@ const DELETE_FR = [
 ].join('\n');
 const SUPPORT_FR = [
   '<h3>Nous écrire</h3>',
-  '<p>Écris-nous à <a href="mailto:' + MAIL + '">' + MAIL + '</a> en décrivant ton problème. Nous répondons sous quelques jours ouvrables.</p>',
+  '<p>Écrivez-nous à <a href="mailto:' + MAIL + '">' + MAIL + '</a> en décrivant votre problème. Nous répondons sous quelques jours ouvrables.</p>',
   '<h3>Mot de passe oublié</h3>',
-  '<p>Sur l’écran de connexion, une fois ton nom d’utilisateur choisi, touche « Mot de passe oublié ? » et entre l’adresse courriel de ton compte : si un compte correspond, un lien t’est envoyé pour choisir un nouveau mot de passe.</p>',
-  '<h3>Retrouver tes données</h3>',
-  '<p>Dans Noèsis, va dans Profil → Réglages → « Exporter mes données » : le bouton « Télécharger mes données » te remet un fichier avec tout ce qui te concerne.</p>',
-  '<h3>Supprimer ton compte</h3>',
+  '<p>Sur l’écran de connexion, une fois votre nom d’utilisateur choisi, touchez « Mot de passe oublié ? » et entrez l’adresse courriel de votre compte : si un compte correspond, un lien vous est envoyé pour choisir un nouveau mot de passe.</p>',
+  '<h3>Retrouver vos données</h3>',
+  '<p>Dans Noèsis, allez dans Profil → Réglages → « Exporter mes données » : le bouton « Télécharger mes données » vous remet un fichier avec tout ce qui vous concerne.</p>',
+  '<h3>Supprimer votre compte</h3>',
   '<p>Les étapes sont sur la page <a href="/suppression-compte">Suppression du compte</a>.</p>',
   '<h3>Confidentialité</h3>',
-  '<p>Consulte notre <a href="/confidentialite">politique de confidentialité</a>.</p>',
+  '<p>Consultez notre <a href="/confidentialite">politique de confidentialité</a>.</p>',
 ].join('\n');
 const DELETE_EN = [
   '<h3>Delete your account in the app</h3>',

@@ -118,7 +118,7 @@ function changePlanned(opts, notify) {
     if (by !== memberId) return { status: 403, error: 'Pris sur une autre activité : seulement pour son propre temps.' };
     const src = Number(opts.fromActivityId);
     if (!Number.isInteger(src) || src === activityId || !isActivityMember(memberId, src)) return { status: 400, error: 'Activité source invalide.' };
-    if (hasPoles(src)) return { status: 400, error: 'Activité source avec pôles : choisis le pôle depuis son propre tableau.' };
+    if (hasPoles(src)) return { status: 400, error: 'Activité source avec pôles : choisissez le pôle depuis son propre tableau.' };
     lines.push({ activityId: src, poleKey: null, memberId, afterMin: Math.max(0, (plannedMin(src, null, memberId) || 0) - delta) });
   } else if (origin === 'meme-activite') {
     const fromPole = normPole(activityId, opts.fromPoleKey);

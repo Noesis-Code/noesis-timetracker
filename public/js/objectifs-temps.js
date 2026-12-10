@@ -525,7 +525,7 @@
       TMT.api('PUT', '/api/objectifs/valeurs', { lignes: lignes }).then(function (res) {
         if (res && res.valeurs) st.valeurs = res.valeurs; var d = draftOf(st.vparam); lignes.forEach(function (l) { delete d[l.objectifId]; });
         prepare(); renderBubble(); draw(); closeSheet();
-      }).catch(function (e) { go.disabled = false; msg.textContent = (e && e.message) || tr('Impossible pour le moment : réessaie dans un instant.'); msg.classList.remove('hidden'); });
+      }).catch(function (e) { go.disabled = false; msg.textContent = (e && e.message) || tr('Impossible pour le moment : réessayez dans un instant.'); msg.classList.remove('hidden'); });
     });
     showSheet('apply', tr('Appliquer aux objectifs'), nodes, rows.length ? [go] : null);
   }
