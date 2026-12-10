@@ -1910,14 +1910,14 @@
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
       var box = $('onbProfileChoices'); box.textContent = '';
-      onbProfileType = ''; $('onbProfileNext').disabled = true;
+      onbProfileType = ''; $('onbProfileNext').disabled = true; $('onbProfileTerms').checked = false;
       ONB_PROFILE_TYPES.forEach(function (o) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'aiModeChoice'; b.setAttribute('data-type', o[0]);
         var ti = document.createElement('span'); ti.className = 'aiModeChoiceTitle'; ti.textContent = t(o[1]); b.appendChild(ti);
         b.addEventListener('click', function () {
           onbProfileType = o[0];
           box.querySelectorAll('.aiModeChoice').forEach(function (x) { x.classList.toggle('on', x === b); });
-          $('onbProfileNext').disabled = false;
+          onbProfileSync();
         });
         box.appendChild(b);
       });
@@ -1959,10 +1959,15 @@
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbPwdNext').disabled = false; });
   });
   $('onbPwdSkip').addEventListener('click', function () { onbResume('profil'); });
+  // Loi 25 : « Continuer » exige un profil choisi ET la case des conditions cochée.
+  function onbProfileSync() { $('onbProfileNext').disabled = !(onbProfileType && $('onbProfileTerms').checked); }
+  $('onbProfileTerms').addEventListener('change', onbProfileSync);
+  $('onbProfileTermsLink').addEventListener('click', function (e) { e.preventDefault(); $('onbLegalTermsLink').click(); });
+  $('onbProfilePrivacyLink').addEventListener('click', function (e) { e.preventDefault(); $('onbPrivacyPolicyLink').click(); });
   $('onbProfileNext').addEventListener('click', function () {
-    if (!onbProfileType) return;
+    if (!onbProfileType || !$('onbProfileTerms').checked) return;
     $('onbProfileNext').disabled = true;
-    onbStepSave({ step: 'profil', profileType: onbProfileType })
+    onbStepSave({ step: 'profil', profileType: onbProfileType, termsAccepted: true })
       .then(function () { onbResume('details'); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbProfileNext').disabled = false; });
   });
