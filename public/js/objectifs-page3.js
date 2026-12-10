@@ -876,8 +876,8 @@
     }
     paintCalTasks(grid, periods, start, rows);
   }
-  // Sous chaque numéro (9 déc. 2026, maquette P1 validée par Gaspard) : des POINTS, jamais de nom ni de nombre. Un jour avec 2 événements ou plus (après TMT.evFilter) = un point par événement (3 au plus),
-  // de la couleur de l'activité ou du pôle affilié, anneau gris neutre sans couleur si l'événement n'est pas affilié ; 0 ou 1 événement = rien. Partagé avec la bande de Tâches (aujourdhui.js).
+  // Sous chaque numéro (10 déc. 2026, planches validées par Gaspard) : un POINT par événement dès le premier (3 au plus, après TMT.evFilter), de la couleur de l'activité ou du pôle affilié, anneau gris neutre
+  // sans couleur si l'événement n'est pas affilié ; dessous, le nombre de tâches du jour dans un petit rectangle violet foncé (.goalsCalChip). Jamais de nom. Partagé avec la bande de Tâches (aujourdhui.js) ; les deux grilles portent .tasksWeekGrid.
   TMT.fillDayChips = function (box, tasks, events) {
     box.textContent = ''; events = TMT.evFilter ? TMT.evFilter(events) : events;
     // Un point par événement (3 au plus) dès le premier, puis dessous le nombre de tâches du jour dans un petit rectangle violet foncé (10 déc. 2026, demande de Gaspard).
