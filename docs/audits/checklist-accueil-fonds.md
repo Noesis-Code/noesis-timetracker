@@ -25,4 +25,18 @@ Branche `claude/accueil-fonds`. Écran : `#bootSplash` (accueil, personne non co
 - Fond de l'app / verre (R31, R40) n/a : écran d'accueil hors app.
 - F1–F5 n/a : aucune fonction ajoutée, déplacée ni retirée.
 
-Écarts signalés : (1) sources en 960 px de large (HD Commons non téléchargée) ; (2) trois phrases au lieu de deux lignes.
+Écart signalé : trois phrases au lieu de deux lignes ; flou du verre impossible sur un polygone SVG.
+
+## Captures (390 et 360 px)
+Dossier `captures-accueil-fonds/` : état final des 5 fonds (`<fond>-final-390.webp`, `<fond>-final-360.webp`) et état à 4 s d'animation pour Navire qui passe et Sierra Nevada (`<fond>-animation-4s-390.webp`, `-360.webp`). Fonds : `blue-cliff`, `navire-qui-passe`, `sierra-nevada`, `hodler`, `church-twilight`.
+
+## Droits des images (domaine public, licence « Public domain » indiquée par Wikimedia Commons)
+- Nicholas Roerich, « Blue Cliff » : https://commons.wikimedia.org/wiki/File:Nicholas_Roerich_-_Blue_Cliff.jpg
+- Ivan Aïvazovski, « Passing Ship on a Moonlit Night » : https://commons.wikimedia.org/wiki/File:Ivan_Konstantinovich_Aivazovsky_-_Passing_Ship_on_a_Moonlit_Night.jpg
+- Albert Bierstadt, « Sierra Nevada Morning » (1870) : https://commons.wikimedia.org/wiki/File:Sierra_Nevada_Morning_oil_1870_Albert_Bierstadt.jpg
+- Ferdinand Hodler, « Eiger, Mönch und Jungfrau in der Morgensonne » (1908) : https://commons.wikimedia.org/wiki/File:Hodler_-_Eiger,_M%C3%B6nch_und_Jungfrau_in_der_Morgensonne_-_1908.jpg
+- Frederic Edwin Church, « Twilight in the Wilderness » : https://commons.wikimedia.org/wiki/File:Twilight_in_the_Wilderness_by_Frederic_Edwin_Church_(3).jpg
+Les WebP sont recompressés depuis les versions 1920 px de Commons (1036 à 1766 px de large selon le poids ≤ 100 Ko), non retouchés.
+
+## Comportement vérifié
+Fond choisi une fois par visite (`sessionStorage`, identique après rechargement) ; `localStorage` ne sert qu'à éviter le même fond deux fois de suite. Bouton « Commencer » activé par la fin de son fondu (~6,8 s), filet à 7 s.
