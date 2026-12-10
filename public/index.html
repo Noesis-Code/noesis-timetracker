@@ -169,7 +169,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spSh h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #C4B9E6; }
 #bootSplash .spSh .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: #9C8CC8; }   /* ✕ officiel (R13/R29), zone de toucher de 44 px */
 #bootSplash .bsView { display: flex; flex-direction: column; gap: 12px; }
-#bootSplash .bsView[hidden], #bootSplash .spIn[hidden], #bootSplash .spLk[hidden] { display: none; }
+#bootSplash [hidden] { display: none; }
 #bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
 #bootSplash .spIn::placeholder { color: #A59E96; }
 #bootSplash .spIn:focus { border-color: #9C8CC8; }
@@ -390,14 +390,14 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     var bsMail = '', bsBusy = false;
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
     function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
-    function codeState() { $b('bsCodeGo').disabled = !/^[0-9]{6}$/.test($b('bsCode').value.trim()) || (!$b('bsPwd').hidden && !$b('bsPwd').value.trim()) || bsBusy; }
+    function codeState() { $b('bsCodeGo').disabled = !/^[0-9]{6}$/.test($b('bsCode').value.trim()) || (!$b('bsPwdBox').hidden && !$b('bsPwd').value.trim()) || bsBusy; }
     function sendCode() {
       var email = $b('bsEmail').value.trim();
       if (!validMail(email)) { say(T('Indique une adresse courriel valide (ex. nom@domaine.com).')); return; }
       bsBusy = true; mailState(); say('');
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
-        $b('bsCode').value = ''; $b('bsPwd').value = ''; $b('bsPwd').hidden = true; $b('bsForgot').hidden = true;
+        $b('bsCode').value = ''; $b('bsPwd').value = ''; $b('bsPwdBox').hidden = true; $b('bsForgot').hidden = true;
         $b('bsCodeHint').textContent = T('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
         view('bsCodeView'); codeState();
       }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
@@ -410,7 +410,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       post('/api/email-verify', body).then(function (p) {
         bsBusy = false;
         if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
-          $b('bsPwd').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
+          $b('bsPwdBox').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
           $b('bsCodeHint').textContent = T('Code bon. Entre aussi ton mot de passe.');
           codeState(); return;
         }
@@ -649,7 +649,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <div class="bsView" id="bsCodeView" hidden>
       <p class="spHint" id="bsCodeHint"></p>
       <input type="text" class="spIn" id="bsCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres">
-      <input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" aria-label="Mot de passe" hidden>
+      <div id="bsPwdBox" hidden><input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" aria-label="Mot de passe"></div>
       <button type="button" class="spO spMain" id="bsCodeGo" disabled>Continuer</button>
       <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
