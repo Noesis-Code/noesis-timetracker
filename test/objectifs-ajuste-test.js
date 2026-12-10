@@ -52,7 +52,7 @@ assert(code === 404, 'refuser un objectif inconnu : 404');
 late.taskRows = realRows;
 // ---- interface et routes ----
 const rj = fs.readFileSync(path.join(__dirname, '..', 'public/js/objectifs-retard.js'), 'utf8'), rt = fs.readFileSync(path.join(__dirname, '..', 'server/routes/objectifsretard.js'), 'utf8');
-assert(rj.includes("tr('Ajuste ton temps')") && rj.includes("tr('Modifier')") && rj.includes('TMT.ui.closeBtn') && rj.includes('TMT.objectifsView.openEdit(f.objectifId)'), 'fenêtre unique : titre « Ajuste ton temps », ✕ et UN bouton « Modifier » vers les paramètres de l’objectif');
+assert(rj.includes("tr('Ajustez votre temps')") && rj.includes("tr('Modifier')") && rj.includes('TMT.ui.closeBtn') && rj.includes('TMT.objectifsView.openEdit(f.objectifId)'), 'fenêtre unique : titre « Ajuste ton temps », ✕ et UN bouton « Modifier » vers les paramètres de l’objectif');
 assert(!rj.includes('paintA') && !rj.includes('paintB') && !rj.includes('paintEcart') && !rj.includes("tr('Oui')") && !rj.includes("tr('Non')") && !rj.includes('Il faut plus de temps'), 'plus de pop-ups A et B, plus de Oui / Non');
 assert(rt.includes("'/objectifs/ajuste'") && rt.includes("'/objectifs/ajuste/:id/refuser'") && !rt.includes('/info/') && !rt.includes('/objectifs/retard') && !rt.includes('/objectifs/ecart'), 'routes : lecture et refus (plus d’information vue) ; plus de routes de l’ancien retard A/B ni du « Non »');
 const app = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8');
