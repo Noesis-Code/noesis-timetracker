@@ -259,12 +259,49 @@ function statsFor(activityId, k) {
 }
 
 // Créneaux déjà pris (jour -> heures de début) pour l'écran des réglages : un jour ajusté montre ce qui est pris.
-function takenFor(activityId, k, tz) {
-  const out = {}, now = Date.now();
-  db.prepare('SELECT startMs FROM rdv_bookings WHERE activityId = ? AND categoryKey = ? AND startMs >= ?').all(Number(activityId), k, now - 86400000).forEach((r) => {
-    const p = parts(r.startMs, tz), d = isoOf(r.startMs, tz);
-    (out[d] = out[d] || []).push(toHHMM(p.hour * 60 + p.minute));
+// Par PERSONNE (11 déc. 2026) : les rendez-vous de tous ses endroits comptent, car elle n'a jamais deux rendez-vous en même temps.
+// `spans` : mêmes rendez-vous avec leur durée, pour griser aussi une heure qui les chevauche.
+function takenFor(userId, tz) {
+  const out = {}, spans = {}, now = Date.now();
+  db.prepare('SELECT startMs, endMs FROM rdv_bookings WHERE ownerUserId = ? AND startMs >= ?').all(userId, now - 86400000).forEach((r) => {
+    const p = parts(r.startMs, tz), d = isoOf(r.startMs, tz), t = toHHMM(p.hour * 60 + p.minute);
+    (out[d] = out[d] || []).push(t);
+    (spans[d] = spans[d] || []).push({ time: t, duration: Math.max(1, Math.round((r.endMs - r.startMs) / 60000)) });
   });
+  return { taken: out, spans };
+}
+// Heures déjà OFFERTES ailleurs par la même personne (autres endroits actifs : activité, pôle ou secteur), pour la confirmation « bloquer deux créneaux ».
+// { 'AAAA-MM-JJ': [{ time, where, duration, buffer }] } pour les 28 prochains jours (fuseau des réglages en cours) et { 'sem-N': [...] } pour la semaine type (N = 1 lundi … 7 dimanche).
+// Seulement les réglages de CETTE personne ; libellé « Activité › Pôle › Secteur » (noms d'affichage, jamais d'identifiant). L'endroit en cours (et celui dont il hérite) est exclu.
+function elsewhereFor(userId, activityId, key, inheritedKey, tz) {
+  const g = goals(), out = {}, now = Date.now(), today = isoOf(now, tz);
+  const first = addDays(today, 0), last = addDays(today, 27);
+  const rows = db.prepare("SELECT s.* FROM rdv_settings s JOIN activity_members m ON m.activityId = s.activityId AND m.userId = ? WHERE s.userId = ? AND s.enabled = 1 ORDER BY s.activityId, s.categoryKey").all(userId, userId);
+  rows.forEach((r) => {
+    if (r.activityId === Number(activityId) && (r.categoryKey === key || r.categoryKey === inheritedKey)) return;
+    const a = db.prepare('SELECT name FROM activities WHERE id = ? AND active = 1').get(r.activityId);
+    if (!a) return;
+    const k = r.categoryKey;
+    if (k && !g.isValidCategoryOrSecteurForActivity(r.activityId, k)) return;
+    const labels = [a.name];
+    if (k) { const par = g.parentKeyFor(r.activityId, k); if (par) labels.push(g.categoryLabelFor(r.activityId, par)); labels.push(g.categoryLabelFor(r.activityId, k)); }
+    const where = labels.join(' › '), os = rowToSettings(r), ot = os.tz;
+    const put = (id, m, tzSrc, iso) => { (out[id] = out[id] || []).push({ time: toHHMM(m), where, duration: os.duration, buffer: os.buffer }); };
+    for (let i = 1; i <= 7; i++) { // semaine type : la plage seule (sans ajustement d'un jour précis)
+      const w = os.avail[String(i)]; if (!w) continue;
+      const from = toMin(w.from), to = toMin(w.to), step = os.duration + os.buffer;
+      if (from != null && to != null) for (let m = from; m + os.duration <= to; m += step) put('sem-' + i, m);
+    }
+    for (let i = -1; i <= 28; i++) { // jours précis : grille complète (semaine type + ajustements), ramenée au fuseau des réglages en cours
+      const iso = addDays(isoOf(now, ot), i);
+      gridFor(os, iso, os.duration).forEach((m) => {
+        const ms = zonedEpoch(iso, m, ot), d = isoOf(ms, tz);
+        if (d < first || d > last) return;
+        const p = parts(ms, tz); put(d, p.hour * 60 + p.minute);
+      });
+    }
+  });
+  Object.keys(out).forEach((d) => out[d].sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0)));
   return out;
 }
 
@@ -275,9 +312,10 @@ function view(userId, activityId, key, tz) {
   const eff = resolve(a.id, k);
   const s = eff.settings || emptySettings(tz);
   const link = eff.settings && eff.settings.enabled ? linkFor(a.id, k, true) : linkFor(a.id, k, false);
+  const tk = takenFor(userId, s.tz);
   return { activityId: a.id, key: k || ACTIVITY_KEY, source: eff.source, inherited: !!eff.source && eff.source !== 'self',
     settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail, slots: s.slots || {}, platforms: s.platforms || [], autoTasks: !!s.autoTasks, tasks: s.tasks || [] }, token: link,
-    platformLinks: link ? (s.platforms || []).reduce((o, x) => { o[x.id] = platLinkFor(a.id, k, x.id, true); return o; }, {}) : {}, taken: takenFor(a.id, k, s.tz), canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
+    platformLinks: link ? (s.platforms || []).reduce((o, x) => { o[x.id] = platLinkFor(a.id, k, x.id, true); return o; }, {}) : {}, taken: tk.taken, takenSpans: tk.spans, elsewhere: elsewhereFor(userId, a.id, k, eff.key == null ? k : eff.key, s.tz), canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
 }
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
