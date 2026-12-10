@@ -221,9 +221,10 @@ function cookieAttributes(req, maxAgeSeconds) {
   return parts;
 }
 
-function setSessionCookie(req, res, userId) {
+// opts.reauth : la connexion vient de prouver la personne (code courriel ou Face ID) ; le témoin porte la revérification récente (activer/retirer Face ID, 5 min).
+function setSessionCookie(req, res, userId, opts) {
   const row = db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get(userId);
-  const token = sign(userId, row ? row.sessionEpoch || 0 : 0);
+  const token = sign(userId, row ? row.sessionEpoch || 0 : 0, opts && opts.reauth ? { ra: Date.now() } : undefined);
   const attrs = cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000));
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${attrs.join('; ')}`);
 }

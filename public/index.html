@@ -360,7 +360,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (!o) return;
       // Courriel = connexion existante (ou création si la feuille est ouverte en mode 'start') (recherche du profil). Apple/Google : vrai flux si le serveur est configuré, sinon « Bientôt disponible ».
       var k = o.getAttribute('data-bs');
-      if (k === 'email') view('bsEmailView');
+      if (k === 'email') { view('bsEmailView'); if (typeof window.bsFaceId === 'function') window.bsFaceId(removeSplash, say); }
       else oauthStart(k);
     });
 
@@ -3001,12 +3001,11 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
               <button id="settingsPinSaveBtn" class="btn btn-primary btn-small">Changer mon mot de passe</button>
               </div>
               <p id="settingsPinMsg" class="msg"></p>
-              <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer exige le mot de passe actuel. -->
+              <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer et retirer exigent une revérification récente (code courriel ou mot de passe), demandée au besoin. -->
               <div id="passkeyBlock" class="passkeyBlock hidden">
                 <p class="sectionTitle">Face ID</p>
-                <p class="hint">Connecte-toi sans taper ton mot de passe, avec Face ID, Touch ID ou le code de ton appareil. Ton mot de passe reste nécessaire pour activer Face ID.</p>
+                <p class="hint">Connecte-toi avec Face ID, Touch ID ou le code de ton appareil. Le code reçu par courriel reste toujours possible.</p>
                 <div id="passkeyList" class="passkeyList"></div>
-                <div class="settingsCard settingsFieldList"><input type="password" id="passkeyPassword" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password"></div>
                 <button id="passkeyAddBtn" class="btn btn-primary btn-small" type="button">Activer Face ID sur cet appareil</button>
                 <p id="passkeyMsg" class="msg"></p>
               </div>

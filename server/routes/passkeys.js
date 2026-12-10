@@ -1,11 +1,11 @@
 // Face ID / Touch ID (clés d'accès WebAuthn) : activer sur cet appareil, lister, retirer, se connecter (demande d'Émilien, 26 oct. 2026).
-// Activer exige le mot de passe actuel (une session volée ne peut pas poser une clé d'accès durable). Se connecter ne demande rien d'autre que la clé :
+// Activer et retirer exigent une revérification récente (moins de 5 min : code courriel, mot de passe ou Face ID à la connexion) : une session volée ne peut pas poser une clé d'accès durable (10 déc. 2026). Se connecter ne demande rien d'autre que la clé :
 // elle remplace le mot de passe, jamais la création du compte. Les comptes qui ont encore l'ancien code à 4 chiffres ne peuvent rien activer
 // (lib/session.js bloque tout sauf le changement de mot de passe).
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { requireAuth, setSessionCookie } = require('../lib/session');
+const { requireAuth, setSessionCookie, hasRecentReauth } = require('../lib/session');
 const { checkPin, LOCK_MESSAGE } = require('../lib/auth');
 const P = require('../lib/passkeys');
 
@@ -30,10 +30,12 @@ router.post('/passkey/register/options', requireAuth, async (req, res) => {
   const user = userOf(req.userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const pw = String((req.body && req.body.password) || '').trim();
-  if (pw.length > 128) return res.status(401).json({ error: 'Mot de passe incorrect.' });
-  const state = checkPin(user, pw);
-  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
-  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  if (pw) { // mot de passe fourni : vérifié, même verrou que la connexion
+    if (pw.length > 128) return res.status(401).json({ error: 'Mot de passe incorrect.' });
+    const state = checkPin(user, pw);
+    if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+    if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  } else if (!hasRecentReauth(req)) return res.status(403).json({ error: 'Confirme ton identité pour activer Face ID.', needsReauth: true });
   const cfg = P.getConfig(req);
   if (!cfg) return res.status(503).json({ error: UNAVAILABLE });
   try {
@@ -60,6 +62,7 @@ router.post('/passkey/register/verify', requireAuth, async (req, res) => {
 });
 
 router.delete('/passkey/:id', requireAuth, (req, res) => {
+  if (!hasRecentReauth(req)) return res.status(403).json({ error: 'Confirme ton identité pour retirer Face ID.', needsReauth: true });
   if (!P.remove(req.userId, req.params.id)) return res.status(404).json({ error: 'Introuvable.' });
   res.json({ ok: true, passkeys: P.list(req.userId) });
 });
@@ -80,7 +83,7 @@ router.post('/passkey/login/verify', async (req, res) => {
   if (!r.ok) return res.status(401).json({ error: r.reason === 'challenge' ? 'Demande expirée. Recommence.' : 'Face ID n’a pas pu te connecter.' });
   const user = userOf(r.userId);
   if (!user) return res.status(401).json({ error: 'Face ID n’a pas pu te connecter.' });
-  setSessionCookie(req, res, user.id); // même effet qu'une connexion par mot de passe : le témoin de session est posé sur CET appareil
+  setSessionCookie(req, res, user.id, { reauth: true }); // même effet qu'une connexion : témoin posé sur CET appareil ; la clé (vérification de la personne exigée) tient lieu de double vérification
   res.json({ ok: true, id: user.id });
 });
 

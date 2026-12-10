@@ -1,7 +1,7 @@
 // Clés d'accès (WebAuthn) : se connecter avec Face ID, Touch ID, l'empreinte ou le code de l'appareil (demande d'Émilien, 26 oct. 2026).
 // - Vérification par @simplewebauthn/server (même bibliothèque que Trade Tracker) ; attestation « none » ; vérification de l'utilisateur obligatoire ;
 //   clé « découvrable » (le téléphone propose la bonne clé sans qu'on tape son nom) ; appareil intégré (Face ID, Touch ID) de préférence.
-// - Défi : 32 octets aléatoires, haché en base, usage unique, 2 minutes, consommé AVANT la vérification (un échec le brûle).
+// - Défi : 32 octets aléatoires, haché en base, usage unique, 5 minutes, consommé AVANT la vérification (un échec le brûle).
 // - Compteur de signatures : régression (clone possible) = refus. Rien de secret en base : identifiant public et clé publique.
 // - rpID = le domaine du site qui répond (staging et production ont chacun leurs clés ; PASSKEY_RP_ID / PASSKEY_ORIGIN pour le forcer).
 //   Une clé créée sur un domaine ne sert que sur ce domaine : c'est le navigateur qui l'impose, pas nous.
@@ -9,18 +9,26 @@ const crypto = require('node:crypto');
 const W = require('@simplewebauthn/server');
 const db = require('../db');
 
-const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_PER_USER = 10;
 const ALGS = [-8, -7, -257]; // EdDSA, ES256, RS256
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const iso = (ms) => new Date(ms).toISOString();
 
-// Configuration déduite de la requête, validée : origine canonique, https sauf en local, domaine cohérent.
+// Liste blanche des domaines acceptés comme rpID (10 déc. 2026) : un en-tête Host forgé ne peut pas lier une clé à un domaine étranger.
+// PASSKEY_ALLOWED_HOSTS (liste séparée par des virgules) ajoute des domaines (ex. un nouveau domaine de production).
+const ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'app-staging.compagnienoesis.com', 'app.compagnienoesis.com', 'web-staging-6d1b.up.railway.app', 'web-production-15a4a.up.railway.app', 'noesis-timetracker-production.up.railway.app'];
+function hostAllowed(h, env = process.env) {
+  const extra = String(env.PASSKEY_ALLOWED_HOSTS || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return ALLOWED_HOSTS.concat(extra).includes(String(h || '').toLowerCase());
+}
+
+// Configuration déduite de la requête, validée : origine canonique, https sauf en local, domaine dans la liste blanche.
 function getConfig(req, env = process.env) {
   const forced = String(env.PASSKEY_RP_ID || '').trim().toLowerCase();
   const host = String((req && req.hostname) || '').toLowerCase();
   const rpID = forced || host;
-  if (!rpID) return null;
+  if (!rpID || !hostAllowed(rpID, env)) return null;
   const isLocal = rpID === 'localhost' || rpID === '127.0.0.1' || rpID === '[::1]';
   let origin = String(env.PASSKEY_ORIGIN || '').trim();
   if (!origin) origin = (isLocal ? (req.protocol || 'http') : 'https') + '://' + req.get('host');
@@ -122,4 +130,4 @@ async function finishLogin(cfg, response, { now = Date.now() } = {}) {
 
 function remove(userId, id) { return Number(db.prepare('DELETE FROM user_passkeys WHERE id = ? AND userId = ?').run(Number(id) || 0, userId).changes) === 1; }
 
-module.exports = { CHALLENGE_TTL_MS, MAX_PER_USER, getConfig, count, list, registrationOptions, finishRegistration, loginOptions, finishLogin, remove, userHandle };
+module.exports = { issueChallenge, consumeChallenge, hostAllowed, CHALLENGE_TTL_MS, MAX_PER_USER, getConfig, count, list, registrationOptions, finishRegistration, loginOptions, finishLogin, remove, userHandle };

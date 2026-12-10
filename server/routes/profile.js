@@ -905,8 +905,8 @@ router.post('/email-verify', (req, res) => {
   }
   if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
   if (known) {
-    setSessionCookie(req, res, known.id);
-    return res.json(loginBody(known));
+    setSessionCookie(req, res, known.id, { reauth: true }); // le code (et le mot de passe s'il existe) vient d'être prouvé : permet d'activer Face ID tout de suite
+    return res.json(Object.assign(loginBody(known), { passkeyCount: require('../lib/passkeys').count(known.id) }));
   }
   const name = (email.split('@')[0] || 'Moi').slice(0, 40);
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
@@ -914,7 +914,7 @@ router.post('/email-verify', (req, res) => {
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
   // Création sans mot de passe ; l'acceptation des conditions et de la politique est enregistrée par createUser (termsAcceptedAt, versions).
   const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
-  setSessionCookie(req, res, id);
+  setSessionCookie(req, res, id, { reauth: true });
   res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
 });
 

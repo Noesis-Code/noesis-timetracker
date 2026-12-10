@@ -744,6 +744,7 @@
           apiErr.status = r.status;
           if (data.code) apiErr.code = data.code;
           if (data.needsCode) apiErr.needsCode = true;
+          if (data.needsReauth) apiErr.needsReauth = true;
           if (data.offline) apiErr.offline = true;
           throw apiErr;
         }
@@ -1114,7 +1115,24 @@
 
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
   // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
-  window.bsEmailDone = function (p, pin) { saveProfile(p); if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
+  window.bsEmailDone = function (p, pin) {
+    saveProfile(p);
+    var go = function () { if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
+    if (p.passkeyCount === 0 && !p.isNew && TMT.passkeyOffer) TMT.passkeyOffer().then(go, go); else go(); // une seule proposition « Activer Face ID ? » (appareil compatible, aucune clé, jamais refusée)
+  };
+  // Face ID à l'ouverture de la vue « Mon courriel » de la feuille (geste = le choix « Courriel ») : seulement si cet appareil a déjà une clé ; annulé ou échoué, le courriel et le code restent là (10 déc. 2026).
+  window.bsFaceId = function (closeSheet, say) {
+    if (!passkeyOnDevice()) return;
+    api('POST', '/api/passkey/login/options', {})
+      .then(function (r) { return TMT.passkey.get(r.options); })
+      .then(function (assertion) { return api('POST', '/api/passkey/login/verify', { response: assertion }); })
+      .then(function (r) { return api('GET', '/api/profile/' + r.id); })
+      .then(function (p) { try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} closeSheet(); saveProfile(p); proceedAfterProfile(); })
+      .catch(function (err) {
+        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // annulé : aucun message
+        say((err && err.message) || t('Face ID n’a pas pu te connecter.'));
+      });
+  };
   window.bsOAuthDone = function (user, isNew) { saveProfile(user); if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
@@ -11325,15 +11343,49 @@
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'cmpRemove'; del.setAttribute('aria-label', t('Retirer'));
       del.addEventListener('click', function () {
-        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Tu pourras toujours te connecter avec ton mot de passe.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
+        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Tu pourras toujours te connecter avec le code reçu par courriel.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
           if (!yes) return;
-          api('DELETE', '/api/passkey/' + k.id).then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
+          withReauth(function () { return api('DELETE', '/api/passkey/' + k.id); }, t('Confirme ton identité pour retirer Face ID.'), t('Retirer')).then(function (r) { if (!r) return; renderPasskeys(r.passkeys || []); try { localStorage.removeItem('noesis_passkey_device'); } catch (e) {} }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
         });
       });
       row.appendChild(name); row.appendChild(meta); row.appendChild(del);
       box.appendChild(row);
     });
   }
+  // Revérification récente (moins de 5 min) exigée pour activer ou retirer Face ID : si le serveur la réclame, même fenêtre que l'export (mot de passe ou code courriel), puis nouvel essai.
+  function withReauth(call, msg, okLabel) {
+    return call().catch(function (err) {
+      if (!(err && err.needsReauth)) throw err;
+      return askReauth(msg, okLabel).then(function (body) {
+        if (body === false) return null;
+        return api('POST', '/api/session/reauth', body).then(call);
+      });
+    });
+  }
+  // Active Face ID sur cet appareil : options, création de la clé par l'appareil, vérification. Rend la liste des appareils (null si annulé).
+  TMT.passkeyActivate = function () {
+    return withReauth(function () { return api('POST', '/api/passkey/register/options', {}); }, t('Confirme ton identité pour activer Face ID.'), t('Activer'))
+      .then(function (r) { return r ? TMT.passkey.create(r.options) : null; })
+      .then(function (cred) { return cred ? api('POST', '/api/passkey/register/verify', { response: cred, label: TMT.passkey.deviceName() }) : null; })
+      .then(function (r) {
+        if (!r) return null;
+        try { localStorage.setItem('noesis_passkey_device', '1'); localStorage.removeItem('noesis_passkey_declined'); } catch (e) {} // cet appareil a Face ID : « Mon courriel » le lancera seul
+        return r.passkeys || [];
+      });
+  };
+  // Proposition unique après une connexion par code : appareil avec Face ID/Touch ID, aucune clé, jamais refusée. « Plus tard » ou ✕ = on ne redemande plus (Réglages > Sécurité reste).
+  TMT.passkeyOffer = function () {
+    var none = Promise.resolve();
+    try { if (localStorage.getItem('noesis_passkey_declined') === '1') return none; } catch (e) { return none; }
+    if (!(TMT.passkey && TMT.passkey.supported() && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)) return none;
+    return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) {
+      if (!ok) return;
+      return TMT.ui.confirm(t('Activer Face ID ?') + '\n' + t('Connecte-toi plus vite la prochaine fois.'), { closeLabel: t('Fermer'), choices: [{ value: true, label: t('Activer') }, { value: false, label: t('Plus tard'), quiet: true }] }).then(function (yes) {
+        if (yes !== true) { try { localStorage.setItem('noesis_passkey_declined', '1'); } catch (e) {} return; }
+        return TMT.passkeyActivate().catch(function () {});
+      });
+    }).catch(function () {});
+  };
   TMT.loadPasskeys = function () {
     var blk = $('passkeyBlock');
     if (!blk) return;
@@ -11344,19 +11396,14 @@
     api('GET', '/api/passkey/list').then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function () {});
   };
   if ($('passkeyAddBtn')) $('passkeyAddBtn').addEventListener('click', function () {
-    var pw = $('passkeyPassword').value.trim();
     var msg = $('passkeyMsg');
     msg.textContent = '';
-    if (!pw) { msg.textContent = t('Entre ton mot de passe actuel pour activer Face ID.'); return; }
     var btn = $('passkeyAddBtn');
     btn.disabled = true;
-    api('POST', '/api/passkey/register/options', { password: pw })
-      .then(function (r) { return TMT.passkey.create(r.options); })
-      .then(function (cred) { return api('POST', '/api/passkey/register/verify', { response: cred, label: TMT.passkey.deviceName() }); })
-      .then(function (r) {
-        $('passkeyPassword').value = '';
-        try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} // cet appareil a Face ID : la connexion le lancera seule après le choix du nom
-        renderPasskeys(r.passkeys || []);
+    TMT.passkeyActivate()
+      .then(function (list) {
+        if (!list) return;
+        renderPasskeys(list);
         msg.textContent = t('Face ID activé.');
       })
       .catch(function (err) {
