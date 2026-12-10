@@ -182,6 +182,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
   border: 1px solid rgba(243, 238, 232, .12); border-bottom: 0;
   transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease;
 }
+#bootSplash .spSh.bsKbOn { padding-bottom: 18px; } /* clavier ouvert : la zone de sécurité du bas est déjà couverte */
 #bootSplash .spSh h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #C4B9E6; }
 #bootSplash .spSh .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: #9C8CC8; }   /* ✕ officiel (R13/R29), zone de toucher de 44 px */
 #bootSplash .bsView { display: flex; flex-direction: column; gap: 12px; }
@@ -189,7 +190,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
 #bootSplash .spIn::placeholder { color: #A59E96; }
 #bootSplash .bsOtp { position: relative; display: flex; gap: 8px; }
-#bootSplash .bsOtpB { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 14px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+#bootSplash .bsOtpB { flex: 1 1 0; min-width: 0; height: 64px; border-radius: 16px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
 #bootSplash .bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
 #bootSplash .spO:disabled { opacity: .5; cursor: default; }
 #bootSplash .spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
@@ -432,7 +433,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
         $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; $b('bsPwdBox').hidden = true; $b('bsForgot').hidden = true;
-        $b('bsCodeHint').textContent = T('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
         view('bsCodeView'); codeState();
       }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
     }
@@ -445,7 +445,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         bsBusy = false;
         if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
           $b('bsPwdBox').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
-          $b('bsCodeHint').textContent = T('Code bon. Entre aussi ton mot de passe.');
           codeState(); return;
         }
         removeSplash();
@@ -487,11 +486,10 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     });
 
     // Clavier (app native : la page ne se déplace pas) : la feuille se pose juste au-dessus. Événements du plugin Keyboard, puis visualViewport en secours.
-    function bsKb(h) { var sh = $b('bsSheet'); if (sh) sh.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); }
+    function bsKb(h) { var sh = $b('bsSheet'); if (!sh) return; sh.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); sh.classList.toggle('bsKbOn', h > 0); }
     window.addEventListener('keyboardWillShow', function (e) { bsKb(e && e.keyboardHeight); });
     window.addEventListener('keyboardDidShow', function (e) { bsKb(e && e.keyboardHeight); });
     window.addEventListener('keyboardWillHide', function () { bsKb(0); });
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { var vv = window.visualViewport; bsKb(window.innerHeight - vv.height - vv.offsetTop); });
 
     function removeSplash() {
       if (done) return;
@@ -702,7 +700,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
     </div>
     <div class="bsView" id="bsCodeView" hidden>
-      <p class="spHint" id="bsCodeHint"></p>
       <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
       <div id="bsPwdBox" hidden><input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe"></div>
             <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
