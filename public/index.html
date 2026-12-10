@@ -188,7 +188,9 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash [hidden] { display: none; }
 #bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
 #bootSplash .spIn::placeholder { color: #A59E96; }
-#bootSplash .spIn:focus { border-color: #9C8CC8; }
+#bootSplash .bsOtp { position: relative; display: flex; gap: 8px; }
+#bootSplash .bsOtpB { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 14px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+#bootSplash .bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
 #bootSplash .spO:disabled { opacity: .5; cursor: default; }
 #bootSplash .spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
 #bootSplash .spHint { margin: 0; text-align: center; font-size: 14px; line-height: 1.4; color: #A59E96; }
@@ -428,7 +430,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       bsBusy = true; mailState(); say('');
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
-        $b('bsCode').value = ''; $b('bsPwd').value = ''; $b('bsPwdBox').hidden = true; $b('bsForgot').hidden = true;
+        $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; $b('bsPwdBox').hidden = true; $b('bsCodeGo').hidden = true; $b('bsForgot').hidden = true;
         $b('bsCodeHint').textContent = T('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
         view('bsCodeView'); codeState();
       }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
@@ -441,13 +443,21 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       post('/api/email-verify', body).then(function (p) {
         bsBusy = false;
         if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
-          $b('bsPwdBox').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
+          $b('bsPwdBox').hidden = false; $b('bsCodeGo').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
           $b('bsCodeHint').textContent = T('Code bon. Entre aussi ton mot de passe.');
           codeState(); return;
         }
         removeSplash();
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p, pin);
-      }).catch(function (e) { bsBusy = false; codeState(); say(T(e.message)); });
+      }).catch(function (e) {
+        bsBusy = false;
+        if ($b('bsPwdBox').hidden) { $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } } // code refusé : on repart à zéro
+        codeState(); say(T(e.message));
+      });
+    }
+    function otpPaint() {
+      var v = $b('bsCode').value, bx = $b('bsOtp').children;
+      for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i);
     }
     document.addEventListener('click', function (e) {
       var t = e.target && e.target.closest ? e.target : null;
@@ -461,7 +471,11 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     });
     document.addEventListener('input', function (e) {
       var id = e.target && e.target.id;
-      if (id === 'bsEmail') mailState(); else if (id === 'bsCode' || id === 'bsPwd') codeState();
+      if (id === 'bsEmail') mailState();
+      else if (id === 'bsCode') {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
+        if (e.target.value.length === 6 && $b('bsPwdBox').hidden && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
+      } else if (id === 'bsPwd') codeState();
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || done) return;
@@ -680,15 +694,15 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
     <div class="bsView" id="bsCodeView" hidden>
       <p class="spHint" id="bsCodeHint"></p>
-      <input type="text" class="spIn" id="bsCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres">
+      <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
       <div id="bsPwdBox" hidden><input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" aria-label="Mot de passe"></div>
-      <button type="button" class="spO spMain" id="bsCodeGo" disabled>Continuer</button>
+      <button type="button" class="spO spMain" id="bsCodeGo" disabled hidden>Continuer</button>
       <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
     </div>
     <p class="spMsg" id="bsMsg" role="status"></p>
     <!-- Phrase de consentement (Loi 25) : le même paragraphe et les mêmes liens qu'avant (#onbLegalTermsText), déplacé ici pour couvrir Apple, Google et courriel ; texte inchangé. -->
-    <p class="spLegal" id="onbLegalTermsText">En continuant, tu acceptes les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et tu as 16 ans ou plus.</p>
+    <p class="spLegal" id="onbLegalTermsText">En continuant, vous acceptez les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et vous avez 16 ans ou plus.</p>
   </div>
 </div>
 <!-- Feuilles de style placées APRÈS l'écran de chargement : elles ne bloquent plus son premier rendu (le N est déjà là à l'arrivée, sans flash blanc). L'écran les recouvre jusqu'à ce que l'app soit prête. -->
