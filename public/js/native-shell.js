@@ -61,11 +61,58 @@
   try { delete window.PublicKeyCredential; } catch (e) {}
   // L'app installée n'a pas à proposer « Ajouter à l'écran d'accueil ».
   try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
-  // Clavier : sans barre ^ v ✓ au-dessus, et la page ne se déplace pas (resize « none » dans capacitor.config.js).
+  // Clavier : sans barre ^ v ✓ au-dessus, et la page ne se déplace pas (resize « none » dans capacitor.config.js) : visualViewport ne change donc PAS.
+  // UN seul mécanisme natif, branché sur les événements du plugin : hauteur exposée par window.TMT_KB_NATIVE (px), --kb-native sur :root, classe kbOpen,
+  // événement 'tmt-kb' (lu par dockKeyboard de composants.js et par le code clavier d'app.js), puis le champ focalisé est remis dans la zone visible.
   try {
     var kb = cap.Plugins && cap.Plugins.Keyboard;
     if (kb) {
       kb.setAccessoryBarVisible({ isVisible: false });
     }
   } catch (e) {}
+  var KB_MARGIN = 8, rootEl = document.documentElement, lifted = null, fitTimer = 0;
+  window.TMT_KB_NATIVE = 0;
+  function isField(el) {
+    return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'search', 'tel', 'email', 'password', 'number', 'url', 'date', 'time'].indexOf(el.type) !== -1) || el.isContentEditable === true);
+  }
+  function unlift() { if (lifted) { try { lifted.style.translate = ''; } catch (e) {} lifted = null; } }
+  // Champ focalisé : défile le conteneur défilant le plus proche (centre), puis, pour un pop-up centré qui ne défile pas, remonte la carte du pop-up de l'écart restant.
+  function fit() {
+    var el = document.activeElement;
+    if (!window.TMT_KB_NATIVE || !isField(el)) return;
+    unlift();
+    var limit = window.innerHeight - window.TMT_KB_NATIVE - KB_MARGIN;
+    var r = el.getBoundingClientRect();
+    if (r.bottom <= limit && r.top >= 0) return;
+    var p = el.parentElement, scroller = null, fixedChild = null, node = el;
+    while (p && p !== document.body) {
+      var cs = getComputedStyle(p);
+      if (!scroller && /(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 1) scroller = p;
+      if (cs.position === 'fixed') { fixedChild = node; break; }
+      node = p; p = p.parentElement;
+    }
+    if (scroller) { try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {} r = el.getBoundingClientRect(); }
+    var over = r.bottom - limit;
+    if (over > 0 && fixedChild) {
+      var room = Math.max(0, fixedChild.getBoundingClientRect().top - KB_MARGIN); // la carte ne sort pas par le haut
+      var dy = Math.min(over, room);
+      if (dy > 0) { fixedChild.style.translate = '0 ' + (-Math.round(dy)) + 'px'; lifted = fixedChild; }
+    }
+  }
+  function later() { clearTimeout(fitTimer); fitTimer = setTimeout(fit, 60); }
+  function setKb(h) {
+    h = h > 0 ? Math.round(h) : 0;
+    window.TMT_KB_NATIVE = h;
+    rootEl.style.setProperty('--kb-native', h + 'px');
+    rootEl.classList.toggle('kbOpen', h > 0);
+    if (!h) { clearTimeout(fitTimer); unlift(); }
+    try { window.dispatchEvent(new CustomEvent('tmt-kb', { detail: { height: h } })); } catch (e) {}
+    if (h) later();
+  }
+  window.addEventListener('keyboardWillShow', function (e) { setKb(e && e.keyboardHeight); });
+  window.addEventListener('keyboardDidShow', function (e) { setKb(e && e.keyboardHeight); });
+  window.addEventListener('keyboardWillHide', function () { setKb(0); });
+  window.addEventListener('keyboardDidHide', function () { setKb(0); });
+  // Passage d'un champ à l'autre clavier ouvert : pas de nouvel événement du plugin.
+  document.addEventListener('focusin', function (e) { if (window.TMT_KB_NATIVE && isField(e.target)) { unlift(); later(); } }, true);
 })();

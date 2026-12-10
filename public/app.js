@@ -1459,7 +1459,10 @@
       // AVEC le clavier (clientHeight = vv.height), l'écart seul ne le détectait plus et la barre d'onglets
       // recouvrait les puces sous le champ. On compare donc à la hauteur relevée avant l'ouverture (au focus).
       var baseH = 0, baseW = 0;
+      // Coque native (native-shell.js) : resize « none », visualViewport ne bouge pas ; la hauteur du clavier vient du plugin (window.TMT_KB_NATIVE).
+      var nativeKb = function () { return typeof window.TMT_KB_NATIVE === 'number' ? window.TMT_KB_NATIVE : -1; };
       function kbIsOpen() {
+        if (nativeKb() >= 0) return nativeKb() > 0;
         var de = document.documentElement;
         if (de.clientWidth !== baseW) { baseW = de.clientWidth; baseH = de.clientHeight; }
         return (Math.max(baseH, de.clientHeight) - vv.height) > 100;
@@ -1487,8 +1490,9 @@
       function applyPin() {
         // 5 oct. 2026 (Emilien) : bulle Discussion et 3 points masqués tant que le clavier est ouvert.
         document.documentElement.classList.toggle('kbOpen', kbIsOpen());
-        var yT = 'translateY(' + Math.round(vv.offsetTop) + 'px)';
-        var h = Math.round(vv.height) + 'px';
+        var nk = nativeKb();
+        var yT = 'translateY(' + (nk >= 0 ? 0 : Math.round(vv.offsetTop)) + 'px)';
+        var h = (nk >= 0 ? Math.round(window.innerHeight - nk) : Math.round(vv.height)) + 'px';
         for (var i = 0; i < pinBars.length; i++) {
           if (pinBars[i].getClientRects().length) pinBars[i].style.transform = yT;
         }
@@ -1548,7 +1552,7 @@
           // réafficher explicitement plutôt que de compter sur une dernière
           // frame d'applyPin() qui pourrait ne jamais s'exécuter.
           for (var i = 0; i < pinBottomBars.length; i++) pinBottomBars[i].style.display = '';
-          document.documentElement.classList.remove('kbOpen');
+          if (nativeKb() < 0) document.documentElement.classList.remove('kbOpen'); // natif : kbOpen suit les événements du plugin (native-shell.js)
         }, 80);
       }, true);
     })();
@@ -1583,8 +1587,9 @@
   if (window.visualViewport) {
     (function () {
       var vv = window.visualViewport, root = document.documentElement;
-      function setVvh() { root.style.setProperty('--vvh', Math.round(vv.height) + 'px'); }
+      function setVvh() { root.style.setProperty('--vvh', Math.round(typeof window.TMT_KB_NATIVE === 'number' ? window.innerHeight - window.TMT_KB_NATIVE : vv.height) + 'px'); } // natif : hauteur moins clavier
       vv.addEventListener('resize', setVvh);
+      window.addEventListener('tmt-kb', setVvh);
       setVvh();
       document.addEventListener('focusin', function (e) {
         var el = e.target;

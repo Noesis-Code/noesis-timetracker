@@ -415,14 +415,21 @@
   function dockKeyboard(dock, field) {
     var raf = null, stop = 0;
     function sync() {
-      var vv = root.visualViewport;
-      if (!dock || !vv) return;
+      var vv = root.visualViewport, nk = typeof root.TMT_KB_NATIVE === 'number' ? root.TMT_KB_NATIVE : -1; // coque native : la page ne rétrécit pas, la hauteur vient du plugin Keyboard (native-shell.js)
+      if (!dock) return;
+      if (nk >= 0) {
+        dock.style.setProperty('--dock-vh', Math.round(root.innerHeight - nk) + 'px');
+        dock.style.bottom = nk > 0 ? (nk + 8) + 'px' : '';
+        return;
+      }
+      if (!vv) return;
       dock.style.setProperty('--dock-vh', Math.round(vv.height) + 'px'); // hauteur réellement visible : borne le panneau posé au-dessus de la barre
       if (document.documentElement.classList.contains('kbOpen')) dock.style.bottom = (Math.max(0, root.innerHeight - (vv.offsetTop + vv.height)) + 8) + 'px';
       else dock.style.bottom = '';
     }
     function loop() { sync(); if (Date.now() < stop || dock.contains(document.activeElement) || document.documentElement.classList.contains('kbOpen')) raf = root.requestAnimationFrame(loop); else raf = null; }
     function watch() { stop = Date.now() + 800; if (!raf) raf = root.requestAnimationFrame(loop); }
+    root.addEventListener('tmt-kb', watch);
     if (root.visualViewport) { root.visualViewport.addEventListener('resize', watch); root.visualViewport.addEventListener('scroll', watch); }
     // Toucher un bouton de la barre (Enregistrer, ✕…) ne retire pas le focus du champ : sinon le clavier se ferme, la barre redescend avant le clic et le clic est perdu.
     function keepFocus(e) { if (e.target && e.target.closest && e.target.closest('button')) e.preventDefault(); }
