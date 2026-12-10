@@ -266,7 +266,7 @@
       if (r.enabled() && r.step() < 3) { r.goto(r.step() + 1); return; }
       if (finished || (r.enabled() && !r.dirty() && r.wasActive())) { close(); if (onSaved) onSaved(); return; }
       save.disabled = true;
-      r.save().then(function () { if (r.enabled() && r.hasToken()) { finished = true; sync(); } else { close(); if (onSaved) onSaved(); } }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); });
+      r.save().then(function () { document.dispatchEvent(new CustomEvent('tmt:events')); /* le bouton Rendez-vous de Tâches relit les endroits activés, aussi depuis Réglages */ if (r.enabled() && r.hasToken()) { finished = true; sync(); } else { close(); if (onSaved) onSaved(); } }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); });
     });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(veil); load(scopeKey || '_');
