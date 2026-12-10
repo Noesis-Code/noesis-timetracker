@@ -48,6 +48,18 @@ const T = makeCounter(); const assert = T.assert;
     const evOther = await other.c.get(`/api/calendar/events?from=${day.date}&to=${day.date}&tz=300`);
     assert(!evOther.body.days || !JSON.stringify(evOther.body.days).match(/Pat|pat@|secret|Dentiste/), 'un autre compte ne voit ni le rendez-vous ni l’événement');
     assert(JSON.stringify((await c.get(`/api/calendar/events?from=${day.date}&to=${day.date}&tz=300`)).body).indexOf('pat@exemple') === -1, 'aucune fuite de courriel dans les événements');
+    // GET /api/rendez-vous/places : seulement les endroits activés de CETTE personne (9 déc. 2026, visibilité du bouton)
+    assert((await anon.get('/api/rendez-vous/places')).status === 401, 'places : sans session refusé');
+    const pl = await c.get('/api/rendez-vous/places');
+    assert(pl.status === 200 && pl.body.places.length === 1, 'places : un endroit activé : ' + JSON.stringify(pl.body));
+    const p0 = pl.body.places[0];
+    assert(String(p0.act) === String(A) && p0.pole === p1 && p0.sectorKey === sk && p0.sectorLabel === 'S1' && p0.poleLabel === 'P1' && p0.links === 1 && p0.bookings === 1, 'places : activité, pôle, secteur, liens, rendez-vous : ' + JSON.stringify(p0));
+    const pe = await c.put(`/api/activities/${A}/rendez-vous/${p1}`, { enabled: false, duration: 30, buffer: 0, avail: days });
+    assert(pe.status === 200 && (await c.get('/api/rendez-vous/places')).body.places.length === 1, 'places : une ligne désactivée n’est pas listée, l’héritage n’ajoute rien');
+    const pe2 = await c.put(`/api/activities/${A}/rendez-vous/_`, { enabled: true, duration: 30, buffer: 0, avail: days });
+    assert(pe2.status === 200 && (await c.get('/api/rendez-vous/places')).body.places.length === 2, 'places : l’activité activée est listée à part (sans pôle)');
+    assert((await c.get('/api/rendez-vous/places')).body.places.some((x) => x.pole === null && x.sectorKey === null), 'places : activité = pole null');
+    assert((await other.c.get('/api/rendez-vous/places')).body.places.length === 0, 'places : aucun endroit d’un autre compte');
   } finally { s.stop(); }
   console.log(`\n${T.passed} ok, ${T.failed} échec(s)`);
   process.exit(T.failed ? 1 : 0);

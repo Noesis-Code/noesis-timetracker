@@ -59,3 +59,7 @@
 .rdvTaskMin { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 16px 8px; font-size: 14px; color: var(--text-light); }
 .rdvTaskMin input { width: 96px; min-height: 44px; box-sizing: border-box; }
 .rdvTaskCard .cmpSeg { margin: 0 8px 8px; width: calc(100% - 16px); }
+
+/* Panneau du bouton « Rendez-vous » de la rangée du filtre (10 déc. 2026, maquette P6) : déroulé sous la rangée, par-dessus le calendrier. */
+.tasksFilterRow { position: relative; }
+.rdvAgendaPanel { position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 20; }
