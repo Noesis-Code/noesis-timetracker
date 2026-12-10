@@ -113,6 +113,21 @@
   height: calc(env(safe-area-inset-bottom, 0px) + 24px);
   background: #15111C; pointer-events: none;
 }
+/* Fonds de l'accueil (10 déc. 2026, Émilien) : 5 peintures du domaine public, non retouchées, UNE par visite (choisie par le script plus bas, qui pose --fond, --fx, --fy, --fz et les réglages de lisibilité --f, --z, --ts). Le calque .bsFx est fixe, sous le N, les phrases et le bouton ; l'image sort du noir (canvas, script après l'écran), puis l'image d'origine reste seule. */
+#bootSplash .bsFx { display: none; }
+html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px)); overflow: hidden; }
+html.bsNew #bootSplash::after { background: transparent; }
+#bootSplash .bsStage { position: absolute; inset: 0; transform: scale(var(--fz, 1)); transform-origin: var(--fx, 50%) var(--fy, 50%); }
+#bootSplash .bsImg { position: absolute; inset: 0; background: var(--fond) var(--fx, 50%) var(--fy, 50%) / cover no-repeat; }
+#bootSplash .bsStage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bootSplash .bsVoile { position: absolute; inset: 0; background: var(--accueil-voile); }
+#bootSplash .bsFlt { position: absolute; inset: 0; background: var(--accueil-noir); opacity: var(--f, 0); }
+#bootSplash .bsZone { position: absolute; left: 0; right: 0; top: 150px; height: 330px; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(var(--accueil-noir-rgb), var(--z, 0)), rgba(var(--accueil-noir-rgb), 0) 100%); }
+/* Bas du N : verre liquide opaque (verre fort R17, jetons --glass-opaque-*). Le flou ne s'applique pas à un polygone SVG : dégradé + liseré. */
+#bootSplash .spN .spO { fill: url(#sp-verre); stroke: var(--glass-strong-line); stroke-opacity: 1; }
+#bootSplash .spN .spVa { stop-color: var(--glass-opaque-top); }
+#bootSplash .spN .spVb { stop-color: var(--glass-opaque-bottom); }
+html.bsNew #bootSplash .spN, html.bsNew #bootSplash .spPhr { filter: drop-shadow(0 1px calc(var(--ts, 0) * 8px) rgba(var(--accueil-noir-rgb), var(--ts, 0))); }
 #bootSplash .spN { display: block; height: var(--h); width: auto; max-width: 72vw; }
 #bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
 #bootSplash .spMk { fill: none; stroke: #fff; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .8s ease-out both; }
@@ -128,27 +143,23 @@
    Après le coloriage (6,4 s) : le plan et NOÈSIS s'effacent, le N rapetisse et monte ; à 7,4 s la phrase et les boutons
    apparaissent par le MÊME fondu. L'état par défaut est l'état final (reduced-motion). Connecté : rien de tout cela. */
 #bootSplash .spPhr, #bootSplash .spCta { display: none; }
-html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsSettle 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
-html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
-html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
-@media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }
+/* Séquence de l'accueil (≈ 6,5 s, 10 déc. 2026) : N à 0,3 s, phrases à 2,3 / 3,5 / 4,7 s, fond de 2,2 à 5,8 s, bouton à 6 s. Le dessin du plan et NOÈSIS ne jouent plus ici. */
+html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsNIn 1.8s cubic-bezier(.3, .7, .2, 1) .3s both; }
+html.bsNew #bootSplash .spPlan, html.bsNew #bootSplash .spW { display: none; }
+@keyframes bsNIn { from { opacity: 0; transform: translate(0, -10vh) scale(.2); } to { opacity: 1; transform: translate(0, -10vh) scale(.24); } }
 html.bsNew #bootSplash .spPhr {
   display: block; position: absolute; left: 0; right: 0; top: 44vh; margin: 0 auto; text-align: center;
   font: 300 clamp(22px, 6vw, 26px)/1.4 "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   letter-spacing: .015em; pointer-events: none;
 }
-/* Maquette v41 : les deux lignes arrivent ensemble (fondu violet doux), puis un reflet lilas les traverse une fois. */
-html.bsNew #bootSplash .spL {
-  display: block; white-space: nowrap; color: transparent; -webkit-text-fill-color: transparent;
-  background: linear-gradient(100deg, #C4B9E6 0%, #C4B9E6 44%, #9C8CC8 50%, #C4B9E6 56%, #C4B9E6 100%) 0% 0 / 250% 100%;
-  -webkit-background-clip: text; background-clip: text;
-  animation: bsLFin 1.6s ease-out 7.4s both, bsSheen 3.2s linear 8.8s both;
-}
-@keyframes bsLFin { from { opacity: 0; } }
-@keyframes bsSheen { from { background-position: 100% 0; } }
+/* Les trois phrases arrivent l'une après l'autre (fondu .9 s) ; couleur unie pour que l'ombre (--ts) fonctionne. */
+html.bsNew #bootSplash .spL { display: block; white-space: nowrap; color: var(--blue); animation: bsIn .9s ease-out both; }
+html.bsNew #bootSplash .spL:nth-child(1) { animation-delay: 2.3s; }
+html.bsNew #bootSplash .spL:nth-child(2) { animation-delay: 3.5s; }
+html.bsNew #bootSplash .spL:nth-child(3) { animation-delay: 4.7s; }
 html.bsNew #bootSplash .spCta {
   display: flex; flex-direction: column; align-items: center; gap: 12px; position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 12s both; pointer-events: none; z-index: 1;
+  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn .8s ease-out 6s both; pointer-events: none; z-index: 1;
 }
 html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spCta button { -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font-family: "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; touch-action: manipulation; }
@@ -208,7 +219,29 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15500; }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
+    if (isNew) {
+      document.documentElement.classList.add('bsNew'); FAILSAFE = 9000;
+      // Fond de l'accueil : un par ouverture, jamais deux fois de suite le même, fixe pendant toute la visite.
+      // [image, x, y, zoom, filtre, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
+      var FONDS = [
+        ['blue-cliff', 49, 50, 1, .32, 0, 0],
+        ['navire-qui-passe', 47, 50, 1, .07, .19, .31],
+        ['sierra-nevada', 29, 50, 1, .37, .08, 1],
+        ['hodler', 50, 50, 1, .45, .20, 0],
+        ['church-twilight', 34, 79, 1.08, .12, 0, 1]
+      ];
+      var fond = Math.floor(Math.random() * 5);
+      try {
+        var dernier = parseInt(localStorage.getItem('noesis_accueil_fond'), 10);
+        if (fond === dernier) fond = (fond + 1) % 5;
+        localStorage.setItem('noesis_accueil_fond', String(fond));
+      } catch (e) { /* stockage indisponible : le fond tiré reste */ }
+      var F = FONDS[fond], st = document.documentElement.style;
+      st.setProperty('--fond', 'url(/img/accueil/' + F[0] + '.webp)');
+      st.setProperty('--fx', F[1] + '%'); st.setProperty('--fy', F[2] + '%'); st.setProperty('--fz', F[3]);
+      st.setProperty('--f', F[4]); st.setProperty('--z', F[5]); st.setProperty('--ts', F[6]);
+      window.bsFond = { src: '/img/accueil/' + F[0] + '.webp', x: F[1] / 100, y: F[2] / 100 };
+    }  // l'accueil dure jusqu’à ~6,8 s (bouton à 6 s + fondu)
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
@@ -250,7 +283,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       el.classList.add('bsReady');
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
     }
-    setTimeout(function () { ctaShown = true; activate(); }, 14000);
+    setTimeout(function () { ctaShown = true; activate(); }, 7500);
     function press(kind) {
       var fn = window.bsWelcomeAction;
       removeSplash();
@@ -520,7 +553,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
      Le CSS qui le porte est inliné dans <head> (voir le commentaire détaillé
      à cet endroit) ; app.js ne fait que l'effacer, jamais l'afficher. -->
 <div id="bootSplash" role="status" aria-label="Chargement de Noèsis">
-  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#17131E"/><stop offset="0.0833" stop-color="#1C1824"/><stop offset="0.1667" stop-color="#25202E"/><stop offset="0.25" stop-color="#302B3B"/><stop offset="0.3333" stop-color="#3C3649"/><stop offset="0.4167" stop-color="#4A4459"/><stop offset="0.5" stop-color="#58526A"/><stop offset="0.5833" stop-color="#68617C"/><stop offset="0.6667" stop-color="#79718F"/><stop offset="0.75" stop-color="#8B82A4"/><stop offset="0.8333" stop-color="#9D94B9"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#181420"/><stop offset="0.1667" stop-color="#1F1B27"/><stop offset="0.25" stop-color="#282332"/><stop offset="0.3333" stop-color="#332E3F"/><stop offset="0.4167" stop-color="#403A4E"/><stop offset="0.5" stop-color="#4F485F"/><stop offset="0.5833" stop-color="#5F5871"/><stop offset="0.6667" stop-color="#706986"/><stop offset="0.75" stop-color="#837B9B"/><stop offset="0.8333" stop-color="#988EB3"/><stop offset="0.9167" stop-color="#ADA3CC"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#1A1622"/><stop offset="0.1667" stop-color="#231F2C"/><stop offset="0.25" stop-color="#2E2939"/><stop offset="0.3333" stop-color="#3B3547"/><stop offset="0.4167" stop-color="#484257"/><stop offset="0.5" stop-color="#575169"/><stop offset="0.5833" stop-color="#67607B"/><stop offset="0.6667" stop-color="#78708F"/><stop offset="0.75" stop-color="#8A81A3"/><stop offset="0.8333" stop-color="#9D93B8"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient></defs>
+  <div class="bsFx" aria-hidden="true"><div class="bsStage"><div class="bsImg"></div></div><div class="bsVoile"></div><div class="bsFlt"></div><div class="bsZone"></div></div>
+  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-verre" x1="0" y1="0" x2="0" y2="1"><stop class="spVa" offset="0"/><stop class="spVb" offset="1"/></linearGradient><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#17131E"/><stop offset="0.0833" stop-color="#1C1824"/><stop offset="0.1667" stop-color="#25202E"/><stop offset="0.25" stop-color="#302B3B"/><stop offset="0.3333" stop-color="#3C3649"/><stop offset="0.4167" stop-color="#4A4459"/><stop offset="0.5" stop-color="#58526A"/><stop offset="0.5833" stop-color="#68617C"/><stop offset="0.6667" stop-color="#79718F"/><stop offset="0.75" stop-color="#8B82A4"/><stop offset="0.8333" stop-color="#9D94B9"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#181420"/><stop offset="0.1667" stop-color="#1F1B27"/><stop offset="0.25" stop-color="#282332"/><stop offset="0.3333" stop-color="#332E3F"/><stop offset="0.4167" stop-color="#403A4E"/><stop offset="0.5" stop-color="#4F485F"/><stop offset="0.5833" stop-color="#5F5871"/><stop offset="0.6667" stop-color="#706986"/><stop offset="0.75" stop-color="#837B9B"/><stop offset="0.8333" stop-color="#988EB3"/><stop offset="0.9167" stop-color="#ADA3CC"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#1A1622"/><stop offset="0.1667" stop-color="#231F2C"/><stop offset="0.25" stop-color="#2E2939"/><stop offset="0.3333" stop-color="#3B3547"/><stop offset="0.4167" stop-color="#484257"/><stop offset="0.5" stop-color="#575169"/><stop offset="0.5833" stop-color="#67607B"/><stop offset="0.6667" stop-color="#78708F"/><stop offset="0.75" stop-color="#8A81A3"/><stop offset="0.8333" stop-color="#9D93B8"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient></defs>
 <polygon class="spP" id="sp-piece-LU" points="308,318 400,462 400,598 306,642" fill="url(#sp-fondu-LU)"/>
 <polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
 <polygon class="spP" id="sp-piece-RU" points="630,290 690,290 722,318 722,598 630,642" fill="url(#sp-fondu-RU)"/>
@@ -545,7 +579,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <polygon class="spEcl" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
 <text class="spW" x="520" y="868" text-anchor="middle">NOÈSIS</text></svg>
   <!-- Accueil (personne non connectée seulement : html.bsNew) : phrase + 2 boutons, révélés après la séquence (maquette v34). -->
-  <p class="spPhr"><span class="spL">Viser haut. Planifier juste.</span><span class="spL">Converger ici.</span></p>
+  <p class="spPhr"><span class="spL">Viser haut.</span><span class="spL">Planifier juste.</span><span class="spL">Converger ici.</span></p>
   <div class="spCta" inert>
     <button type="button" class="spGo" id="bsStart" aria-haspopup="dialog">Commencer</button>
   </div>
@@ -559,6 +593,41 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <p class="spMsg" id="bsMsg" role="status"></p>
   </div>
 </div>
+<script>
+/* Le tableau « sort du noir » (10 déc. 2026) : tous les pixels partent du même noir et l'image entière apparaît en même temps ; plus un pixel est clair, plus il arrive tard (T = .30 + .70 · luminance^.85) ; couleurs conservées (pixel = couleur × f(t)), complet à 5,8 s. L'image d'origine (.bsImg) reste seule dessous : le canvas est retiré à la fin. Réduire les animations : affichage direct. */
+(function () {
+  var fx = document.querySelector('#bootSplash .bsStage'), B = window.bsFond;
+  if (!fx || !B || !document.documentElement.classList.contains('bsNew')) return;
+  try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) { return; }
+  var T0 = 2.2, DUR = 3.6, TD = .3, W = fx.clientWidth, H = fx.clientHeight;
+  if (!W || !H) return;
+  var cv = document.createElement('canvas'); cv.width = W; cv.height = H; fx.appendChild(cv);
+  var cx = cv.getContext('2d'); cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);   // noir de départ, avant que l'image soit lue
+  var im = new Image();
+  im.onerror = function () { cv.remove(); };
+  im.onload = function () {
+    var sc = Math.max(W / im.width, H / im.height), dw = im.width * sc, dh = im.height * sc;
+    var full = document.createElement('canvas'); full.width = W; full.height = H;
+    var fc = full.getContext('2d'); fc.drawImage(im, -(dw - W) * B.x, -(dh - H) * B.y, dw, dh);
+    var src = fc.getImageData(0, 0, W, H).data, N = W * H, Tt = new Float32Array(N);
+    for (var i = 0; i < N; i++) Tt[i] = TD + (1 - TD) * Math.pow((.299 * src[i * 4] + .587 * src[i * 4 + 1] + .114 * src[i * 4 + 2]) / 255, .85);
+    var out = cx.createImageData(W, H), o = out.data;
+    for (i = 0; i < N; i++) o[i * 4 + 3] = 255;
+    function frame(now) {
+      var p = (now / 1000 - T0) / DUR;
+      if (p < 0) { requestAnimationFrame(frame); return; }
+      if (p >= 1) { cv.remove(); return; }
+      for (var i = 0; i < N; i++) {
+        var f = p / Tt[i]; f = f > 1 ? 1 : 1 - Math.pow(1 - f, 2.2);
+        var k = i * 4; o[k] = src[k] * f; o[k + 1] = src[k + 1] * f; o[k + 2] = src[k + 2] * f;
+      }
+      cx.putImageData(out, 0, 0); requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  };
+  im.src = B.src;
+})();
+</script>
 <!-- Feuilles de style placées APRÈS l'écran de chargement : elles ne bloquent plus son premier rendu (le N est déjà là à l'arrivée, sans flash blanc). L'écran les recouvre jusqu'à ce que l'app soit prête. -->
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/css/composants.css">
