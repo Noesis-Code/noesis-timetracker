@@ -129,17 +129,27 @@
       var base = rangeGrid(st.avail[String(wdOf(adjDay))]), ov = (st.slots = st.slots || {})[adjDay] || {};
       var cand = base.length ? base.slice() : rangeGrid({ from: DEF_FROM, to: DEF_TO });
       Object.keys(ov).forEach(function (t) { if (cand.indexOf(t) < 0) cand.push(t); });
-      cand.sort(); var taken = (data.taken && data.taken[adjDay]) || [];
+      cand.sort(); var taken = (data.taken && data.taken[adjDay]) || [], spans = (data.takenSpans && data.takenSpans[adjDay]) || [], other = (data.elsewhere && data.elsewhere[adjDay]) || [];
+      // Chevauchement (durée + battement de chaque côté) : un rendez-vous déjà pris grise l'heure ; une heure offerte ailleurs demande confirmation (champs absents = rien).
+      function clash(t, o) { var B = Math.max(st.buffer, o.buffer || 0), s0 = toM(t), o0 = toM(o.time); return s0 < o0 + (o.duration || 0) + B && s0 + st.duration + B > o0; }
+      function wheres(t) { var seen = [], out = []; other.forEach(function (o) { if (clash(t, o) && seen.indexOf(o.where) < 0) { seen.push(o.where); out.push('« ' + o.where + ' »'); } }); return out; }
       cand.forEach(function (t) {
         var offered = ov[t] === true || (base.indexOf(t) >= 0 && ov[t] !== false), b = el('button', 'rdvSlot', t.replace(/^0/, '')); b.type = 'button';
         b.setAttribute('aria-pressed', offered ? 'true' : 'false');
-        if (taken.indexOf(t) >= 0) { b.disabled = true; b.setAttribute('aria-label', t + ' ' + tr('pris')); b.classList.add('taken'); }
+        var busy = taken.indexOf(t) >= 0 || spans.some(function (o) { var B = st.buffer, o0 = toM(o.time), s0 = toM(t); return s0 < o0 + o.duration + B && s0 + st.duration + B > o0; });
+        if (busy) { b.disabled = true; b.setAttribute('aria-label', t + ' ' + tr('pris')); b.classList.add('taken'); }
         b.addEventListener('click', function () {
+          var w = offered ? [] : wheres(t);
+          if (w.length) { // heure déjà offerte pour un AUTRE endroit de la même personne : confirmer, sinon l'heure n'est pas cochée
+            TMT.ui.confirm(tr('Cette heure est déjà offerte pour') + ' ' + w.join(', ') + '. ' + tr('Êtes-vous sûr de vouloir bloquer deux créneaux pour des activités différentes ? Si un rendez-vous est pris, l’heure sera bloquée pour les deux.'), { choices: [{ value: 'oui', label: tr('Oui, bloquer les deux') }, { value: false, label: tr('Annuler'), quiet: true }] }).then(function (v) { if (v === 'oui') apply(); });
+          } else apply();
+        });
+        function apply() {
           var o = st.slots[adjDay] = st.slots[adjDay] || {}, inBase = base.indexOf(t) >= 0;
           if (offered) { if (inBase) o[t] = false; else delete o[t]; } else { if (inBase) delete o[t]; else o[t] = true; }
           if (!Object.keys(o).length) delete st.slots[adjDay];
           paint(); changed();
-        });
+        }
         grid.appendChild(b);
       });
       box.appendChild(chips); box.appendChild(grid);
