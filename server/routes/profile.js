@@ -844,13 +844,15 @@ router.post('/login-email', (req, res) => {
 
 // « Continuer avec mon courriel » (9 déc. 2026) : un seul formulaire courriel + mot de passe.
 // Courriel connu = connexion (mêmes vérifications, limites et verrou que login-email). Courriel inconnu = création du compte ; le nom vient du courriel, le profil se précise ensuite (PUT /profile/onboarding).
+// Hachage factice (même coût que la vérification d'un vrai mot de passe) : une réponse « refusée » met autant de temps pour un courriel inconnu que pour un courriel connu.
+const DUMMY_PIN_RECORD = 'f'.repeat(32) + ':' + '0'.repeat(128);
 router.post('/email-continue', (req, res) => {
   const email = normalizeEmail(req.body && req.body.email);
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
   const pin = String((req.body && req.body.password) || '').trim();
   const known = db.prepare('SELECT id, pin FROM users WHERE LOWER(email) = ?').get(email.toLowerCase());
   if (known) {
-    if (!known.pin) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
+    if (!known.pin) { verifyPinRecord(pin, DUMMY_PIN_RECORD); return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' }); }
     req.params = { id: known.id };
     req.body = { pin };
     const send = res.json.bind(res);
@@ -860,7 +862,7 @@ router.post('/email-continue', (req, res) => {
   // Courriel inconnu : une seule tentative comptée, et toute demande qui ne peut pas créer le compte (conditions non acceptées, mot de passe faible) reçoit la MÊME réponse qu'un mauvais mot de passe, pour ne jamais révéler si un courriel existe. Le client valide la force du mot de passe avant d'envoyer.
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
   const name = (email.split('@')[0] || 'Moi').slice(0, 40);
-  if (req.body.termsAccepted !== true || !checkPasswordStrength(pin, { name, lastName: '', email }).ok) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
+  if (req.body.termsAccepted !== true || !checkPasswordStrength(pin, { name, lastName: '', email }).ok) { verifyPinRecord(pin, DUMMY_PIN_RECORD); return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' }); }
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
   const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
