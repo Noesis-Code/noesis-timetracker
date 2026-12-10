@@ -57,7 +57,6 @@
   --glass-calm-btn-line: rgba(243, 238, 232, .10);
   /* Accueil (10 déc. 2026) : verre liquide opaque (bas du N, R17), noir neutre des filtres de lisibilité et voile en dégradé posés sur la peinture */
   --glass-strong-line: rgba(255, 255, 255, .16);
-  --accueil-verre-n: rgba(243, 238, 232, .12);   /* bas du N : verre transparent sur le tableau */
   --accueil-noir: #000;
   --accueil-noir-rgb: 0, 0, 0;
   --accueil-voile: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .15) 40%, rgba(0, 0, 0, .2) 65%, rgba(0, 0, 0, .75));

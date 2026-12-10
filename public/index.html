@@ -140,50 +140,6 @@ html.bsNew #bootSplash .spN, html.bsNew #bootSplash .spPhr { filter: drop-shadow
    apparaissent par le MÊME fondu. L'état par défaut est l'état final (reduced-motion). Connecté : rien de tout cela. */
 #bootSplash .spPhr, #bootSplash .spCta { display: none; }
 html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsSettle 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
-/* Le N de chargement reste EXACTEMENT comme avant jusqu'à l'arrivée du tableau (7,9 s) ; alors, en même temps que lui : le dégradé du haut se fond dans la peinture (transparent au lieu de noir) et le bas du N (contours gardés) devient un verre transparent. */
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop { animation: bsPointe 3.6s ease-out 7.9s both; }
-@keyframes bsPointe { to { stop-color: #C4B9E6; stop-opacity: var(--op); } }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(1) { --op: 0.12; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(2) { --op: 0.14; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(3) { --op: 0.19; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(4) { --op: 0.24; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(5) { --op: 0.31; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(6) { --op: 0.38; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(7) { --op: 0.45; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(8) { --op: 0.53; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(9) { --op: 0.62; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(10) { --op: 0.71; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(11) { --op: 0.80; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(12) { --op: 0.90; }
-html.bsNew #bootSplash #sp-fondu-LU stop:nth-child(13) { --op: 1.00; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(1) { --op: 0.11; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(2) { --op: 0.12; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(3) { --op: 0.16; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(4) { --op: 0.20; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(5) { --op: 0.26; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(6) { --op: 0.33; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(7) { --op: 0.40; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(8) { --op: 0.48; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(9) { --op: 0.57; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(10) { --op: 0.67; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(11) { --op: 0.77; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(12) { --op: 0.88; }
-html.bsNew #bootSplash #sp-fondu-DU stop:nth-child(13) { --op: 1.00; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(1) { --op: 0.11; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(2) { --op: 0.13; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(3) { --op: 0.18; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(4) { --op: 0.23; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(5) { --op: 0.30; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(6) { --op: 0.37; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(7) { --op: 0.45; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(8) { --op: 0.53; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(9) { --op: 0.61; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(10) { --op: 0.70; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(11) { --op: 0.80; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(12) { --op: 0.90; }
-html.bsNew #bootSplash #sp-fondu-RU stop:nth-child(13) { --op: 1.00; }
-html.bsNew #bootSplash .spN .spO { animation: bsVerre 3.6s ease-out 7.9s both; }
-@keyframes bsVerre { from { fill: rgba(243, 238, 232, 0); } to { fill: var(--accueil-verre-n); } }
 html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
 html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }
@@ -604,7 +560,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
      à cet endroit) ; app.js ne fait que l'effacer, jamais l'afficher. -->
 <div id="bootSplash" role="status" aria-label="Chargement de Noèsis">
   <div class="bsFx" aria-hidden="true"><div class="bsStage"><div class="bsImg"></div></div><div class="bsVoile"></div><div class="bsFlt"></div><div class="bsZone"></div></div>
-  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-verre" x1="0" y1="0" x2="0" y2="1"><stop class="spVa" offset="0"/><stop class="spVb" offset="1"/></linearGradient><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#17131E"/><stop offset="0.0833" stop-color="#1C1824"/><stop offset="0.1667" stop-color="#25202E"/><stop offset="0.25" stop-color="#302B3B"/><stop offset="0.3333" stop-color="#3C3649"/><stop offset="0.4167" stop-color="#4A4459"/><stop offset="0.5" stop-color="#58526A"/><stop offset="0.5833" stop-color="#68617C"/><stop offset="0.6667" stop-color="#79718F"/><stop offset="0.75" stop-color="#8B82A4"/><stop offset="0.8333" stop-color="#9D94B9"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#181420"/><stop offset="0.1667" stop-color="#1F1B27"/><stop offset="0.25" stop-color="#282332"/><stop offset="0.3333" stop-color="#332E3F"/><stop offset="0.4167" stop-color="#403A4E"/><stop offset="0.5" stop-color="#4F485F"/><stop offset="0.5833" stop-color="#5F5871"/><stop offset="0.6667" stop-color="#706986"/><stop offset="0.75" stop-color="#837B9B"/><stop offset="0.8333" stop-color="#988EB3"/><stop offset="0.9167" stop-color="#ADA3CC"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#1A1622"/><stop offset="0.1667" stop-color="#231F2C"/><stop offset="0.25" stop-color="#2E2939"/><stop offset="0.3333" stop-color="#3B3547"/><stop offset="0.4167" stop-color="#484257"/><stop offset="0.5" stop-color="#575169"/><stop offset="0.5833" stop-color="#67607B"/><stop offset="0.6667" stop-color="#78708F"/><stop offset="0.75" stop-color="#8A81A3"/><stop offset="0.8333" stop-color="#9D93B8"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient></defs>
+  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#17131E"/><stop offset="0.0833" stop-color="#1C1824"/><stop offset="0.1667" stop-color="#25202E"/><stop offset="0.25" stop-color="#302B3B"/><stop offset="0.3333" stop-color="#3C3649"/><stop offset="0.4167" stop-color="#4A4459"/><stop offset="0.5" stop-color="#58526A"/><stop offset="0.5833" stop-color="#68617C"/><stop offset="0.6667" stop-color="#79718F"/><stop offset="0.75" stop-color="#8B82A4"/><stop offset="0.8333" stop-color="#9D94B9"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#181420"/><stop offset="0.1667" stop-color="#1F1B27"/><stop offset="0.25" stop-color="#282332"/><stop offset="0.3333" stop-color="#332E3F"/><stop offset="0.4167" stop-color="#403A4E"/><stop offset="0.5" stop-color="#4F485F"/><stop offset="0.5833" stop-color="#5F5871"/><stop offset="0.6667" stop-color="#706986"/><stop offset="0.75" stop-color="#837B9B"/><stop offset="0.8333" stop-color="#988EB3"/><stop offset="0.9167" stop-color="#ADA3CC"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#15111C"/><stop offset="0.0833" stop-color="#1A1622"/><stop offset="0.1667" stop-color="#231F2C"/><stop offset="0.25" stop-color="#2E2939"/><stop offset="0.3333" stop-color="#3B3547"/><stop offset="0.4167" stop-color="#484257"/><stop offset="0.5" stop-color="#575169"/><stop offset="0.5833" stop-color="#67607B"/><stop offset="0.6667" stop-color="#78708F"/><stop offset="0.75" stop-color="#8A81A3"/><stop offset="0.8333" stop-color="#9D93B8"/><stop offset="0.9167" stop-color="#B0A6CF"/><stop offset="1" stop-color="#C4B9E6"/></linearGradient></defs>
 <polygon class="spP" id="sp-piece-LU" points="308,318 400,462 400,598 306,642" fill="url(#sp-fondu-LU)"/>
 <polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
 <polygon class="spP" id="sp-piece-RU" points="630,290 690,290 722,318 722,598 630,642" fill="url(#sp-fondu-RU)"/>
