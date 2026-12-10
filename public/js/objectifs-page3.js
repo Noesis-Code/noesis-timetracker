@@ -880,7 +880,10 @@
   // de la couleur de l'activité ou du pôle affilié, anneau gris neutre sans couleur si l'événement n'est pas affilié ; 0 ou 1 événement = rien. Partagé avec la bande de Tâches (aujourdhui.js).
   TMT.fillDayChips = function (box, tasks, events) {
     box.textContent = ''; events = TMT.evFilter ? TMT.evFilter(events) : events;
-    if (!events || events.length < 2) return;
+    // Nombre de tâches du jour : petit chiffre gris sous le numéro (10 déc. 2026, demande de Gaspard) ; puis un point par événement (3 au plus) dès le premier.
+    var n = (tasks || []).length;
+    if (n) { var k = document.createElement('span'); k.className = 'goalsCalCount'; k.textContent = String(n); k.title = n + ' ' + (n > 1 ? t('tâches') : t('tâche')); box.appendChild(k); }
+    if (!events || !events.length) return;
     var dots = document.createElement('span'); dots.className = 'goalsCalDots'; dots.title = events.map(function (e) { return e.title; }).join(' · ');
     events.slice(0, 3).forEach(function (ev) {
       var d = document.createElement('i'), c = TMT.eventColor(ev); d.className = 'goalsCalDot' + (c ? '' : ' none'); if (c) d.style.background = c; dots.appendChild(d);
