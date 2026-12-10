@@ -27,7 +27,7 @@ Apple (guideline 4.2) refuse une coque qui ne charge qu'une adresse distante : s
 
 ### TestFlight « staging en direct » (iOS, 10 déc. 2026)
 
-Un build TestFlight qui charge le site de staging à distance (`server.url`, `CAP_IOS_STAGING=1`) : l'app affiche toujours le dernier staging déployé. **Jamais à soumettre à Apple** (guideline 4.2) : il s'appelle « Noèsis STAGING » ; seul le build `production` (paquet embarqué) part en revue.
+**Identifiant et fiche séparés (`com.compagnienoesis.app.staging`, icône à bandeau orange) : voir `docs/mobile/testflight-staging.md`.** Un build TestFlight qui charge le site de staging à distance (`server.url`, `CAP_IOS_STAGING=1`) : l'app affiche toujours le dernier staging déployé. **Jamais à soumettre à Apple** (guideline 4.2) : il s'appelle « Noèsis STAGING » ; seul le build `production` (paquet embarqué) part en revue.
 
 1. GitHub > Actions > « iOS » > Run workflow > `cible` = `staging` (jamais lancé automatiquement ; secrets ASC_* déjà en place).
 2. Compter environ 10 à 15 minutes ; le build apparaît ensuite dans App Store Connect > TestFlight (traitement Apple en plus, quelques minutes).

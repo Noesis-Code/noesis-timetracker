@@ -48,3 +48,4 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - [objectifs/scenarios-retard.md](objectifs/scenarios-retard.md) : Compte B de test (staging) : cinq activités S1 à S5, une par scénario de la règle de retard, données calculées par rapport au jour de création, ce que Gaspard fait et voit
 - [membres/appartenance-par-categorie.md](membres/appartenance-par-categorie.md) : modèle d'appartenance d'un membre à une catégorie (activité, pôle, secteur), routes (formes JSON), portée par endpoint, règles des activités partagées (objectifs, tâches), endroits du client qui créent des tâches.
 - [mobile/coques-sans-achat.md](mobile/coques-sans-achat.md) : coques iOS/Android sans aucun élément d'achat d'Expansion (détection, éléments retirés, refus serveur, points non vérifiés)
+- [mobile/testflight-staging.md](mobile/testflight-staging.md) : TestFlight lié à staging (identifiant `.staging`, fiche et icône séparées, étapes Apple d'Émilien, limites)

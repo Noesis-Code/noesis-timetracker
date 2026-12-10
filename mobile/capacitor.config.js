@@ -5,12 +5,14 @@ const ios = process.env.CAP_TARGET === 'ios';
 // Build TestFlight « staging en direct » (CAP_IOS_STAGING=1) : iOS charge le site de staging à distance (server.url), un seul build suit toujours le dernier staging déployé.
 // JAMAIS pour l'App Store : Apple refuse une coque qui ne charge qu'une adresse distante (4.2). Cookies et fetch restent ceux du WebView (même origine), sans CapacitorHttp.
 const iosStaging = ios && process.env.CAP_IOS_STAGING === '1';
+// Identifiant distinct pour staging : fiche App Store Connect, profils et icône séparés de la production (ne remplace plus l'app de production sur l'iPhone).
+const STAGING_APP_ID = 'com.compagnienoesis.app.staging';
 const STAGING_SERVER = process.env.CAP_STAGING_SERVER || 'https://web-staging-6d1b.up.railway.app';
 
 module.exports = iosStaging
   ? {
-      appId: 'com.compagnienoesis.app',
-      appName: 'Noèsis',
+      appId: STAGING_APP_ID,
+      appName: 'Noèsis STAGING',
       webDir: 'www-ios',
       backgroundColor: '#000000',
       server: { url: STAGING_SERVER, cleartext: false },
