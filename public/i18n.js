@@ -1040,6 +1040,8 @@
     'Trop de tentatives. Réessaie dans quelques minutes.': 'Too many attempts. Try again in a few minutes.',
     'Quel est votre profil ?': 'What is your profile?',
     'Pour adapter la suite.': 'To tailor what comes next.',
+    "J'accepte les": 'I accept the',
+    'conditions': 'terms',
     'Étudiant': 'Student',
     'Indépendant': 'Self-employed',
     'Parent': 'Parent',

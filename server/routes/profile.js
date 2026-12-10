@@ -572,7 +572,8 @@ router.put('/profile/onboarding', (req, res) => {
   if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
   if (body.step === 'profil') {
     if (PROFILE_TYPES.indexOf(body.profileType) === -1) return res.status(400).json({ error: 'Choisis un profil.' });
-    db.prepare('UPDATE users SET profileType = ?, accountType = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', user.id);
+    if (body.termsAccepted !== true) return res.status(400).json({ error: 'Accepte les conditions et la politique de confidentialité pour continuer.' }); // Loi 25 : consentement explicite (case cochée)
+    db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
     const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
     if (!name) return res.status(400).json({ error: user.accountType === 'entreprise' ? "Indique le nom de l'entreprise." : 'Indique ton prénom.' });

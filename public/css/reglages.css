@@ -172,6 +172,7 @@
 #onbSteps .btnBrique, #onbSteps .cmpBtn { width: 100%; }
 #onbAiHost { text-align: left; margin-bottom: 16px; }
 #onbIdStep .btnBrique { margin-top: 8px; }
+#onbProfileStep .pollFormRow { align-items: flex-start; margin: 16px 0; text-align: left; } /* case des conditions (Loi 25, 10 déc. 2026) : composant .pollFormRow existant, calée à gauche entre les choix et Continuer */
 #onbIdStep .onbLegalText { margin: 8px 0 0; font-size: 13px; color: var(--text-light); text-align: center; } /* « En continuant, tu acceptes… » : phrase discrète sous Continuer (10 déc. 2026) */
 #onbCodeStep .btnBrique { margin-top: 8px; }
 #onbPwdStep .cmpBtn { margin-top: 8px; }
