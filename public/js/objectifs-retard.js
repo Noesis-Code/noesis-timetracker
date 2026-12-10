@@ -22,7 +22,7 @@
     c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true');
     head.appendChild(TMT.ui.closeBtn(function () { refuse(f); }, tr('Fermer')));
     c.appendChild(head);
-    c.appendChild(el('h2', 'retTitle', tr('Ajuste ton temps')));
+    c.appendChild(el('h2', 'retTitle', tr('Ajustez votre temps')));
     var planned = f.cause === 'planifie';
     c.appendChild(el('p', 'retLine', tr(planned
       ? 'Écart de plus de 20 % : {h} planifiées par semaine pour {o} d’objectif (+{pct} %).'

@@ -461,7 +461,7 @@
     function tpScreen1() {
       var e = tp.e, page = el('div', 'objTPage'), rows = [];
       page.appendChild(el('p', 'cmpBlockTitle', tr('Heures par semaine')));
-      rows.push({ label: e.up.kind === 'total' ? tr('Toutes tes activités') : e.up.label, ref: refOf(e, 'up'), chrono: e.up.passeMin, avant: e.up.prevuMin }); // niveau du dessus : lecture seule
+      rows.push({ label: e.up.kind === 'total' ? tr('Toutes vos activités') : e.up.label, ref: refOf(e, 'up'), chrono: e.up.passeMin, avant: e.up.prevuMin }); // niveau du dessus : lecture seule
       rows.push({ label: e.me.label, ref: refOf(e, 'me', e.me.key), chrono: e.me.passeMin, avant: e.me.prevuMin, apres: tp.valueMin, edit: { label: tr('Prévu'), onPick: function (v) { tpCommit(v); } } }); // niveau choisi : l'après est modifiable (violet)
       page.appendChild(objTable({ levelLabel: tr(e.level === 'activite' ? 'Activité' : e.level === 'pole' ? 'Pôle' : 'Secteur'), rows: rows }).node);
       if (tp.sugg) page.appendChild(el('p', 'hint objTNote', tpSentence()));
@@ -834,8 +834,8 @@
     }
     function validDesc(final) {
       form.title = titleIn.value.trim();
-      if (!form.title) { msg.textContent = tr('Écris ton objectif.'); return false; }
-      if (final && noActivity()) { msg.textContent = tr('Choisis une activité.'); return false; }
+      if (!form.title) { msg.textContent = tr('Écrivez votre objectif.'); return false; }
+      if (final && noActivity()) { msg.textContent = tr('Choisissez une activité.'); return false; }
       return true;
     }
     function innerOf() { if (weeklyPossible(form)) return form.weeklyOn ? 'hebdomadaires' : 'periodiques'; return multiPeriods() ? form.innerGoals : 'hebdomadaires'; }
@@ -843,13 +843,13 @@
       if (!validDesc(true)) return;
       if (cur === 'temps' && form.parentId && form._rdKey !== rdKey()) { stepBtn.disabled = true; redessinStep().then(function () { stepBtn.disabled = false; if (form.rdNeeded) { show('inf'); } else finishAll(); }); return; } // dernier écran (hebdomadaire) : les modifications proposées passent avant la création
       if (form.ratt && form.ratt.key !== rattKey2()) { form.parentId = null; form.parentRel = null; } // l'activité a changé après la proposition de rattachement : plus de parent
-      if (!form.dateOk || !form.endDate) { msg.textContent = tr('Indique la date de l’échéance.'); return; }
+      if (!form.dateOk || !form.endDate) { msg.textContent = tr('Indiquez la date de l’échéance.'); return; }
       if (form.endDate <= todayLocal()) { msg.textContent = MSG_ECH; return; }
       stepBtn.disabled = true; msg.textContent = '';
       var t = targets()[0], actName = t ? t.name : '', first = null, fin = function (p) { return p; }; // (voile retiré le 20 nov. 2026) de confirmation qui attend l'utilisateur
       // Sans réseau (20 nov. 2026) : l'objectif entre dans la file hors ligne (même voie que les tâches, une clé d'idempotence) ; le panneau se ferme comme après une création, l'objectif s'affiche en attente dans l'arbre, et le serveur applique ses règles au retour du réseau (refus = visible avec son message).
       function queueOffline() {
-        if (!TMT.offlineObjectifs) return Promise.reject(new Error(tr('Hors ligne — connecte-toi à internet pour continuer.')));
+        if (!TMT.offlineObjectifs) return Promise.reject(new Error(tr('Hors ligne — connectez-vous à internet pour continuer.')));
         return Promise.resolve(t.id).then(function (aid) {
           var body = { term: form.term, cadence: cadenceNow(), inner: innerOf(), level: form.level, poleKey: form.poleKey, categoryKey: form.categoryKey, hoursPerWeek: form.hoursBy[t.key] || null, niveau: nivBody(), niveauType: niv.type || undefined, nature: form.natureIdx === 0 ? 'maintenance' : form.natureIdx === 1 ? 'developpement' : undefined, description: form.description, resume: String(form.resume || '').trim() || undefined, parentRel: form.parentRel, refus: form.refused, proposedEnd: form.proposedEnd, dateFixe: form.dateFixe === true, title: form.title, activityId: aid, startDate: form.startDate, endDate: form.endDate, amount: form.amount, unit: form.unit, periodWeeks: form.periodWeeks, weekly: innerOf() !== 'periodiques', parentId: form.parentId };
           return TMT.offlineObjectifs.add(aid, form.title, body);
@@ -1060,7 +1060,7 @@
     dock.classList.add('expSave', 'objDockBar'); stepLabel.textContent = tr('Enregistrer'); stepPos.textContent = ''; stepBtn.setAttribute('aria-label', tr('Enregistrer')); stepBtn.disabled = true; advance = save; ficheEnd = onEnd || null; closeGuard = function () { return !stepBtn.disabled; };
     paint();
   }
-  function offerBtn() { return btn('cmpBtn cmpBtnIdle objOffer', tr('Génère automatiquement tes tâches avec Noèsis'), function () { if (TMT.openOffer1CheckoutModal) TMT.openOffer1CheckoutModal(); }); }
+  function offerBtn() { return btn('cmpBtn cmpBtnIdle objOffer', tr('Générez automatiquement vos tâches avec Noèsis'), function () { if (TMT.openOffer1CheckoutModal) TMT.openOffer1CheckoutModal(); }); }
   // MODE ÉTENDRE (arbre) : le panneau porte le titre commun du macro (modifiable, jamais en silence) ; la barre devient « Enregistrer » pleine largeur (grisée tant que rien n'a changé, violette ensuite) ; ✕ annule.
   // cfg : { title (null = pas de champ), hint, canSave(), onTitle(t), onSave(), onCancel() } -> { setTitle, setHint, setEnabled }
   function openExtend(cfg) { // plus de panneau : seule la barre « Nouvel objectif… » devient le bouton Enregistrer (Séparer sur une fusion existante), gris tant que rien n'a changé (R35)
@@ -1157,7 +1157,7 @@
         var tIn = el('input'); tIn.type = 'text'; tIn.maxLength = 140; tIn.value = form.title; tIn.setAttribute('aria-label', tr('Titre'));
         tIn.addEventListener('input', function () { form.title = tIn.value; sync(); }); panelBody.appendChild(field(tr('Titre'), tIn));
       }
-      var guideBox = el('div', 'objGuide'); var descBody = el('div'); descBody.appendChild(el('p', 'hint', tr('Sert à ranger tes tâches et à proposer des objectifs'))); descBody.appendChild(guideBox);
+      var guideBox = el('div', 'objGuide'); var descBody = el('div'); descBody.appendChild(el('p', 'hint', tr('Sert à ranger vos tâches et à proposer des objectifs'))); descBody.appendChild(guideBox);
       var restBox = el('div', 'objGuide'); // les six autres questions : sous « Avancé » (comme à la création)
       function paintG(f) { paintGuideInto(guideBox, form, function () { sync(); }, f, 'main'); }
       paintG();
@@ -1180,7 +1180,7 @@
       hVal.appendChild(hIn); hVal.appendChild(el('span', null, 'h')); hRow.appendChild(el('span', null, tr('Heures par semaine'))); hRow.appendChild(hVal); var hBody = el('div'), hTab = el('div'); hBody.appendChild(hTab); hTab.appendChild(hRow);
       api('GET', '/api/objectifs/temps?activityId=' + encodeURIComponent(o.activity.id) + '&level=' + (o.level || 'activite') + (o.poleKey ? '&poleKey=' + encodeURIComponent(o.poleKey) : '') + (o.categoryKey ? '&categoryKey=' + encodeURIComponent(o.categoryKey) : '') + '&endDate=' + encodeURIComponent(o.endDate)).then(function (e) {
         if (!e || !e.up || !e.me) return;
-        var rows = [{ label: e.up.kind === 'total' ? tr('Toutes tes activités') : e.up.label, ref: refOf(e, 'up'), chrono: e.up.passeMin, avant: e.up.prevuMin }, { label: e.me.label, ref: refOf(e, 'me', e.me.key), chrono: e.me.passeMin, avant: o.hoursPerWeek != null ? Math.round(o.hoursPerWeek * 60) : 0, apres: hoursMin(), edit: { label: tr('Prévu'), onPick: function (v) { form.hours = v > 0 ? Math.round(v / 6) / 10 : null; hIn.value = form.hours != null ? String(form.hours) : ''; byRefresh(true); sync(); } } }];
+        var rows = [{ label: e.up.kind === 'total' ? tr('Toutes vos activités') : e.up.label, ref: refOf(e, 'up'), chrono: e.up.passeMin, avant: e.up.prevuMin }, { label: e.me.label, ref: refOf(e, 'me', e.me.key), chrono: e.me.passeMin, avant: o.hoursPerWeek != null ? Math.round(o.hoursPerWeek * 60) : 0, apres: hoursMin(), edit: { label: tr('Prévu'), onPick: function (v) { form.hours = v > 0 ? Math.round(v / 6) / 10 : null; hIn.value = form.hours != null ? String(form.hours) : ''; byRefresh(true); sync(); } } }];
         hTab.textContent = ''; hTab.appendChild(objTable({ levelLabel: tr(e.level === 'activite' ? 'Activité' : e.level === 'pole' ? 'Pôle' : 'Secteur'), rows: rows }).node);
       }).catch(function () {});
       panelBody.appendChild(accRow(tr('Temps'), function () { return form.hours != null ? form.hours + ' h' : '—'; }, hBody));
@@ -1244,7 +1244,7 @@
         var t = [];
         if (it.hoursAfter != null && it.hoursBefore !== it.hoursAfter) t.push(fmtHh(it.hoursBefore) + ' → ' + fmtHh(it.hoursAfter) + ' ' + tr('par semaine'));
         if (it.activityName) t.push(it.activityName);
-        if (it.belowHabit) t.push('⚠ ' + tr('moins que ton temps habituel') + ' (' + fmtHh(it.habit) + ')');
+        if (it.belowHabit) t.push('⚠ ' + tr('moins que votre temps habituel') + ' (' + fmtHh(it.habit) + ')');
         return t.join(' · ');
       }
       function applyPreview() {
@@ -1286,7 +1286,7 @@
           });
         }).catch(function (e) { msg.textContent = (e && e.message) || tr('Impossible pour le moment.'); });
       });
-      if (!o.isMacro) { var genBody = el('div'); genBody.appendChild(el('p', 'hint', tr('Noèsis propose jusqu’à 8 objectifs plus petits sous celui-ci. Rien n’est créé avant ton Oui.'))); genBody.appendChild(gen); panelBody.insertBefore(accRow(tr('Générer les inférieurs'), function () { return ''; }, genBody), advBox); }
+      if (!o.isMacro) { var genBody = el('div'); genBody.appendChild(el('p', 'hint', tr('Noèsis propose jusqu’à 8 objectifs plus petits sous celui-ci. Rien n’est créé avant votre Oui.'))); genBody.appendChild(gen); panelBody.insertBefore(accRow(tr('Générer les inférieurs'), function () { return ''; }, genBody), advBox); }
       var del = btn('cmpBtn cmpBtnDanger', tr('Supprimer'), function () { confirmDelete(id, o.title, function () { load(); endFlow(); }, function (e) { msg.textContent = (e && e.message) || tr('Impossible pour le moment.'); }, !!o.isMacro); }); /* suppression existante (confirmation TMT.ui.confirm), dans la fiche : rouge, tout en bas (R4, R28) */
       var rare = el('div', 'objRare'); rare.appendChild(del); panelBody.appendChild(rare); // action rare, tout en bas, rouge (R4, R28) ; un objectif se supprime seulement
       function save() {

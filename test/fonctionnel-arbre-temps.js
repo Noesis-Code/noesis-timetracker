@@ -401,7 +401,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
     assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /^\d+ activités$|^Toutes$/.test(q(W, 'otActName')._text) && qa(body(), 'goalsPlacementWhere').length === 1, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
-    assert(S.sheet === 'par' && /Choisis une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
+    assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();
     // Fichiers : aucune couleur en dur, ✕ de la feuille = composant de fermeture, aucune poignée dans le CSS
     const cssT = rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '');

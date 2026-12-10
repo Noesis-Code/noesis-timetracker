@@ -103,7 +103,7 @@
                    après l'enregistrement (reloadGoalsAll() →
                    refreshGoalsDetailPageIfOpen() → renderActivityGoals()),
                    sans code supplémentaire ici. -->
-              <p class="goalMainEmptyHint" id="activityGoalsMainEmptyHint">Les objectifs hebdomadaires te seront ensuite proposés automatiquement.</p>
+              <p class="goalMainEmptyHint" id="activityGoalsMainEmptyHint">Les objectifs hebdomadaires vous seront ensuite proposés automatiquement.</p>
               <div class="goalMainSaveRow">
                 <button type="button" class="cmpRemove cmpRemove--corner hidden" id="activityGoalsMainDeleteBtn" aria-label="Supprimer cet objectif"></button>
                 <button type="button" class="goalMainSaveBtn hidden" id="activityGoalsMainCancelBtn">Annuler</button>
@@ -331,7 +331,7 @@
     var closeBtn = TMT.ui.closeBtn(null, t('Fermer'));
     header.appendChild(title); header.appendChild(closeBtn); card.appendChild(header);
     var hint = document.createElement('p'); hint.className = 'meta';
-    hint.textContent = t('Modifie ou vide une ligne, puis valide. Rien n’est enregistré avant ta validation.');
+    hint.textContent = t('Modifiez ou videz une ligne, puis validez. Rien n’est enregistré avant votre validation.');
     card.appendChild(hint);
     var inputs = [];
     var scroll = document.createElement('div'); scroll.className = 'goalsPlacementScroll'; card.appendChild(scroll);
@@ -590,7 +590,7 @@
     }
     var desc = document.createElement('textarea');
     desc.className = 'goalWeeklyEditDesc'; desc.rows = 5; desc.maxLength = 600;
-    desc.placeholder = t('Décris plus précisément cet objectif : ce que tu veux accomplir, comment tu sauras que c’est fait. Plus c’est précis, mieux Noèsis planifie pour toi.');
+    desc.placeholder = t('Décrivez plus précisément cet objectif : ce que vous voulez accomplir, comment vous saurez que c’est fait. Plus c’est précis, mieux Noèsis planifie pour vous.');
     desc.value = d.desc;
     function fitDesc() { desc.style.height = 'auto'; desc.style.height = Math.max(150, desc.scrollHeight + 2) + 'px'; }
     desc.addEventListener('input', function () { d.desc = desc.value; fitDesc(); });
@@ -1060,7 +1060,7 @@
         }
         api('PATCH', url, body).then(function (r) {
           evDaysCache = { key: '', at: 0, days: {} }; document.dispatchEvent(new CustomEvent('tmt:events')); if (onDone) onDone();
-          if (isRdv && r && r.mail === 'failed') { msg.textContent = t('Le courriel n’a pas pu partir. Écris toi-même à') + ' ' + ((ed && ed.name) || '') + ' : ' + ((ed && ed.email) || r.email || ''); ok.disabled = false; ok.textContent = t('Fermer'); ok.onclick = function (e) { e.preventDefault(); close(); }; return; } // repli visible, comme à l'annulation
+          if (isRdv && r && r.mail === 'failed') { msg.textContent = t('Le courriel n’a pas pu partir. Écrivez directement à') + ' ' + ((ed && ed.name) || '') + ' : ' + ((ed && ed.email) || r.email || ''); ok.disabled = false; ok.textContent = t('Fermer'); ok.onclick = function (e) { e.preventDefault(); close(); }; return; } // repli visible, comme à l'annulation
           close();
         }).catch(function (e) { ok.disabled = false; msg.textContent = (e && e.message) || t('Heures invalides.'); });
         return;
@@ -1390,7 +1390,7 @@
     mainCardEl.classList.toggle('mainEditing', editing);
     mainSaveBtn.classList.toggle('iconBtn', editing); mainSaveBtn.classList.toggle('btnBrique', editing);
     cancelBtn.classList.toggle('goalMainCancelPlain', editing);
-    descIn.placeholder = t('Décris plus précisément cet objectif : ce que tu veux accomplir, comment tu sauras que c’est fait. Plus c’est précis, mieux Noèsis planifie pour toi.');
+    descIn.placeholder = t('Décrivez plus précisément cet objectif : ce que vous voulez accomplir, comment vous saurez que c’est fait. Plus c’est précis, mieux Noèsis planifie pour vous.');
     if (editing) {
       if (descIn.dataset.editFor !== curKey) { descIn.value = period.mainGoalDescription || ''; descIn.dataset.editFor = curKey; }
       // Hauteur ajustée au contenu (sans défilement) : le champ occupe toute la bulle.

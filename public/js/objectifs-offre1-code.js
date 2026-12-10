@@ -23,7 +23,7 @@
         <button type="button" class="cmpClose" id="offer1CodeClose" aria-label="Fermer">✕</button>
       </div>
       <div class="accompScroll">
-        <p class="hint">Entre ton code d’accès gratuit à Expansion.</p>
+        <p class="hint">Entrez votre code d’accès gratuit à Expansion.</p>
         <div class="accompBox">
           <div class="accompBoxRow">
             <input type="text" id="offer1CodeInput" class="offer1CodeInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Code d’accès" aria-label="Code d’accès">
@@ -37,10 +37,10 @@
   $('offer1CodeClose').addEventListener('click', function () { $('offer1CodePage').classList.add('hidden'); });
   function submitCode() {
     var code = $('offer1CodeInput').value.trim();
-    if (!code) { $('offer1CodeMsg').textContent = t('Entre un code.'); return; }
+    if (!code) { $('offer1CodeMsg').textContent = t('Entrez un code.'); return; }
     $('offer1CodeMsg').textContent = t('Vérification…');
     TMT.api('POST', '/api/offer1/redeem', { code: code }).then(function (r) {
-      if (!r || r.hasAccess !== true) { $('offer1CodeMsg').textContent = t('Erreur. Réessaie.'); return; }
+      if (!r || r.hasAccess !== true) { $('offer1CodeMsg').textContent = t('Erreur. Réessayez.'); return; }
       $('offer1CodePage').classList.add('hidden');
       var l = $('offer1CodeLink'); if (l) l.classList.add('hidden');
     }).catch(function (err) { $('offer1CodeMsg').textContent = (err && err.message) || t('Code invalide.'); });

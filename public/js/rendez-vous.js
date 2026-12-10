@@ -153,7 +153,7 @@
         grid.appendChild(b);
       });
       box.appendChild(chips); box.appendChild(grid);
-      box.appendChild(el('p', 'hint', tr('Touche une heure pour l’offrir ou la retirer. Une heure grisée est déjà prise.')));
+      box.appendChild(el('p', 'hint', tr('Touchez une heure pour l’offrir ou la retirer. Une heure grisée est déjà prise.')));
       return box;
     }
     function copyRow(link, label) {
@@ -191,12 +191,12 @@
     function paintLast() {
       // 4. Message type du courriel envoyé au client (confirmation, déplacement, annulation)
       body.appendChild(el('p', 'cmpBlockTitle', tr('Message du courriel')));
-      var ta = el('textarea', 'rdvMsg'); ta.rows = 3; ta.maxLength = 500; ta.value = st.message || ''; ta.placeholder = tr('Bonjour, voici les détails de ton rendez-vous.'); ta.setAttribute('aria-label', tr('Message du courriel'));
+      var ta = el('textarea', 'rdvMsg'); ta.rows = 3; ta.maxLength = 500; ta.value = st.message || ''; ta.placeholder = tr('Bonjour, voici les détails de votre rendez-vous.'); ta.setAttribute('aria-label', tr('Message du courriel'));
       ta.addEventListener('input', function () { st.message = ta.value; changed(); });
       body.appendChild(ta);
       platformsBlock();
       // Lien à partager (créé à l'activation)
-      if (!data.token) body.appendChild(el('p', 'hint', tr('Le lien apparaît dès que tu termines et actives.')));
+      if (!data.token) body.appendChild(el('p', 'hint', tr('Le lien apparaît dès que vous terminez et activez.')));
       if (data.token) {
         var link = location.origin + '/rdv/' + data.token;
         var lrow = el('div', 'rdvLink');
@@ -299,14 +299,14 @@
     var root = el('div', 'rdvTask hidden');
     function fail(m) { return TMT.ui.confirm(m, { ok: 'OK' }); }
     function after(r) { // repli : si le courriel n'est pas parti, on le dit et on donne l'adresse
-      var p = r && r.mail === 'failed' ? TMT.ui.confirm(tr('Le courriel n’a pas pu partir. Écris toi-même à') + ' ' + (r.name || '') + ' : ' + (r.email || ''), { ok: 'OK' }) : Promise.resolve();
+      var p = r && r.mail === 'failed' ? TMT.ui.confirm(tr('Le courriel n’a pas pu partir. Écrivez directement à') + ' ' + (r.name || '') + ' : ' + (r.email || ''), { ok: 'OK' }) : Promise.resolve();
       return p.then(function () { if (onDone) onDone(); });
     }
     TMT.api('GET', '/api/rendez-vous/' + task.id).then(function (d) {
       var p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: d.tz || 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(d.start)).forEach(function (x) { p[x.type] = x.value; });
       root.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous')));
       root.appendChild(el('p', 'hint', (d.name || '') + (d.email ? ' · ' + d.email : '')));
-      if (d.mail === 'failed') root.appendChild(el('p', 'hint', tr('Le courriel de confirmation n’a pas pu partir. Écris toi-même à') + ' ' + (d.email || '') + '.'));
+      if (d.mail === 'failed') root.appendChild(el('p', 'hint', tr('Le courriel de confirmation n’a pas pu partir. Écrivez directement à') + ' ' + (d.email || '') + '.'));
       var di = el('input'); di.type = 'date'; di.value = p.year + '-' + p.month + '-' + p.day; di.setAttribute('aria-label', tr('Jour'));
       var ti = el('input'); ti.type = 'time'; ti.step = 300; ti.value = p.hour + ':' + p.minute; ti.setAttribute('aria-label', tr('Heure'));
       var rg = el('div', 'rdvRange'); rg.appendChild(di); rg.appendChild(el('span', null, '·')); rg.appendChild(ti);

@@ -62,7 +62,7 @@
     <div id="docTasksChangesPop" class="docTasksPop hidden" role="dialog" aria-label="Modifications proposées">
       <div class="docTasksPopCard cmpGlass">
         <div class="docTasksDriveHead"><strong id="docTasksChangesTitle">Modifications proposées</strong><button type="button" class="cmpClose" id="docTasksChangesClose" aria-label="Fermer">✕</button></div>
-        <p id="docTasksChangesHint" class="docTasksMeta">Rien ne change sans ta validation. Décoche ou supprime ce que tu refuses ; un refus n’est pas reproposé.</p>
+        <p id="docTasksChangesHint" class="docTasksMeta">Rien ne change sans votre validation. Décochez ou supprimez ce que vous refusez ; un refus n’est pas reproposé.</p>
         <div id="docTasksChangesBox" class="docTasksPopList"><div id="docTasksChangesTasks"></div></div>
         <div id="docTasksChangesToast" class="docTasksPopToast"></div>
         <div id="docTasksPTasksBar" class="ptBar hidden"><div id="docTasksPDots" class="ptDots"></div><button type="button" id="docTasksPTasksApply" class="docTasksApplyBtn">Ajouter la sélection</button></div>
@@ -144,7 +144,7 @@
   function submit(text) {
     if (busy) return;
     var instruction = String(text || '').trim();
-    if (!instruction) { msg('Écris une consigne.'); return; }
+    if (!instruction) { msg('Écrivez une consigne.'); return; }
     $('docTasksPage').classList.remove('hidden');
     busy = true; pendingMode = false; msg(''); $('docTasksResults').innerHTML = '';
     var req = driveFile
@@ -162,7 +162,7 @@
           if (d.invalide) why.push(d.invalide + ' trop vague(s) ou recopiée(s) de l’objectif');
           notes.push('L’IA a trouvé ' + r.found + ' tâches, ' + proposals.length + ' affichées' + (why.length ? ' (' + why.join(', ') + ')' : '') + '.');
         }
-        if (r.repaired) notes.push('La réponse de l’IA a été coupée : seules les tâches complètes sont affichées. Relance pour obtenir la suite.');
+        if (r.repaired) notes.push('La réponse de l’IA a été coupée : seules les tâches complètes sont affichées. Relancez pour obtenir la suite.');
         if (r.changes) { notes.push(r.changes + ' modification(s) proposée(s) sur l’existant : voir « Modifications proposées ».'); loadChanges(); }
         msg(notes.join(' '));
         render(r);
@@ -200,7 +200,7 @@
       return;
     }
     var q = norm(folderQuery);
-    if (!q) { box.innerHTML = '<p class="hint">Écris les premières lettres du nom.</p>'; return; }
+    if (!q) { box.innerHTML = '<p class="hint">Écrivez les premières lettres du nom.</p>'; return; }
     var m = folderList.filter(function (f) { return norm(f.name).indexOf(q) === 0; }).slice(0, 8);
     box.innerHTML = m.length ? m.map(function (f) { return '<button type="button" class="docTasksPick" data-d="folder" data-id="' + esc(f.id) + '">' + FOLDER_ICON + esc(f.name) + '</button>'; }).join('')
       : '<p class="hint">' + (folderLoading ? '' : 'Aucun dossier ne commence par ces lettres.') + '</p>';
@@ -307,10 +307,10 @@
     }
     if (!s.connected) {
       html = '<div class="docTasksDriveRow"><button type="button" class="docTasksDriveBtn" data-d="connect">Connecter Drive</button>'
-        + '<p class="docTasksConsent">En connectant Drive, tu autorises Noèsis à lire (lecture seule) les fichiers des dossiers que tu choisis (10 au maximum), uniquement pour que l’IA te propose des tâches. Rien n’est modifié ni conservé. Une fois les dossiers choisis, TiMeTracker les surveille en continu pour y repérer les nouvelles tâches ; tu règles le mode (ajout automatique ou validation) et tu peux te déconnecter à tout moment, ce qui arrête et efface toute la surveillance.</p></div>';
+        + '<p class="docTasksConsent">En connectant Drive, vous autorisez Noèsis à lire (lecture seule) les fichiers des dossiers que vous choisissez (10 au maximum), uniquement pour que l’IA vous propose des tâches. Rien n’est modifié ni conservé. Une fois les dossiers choisis, TiMeTracker les surveille en continu pour y repérer les nouvelles tâches ; vous réglez le mode (ajout automatique ou validation) et vous pouvez vous déconnecter à tout moment, ce qui arrête et efface toute la surveillance.</p></div>';
     } else if (driveView === 'folders') {
-      html = '<div class="docTasksDriveRow"><div class="docTasksDriveHead"><span>Choisis un dossier</span><button type="button" class="cmpClose" data-d="closeFolders" aria-label="Fermer">✕</button></div>'
-        + '<input type="text" id="docTasksFolderQ" class="docTasksInstr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Écris le nom du dossier…" value="' + esc(folderQuery) + '">'
+      html = '<div class="docTasksDriveRow"><div class="docTasksDriveHead"><span>Choisissez un dossier</span><button type="button" class="cmpClose" data-d="closeFolders" aria-label="Fermer">✕</button></div>'
+        + '<input type="text" id="docTasksFolderQ" class="docTasksInstr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Écrivez le nom du dossier…" value="' + esc(folderQuery) + '">'
         + '<div id="docTasksFolderSug"></div></div>';
     } else {
       html = '<div class="docTasksDriveRow"><div class="docTasksDriveHead"><span>Drive connecté</span></div>'
@@ -480,7 +480,7 @@
 
   function render(r) {
     var host = $('docTasksResults');
-    if (!proposals.length) { pendingMode = false; host.innerHTML = '<p class="hint">L’IA n’a trouvé aucune tâche à proposer (photo trop floue, ou rien de lisible). Reprends la photo de plus près, ou écris la liste dans la consigne.</p>'; return; }
+    if (!proposals.length) { pendingMode = false; host.innerHTML = '<p class="hint">L’IA n’a trouvé aucune tâche à proposer (photo trop floue, ou rien de lisible). Reprenez la photo de plus près, ou écrivez la liste dans la consigne.</p>'; return; }
     var html = proposals.map(function (t, i) {
       var meta = [t.categoryLabel, dayOrWeekLabel(t), t.minutes ? TMT.ui.heures(t.minutes) : ''].filter(Boolean).join(' · ');
       var pick = '';
@@ -492,7 +492,7 @@
       return '<div class="docTasksRowWrap"><label class="docTasksRow"><input type="checkbox" data-i="' + i + '" checked><span>' + esc(t.title) + '<div class="docTasksMeta">' + esc(meta) + '</div></span></label>' + pick + '</div>';
     }).join('');
     var warn = (r.warnings || []).map(function (w) {
-      return '<div class="docTasksWarn">Attention : ' + weekLabel(w.week) + ', ' + w.minutes + ' min proposées pour une capacité de ' + w.capacityMinutes + ' min. Décoche des tâches ou garde-les en connaissance de cause.</div>';
+      return '<div class="docTasksWarn">Attention : ' + weekLabel(w.week) + ', ' + w.minutes + ' min proposées pour une capacité de ' + w.capacityMinutes + ' min. Décochez des tâches ou gardez-les en connaissance de cause.</div>';
     }).join('');
     warn += (r.dayWarnings || []).map(function (w) {
       return '<div class="docTasksWarn">Attention : ' + dayOrWeekLabel({ day: w.day }) + ', ' + w.minutes + ' min pour une capacité de ' + w.capacityMinutes + ' min par jour. Tu peux changer le jour après l\'ajout.</div>';
@@ -692,7 +692,7 @@
   function changeHtml(l) { // une modification : « Pour toi / Pour X », titre, ancien → nouveau, raison, croix rouge « Refuser »
     var c = l.task;
     return '<div class="ptTask docTasksChangeItem' + (c.mine ? '' : ' docTasksOther') + '" data-tid="' + c.id + '"><input type="checkbox" data-tid="' + c.id + '" aria-label="Appliquer"><div class="ptBody">'
-      + (c.forName ? '<div class="docTasksChangeWhen"><span class="docTasksFor' + (c.mine ? ' me' : '') + '">' + (c.mine ? 'Pour toi' : 'Pour ' + esc(c.forName)) + '</span></div>' : '')
+      + (c.forName ? '<div class="docTasksChangeWhen"><span class="docTasksFor' + (c.mine ? ' me' : '') + '">' + (c.mine ? 'Pour vous' : 'Pour ' + esc(c.forName)) + '</span></div>' : '')
       + '<div class="ptLabel ptTaskTitle">' + esc(c.label) + ' · ' + esc(typeof window.t === 'function' ? window.t(c.fieldLabel) : c.fieldLabel) + '</div>'
       + '<div class="docTasksChangeDiff"><span class="docTasksChangeOld">' + esc(showVal(c.field, c.before)) + '</span> → <span class="docTasksChangeNew">' + esc(showVal(c.field, c.after)) + '</span></div>'
       + (c.reason ? '<div class="ptSub">' + esc(c.reason) + '</div>' : '')
@@ -707,7 +707,7 @@
     if (t.moved) h += '<div><span class="ptFlag">déplacée (semaine pleine)</span></div>';
     if (l.dup) h += '<div><span class="ptFlag">doublon probable d’une tâche existante</span></div>';
     if (!l.ok && pcats.length) {
-      h += '<div class="docTasksMeta">Choisis une catégorie : <select class="docTasksCat" data-pc="' + l.i + '"><option value="">—</option>'
+      h += '<div class="docTasksMeta">Choisissez une catégorie : <select class="docTasksCat" data-pc="' + l.i + '"><option value="">—</option>'
         + pcats.map(function (c) { return '<option value="' + esc(c.key) + '">' + esc(c.label) + '</option>'; }).join('') + '</select></div>';
     }
     return h + '</div><button type="button" class="cmpRemove cmpRemove--corner" data-pd="' + t.id + '" aria-label="Supprimer cette tâche" title="Supprimer"></button></div>';
@@ -905,7 +905,7 @@
   $('docTasksPTasksApply').addEventListener('click', function () {
     if (isCh()) { applyChanges(); return; }
     var items = ptasks.filter(function (t) { return psel[t.id]; }).map(function (t) { return { id: t.id, key: t.key, checked: true }; });
-    if (!items.length) { cToast('Coche au moins une tâche.'); return; }
+    if (!items.length) { cToast('Cochez au moins une tâche.'); return; }
     if (busy) return; busy = true;
     var i = 0, added = 0, ignored = 0, done = {};
     function finish(errMsg) {
@@ -969,7 +969,7 @@
   function applyChanges() {
     if (busy) return;
     var ids = changes.filter(function (c) { return c.checked !== 0; }).map(function (c) { return c.id; });
-    if (!ids.length) { cToast('Coche au moins une modification.'); return; }
+    if (!ids.length) { cToast('Cochez au moins une modification.'); return; }
     busy = true;
     cApi('POST', '/apply', { ids: ids }).then(function (r) {
       busy = false;
@@ -985,7 +985,7 @@
       var t = proposals[Number(c.getAttribute('data-i'))];
       if (t) picked.push({ title: t.title, key: t.key, week: t.week, day: t.day, minutes: t.minutes, minMinutes: t.minMinutes, maxMinutes: t.maxMinutes });
     });
-    if (!picked.length) { msg('Coche au moins une tâche.'); return; }
+    if (!picked.length) { msg('Cochez au moins une tâche.'); return; }
     if (busy) return; busy = true;
     if (pendingMode) {
       var items = [];

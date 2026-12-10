@@ -382,7 +382,7 @@
     kick.appendChild(ui.kicker); kick.appendChild(ui.close);
     ui.body = el('div', 'tasksProposeBody'); // la seule zone qui défile, sous le titre et la ✕ qui restent en place
     ui.fields = el('div', 'tasksFields');
-    ui.hint = el('p', 'tasksProposeHint', tr('Rien n’est rangé sans toi : ↑ valide ce rangement.'));
+    ui.hint = el('p', 'tasksProposeHint', tr('Rien n’est rangé sans vous : ↑ valide ce rangement.'));
     ui.pages = el('div', 'tasksPages'); ui.track = el('div', 'tasksTrack');
     var pageA = el('div', 'tasksPage tasksPageA'); pageA.appendChild(ui.fields); pageA.appendChild(ui.hint);
     ui.tasksBox = el('div', 'tasksPage tasksPageB off');
@@ -408,7 +408,7 @@
     bindLongPress(ui.send);
     ui.send.title = tr('Appui long : demande Expansion');
     bar.appendChild(clip); bar.appendChild(ui.text); bar.appendChild(ui.send);
-    ui.exHint = el('p', 'tasksExHint hidden', tr('Appuie longtemps sur ↑ pour utiliser Expansion')); // sous la barre, seulement si le texte parle de générer et qu'une activité a Expansion
+    ui.exHint = el('p', 'tasksExHint hidden', tr('Appuyez longtemps sur ↑ pour utiliser Expansion')); // sous la barre, seulement si le texte parle de générer et qu'une activité a Expansion
     ui.chips = el('div', 'tasksChips'); ui.msg = el('p', 'tasksMsg'); // jamais de texte sous la barre (20 nov. 2026, Émilien) : ce que le code y écrit s'affiche dans la bulle AU-DESSUS (showToast) et la ligne reste vide
     if (typeof MutationObserver === 'function') new MutationObserver(function () { var m = ui.msg.textContent; if (m) { ui.msg.textContent = ''; showToast(m); } }).observe(ui.msg, { childList: true });
     ui.toast = el('p', 'tasksToast hidden'); ui.toast.setAttribute('role', 'status');
@@ -498,7 +498,7 @@
     if (!state.expStep && !readOnly) ui.fields.appendChild(advBlock()); // « Avancé » : replié, un seul choix « Nature »
     if (!state.expStep && poleId && state.members[poleId] && state.members[poleId].length > 1) ui.fields.appendChild(fieldRow('who', 'Exécutant', state.who ? state.who.name : '—', readOnly));
     if (state.expStep) { ui.hint.textContent = tr('Balaie vers la gauche pour voir les tâches générées.'); ui.hint.classList.remove('hidden'); }
-    else { ui.hint.textContent = tr('Rien n’est rangé sans toi : ↑ valide ce rangement.'); ui.hint.classList.toggle('hidden', !t || !!readOnly); }
+    else { ui.hint.textContent = tr('Rien n’est rangé sans vous : ↑ valide ce rangement.'); ui.hint.classList.toggle('hidden', !t || !!readOnly); }
     if (poleId && !state.members[poleId]) membersOf(poleId).then(function () { if (!readOnly && (target() ? target().activityId : state.poleId) === poleId) paintProposal(); });
   }
   // « Avancé » de la création manuelle d'une tâche : replié par défaut ; « Nature » (Maintenir / Développer) VIDE par défaut = l'IA décide en silence d'après le titre ; aucun choix de phase. Retoucher le choix l'annule.
@@ -586,7 +586,7 @@
     return 'tasks';
   }
   // Pendant une demande Expansion, tout message passe par la ligne unique, centrée, sous la barre (la même que « Appuie longtemps… »).
-  var EXHINT_DEF = tr('Appuie longtemps sur ↑ pour utiliser Expansion');
+  var EXHINT_DEF = tr('Appuyez longtemps sur ↑ pour utiliser Expansion');
   function say(text) {
     if (state.exp || document.documentElement.classList.contains('modeExpansion')) { ui.exHint.textContent = text || ''; ui.exHint.classList.toggle('hidden', !text); ui.msg.textContent = ''; }
     else ui.msg.textContent = text || '';
@@ -595,7 +595,7 @@
     if (state.busy) return;
     if (dayIso() < localIso()) { say(tr('Pas d’ajout dans un jour passé.')); return; } // jour passé : lecture seule
     var label = ui.text.value.trim();
-    if (!label) { say(tr('Écris ta demande, puis appuie longuement sur ↑ pour Expansion.')); return; }
+    if (!label) { say(tr('Écrivez votre demande, puis appuyez longuement sur ↑ pour Expansion.')); return; }
     startExpansion(expKind(label), label);
   }
   var LONG_MS = 1000, LONG_MOVE = 10;
@@ -613,7 +613,7 @@
       timer = setTimeout(function () {
         timer = null; state.longFired = true; btn.classList.remove('pressing'); // retour rapide à la taille standard
         if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) { /* sans vibration */ }
-        ui.exHint.textContent = tr('Touche ✕ ou ↑ pour valider.'); ui.exHint.classList.remove('hidden');
+        ui.exHint.textContent = tr('Touchez ✕ ou ↑ pour valider.'); ui.exHint.classList.remove('hidden');
         expansionAsked();
       }, LONG_MS);
     });
@@ -650,9 +650,9 @@
       say('');
       if (!list.length) {
         setExpMode(false); ui.exHint.classList.add('hidden');
-        if (state.essor && state.essor.failed) { showAbove(tr('Impossible de vérifier Expansion pour le moment. Réessaie dans un instant.')); return null; }
-        if (window.TMT_NATIVE_SHELL) { showAbove(tr('Expansion n’est actif sur aucune de tes activités : cette demande ne marche que sur celles qui l’ont.')); return null; } // coques iOS/Android : information seule, aucun lien d'achat
-        showAbove(tr('Expansion n’est actif sur aucune de tes activités : cette demande ne marche que sur celles qui l’ont.'), tr('Découvrir Expansion'), function () {
+        if (state.essor && state.essor.failed) { showAbove(tr('Impossible de vérifier Expansion pour le moment. Réessayez dans un instant.')); return null; }
+        if (window.TMT_NATIVE_SHELL) { showAbove(tr('Expansion n’est actif sur aucune de vos activités : cette demande ne marche que sur celles qui l’ont.')); return null; } // coques iOS/Android : information seule, aucun lien d'achat
+        showAbove(tr('Expansion n’est actif sur aucune de vos activités : cette demande ne marche que sur celles qui l’ont.'), tr('Découvrir Expansion'), function () {
           TMT.api('GET', '/api/offer/available').then(function (r) { if (r && r.available && TMT.openOffer1CheckoutModal) TMT.openOffer1CheckoutModal(); else showAbove(tr('Expansion — à venir. Elle n’est pas encore disponible.')); })
             .catch(function () { showAbove(tr('Expansion — à venir. Elle n’est pas encore disponible.')); });
         });
@@ -662,7 +662,7 @@
       state.exp = { kind: kind, label: label, acts: list, actId: list.length === 1 ? list[0].id : null, tasks: null, checked: [], loading: false };
       closeChooser(); paintExpansion();
       if (state.exp.actId) return runExpansion();
-      say(tr('Choisis l’activité, puis touche ↑ (ou ✕ pour fermer).'));
+      say(tr('Choisissez l’activité, puis touchez ↑ (ou ✕ pour fermer).'));
       return null;
     }).catch(function (e) { say((e && e.message) || tr('Erreur.')); })
       .then(function () { state.busy = false; ui.send.disabled = false; });
@@ -706,9 +706,9 @@
   function paintGenPage() {
     var g = state.gen, t = target();
     ui.tasksBox.textContent = '';
-    if (!g) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', tr('Choisis d’abord l’activité.')));
+    if (!g) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', tr('Choisissez d’abord l’activité.')));
     else {
-      if (!g.loading && g.tasks && !g.tasks.length) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', g.error ? g.error : tr('Aucune tâche proposée. Précise ta demande.')));
+      if (!g.loading && g.tasks && !g.tasks.length) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', g.error ? g.error : tr('Aucune tâche proposée. Précisez votre demande.')));
       (g.tasks || []).forEach(function (task, i) {
         var lab = el('label', 'tasksExpRow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = g.checked[i] !== false;
         cb.addEventListener('change', function () { g.checked[i] = cb.checked; });
@@ -721,13 +721,13 @@
     dock.classList.toggle('expSave', state.expPage === 2 && !!(g && g.tasks && g.tasks.length) && !g.loading); // page des tâches : la zone d'écriture devient « Enregistrer »
   }
   function expNext() {
-    if (!genKey()) { say(tr('Choisis d’abord l’activité.')); toggleChooser('activity'); return; }
+    if (!genKey()) { say(tr('Choisissez d’abord l’activité.')); toggleChooser('activity'); return; }
     genEnsure(); goPage(2); paintGenPage(); say('');
   }
   function expSave() {
     var g = state.gen, t = target();
     if (!g || g.loading || !g.tasks) return;
-    if (!t) { say(tr('Choisis le pôle et le secteur d’abord.')); goPage(1); return; }
+    if (!t) { say(tr('Choisissez le pôle et le secteur d’abord.')); goPage(1); return; }
     if (g.actId !== t.activityId) { genEnsure(); say(tr('Le rangement a changé : Noèsis prépare de nouvelles tâches.')); return; }
     var picked = g.tasks.filter(function (x, i) { return g.checked[i] !== false; });
     if (!picked.length) { reset(); return; }
@@ -768,7 +768,7 @@
     ui.kicker.textContent = tr('Expansion') + ' · ' + tr('Nouvelles tâches');
     ui.pages.classList.add('locked'); // les choix de la page 1 sont figés une fois validés
     ui.tasksBox.textContent = '';
-    if (e.tasks && !e.tasks.length) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', tr('Aucune tâche proposée. Précise ta demande.')));
+    if (e.tasks && !e.tasks.length) ui.tasksBox.appendChild(el('p', 'tasksProposeHint', tr('Aucune tâche proposée. Précisez votre demande.')));
     (e.tasks || []).forEach(function (t, i) {
       var lab = el('label', 'tasksExpRow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.checked[i] !== false;
       cb.addEventListener('change', function () { e.checked[i] = cb.checked; });
@@ -779,7 +779,7 @@
     });
     ui.hint.classList.add('hidden');
     goPage(2);
-    say(e.loading ? '' : e.tasks && e.tasks.length ? tr('Touche Enregistrer pour les ajouter, ou balaie pour revenir aux choix.') : tr('Balaie vers la droite pour changer le rangement.'));
+    say(e.loading ? '' : e.tasks && e.tasks.length ? tr('Touchez Enregistrer pour les ajouter, ou balayez pour revenir aux choix.') : tr('Balaie vers la droite pour changer le rangement.'));
   }
   function paintExpansion() {
     var e = state.exp; if (!e) return;
@@ -803,7 +803,7 @@
     }
     ui.fields.appendChild(wrap);
     if (e.tasks) {
-      if (!e.tasks.length) ui.fields.appendChild(el('p', 'tasksProposeHint', tr('Aucune tâche proposée. Précise ta demande.')));
+      if (!e.tasks.length) ui.fields.appendChild(el('p', 'tasksProposeHint', tr('Aucune tâche proposée. Précisez votre demande.')));
       e.tasks.forEach(function (t, i) {
         var lab = el('label', 'tasksExpRow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = e.checked[i] !== false;
         cb.addEventListener('change', function () { e.checked[i] = cb.checked; });
@@ -815,11 +815,11 @@
     }
     ui.hint.classList.add('hidden'); // un seul message, centré sous la barre
     dock.classList.toggle('expSave', !!(e.tasks && e.tasks.length) && !e.loading);
-    say(e.loading ? '' : e.tasks && e.tasks.length ? tr('Touche ✕ ou ↑ pour valider.') : tr('Touche ↑ pour envoyer, ou ✕ pour fermer.'));
+    say(e.loading ? '' : e.tasks && e.tasks.length ? tr('Touchez ✕ ou ↑ pour valider.') : tr('Touchez ↑ pour envoyer, ou ✕ pour fermer.'));
   }
   function runExpansion() {
     var e = state.exp; if (!e) return Promise.resolve();
-    if (!e.actId) { say(tr('Choisis l’activité d’abord.')); state.open = 'exp'; paintExpansion(); return Promise.resolve(); }
+    if (!e.actId) { say(tr('Choisissez l’activité d’abord.')); state.open = 'exp'; paintExpansion(); return Promise.resolve(); }
     if (e.loading) return Promise.resolve();
     say('');
     if (e.kind !== 'tasks') { var id = e.actId; reset(); if (TMT.openDocTasksForActivity) TMT.openDocTasksForActivity(id); return Promise.resolve(); }
@@ -944,7 +944,7 @@
     return l.length ? l[0].id : null;
   }
   function queueOffline(label, actId, extra) {
-    if (!TMT.offlineTask || actId == null) return Promise.reject(new Error(tr('Hors ligne — connecte-toi à internet pour continuer.')));
+    if (!TMT.offlineTask || actId == null) return Promise.reject(new Error(tr('Hors ligne — connectez-vous à internet pour continuer.')));
     return TMT.offlineTask.add(actId, label, extra); // date et exécutant gardés dans la file, rejoués au retour du réseau
   }
   function fastCommit(c) {
@@ -969,7 +969,7 @@
     if (state.date && state.date < localIso()) { ui.msg.textContent = tr('Pas de date dans le passé.'); return; } // même message qu'à la modification (20 nov. 2026)
     if (dayIso() < localIso()) { ui.msg.textContent = tr('Pas d’ajout dans un jour passé.'); return; } // jour passé : lecture seule
     var label = ui.text.value.trim();
-    if (!label) { ui.msg.textContent = tr('Écris une tâche avant d’ajouter.'); return; }
+    if (!label) { ui.msg.textContent = tr('Écrivez une tâche avant d’ajouter.'); return; }
     if (state.expStep === 1) { expNext(); return; }
     if (state.exp) { runExpansion(); return; }
     // Détection d'un événement (9 déc. 2026, Gaspard) : le texte ressemble à un rendez-vous (mot d'événement ou plage d'heures) -> popup « Nouvel événement » prérempli, à confirmer ; sinon, tâche comme avant.
@@ -987,11 +987,11 @@
       // IA partielle ou absente : une proposition qui vient d'arriver s'AFFICHE pour que tu la revoies, elle n'est jamais appliquée dans la foulée (30 oct. 2026, Émilien).
       if (!shown) {
         state.review = true; paintProposal(); ui.proposal.classList.remove('hidden');
-        ui.msg.textContent = t ? tr('Vérifie le rangement, puis touche ↑.') : tr('Choisis où ranger la tâche.');
+        ui.msg.textContent = t ? tr('Vérifiez le rangement, puis touchez ↑.') : tr('Choisissez où ranger la tâche.');
         if (!t && state.options.length) toggleChooser(state.poleId ? 'pole' : 'activity');
         return null;
       }
-      if (!t) { state.review = true; paintProposal(); ui.proposal.classList.remove('hidden'); ui.msg.textContent = tr('Choisis où ranger la tâche.'); if (state.options.length) toggleChooser(state.poleId ? 'pole' : 'activity'); return null; }
+      if (!t) { state.review = true; paintProposal(); ui.proposal.classList.remove('hidden'); ui.msg.textContent = tr('Choisissez où ranger la tâche.'); if (state.options.length) toggleChooser(state.poleId ? 'pole' : 'activity'); return null; }
       if (state.files.length) {
         var files = state.files.slice();
         return essorActivities().then(function (list) {
@@ -1040,7 +1040,7 @@
     d.tasks = state.added.filter(function (a) { return !have[a.id]; }).concat(d.tasks);
     var inDay = viewDay !== 'all'; // jour touché : la liste montre aussi les tâches FAITES du jour (le compteur « faites / total » les compte) ; vue « toutes » : les faites sont dans Archive
     if (ui.archSec) { var showArc = kind !== 'past' && nDone > 0; ui.archSec.classList.toggle('hidden', !showArc); if (showArc) ui.archTitle.textContent = tr('Faites aujourd’hui') + ' · ' + nDone; else { var ap0 = document.getElementById('goalsTodayArchivePanel'); if (ap0) ap0.classList.add('hidden'); } } // l'archive n'existe que s'il y a une tâche cochée
-    if (!d.tasks.some(function (t) { return inDay || !t.done; })) { var em = el('div', 'tasksPopEmpty'); em.appendChild(svg('M19.91 10.88A8.5 8.5 0 1 1 16.34 6.69M7.5 12.8l3.5 3.4 9.6-9.9', 2)); em.appendChild(el('b', null, tr(kind === 'past' ? 'Aucune tâche ce jour-là' : 'Journée libre'))); if (kind !== 'past') em.appendChild(el('small', null, tr('Écris ta tâche en bas'))); listBox.appendChild(em); } // journée vide : icône, une ligne, une invitation
+    if (!d.tasks.some(function (t) { return inDay || !t.done; })) { var em = el('div', 'tasksPopEmpty'); em.appendChild(svg('M19.91 10.88A8.5 8.5 0 1 1 16.34 6.69M7.5 12.8l3.5 3.4 9.6-9.9', 2)); em.appendChild(el('b', null, tr(kind === 'past' ? 'Aucune tâche ce jour-là' : 'Journée libre'))); if (kind !== 'past') em.appendChild(el('small', null, tr('Écrivez votre tâche en bas'))); listBox.appendChild(em); } // journée vide : icône, une ligne, une invitation
     function addRow(t, parent) {
       var row = el('div', 'tasksPopRow' + (t.done ? ' done' : ''));
       var cb = el('button', 'tasksPopCheck'); cb.type = 'button';

@@ -26,7 +26,7 @@
         <div id="offer1Section">
           <div class="offer1Promo offer1PromoSoon">
             <span class="offer1SoonBadge">À venir</span>
-            <p class="offer1PromoText"><span>Génère automatiquement tes objectifs et tâches tous les mois en passant à Expansion.</span></p>
+            <p class="offer1PromoText"><span>Générez automatiquement vos objectifs et tâches tous les mois en passant à Expansion.</span></p>
             <small class="offer1PromoSub">20 $/mois par activité · résiliable à tout moment</small>
             <div id="offer1SubscribedList" class="activitiesList"></div>
             <p id="offer1SubscribedEmptyHint" class="hint hidden">Aucun abonnement actif pour l'instant.</p>
@@ -41,7 +41,7 @@
         </div>
       </div>
 
-      <p id="goalsNoActivityHint" class="hint hidden">Ajoute une activité pour commencer à te fixer des objectifs.</p>
+      <p id="goalsNoActivityHint" class="hint hidden">Ajoutez une activité pour commencer à vous fixer des objectifs.</p>
 `);
   // Traduction EN du gabarit injecté (app.js a déjà appliqué la langue avant ce script).
   if (window.NoesisI18n) window.NoesisI18n.translateStaticDom(document.getElementById('tab-goals'));
@@ -241,7 +241,7 @@
       var ok = document.createElement('button');
       ok.type = 'button'; ok.className = 'iconBtn btnBrique'; ok.textContent = t('Enregistrer');
       ok.addEventListener('click', function () {
-        if (forms.some(function (f) { return !f.sel.value; })) { err.textContent = t('Choisis un pôle ou un secteur pour chaque activité.'); return; }
+        if (forms.some(function (f) { return !f.sel.value; })) { err.textContent = t('Choisissez un pôle ou un secteur pour chaque activité.'); return; }
         if (forms.some(function (f) { return f.dIn && f.dIn.value && f.dIn.value < todayISO; })) { err.textContent = t('Pas de date dans le passé.'); return; }
         finish(forms.map(function (f) {
           return { forcedCategory: f.sel.value, dueDate: f.dIn ? (f.dIn.value || null) : null, plannedUserId: f.wSel ? (f.wSel.value || null) : null, recurrence: f.rec ? f.rec.get() : null };
@@ -507,7 +507,7 @@
           var saveBtn = document.createElement('button');
           saveBtn.type = 'button'; saveBtn.className = 'iconBtn btnBrique'; saveBtn.textContent = t('Enregistrer');
           saveBtn.addEventListener('click', function () {
-            if (!chosenKey) { whereErr.textContent = t('Choisis un pôle ou un secteur.'); return; }
+            if (!chosenKey) { whereErr.textContent = t('Choisissez un pôle ou un secteur.'); return; }
             pick(chosenKey);
           });
           if (fwrap) card.insertBefore(list, fwrap); else card.appendChild(list);
@@ -697,8 +697,8 @@
   // ===== Gestion de l'IA — Partiel / Absence (le mode Autonome est supprimé, 30 oct. 2026) =====
   // Choix obligatoire à la première capture (pop-up), modifiable ensuite dans Réglages.
   var AI_MODES = [
-    { key: 'partiel', label: 'Partiel', desc: 'Noèsis propose un rangement ; tu le reconfirmes et tu peux le modifier.' },
-    { key: 'absence', label: 'Absent', desc: 'Noèsis ne range rien : tu choisis toi-même où va chaque tâche.' }
+    { key: 'partiel', label: 'Partiel', desc: 'Noèsis propose un rangement ; vous le reconfirmez et vous pouvez le modifier.' },
+    { key: 'absence', label: 'Absent', desc: 'Noèsis ne range rien : vous choisissez vous-même où va chaque tâche.' }
   ];
   TMT.aiMode = undefined; // undefined = pas encore lu ; null = jamais choisi
   function loadAiMode() {
@@ -740,7 +740,7 @@
       header.className = 'goalTaskEditHeader';
       var title = document.createElement('p');
       title.className = 'sectionTitle';
-      title.textContent = t('Comment Noèsis gère tes tâches ?');
+      title.textContent = t('Comment Noèsis gère vos tâches ?');
       var closeBtn = TMT.ui.closeBtn(null, t('Fermer'));
       header.appendChild(title); header.appendChild(closeBtn);
       card.appendChild(header);
@@ -855,7 +855,7 @@
       }));
       if (TMT.aiMode == null) {
         var h = document.createElement('p'); h.className = 'hint';
-        h.textContent = t('Pas encore choisi : il te sera demandé à ta première tâche.');
+        h.textContent = t('Pas encore choisi : il vous sera demandé à votre première tâche.');
         box.appendChild(h);
       }
     }
@@ -876,7 +876,7 @@
     var textarea = document.createElement('textarea');
     textarea.rows = 4;
     textarea.maxLength = 300;
-    textarea.placeholder = t('Écris une nouvelle tâche, Noèsis l\'organise dans tes projets...');
+    textarea.placeholder = t('Écrivez une nouvelle tâche, Noèsis l\'organise dans vos projets...');
 
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -944,7 +944,7 @@
 
     function submitFiles() {
       // Un document concerne UNE activité (la proposition est faite pour elle).
-      if (goalsCaptureSelectedActivityIds.length !== 1) { msg.textContent = t('Choisis une seule activité pour un document.'); return; }
+      if (goalsCaptureSelectedActivityIds.length !== 1) { msg.textContent = t('Choisissez une seule activité pour un document.'); return; }
       if (!TMT.docTasksPrefill) return;
       var text = textarea.value.trim() || t('Propose les tâches à partir de ce document.');
       var list = files.slice();
@@ -957,7 +957,7 @@
       if (btn.disabled) return; // capture IA déjà en cours : pas de double envoi (Entrée)
       if (files.length) { submitFiles(); return; }
       var label = textarea.value.trim();
-      if (!label) { msg.textContent = t('Écris une tâche avant d\'ajouter.'); return; }
+      if (!label) { msg.textContent = t('Écrivez une tâche avant d\'ajouter.'); return; }
       if (!goalsCaptureSelectedActivityIds.length) {
         // Pas un simple message d'erreur : le clavier se referme et une invite apparaît entre la bulle et les puces
         // (sortie de ce mode : renderGoalsCaptureActivities()).

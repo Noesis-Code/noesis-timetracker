@@ -497,7 +497,7 @@
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
   function parSheet() {
     var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))], prev = st.mode === 'P';
-    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisis une activité pour régler ses paramètres.'))); showSheet('par', tr('Paramètres'), nodes, null); return; }
+    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); showSheet('par', tr('Paramètres'), nodes, null); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
       var step = Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, r.v0))) - 1)), mx = unit === ' %' ? 100 : Math.max(10, Math.ceil(r.v0 * 2 / step) * step), row = el('div', 'otPr');
