@@ -123,27 +123,6 @@ html.bsNew #bootSplash::after { background: transparent; }
 #bootSplash .bsVoile { position: absolute; inset: 0; background: var(--accueil-voile, linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .15) 40%, rgba(0, 0, 0, .2) 65%, rgba(0, 0, 0, .75))); }
 #bootSplash .bsFlt { position: absolute; inset: 0; background: var(--accueil-noir, #000); opacity: var(--f, 0); }
 #bootSplash .bsZone { position: absolute; left: 0; right: 0; top: 150px; height: 330px; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(var(--accueil-noir-rgb, 0, 0, 0), var(--z, 0)), rgba(var(--accueil-noir-rgb, 0, 0, 0), 0) 100%); }
-/* Bas du N : verre liquide peu opaque (on voit le tableau au travers), contour rose (jetons --glass-opaque-*). Le flou ne s'applique pas à un polygone SVG : dégradé + liseré. */
-#bootSplash .spN .spO { fill: url(#sp-verre); stroke: var(--blue, #C4B9E6); stroke-opacity: .9; }
-html.bsNew #bootSplash .spN .spO { fill-opacity: 0; animation: bsVerre 3.6s ease-out 7.9s both; }   /* le verre apparaît en même temps que le tableau */
-@keyframes bsVerre { from { fill-opacity: 0; } to { fill-opacity: 1; } }
-/* Pointes hautes du N : même dégradé qu'avant, mais il ne part plus du noir (il part d'un violet clair) ; contour rose. */
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(1) { stop-color: #8B82A4; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(2) { stop-color: #9087AA; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(3) { stop-color: #958BAF; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(4) { stop-color: #9990B5; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(5) { stop-color: #9E94BA; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(6) { stop-color: #A399C0; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(7) { stop-color: #A89EC5; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(8) { stop-color: #ACA2CB; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(9) { stop-color: #B1A7D0; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(10) { stop-color: #B6ABD6; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(11) { stop-color: #BBB0DB; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(12) { stop-color: #BFB4E1; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(13) { stop-color: #C4B9E6; }
-html.bsNew #bootSplash .spN .spP { stroke: var(--blue, #C4B9E6); stroke-opacity: .9; stroke-width: 2.5; stroke-linejoin: miter; }
-#bootSplash .spN .spVa { stop-color: var(--glass-opaque-top, rgba(243, 238, 232, .55)); }
-#bootSplash .spN .spVb { stop-color: var(--glass-opaque-bottom, rgba(243, 238, 232, .32)); }
 html.bsNew #bootSplash .spN, html.bsNew #bootSplash .spPhr { filter: drop-shadow(0 1px calc(var(--ts, 0) * 8px) rgba(var(--accueil-noir-rgb, 0, 0, 0), var(--ts, 0))); }
 #bootSplash .spN { display: block; height: var(--h); width: auto; max-width: 72vw; }
 #bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
@@ -161,6 +140,26 @@ html.bsNew #bootSplash .spN, html.bsNew #bootSplash .spPhr { filter: drop-shadow
    apparaissent par le MÊME fondu. L'état par défaut est l'état final (reduced-motion). Connecté : rien de tout cela. */
 #bootSplash .spPhr, #bootSplash .spCta { display: none; }
 html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsSettle 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
+/* Quand le N a fini de rapetisser (7,9 s) : en même temps que le tableau, les traits autour du N s'effacent, le bas du N devient un verre transparent et les pointes hautes ne partent plus du noir (le N de chargement avant cela reste exactement comme avant). */
+html.bsNew #bootSplash .spN .spO { fill: url(#sp-verre); fill-opacity: 0; animation: bsVerre 3.6s ease-out 7.9s both; }
+@keyframes bsVerre { to { fill-opacity: 1; stroke-opacity: 0; } }
+html.bsNew #bootSplash .spN .spVa { stop-color: var(--glass-opaque-top, rgba(243, 238, 232, .12)); }
+html.bsNew #bootSplash .spN .spVb { stop-color: var(--glass-opaque-bottom, rgba(243, 238, 232, .04)); }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop { animation: bsPointe 3.6s ease-out 7.9s both; }
+@keyframes bsPointe { to { stop-color: var(--to); } }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(1) { --to: #8B82A4; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(2) { --to: #9087AA; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(3) { --to: #958BAF; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(4) { --to: #9990B5; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(5) { --to: #9E94BA; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(6) { --to: #A399C0; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(7) { --to: #A89EC5; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(8) { --to: #ACA2CB; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(9) { --to: #B1A7D0; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(10) { --to: #B6ABD6; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(11) { --to: #BBB0DB; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(12) { --to: #BFB4E1; }
+html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(13) { --to: #C4B9E6; }
 html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
 html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }
