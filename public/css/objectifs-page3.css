@@ -407,6 +407,7 @@
 .tasksWeekGrid .goalsCalCol .goalsCalDay.out { opacity: 1; }
 /* Points d'événements sous le numéro (9 déc. 2026, maquette P1) : un point par événement (3 au plus), couleur de l'activité ou du pôle ; anneau gris sans couleur si non affilié. */
 .tasksWeekGrid .goalsCalChips { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; pointer-events: none; }
+.tasksWeekGrid .goalsCalChip { display: block; max-width: 100%; margin: 0 auto; padding: 2px 8px; border-radius: 5px; background: rgba(var(--purple-rgb), 0.22); color: var(--text); font-size: 11px; line-height: 1.2; text-align: center; }
 .goalsCalDots { display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 8px; }
 .goalsCalDot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; }
 .goalsCalDot.none { width: 6px; height: 6px; background: transparent; border: 1.5px solid var(--text-light); box-sizing: border-box; }
