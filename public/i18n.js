@@ -997,6 +997,18 @@
     'Marketing & création de contenu': 'Marketing & content creation',
     'Artisanat & fabrication': 'Crafts & manufacturing',
     'Autre': 'Other',
+    // Parcours d'arrivée (9 déc. 2026)
+    'Continuer avec mon courriel': 'Continue with my email',
+    'Mot de passe (10 caractères ou plus)': 'Password (10 characters or more)',
+    'Quel est votre profil ?': 'What is your profile?',
+    'Pour adapter la suite.': 'To tailor what comes next.',
+    'Étudiant': 'Student',
+    'Indépendant': 'Self-employed',
+    'Parent': 'Parent',
+    'Comment vous appelez-vous ?': 'What is your name?',
+    "Comment s'appelle votre entreprise ?": 'What is your business called?',
+    'Connecter votre IA': 'Connect your AI',
+    'Pour organiser vos tâches avec votre propre IA. Réglable plus tard.': 'To organize your tasks with your own AI. You can change this later.',
 
     // ---- Sous-projets d'une activité (discussion "Sous-projets", 3 septembre 2026) ----
     // ---- Page d'une activité (discussion "Activité — général", 3 septembre 2026) ----

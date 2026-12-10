@@ -161,12 +161,17 @@
 .passkeyRow + .passkeyRow { border-top: 1px solid var(--sep); }
 .passkeyName { flex: 1; font-size: 15px; }
 
-/* Première page de création de compte (26 oct. 2026) : « J'ai déjà un compte » puis le choix individu / entreprise, espacés sur la grille 8/16. */
-#onbTypeStep .btnBrique { margin-bottom: 8px; }
-#onbTypeStep .lead { margin: 0 0 8px; }
-#onbTypeStep .onbTypeAsk { margin: 0 0 8px; text-align: left; }
-#onbTypeStep .onbTypeExisting { margin: 24px 0 8px; text-align: left; }
-#onbTypeStep #onbSwitchToExisting { width: 100%; }
+/* Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. Pas de titre « Noèsis » ; ✕ officiel (.cmpClose) en haut à droite (R13) ; espacements 8/16/24. */
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) { position: relative; padding-top: 48px; }
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) > h1 { display: none; }
+#onbSteps .cmpClose { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
+#onbSteps .lead { margin: 0 0 8px; font-size: 20px; }
+#onbSteps .hint { margin: 0 0 24px; font-size: 14px; text-align: left; }
+#onbSteps .aiModeChoices { margin: 0 0 16px; }
+#onbSteps input[type=text] { margin-bottom: 16px; }
+#onbSteps .btnBrique, #onbSteps .cmpBtn { width: 100%; }
+#onbAiHost { text-align: left; margin-bottom: 16px; }
+#onbIdStep .btnBrique { margin-top: 8px; }
 
 /* Réglages retriés (27 oct. 2026) : trois cartes ; une ligne = titre à gauche, valeur grise à droite, chevron (R21). Mon IA : titre plus grand. */
 .settingsParamsWrap { display: flex; flex-direction: column; }

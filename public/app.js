@@ -1113,7 +1113,7 @@
   };
 
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
-  window.bsOAuthDone = function (user, isNew) { saveProfile(user); proceedAfterProfile(isNew === true); };
+  window.bsOAuthDone = function (user, isNew) { saveProfile(user); if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
   // un onglet de navigateur "classique" (pas encore ajoutée à l'écran
@@ -1781,15 +1781,13 @@
     if (!name) return;
     $('onbNewActivitySave').disabled = true;
     api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id })
-      .then(function () { showApp(); })
+      .then(function () { onbFinish(); showApp(); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
   });
 
   // Règles du mot de passe (création individu ou entreprise) : visibles seulement pendant la saisie d'un des deux champs.
-  ['onbPin', 'onbPinConfirm'].forEach(function (id) {
-    $(id).addEventListener('focus', function () { $('onbPwdRules').classList.remove('hidden'); });
-    $(id).addEventListener('blur', function () { $('onbPwdRules').classList.add('hidden'); });
-  });
+  $('onbPin').addEventListener('focus', function () { $('onbPwdRules').classList.remove('hidden'); });
+  $('onbPin').addEventListener('blur', function () { $('onbPwdRules').classList.add('hidden'); });
   $('onbSwitchToExisting').addEventListener('click', function (e) {
     e.preventDefault();
     $('onbCreate').classList.add('hidden');
@@ -1802,7 +1800,7 @@
     e.preventDefault();
     $('onbExisting').classList.add('hidden');
     $('onbCreate').classList.remove('hidden');
-    onbShowStep('onbTypeStep');
+    $('onbMsg').textContent = '';
   });
 
   // Identité complète (nom de famille, téléphone, email) demandée dès la
@@ -1820,116 +1818,119 @@
     if (text && isError && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  // 11 septembre 2026, demande directe d'Emilien : le simple lien de lecture
-  // des CGU (#onbLegalTermsLink, 7 septembre 2026) ne formalisait aucun
-  // consentement — rien n'empêchait de créer un compte sans jamais l'ouvrir
-  // ni le lire. Ajout d'une case à cocher OBLIGATOIRE (#onbLegalTermsCheckbox,
-  // voir public/index.html) : le bouton reste désactivé tant qu'elle n'est
-  // pas cochée (`onbUpdateCreateBtnState` ci-dessous), ET la vérification est
-  // refaite ici, dans le gestionnaire de clic lui-même, en défense en
-  // profondeur — au cas où l'attribut `disabled` aurait été retiré par un
-  // autre moyen (ex. un profil restauré depuis un ancien état de page).
-  // Mise à jour du 11 septembre 2026 (nuit, suite), même demande d'Emilien :
-  // une seule case couvre désormais À LA FOIS les CGU ET la politique de
-  // confidentialité (#onbPrivacyPolicyLink, ajouté dans le texte de la case
-  // — voir public/index.html) ; aucune case distincte par document, la
-  // décision d'Emilien étant un consentement unique aux deux.
+  // Formulaire courriel + mot de passe (9 déc. 2026, Émilien) : courriel connu = connexion directe dans l'app ; courriel inconnu = création du compte,
+  // puis le parcours d'arrivée (profil, détails, IA, activités). L'interrupteur (conditions, politique, 16 ans) n'est exigé que pour une création (le serveur refuse sinon).
   function onbUpdateCreateBtnState() {
-    $('onbNextBtn').disabled = !$('onbLegalTermsCheckbox').checked;
-    $('onbCreateBtn').disabled = !!(onbModules && !onbModules.valid());
+    $('onbNextBtn').disabled = !($('onbEmail').value.trim() && $('onbPin').value.trim());
   }
-  // 26 oct. 2026 (Émilien) : choix des modules à la création du compte (Chrono, Feuille de route, Horaire), au moins un (js/modules.js).
-  var onbModules = window.TMT.modules && window.TMT.modules.mountChoice ? window.TMT.modules.mountChoice($('onbModulesList'), onbUpdateCreateBtnState) : null;
-  $('onbLegalTermsCheckbox').addEventListener('change', onbUpdateCreateBtnState);
-
-  // Pages de création (26 oct. 2026) : 1) type de compte, 2) identité, 3) modules. Le type est envoyé au serveur avec le profil.
-  var onbAccountType = 'individu';
-  function onbShowStep(id) {
-    ['onbTypeStep', 'onbIdStep', 'onbModStep'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
-    // Changer de page remet les mots de passe masqués (œil désactivé par défaut).
-    document.querySelectorAll('#onboarding .cmpEye[aria-pressed="true"]').forEach(function (b) { b.click(); });
-    $('onbMsg').textContent = '';
-  }
-  function onbChooseType(type) {
-    onbAccountType = type;
-    var company = type === 'entreprise';
-    $('onbIdLead').textContent = t(company ? "Informations sur l'entreprise" : "Comment t'appelles-tu ?");
-    $('onbName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
-    $('onbLastName').placeholder = t(company ? 'Nom du responsable' : 'Nom de famille');
-    // Textes de consentement adaptés aux entreprises (26 oct. 2026) ; les nœuds d'origine (liens et leurs écouteurs) sont gardés puis remis tels quels.
-    onbSwapText('onbLegalTermsText', company ? t(", et j'utilise ce compte pour l'entreprise.") : null, true);
-    onbSwapText('onbMarketingTitle', company ? t("Utilisation commerciale des données de l'entreprise") : null);
-    onbSwapText('onbMarketingText', company ? t("J'accepte que Noesis utilise les données saisies pour l'entreprise afin d'analyser l'usage, produire des statistiques, envoyer des communications commerciales à l'entreprise et cibler ses propres campagnes publicitaires. Les mots de passe et les messages privés ne sont jamais utilisés. L'entreprise peut retirer cet accord à tout moment dans Réglages, section Sécurité.") : null);
-    onbSwapText('onbDirectoryText', company ? t("J'accepte que le nom de l'entreprise et celui de son responsable puissent être trouvés dans la recherche de membres de l'écran de connexion.") : null);
-    onbSwapText('onbGovLink', company ? t("Gouvernance des renseignements de l'entreprise") : null);
-    if (onbModules && onbModules.setCompany) onbModules.setCompany(company); // Horaire : proposé (coché) pour une entreprise, masqué et décoché pour un individu
-    onbShowStep('onbIdStep');
-  }
-  var onbSwapOrig = {};
-  // text = nouveau texte (null = remettre l'original) ; keepLinks = garde les liens du début et ne remplace que le texte final.
-  function onbSwapText(id, text, keepLinks) {
-    var el = $(id);
-    if (!onbSwapOrig[id]) onbSwapOrig[id] = Array.prototype.slice.call(el.childNodes);
-    var orig = onbSwapOrig[id];
-    el.textContent = '';
-    if (text === null) { orig.forEach(function (n) { el.appendChild(n); }); return; }
-    if (keepLinks) { orig.slice(0, -1).forEach(function (n) { el.appendChild(n); }); el.appendChild(document.createTextNode(text)); return; }
-    el.textContent = text;
-  }
-  $('onbTypeIndividu').addEventListener('click', function () { onbChooseType('individu'); });
-  $('onbTypeEntreprise').addEventListener('click', function () { onbChooseType('entreprise'); });
-  $('onbBackToType').addEventListener('click', function (e) { e.preventDefault(); onbShowStep('onbTypeStep'); });
-  $('onbBackToId').addEventListener('click', function (e) { e.preventDefault(); onbShowStep('onbIdStep'); });
+  $('onbEmail').addEventListener('input', onbUpdateCreateBtnState);
+  $('onbPin').addEventListener('input', onbUpdateCreateBtnState);
   $('onbNextBtn').addEventListener('click', function () {
-    if (!onbValidateIdentity()) return;
-    onbShowStep('onbModStep');
-  });
-
-  function onbValidateIdentity() {
-    if (!$('onbLegalTermsCheckbox').checked) {
-      $('onbMsg').textContent = t('Tu dois accepter les conditions d\'utilisation et la politique de confidentialité avant de créer ton profil.');
-      return false;
-    }
-    var name = $('onbName').value.trim();
-    if (!name) { $('onbMsg').textContent = t(onbAccountType === 'entreprise' ? "Indique le nom de l'entreprise." : 'Indique un prénom ou un pseudo.'); return false; }
-    if (!$('onbLastName').value.trim()) { $('onbMsg').textContent = t(onbAccountType === 'entreprise' ? 'Indique le nom du responsable.' : 'Indique ton nom de famille.'); return false; }
-    if (!Saisie.isValidPhone($('onbPhone').value.trim())) { showMsg($('onbMsg'), t(MSG_PHONE)); return false; }
-    if (!Saisie.isValidEmail($('onbEmail').value.trim())) { showMsg($('onbMsg'), t(MSG_EMAIL)); return false; }
-    var pinProblem = passwordProblem($('onbPin').value.trim());
-    if (pinProblem) { showMsg($('onbMsg'), pinProblem); return false; }
-    if ($('onbPin').value.trim() !== $('onbPinConfirm').value.trim()) { showMsg($('onbMsg'), t('Les deux mots de passe ne correspondent pas.')); return false; }
-    return true;
-  }
-
-  $('onbCreateBtn').addEventListener('click', function () {
-    if (!$('onbLegalTermsCheckbox').checked) {
-      $('onbMsg').textContent = t('Tu dois accepter les conditions d\'utilisation et la politique de confidentialité avant de créer ton profil.');
-      return;
-    }
-    var name = $('onbName').value.trim();
-    if (!name) { showMsg($('onbMsg'), t('Indique un prénom ou un pseudo.')); return; }
-    var lastName = $('onbLastName').value.trim();
-    if (!lastName) { showMsg($('onbMsg'), t('Indique ton nom de famille.')); return; }
-    var phone = $('onbPhone').value.trim();
-    if (!Saisie.isValidPhone(phone)) { showMsg($('onbMsg'), t(MSG_PHONE)); return; }
     var email = $('onbEmail').value.trim();
-    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
     var pin = $('onbPin').value.trim();
-    var pinProblem = passwordProblem(pin);
-    if (pinProblem) { showMsg($('onbMsg'), pinProblem); return; }
-    if (pin !== $('onbPinConfirm').value.trim()) { showMsg($('onbMsg'), t('Les deux mots de passe ne correspondent pas.')); return; }
-    if (onbModules && !onbModules.valid()) { $('onbMsg').textContent = t('Choisis au moins un module.'); return; }
-    $('onbCreateBtn').disabled = true;
-    api('POST', '/api/profile', { name: name, lastName: lastName, phone: phone, email: email, pin: pin, accountType: onbAccountType, termsAccepted: true, marketingConsent: $('onbMarketingCheckbox').checked, directoryConsent: $('onbDirectoryCheckbox').checked })
+    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
+    $('onbMsg').textContent = '';
+    $('onbNextBtn').disabled = true;
+    api('POST', '/api/email-continue', { email: email, password: pin, lang: currentLang, termsAccepted: $('onbLegalTermsCheckbox').checked })
       .then(function (p) {
         saveProfile(p);
-        // Modules choisis enregistrés avant la suite ; un échec garde les modules par défaut (réglables dans Réglages).
-        (onbModules ? onbModules.save().catch(function () {}) : Promise.resolve()).then(function () { proceedAfterProfile(onbAccountType !== 'entreprise'); });
+        if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); });
+        else onbAfterAuth(p);
       })
-      .catch(function (err) {
-        $('onbMsg').textContent = err.message;
-        $('onbCreateBtn').disabled = false;
+      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
+  });
+  function onbAfterAuth(p) {
+    if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
+  }
+
+  // ----- Parcours d'arrivée d'un nouveau compte : profil -> détails -> connexion d'IA -> activités (étape gardée côté serveur : reprise après une sortie) -----
+  var ONB_PROFILE_TYPES = [['entreprise', 'Entreprise'], ['etudiant', 'Étudiant'], ['independant', 'Indépendant'], ['parent', 'Parent'], ['autre', 'Autre']]; // ordre alphabétique, « Autre » en dernier
+  var onbProfileType = '';
+  var onbAiHome = null;
+  function onbStepSave(body) {
+    return api('PUT', '/api/profile/onboarding', body).then(function (r) {
+      profile.onboardingStep = r.onboardingStep; profile.accountType = r.accountType;
+      if (r.name) { profile.name = r.name; profile.lastName = r.lastName; }
+      saveProfile(profile);
+      return r;
+    });
+  }
+  function onbShowStepPanel(id) {
+    ['onbCreate', 'onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
+    $('onbSteps').classList.remove('hidden');
+    ['onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    $('onbMsg').textContent = '';
+    if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
+  }
+  function onbResume(step) {
+    showOnboarding();
+    if (step === 'profil') {
+      onbShowStepPanel('onbProfileStep');
+      var box = $('onbProfileChoices'); box.textContent = '';
+      onbProfileType = ''; $('onbProfileNext').disabled = true;
+      ONB_PROFILE_TYPES.forEach(function (o) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'aiModeChoice'; b.setAttribute('data-type', o[0]);
+        var ti = document.createElement('span'); ti.className = 'aiModeChoiceTitle'; ti.textContent = t(o[1]); b.appendChild(ti);
+        b.addEventListener('click', function () {
+          onbProfileType = o[0];
+          box.querySelectorAll('.aiModeChoice').forEach(function (x) { x.classList.toggle('on', x === b); });
+          $('onbProfileNext').disabled = false;
+        });
+        box.appendChild(b);
       });
+    } else if (step === 'details') {
+      var company = profile.accountType === 'entreprise';
+      onbShowStepPanel('onbDetailStep');
+      $('onbDetailLead').textContent = t(company ? "Comment s'appelle votre entreprise ?" : 'Comment vous appelez-vous ?');
+      $('onbDetailName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
+      $('onbDetailName').value = '';
+      $('onbDetailNext').disabled = true;
+    } else if (step === 'ia') {
+      onbShowStepPanel('onbAiStep');
+      var ai = $('aiConnectBox');
+      if (!onbAiHome) onbAiHome = ai.parentNode;
+      $('onbAiHost').appendChild(ai);
+      ai.dispatchEvent(new Event('tmt:show')); // « Connecter mon IA » (js/connexion-ia.js) se dessine et lit son état
+    } else {
+      onbGoActivities();
+    }
+  }
+  function onbGoActivities() {
+    if (onbAiHome) onbAiHome.appendChild($('aiConnectBox'));
+    $('onbSteps').classList.add('hidden');
+    proceedAfterProfile(true);
+  }
+  function onbFinish() {
+    if (!profile || !profile.onboardingStep) return;
+    onbStepSave({ step: 'activites' }).catch(function () {});
+  }
+  $('onbProfileNext').addEventListener('click', function () {
+    if (!onbProfileType) return;
+    $('onbProfileNext').disabled = true;
+    onbStepSave({ step: 'profil', profileType: onbProfileType })
+      .then(function () { onbResume('details'); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbProfileNext').disabled = false; });
+  });
+  $('onbDetailName').addEventListener('input', function () { $('onbDetailNext').disabled = !$('onbDetailName').value.trim(); });
+  $('onbDetailNext').addEventListener('click', function () {
+    var name = $('onbDetailName').value.trim();
+    if (!name) return;
+    $('onbDetailNext').disabled = true;
+    onbStepSave({ step: 'details', name: name })
+      .then(function () { onbResume('ia'); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
+  });
+  $('onbAiSkip').addEventListener('click', function () {
+    $('onbAiSkip').disabled = true;
+    onbStepSave({ step: 'ia' })
+      .then(function () { onbGoActivities(); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); })
+      .then(function () { $('onbAiSkip').disabled = false; });
+  });
+  // ✕ (R13) : quitte le parcours ; en se reconnectant, il reprend à la même étape.
+  $('onbStepsClose').addEventListener('click', function () {
+    var done = function () { clearProfile(); location.reload(); };
+    api('POST', '/api/session/logout').then(done, done);
   });
 
   // ⚠️ 7 septembre 2026 (incident 2026-001) : cet écran chargeait TOUT
@@ -16960,11 +16961,15 @@
   // — code partagé entre le démarrage normal (session déjà valide) et la
   // redemande de code ci-dessous (une fois le témoin de session posé).
   function refreshProfileAndEnter() {
+    var resumed = !!profile.onboardingStep;
     api('GET', '/api/profile/' + profile.id).then(function (fresh) {
       var langChanged = !!fresh.lang && fresh.lang !== currentLang;
       saveProfile(fresh);
       if (langChanged) location.reload();
+      else if (fresh.onboardingStep && !resumed) onbResume(fresh.onboardingStep); // parcours commencé ailleurs
+      else if (!fresh.onboardingStep && resumed) showApp(); // terminé entre-temps
     }).catch(function () { /* hors-ligne ou profil supprimé : on garde la version locale */ });
+    if (resumed) { onbResume(profile.onboardingStep); return; }
     showApp();
     handleOffer1ReturnParams();
   }

@@ -124,4 +124,5 @@
     return call('GET', '/api/ai-tokens').then(function (d) { paint(d); loaded = true; }).catch(function (e) { box.textContent = e.message; });
   }
   head.addEventListener('click', function () { if (!shown) refresh(); });
+  box.addEventListener('tmt:show', function () { if (!shown) refresh(); }); // affichée dans le parcours d'arrivée (hors Réglages)
 })();
