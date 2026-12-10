@@ -412,6 +412,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
       if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
@@ -477,6 +478,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         if (e.target.value.length === 6 && $b('bsPwdBox').hidden && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
       } else if (id === 'bsPwd') codeState();
     });
+    document.addEventListener('change', function (e) { if (e.target && e.target.id === 'bsEmail') mailState(); }); // remplissage automatique du courriel
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || done) return;
       var id = e.target && e.target.id;
