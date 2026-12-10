@@ -18,11 +18,11 @@ Pourquoi une fiche à part : liste de builds distincte, aucune chance de soumett
 - Secrets : mêmes `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (déjà en place, par nom seulement).
 
 ## À faire par Émilien (Apple, rien ne peut l'être par Claude)
+Déjà en place, ne pas refaire : compte Apple Developer (équipe 8GJ2X78MBT), clé API et secrets `ASC_*`, app TestFlight sur l'iPhone, fiche de production `com.compagnienoesis.app`. Seul le nouveau est ci-dessous (3 actions, points 1 à 3).
 1. developer.apple.com > Certificates, IDs & Profiles > Identifiers > « + » > App IDs > App : description « Noesis Staging », Bundle ID explicite `com.compagnienoesis.app.staging`, aucune capacité (pas de notifications, pas d'associated domains).
 2. App Store Connect > Apps > « + » > Nouvelle app : iOS, nom « Noèsis STAGING » (ou « Noesis Staging » si pris), langue principale français, identifiant `com.compagnienoesis.app.staging`, SKU `noesis-staging`. Ne remplir AUCUNE fiche boutique (ni captures, ni textes) et ne jamais cliquer « Soumettre pour examen ».
 3. TestFlight de cette fiche > Test interne > créer un groupe « Staging interne » avec seulement Émilien (et Gaspard) ; laisser « Activer la distribution automatique des builds » DÉCOCHÉ ; aucun groupe externe.
-4. Vérifier que la clé API (Utilisateurs et accès > Intégrations) a le rôle Admin (App Manager peut ne pas suffire) : la signature auto crée alors le profil du nouvel identifiant à l'export. Si le build échoue sur un profil manquant : créer le profil « App Store » pour `.staging` dans le portail et relancer.
-5. Rappel : la conformité à l'exportation (chiffrement) peut être demandée au premier build.
+4. Seulement si le premier build échoue sur un profil manquant : créer le profil « App Store » pour `.staging` dans le portail, ou vérifier le rôle de la clé API (App Manager ou Admin).
 
 ## Limites du build staging
 - Clavier natif : `Keyboard.resize = none` (le clavier recouvre, la page ne se redimensionne pas) ; vérifier la barre d'écriture et les champs bas de page.
