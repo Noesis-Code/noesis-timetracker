@@ -117,8 +117,8 @@
 #bootSplash .bsFx { display: none; }
 html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
 @keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
-/* Bas du N en verre le moins opaque du design (verre calme : blanc .05, DESIGN §2.3 ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
-html.bsNew #bootSplash .spN g.spO polygon { fill: rgba(255, 255, 255, .05); animation: bsGlassIn 4.6s ease-out 6.4s both; }
+/* Bas du N en verre le moins opaque du design (verre calme, encore plus léger que le .05 du DESIGN §2.3 (blanc .025, demande d'Émilien) ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
+html.bsNew #bootSplash .spN g.spO polygon { fill: rgba(255, 255, 255, .025); animation: bsGlassIn 4.6s ease-out 6.4s both; }
 @keyframes bsGlassIn { from { fill-opacity: 0; } to { fill-opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spN g.spO polygon { animation: none; } }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .bsFx { animation: none; } }
