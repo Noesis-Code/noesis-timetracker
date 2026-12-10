@@ -15,7 +15,7 @@ function access(req, res) {
   const id = Number(req.params.id), key = String(req.params.key || '');
   const act = Number.isInteger(id) && db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(id);
   const member = act && db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(id, req.userId);
-  if (!member) { fail(res, 403, "Tu n'es pas membre de cette activité.", 'pas_membre'); return null; }
+  if (!member) { fail(res, 403, "Vous n'êtes pas membre de cette activité.", 'pas_membre'); return null; }
   if (key !== '_') {
     let ok = false;
     try { ok = !!require('../lib/goals').isValidCategoryOrSecteurForActivity(id, key); } catch (e) { ok = false; }

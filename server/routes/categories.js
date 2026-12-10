@@ -18,7 +18,7 @@ function requireMembership(userId, activityId) {
   const activity = db.prepare('SELECT id, name, ownerId FROM activities WHERE id = ?').get(activityId);
   if (!activity) return { error: { status: 404, body: { error: 'Activité introuvable.' } } };
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId);
-  if (!membership) return { error: { status: 403, body: { error: "Tu n'es pas membre de cette activité." } } };
+  if (!membership) return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
   return { activity };
 }
 

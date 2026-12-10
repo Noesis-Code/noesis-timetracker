@@ -137,7 +137,7 @@ function cleanTitle(text) {
   if (d && t.toLowerCase().endsWith(d.match.toLowerCase()) && /^(en|sur|d['’]ici|dans|pendant)\b/i.test(d.match)) t = t.slice(0, t.length - d.match.length).replace(/[\s,;.]+$/, '');
   const chk = textlimits.clean(t, { max: MAX_TITLE, word: 'Objectif' });
   if (chk.error) throw err(chk.error);
-  if (!chk.text) throw err('Écris ton objectif.');
+  if (!chk.text) throw err('Écrivez votre objectif.');
   return chk.text.charAt(0).toUpperCase() + chk.text.slice(1);
 }
 
@@ -508,11 +508,11 @@ function levelOf(userId, activityId, body) {
   const poles = goals.categoriesForActivity(activityId);
   const pole = poles.find((p) => p.key === (body && body.poleKey));
   if (!pole && body && body.isMacro === true) return { level, poleKey: null, categoryKey: null }; // un macro relie plusieurs colonnes : aucune colonne propre
-  if (!pole) throw err('Choisis un pôle de cette activité.');
+  if (!pole) throw err('Choisissez un pôle de cette activité.');
   if (level === 'pole') return { level, poleKey: pole.key, categoryKey: null };
   const sect = goals.secteursForPole(activityId, pole.key).find((x) => x.key === (body && body.categoryKey));
   if (!sect && body && body.isMacro === true) return { level, poleKey: pole.key, categoryKey: null };
-  if (!sect) throw err('Choisis un secteur de ce pôle.');
+  if (!sect) throw err('Choisissez un secteur de ce pôle.');
   return { level, poleKey: pole.key, categoryKey: sect.key };
 }
 // Structure pour l'arbre : par activité, ses pôles et leurs secteurs (même source que l'arbre périodique de la page 2).
@@ -580,7 +580,7 @@ function bridge(r, periods) { // jamais bloquant : sans pont, l'objectif reste c
 // `pasPassee` : seule la saisie de l'utilisateur (route) refuse une échéance déjà passée ; les objectifs de démonstration du staging en gardent.
 function checkEcheance(body, start, pasPassee) {
   const e = body && body.endDate;
-  if (e === undefined || e === null || e === '') throw err('Indique l’échéance de l’objectif (une date précise).');
+  if (e === undefined || e === null || e === '') throw err('Indiquez l’échéance de l’objectif (une date précise).');
   if (!isDay(e)) throw err('L’échéance doit être une date valide.');
   if (pasPassee && e <= today()) throw err('L’échéance doit être après aujourd’hui.'); // demain ou après (20 nov. 2026)
   if (e <= (start || (isDay(body.startDate) ? body.startDate : today()))) throw err('L’échéance doit venir après le début de l’objectif.');
@@ -633,7 +633,7 @@ function creer(userId, body) {
   const cad = cadenceOf(body); if (cad) body = Object.assign({}, body, { inner: cad === 'hebdomadaire' ? 'hebdomadaires' : 'periodiques' }); // pôle (avec ou sans secteurs) : la période ou la semaine qui contient l'échéance, écrite sur le pôle lui-même
   const title = cleanTitle(body && body.title);
   const act = userActivities(userId).find((a) => a.id === Number(body.activityId));
-  if (!act) throw err('Choisis une de tes activités.');
+  if (!act) throw err('Choisissez une de vos activités.');
   { const lv = body && body.level; require('./portee').exigerObjectif(userId, act.id, lv === 'pole' || lv === 'secteur' ? body.poleKey || null : null, lv === 'secteur' ? body.categoryKey || null : null); } // activité partagée : objectifs réservés aux responsables, selon leur portée
   let start = isDay(body.startDate) ? body.startDate : today();
   // Secteur (9 nov. 2026) : « Hebdomadaire » est toujours possible, quelle que soit l'échéance ; l'échéance PLACE l'objectif : la semaine ou la période qui la contient (jamais tout l'intervalle depuis aujourd'hui).
@@ -822,7 +822,7 @@ function changerPart(userId, id, body, apply) {
   const r = rowOf(userId, id);
   const kids = activeKids(r).filter((k) => { try { return !JSON.parse(k.metaJson || '{}').abandoned; } catch (e) { return true; } });
   const c = kids.find((k) => k.id === Number(body.childId));
-  if (!c) throw err('Choisis un des objectifs du groupe.');
+  if (!c) throw err('Choisissez un des objectifs du groupe.');
   if (kids.length < 2) throw err('Un seul objectif : sa part reste de 100 %.');
   const pn = Number(body.percent);
   if (body.percent === '' || body.percent == null || !Number.isFinite(pn) || pn < 0 || pn > 100) throw err('Part : un nombre entre 0 et 100.');
@@ -1178,7 +1178,7 @@ function setMacro(userId, id, on, anchor) {
 // Un objectif (micro) change d'activité seulement s'il garde un parent macro commun (ou n'a pas de parent) et n'a pas d'objectifs rattachés ordinaires.
 function deplacer(userId, id, activityId) {
   const r = rowOf(userId, id), act = userActivities(userId).find((a) => a.id === Number(activityId));
-  if (!act) throw err('Choisis une de tes activités.');
+  if (!act) throw err('Choisissez une de vos activités.');
   if (r.isMacro) throw err('Un objectif macro ne change pas d’activité : ses activités viennent de ses objectifs.');
   if (act.id === r.activityId) return get(userId, r.id);
   const par = r.parentId ? db.prepare('SELECT isMacro FROM user_objectives WHERE id = ?').get(r.parentId) : null;

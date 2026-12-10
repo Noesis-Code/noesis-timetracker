@@ -22,7 +22,7 @@ function userActivities(userId) {
 }
 function inScope(userId, activityId) {
   const a = userActivities(userId).find((x) => x.id === Number(activityId));
-  if (!a) throw err('Choisis une de tes activités.');
+  if (!a) throw err('Choisissez une de vos activités.');
   return a;
 }
 // Clés de catégorie comptées pour un nœud : un pôle cumule ses secteurs ; un secteur est seul ; l'activité (null) = tout.
@@ -97,9 +97,9 @@ function etat(userId, spec) {
   const manual = cap.source === 'manual';
   const poleKey = level === 'activite' ? null : spec.poleKey || null;
   const catKey = level === 'secteur' ? spec.categoryKey || null : null;
-  if (level !== 'activite' && !poles.some((p) => p.key === poleKey)) throw err('Choisis un pôle de cette activité.');
+  if (level !== 'activite' && !poles.some((p) => p.key === poleKey)) throw err('Choisissez un pôle de cette activité.');
   const sects = poleKey ? (goals.secteursForPole(aid, poleKey) || []) : [];
-  if (level === 'secteur' && !sects.some((s) => s.key === catKey)) throw err('Choisis un secteur de ce pôle.');
+  if (level === 'secteur' && !sects.some((s) => s.key === catKey)) throw err('Choisissez un secteur de ce pôle.');
   require('./portee').exigerObjectif(userId, aid, poleKey, catKey); // activité partagée : le budget d'heures suit les objectifs, réservé aux responsables de la portée
   const label = (k) => { const x = poles.concat(sects).find((p) => p.key === k); return x ? x.label : k; };
   const out = { level, activityId: aid, poleKey, categoryKey: catKey, manualCapacity: manual };
@@ -156,7 +156,7 @@ function plan(userId, body, apply) {
     res.takenMin = taken;
   }
   if (apply) {
-    if (delta > 0 && !mode) throw err('Choisis d’où vient ce temps.');
+    if (delta > 0 && !mode) throw err('Choisissez d’où vient ce temps.');
     if (delta > 0 && mode !== 'ajouter' && !res.balanced) throw err('Le total du niveau du dessus doit rester constant : équilibre les heures.');
     db.exec('BEGIN');
     try {

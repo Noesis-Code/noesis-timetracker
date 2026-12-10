@@ -524,8 +524,8 @@ async function prepareProposal(userId, activityId, body, opts) {
   if (!instruction) throw httpError(400, 'Écris une consigne (ou choisis un raccourci).');
   const doc = await documentText(body && body.files);
   if (!doc.text && !instruction) throw httpError(400, 'Joins un document ou écris une consigne.');
-  if (!docanalysis.hasCaller() && !classify.configured()) throw httpError(503, "L'IA n'est pas configurée sur ce serveur. Réessaie plus tard.");
-  if (!o.skipRate && !takeRateSlot(userId)) throw httpError(429, 'Limite atteinte : 10 demandes par heure. Réessaie plus tard.');
+  if (!docanalysis.hasCaller() && !classify.configured()) throw httpError(503, "L'IA n'est pas configurée sur ce serveur. Réessayez plus tard.");
+  if (!o.skipRate && !takeRateSlot(userId)) throw httpError(429, 'Limite atteinte : 10 demandes par heure. Réessayez plus tard.');
   const ctx = buildContext(userId, activityId);
   // Agenda externe (offre gratuite incluse) : capacité par jour (vacances = 0, jour travaillé ailleurs = X h, jour libre = Y h). Jamais bloquant.
   try {
@@ -551,7 +551,7 @@ function finishProposal(userId, activityId, out, prep) {
   const text = out && typeof out === 'object' ? out.text : out;
   const aiTruncated = !!(out && typeof out === 'object' && out.stopReason === 'max_tokens');
   const parsed = parseDetailed(text, ctx);
-  if (!parsed) throw Object.assign(httpError(502, "La réponse de l'IA était inexploitable. Réessaie ou reformule la consigne."), { unusable: true });
+  if (!parsed) throw Object.assign(httpError(502, "La réponse de l'IA était inexploitable. Réessayez ou reformule la consigne."), { unusable: true });
   const tasks = balanceDays(parsed.tasks, ctx);
   // Compteurs seulement : aucun contenu de document ni de tâche n'est journalisé.
   console.log(`[documenttasks] trouvées=${parsed.found} retenues=${tasks.length} doublons=${parsed.dropped.doublon} vides=${parsed.dropped.vide} limite=${parsed.dropped.limite} categorieInconnue=${parsed.dropped.categorieInconnue} ignorees=${parsed.dropped.ignore} invalides=${parsed.dropped.invalide}(${Object.keys(parsed.dropped.raisons || {}).map((k) => k + ':' + parsed.dropped.raisons[k]).join(',') || '-'}) aChoisir=${parsed.toChoose} reparee=${parsed.repaired} coupee=${aiTruncated}`);
@@ -575,7 +575,7 @@ async function propose(userId, activityId, body, opts) {
   const prep = await prepareProposal(userId, activityId, body, opts);
   let out;
   try { out = await aibudget.runAs(aibudget.keyFor(userId, activityId), () => docanalysis.call({ parts: prep.parts, want: prep.want, feature: 'document-taches' })); }
-  catch (e) { throw e && e.aiBlocked ? httpError(429, e.message) : httpError(502, "L'IA n'a pas répondu. Réessaie dans un moment."); }
+  catch (e) { throw e && e.aiBlocked ? httpError(429, e.message) : httpError(502, "L'IA n'a pas répondu. Réessayez dans un moment."); }
   const res = finishProposal(userId, activityId, out, prep);
   // Repli : tout a été rejeté comme vague / recopié (rien d'affiché) -> UNE seule relance, consigne précisée (autre requête, donc hors cache), tâches seules.
   // Jamais plus d'une relance ; un échec de la relance garde le premier résultat (le message dit pourquoi rien n'est affiché).

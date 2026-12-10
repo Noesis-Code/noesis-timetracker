@@ -104,7 +104,7 @@ function changePlanned(opts, notify) {
   if (!origin) return { status: 400, error: 'Origine inconnue.' };
   if (!Number.isFinite(afterMin) || afterMin < 0) return { status: 400, error: 'Temps invalide.' };
   if (!db.prepare('SELECT 1 FROM activities WHERE id = ?').get(activityId)) return { status: 404, error: 'Activité introuvable.' };
-  if (!isActivityMember(by, activityId)) return { status: 403, error: "Tu n'es pas membre de cette activité." };
+  if (!isActivityMember(by, activityId)) return { status: 403, error: "Vous n'êtes pas membre de cette activité." };
   if (!isActivityMember(memberId, activityId)) return { status: 403, error: "Cette personne n'est pas membre de cette activité." };
   if (by !== memberId && !peutRegler(activityId, by, normPole(activityId, opts.poleKey), memberId)) return { status: 403, error: 'Seul un responsable modifie le temps d\'un autre membre.' };
   const poleKey = normPole(activityId, opts.poleKey);
@@ -190,7 +190,7 @@ function tableFor(activityId, callerId, todayIso) {
   activityId = Number(activityId);
   const act = db.prepare('SELECT id, name, ownerId FROM activities WHERE id = ?').get(activityId);
   if (!act) return { status: 404, error: 'Activité introuvable.' };
-  if (!isActivityMember(callerId, activityId)) return { status: 403, error: "Tu n'es pas membre de cette activité." };
+  if (!isActivityMember(callerId, activityId)) return { status: 403, error: "Vous n'êtes pas membre de cette activité." };
   // Confidentialité (19 nov. 2026) : activité partagée = soi seul (simple membre) ou la portée gérée (responsable de pôle/secteur) ; portee.js.
   const pt = require('./portee'), vus = pt.membresVisibles(callerId, activityId), mgr = vus ? pt.managed(callerId, activityId) : null;
   const poleOk = (k) => !mgr || !mgr.roots.length || mgr.has(k); // responsable de catégorie : seulement les pôles/secteurs de sa portée gérée

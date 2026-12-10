@@ -47,7 +47,7 @@ router.post('/invites/:id/accept', (req, res) => {
 
   const invite = db.prepare("SELECT * FROM activity_invites WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!invite) return res.status(404).json({ error: 'Invitation introuvable ou déjà traitée.' });
-  if (invite.toUserId !== userId) return res.status(403).json({ error: "Cette invitation ne t'est pas destinée." });
+  if (invite.toUserId !== userId) return res.status(403).json({ error: "Cette invitation ne vous est pas destinée." });
 
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(invite.activityId);
   if (!activity || !activity.active) return res.status(404).json({ error: "Cette activité n'existe plus." });
@@ -59,16 +59,16 @@ router.post('/invites/:id/accept', (req, res) => {
   let mergeMembership = null;
   if (mergeActivityId) {
     if (mergeActivityId === activity.id) {
-      return res.status(400).json({ error: "Choisis une autre activité que celle qu'on te partage." });
+      return res.status(400).json({ error: "Choisissez une autre activité que celle qu'on vous partage." });
     }
     mergeActivity = db.prepare('SELECT * FROM activities WHERE id = ? AND active = 1').get(mergeActivityId);
     if (!mergeActivity) return res.status(404).json({ error: 'Activité à fusionner introuvable.' });
     mergeMembership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(mergeActivityId, userId);
-    if (!mergeMembership) return res.status(403).json({ error: "Tu ne fais pas partie de cette activité à fusionner." });
+    if (!mergeMembership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité à fusionner." });
 
     const runningOnMerge = db.prepare('SELECT 1 FROM running_timers WHERE userId = ? AND activityId = ?').get(userId, mergeActivityId);
     if (runningOnMerge) {
-      return res.status(409).json({ error: "Arrête le chrono en cours sur l'activité à fusionner avant d'accepter." });
+      return res.status(409).json({ error: "Arrêtez le chrono en cours sur l'activité à fusionner avant d'accepter." });
     }
   }
 
@@ -119,8 +119,8 @@ router.post('/invites/:id/accept', (req, res) => {
 
   res.json({
     message: mergeActivity
-      ? `Tu as rejoint « ${activity.name} », fusionnée avec ton ancienne activité « ${mergeActivity.name} ».`
-      : `Tu as rejoint « ${activity.name} ».`,
+      ? `Vous avez rejoint « ${activity.name} », fusionnée avec votre ancienne activité « ${mergeActivity.name} ».`
+      : `Vous avez rejoint « ${activity.name} ».`,
     activityName: activity.name,
   });
 });
@@ -133,7 +133,7 @@ router.post('/invites/:id/decline', (req, res) => {
 
   const invite = db.prepare("SELECT * FROM activity_invites WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!invite) return res.status(404).json({ error: 'Invitation introuvable ou déjà traitée.' });
-  if (invite.toUserId !== userId) return res.status(403).json({ error: "Cette invitation ne t'est pas destinée." });
+  if (invite.toUserId !== userId) return res.status(403).json({ error: "Cette invitation ne vous est pas destinée." });
 
   db.prepare("UPDATE activity_invites SET status = 'declined', respondedAt = ? WHERE id = ?").run(new Date().toISOString(), invite.id);
   res.json({ message: 'Invitation refusée.' });

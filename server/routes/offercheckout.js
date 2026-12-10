@@ -81,7 +81,7 @@ function resolveActivityChoice(userId, activityChoice) {
   if (choice.activityId) {
     const id = Number(choice.activityId);
     if (!Number.isInteger(id) || !sp.isActivityMember(userId, id)) {
-      return { error: "Tu n'es pas membre de l'activité indiquée." };
+      return { error: "Vous n'êtes pas membre de l'activité indiquée." };
     }
     return { activityId: id };
   }
@@ -93,7 +93,7 @@ function resolveActivityChoice(userId, activityChoice) {
       SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id
       WHERE m.userId = ? AND a.name = ? COLLATE NOCASE
     `).get(userId, name);
-    if (clash) return { error: `Tu as déjà une activité "${name}".` };
+    if (clash) return { error: `Vous avez déjà une activité "${name}".` };
     return { activityId: createActivityForBuyer(userId, name) };
   }
   return { error: 'Il faut choisir une activité existante ou en nommer une nouvelle.' };
@@ -128,7 +128,7 @@ router.post('/offer/checkout', requireAuth, refuseCoque, async (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   if (!user.email || !user.phone) {
     return res.status(400).json({
-      error: 'Ton profil doit avoir un email et un téléphone renseignés avant de t\'abonner.',
+      error: 'Votre profil doit avoir un email et un téléphone renseignés avant de vous abonner.',
       needsProfileCompletion: true,
     });
   }
@@ -191,7 +191,7 @@ router.post('/offer/checkout', requireAuth, refuseCoque, async (req, res) => {
   const activityId = resolved.activityId;
 
   if (alreadySubscribed(activityId, userId)) {
-    return res.status(409).json({ error: 'Tu es déjà abonné à Expansion pour cette activité.' });
+    return res.status(409).json({ error: 'Vous êtes déjà abonné à Expansion pour cette activité.' });
   }
 
   // Si mineur : pas de Checkout Session tant que le représentant légal n'a
@@ -218,7 +218,7 @@ router.post('/offer/checkout', requireAuth, refuseCoque, async (req, res) => {
         pendingParentalConsent: true,
         guardianEmail: request.guardianEmail,
         expiresAt: request.expiresAt,
-        message: `Un courriel a été envoyé à ${request.guardianEmail} pour recueillir le consentement de ton représentant légal. Reviens ici une fois qu'il ou elle aura confirmé.`,
+        message: `Un courriel a été envoyé à ${request.guardianEmail} pour recueillir le consentement de votre représentant légal. Revenez ici une fois qu'il ou elle aura confirmé.`,
       });
     }
     parentalConsentAt = request.confirmedAt;
@@ -262,8 +262,8 @@ router.post('/offer/checkout', requireAuth, refuseCoque, async (req, res) => {
     });
   } catch (e) {
     console.error('[stripe] Checkout refusé :', String(e.message).slice(0, 200));
-    if (/^Calcul des taxes/.test(e.message)) return res.status(502).json({ error: tr(req, 'Calcul des taxes indisponible pour le moment. Réessaie plus tard.', 'Tax calculation is unavailable right now. Please try again later.') });
-    return res.status(502).json({ error: tr(req, 'Paiement indisponible pour le moment. Réessaie plus tard.', 'Payment is unavailable right now. Please try again later.') });
+    if (/^Calcul des taxes/.test(e.message)) return res.status(502).json({ error: tr(req, 'Calcul des taxes indisponible pour le moment. Réessayez plus tard.', 'Tax calculation is unavailable right now. Please try again later.') });
+    return res.status(502).json({ error: tr(req, 'Paiement indisponible pour le moment. Réessayez plus tard.', 'Payment is unavailable right now. Please try again later.') });
   }
 
   // Consommé seulement une fois la session Stripe effectivement créée — si
@@ -297,9 +297,9 @@ router.post('/offer/portal', requireAuth, refuseCoque, async (req, res) => {
     console.error('[stripe] Portail client refusé :', String(e.message).slice(0, 200));
     // Portail non activé dans le tableau de bord Stripe : Stripe répond « No configuration provided… ».
     if (/configuration/i.test(String(e.message))) {
-      return res.status(503).json({ error: tr(req, "La gestion de l'abonnement n'est pas encore activée. Contacte-nous pour modifier ou résilier ton abonnement.", 'Subscription management is not enabled yet. Contact us to change or cancel your subscription.') });
+      return res.status(503).json({ error: tr(req, "La gestion de l'abonnement n'est pas encore activée. Contactez-nous pour modifier ou résilier votre abonnement.", 'Subscription management is not enabled yet. Contact us to change or cancel your subscription.') });
     }
-    res.status(502).json({ error: tr(req, 'Portail de gestion indisponible pour le moment. Réessaie plus tard.', 'Management portal is unavailable right now. Please try again later.') });
+    res.status(502).json({ error: tr(req, 'Portail de gestion indisponible pour le moment. Réessayez plus tard.', 'Management portal is unavailable right now. Please try again later.') });
   }
 });
 

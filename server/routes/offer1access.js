@@ -16,7 +16,7 @@ router.get('/activities/:id/offer1', requireAuth, (req, res) => {
   const id = Number(req.params.id);
   const act = Number.isInteger(id) && db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(id);
   const member = act && db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(id, req.userId);
-  if (!member) return res.status(403).json({ error: "Tu n'es pas membre de cette activité." });
+  if (!member) return res.status(403).json({ error: "Vous n'êtes pas membre de cette activité." });
   res.json({ essor: activityHasEssor(id, req.userId) });
 });
 
@@ -33,7 +33,7 @@ function recent(key) {
 router.post('/offer1/redeem', requireAuth, (req, res) => {
   if (!expansionOpenFor(req.userId)) return res.status(403).json({ error: 'Expansion n’est pas encore disponible.' }); // aucun code n'ouvre Expansion avant son lancement
   const keys = ['u:' + req.userId, 'ip:' + (req.ip || 'inconnu')];
-  if (keys.some((k) => recent(k).length >= FAIL_MAX)) return res.status(429).json({ error: 'Trop d\u2019essais. Réessaie dans quelques minutes.' });
+  if (keys.some((k) => recent(k).length >= FAIL_MAX)) return res.status(429).json({ error: 'Trop d\u2019essais. Réessayez dans quelques minutes.' });
   if (hasOffer1Access(req.userId)) return res.json({ hasAccess: true });
   if (!isValidFreeCode(req.body && req.body.code)) {
     keys.forEach((k) => { const l = recent(k); l.push(Date.now()); fails.set(k, l); });

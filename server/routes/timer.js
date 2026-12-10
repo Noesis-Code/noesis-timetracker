@@ -13,7 +13,7 @@ const router = express.Router();
 
 function requireUser(req, res) {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
-  if (!user) { res.status(404).json({ error: 'Profil introuvable. Réinitialise ton profil dans Paramètres.' }); return null; }
+  if (!user) { res.status(404).json({ error: 'Profil introuvable. Réinitialisez votre profil dans Paramètres.' }); return null; }
   return user;
 }
 
@@ -58,7 +58,7 @@ router.post('/timer/start', (req, res) => {
   if (!activity) return res.status(400).json({ error: 'Activité invalide.' });
 
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, user.id);
-  if (!membership) return res.status(403).json({ error: "Cette activité ne t'appartient pas." });
+  if (!membership) return res.status(403).json({ error: "Cette activité ne vous appartient pas." });
 
   const existing = db.prepare('SELECT * FROM running_timers WHERE userId = ?').get(user.id);
   if (existing) {
@@ -149,7 +149,7 @@ router.post('/timer/category', (req, res) => {
 router.delete('/attachments/:id', (req, res) => {
   const attachment = db.prepare('SELECT * FROM note_attachments WHERE id = ?').get(req.params.id);
   if (!attachment) return res.status(404).json({ error: 'Pièce jointe introuvable.' });
-  if (attachment.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ta pièce jointe." });
+  if (attachment.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre pièce jointe." });
 
   db.prepare('DELETE FROM note_attachments WHERE id = ?').run(attachment.id);
   res.json({ message: 'Pièce jointe supprimée.' });

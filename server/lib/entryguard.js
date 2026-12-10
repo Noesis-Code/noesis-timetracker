@@ -29,7 +29,7 @@ function checkEntryTimes(userId, startTime, endTime, excludeId, nowMs, opts) {
   const clash = db.prepare(
     'SELECT id FROM time_entries WHERE userId = ? AND id != ? AND startTime < ? AND endTime > ? LIMIT 1'
   ).get(userId, excludeId || 0, new Date(endTime.getTime() - tol).toISOString(), new Date(startTime.getTime() + tol).toISOString());
-  if (clash) return 'Ces heures chevauchent une autre de tes entrées.';
+  if (clash) return 'Ces heures chevauchent une autre de vos entrées.';
   return null;
 }
 

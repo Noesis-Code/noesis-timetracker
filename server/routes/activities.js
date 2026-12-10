@@ -96,7 +96,7 @@ router.post('/activities', (req, res) => {
     SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id
     WHERE m.userId = ? AND a.name = ? COLLATE NOCASE
   `).get(userId, name);
-  if (clash) return res.status(409).json({ error: `Tu as déjà une activité "${name}".` });
+  if (clash) return res.status(409).json({ error: `Vous avez déjà une activité "${name}".` });
 
   const palette = paletteFor(user.theme);
   const color = (req.body.color && isInPalette(req.body.color, user.theme)) ? req.body.color : palette[0];
@@ -148,7 +148,7 @@ router.put('/activities/:id', (req, res) => {
   if (!activity) return res.status(404).json({ error: 'Activité introuvable.' });
 
   const membership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, userId);
-  if (!membership) return res.status(403).json({ error: "Tu ne fais pas partie de cette activité." });
+  if (!membership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité." });
 
   // `active` n'est plus accepté ici depuis le 1er septembre 2026 (audit
   // doublons/code mort) : l'UI n'envoie plus cette valeur depuis le retrait
@@ -174,7 +174,7 @@ router.put('/activities/:id', (req, res) => {
         SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id
         WHERE m.userId = ? AND a.name = ? COLLATE NOCASE AND a.id != ?
       `).get(userId, name, activity.id);
-      if (clash) return res.status(409).json({ error: `Tu as déjà une activité "${name}".` });
+      if (clash) return res.status(409).json({ error: `Vous avez déjà une activité "${name}".` });
     }
 
     db.prepare('UPDATE activities SET name = ?, requiresNote = ? WHERE id = ?')
@@ -184,7 +184,7 @@ router.put('/activities/:id', (req, res) => {
   if (req.body.color) {
     const user = db.prepare('SELECT theme FROM users WHERE id = ?').get(userId);
     if (!isInPalette(req.body.color, user.theme)) {
-      return res.status(400).json({ error: 'Cette couleur ne fait pas partie de la palette de ton thème actuel.' });
+      return res.status(400).json({ error: 'Cette couleur ne fait pas partie de la palette de votre thème actuel.' });
     }
     db.prepare('UPDATE activity_members SET color = ? WHERE activityId = ? AND userId = ?')
       .run(req.body.color, activity.id, userId);
@@ -225,12 +225,12 @@ router.post('/activities/:id/invite', (req, res) => {
   if (!activity) return res.status(404).json({ error: 'Activité introuvable.' });
 
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, userId);
-  if (!membership) return res.status(403).json({ error: "Tu ne fais pas partie de cette activité." });
+  if (!membership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité." });
 
   // Portée (19 nov. 2026) : `scopeKey` (pôle ou secteur) invite SEULEMENT dans cette catégorie ; absent = activité entière. Un responsable invite dans sa catégorie ou en dessous ; sans scopeKey, seul un membre de portée activité invite.
   const scopeKey = req.body.scopeKey == null || req.body.scopeKey === '' ? null : String(req.body.scopeKey);
   try { if (scopeKey && scopeKey !== '_') require('../lib/portee').membresDe(userId, activity.id, scopeKey); } catch (e) { return res.status(e.statusCode || 400).json({ error: e.message }); }
-  if (!require('../lib/portee').peutInviter(userId, activity.id, scopeKey)) return res.status(403).json({ error: 'Tu ne peux pas inviter ici : seuls les responsables invitent dans leur pôle ou secteur.', code: 'INVITATION_RESERVEE_RESPONSABLES' });
+  if (!require('../lib/portee').peutInviter(userId, activity.id, scopeKey)) return res.status(403).json({ error: 'Vous ne pouvez pas inviter ici : seuls les responsables invitent dans leur pôle ou secteur.', code: 'INVITATION_RESERVEE_RESPONSABLES' });
 
   const pseudo = (req.body.pseudo || '').trim();
   if (!pseudo) return res.status(400).json({ error: 'Le pseudo de la personne à inviter est requis.' });
@@ -238,7 +238,7 @@ router.post('/activities/:id/invite', (req, res) => {
   const target = db.prepare('SELECT id, name FROM users WHERE name = ? COLLATE NOCASE').get(pseudo);
   if (!target) return res.status(404).json({ error: `Aucun profil avec le pseudo "${pseudo}".` });
 
-  if (target.id === userId) return res.status(400).json({ error: "Tu ne peux pas t'inviter toi-même." });
+  if (target.id === userId) return res.status(400).json({ error: "Vous ne pouvez pas vous inviter vous-même." });
 
   const alreadyMember = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, target.id);
   if (alreadyMember) return res.status(409).json({ error: `${target.name} fait déjà partie de cette activité.` });
@@ -274,7 +274,7 @@ router.post('/activities/:id/separate', (req, res) => {
   if (!activity) return res.status(404).json({ error: 'Activité introuvable.' });
  
   const membership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, userId);
-  if (!membership) return res.status(403).json({ error: "Tu ne fais pas partie de cette activité." });
+  if (!membership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité." });
  
   if (membershipCount(activity.id) < 2) {
     return res.status(400).json({ error: "Cette activité n'est pas partagée, il n'y a rien à séparer." });
@@ -282,7 +282,7 @@ router.post('/activities/:id/separate', (req, res) => {
  
   const runningForUser = db.prepare('SELECT 1 FROM running_timers WHERE userId = ? AND activityId = ?').get(userId, activity.id);
   if (runningForUser) {
-    return res.status(409).json({ error: 'Arrête le chrono en cours sur cette activité avant de la séparer.' });
+    return res.status(409).json({ error: 'Arrêtez le chrono en cours sur cette activité avant de la séparer.' });
   }
  
   let nouveauProprietaire = null;
@@ -293,7 +293,7 @@ router.post('/activities/:id/separate', (req, res) => {
     WHERE m.userId = ? AND a.name = ? COLLATE NOCASE AND a.id != ?
   `).get(userId, activity.name, activity.id);
   if (clash) {
-    return res.status(409).json({ error: `Tu as déjà une autre activité "${activity.name}" — renomme-la d'abord si tu veux séparer celle-ci sous le même nom.` });
+    return res.status(409).json({ error: `Vous avez déjà une autre activité "${activity.name}" — renommez-la d'abord si vous voulez séparer celle-ci sous le même nom.` });
   }
  
   const now = new Date().toISOString();
@@ -343,7 +343,7 @@ router.post('/activities/:id/separate', (req, res) => {
  
   const created = db.prepare('SELECT * FROM activities WHERE id = ?').get(newActivityId);
   res.status(201).json({
-    message: `"${activity.name}" a été séparée : tu as maintenant ta propre activité personnelle, avec ton historique.`,
+    message: `"${activity.name}" a été séparée : vous avez maintenant votre propre activité personnelle, avec votre historique.`,
     activity: serializeActivity(created, userId),
   });
 });
@@ -370,7 +370,7 @@ router.delete('/activities/:id/members/:memberId', (req, res) => {
   // donnait NaN et l'appartenance était introuvable (AC·20).
   const targetId = String(req.params.memberId);
   if (targetId === userId) {
-    return res.status(400).json({ error: "Utilise « Quitter la communauté » pour te retirer toi-même de cette activité." });
+    return res.status(400).json({ error: "Utilisez « Quitter la communauté » pour vous retirer vous-même de cette activité." });
   }
 
   const membership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, targetId);
@@ -457,7 +457,7 @@ router.post('/activities/:id/merge', (req, res) => {
   const intoId = req.body.intoActivityId;
   if (!intoId) return res.status(400).json({ error: 'intoActivityId requis.' });
   if (String(intoId) === String(req.params.id)) {
-    return res.status(400).json({ error: 'Choisis deux activités différentes.' });
+    return res.status(400).json({ error: 'Choisissez deux activités différentes.' });
   }
 
   const a = db.prepare('SELECT * FROM activities WHERE id = ?').get(req.params.id);
@@ -469,7 +469,7 @@ router.post('/activities/:id/merge', (req, res) => {
   const memberA = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
   const memberB = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(b.id, userId);
   if (!memberA || !memberB) {
-    return res.status(403).json({ error: "Tu ne fais pas partie de ces deux activités." });
+    return res.status(403).json({ error: "Vous ne faites pas partie de ces deux activités." });
   }
 
   const sharedA = membershipCount(a.id) > 1;
@@ -490,7 +490,7 @@ router.post('/activities/:id/merge', (req, res) => {
     'SELECT activityId FROM running_timers WHERE userId = ? AND activityId IN (?, ?)'
   ).get(userId, a.id, b.id);
   if (running) {
-    return res.status(409).json({ error: 'Arrête le chrono en cours avant de fusionner ces activités.' });
+    return res.status(409).json({ error: 'Arrêtez le chrono en cours avant de fusionner ces activités.' });
   }
 
   const movedRow = db.prepare(
@@ -565,15 +565,15 @@ router.delete('/activities/:id', (req, res) => {
   if (!activity) return res.status(404).json({ error: 'Activité introuvable.' });
 
   const membership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, userId);
-  if (!membership) return res.status(403).json({ error: "Tu ne fais pas partie de cette activité." });
+  if (!membership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité." });
 
   // Règle produit (9 nov. 2026, Émilien) : la dernière activité d'un compte ne se supprime jamais (un compte en a toujours une). Aucune donnée n'est touchée ; seule la suppression du compte retire tout.
   const activeCount = db.prepare('SELECT COUNT(*) AS n FROM activity_members m JOIN activities a ON a.id = m.activityId WHERE m.userId = ? AND a.active = 1').get(userId).n;
-  if (activeCount <= 1) return res.status(400).json({ error: 'Il te faut au moins une activité : celle-ci ne peut pas être supprimée.' });
+  if (activeCount <= 1) return res.status(400).json({ error: 'Il vous faut au moins une activité : celle-ci ne peut pas être supprimée.' });
 
   const runningForUser = db.prepare('SELECT 1 FROM running_timers WHERE userId = ? AND activityId = ?').get(userId, activity.id);
   if (runningForUser) {
-    return res.status(409).json({ error: 'Arrête le chrono en cours sur cette activité avant de la supprimer.' });
+    return res.status(409).json({ error: 'Arrêtez le chrono en cours sur cette activité avant de la supprimer.' });
   }
 
   let nouveauProprietaire = null;
@@ -619,7 +619,7 @@ router.delete('/activities/:id', (req, res) => {
     throw e;
   }
 
-  res.json({ message: keepHistory ? 'Activité supprimée, ton historique a été conservé.' : 'Activité et historique supprimés.' });
+  res.json({ message: keepHistory ? 'Activité supprimée, votre historique a été conservé.' : 'Activité et historique supprimés.' });
 });
 
 module.exports = router;

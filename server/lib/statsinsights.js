@@ -616,7 +616,7 @@ function yearOf(d) { return d ? Number(String(d).slice(0, 4)) : null; }
 function insightsForActivity(activityId, userId, poleKey, yearParam, opts) {
   const lim = limiteFor(userId, activityId);
   // Un responsable de pôle/secteur ne peut pas viser une catégorie hors de sa portée (comme memberStats) ; un simple membre n'a, de toute façon, que ses données.
-  if (lim && poleKey && lim.mg.roots.length && !lim.mg.has(poleKey)) { const e = new Error('Cette catégorie est hors de ta portée.'); e.statusCode = 403; e.errCode = 'DONNEES_RESERVEES_RESPONSABLES'; throw e; }
+  if (lim && poleKey && lim.mg.roots.length && !lim.mg.has(poleKey)) { const e = new Error('Cette catégorie est hors de votre portée.'); e.statusCode = 403; e.errCode = 'DONNEES_RESERVEES_RESPONSABLES'; throw e; }
   const prevMemo = goals.beginEstimateMemo(), prevLim = LIM;
   LIM = lim;
   try { return insightsForActivityRaw(activityId, userId, poleKey, yearParam, opts); } finally { LIM = prevLim; goals.endEstimateMemo(prevMemo); }

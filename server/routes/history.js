@@ -97,7 +97,7 @@ router.post('/history', (req, res) => {
   const activity = Number.isInteger(activityIdIn) ? db.prepare('SELECT * FROM activities WHERE id = ?').get(activityIdIn) : null;
   if (!activity) return res.status(400).json({ error: 'Activité invalide.' });
   // Sécurité : on n'enregistre que dans une activité dont on est membre (jamais celle d'un autre compte).
-  if (!isMember(userId, activity.id)) return res.status(403).json({ error: "Cette activité ne t'appartient pas." });
+  if (!isMember(userId, activity.id)) return res.status(403).json({ error: "Cette activité ne vous appartient pas." });
 
   const startTime = new Date(req.body.startTime);
   const endTime = new Date(req.body.endTime);
@@ -127,7 +127,7 @@ router.post('/history', (req, res) => {
 router.put('/history/:id', (req, res) => {
   const entry = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Enregistrement introuvable.' });
-  if (entry.userId !== req.userId) return res.status(403).json({ error: 'Ce n\'est pas ton enregistrement.' });
+  if (entry.userId !== req.userId) return res.status(403).json({ error: 'Ce n\'est pas votre enregistrement.' });
 
   const activityId = req.body.activityId ? Number(req.body.activityId) : entry.activityId;
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(activityId);
@@ -135,7 +135,7 @@ router.put('/history/:id', (req, res) => {
   // Déplacer une entrée vers une autre activité exige d'en être membre ; la laisser où elle est reste permis
   // (ancien membre qui corrige une note).
   if (Number(activity.id) !== Number(entry.activityId) && !isMember(req.userId, activity.id)) {
-    return res.status(403).json({ error: "Cette activité ne t'appartient pas." });
+    return res.status(403).json({ error: "Cette activité ne vous appartient pas." });
   }
 
   const startTime = req.body.startTime ? new Date(req.body.startTime) : new Date(entry.startTime);
@@ -181,7 +181,7 @@ router.put('/history/:id', (req, res) => {
 router.post('/history/:id/attachments', (req, res) => {
   const entry = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Enregistrement introuvable.' });
-  if (entry.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton enregistrement." });
+  if (entry.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre enregistrement." });
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM note_attachments WHERE timeEntryId = ?').get(entry.id).n;
   if (count >= MAX_ATTACHMENTS_PER_NOTE) {
@@ -205,7 +205,7 @@ router.post('/history/:id/attachments', (req, res) => {
 router.delete('/history/:id', (req, res) => {
   const entry = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(req.params.id);
   if (!entry) return res.status(404).json({ error: 'Enregistrement introuvable.' });
-  if (entry.userId !== req.userId) return res.status(403).json({ error: 'Ce n\'est pas ton enregistrement.' });
+  if (entry.userId !== req.userId) return res.status(403).json({ error: 'Ce n\'est pas votre enregistrement.' });
 
   db.prepare('DELETE FROM time_entries WHERE id = ?').run(entry.id);
   res.json({ message: 'Enregistrement supprimé.' });

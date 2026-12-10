@@ -208,10 +208,10 @@ router.post('/follows', (req, res) => {
   // Sinon n'importe quel appelant pouvait créer une demande de suivi "au nom
   // de" un autre profil (IDOR), sans même être authentifié.
   const followerId = req.userId;
-  if (!followerId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!followerId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const followeeId = req.body.followeeId;
   if (!followeeId) return res.status(400).json({ error: 'followeeId requis.' });
-  if (followerId === followeeId) return res.status(400).json({ error: 'Tu ne peux pas te suivre toi-même.' });
+  if (followerId === followeeId) return res.status(400).json({ error: 'Vous ne pouvez pas vous suivre vous-même.' });
 
   const target = db.prepare('SELECT id, name FROM users WHERE id = ?').get(followeeId);
   if (!target) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -224,13 +224,13 @@ router.post('/follows', (req, res) => {
   // n'interdit non plus ce cas — seul le sens "la cible m'a bloqué" est
   // vérifié ici).
   const blockedByTarget = db.prepare('SELECT 1 FROM blocks WHERE blockerId = ? AND blockedId = ?').get(followeeId, followerId);
-  if (blockedByTarget) return res.status(403).json({ error: 'Tu ne peux pas suivre cette personne.' });
+  if (blockedByTarget) return res.status(403).json({ error: 'Vous ne pouvez pas suivre cette personne.' });
 
   const pending = db.prepare("SELECT 1 FROM follows WHERE followerId = ? AND followeeId = ? AND status = 'pending'").get(followerId, followeeId);
   if (pending) return res.status(409).json({ error: 'Demande déjà en attente.' });
 
   const accepted = db.prepare("SELECT 1 FROM follows WHERE followerId = ? AND followeeId = ? AND status = 'accepted'").get(followerId, followeeId);
-  if (accepted) return res.status(409).json({ error: `Tu suis déjà ${target.name}.` });
+  if (accepted) return res.status(409).json({ error: `Vous suivez déjà ${target.name}.` });
 
   const info = db.prepare("INSERT INTO follows (followerId, followeeId, status, createdAt) VALUES (?, ?, 'pending', ?)")
     .run(followerId, followeeId, new Date().toISOString());
@@ -252,7 +252,7 @@ router.post('/follows/:id/accept', (req, res) => {
 
   const follow = db.prepare("SELECT * FROM follows WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!follow) return res.status(404).json({ error: 'Demande introuvable ou déjà traitée.' });
-  if (follow.followeeId !== userId) return res.status(403).json({ error: "Cette demande ne t'est pas destinée." });
+  if (follow.followeeId !== userId) return res.status(403).json({ error: "Cette demande ne vous est pas destinée." });
 
   db.prepare("UPDATE follows SET status = 'accepted', respondedAt = ? WHERE id = ?").run(new Date().toISOString(), follow.id);
   res.json({ message: 'Demande de suivi acceptée.' });
@@ -264,7 +264,7 @@ router.post('/follows/:id/decline', (req, res) => {
 
   const follow = db.prepare("SELECT * FROM follows WHERE id = ? AND status = 'pending'").get(req.params.id);
   if (!follow) return res.status(404).json({ error: 'Demande introuvable ou déjà traitée.' });
-  if (follow.followeeId !== userId) return res.status(403).json({ error: "Cette demande ne t'est pas destinée." });
+  if (follow.followeeId !== userId) return res.status(403).json({ error: "Cette demande ne vous est pas destinée." });
 
   db.prepare("UPDATE follows SET status = 'declined', respondedAt = ? WHERE id = ?").run(new Date().toISOString(), follow.id);
   res.json({ message: 'Demande de suivi refusée.' });
@@ -281,7 +281,7 @@ router.delete('/follows/:id', (req, res) => {
 
   const follow = db.prepare('SELECT * FROM follows WHERE id = ?').get(req.params.id);
   if (!follow) return res.status(404).json({ error: 'Introuvable.' });
-  if (follow.followerId !== userId) return res.status(403).json({ error: 'Tu ne peux retirer que tes propres abonnements ou demandes.' });
+  if (follow.followerId !== userId) return res.status(403).json({ error: 'Vous ne pouvez retirer que vos propres abonnements ou demandes.' });
 
   db.prepare('DELETE FROM follows WHERE id = ?').run(follow.id);
   res.json({ message: follow.status === 'accepted' ? 'Désabonné.' : 'Demande annulée.' });
@@ -317,10 +317,10 @@ router.get('/blocks', (req, res) => {
 // pas débloqué (voir la vérification dans POST /follows plus haut).
 router.post('/blocks', (req, res) => {
   const blockerId = req.userId;
-  if (!blockerId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!blockerId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const blockedId = req.body.blockedId;
   if (!blockedId) return res.status(400).json({ error: 'blockedId requis.' });
-  if (blockerId === blockedId) return res.status(400).json({ error: 'Tu ne peux pas te bloquer toi-même.' });
+  if (blockerId === blockedId) return res.status(400).json({ error: 'Vous ne pouvez pas vous bloquer vous-même.' });
 
   const target = db.prepare('SELECT id, name FROM users WHERE id = ?').get(blockedId);
   if (!target) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -341,7 +341,7 @@ router.delete('/blocks/:id', (req, res) => {
 
   const block = db.prepare('SELECT * FROM blocks WHERE id = ?').get(req.params.id);
   if (!block) return res.status(404).json({ error: 'Introuvable.' });
-  if (block.blockerId !== userId) return res.status(403).json({ error: "Tu ne peux retirer que tes propres blocages." });
+  if (block.blockerId !== userId) return res.status(403).json({ error: "Vous ne pouvez retirer que vos propres blocages." });
 
   db.prepare('DELETE FROM blocks WHERE id = ?').run(block.id);
   res.json({ message: 'Débloqué.' });

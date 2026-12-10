@@ -42,7 +42,7 @@ function listUrls(userId) {
 
 function addUrl(userId, icsUrl) {
   if (listUrls(userId).length >= MAX_URLS) {
-    throw Object.assign(new Error('Tu peux enregistrer ' + MAX_URLS + ' adresses au maximum.'), { statusCode: 400 });
+    throw Object.assign(new Error('Vous pouvez enregistrer ' + MAX_URLS + ' adresses au maximum.'), { statusCode: 400 });
   }
   clearBusyCache(userId);
   db.prepare("INSERT OR IGNORE INTO external_calendar_urls (userId, icsUrl, createdAt) VALUES (?, ?, datetime('now'))").run(userId, icsUrl);
@@ -346,7 +346,7 @@ function minutesOrNull(v) {
 // Valide une liste de règles [{words, mode:'none'|'limit', maxMinutes}] ; lève 400 si hors limites.
 function cleanRules(list) {
   if (!Array.isArray(list)) return [];
-  if (list.length > MAX_RULES) throw Object.assign(new Error('Tu peux créer ' + MAX_RULES + ' règles au maximum.'), { statusCode: 400 });
+  if (list.length > MAX_RULES) throw Object.assign(new Error('Vous pouvez créer ' + MAX_RULES + ' règles au maximum.'), { statusCode: 400 });
   const out = [];
   list.forEach((r) => {
     if (!r || typeof r !== 'object') return;
@@ -355,7 +355,7 @@ function cleanRules(list) {
     if (r.mode !== 'none' && r.mode !== 'limit') throw Object.assign(new Error('Mode de règle invalide.'), { statusCode: 400 });
     if (r.mode === 'none') { out.push({ words, mode: 'none', maxMinutes: null }); return; }
     const m = minutesOrNull(r.maxMinutes);
-    if (m == null) throw Object.assign(new Error('Indique un maximum d\u2019heures pour une règle à temps limité.'), { statusCode: 400 });
+    if (m == null) throw Object.assign(new Error('Indiquez un maximum d\u2019heures pour une règle à temps limité.'), { statusCode: 400 });
     out.push({ words, mode: 'limit', maxMinutes: m });
   });
   return out;

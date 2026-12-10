@@ -99,14 +99,14 @@ function filterByKey(list, sc, getKey) { return sc.all ? list : list.filter((x) 
 function checkChoice(userId, activityId, key, current, opts) {
   const sc = scope(userId, activityId);
   if (sc.all) return { categoryKey: key };
-  if (!sc.roots.length) return { error: { status: 403, body: { error: 'Tu n’as plus de pôle ni de secteur dans cette activité.' } } };
+  if (!sc.roots.length) return { error: { status: 403, body: { error: 'Vous n’avez plus de pôle ni de secteur dans cette activité.' } } };
   if (key == null) {
     if (!(opts && opts.require)) return { categoryKey: null };
     if (sc.roots.length === 1) return { categoryKey: sc.roots[0] }; // un seul pôle/secteur possible : posé d'office
-    return { error: { status: 400, body: { error: 'Choisis ton pôle ou ton secteur.' } } };
+    return { error: { status: 400, body: { error: 'Choisissez votre pôle ou votre secteur.' } } };
   }
   if (sc.has(key) || (current && String(current) === String(key))) return { categoryKey: key };
-  return { error: { status: 403, body: { error: 'Ce pôle ou ce secteur est hors de ta portée.' } } };
+  return { error: { status: 403, body: { error: 'Ce pôle ou ce secteur est hors de votre portée.' } } };
 }
 
 // ---- Appartenance : lecture / ajout / retrait (routes dans server/routes/membres.js) ----
@@ -127,7 +127,7 @@ const RANG_NIVEAU = { activite: 3, pole: 2, secteur: 1 };
 // Qui appartient à la catégorie `key` (avec la manière : propre, via l'activité, via le pôle, responsable) + candidats à l'ajout.
 function membresDe(userId, activityId, key) {
   const a = activite(activityId), k = normKey(a, key), n = R().niveauDe(a, k === ACTIVITE ? null : k);
-  if (!isMember(userId, a.id) && a.ownerId !== userId) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id) && a.ownerId !== userId) throw err(403, 'Vous ne faites pas partie de cette activité.');
   const moi = R().rangSur(userId, a, n);
   const vide = { activityId: a.id, key: k, niveau: n.niveau, name: libelle(a, k), canOpen: false, canAdd: false, members: [], candidates: [] };
   if (moi <= 0) return vide;
@@ -213,7 +213,7 @@ function membresVisibles(userId, activityId) {
 // Un responsable ne voit que les membres dont la portée croise la sienne ; un simple membre ne voit que lui-même.
 function membres(userId, activityId) {
   const a = activite(activityId);
-  if (!isMember(userId, a.id) && a.ownerId !== userId) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id) && a.ownerId !== userId) throw err(403, 'Vous ne faites pas partie de cette activité.');
   const mg = managed(userId, a.id), ids = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(a.id).map((r) => r.userId));
   ids.add(a.ownerId);
   const out = [];
@@ -300,7 +300,7 @@ function exigerSuccesseur(activityId, partantId) {
   const autres = db.prepare('SELECT COUNT(*) AS n FROM activity_members WHERE activityId = ? AND userId != ?').get(Number(activityId), partantId).n;
   if (!autres) return null;
   const s = successeur(activityId, partantId);
-  if (!s) { const e = err(409, 'Tu es le seul propriétaire : nomme d’abord un responsable d’activité pour reprendre la propriété.'); e.errCode = 'PROPRIETAIRE_SANS_SUCCESSEUR'; throw e; }
+  if (!s) { const e = err(409, 'Vous êtes le seul propriétaire : nommez d’abord un responsable d’activité pour reprendre la propriété.'); e.errCode = 'PROPRIETAIRE_SANS_SUCCESSEUR'; throw e; }
   return s;
 }
 // Le partant n'a plus ni portée ni responsabilité dans l'activité (rien d'autre n'est supprimé : tâches, temps, historique restent).

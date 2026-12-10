@@ -47,7 +47,7 @@ function checkSharedActivityAccess(userId, activityId) {
   if (!activity) return { error: { status: 404, body: { error: 'Activité introuvable.' } } };
 
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId);
-  if (!membership) return { error: { status: 403, body: { error: "Tu n'es pas membre de cette activité." } } };
+  if (!membership) return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
 
   const membersCount = db.prepare('SELECT COUNT(*) AS n FROM activity_members WHERE activityId = ?').get(activityId).n;
   if (membersCount < 2) return { error: { status: 400, body: { error: "Cette activité n'est pas partagée." } } };
@@ -91,7 +91,7 @@ router.get('/community/network', (req, res) => {
 router.post('/community/groups', (req, res) => {
   const nameChk = textlimits.clean(req.body.name, { max: 60, word: 'Nom', kind: 'text' });
   if (nameChk.error) return res.status(400).json({ error: nameChk.error });
-  if (!nameChk.text) return res.status(400).json({ error: 'Donne un nom à ta communauté.' });
+  if (!nameChk.text) return res.status(400).json({ error: 'Donnez un nom à votre communauté.' });
   const topicChk = textlimits.clean(req.body.topic, { max: 300, word: 'Sujet', kind: 'text' });
   if (topicChk.error) return res.status(400).json({ error: topicChk.error });
   const sectorChk = textlimits.clean(req.body.sector, { max: 30, word: 'Secteur', kind: 'title' });
@@ -138,7 +138,7 @@ router.delete('/community/groups/:id', (req, res) => {
 router.post('/community/groups/:id/posts', (req, res) => {
   const id = Number(req.params.id);
   if (!communities.get(req.userId, id)) return res.status(404).json({ error: 'Communauté introuvable.' });
-  if (!communities.isMember(req.userId, id)) return res.status(403).json({ error: 'Rejoins la communauté pour écrire.' });
+  if (!communities.isMember(req.userId, id)) return res.status(403).json({ error: 'Rejoignez la communauté pour écrire.' });
   const bodyChk = textlimits.clean(req.body.body, { max: communities.MAX_POST_LENGTH, word: 'Message', kind: 'text' });
   if (bodyChk.error) return res.status(400).json({ error: bodyChk.error });
   if (!bodyChk.text) return res.status(400).json({ error: 'Message vide.' });
@@ -247,7 +247,7 @@ router.delete('/community/activity-messages/:id', (req, res) => {
 
   const message = db.prepare('SELECT id, activityId, userId FROM activity_messages WHERE id = ?').get(req.params.id);
   if (!message) return res.status(404).json({ error: 'Message introuvable.' });
-  if (message.userId !== userId) return res.status(403).json({ error: 'Tu ne peux supprimer que tes propres messages.' });
+  if (message.userId !== userId) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos propres messages.' });
 
   discussionFiles.deleteFilesOfMessage(message.id);
   db.prepare('DELETE FROM activity_messages WHERE id = ?').run(message.id);
@@ -264,7 +264,7 @@ router.post('/community/activity-messages/:id/report', async (req, res) => {
   if (!message) return res.status(404).json({ error: 'Message introuvable.' });
   const check = checkSharedActivityAccess(userId, message.activityId);
   if (check.error) return res.status(check.error.status).json(check.error.body);
-  if (message.userId === userId) return res.status(400).json({ error: 'Tu ne peux pas signaler ton propre message.' });
+  if (message.userId === userId) return res.status(400).json({ error: 'Vous ne pouvez pas signaler votre propre message.' });
 
   const r = messageReports.createReport(userId, 'activity:' + message.id, req.body.reason, req.body.detail);
   if (r.error) return res.status(r.status).json({ error: r.error });

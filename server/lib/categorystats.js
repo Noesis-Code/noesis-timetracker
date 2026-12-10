@@ -58,7 +58,7 @@ function checkAccess(callerId, activityId, memberId) {
   const activity = db.prepare('SELECT id, name FROM activities WHERE id = ?').get(activityId);
   if (!activity) return { error: { status: 404, body: { error: 'Activité introuvable.' } } };
   if (!isActivityMember(callerId, activityId)) {
-    return { error: { status: 403, body: { error: "Tu n'es pas membre de cette activité." } } };
+    return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
   }
   const targetId = memberId || callerId;
   if (targetId !== callerId && !isActivityMember(targetId, activityId)) {

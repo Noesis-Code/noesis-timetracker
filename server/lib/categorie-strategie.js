@@ -248,7 +248,7 @@ function applyPatch(cur, patch, inherited) {
       }
       if (Object.keys(e).length) R[id] = e; else delete R[id];
     });
-    if (Object.keys(R).filter(isUserRule).length > MAX_REGLES_MOI) throw bad('Au plus ' + MAX_REGLES_MOI + ' règles à toi.');
+    if (Object.keys(R).filter(isUserRule).length > MAX_REGLES_MOI) throw bad('Au plus ' + MAX_REGLES_MOI + ' règles à vous.');
   }
   return next;
 }

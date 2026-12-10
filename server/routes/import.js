@@ -74,7 +74,7 @@ router.post('/import/history', (req, res) => {
 
   if (iIsoDate === -1 || iActivity === -1 || iDurationH === -1) {
     return res.status(400).json({
-      error: 'Colonnes attendues introuvables (Date ISO / Activité / Durée (h)). Vérifie que le CSV vient bien de l\'onglet Historique.',
+      error: 'Colonnes attendues introuvables (Date ISO / Activité / Durée (h)). Vérifiez que le CSV vient bien de l\'onglet Historique.',
     });
   }
 

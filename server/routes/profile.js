@@ -667,7 +667,7 @@ const AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp);base64,/;
 // correspondre au profil visé.
 router.put('/profile/:id', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -767,7 +767,7 @@ router.put('/profile/:id', (req, res) => {
 // d'Identité.
 router.put('/profile/:id/notify-community', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -781,14 +781,14 @@ router.put('/profile/:id/notify-community', (req, res) => {
 const AI_MODES = ['partiel', 'absence']; // le mode « autonome » est supprimé (30 oct. 2026, Émilien) ; les comptes qui l'avaient sont passés à « partiel » (db.js)
 router.get('/profile/:id/ai-mode', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux lire que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez lire que votre propre profil.' });
   const user = db.prepare('SELECT aiMode FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   res.json({ mode: user.aiMode || null });
 });
 router.put('/profile/:id/ai-mode', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
   const mode = String(req.body.mode || '');
   if (AI_MODES.indexOf(mode) === -1) return res.status(400).json({ error: 'Mode invalide.' });
   const r = db.prepare('UPDATE users SET aiMode = ? WHERE id = ?').run(mode, req.params.id);
@@ -922,7 +922,7 @@ router.post('/email-verify', (req, res) => {
 // Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.
 router.post('/profile/:id/remove-pin', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   if (!user.pin) return res.json({ ok: true });
@@ -1005,7 +1005,7 @@ router.post('/profile/:id/set-pin', (req, res) => {
 // Remise à zéro de l'apprentissage du classement IA (exemples tirés des corrections du compte). Sans écran : appelable par l'API.
 router.delete('/profile/:id/ai-examples', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux effacer que ton propre apprentissage.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez effacer que votre propre apprentissage.' });
   res.json({ deleted: require('../lib/goalsclassifyexamples').resetForUser(req.userId) });
 });
 
@@ -1015,7 +1015,7 @@ router.delete('/profile/:id', (req, res) => {
   // Défense en profondeur, même principe que PUT /profile/:id ci-dessus —
   // le PIN reste exigé en plus, il n'est pas remplacé.
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux supprimer que ton propre profil.' });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1070,7 +1070,7 @@ router.post('/profile/posts', (req, res) => {
 router.delete('/profile/posts/:id', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Tu ne peux supprimer que tes propres messages.' });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos propres messages.' });
 
   db.prepare('DELETE FROM profile_posts WHERE id = ?').run(post.id);
   res.json({ ok: true });
@@ -1081,7 +1081,7 @@ router.delete('/profile/posts/:id', (req, res) => {
 router.post('/profile/posts/:id/attachments', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton message." });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre message." });
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM profile_post_attachments WHERE postId = ?').get(post.id).n;
   if (count >= MAX_ATTACHMENTS_PER_NOTE) {
@@ -1112,7 +1112,7 @@ router.delete('/profile/post-attachments/:id', (req, res) => {
     WHERE a.id = ?
   `).get(req.params.id);
   if (!attachment) return res.status(404).json({ error: 'Pièce jointe introuvable.' });
-  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ta pièce jointe." });
+  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre pièce jointe." });
 
   db.prepare('DELETE FROM profile_post_attachments WHERE id = ?').run(attachment.id);
   res.json({ message: 'Pièce jointe supprimée.' });
@@ -1154,7 +1154,7 @@ router.get('/profile/:userId/projects', (req, res) => {
   // sinon n'importe qui pouvait se prétendre abonné accepté de n'importe
   // qui d'autre simplement en changeant ce paramètre.
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses projets." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses projets." });
   }
 
   const rows = db.prepare('SELECT * FROM profile_projects WHERE userId = ? ORDER BY position ASC, id ASC').all(owner.id);
@@ -1188,7 +1188,7 @@ router.get('/profile/:userId/public', (req, res) => {
   // requête cliente — voir le commentaire équivalent sur /projects ci-dessus.
   const viewerId = req.userId;
   if (!canViewProjects(viewerId, owner.id)) {
-    return res.status(403).json({ error: "Connecte-toi pour voir ce profil." });
+    return res.status(403).json({ error: "Connectez-vous pour voir ce profil." });
   }
 
   const canSeePosts = canViewPosts(viewerId, owner.id);
@@ -1282,7 +1282,7 @@ router.get('/profile/:userId/stats', (req, res) => {
   // confidentialité (section 4.1) annonce comme privé par défaut. Elle passe
   // donc de « tout membre identifié » à « abonné accepté ».
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses statistiques." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses statistiques." });
   }
 
   const period = PROFILE_STATS_PERIODS.indexOf(req.query.period) !== -1 ? req.query.period : 'week';
@@ -1311,7 +1311,7 @@ router.get('/profile/:userId/posts', (req, res) => {
   if (!owner) return res.status(404).json({ error: 'Profil introuvable.' });
 
   if (!canViewPosts(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses messages." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses messages." });
   }
 
   const rows = db.prepare('SELECT id, body, createdAt FROM profile_posts WHERE userId = ? ORDER BY createdAt DESC, id DESC LIMIT 100').all(owner.id);
@@ -1380,7 +1380,7 @@ router.put('/profile/projects/reorder', (req, res) => {
 router.put('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Le nom du projet est requis.' });
@@ -1404,7 +1404,7 @@ router.put('/profile/projects/:id', (req, res) => {
 router.delete('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   db.prepare('DELETE FROM profile_projects WHERE id = ?').run(project.id);
   res.json({ ok: true });

@@ -56,7 +56,7 @@ for (const src0 of [checkoutRoute, accessRoute]) {
 const SERVER_ONLY = new Set(["ageDeclaration requis : 'adult' ou 'minor'."]); // message de développeur, jamais affiché
 groups['erreurs serveur (offercheckout.js, offer1access.js)'] = srv.filter((s) => !SERVER_ONLY.has(s));
 // Messages à valeur variable : doivent passer par un motif de traduction.
-groups['erreurs serveur à valeur variable'] = ['Nom d’activité trop long (60 caractères maximum).'.replace('’', "'"), 'Tu as déjà une activité "Test".'];
+groups['erreurs serveur à valeur variable'] = ['Nom d’activité trop long (60 caractères maximum).'.replace('’', "'"), 'Vous avez déjà une activité "Test".'];
 
 for (const [name, list] of Object.entries(groups)) {
   const uniq = [...new Set(list)];

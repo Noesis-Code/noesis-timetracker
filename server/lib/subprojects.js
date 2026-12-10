@@ -221,7 +221,7 @@ function checkSubProjectAccess(userId, subProjectId) {
   const subProject = getSubProject(subProjectId);
   if (!subProject) return { error: { status: 404, body: { error: 'Sous-projet introuvable.' } } };
   if (!isActivityMember(userId, subProject.activityId)) {
-    return { error: { status: 403, body: { error: "Tu n'es pas membre de cette activité." } } };
+    return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
   }
   return { subProject };
 }

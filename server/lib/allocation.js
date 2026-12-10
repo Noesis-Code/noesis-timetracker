@@ -45,7 +45,7 @@ migrateLegacy();
 const keyOf = (level, poleKey, categoryKey) => ({ pk: level === 'activite' ? '' : String(poleKey || ''), ck: level === 'secteur' ? String(categoryKey || '') : '' });
 function inScope(userId, activityId) {
   const a = db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.id = ? AND a.active = 1').get(userId, Number(activityId));
-  if (!a) throw err('Choisis une de tes activités.');
+  if (!a) throw err('Choisissez une de vos activités.');
   return a;
 }
 // Activité partagée : les heures allouées suivent les objectifs, réservés aux responsables et limités à leur portée (portee.js) ; activité à un seul membre : libre.
@@ -55,8 +55,8 @@ function checkCat(userId, spec) {
   require('./portee').exigerObjectif(userId, spec.activityId, spec.level === 'activite' ? null : spec.poleKey || null, spec.level === 'secteur' ? spec.categoryKey || null : null);
   if (!LEVELS.includes(spec.level)) throw err('Niveau invalide.');
   const goals = require('./goals'), poles = goals.categoriesForActivity(Number(spec.activityId)) || [];
-  if (spec.level !== 'activite' && !poles.some((p) => p.key === spec.poleKey)) throw err('Choisis un pôle de cette activité.');
-  if (spec.level === 'secteur' && !(goals.secteursForPole(Number(spec.activityId), spec.poleKey) || []).some((s) => s.key === spec.categoryKey)) throw err('Choisis un secteur de ce pôle.');
+  if (spec.level !== 'activite' && !poles.some((p) => p.key === spec.poleKey)) throw err('Choisissez un pôle de cette activité.');
+  if (spec.level === 'secteur' && !(goals.secteursForPole(Number(spec.activityId), spec.poleKey) || []).some((s) => s.key === spec.categoryKey)) throw err('Choisissez un secteur de ce pôle.');
 }
 
 // Allocation d'une catégorie à une DATE : { minutes, fromDate, own } (own = valeur posée exactement à cette date) ; minutes null si rien n'a jamais été posé.

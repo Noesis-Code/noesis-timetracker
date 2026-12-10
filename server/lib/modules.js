@@ -120,12 +120,12 @@ function validate(next, userId) {
     if (!next[id]) continue;
     for (const dep of MODULES[id].requires) {
       if (!next[dep]) {
-        return { ok: false, error: `Impossible : « ${MODULES[id].label} » a besoin de « ${MODULES[dep].label} ». Désactive d'abord « ${MODULES[id].label} ».` };
+        return { ok: false, error: `Impossible : « ${MODULES[id].label} » a besoin de « ${MODULES[dep].label} ». Désactivez d'abord « ${MODULES[id].label} ».` };
       }
     }
   }
   if (!Object.keys(BUNDLES).some((b) => next[BUNDLES[b].anchor])) {
-    return { ok: false, error: userId && !isHoraireAllowed(userId) ? 'Garde au moins un ensemble : « Chrono » ou « Feuille de route ».' : 'Garde au moins un ensemble : « Chrono », « Feuille de route » ou « Horaire ».' };
+    return { ok: false, error: userId && !isHoraireAllowed(userId) ? 'Gardez au moins un ensemble : « Chrono » ou « Feuille de route ».' : 'Gardez au moins un ensemble : « Chrono », « Feuille de route » ou « Horaire ».' };
   }
   return { ok: true };
 }

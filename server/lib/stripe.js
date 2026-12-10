@@ -127,7 +127,7 @@ async function createCheckoutSession({ mode, priceId, successUrl, cancelUrl, cus
     // Stripe Tax non configuré dans le compte : message clair, sans détail Stripe.
     if (params.automatic_tax) {
       console.error('[stripe] Checkout refusé avec Stripe Tax activé :', String(e.message).slice(0, 200));
-      throw new Error('Calcul des taxes indisponible pour le moment. Réessaie plus tard.');
+      throw new Error('Calcul des taxes indisponible pour le moment. Réessayez plus tard.');
     }
     throw e;
   }

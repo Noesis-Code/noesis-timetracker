@@ -18,7 +18,7 @@ function limited(res, lim, key) {
   const wait = lim.check(key, null);
   if (!wait) return false;
   res.set('Retry-After', String(wait));
-  res.status(429).json({ error: 'Trop de demandes. Réessaie dans quelques minutes.', retryAfter: wait });
+  res.status(429).json({ error: 'Trop de demandes. Réessayez dans quelques minutes.', retryAfter: wait });
   return true;
 }
 function noStore(res) { res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex, nofollow'); res.set('Referrer-Policy', 'no-referrer'); }
@@ -51,7 +51,7 @@ router.post('/api/rdv/:token/reserver', (req, res) => {
 
 function run(fn) {
   return (req, res) => {
-    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
     try { res.json(fn(req)); } catch (e) {
       if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
       console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
@@ -62,7 +62,7 @@ function run(fn) {
 // Déplacer / annuler depuis la tâche : le client est prévenu par courriel ; la réponse porte l'état (« mail » : ok | failed) et, si l'envoi échoue, l'adresse pour écrire soi-même.
 function arun(fn) {
   return (req, res) => {
-    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
     Promise.resolve().then(() => fn(req)).then((r) => res.json(r)).catch((e) => {
       if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
       console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);

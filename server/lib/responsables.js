@@ -46,7 +46,7 @@ function ids(activityId) {
 }
 function lister(userId, activityId) {
   const a = activity(activityId);
-  if (!isMember(userId, a.id)) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id)) throw err(403, 'Vous ne faites pas partie de cette activité.');
   const mgr = new Set(db.prepare('SELECT userId FROM activity_managers WHERE activityId = ?').all(a.id).map((r) => r.userId));
   const members = db.prepare('SELECT u.id, u.name FROM activity_members m JOIN users u ON u.id = m.userId WHERE m.activityId = ? ORDER BY m.joinedAt, u.name').all(a.id)
     .map((u) => ({ id: u.id, name: u.name, owner: u.id === a.ownerId, manager: u.id === a.ownerId || mgr.has(u.id) }));
@@ -91,7 +91,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS category_managers (
 // Responsable effectif : propre à la catégorie, sinon celui de son pôle (poleKey), sinon le propriétaire de l'activité (les autres responsables d'activité le restent aussi, voir ids()).
 function categorie(userId, activityId, categoryKey, poleKey) {
   const a = activity(activityId);
-  if (!isMember(userId, a.id)) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id)) throw err(403, 'Vous ne faites pas partie de cette activité.');
   const get = (k) => k ? db.prepare('SELECT userId FROM category_managers WHERE activityId = ? AND categoryKey = ? ORDER BY setAt, userId').get(a.id, String(k)) : null;
   const own = get(categoryKey), up = !own && poleKey && poleKey !== categoryKey ? get(poleKey) : null;
   const uid = own ? own.userId : up ? up.userId : a.ownerId;
@@ -145,14 +145,14 @@ function etat(userId, a, n) {
 }
 function listeCategorie(userId, activityId, key) {
   const a = activity(activityId);
-  if (!isMember(userId, a.id)) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id)) throw err(403, 'Vous ne faites pas partie de cette activité.');
   const s = etat(userId, a, niveauDe(a, key));
   if (!s.canOpen) return { activityId: a.id, key: s.key, niveau: s.niveau, canOpen: false, canAdd: false, responsables: [], candidates: [] };
   return s;
 }
 function ajouterCategorie(userId, activityId, key, targetId) {
   const a = activity(activityId), n = niveauDe(a, key), s = etat(userId, a, n);
-  if (!isMember(userId, a.id)) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id)) throw err(403, 'Vous ne faites pas partie de cette activité.');
   if (!s.canAdd) throw err(403, 'Seul un responsable d’un niveau supérieur peut ajouter un responsable ici.');
   if (!isMember(String(targetId), a.id)) throw err(400, 'Seul un membre de l’activité peut être responsable.');
   if (s.responsables.some((r) => r.id === String(targetId))) throw err(400, 'Cette personne est déjà responsable ici.');
@@ -163,7 +163,7 @@ function ajouterCategorie(userId, activityId, key, targetId) {
 }
 function retirerCategorie(userId, activityId, key, targetId) {
   const a = activity(activityId), n = niveauDe(a, key), s = etat(userId, a, n);
-  if (!isMember(userId, a.id)) throw err(403, 'Tu ne fais pas partie de cette activité.');
+  if (!isMember(userId, a.id)) throw err(403, 'Vous ne faites pas partie de cette activité.');
   if (a.ownerId === String(targetId)) throw err(400, 'Le propriétaire reste toujours responsable.');
   const cible = s.responsables.find((r) => r.id === String(targetId));
   if (!cible || !cible.removable) throw err(403, 'Seul un responsable d’un niveau supérieur peut retirer ce responsable.');

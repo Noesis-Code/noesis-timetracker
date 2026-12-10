@@ -272,7 +272,7 @@ async function handleCallback(userId, query, verifyActivity) {
   if (typeof verifyActivity === 'function') verifyActivity(st.a);
   if (query.error || !query.code) throw httpError(400, 'Connexion à Drive annulée.');
   const tok = await tokenRequest({ code: String(query.code), grant_type: 'authorization_code', redirect_uri: process.env.GOOGLE_REDIRECT_URI });
-  if (!tok.refresh_token) throw httpError(502, 'Google n’a pas fourni d’accès durable. Réessaie.');
+  if (!tok.refresh_token) throw httpError(502, 'Google n’a pas fourni d’accès durable. Réessayez.');
   ensureTable();
   db.prepare(`INSERT INTO drive_connections (userId, activityId, encryptedToken, connectedAt) VALUES (?, ?, ?, ?)
     ON CONFLICT(userId, activityId) DO UPDATE SET encryptedToken = excluded.encryptedToken, folderId = NULL, folderName = NULL, connectedAt = excluded.connectedAt`)
@@ -380,7 +380,7 @@ async function chooseFolder(userId, activityId, folderId) {
   const name = String(f.name || '').slice(0, 200);
   if (have.some((x) => x.id === f.id)) { db.prepare('UPDATE drive_folders SET folderName = ? WHERE userId = ? AND activityId = ? AND folderId = ?').run(name, userId, activityId, f.id); }
   else {
-    if (have.length >= MAX_FOLDERS) throw httpError(409, `Tu surveilles déjà ${MAX_FOLDERS} dossiers (maximum). Retires-en un pour en ajouter un autre.`);
+    if (have.length >= MAX_FOLDERS) throw httpError(409, `Vous surveillez déjà ${MAX_FOLDERS} dossiers (maximum). Retirez-en un pour en ajouter un autre.`);
     db.prepare('INSERT INTO drive_folders (userId, activityId, folderId, folderName, addedAt) VALUES (?, ?, ?, ?, ?)').run(userId, activityId, f.id, name, new Date().toISOString());
   }
   syncCompat(userId, activityId);
@@ -407,7 +407,7 @@ function removeFolder(userId, activityId, folderId) {
 
 function needFolder(userId, activityId) {
   const c = needConn(userId, activityId);
-  if (!foldersOf(userId, activityId).length) throw httpError(409, 'Choisis d’abord un dossier Drive.');
+  if (!foldersOf(userId, activityId).length) throw httpError(409, 'Choisissez d’abord un dossier Drive.');
   return c;
 }
 
