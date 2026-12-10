@@ -4,6 +4,12 @@
 name: iOS
 on:
   workflow_dispatch:
+    inputs:
+      cible:
+        description: "production = paquet embarqué (soumission App Store possible) ; staging = TestFlight « staging en direct » (charge le site de staging, JAMAIS à soumettre à Apple)"
+        type: choice
+        options: [production, staging]
+        default: production
   push:
     paths: ['mobile/**', 'scripts/prepare-ios.js', 'public/js/native-shell.js', '.github/workflows/ios.yml']
 jobs:
@@ -33,10 +39,12 @@ jobs:
       - name: Le paquet contient le site
         run: test -f mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
   testflight:
+    name: testflight (${{ inputs.cible || 'production' }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     env:
       CAP_TARGET: ios
+      CAP_IOS_STAGING: ${{ inputs.cible == 'staging' && '1' || '0' }}
       CAP_SERVER: https://web-production-15a4a.up.railway.app
       TEAM_ID: 8GJ2X78MBT
     steps:
@@ -51,6 +59,11 @@ jobs:
       - run: node scripts/prepare-ios.js
       - run: npx cap sync ios
         working-directory: mobile
+      - name: Marquage staging (nom visible, jamais à soumettre à Apple)
+        if: inputs.cible == 'staging'
+        run: |
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleDisplayName Noèsis STAGING' mobile/ios/App/App/Info.plist
+          grep -q 'Noèsis STAGING' mobile/ios/App/App/Info.plist
       - name: Clé API App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
