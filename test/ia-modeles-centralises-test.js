@@ -24,7 +24,7 @@ assert(priceOffenders.length === 0, 'aucun prix IA codé en dur hors aimodels.js
 const KEYS = ['ANTHROPIC_MODEL', 'NOESIS_TASK_CATEGORY_MODEL', 'NOESIS_GOALS_REWRITE_MODEL', 'DRIVE_SYNC_MODEL', 'NOESIS_SPELLFIX_MODEL', 'NOESIS_FAST_MODEL'];
 KEYS.forEach((k) => delete process.env[k]);
 const m = require('../server/lib/aimodels');
-assert(m.strongModel() === 'claude-sonnet-4-5-20250929' && m.classifyModel() === 'claude-sonnet-4-5-20250929' && m.rewriteModel() === 'claude-sonnet-4-5-20250929', 'valeurs par défaut inchangées (fort)');
+assert(m.strongModel() === 'claude-sonnet-5-5' && m.classifyModel() === 'claude-sonnet-5-5' && m.rewriteModel() === 'claude-sonnet-5-5', 'valeurs par défaut inchangées (fort)');
 assert(m.driveModel() === 'claude-haiku-4-5' && m.spellModel() === 'claude-haiku-4-5' && m.fastModelRaw() === 'claude-haiku-4-5', 'valeurs par défaut inchangées (rapide)');
 process.env.ANTHROPIC_MODEL = 'a'; process.env.NOESIS_TASK_CATEGORY_MODEL = 'b'; process.env.DRIVE_SYNC_MODEL = 'c'; process.env.NOESIS_SPELLFIX_MODEL = 'd'; process.env.NOESIS_FAST_MODEL = ' e ';
 assert(m.strongModel() === 'a' && m.classifyModel() === 'b' && m.rewriteModel() === 'b' && m.driveModel() === 'c' && m.spellModel() === 'd' && m.fastModelRaw() === 'e', 'surcharge par variable d\'environnement');

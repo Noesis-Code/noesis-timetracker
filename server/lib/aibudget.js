@@ -503,6 +503,17 @@ function lightBody(init) {
   return init;
 }
 
+// Sonnet 5.x : temperature/top_p/top_k refusés (400) et réflexion active par défaut (elle consommerait max_tokens) => retirés / réflexion limitée.
+function compatSonnet5(init) {
+  if (!init || typeof init.body !== 'string') return init;
+  try {
+    const b = JSON.parse(init.body);
+    if (!b || typeof b.model !== 'string' || !/sonnet-5/i.test(b.model)) return init;
+    delete b.temperature; delete b.top_p; delete b.top_k;
+    if (!b.thinking) { b.thinking = { type: 'between_tools' }; if (!b.output_config) b.output_config = { effort: 'low' }; }
+    return { ...init, body: JSON.stringify(b) };
+  } catch (e) { return init; }
+}
 // Remplace fetch(ANTHROPIC_URL, init) : vérifie le budget, appelle l'API, enregistre le coût.
 // Bloqué : lève une Error { aiBlocked: true, resumesOn } SANS appeler l'API (les appelants
 // l'attrapent déjà comme n'importe quelle panne IA). Renvoie la Response d'origine, intacte.
@@ -511,6 +522,7 @@ async function fetchAnthropic(feature, url, init, userId) {
   if (isAbsent(uid)) throw absentError(); // aucun appel réseau en mode Absent
   const free = isFreeUser(uid);
   if (free) { init = lightBody(init); const fc = freeCheck(uid, undefined, estimateMaxCost(init && init.body)); if (!fc.ok) throw Object.assign(new Error(fc.message), { aiBlocked: true, freeCap: true, resumesOn: fc.resumesOn, period: fc.period || 'mois' }); }
+  init = compatSonnet5(init);
   const est = estimateMaxCost(init && init.body);
   const c = check(uid, undefined, est);
   if (!c.ok) throw Object.assign(new Error(c.message), { aiBlocked: true, resumesOn: c.resumesOn, period: c.period });

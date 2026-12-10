@@ -37,7 +37,7 @@ Garde-fou : `test/ia-appels-doc-test.js` échoue si un fichier de `server/` appe
 
 | Constante | Identifiant | Surcharge | Utilisé par |
 |---|---|---|---|
-| `STRONG` (modèle fort UNIQUE, décision du 21 oct. 2026) | `claude-sonnet-4-5-20250929` | `ANTHROPIC_MODEL`, `NOESIS_TASK_CATEGORY_MODEL` (classement), `NOESIS_GOALS_REWRITE_MODEL` (reformulation) | repli de toutes les fonctions |
+| `STRONG` (modèle fort UNIQUE, décision du 21 oct. 2026) | `claude-sonnet-5-5` | `ANTHROPIC_MODEL`, `NOESIS_TASK_CATEGORY_MODEL` (classement), `NOESIS_GOALS_REWRITE_MODEL` (reformulation) | repli de toutes les fonctions |
 | `FAST` | `claude-haiku-4-5` | `NOESIS_FAST_MODEL` (UNE variable pour tous les paliers, `off` = fort seul), `DRIVE_SYNC_MODEL`, `NOESIS_SPELLFIX_MODEL` | paliers `aicache.fastModelFor`, `drivesync`, `silentspellfix` |
 
 Tarifs (`PRICES`, $ / million de jetons) : Haiku 1 / 5 ; Sonnet 3 / 15 ; Opus 15 / 75. Un seul endroit : `aimodels.js`, lus via `aibudget.priceFor`. **Revérification tous les 90 jours** (`PRICES_UPDATED` = 2026-10-16, prochaine échéance 2027-01-14) : `test/ia-tarifs-echeance-test.js` et le rapport avertissent sans échouer. Haiku coûte ~3 fois moins que Sonnet : les gains viennent du TAUX DE REPLI (`fallbackRate` du rapport), pas d'un autre modèle de premier essai. Coût estimé par appel (Haiku -> repli) : orthographe 0,0002 $ ; classement 0,0009 -> 0,0027 $ ; reformulation 0,001 -> 0,003 $ ; inter-secteurs 0,004 -> 0,011 $ ; documents 0,0075 -> 0,022 $ ; Drive 0,008 $ (lots 0,004 $) ; hebdo 0,013 -> 0,039 $ ; Offre 1 0,019 -> 0,057 $. Piste (proposition S8 refusée par Émilien le 21 oct. 2026) : le repli reste, ne pas retirer.

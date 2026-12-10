@@ -1,7 +1,7 @@
 // Seul fichier où les identifiants de modèle IA sont codés en dur (garde : test/ia-modeles-centralises-test.js).
 // Chaque lecture d'environnement reste paresseuse (appel de fonction) ; les valeurs par défaut sont inchangées.
 const FAST = 'claude-haiku-4-5';
-const STRONG = 'claude-sonnet-4-5-20250929'; // modèle fort unique (repli de toutes les fonctions)
+const STRONG = 'claude-sonnet-5-5'; // modèle fort unique (Sonnet 4.5 retiré par Anthropic le 30 nov. 2026) (repli de toutes les fonctions)
 
 // Tarifs ($ / million de jetons) : SEUL endroit du dépôt. À confirmer par Émilien (docs/questions/questions-emilien.md) ;
 // PRICES_UPDATED = date de la dernière confirmation (le rapport avertit au-delà de 90 jours). Le rapport et aibudget lisent ces valeurs.
