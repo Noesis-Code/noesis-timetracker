@@ -77,7 +77,10 @@ async function sendMail({ to, subject, text, html, replyTo, attachments }) {
     throw new Error(`Resend a refusé l'envoi (HTTP ${res.status})${detail ? ' : ' + detail : ''}.`);
   }
 
-  return res.json();
+  const out = await res.json();
+  // Diagnostic de livraison : jamais l'adresse du destinataire ni le contenu, seulement le domaine d'expéditeur et l'identifiant Resend (retrouvable dans resend.com/emails).
+  console.log('[mail] accepté par Resend : expéditeur @' + String(fromAddress()).split('@').pop().replace(/[>s].*$/, '') + ', id ' + (out && out.id));
+  return out;
 }
 
 module.exports = { configured, sendMail };
