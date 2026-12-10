@@ -1351,6 +1351,7 @@
     'Pôle ou secteur (facultatif)': 'Division or sector (optional)',
     'Pôle ou secteur': 'Division or sector',
     'Tous les pôles': 'All divisions',
+    'Tous les secteurs': 'All sectors',
     'Sans pôle': 'No division',
     'Par pôle': 'By division',
     'Changer de pôle': 'Change division',
