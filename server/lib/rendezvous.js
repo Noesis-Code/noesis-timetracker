@@ -612,6 +612,26 @@ function summary(userId) {
   });
   return { enabled: links > 0, links, bookings, visits, rate: visits ? Math.min(100, Math.round(100 * bookings / visits)) : 0 };
 }
+// Endroits (activité, pôle ou secteur) où CETTE personne a des réglages effectifs activés (ligne propre, enabled = 1) : sert à montrer ou cacher le bouton « Rendez-vous » de l'agenda.
+// Une ligne désactivée, un endroit qui ne fait qu'hériter, un endroit retiré ou une activité dont on n'est plus membre ne sont pas listés. Jamais les réglages d'un autre compte.
+function places(userId) {
+  const g = goals(), out = [];
+  db.prepare("SELECT s.activityId, s.categoryKey FROM rdv_settings s JOIN activity_members m ON m.activityId = s.activityId AND m.userId = ? WHERE s.userId = ? AND s.enabled = 1 ORDER BY s.activityId, s.categoryKey").all(userId, userId).forEach((r) => {
+    const a = db.prepare('SELECT name FROM activities WHERE id = ? AND active = 1').get(r.activityId);
+    if (!a) return;
+    const k = r.categoryKey;
+    if (k && !g.isValidCategoryOrSecteurForActivity(r.activityId, k)) return;
+    let pole = null, sectorKey = null, poleLabel = null, sectorLabel = null;
+    if (k) {
+      const par = g.parentKeyFor(r.activityId, k);
+      pole = par || k; sectorKey = par ? k : null;
+      poleLabel = g.categoryLabelFor(r.activityId, pole); sectorLabel = par ? g.categoryLabelFor(r.activityId, k) : null;
+    }
+    const st = statsFor(r.activityId, k);
+    out.push({ act: r.activityId, actName: a.name, pole, poleLabel, sectorKey, sectorLabel, links: linkFor(r.activityId, k, false) ? 1 : 0, bookings: st ? st.bookings : 0 });
+  });
+  return { places: out };
+}
 // Lien de réservation à montrer sur le profil d'un membre de Communauté (bouton « Réserver ») : celui de ses réglages actifs, l'activité d'abord. null s'il n'en a pas.
 function profileLink(userId) {
   const rows = db.prepare("SELECT activityId, categoryKey FROM rdv_settings WHERE userId = ? AND enabled = 1 ORDER BY (categoryKey = '') DESC, updatedAt DESC").all(userId);
@@ -619,4 +639,4 @@ function profileLink(userId) {
   return null;
 }
 
-module.exports = { countVisit, sendConfirmation, move, cancel, moveById, cancelById, bookingView, patchBooking, summary, attachOf, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { countVisit, sendConfirmation, move, cancel, moveById, cancelById, bookingView, patchBooking, summary, places, attachOf, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

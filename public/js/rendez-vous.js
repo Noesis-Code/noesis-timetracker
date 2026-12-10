@@ -224,7 +224,7 @@
   }
   // Pop-up « Rendez-vous » (7 déc. 2026, demande d'Émilien) : la ligne « Rendez-vous » de Avancé ouvre une fenêtre ; on y choisit la portée (toute l'activité, un pôle ou un secteur) puis on règle.
   // Un pôle ou un secteur sans réglages propres reprend ceux du niveau au-dessus ; le pop-up a son propre Enregistrer.
-  function open(activityId, onSaved, startStep) { // startStep (2 ou 3, facultatif) : étape ouverte d'emblée (carte « Prise de rendez-vous » de l'agenda)
+  function open(activityId, onSaved, startStep, scopeKey) { // scopeKey (facultatif) : portée pré-sélectionnée ('_', clé de pôle ou de secteur) ; startStep (2 ou 3, facultatif) : étape ouverte d'emblée (carte « Prise de rendez-vous » de l'agenda)
     var veil = el('div', 'cmpConfirmVeil rdvVeil'), card = el('div', 'cmpConfirmCard cmpGlass rdvCard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
     var head = el('div', 'cmpConfirmHead rdvHead'), x = TMT.ui.closeBtn(null), back = el('button', 'rdvBack hidden', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Précédent')); head.appendChild(back); head.appendChild(x);
     var sel = el('select', 'rdvScope'); sel.setAttribute('aria-label', tr('Portée'));
@@ -249,6 +249,7 @@
     TMT.api('GET', '/api/objectifs/structure').then(function (st) {
       var a = ((st && st.activities) || []).filter(function (z) { return String(z.id) === String(activityId); })[0];
       ((a && a.poles) || []).forEach(function (p) { add(p.key, tr('Pôle') + ' : ' + p.label); (p.secteurs || []).forEach(function (s) { add(s.key, tr('Secteur') + ' : ' + s.label); }); });
+    if (scopeKey) sel.value = scopeKey;
     }).catch(function () { /* reste « Toute l'activité » */ });
     sel.addEventListener('change', function () {
       var to = sel.value;
@@ -268,7 +269,7 @@
       r.save().then(function () { if (r.enabled() && r.hasToken()) { finished = true; sync(); } else { close(); if (onSaved) onSaved(); } }).catch(function (e) { msg.textContent = (e && e.message) || tr('Erreur.'); sync(); });
     });
     document.addEventListener('keydown', onKey, true);
-    document.body.appendChild(veil); load('_');
+    document.body.appendChild(veil); load(scopeKey || '_');
   }
   // Bloc « Rendez-vous » du panneau de modification d'une TÂCHE de rendez-vous (7 déc. 2026) : déplacer ou annuler ; le client est prévenu par courriel (serveur), repli visible si l'envoi échoue.
   // Caché tant que le serveur ne confirme pas que la tâche est bien un rendez-vous de cette personne.

@@ -1,6 +1,6 @@
-// Prise de rendez-vous dans l'agenda (9 déc. 2026, maquettes P1 à P4 validées par Gaspard) : carte « Découvrir », section « Prise de rendez-vous », fiche plein écran d'un rendez-vous ou d'un événement perso,
+// Prise de rendez-vous dans l'agenda (9 déc. 2026, maquettes P1 à P4 validées par Gaspard) : carte « Découvrir », panneau du bouton « Rendez-vous », fiche plein écran d'un rendez-vous ou d'un événement perso,
 // bloc « Rendez-vous » du Bilan. Composants existants seulement (.cmpBtn, TMT.ui.closeBtn, .cmpChev, .cmpSepRow, .cmpBlockTitle, .statsSection, TMT.openEventForm en mode édition).
-// Données : GET /api/rendez-vous/summary, GET /api/rdv-bookings/:id, POST /api/rdv-bookings/:id/annuler, GET /api/calendar/user-events/:id.
+// Données : GET /api/rendez-vous/places, GET /api/rendez-vous/summary (Bilan), GET /api/rdv-bookings/:id, POST /api/rdv-bookings/:id/annuler, GET /api/calendar/user-events/:id.
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
@@ -11,38 +11,63 @@
   function later() { try { return localStorage.getItem(LATER_KEY) === '1'; } catch (e) { return false; } }
   function summary() { return api('GET', '/api/rendez-vous/summary').catch(function () { return null; }); }
 
-  // ---------- Agenda : carte « Découvrir » (au-dessus du tableau) et section (sous la liste du jour) ----------
-  // openPopup(step) : ouvre le pop-up Rendez-vous (aujourdhui.js), à l'étape 2 (disponibilités) ou 3 (liens).
+  // ---------- Agenda : carte « Découvrir » et bouton « Rendez-vous » du filtre (10 déc. 2026, maquette P6 validée par Gaspard) ----------
+  // Le bouton est INVISIBLE tant qu'aucun endroit (activité, pôle ou secteur) n'a la prise de rendez-vous activée. Ensuite sa visibilité suit le filtre : un endroit activé vaut pour ses descendants
+  // (activité > pôle > secteur), jamais pour ses ancêtres ni ses voisins. Données : GET /api/rendez-vous/places (réglages effectifs activés de cette personne).
+  var places = null; // null = pas encore chargé (tout reste caché : pas de flash)
+  // Cibles du filtre { act, pole, sector, sectorKey } : null = bouton caché ; { one: place } = un seul endroit (panneau Disponibilités / Liens) ; { many: [places] } = filtre « Tous ».
+  function targets(f) {
+    if (!places || !places.length) return null;
+    f = f || {};
+    if (f.act == null) return { many: places };
+    var act = String(f.act), mine = places.filter(function (p) { return String(p.act) === act; });
+    var actPlace = mine.filter(function (p) { return !p.pole; })[0];
+    function one(scope) { return { one: { act: act, scope: scope } }; }
+    if (f.pole == null) return actPlace ? one('_') : null;
+    var poleKey = f.pole, sk = f.sectorKey || null;
+    if (!sk && f.sector) { var m = mine.filter(function (p) { return p.pole === poleKey && p.sectorLabel === f.sector; })[0]; if (m) sk = m.sectorKey; }
+    var polePlace = mine.filter(function (p) { return p.pole === poleKey && !p.sectorKey; })[0];
+    if (!(f.sector || sk)) return actPlace || polePlace ? one(poleKey) : null;
+    var secPlace = sk ? mine.filter(function (p) { return p.sectorKey === sk; })[0] : null;
+    return actPlace || polePlace || secPlace ? one(sk || poleKey) : null;
+  }
+  // Panneau du bouton (mêmes composants que la maquette : .rdvAgendaList cmpGlass + .rdvAgendaLine cmpSepRow). open(act, scope, step) ouvre le pop-up.
+  function panel(t, open, close) {
+    var list = el('div', 'rdvAgendaList cmpGlass rdvAgendaPanel');
+    function line(title, sub, fn) {
+      var b = el('button', 'rdvAgendaLine cmpSepRow'); b.type = 'button';
+      var x = el('span', 'rdvAgendaLineT'); x.appendChild(el('b', null, title)); x.appendChild(el('small', null, sub)); b.appendChild(x); b.appendChild(el('span', 'cmpChev'));
+      b.addEventListener('click', function () { close(); fn(); }); list.appendChild(b);
+    }
+    if (t.one) {
+      var o = t.one, here = places.filter(function (p) { return String(p.act) === o.act && (o.scope === '_' ? !p.pole : (p.sectorKey || p.pole) === o.scope); })[0];
+      line(tr('Mes disponibilités'), tr('Durée et créneaux offerts'), function () { open(o.act, o.scope, 2); });
+      line(tr('Mes liens de réservation'), here ? here.links + ' ' + tr(here.links > 1 ? 'liens' : 'lien') + ' · ' + here.bookings + ' ' + tr('rendez-vous') : tr('Disponibilités et liens'), function () { open(o.act, o.scope, 3); });
+    } else t.many.forEach(function (p) {
+      line([p.actName, p.poleLabel, p.sectorLabel].filter(Boolean).join(' › '), tr('Disponibilités et liens'), function () { open(p.act, p.sectorKey || p.pole || '_'); });
+    });
+    return list;
+  }
+  // Carte « Découvrir » (au-dessus de l'agenda) : visible tant que rien n'est activé et que « Plus tard » n'a pas été touché. openPopup() ouvre le pop-up (aujourdhui.js).
   function mount(openPopup) {
-    var card = el('div', 'rdvAgendaCard cmpGlass hidden'), sec = el('div', 'rdvAgendaSec hidden');
+    var card = el('div', 'rdvAgendaCard cmpGlass hidden');
     card.appendChild(el('b', null, tr('Prise de rendez-vous')));
     card.appendChild(el('p', null, tr('Laissez vos clients réserver un moment avec vous, sans compte.')));
     var btns = el('div', 'rdvAgendaBtns'), go = el('button', 'cmpBtn', tr('Découvrir')), lt = el('button', 'cmpBtn cmpBtnInactif', tr('Plus tard'));
     go.type = 'button'; lt.type = 'button'; btns.appendChild(go); btns.appendChild(lt); card.appendChild(btns);
     go.addEventListener('click', function () { openPopup(); });
     lt.addEventListener('click', function () { try { localStorage.setItem(LATER_KEY, '1'); } catch (e) { /* stockage refusé : la carte reste */ } card.classList.add('hidden'); });
-    sec.appendChild(el('p', 'cmpBlockTitle', tr('Prise de rendez-vous')));
-    var list = el('div', 'rdvAgendaList cmpGlass'); sec.appendChild(list);
-    function line(title, sub, step) {
-      var b = el('button', 'rdvAgendaLine cmpSepRow'); b.type = 'button';
-      var t = el('span', 'rdvAgendaLineT'); t.appendChild(el('b', null, tr(title))); t.appendChild(el('small', null, sub)); b.appendChild(t); b.appendChild(el('span', 'cmpChev')); b.addEventListener('click', function () { openPopup(step); });
-      list.appendChild(b);
-    }
     var seq = 0;
     function refresh() {
       var n = ++seq;
-      summary().then(function (d) {
+      api('GET', '/api/rendez-vous/places').then(function (d) { return (d && d.places) || []; }, function () { return null; }).then(function (l) {
         if (n !== seq) return;
-        var on = !!(d && d.enabled);
-        card.classList.toggle('hidden', !d || on || later()); sec.classList.toggle('hidden', !on);
-        if (!on) return;
-        list.textContent = '';
-        line('Mes disponibilités', tr('Durée et créneaux offerts'), 2);
-        line('Mes liens de réservation', (d.links || 0) + ' ' + tr(d.links > 1 ? 'liens' : 'lien') + ' · ' + (d.bookings || 0) + ' ' + tr('rendez-vous'), 3);
+        places = l; card.classList.toggle('hidden', !l || l.length > 0 || later());
+        document.dispatchEvent(new CustomEvent('tmt:rdvplaces'));
       });
     }
     document.addEventListener('tmt:events', refresh); refresh();
-    return { card: card, section: sec };
+    return { card: card };
   }
 
   // ---------- Fiche plein écran ----------
@@ -155,5 +180,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bilan); else bilan();
 
-  TMT.rdvAgenda = { mount: mount, openRdv: openRdv, openOwn: openOwn };
+  TMT.rdvAgenda = { mount: mount, targets: targets, panel: panel, openRdv: openRdv, openOwn: openOwn };
 })();

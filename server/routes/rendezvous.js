@@ -73,6 +73,7 @@ function arun(fn) {
 // Réservations par identifiant de réservation (le rendez-vous est un événement du calendrier) : propriétaire seulement.
 const ns = (fn) => (req, res) => { res.set('Cache-Control', 'no-store'); return fn(req, res); };
 router.get('/api/rendez-vous/summary', ns(run((req) => rdv.summary(req.userId))));
+router.get('/api/rendez-vous/places', ns(run((req) => rdv.places(req.userId))));
 router.get('/api/rdv-bookings/:id', ns(run((req) => rdv.bookingView(req.userId, req.params.id, req.get('host')))));
 router.post('/api/rdv-bookings/:id/deplacer', ns(arun((req) => rdv.moveById(req.userId, req.params.id, req.body))));
 router.post('/api/rdv-bookings/:id/annuler', ns(arun((req) => rdv.cancelById(req.userId, req.params.id))));
