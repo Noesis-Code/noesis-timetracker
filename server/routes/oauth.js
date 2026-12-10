@@ -10,8 +10,8 @@ const { isValidEmail } = require('../../public/js/saisie');
 const router = express.Router();
 const PALETTE = ['#A04B52', '#A0674B', '#A0864B', '#83A04B', '#4BA075', '#4B98A0', '#4B75A0', '#594BA0', '#914BA0']; // même palette que POST /api/profile
 const MESSAGES = {
-  jeton_invalide: [401, 'Connexion refusée. Réessaie.'],
-  jeton_expire: [401, 'Connexion expirée. Réessaie.'],
+  jeton_invalide: [401, 'Connexion refusée. Réessayez.'],
+  jeton_expire: [401, 'Connexion expirée. Réessayez.'],
   courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
 };
 function fail(res, e) {
@@ -51,7 +51,7 @@ function createFromIdentity(info, bodyName, lang) {
 }
 
 async function signIn(provider, req, res) {
-  if (profile.loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  if (profile.loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
   let info;
   try { info = await oauth.verifyIdToken(provider, req.body && req.body.idToken); } catch (e) { return fail(res, e); }
   let isNew = false;

@@ -46,7 +46,7 @@ assert(user().pinFailCount === 0 && user().pinLockedUntil === null, 'compteurs r
   for (let i = 0; i < 3; i++) { r = await post('u1', '0000'); assert(r.status === 401, 'HTTP échec ' + (i + 1) + ' = 401'); }
   r = await post('u1', '1234');
   const b = await r.json();
-  assert(r.status === 429 && b.error === 'Trop d\'essais. Réessaie dans 30 minutes.', 'HTTP 4e essai = 429 + message');
+  assert(r.status === 429 && b.error === 'Trop d\'essais. Réessayez dans 30 minutes.', 'HTTP 4e essai = 429 + message');
   // Limite IP (10/min déjà entamée : 4 requêtes faites, on complète)
   for (let i = 0; i < 6; i++) r = await post('inconnu' + i, '0000');
   r = await post('inconnu9', '0000');

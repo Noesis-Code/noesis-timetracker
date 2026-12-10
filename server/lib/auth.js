@@ -52,18 +52,18 @@ const PASSWORD_MAX = 128;
 const Saisie = require('../../public/js/saisie');
 const COMMON_PARTS = ['password', 'motdepasse', 'azerty', 'qwerty', '123456', 'abc123', 'noesis', 'timetracker', 'bienvenue', 'welcome', 'admin', 'letmein', 'iloveyou', 'soleil'];
 function checkPasswordStrength(pw, who) {
-  if (typeof pw !== 'string') return { ok: false, error: 'Choisis un mot de passe.' };
+  if (typeof pw !== 'string') return { ok: false, error: 'Choisissez un mot de passe.' };
   const problem = Saisie.passwordProblem(pw); // règle unique : 10 caractères ou plus (public/js/saisie.js), aucune autre exigence de composition
   if (problem) return { ok: false, error: problem };
   const low = pw.toLowerCase();
-  if (COMMON_PARTS.some((c) => low.includes(c))) return { ok: false, error: 'Ce mot de passe est trop courant. Choisis-en un autre.' };
+  if (COMMON_PARTS.some((c) => low.includes(c))) return { ok: false, error: 'Ce mot de passe est trop courant. Choisissez-en un autre.' };
   const bits = [];
   if (who) {
     [who.name, who.lastName].forEach((n) => { if (n && String(n).trim().length >= 3) bits.push(String(n).trim().toLowerCase()); });
     const local = String(who.email || '').split('@')[0].trim().toLowerCase();
     if (local.length >= 4) bits.push(local);
   }
-  if (bits.some((b) => low.includes(b))) return { ok: false, error: 'Le mot de passe ne doit pas contenir ton nom ni ton adresse courriel.' };
+  if (bits.some((b) => low.includes(b))) return { ok: false, error: 'Le mot de passe ne doit pas contenir votre nom ni votre adresse courriel.' };
   return { ok: true };
 }
 
@@ -74,7 +74,7 @@ function checkPasswordStrength(pw, who) {
 const db = require('../db');
 const MAX_ATTEMPTS = 3;
 const LOCK_MS = 30 * 60 * 1000;
-const LOCK_MESSAGE = 'Trop d\'essais. Réessaie dans 30 minutes.';
+const LOCK_MESSAGE = 'Trop d\'essais. Réessayez dans 30 minutes.';
 
 // `now` (ms) injectable pour les tests.
 function isLocked(userId, now = Date.now()) {

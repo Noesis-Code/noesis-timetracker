@@ -137,7 +137,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await login('camille@exemple.com');
   assert(r.status === 200 && r.json.id === id, 'sans double vérification : le code suffit');
 
-  // Création avec mot de passe facultatif (écran « Crée ton mot de passe ») : saisi = double vérification dès ce compte ; « Passer » = rien
+  // Création avec mot de passe facultatif (écran « Créez votre mot de passe ») : saisi = double vérification dès ce compte ; « Passer » = rien
   r = await login('avecmdp@exemple.com');
   const cNew = r.cookie, idNew = r.json.id;
   r = await call('POST', '/profile/' + idNew + '/set-pin', { pin: 'court' }, cNew);

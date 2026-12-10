@@ -310,8 +310,8 @@ function middleware(req, res, next) {
   }
   if (req.userId && req.path.indexOf('/api/') === 0 && !PASSWORD_FREE.test(req.path)) {
     const row = db.prepare('SELECT passwordStrong, email FROM users WHERE id = ?').get(req.userId);
-    if (row && !row.passwordStrong) return res.status(403).json({ error: 'Choisis un nouveau mot de passe pour continuer.', mustChangePassword: true });
-    if (row && !EMAIL_VALID.test(String(row.email || '').trim()) && !EMAIL_FREE(req)) return res.status(403).json({ error: 'Ajoute ton courriel pour continuer.', mustAddEmail: true });
+    if (row && !row.passwordStrong) return res.status(403).json({ error: 'Choisissez un nouveau mot de passe pour continuer.', mustChangePassword: true });
+    if (row && !EMAIL_VALID.test(String(row.email || '').trim()) && !EMAIL_FREE(req)) return res.status(403).json({ error: 'Ajoutez votre courriel pour continuer.', mustAddEmail: true });
   }
   // Sans session valide, une route qui répond « userId requis. » (400) doit dire « reconnecte-toi » (401 needsLogin) :
   // le client redemande alors le code au lieu d'afficher un écran vide (Feuille de route, Stats) sans explication.
@@ -320,7 +320,7 @@ function middleware(req, res, next) {
     res.json = (body) => {
       if (res.statusCode === 400 && body && body.error === 'userId requis.') {
         res.status(401);
-        return json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+        return json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
       }
       return json(body);
     };
@@ -331,7 +331,7 @@ function middleware(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   next();
 }
 

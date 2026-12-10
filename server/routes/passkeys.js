@@ -35,13 +35,13 @@ router.post('/passkey/register/options', requireAuth, async (req, res) => {
     const state = checkPin(user, pw);
     if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
     if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
-  } else if (!hasPasskeyGrant(req)) return res.status(403).json({ error: 'Confirme ton identité pour activer Face ID.', needsReauth: true });
+  } else if (!hasPasskeyGrant(req)) return res.status(403).json({ error: 'Confirmez votre identité pour activer Face ID.', needsReauth: true });
   const cfg = P.getConfig(req);
   if (!cfg) return res.status(503).json({ error: UNAVAILABLE });
   try {
     res.json({ options: await P.registrationOptions(user, cfg) });
   } catch (e) {
-    if (e && e.code === 'limit') return res.status(409).json({ error: 'Tu as déjà ' + P.MAX_PER_USER + ' appareils avec Face ID. Retires-en un d’abord.' });
+    if (e && e.code === 'limit') return res.status(409).json({ error: 'Vous avez déjà ' + P.MAX_PER_USER + ' appareils avec Face ID. Retirez-en un d’abord.' });
     res.status(500).json({ error: 'Erreur serveur' });
   }
 });
@@ -54,7 +54,7 @@ router.post('/passkey/register/verify', requireAuth, async (req, res) => {
   const r = await P.finishRegistration(user, cfg, req.body && req.body.response, { label: req.body && req.body.label });
   if (!r.ok) {
     const msg = r.reason === 'duplicate' ? 'Cet appareil est déjà enregistré.'
-      : r.reason === 'challenge' ? 'Demande expirée. Recommence.'
+      : r.reason === 'challenge' ? 'Demande expirée. Recommencez.'
       : r.reason === 'limit' ? 'Trop d’appareils enregistrés.' : 'Face ID n’a pas pu être activé.';
     return res.status(400).json({ error: msg });
   }
@@ -62,27 +62,27 @@ router.post('/passkey/register/verify', requireAuth, async (req, res) => {
 });
 
 router.delete('/passkey/:id', requireAuth, (req, res) => {
-  if (!hasPasskeyGrant(req)) return res.status(403).json({ error: 'Confirme ton identité pour retirer Face ID.', needsReauth: true });
+  if (!hasPasskeyGrant(req)) return res.status(403).json({ error: 'Confirmez votre identité pour retirer Face ID.', needsReauth: true });
   if (!P.remove(req.userId, req.params.id)) return res.status(404).json({ error: 'Introuvable.' });
   res.json({ ok: true, passkeys: P.list(req.userId) });
 });
 
 // Connexion : publique (personne n'est encore identifié) ; la clé choisie par le téléphone désigne le compte.
 router.post('/passkey/login/options', async (req, res) => {
-  if (limited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  if (limited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
   const cfg = P.getConfig(req);
   if (!cfg) return res.status(503).json({ error: UNAVAILABLE });
   res.json({ options: await P.loginOptions(cfg) });
 });
 
 router.post('/passkey/login/verify', async (req, res) => {
-  if (limited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  if (limited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
   const cfg = P.getConfig(req);
   if (!cfg) return res.status(503).json({ error: UNAVAILABLE });
   const r = await P.finishLogin(cfg, req.body && req.body.response);
-  if (!r.ok) return res.status(401).json({ error: r.reason === 'challenge' ? 'Demande expirée. Recommence.' : 'Face ID n’a pas pu te connecter.' });
+  if (!r.ok) return res.status(401).json({ error: r.reason === 'challenge' ? 'Demande expirée. Recommencez.' : 'Face ID n’a pas pu vous connecter.' });
   const user = userOf(r.userId);
-  if (!user) return res.status(401).json({ error: 'Face ID n’a pas pu te connecter.' });
+  if (!user) return res.status(401).json({ error: 'Face ID n’a pas pu vous connecter.' });
   setSessionCookie(req, res, user.id, { passkeyGrant: true }); // même effet qu'une connexion : témoin posé sur CET appareil ; la clé (vérification de la personne exigée) tient lieu de double vérification
   res.json({ ok: true, id: user.id });
 });

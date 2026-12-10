@@ -35,7 +35,7 @@ const serverMsgs = ['Aucun chrono en cours.', "L'heure de fin doit être après 
   'Une entrée ne peut pas durer plus de 24 h.', 'Les heures ne peuvent pas être dans le futur.', 'Ces heures chevauchent une autre de tes entrées.', 'Activité invalide.',
   "Cette activité ne t'appartient pas.", 'Enregistrement introuvable.', "Ce n'est pas ton enregistrement.", 'Heure de début invalide.', 'Heure de fin invalide.',
   'Pôle ou secteur invalide pour cette activité.', 'Note trop longue (5000 caractères maximum).', 'Maximum 4 pièces jointes par session.', 'Fichier trop lourd (5 Mo max).',
-  'Connexion impossible. Réessaie.', 'Erreur serveur', 'Profil introuvable.'];
+  'Connexion impossible. Réessayez.', 'Erreur serveur', 'Profil introuvable.'];
 const missingSrv = serverMsgs.filter((k) => toEn(k) === k);
 assert(missingSrv.length === 0, 'messages serveur Chrono/Historique/Stats : tous traduits' + (missingSrv.length ? ' — manquants : ' + missingSrv.join(' | ') : ''));
 // Les messages que le code serveur de ces routes peut renvoyer sont tous dans la liste ci-dessus ou déjà traduits.

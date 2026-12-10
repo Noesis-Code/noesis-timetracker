@@ -4,7 +4,7 @@ const fs = require('fs');
 process.env.NOESIS_MAIL_DIR = require('./lib/tmpdir').mkTmp('tmt-mail-');
 const { startServer, makeCounter, client } = require('./fonctionnel-lib');
 const T = makeCounter(); const assert = T.assert;
-const mails = () => fs.readdirSync(process.env.NOESIS_MAIL_DIR).map((f) => JSON.parse(fs.readFileSync(process.env.NOESIS_MAIL_DIR + '/' + f, 'utf8'))).filter((m) => !/ton code/.test(m.subject || '')); // sans les codes de vérification du courriel
+const mails = () => fs.readdirSync(process.env.NOESIS_MAIL_DIR).map((f) => JSON.parse(fs.readFileSync(process.env.NOESIS_MAIL_DIR + '/' + f, 'utf8'))).filter((m) => !/votre code/.test(m.subject || '')); // sans les codes de vérification du courriel
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const s = await startServer();

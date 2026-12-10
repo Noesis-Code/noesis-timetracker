@@ -734,7 +734,7 @@
       // 16 oct. 2026 : une réponse non JSON (redémarrage, route absente) faisait afficher le message
       // BRUT du navigateur (anglais : « The string did not match the expected pattern »). Message maison.
       // 502/503/504 sans JSON = serveur en redémarrage ou injoignable : même message qu'une coupure réseau.
-      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? 'Connexion impossible. Réessaie.' : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
+      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? 'Connexion impossible. Réessayez.' : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
         if (!r.ok) {
           if (data.needsLogin) handleSessionLost();
           if (data.mustChangePassword) showForcePassword();
@@ -753,7 +753,7 @@
     }, function (netErr) {
       netErr.offline = true;
       // Message brut du navigateur (« Load failed », « Failed to fetch ») = anglais : remplacé par le texte de l'app.
-      try { netErr.message = t('Connexion impossible. Réessaie.'); } catch (e2) {}
+      try { netErr.message = t('Connexion impossible. Réessayez.'); } catch (e2) {}
       throw netErr;
     });
   }
@@ -1130,7 +1130,7 @@
       .then(function (p) { try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} closeSheet(); saveProfile(p); proceedAfterProfile(); })
       .catch(function (err) {
         if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // annulé : aucun message
-        say((err && err.message) || t('Face ID n’a pas pu te connecter.'));
+        say((err && err.message) || t('Face ID n’a pas pu vous connecter.'));
       });
   };
   window.bsOAuthDone = function (user, isNew) { saveProfile(user); if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
@@ -1766,7 +1766,7 @@
     // directement dans la bonne langue. Si le serveur ne renvoie PAS de langue
     // du tout (pas encore redémarré depuis la mise à jour), on ne recharge
     // pas : on garde la langue courante et on continue l'onboarding
-    // normalement, plutôt que de sauter l'étape "Crée tes activités".
+    // normalement, plutôt que de sauter l'étape "Créez vos activités".
     if (profile.lang && profile.lang !== currentLang) { location.reload(); return; }
     // Abonnement automatique aux notifications push sur CET appareil (10
     // septembre 2026, demande d'Emilien — voir le commentaire complet sur
@@ -1777,8 +1777,8 @@
     // appareil, les deux chemins passant par ici.
     autoSubscribePushOnLogin();
     // Premier lancement simplifié (décision d'Émilien, 22 oct. 2026) : plus d'étape « Choix des modules » (le serveur pose les modules par
-    // défaut, réglables dans Réglages) ni d'étape « Crée tes activités » (une activité par défaut est créée, nommée d'après le prénom).
-    // Création d'un compte individu : il crée lui-même au moins une activité (étape « Crée tes activités ») ; entreprise ou connexion : activité au nom du profil.
+    // défaut, réglables dans Réglages) ni d'étape « Créez vos activités » (une activité par défaut est créée, nommée d'après le prénom).
+    // Création d'un compte individu : il crée lui-même au moins une activité (étape « Créez vos activités ») ; entreprise ou connexion : activité au nom du profil.
     if (askActivities === true) { showOnboardingActivitiesStep(); return; }
     api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
       if (acts.length > 0) return;
@@ -1786,7 +1786,7 @@
     }).then(function () { showApp(); }).catch(function () { showApp(); });
   }
 
-  // ----- Étape « Crée tes activités » (compte individu) : une première activité obligatoire ; le bouton Ajouter la crée puis ouvre l'app -----
+  // ----- Étape « Créez vos activités » (compte individu) : une première activité obligatoire ; le bouton Ajouter la crée puis ouvre l'app -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
   function showOnboardingActivitiesStep() {
     ['onbCreate', 'onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
@@ -1813,8 +1813,8 @@
   // EMAIL_RE/PHONE_RE dans server/routes/profile.js), le serveur revalide de
   // toute façon en dernier recours.
   // Contrôles de saisie : règle unique dans public/js/saisie.js (objet Saisie), partagée avec le serveur.
-  var MSG_EMAIL = 'Indique une adresse courriel valide (ex. nom@domaine.com).';
-  var MSG_PHONE = 'Indique un numéro de téléphone avec au moins 7 chiffres.';
+  var MSG_EMAIL = 'Indiquez une adresse courriel valide (ex. nom@domaine.com).';
+  var MSG_PHONE = 'Indiquez un numéro de téléphone avec au moins 7 chiffres.';
   // Message d'erreur sous le champ : rouge du système, amené à l'écran (jamais caché sous la barre Enregistrer fixe).
   function showMsg(el, text, isError) {
     if (isError === undefined) isError = true;
@@ -1864,7 +1864,7 @@
       .then(function (p) {
         if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
           $('onbCodePwd').classList.remove('hidden'); $('onbCodePwd').focus();
-          $('onbCodeHint').textContent = t('Code bon. Entre aussi ton mot de passe.');
+          $('onbCodeHint').textContent = t('Code bon. Entrez aussi votre mot de passe.');
           onbUpdateCreateBtnState();
           return;
         }
@@ -2038,17 +2038,17 @@
     box.innerHTML = '';
     onbSelectUser(null);
     if (q.length < ONB_SEARCH_MIN_LENGTH) {
-      box.innerHTML = '<p class="hint">' + t('Tape au moins 3 caractères de ton nom complet pour retrouver ton profil.') + '</p>';
+      box.innerHTML = '<p class="hint">' + t('Tapez au moins 3 caractères de votre nom complet pour retrouver votre profil.') + '</p>';
       return;
     }
     if (users.length === 0) {
       // Un profil qui n'a pas coché « Être trouvable à la connexion » n'apparaît jamais dans cette recherche (voir GET /api/users) : on indique la voie qui marche, la connexion par courriel (29 oct. 2026).
       var none = document.createElement('p');
       none.className = 'hint switchLink'; // switchLink : le lien prend la couleur des autres liens de l'écran
-      none.appendChild(document.createTextNode(t('Aucun profil trouvé.') + ' ' + t('Tu as choisi de ne pas être trouvable ?') + ' '));
+      none.appendChild(document.createTextNode(t('Aucun profil trouvé.') + ' ' + t('Vous avez choisi de ne pas être trouvable ?') + ' '));
       var viaMail = document.createElement('a');
       viaMail.href = '#';
-      viaMail.textContent = t('Connecte-toi avec ton courriel.');
+      viaMail.textContent = t('Connectez-vous avec votre courriel.');
       viaMail.addEventListener('click', function (ev) { ev.preventDefault(); clearProfile(); location.reload(); }); // retour à l'accueil : feuille courriel + code
       none.appendChild(viaMail);
       box.appendChild(none);
@@ -2250,8 +2250,8 @@
       $('onbPinStepHint').classList.add('hidden');
       $('onbPinConfirmInput').classList.add('hidden');
     } else {
-      $('onbPinStepTitle').textContent = t('Définis un mot de passe pour {name}', { name: displayName });
-      $('onbPinStepHint').textContent = t('Ce profil n\'a pas encore de mot de passe (créé avant l\'ajout de cette protection). Définis-en un maintenant.');
+      $('onbPinStepTitle').textContent = t('Définissez un mot de passe pour {name}', { name: displayName });
+      $('onbPinStepHint').textContent = t('Ce profil n\'a pas encore de mot de passe (créé avant l\'ajout de cette protection). Définissez-en un maintenant.');
       $('onbPinStepHint').classList.remove('hidden');
       $('onbPinConfirmInput').classList.remove('hidden');
     }
@@ -2282,7 +2282,7 @@
       .catch(function (err) {
         // Annulé par la personne (NotAllowedError) : aucun message.
         if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
-        msgEl.textContent = (err && err.message) || t('Face ID n’a pas pu te connecter.');
+        msgEl.textContent = (err && err.message) || t('Face ID n’a pas pu vous connecter.');
       })
       .finally(function () { btn.disabled = false; });
   }
@@ -11348,9 +11348,9 @@
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'cmpRemove'; del.setAttribute('aria-label', t('Retirer'));
       del.addEventListener('click', function () {
-        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Tu pourras toujours te connecter avec le code reçu par courriel.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
+        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Vous pourrez toujours vous connecter avec le code reçu par courriel.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
           if (!yes) return;
-          withReauth(function () { return api('DELETE', '/api/passkey/' + k.id); }, t('Confirme ton identité pour retirer Face ID.'), t('Retirer')).then(function (r) { if (!r) return; renderPasskeys(r.passkeys || []); try { localStorage.removeItem('noesis_passkey_device'); } catch (e) {} }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
+          withReauth(function () { return api('DELETE', '/api/passkey/' + k.id); }, t('Confirmez votre identité pour retirer Face ID.'), t('Retirer')).then(function (r) { if (!r) return; renderPasskeys(r.passkeys || []); try { localStorage.removeItem('noesis_passkey_device'); } catch (e) {} }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
         });
       });
       row.appendChild(name); row.appendChild(meta); row.appendChild(del);
@@ -11369,7 +11369,7 @@
   }
   // Active Face ID sur cet appareil : options, création de la clé par l'appareil, vérification. Rend la liste des appareils (null si annulé).
   TMT.passkeyActivate = function () {
-    return withReauth(function () { return api('POST', '/api/passkey/register/options', {}); }, t('Confirme ton identité pour activer Face ID.'), t('Activer'))
+    return withReauth(function () { return api('POST', '/api/passkey/register/options', {}); }, t('Confirmez votre identité pour activer Face ID.'), t('Activer'))
       .then(function (r) { return r ? TMT.passkey.create(r.options) : null; })
       .then(function (cred) { return cred ? api('POST', '/api/passkey/register/verify', { response: cred, label: TMT.passkey.deviceName() }) : null; })
       .then(function (r) {
@@ -11385,7 +11385,7 @@
     if (!(TMT.passkey && TMT.passkey.supported() && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)) return none;
     return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) {
       if (!ok) return;
-      return TMT.ui.confirm(t('Activer Face ID ?') + '\n' + t('Connecte-toi plus vite la prochaine fois.'), { closeLabel: t('Fermer'), choices: [{ value: true, label: t('Activer') }, { value: false, label: t('Plus tard'), quiet: true }] }).then(function (yes) {
+      return TMT.ui.confirm(t('Activer Face ID ?') + '\n' + t('Connectez-vous plus vite la prochaine fois.'), { closeLabel: t('Fermer'), choices: [{ value: true, label: t('Activer') }, { value: false, label: t('Plus tard'), quiet: true }] }).then(function (yes) {
         if (yes !== true) { try { localStorage.setItem('noesis_passkey_declined', '1'); } catch (e) {} return; }
         return TMT.passkeyActivate().catch(function () {});
       });

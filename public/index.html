@@ -381,7 +381,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       }).catch(function (err) {
         oauthBusy = false;
         var cancelled = err && (err.cancelled || err.error === 'popup_closed_by_user' || err.error === 'user_cancelled_authorize' || err.code === 1001 || err.code === '12501');
-        say(err && err.blocked ? 'Connexion Google bloquée par le navigateur' : cancelled ? 'Connexion annulée' : (err && typeof err.message === 'string' && err.message.length < 80 && err.message !== 'script' ? err.message : 'Réessaie'));
+        say(err && err.blocked ? 'Connexion Google bloquée par le navigateur' : cancelled ? 'Connexion annulée' : (err && typeof err.message === 'string' && err.message.length < 80 && err.message !== 'script' ? err.message : 'Réessayez'));
       });
     }
     document.addEventListener('click', function (e) {
@@ -405,7 +405,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entre le code reçu' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu' };
     function $b(id) { return document.getElementById(id); }
     function view(name) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -419,8 +419,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     }
     function post(url, body) {
       return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: (j && j.error) || 'Réessaie', status: r.status }; return j; });
-      }, function () { throw { message: 'Pas de connexion. Réessaie.' }; });
+        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: (j && j.error) || 'Réessayez', status: r.status }; return j; });
+      }, function () { throw { message: 'Pas de connexion. Réessayez.' }; });
     }
     var bsMail = '', bsBusy = false;
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
@@ -428,7 +428,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
       var email = $b('bsEmail').value.trim();
-      if (!validMail(email)) { say(T('Indique une adresse courriel valide (ex. nom@domaine.com).')); return; }
+      if (!validMail(email)) { say(T('Indiquez une adresse courriel valide (ex. nom@domaine.com).')); return; }
       bsBusy = true; mailState(); say('');
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
@@ -750,7 +750,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <!-- Phrase « En continuant… » : déplacée dans la feuille de l'accueil (#bsSheet, #onbLegalTermsText). Lien « J'ai déjà un profil » retiré (10 déc. 2026) : le courriel + code est le seul chemin. -->
       </div>
       <div id="onbCodeStep" class="hidden">
-        <p class="lead">Entre le code reçu</p>
+        <p class="lead">Entrez le code reçu</p>
         <p class="hint" id="onbCodeHint"></p>
         <input type="text" id="onbCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
         <input type="password" id="onbCodePwd" class="hidden" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
@@ -764,7 +764,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Fermer"></button>
       <!-- Création d'un compte (10 déc. 2026) : après le code, un mot de passe facultatif = double vérification (code + mot de passe aux connexions suivantes). « Passer » = aucun mot de passe. -->
       <div id="onbPwdStep" class="hidden">
-        <p class="lead">Crée ton mot de passe</p>
+        <p class="lead">Créez votre mot de passe</p>
         <p class="hint">10 caractères ou plus, en plus du code reçu par courriel. Facultatif.</p>
         <input type="password" id="onbPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password">
         <button class="btn btn-primary btnBrique" id="onbPwdNext" disabled>Continuer</button>
@@ -791,7 +791,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
 
     <div id="onbExisting" class="hidden">
-      <p class="lead">Retrouve ton profil</p>
+      <p class="lead">Retrouvez votre profil</p>
       <!-- 10 septembre 2026 (chantier "Connexion / Création de compte",
            demande directe d'Emilien) : un seul champ "nom complet" remplace
            les deux champs séparés prénom/nom de famille du 8 septembre 2026
@@ -801,7 +801,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
            dans server/routes/profile.js pour le compromis vie privée
            retenu avec Emilien (résultats plafonnés, seule l'initiale du nom
            de famille est renvoyée par le serveur). -->
-      <input type="text" id="onbSearch" placeholder="Tape ton nom complet..." autocomplete="off">
+      <input type="text" id="onbSearch" placeholder="Tapez votre nom complet..." autocomplete="off">
       <div id="onbUserList" class="userList"></div>
       <!-- Continuer : allumé seulement quand un nom valide est choisi ; il ouvre l'écran du mot de passe, où Face ID se lance seul s'il est activé sur l'appareil. -->
       <button type="button" class="btn btn-primary btnBrique" id="onbContinueBtn" disabled>Continuer</button>
@@ -811,8 +811,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 
     <!-- 26 oct. 2026 (Émilien) : un individu crée au moins une activité après le choix des modules (une entreprise : l'activité porte son nom, créée seule). -->
     <div id="onbActivities" class="hidden">
-      <p class="lead">Crée tes activités</p>
-      <p class="hint">Choisis ta première activité et une couleur. Tu pourras en ajouter ou en modifier plus tard dans Réglages.</p>
+      <p class="lead">Créez vos activités</p>
+      <p class="hint">Choisissez votre première activité et une couleur. Vous pourrez en ajouter ou en modifier plus tard dans Réglages.</p>
       <div class="entryCard">
         <input type="text" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
         <p class="colorPickLabel">Couleur</p>
@@ -825,12 +825,12 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <p class="lead" id="onbPinStepTitle"></p>
       <p id="onbPinStepHint" class="hint hidden"></p>
       <input type="password" id="onbPinInput" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
-      <input type="password" id="onbPinConfirmInput" placeholder="Confirme le mot de passe" maxlength="128" autocomplete="new-password" class="hidden">
+      <input type="password" id="onbPinConfirmInput" placeholder="Confirmez le mot de passe" maxlength="128" autocomplete="new-password" class="hidden">
       <button class="btn btn-primary btnBrique" id="onbPinSubmit">Valider</button>
       <p class="switchLink hidden" id="onbFaceIdRow"><a href="#" id="onbFaceIdLink">Se connecter avec Face ID</a></p>
       <p class="switchLink"><a href="#" id="onbForgotLink">Mot de passe oublié ?</a></p>
       <div id="onbForgot" class="hidden">
-        <p class="hint">Entre le courriel de ton compte : on t'envoie un lien pour choisir un nouveau mot de passe.</p>
+        <p class="hint">Entrez le courriel de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
         <input type="email" id="onbForgotEmail" placeholder="Courriel du compte" maxlength="254" autocomplete="email">
         <button type="button" class="btn btn-primary btnBrique" id="onbForgotSend">Envoyer le lien</button>
         <p id="onbForgotMsg" class="msg"></p>
@@ -3055,7 +3055,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
               <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer et retirer exigent une revérification récente (code courriel ou mot de passe), demandée au besoin. -->
               <div id="passkeyBlock" class="passkeyBlock hidden">
                 <p class="sectionTitle">Face ID</p>
-                <p class="hint">Connecte-toi avec Face ID, Touch ID ou le code de ton appareil. Le code reçu par courriel reste toujours possible.</p>
+                <p class="hint">Connectez-vous avec Face ID, Touch ID ou le code de votre appareil. Le code reçu par courriel reste toujours possible.</p>
                 <div id="passkeyList" class="passkeyList"></div>
                 <button id="passkeyAddBtn" class="btn btn-primary btn-small" type="button">Activer Face ID sur cet appareil</button>
                 <p id="passkeyMsg" class="msg"></p>
@@ -4001,10 +4001,10 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <!-- Mot de passe oublié : écran du lien reçu par courriel (?reset=…), et courriel obligatoire pour les comptes qui n'en ont pas encore. Hors de toute zone cachée. -->
 <div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
   <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="resetPwdTitle">Choisis un nouveau mot de passe</p>
+    <p class="sectionTitle" id="resetPwdTitle">Choisissez un nouveau mot de passe</p>
     <p class="hint" id="resetPwdHint">10 caractères ou plus.</p>
     <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="resetPwdConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <input type="password" id="resetPwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
     <p id="resetPwdMsg" class="msg"></p>
     <button type="button" class="activityEditCancel" id="resetPwdCancel">Annuler</button>
@@ -4012,8 +4012,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 </div>
 <div id="forceEmail" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forceEmailTitle">
   <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="forceEmailTitle">Ajoute ton courriel</p>
-    <p class="hint">Ton courriel sert à retrouver ton compte si tu oublies ton mot de passe. Il est obligatoire pour tout le monde.</p>
+    <p class="sectionTitle" id="forceEmailTitle">Ajoutez votre courriel</p>
+    <p class="hint">Votre courriel sert à retrouver votre compte si vous oubliez votre mot de passe. Il est obligatoire pour tout le monde.</p>
     <input type="email" id="forceEmailInput" placeholder="Ton courriel" maxlength="254" autocomplete="email">
     <button type="button" class="cmpBtn" id="forceEmailSave">Enregistrer</button>
     <p id="forceEmailMsg" class="msg"></p>
@@ -4022,11 +4022,11 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <!-- Mot de passe fort : écran bloquant (hors de toute zone cachée) pour les comptes qui ont encore l'ancien code à 4 chiffres. -->
 <div id="forcePwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forcePwdTitle">
   <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="forcePwdTitle">Choisis un nouveau mot de passe</p>
-    <p class="hint">Pour protéger ton compte et tes données, ton ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
+    <p class="sectionTitle" id="forcePwdTitle">Choisissez un nouveau mot de passe</p>
+    <p class="hint">Pour protéger votre compte et vos données, votre ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
     <input type="password" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password" class="hidden">
     <input type="password" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="forcePwdConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <input type="password" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <button type="button" class="cmpBtn" id="forcePwdSave">Enregistrer</button>
     <p id="forcePwdMsg" class="msg"></p>
     <button type="button" class="activityEditCancel" id="forcePwdLogout">Se déconnecter</button>

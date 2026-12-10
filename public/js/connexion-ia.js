@@ -16,7 +16,7 @@
   function call(method, url, body) {
     return fetch(url, { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(tr(d.error || 'Erreur.')); return d; }); },
-        function (e) { try { e.message = tr('Connexion impossible. Réessaie.'); } catch (e2) {} throw e; }); // coupure réseau : plus de « Load failed » brut
+        function (e) { try { e.message = tr('Connexion impossible. Réessayez.'); } catch (e2) {} throw e; }); // coupure réseau : plus de « Load failed » brut
   }
   function fmt(iso) {
     if (!iso) return tr('jamais utilisé');
@@ -64,13 +64,13 @@
     top.appendChild(el('span', 'notifRowLabel', tr('Connecter mon IA')));
     top.appendChild(el('span', 'hint', connected ? tr('Connectée') : tr('Non connectée')));
     box.appendChild(top);
-    box.appendChild(el('p', 'hint', tr("Branche Noèsis à ton IA (Claude, ChatGPT…) : elle lit tes tâches et tes objectifs ; en écriture (case ci-dessous), elle peut aussi les organiser.")));
+    box.appendChild(el('p', 'hint', tr("Branchez Noèsis à votre IA (Claude, ChatGPT…) : elle lit vos tâches et vos objectifs ; en écriture (case ci-dessous), elle peut aussi les organiser.")));
 
     if (shown) {
       var full = (data.origin || window.TMT_SERVER_ORIGIN || location.origin) + '/mcp/t/' + shown.token;
-      box.appendChild(el('p', 'aiConnectWarn', tr("Copie cette adresse maintenant : elle ne sera plus affichée.")));
+      box.appendChild(el('p', 'aiConnectWarn', tr("Copiez cette adresse maintenant : elle ne sera plus affichée.")));
       box.appendChild(copyLine(full));
-      box.appendChild(el('p', 'hint', tr("Colle-la dans claude.ai > Paramètres > Connecteurs > Ajouter un connecteur personnalisé. Elle contient ton accès : ne la partage pas.")));
+      box.appendChild(el('p', 'hint', tr("Collez-la dans claude.ai > Paramètres > Connecteurs > Ajouter un connecteur personnalisé. Elle contient votre accès : ne la partagez pas.")));
       var ok = el('button', 'btn btn-primary btn-small', tr("J'ai copié")); ok.type = 'button';
       ok.addEventListener('click', function () { shown = null; paint(data); });
       box.appendChild(ok);
@@ -80,8 +80,8 @@
         // Consentement (18 nov. 2026) : une seule fenêtre au moment de connecter, pas redemandée une fois acceptée ; sans accepter, rien ne se connecte.
         var go = function (accepte) { main.disabled = true; create(data, accepte).catch(function (e) { paint(data, e.message); }); };
         if (data.consentement || !(window.TMT && TMT.ui && typeof TMT.ui.confirm === 'function')) return go(data.consentement === true);
-        var texte = [tr("Ton IA range tes tâches avec les outils de Noèsis. En la connectant, tu acceptes que Noèsis lise ce qui passe par ces outils : la catégorie et l'objectif choisis, la nature, la raison et la confiance, et tes corrections."),
-          tr("Ces données servent, de façon anonyme et regroupée, à améliorer le classement de Noèsis. Noèsis ne voit jamais les instructions ni le modèle de ton IA."), tr("Tu peux te déconnecter à tout moment.")].join('\n');
+        var texte = [tr("Votre IA range vos tâches avec les outils de Noèsis. En la connectant, vous acceptez que Noèsis lise ce qui passe par ces outils : la catégorie et l'objectif choisis, la nature, la raison et la confiance, et vos corrections."),
+          tr("Ces données servent, de façon anonyme et regroupée, à améliorer le classement de Noèsis. Noèsis ne voit jamais les instructions ni le modèle de votre IA."), tr("Vous pouvez vous déconnecter à tout moment.")].join('\n');
         TMT.ui.confirm(texte, { choices: [{ value: true, label: tr("J'accepte et je connecte") }, { value: false, label: tr('Annuler'), quiet: true }] })
           .then(function (yes) { if (yes) go(true); });
       });
@@ -97,7 +97,7 @@
         rev.addEventListener('click', function () {
           var run = function () { return revokeAll(data); };
           if (window.TMT && typeof window.TMT.confirmDelete === 'function') {
-            window.TMT.confirmDelete({ title: tr("Révoquer l'accès ?"), text: tr("Ton IA ne pourra plus lire tes tâches ni tes objectifs. Tu pourras recréer une adresse à tout moment."), onConfirm: run });
+            window.TMT.confirmDelete({ title: tr("Révoquer l'accès ?"), text: tr("Votre IA ne pourra plus lire vos tâches ni vos objectifs. Vous pourrez recréer une adresse à tout moment."), onConfirm: run });
           } else { run().catch(function (e) { paint(data, e.message); }); }
         });
         box.appendChild(rev);
@@ -109,11 +109,11 @@
     box.appendChild(det);
     if (detailsOpen) {
       var d = el('div', 'aiConnectDetails');
-      d.appendChild(el('p', 'hint', tr("Tu peux révoquer l'accès à tout moment. Une nouvelle adresse remplace l'ancienne.")));
+      d.appendChild(el('p', 'hint', tr("Vous pouvez révoquer l'accès à tout moment. Une nouvelle adresse remplace l'ancienne.")));
       data.tokens.forEach(function (tk) {
         d.appendChild(el('p', 'hint', fmt(tk.lastUsedAt) + (tk.canWrite ? ' · ' + tr('écriture autorisée') : ' · ' + tr('lecture seule'))));
       });
-      d.appendChild(el('p', 'hint', tr("Avec l'écriture, l'IA peut créer, modifier, ordonner et planifier tes tâches, définir tes objectifs et en retirer (de façon réversible). Chaque écriture est au journal et s'annule pendant 30 jours. Une nouvelle adresse applique ton choix.")));
+      d.appendChild(el('p', 'hint', tr("Avec l'écriture, l'IA peut créer, modifier, ordonner et planifier vos tâches, définir vos objectifs et en retirer (de façon réversible). Chaque écriture est au journal et s'annule pendant 30 jours. Une nouvelle adresse applique votre choix.")));
       if (data.url) { d.appendChild(el('p', 'hint', tr('Adresse du serveur'))); d.appendChild(copyLine(data.url)); }
       box.appendChild(d);
     }
