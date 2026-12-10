@@ -43,28 +43,17 @@ function isValidPinFormat(pin) {
 }
 
 // ===== Mot de passe fort (demande d'Émilien, 26 oct. 2026) =====
-// Remplace le code à 4-6 chiffres : 10 caractères ou plus (plus d'exigence de majuscule/chiffre/symbole, 23 nov. 2026),
-// pas un mot de passe courant, sans le nom ni le courriel de la personne. 128 caractères au plus (le hachage scrypt coûte cher).
+// Remplace le code à 4-6 chiffres : 10 caractères ou plus avec majuscule, minuscule, chiffre et symbole (seule règle, 10 déc. 2026 ;
+// plus de liste de mots courants ni de rejet du nom/courriel). 128 caractères au plus (le hachage scrypt coûte cher).
 // Les comptes créés avec l'ancien code (users.passwordStrong = 0) s'y connectent une dernière fois puis DOIVENT en choisir un nouveau
 // (garde dans lib/session.js). isValidPinFormat ne sert plus qu'à reconnaître un ancien code.
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 128;
 const Saisie = require('../../public/js/saisie');
-const COMMON_PARTS = ['password', 'motdepasse', 'azerty', 'qwerty', '123456', 'abc123', 'noesis', 'timetracker', 'bienvenue', 'welcome', 'admin', 'letmein', 'iloveyou', 'soleil'];
-function checkPasswordStrength(pw, who) {
+function checkPasswordStrength(pw) {
   if (typeof pw !== 'string') return { ok: false, error: 'Choisissez un mot de passe.' };
-  const problem = Saisie.passwordProblem(pw); // règle unique : 10 caractères ou plus (public/js/saisie.js), aucune autre exigence de composition
-  if (problem) return { ok: false, error: problem };
-  const low = pw.toLowerCase();
-  if (COMMON_PARTS.some((c) => low.includes(c))) return { ok: false, error: 'Ce mot de passe est trop courant. Choisissez-en un autre.' };
-  const bits = [];
-  if (who) {
-    [who.name, who.lastName].forEach((n) => { if (n && String(n).trim().length >= 3) bits.push(String(n).trim().toLowerCase()); });
-    const local = String(who.email || '').split('@')[0].trim().toLowerCase();
-    if (local.length >= 4) bits.push(local);
-  }
-  if (bits.some((b) => low.includes(b))) return { ok: false, error: 'Le mot de passe ne doit pas contenir votre nom ni votre adresse courriel.' };
-  return { ok: true };
+  const problem = Saisie.passwordProblem(pw); // règle unique de forme (public/js/saisie.js) : 10+, majuscule, minuscule, chiffre, symbole (10 déc. 2026)
+  return problem ? { ok: false, error: problem } : { ok: true };
 }
 
 // ===== Blocage persistant du code PIN =====

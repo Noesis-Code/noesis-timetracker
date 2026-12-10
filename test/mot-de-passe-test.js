@@ -13,14 +13,15 @@ const T = makeCounter(); const assert = T.assert;
   // --- règles pures ---
   const ok = (pw, who) => auth.checkPasswordStrength(pw, who).ok;
   assert(ok('Xk9#Longue-2026!'), 'mot de passe fort accepté');
-  assert(ok('sansmajuscule-ni-chiffre'), 'aucune exigence de composition : seulement 10 caractères');
-  assert(!ok('Court1!a'), 'moins de 10 caractères refusé');
-  assert(!ok('Azerty-123456-Ok!'), 'mot de passe courant refusé');
-  assert(!ok('Bonjour-Noesis-2026!'), 'le nom de l\'app est refusé');
-  assert(!ok('Camille#Longue-2026!', { name: 'Camille', lastName: 'Dupont', email: 'c@exemple.test' }), 'contenant le prénom refusé');
-  assert(!ok('Xk9#Dupont-2026!', { name: 'Camille', lastName: 'Dupont', email: 'c@exemple.test' }), 'contenant le nom refusé');
+  const msg = '10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.';
+  assert(!ok('sansmajuscule-1!'), 'sans majuscule refusé');
+  assert(!ok('SANSMINUSCULE-1!'), 'sans minuscule refusé');
+  assert(!ok('SansChiffre-Ici!'), 'sans chiffre refusé');
+  assert(!ok('SansSymbole2026x'), 'sans symbole refusé');
+  assert(auth.checkPasswordStrength('Court1!a').error === msg, 'moins de 10 caractères : message unique');
+  assert(ok('Azerty-123456-Ok!'), 'plus de liste de mots courants : accepté');
+  assert(ok('Camille#Longue-2026!', { name: 'Camille', lastName: 'Dupont', email: 'c@exemple.test' }), 'plus de rejet du prénom : accepté');
   assert(!ok('Xk9#' + 'a'.repeat(130) + 'B1!'), 'plus de 128 caractères refusé');
-  assert(ok('Xk9#Longue-2026!', { name: 'Camille', lastName: 'Dupont', email: 'c@exemple.test' }), 'sans lien avec la personne : accepté');
 
   // --- serveur ---
   const s = await startServer();

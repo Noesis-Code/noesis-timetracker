@@ -1118,11 +1118,12 @@
   // Mot de passe à créer : compte neuf, ou parcours d'arrivée à l'étape « profil » sans mot de passe (reprise). Strictement `false` : Apple/Google et anciens profils locaux n'en ont pas.
   function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil'); }
   // Enregistrement depuis la vue de la feuille (index.html : bsPwdSave) ; la promesse refusée porte le message affiché sous le champ.
-  window.bsPwdSave = function (pw) {
+  window.bsPwdSave = function (pw, termsAccepted) {
     var problem = passwordProblem(pw);
     if (problem) return Promise.reject({ message: problem });
-    return api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw }).then(function () {
-      profile.hasPassword = true; saveProfile(profile);
+    return api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw, termsAccepted: termsAccepted === true }).then(function () {
+      profile.hasPassword = true; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré : l'étape « profil » ne redemande pas la case
+      saveProfile(profile);
       setTimeout(function () { onbResume('profil'); }, 0);
     });
   };
@@ -1921,7 +1922,8 @@
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
       var box = $('onbProfileChoices'); box.textContent = '';
-      onbProfileType = ''; $('onbProfileNext').disabled = true; $('onbProfileTerms').checked = false;
+      onbProfileType = ''; $('onbProfileNext').disabled = true; $('onbProfileTerms').checked = !!profile.termsExplicit;
+      $('onbProfileTerms').closest('label').classList.toggle('hidden', !!profile.termsExplicit); // case déjà cochée à l'étape du mot de passe : plus demandée (Apple/Google : elle reste)
       ONB_PROFILE_TYPES.forEach(function (o) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'aiModeChoice'; b.setAttribute('data-type', o[0]);
         var ti = document.createElement('span'); ti.className = 'aiModeChoiceTitle'; ti.textContent = t(o[1]); b.appendChild(ti);

@@ -18,13 +18,13 @@
     return p.length <= 40 && p.replace(/\D/g, '').length >= 7;
   }
 
-  // Mot de passe : 10 caractères ou plus, rien d'autre d'exigé (le serveur ajoute « trop courant » / « contient ton nom »).
+  // Mot de passe : une seule règle de forme (10 déc. 2026) : 10 caractères ou plus avec majuscule, minuscule, chiffre et symbole. Aucune autre vérification.
   var PASSWORD_MIN = 10;
   var PASSWORD_MAX = 128;
-  var MSG_PASSWORD_MIN = 'Le mot de passe doit avoir 10 caractères ou plus.';
+  var MSG_PASSWORD_MIN = '10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.';
   function passwordProblem(pw) {
     if (typeof pw !== 'string' || !pw) return 'Choisissez un mot de passe.';
-    if (pw.length < PASSWORD_MIN) return MSG_PASSWORD_MIN;
+    if (pw.length < PASSWORD_MIN || !/[a-z]/.test(pw) || !/[A-Z]/.test(pw) || !/[0-9]/.test(pw) || !/[^A-Za-z0-9]/.test(pw)) return MSG_PASSWORD_MIN;
     if (pw.length > PASSWORD_MAX) return 'Le mot de passe est trop long (128 caractères au plus).';
     return '';
   }

@@ -78,7 +78,7 @@ router.post('/password/reset', (req, res) => {
   if (!userId) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
-  const strength = checkPasswordStrength(password, user);
+  const strength = checkPasswordStrength(password);
   if (!strength.ok) return res.status(400).json({ error: strength.error }); // le lien reste valable : on peut réessayer
   if (!reset.consume(token)) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(password), user.id);

@@ -425,7 +425,7 @@ router.post('/profile', (req, res) => {
   if (!/^[0-9]{6}$/.test(proof) || !emailCode.check(email.toLowerCase(), proof, 'login', req.ip || 'inconnu')) return res.status(403).json({ error: 'Confirmez votre courriel avec le code reçu.', needsCode: true });
 
   const pin = (req.body.pin || '').trim();
-  const strength = checkPasswordStrength(pin, { name, lastName, email });
+  const strength = checkPasswordStrength(pin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
 
   // Unicité : la PAIRE prénom + nom de famille (8 septembre 2026, décision
@@ -561,7 +561,7 @@ function freeLastName(name, selfId) {
 }
 router.put('/profile/onboarding', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(req.userId);
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod FROM users WHERE id = ?').get(req.userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const body = req.body || {};
   const step = ONB_STEPS.indexOf(body.step);
@@ -572,7 +572,8 @@ router.put('/profile/onboarding', (req, res) => {
   if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
   if (body.step === 'profil') {
     if (PROFILE_TYPES.indexOf(body.profileType) === -1) return res.status(400).json({ error: 'Choisissez un profil.' });
-    if (body.termsAccepted !== true) return res.status(400).json({ error: 'Accepte les conditions et la politique de confidentialité pour continuer.' }); // Loi 25 : consentement explicite (case cochée)
+    const alreadyExplicit = user.termsAcceptMethod === 'explicite'; // déjà donné à l'étape du mot de passe (set-pin)
+    if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Accepte les conditions et la politique de confidentialité pour continuer.' }); // Loi 25 : consentement explicite (case cochée)
     db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
     const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
@@ -839,7 +840,7 @@ function verifyPin(req, res) {
   res.json(loginBody(user));
 }
 function loginBody(user) {
-  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
+  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -944,8 +945,11 @@ router.post('/profile/:id/set-pin', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
   const newPin = (req.body.pin || '').trim();
-  const strength = checkPasswordStrength(newPin, user);
+  const strength = checkPasswordStrength(newPin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
+  // Compte créé par courriel : le mot de passe est l'étape où le consentement explicite (Loi 25) est donné ; sans lui, refus côté serveur (10 déc. 2026).
+  const consentHere = !user.pin && user.onboardingStep === 'profil' && user.termsAcceptMethod === 'implicite';
+  if (consentHere && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   // Sécurité (chantier 1) : quand ce profil n'a PAS ENCORE de code (comptes
   // créés avant l'ajout de cette protection), rien d'autre que :id ne
@@ -965,6 +969,7 @@ router.post('/profile/:id/set-pin', (req, res) => {
   }
 
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
+  if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);
   if (req.userId === user.id) setSessionCookie(req, res, user.id);
