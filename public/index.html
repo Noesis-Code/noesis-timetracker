@@ -115,8 +115,7 @@
 }
 /* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
 #bootSplash .bsFx { display: none; }
-html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px)); background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; }
-html.bsNew #bootSplash::after { background: transparent; }
+html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; }
 #bootSplash .spN { display: block; height: var(--h); width: auto; max-width: 72vw; }
 #bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
 #bootSplash .spMk { fill: none; stroke: #fff; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .8s ease-out both; }
