@@ -115,7 +115,7 @@
 }
 /* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe, qui apparaît en fondu à 6,4 s (le N commence à rapetisser), de plus en plus lentement, complète à 9 s (phrases finies) (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
 #bootSplash .bsFx { display: none; }
-html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; animation: bsFxIn 2.6s cubic-bezier(.1, .5, .3, 1) 6.4s both; }
+html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: url(/img/accueil/church-twilight.webp) 34% 79% / cover no-repeat; animation: bsFxIn 2.6s cubic-bezier(.45, .2, .6, 1) 6.4s both; }
 @keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .bsFx { animation: none; } }
 
