@@ -1340,12 +1340,14 @@ CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(userId);
 // Connexion par code (10 déc. 2026) : un code à 6 chiffres envoyé au courriel, jamais gardé en clair (empreinte salée), 10 min, 5 essais.
 db.exec(`
 CREATE TABLE IF NOT EXISTS email_codes (
-  email TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'login',
   salt TEXT NOT NULL,
   codeHash TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL,
-  expiresAt TEXT NOT NULL
+  expiresAt TEXT NOT NULL,
+  PRIMARY KEY (email, purpose)
 );
 `);
 db.exec(`
@@ -2423,6 +2425,8 @@ if (!columnExists('users', 'marketingConsentVersion')) {
 if (!columnExists('users', 'directoryConsent')) {
   db.exec('ALTER TABLE users ADD COLUMN directoryConsent INTEGER NOT NULL DEFAULT 1');
 }
+// Méthode d'acceptation des conditions (Loi 25, 10 déc. 2026) : 'explicite' (case ou interrupteur) ou 'implicite' (« en continuant »). NULL = comptes antérieurs.
+if (!columnExists('users', 'termsAcceptMethod')) db.exec('ALTER TABLE users ADD COLUMN termsAcceptMethod TEXT');
 if (!columnExists('users', 'termsAcceptedAt')) {
   db.exec('ALTER TABLE users ADD COLUMN termsAcceptedAt TEXT');
 }

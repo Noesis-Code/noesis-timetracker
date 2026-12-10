@@ -31,9 +31,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const ok = await anon.post('/api/password/reset', { token, password: 'Xk9#Nouveau-2026!' });
     assert(ok.status === 200 && ok.body.id === cr.body.id, 'réinitialisation réussie');
     assert((await anon.post('/api/password/reset', { token, password: 'Xk9#Autre-2026!!' })).status === 400, 'jeton à usage unique');
-    const lg = await client(s.base).post('/api/login-email', { email: 'RITA.OUBLI@exemple.test', password: 'Xk9#Nouveau-2026!' });
+    const lg = await client(s.base).codeLogin('RITA.OUBLI@exemple.test', 'Xk9#Nouveau-2026!');
     assert(lg.status === 200, 'connexion par courriel avec le nouveau mot de passe');
-    assert((await client(s.base).post('/api/profile/' + cr.body.id + '/verify-pin', { pin: 'Xk9#Ancien-2026!' })).status === 401, 'ancien mot de passe refusé');
+    assert((await client(s.base).codeLogin('rita.oubli@exemple.test', 'Xk9#Ancien-2026!')).status === 401, 'ancien mot de passe refusé');
   } finally { s.stop(); }
   console.log(T.failed ? 'ÉCHEC : ' + T.failed : 'OK : ' + T.passed + ' vérifications');
   process.exit(T.failed ? 1 : 0);

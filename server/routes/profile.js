@@ -815,6 +815,8 @@ function verifyPin(req, res) {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
   if (!user.pin) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true });
+  // Double vérification : un compte avec courriel passe par le code reçu par courriel (puis le mot de passe). Le mot de passe seul reste pour un ancien compte SANS courriel (sinon verrouillé dehors).
+  if (String(user.email || '').trim()) return res.status(409).json({ error: 'Connecte-toi avec ton courriel : un code te sera envoyé.', needsCode: true });
 
   const pin = (req.body.pin || '').trim();
   if (pin.length > 128) return res.status(401).json({ error: 'Mot de passe incorrect.' });
@@ -837,12 +839,8 @@ router.post('/profile/:id/verify-pin', verifyPin);
 // Même vérification, mêmes limites et même verrou que verify-pin ; la réponse ne dit jamais si le courriel existe.
 router.post('/login-email', (req, res) => {
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
-  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-  const user = isValidEmail(email) ? db.prepare('SELECT id, pin FROM users WHERE LOWER(email) = ?').get(email) : null;
-  if (!user || !user.pin) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
-  req.params = { id: user.id };
-  req.body = { pin: req.body.password };
-  return verifyPin(req, res);
+  // Le mot de passe seul ne suffit plus (double vérification, 10 déc. 2026) : même réponse pour tout courriel, connu ou non.
+  return res.status(409).json({ error: 'Connecte-toi avec ton courriel : un code te sera envoyé.', needsCode: true });
 });
 
 // Connexion par courriel + code (10 déc. 2026, Émilien) : le courriel seul ; un code à 6 chiffres envoyé par courriel prouve l'adresse.
@@ -854,11 +852,19 @@ const { sendMail, configured: mailConfigured } = require('../lib/mail');
 const CODE_SENT = { ok: true, message: 'Si l’adresse est valide, un code vient d’être envoyé.' };
 const CODE_BAD = 'Code incorrect ou expiré.';
 router.post('/email-code', (req, res) => {
-  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
-  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  if (emailCode.ipLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans quelques minutes.' });
+  // Usage « revérification » (export, suppression) : session obligatoire, le code part toujours au courriel du compte connecté.
+  const reauth = !!(req.body && req.body.purpose === 'reauth');
+  let email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  if (reauth) {
+    const me = req.userId && db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId);
+    if (!me || !me.email) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    email = String(me.email).trim().toLowerCase();
+  }
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
-  if (emailCode.mailLimited(email)) return res.json(CODE_SENT); // au plus 5 codes par heure pour une même adresse, sans rien révéler
-  const code = emailCode.issue(email);
+  const purpose = reauth ? 'reauth' : 'login';
+  if (emailCode.mailLimited(email, purpose)) return res.json(CODE_SENT); // au plus 5 codes par heure pour une même adresse, sans rien révéler
+  const code = emailCode.issue(email, purpose);
   if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[email-code] (local) code pour ' + email + ' : ' + code); // jamais en production ni sur Railway
   sendMail({
     to: email,
@@ -876,16 +882,16 @@ router.post('/email-verify', (req, res) => {
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
   const email = normalizeEmail(req.body && req.body.email).toLowerCase();
   const code = String((req.body && req.body.code) || '').trim();
-  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code)) return res.status(401).json({ error: CODE_BAD });
+  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code, 'login', req.ip || 'inconnu')) return res.status(401).json({ error: CODE_BAD });
   const known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
   if (known && known.pin) { // double vérification : le mot de passe en plus du code (le code reste valable pour l'étape suivante)
     const pin = String((req.body && req.body.password) || '').trim();
     if (!pin) return res.json({ needsPassword: true });
     const state = pin.length > 128 ? 'bad' : checkPin(known, pin);
     if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
-    if (state === 'bad') { emailCode.fail(email); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+    if (state === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
   }
-  if (!emailCode.consume(email)) return res.status(401).json({ error: CODE_BAD }); // usage unique
+  if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
   if (known) {
     setSessionCookie(req, res, known.id);
     return res.json(loginBody(known));
@@ -895,7 +901,7 @@ router.post('/email-verify', (req, res) => {
   const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
   const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
   // Création sans mot de passe ; l'acceptation des conditions et de la politique est enregistrée par createUser (termsAcceptedAt, versions).
-  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true });
+  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
   setSessionCookie(req, res, id);
   res.status(201).json({ isNew: true, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
 });

@@ -52,7 +52,7 @@ router.post('/session/reauth', requireAuth, (req, res) => {
   const code = String((req.body && req.body.code) || '').trim();
   if (user && !user.pin && user.email && (code || !linkedOAuth)) {
     const mail = String(user.email).trim().toLowerCase();
-    if (!/^[0-9]{6}$/.test(code) || !emailCode.check(mail, code) || !emailCode.consume(mail)) return res.status(401).json({ error: 'Code incorrect ou expiré.', needsCode: true });
+    if (!/^[0-9]{6}$/.test(code) || !emailCode.check(mail, code, 'reauth', req.ip || 'inconnu') || !emailCode.consume(mail, 'reauth')) return res.status(401).json({ error: 'Code incorrect ou expiré.', needsCode: true });
     markReauth(req, res);
     return res.json({ ok: true });
   }

@@ -24,12 +24,12 @@ const iso = (ms) => new Date(Date.now() + ms).toISOString();
     assert((await c.get(`/api/profile/${id}`)).body.name === 'Parc', 'profil relu');
     // Reconnexion par code sur un autre appareil
     const d2 = client(s.base);
-    assert((await d2.post(`/api/profile/${id}/verify-pin`, { pin: '0000' })).status === 401, 'reconnexion : mauvais code = 401');
+    assert((await d2.codeLogin('parc@exemple.test', '0000')).status === 401, 'reconnexion : mauvais code = 401');
     assert((await d2.get('/api/activities')).status === 401, 'mauvais code : pas de session');
-    assert((await d2.post(`/api/profile/${id}/verify-pin`, { pin: 'Xk9#Longue-2026!' })).status === 200, 'reconnexion : bon code = 200');
+    assert((await d2.codeLogin('parc@exemple.test', 'Xk9#Longue-2026!')).status === 200, 'reconnexion : bon code = 200');
     assert((await d2.get('/api/activities')).status === 200, 'bon code : session ouverte');
     assert((await c.post('/api/session/logout', {})).status === 200 && (await c.get('/api/activities')).status === 401, 'déconnexion : session fermée');
-    assert((await c.post(`/api/profile/${id}/verify-pin`, { pin: 'Xk9#Longue-2026!' })).status === 200, 'reconnexion après déconnexion');
+    assert((await c.codeLogin('parc@exemple.test', 'Xk9#Longue-2026!')).status === 200, 'reconnexion après déconnexion');
 
     // ---- Création d'activité
     assert((await c.post('/api/activities', { name: '  ' })).status === 400, 'activité : nom vide refusé');

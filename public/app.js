@@ -743,6 +743,7 @@
           var apiErr = new Error(t(!data.error ? 'Erreur serveur' : /^[a-z0-9_]+$/.test(data.error) ? 'Accès refusé.' : data.error));
           apiErr.status = r.status;
           if (data.code) apiErr.code = data.code;
+          if (data.needsCode) apiErr.needsCode = true;
           if (data.offline) apiErr.offline = true;
           throw apiErr;
         }
@@ -2151,21 +2152,11 @@
     $('onbEmailLogin').classList.toggle('hidden');
     $('onbMsg').textContent = '';
   });
+  // Courriel du compte : même flux que l'écran d'accueil (code par courriel, puis mot de passe si la double vérification est active).
   $('onbEmailLoginBtn').addEventListener('click', function () {
     var email = $('onbEmailLoginEmail').value.trim();
-    var pw = $('onbEmailLoginPwd').value.trim();
     if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    if (!pw) { showMsg($('onbMsg'), t('Indique ton mot de passe.')); return; }
-    $('onbMsg').textContent = '';
-    $('onbEmailLoginBtn').disabled = true;
-    api('POST', '/api/login-email', { email: email, password: pw })
-      .then(function (p) {
-        saveProfile(p);
-        if (p.mustChangePassword) showForcePassword(pw, proceedAfterProfile);
-        else proceedAfterProfile();
-      })
-      .catch(function (err) { $('onbMsg').textContent = err.message; })
-      .finally(function () { $('onbEmailLoginBtn').disabled = false; });
+    onbRelogin(email);
   });
 
   // « Mot de passe oublié ? » : le bloc courriel REMPLACE le bloc du mot de passe (champ, Valider, Face ID, lien) ; Retour ramène à l'écran du mot de passe, remis à zéro.
@@ -2231,8 +2222,8 @@
   });
 
   function showOnbPinStep(user, fromSearch) {
-    // Compte sans mot de passe (connexion par code, 10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil.
-    if (!user.hasPin && !fromSearch && profile && profile.email) { onbRelogin(profile.email); return; }
+    // Connexion par code (10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil (puis mot de passe si la double vérification est active).
+    if (!fromSearch && profile && profile.email) { onbRelogin(profile.email); return; }
     // Garde-fou : cette fonction est aussi appelée directement (hors clic
     // sur une carte de résultat de recherche) par le flux de
     // revérification de session au démarrage — voir plus bas,
@@ -2333,7 +2324,10 @@
           if (p.mustChangePassword) showForcePassword(pin, proceedAfterProfile); // ancien code à 4 chiffres : mot de passe fort exigé
           else proceedAfterProfile();
         })
-        .catch(function (err) { $('onbMsg').textContent = err.message; })
+        .catch(function (err) {
+          if (err && err.needsCode) { pendingPinUser = null; $('onbPinStep').classList.add('hidden'); $('onbExisting').classList.add('hidden'); $('onbCreate').classList.remove('hidden'); onbShowCodeStep(false); }
+          $('onbMsg').textContent = err.message;
+        })
         .finally(function () { $('onbPinSubmit').disabled = false; });
     }
   });
@@ -11480,7 +11474,7 @@
   function askReauth(msg, okLabel) {
     return api('GET', '/api/profile/' + profile.id).then(function (p) {
       if (p.hasPassword) return TMT.ui.confirm(msg, { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) { return pwd === false ? false : { password: pwd }; });
-      return api('POST', '/api/email-code', { email: p.email }).then(function () {
+      return api('POST', '/api/email-code', { purpose: 'reauth' }).then(function () {
         return TMT.ui.confirm(t('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: p.email }), { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'text', maxLength: 6, label: t('Code à 6 chiffres'), placeholder: t('Code à 6 chiffres') } });
       }).then(function (code) { return code === false ? false : { code: code }; });
     });
@@ -14614,7 +14608,7 @@
       $('deleteAccountPin').type = deleteByCode ? 'text' : 'password';
       $('deleteAccountPin').maxLength = deleteByCode ? 6 : 128;
       $('deleteAccountPin').placeholder = deleteByCode ? t('Code reçu par courriel') : t('Saisis ton mot de passe pour confirmer');
-      if (deleteByCode) api('POST', '/api/email-code', { email: p.email }).catch(function () {});
+      if (deleteByCode) api('POST', '/api/email-code', { purpose: 'reauth' }).catch(function () {});
     }).catch(function () {});
   });
   $('deleteAccountClose').addEventListener('click', closeDeleteAccountModal);

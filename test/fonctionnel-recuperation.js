@@ -32,9 +32,9 @@ const T = makeCounter(); const assert = T.assert;
     assert(found.body.length === 1 && found.body[0].id === uid && found.body[0].hasPin === true, 'recherche par sous-chaîne du nom complet : profil retrouvé avec code');
     const leak = JSON.stringify(found.body[0]);
     assert(!/5145550150|camille\.recup|pin|hash/i.test(leak.replace('hasPin', '')), 'la recherche ne révèle ni téléphone, ni courriel, ni code');
-    assert((await d2.post('/api/profile/' + uid + '/verify-pin', { pin: '0000' })).status === 401, 'mauvais code : 401');
+    assert((await d2.codeLogin('camille.recup@exemple.test', '0000')).status === 401, 'mauvais code : 401');
     assert((await d2.get('/api/session/me')).body.userId === null, 'mauvais code : toujours aucune session');
-    const ok = await d2.post('/api/profile/' + uid + '/verify-pin', { pin: 'Xk9#Longue-2026!' });
+    const ok = await d2.codeLogin('camille.recup@exemple.test', 'Xk9#Longue-2026!');
     assert(ok.status === 200 && ok.body.id === uid && ok.body.name === 'Camille', 'bon code : profil récupéré');
     assert(!('pin' in ok.body) && !('termsAcceptedAt' in ok.body), 'réponse de récupération sans code ni donnée interne');
     assert((await d2.get('/api/session/me')).body.userId === uid, 'bon code : session posée sur l\'appareil 2');
@@ -47,8 +47,8 @@ const T = makeCounter(); const assert = T.assert;
 
     // --- Blocage après 3 essais (même avec le bon code ensuite) ---
     const d3 = client(s.base);
-    for (let i = 0; i < 3; i++) await d3.post('/api/profile/' + uid + '/verify-pin', { pin: '1111' });
-    const locked = await d3.post('/api/profile/' + uid + '/verify-pin', { pin: 'Xk9#Longue-2026!' });
+    for (let i = 0; i < 3; i++) await d3.codeLogin('camille.recup@exemple.test', '1111');
+    const locked = await d3.codeLogin('camille.recup@exemple.test', 'Xk9#Longue-2026!');
     assert(locked.status === 429 && /30 minutes/.test(locked.body.error), '3 mauvais codes : blocage 30 min, même le bon code est refusé');
     assert((await d3.get('/api/session/me')).body.userId === null, 'bloqué : aucune session');
 

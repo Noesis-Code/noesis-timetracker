@@ -10,13 +10,17 @@ function makeCounter() {
   return c;
 }
 
+const MAIL_DIRS = new Map();
 async function startServer() {
   const dir = require('./lib/tmpdir').mkTmp('tmt-fonc-');
   const port = require('./lib/freeport')();
   const env = Object.assign({}, process.env, {
     NOESIS_DATA_DIR: dir, PORT: String(port), NOESIS_HOST: '127.0.0.1',
     ANTHROPIC_API_KEY: '', RAILWAY_ENVIRONMENT_NAME: '', NODE_ENV: 'test', NOESIS_BACKDATE_LIMIT_OFF: '1',
+    NOESIS_MAIL_DIR: process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail'), // les courriels (codes de connexion) sont écrits ici au lieu d'être envoyés
   });
+  const mailDir = process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail');
+  fs.mkdirSync(mailDir, { recursive: true });
   const child = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
@@ -28,6 +32,7 @@ async function startServer() {
     if (i === 99) { child.kill(); throw new Error('serveur non démarré : ' + out); }
   }
   const stop = () => { child.kill(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignoré */ } };
+  MAIL_DIRS.set(base, mailDir);
   return { base, dir, stop, child };
 }
 
@@ -44,7 +49,15 @@ function client(base, tz) {
     try { json = await res.json(); } catch (e) { /* corps non JSON */ }
     return { status: res.status, body: json, headers: res.headers };
   }
-  return { setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post: (u, b) => call('POST', u, b || {}), put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
+  // Connexion par code (10 déc. 2026) : demande le code, le lit dans le dossier des courriels de test, puis le soumet (avec le mot de passe si le compte en a un).
+  async function codeLogin(email, password) {
+    await call('POST', '/api/email-code', { email });
+    const dir = MAIL_DIRS.get(base);
+    const mails = fs.readdirSync(dir).sort().map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'))).filter((m) => m.to === String(email).toLowerCase());
+    const code = mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
+    return call('POST', '/api/email-verify', { email, code, password, lang: 'fr' });
+  }
+  return { codeLogin, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post: (u, b) => call('POST', u, b || {}), put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
 }
 
 // Crée un profil (connecte le client) puis une activité personnelle.

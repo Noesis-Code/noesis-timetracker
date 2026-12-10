@@ -66,7 +66,7 @@ function row(sql, ...params) {
 function buildUserExport(userId) {
   const user = row(
     `SELECT id, name, lastName, phone, email, color, theme, lang, shareProfile, avatar, createdAt,
-            termsAcceptedAt, termsVersion, privacyVersion,
+            termsAcceptedAt, termsAcceptMethod, termsVersion, privacyVersion,
             marketingConsent, marketingConsentAt, marketingConsentVersion, directoryConsent,
             accountType, hideCompany, companyName, managerName,
             aiMode, aiNoticeAckAt, aiNoticeVersion
