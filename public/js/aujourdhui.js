@@ -280,15 +280,20 @@
   var rdvBtn = null, rdvPanel = null;
   function closeRdvPanel() { if (rdvPanel) { rdvPanel.remove(); rdvPanel = null; } document.removeEventListener('click', outsideRdv, true); }
   function outsideRdv(e) { if (rdvPanel && !rdvPanel.contains(e.target) && !(rdvBtn && rdvBtn.contains(e.target))) closeRdvPanel(); }
+  var rdvSig = null; // signature des endroits du filtre : le panneau ne se ferme que si elle change (loadStruct et tmt:rdvplaces repeignent sans rien changer)
   function paintRdvBtn() { // visible seulement si l'endroit du filtre est activé ; caché pendant le chargement
-    if (!rdvBtn) return; closeRdvPanel();
-    rdvBtn.classList.toggle('hidden', !(TMT.rdvAgenda && TMT.rdvAgenda.targets(filt)));
+    if (!rdvBtn) return;
+    var t = TMT.rdvAgenda && TMT.rdvAgenda.targets(filt), sig = JSON.stringify(t);
+    if (sig !== rdvSig) { rdvSig = sig; closeRdvPanel(); }
+    rdvBtn.classList.toggle('hidden', !t);
   }
   function buildRdvBtn() {
     var b = rdvBtn = el('button', 'caSubProjectBtn tasksFilterBtn tasksRdvBtn hidden'); b.type = 'button'; b.textContent = tr('Rendez-vous');
     b.addEventListener('click', function () {
       if (rdvPanel) { closeRdvPanel(); return; }
       var t = TMT.rdvAgenda && TMT.rdvAgenda.targets(filt); if (!t) return;
+      var acts = t.one ? [] : t.many.map(function (p) { return String(p.act); }).filter(function (x, i, l) { return l.indexOf(x) === i; }), first = t.one ? null : (t.many.filter(function (p) { return !p.pole; })[0] || t.many[0]), solo = t.one || (acts.length === 1 && { act: acts[0], scope: first.sectorKey || first.pole || '_' }); // filtre sur un endroit activé, ou une seule activité avec rendez-vous (même en « Tous ») // un seul endroit : le panneau n'apporte rien, le pop-up s'ouvre directement (liens et chiffres à l'étape 3)
+      if (solo) { openRdvPopup(0, solo.act, solo.scope); return; }
       rdvPanel = TMT.rdvAgenda.panel(t, function (act, scope, step) { openRdvPopup(step, act, scope); }, closeRdvPanel); filterRow.appendChild(rdvPanel);
       document.addEventListener('click', outsideRdv, true);
     });

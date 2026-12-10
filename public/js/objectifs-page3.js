@@ -906,13 +906,11 @@
     if (dayTapLast.iso === iso && now - dayTapLast.at < 350) { dayTapLast = { iso: '', at: 0 }; TMT.openDayDetail(iso); return; }
     dayTapLast = { iso: iso, at: now }; single();
   };
-  // Couleur d'un événement rattaché : celle du pôle (ou du pôle du secteur), sinon de l'activité ; '' sans rattachement.
+  // Couleur d'un événement rattaché : celle de l'activité (règle produit : l'activité de l'entreprise affiliée ; stable dès le chargement, sans attendre la structure des pôles) ; '' sans rattachement.
   TMT.eventColor = function (ev) {
     if (!ev || !ev.act) return '';
-    var st = TMT.tasksScope ? TMT.tasksScope.struct() : null, c = '';
-    if (ev.pole && TMT.scopeFilter) c = TMT.scopeFilter.poleColor(st, ev.act, ev.pole);
-    if (!c) { var a = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (x) { return String(x.id) === String(ev.act); })[0]; c = (a && a.color) || ''; }
-    return c || '';
+    var a = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (x) { return String(x.id) === String(ev.act); })[0];
+    return (a && a.color) || '';
   };
   // Barre fine à gauche d'un événement rattaché (couleur : TMT.eventColor) ; rien sans rattachement.
   TMT.eventBar = function (ev) {
