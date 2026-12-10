@@ -227,7 +227,6 @@
 /* Pop-up « Rendez-vous » (7 déc. 2026) : la carte reste dans l'écran, seul le contenu défile. */
 .rdvCard { max-height: calc(100dvh - 32px); overflow: hidden; }
 .rdvHolder { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.rdvScope { width: 100%; min-height: 44px; box-sizing: border-box; }
 .rdvHead { justify-content: space-between; align-items: center; }
 .rdvBack { width: 44px; height: 44px; margin-left: -8px; background: none; border: 0; box-shadow: none; color: var(--text-light); font-size: 20px; cursor: pointer; }
 .rdvStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

@@ -237,7 +237,7 @@
   function open(activityId, onSaved, startStep, scopeKey) { // scopeKey (facultatif) : portée pré-sélectionnée ('_', clé de pôle ou de secteur) ; startStep (2 ou 3, facultatif) : étape ouverte d'emblée (carte « Prise de rendez-vous » de l'agenda)
     var veil = el('div', 'cmpConfirmVeil rdvVeil'), card = el('div', 'cmpConfirmCard cmpGlass rdvCard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
     var head = el('div', 'cmpConfirmHead rdvHead'), x = TMT.ui.closeBtn(null), back = el('button', 'rdvBack hidden', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Précédent')); head.appendChild(back); head.appendChild(x);
-    var sel = el('select', 'rdvScope'); sel.setAttribute('aria-label', tr('Portée'));
+    var sel = el('div', 'tasksFilter'); // portée : cascade commune du filtre de Tâches (TMT.scopeFilter, activité fixe) : « Tous les pôles » = l'activité, puis pôle, puis « Tous les secteurs » ou un secteur
     var holder = el('div', 'rdvHolder'), msg = el('p', 'msg'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
     card.appendChild(head); card.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous'))); card.appendChild(sel); card.appendChild(holder); card.appendChild(msg); card.appendChild(save);
     veil.appendChild(card);
@@ -254,18 +254,30 @@
       save.textContent = label; save.disabled = !active; save.classList.toggle('cmpBtnInactif', !active);
     }
     function load(key) { current = key; finished = false; holder.textContent = ''; msg.textContent = ''; save.disabled = true; save.classList.add('cmpBtnInactif'); cur = block(activityId, key, function (m) { msg.textContent = m || ''; }, sync, function () { cur.rdv.onStep = sync; if (startStep) { var n0 = startStep; startStep = 0; if (cur.rdv.enabled()) cur.rdv.goto(n0); } sync(); }); holder.appendChild(cur); }
-    function add(v, label) { var o = el('option', null, label); o.value = v; sel.appendChild(o); }
-    add('_', tr('Toute l’activité'));
-    TMT.api('GET', '/api/objectifs/structure').then(function (st) {
-      var a = ((st && st.activities) || []).filter(function (z) { return String(z.id) === String(activityId); })[0];
-      ((a && a.poles) || []).forEach(function (p) { add(p.key, tr('Pôle') + ' : ' + p.label); (p.secteurs || []).forEach(function (s) { add(s.key, tr('Secteur') + ' : ' + s.label); }); });
-    if (scopeKey) sel.value = scopeKey;
-    }).catch(function () { /* reste « Toute l'activité » */ });
-    sel.addEventListener('change', function () {
-      var to = sel.value;
-      if (!(cur && cur.rdv.dirty())) { load(to); return; }
-      TMT.ui.confirm(tr('Abandonner les changements non enregistrés ?'), { ok: tr('Abandonner'), danger: true }).then(function (ok) { if (ok) load(to); else sel.value = current; });
-    });
+    var struct = null, fv = { open: false, browse: String(activityId), pole: null, page: 0 };
+    function filtOf(key) { // portée courante → choix du filtre ('_' = activité ; clé de pôle ; clé de secteur)
+      var f = { act: String(activityId), pole: null, sector: null };
+      ((struct && struct[String(activityId)]) || []).forEach(function (p) {
+        if (p.key === key) { f.pole = p.key; f.poleLabel = p.label; }
+        (p.secteurs || []).forEach(function (x) { if (x.key === key) { f.pole = p.key; f.poleLabel = p.label; f.sector = x.label; f.sectorKey = x.key; } });
+      });
+      return f;
+    }
+    function paintScope() { TMT.scopeFilter.paint(sel, sctx); }
+    function pick(next) { // choix final : le panneau se ferme ; changer de portée avec des modifications non enregistrées demande confirmation
+      fv.open = false; fv.pole = null; fv.page = 0; paintScope();
+      var to = next.sectorKey || next.pole || '_';
+      if (to === current) return;
+      if (!(cur && cur.rdv.dirty())) { load(to); paintScope(); return; }
+      TMT.ui.confirm(tr('Abandonner les changements non enregistrés ?'), { ok: tr('Abandonner'), danger: true }).then(function (ok) { if (ok) { load(to); paintScope(); } });
+    }
+    var sctx = { view: fv, fixedAct: String(activityId), filt: function () { return filtOf(current); },
+      data: function (a) { var d = TMT.scopeFilter.structData(struct, a); return d; }, poleColor: function (a, k) { return TMT.scopeFilter.poleColor(struct, a, k); },
+      apply: pick, repaint: paintScope, onOpen: function () {} };
+    TMT.api('GET', '/api/objectifs/structure').then(function (r) {
+      struct = {}; ((r && r.activities) || []).forEach(function (a) { struct[String(a.id)] = a.poles || []; });
+      paintScope();
+    }).catch(function () { struct = {}; paintScope(); });
     function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
     function onKey(e) { if (e.key === 'Escape' && veil.isConnected && !document.querySelector('.cmpConfirmVeil:not(.rdvVeil)')) { e.preventDefault(); close(); } }
     x.addEventListener('click', close);
