@@ -39,6 +39,7 @@ const MAX_POST_LENGTH = 2000;
 // réelle (aucun SMS/email de confirmation envoyé) — juste de quoi filtrer
 // une saisie manifestement incomplète ou invalide.
 const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone } = require('../../public/js/saisie'); // règles uniques de saisie
+const emailCode = require('../lib/emailcode');
 
 // Langues proposées par l'interface (voir public/i18n.js). Le français est
 // la langue par défaut de tout nouveau compte depuis le 9 septembre 2026
@@ -418,6 +419,11 @@ router.post('/profile', (req, res) => {
   const email = normalizeEmail(req.body.email);
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
 
+  // Preuve de possession du courriel (10 déc. 2026) : sans le code à 6 chiffres reçu à cette adresse (/email-code), aucun compte n'est créé.
+  // Vérifiée avant les contrôles d'unicité (aucune énumération des courriels existants) ; le code n'est consommé qu'à la création.
+  const proof = String(req.body.emailCode || '').trim();
+  if (!/^[0-9]{6}$/.test(proof) || !emailCode.check(email.toLowerCase(), proof, 'login', req.ip || 'inconnu')) return res.status(403).json({ error: 'Confirme ton courriel avec le code reçu.', needsCode: true });
+
   const pin = (req.body.pin || '').trim();
   const strength = checkPasswordStrength(pin, { name, lastName, email });
   if (!strength.ok) return res.status(400).json({ error: strength.error });
@@ -451,6 +457,7 @@ router.post('/profile', (req, res) => {
     return res.status(400).json({ error: 'Couleur invalide.' });
   }
   const color = (req.body.color || pickColor());
+  if (!emailCode.consume(email.toLowerCase(), 'login')) return res.status(403).json({ error: 'Confirme ton courriel avec le code reçu.', needsCode: true }); // usage unique
   // shareProfile démarre toujours à 1 : le partage de profil avec ses
   // abonnés n'est plus un choix (voir le commentaire sur PUT ci-dessous et
   // la migration correspondante dans server/db.js pour les profils déjà
@@ -847,7 +854,6 @@ router.post('/login-email', (req, res) => {
 // Courriel inconnu = création du compte (le nom vient du courriel, le profil se précise ensuite) ; courriel connu = connexion ;
 // si le compte a un mot de passe (double vérification, Réglages > Sécurité), il est demandé en plus du code.
 // L'envoi du code répond pareil pour un courriel connu ou inconnu (aucune énumération de comptes) ; l'envoi lui-même se fait après la réponse.
-const emailCode = require('../lib/emailcode');
 const { sendMail, configured: mailConfigured } = require('../lib/mail');
 const CODE_SENT = { ok: true, message: 'Si l’adresse est valide, un code vient d’être envoyé.' };
 const CODE_BAD = 'Code incorrect ou expiré.';

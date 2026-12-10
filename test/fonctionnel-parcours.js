@@ -9,13 +9,18 @@ const iso = (ms) => new Date(Date.now() + ms).toISOString();
     // ---- Création de profil
     const c = client(s.base);
     const ok = { name: 'Parc', lastName: 'Ours', phone: '5145550111', email: 'parc@exemple.test', pin: 'Xk9#Longue-2026!', termsAccepted: true };
-    assert((await c.post('/api/profile', Object.assign({}, ok, { name: '' }))).status === 400, 'profil : prénom vide refusé');
+    const code = await c.proveEmail(ok.email); // un seul code, réutilisé pour les refus de validation (limite : 5 codes par heure et par adresse)
+    assert((await c.post('/api/profile', Object.assign({}, ok, { emailCode: code, name: '' }))).status === 400, 'profil : prénom vide refusé');
     assert((await c.post('/api/profile', Object.assign({}, ok, { email: 'pasuncourriel' }))).status === 400, 'profil : courriel invalide refusé');
-    assert((await c.post('/api/profile', Object.assign({}, ok, { pin: '12' }))).status === 400, 'profil : code trop court refusé');
-    assert((await c.post('/api/profile', Object.assign({}, ok, { termsAccepted: false }))).status === 400, 'profil : conditions non acceptées refusé');
-    assert((await c.post('/api/profile', Object.assign({}, ok, { color: 'javascript:x' }))).status === 400, 'profil : couleur hors palette refusée');
+    assert((await c.post('/api/profile', Object.assign({}, ok, { emailCode: code, pin: '12' }))).status === 400, 'profil : code trop court refusé');
+    assert((await c.post('/api/profile', Object.assign({}, ok, { emailCode: code, termsAccepted: false }))).status === 400, 'profil : conditions non acceptées refusé');
+    assert((await c.post('/api/profile', Object.assign({}, ok, { emailCode: code, color: 'javascript:x' }))).status === 400, 'profil : couleur hors palette refusée');
+    for (const bad of [undefined, '', '000000', 'abcdef']) {
+      const x = await client(s.base).post('/api/profile', Object.assign({}, ok, { email: 'intrus@exemple.test', emailCode: bad }));
+      assert(x.status === 403 && x.body.needsCode, 'profil : courriel non prouvé refusé (code ' + JSON.stringify(bad) + ')');
+    }
     assert((await c.get('/api/activities')).status === 401, 'rien créé : toujours sans session');
-    const r = await c.post('/api/profile', ok);
+    const r = await c.post('/api/profile', Object.assign({}, ok, { emailCode: code }));
     assert(r.status === 201 && r.body.id && r.body.theme === 'dark', 'profil créé (201, sombre)');
     const id = r.body.id;
     assert((await client(s.base).post('/api/profile', Object.assign({}, ok, { email: 'autre@exemple.test' }))).status === 409, 'profil : même prénom + nom = 409');

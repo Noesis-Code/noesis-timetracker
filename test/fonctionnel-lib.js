@@ -57,7 +57,18 @@ function client(base, tz) {
     const code = mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
     return call('POST', '/api/email-verify', { email, code, password, lang: 'fr' });
   }
-  return { codeLogin, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post: (u, b) => call('POST', u, b || {}), put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
+  // Création de profil (POST /api/profile) : le courriel doit être prouvé par un code. Sauf si le test fournit lui-même emailCode (même vide, pour tester le refus), on le demande et on le lit ici.
+  async function proveEmail(email) {
+    await call('POST', '/api/email-code', { email });
+    const mails = fs.readdirSync(MAIL_DIRS.get(base)).sort().map((n) => JSON.parse(fs.readFileSync(path.join(MAIL_DIRS.get(base), n), 'utf8'))).filter((m) => m.to === String(email).trim().toLowerCase());
+    return mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
+  }
+  async function post(u, b) {
+    b = b || {};
+    if (u === '/api/profile' && !('emailCode' in b) && b.email) b = Object.assign({}, b, { emailCode: await proveEmail(b.email) });
+    return call('POST', u, b);
+  }
+  return { codeLogin, proveEmail, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post, put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
 }
 
 // Crée un profil (connecte le client) puis une activité personnelle.
