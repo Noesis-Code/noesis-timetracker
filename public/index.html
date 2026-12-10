@@ -140,26 +140,6 @@ html.bsNew #bootSplash .spN, html.bsNew #bootSplash .spPhr { filter: drop-shadow
    apparaissent par le MÊME fondu. L'état par défaut est l'état final (reduced-motion). Connecté : rien de tout cela. */
 #bootSplash .spPhr, #bootSplash .spCta { display: none; }
 html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsSettle 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
-/* Quand le N a fini de rapetisser (7,9 s) : en même temps que le tableau, les traits autour du N s'effacent, le bas du N devient un verre transparent et les pointes hautes ne partent plus du noir (le N de chargement avant cela reste exactement comme avant). */
-html.bsNew #bootSplash .spN .spO { fill: url(#sp-verre); fill-opacity: 0; animation: bsVerre 3.6s ease-out 7.9s both; }
-@keyframes bsVerre { to { fill-opacity: 1; stroke-opacity: 0; } }
-html.bsNew #bootSplash .spN .spVa { stop-color: var(--glass-opaque-top, rgba(243, 238, 232, .12)); }
-html.bsNew #bootSplash .spN .spVb { stop-color: var(--glass-opaque-bottom, rgba(243, 238, 232, .04)); }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop { animation: bsPointe 3.6s ease-out 7.9s both; }
-@keyframes bsPointe { to { stop-color: var(--to); } }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(1) { --to: #8B82A4; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(2) { --to: #9087AA; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(3) { --to: #958BAF; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(4) { --to: #9990B5; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(5) { --to: #9E94BA; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(6) { --to: #A399C0; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(7) { --to: #A89EC5; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(8) { --to: #ACA2CB; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(9) { --to: #B1A7D0; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(10) { --to: #B6ABD6; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(11) { --to: #BBB0DB; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(12) { --to: #BFB4E1; }
-html.bsNew #bootSplash .spN linearGradient[id^="sp-fondu"] stop:nth-child(13) { --to: #C4B9E6; }
 html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
 html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
 @media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }

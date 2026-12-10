@@ -56,8 +56,6 @@
   --glass-calm-btn-bg: rgba(243, 238, 232, .03);  /* boutons flèches, trombone */
   --glass-calm-btn-line: rgba(243, 238, 232, .10);
   /* Accueil (10 déc. 2026) : verre liquide opaque (bas du N, R17), noir neutre des filtres de lisibilité et voile en dégradé posés sur la peinture */
-  --glass-opaque-top: rgba(243, 238, 232, .12);
-  --glass-opaque-bottom: rgba(243, 238, 232, .04);
   --glass-strong-line: rgba(255, 255, 255, .16);
   --accueil-noir: #000;
   --accueil-noir-rgb: 0, 0, 0;
