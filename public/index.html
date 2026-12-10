@@ -116,12 +116,11 @@
 /* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe, qui apparaît en fondu à 6,4 s (le N commence à rapetisser), très lent, départ imperceptible puis courbe douce (sinus), complet à 11 s (avant le bouton à 12 s) (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
 #bootSplash .bsFx { display: none; }
 html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: var(--fond, url(/img/accueil/church-twilight.webp)) var(--fx, 34%) var(--fy, 79%) / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
-/* Lisibilité du texte, propre à chaque fond (réglages d'Émilien) : voile en dégradé + filtre noir général (--f) + zone sombre derrière le texte (--z) + ombre du texte (--ts). Noir neutre, sans teinte ; ces calques font partie de .bsFx et arrivent avec l'image. */
+/* Lisibilité du texte, propre à chaque fond (réglages d'Émilien) : voile en dégradé + filtre noir général (--f) + zone sombre derrière le texte (--z) + ombre des phrases (--ts ; le N, lui, reste identique sur tous les fonds). Noir neutre, sans teinte ; ces calques font partie de .bsFx et arrivent avec l'image. */
 #bootSplash .bsVoile, #bootSplash .bsFlt, #bootSplash .bsZone { position: absolute; pointer-events: none; }
 #bootSplash .bsVoile { inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .15) 40%, rgba(0, 0, 0, .2) 65%, rgba(0, 0, 0, .75)); }
 #bootSplash .bsFlt { inset: 0; background: #000; opacity: var(--f, 0); }
 #bootSplash .bsZone { left: 0; right: 0; top: 150px; height: 330px; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(0, 0, 0, var(--z, 0)), rgba(0, 0, 0, 0) 100%); }
-html.bsNew #bootSplash .spN { filter: drop-shadow(0 1px calc(var(--ts, 0) * 8px) rgba(0, 0, 0, var(--ts, 0))); }
 html.bsNew #bootSplash .spPhr { filter: drop-shadow(0 1px calc(var(--ts, 0) * 14px) rgba(0, 0, 0, var(--ts, 0))); }
 @keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
 /* Bas du N en verre le moins opaque du design (verre calme, encore plus léger que le .05 du DESIGN §2.3 (blanc .025, demande d'Émilien) ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
