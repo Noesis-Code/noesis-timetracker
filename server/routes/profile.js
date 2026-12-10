@@ -1003,7 +1003,7 @@ router.delete('/profile/:id', (req, res) => {
 
   // Compte Apple/Google sans mot de passe : une revérification récente (POST /api/auth/reauth) remplace le mot de passe.
   const linked = !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id);
-  const oauthOnly = !user.pin && linked && hasRecentReauth(req);
+  const oauthOnly = !user.pin && hasRecentReauth(req); // sans mot de passe : revérification récente (Apple/Google ou code par courriel)
   if (!user.pin && !oauthOnly) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true, needsOAuth: linked });
 
   if (!oauthOnly) {

@@ -1003,6 +1003,8 @@
     'Mot de passe (10 caractères ou plus)': 'Password (10 characters or more)',
     // Connexion par code (10 déc. 2026)
     'Mon courriel': 'My email',
+    'Code reçu par courriel': 'Code received by email',
+    'Saisis le code reçu par courriel.': 'Enter the code received by email.',
     'Crée ton mot de passe': 'Create your password',
     '10 caractères ou plus, en plus du code reçu par courriel. Facultatif.': '10 characters or more, in addition to the code sent by email. Optional.',
     'Entre le code reçu': 'Enter the code you received',

@@ -135,6 +135,36 @@ app.use('/api', require('../server/routes/profile'));
   r = await login('passer@exemple.com');
   assert(r.status === 200 && !r.json.needsPassword, '« Passer » : connexion suivante par le code seul');
 
+  // Compte sans mot de passe : export et suppression exigent une revérification par code envoyé au courriel
+  r = await login('sanspwd@exemple.com');
+  const cS = r.cookie, idS = r.json.id;
+  r = await call('GET', '/profile/export', null, cS);
+  assert(r.status === 403, 'export sans revérification : refusé');
+  r = await call('DELETE', '/profile/' + idS, {}, cS);
+  assert(r.status === 409, 'suppression sans revérification : refusée');
+  r = await call('POST', '/session/reauth', {}, cS);
+  assert(r.status === 401, 'revérification sans code : refusée');
+  await call('POST', '/email-code', { email: 'sanspwd@exemple.com' });
+  const gR = lastCode('sanspwd@exemple.com'), wR = gR === '123456' ? '654321' : '123456';
+  r = await call('POST', '/session/reauth', { code: wR }, cS);
+  assert(r.status === 401, 'revérification : mauvais code refusé');
+  r = await call('GET', '/profile/export', null, cS);
+  assert(r.status === 403, 'export après un mauvais code : toujours refusé');
+  r = await call('POST', '/session/reauth', { code: gR }, cS);
+  assert(r.status === 200 && r.cookie, 'revérification : bon code accepté');
+  const cS2 = r.cookie;
+  r = await call('POST', '/session/reauth', { code: gR }, cS2);
+  assert(r.status === 401, 'revérification : le code est à usage unique');
+  r = await call('GET', '/profile/export', null, cS2);
+  assert(r.status === 200, 'export après revérification par code : accepté');
+  await call('POST', '/email-code', { email: 'sanspwd@exemple.com' });
+  const gE = lastCode('sanspwd@exemple.com');
+  db.prepare('UPDATE email_codes SET expiresAt = ? WHERE email = ?').run(new Date(Date.now() - 1000).toISOString(), 'sanspwd@exemple.com');
+  r = await call('POST', '/session/reauth', { code: gE }, cS2);
+  assert(r.status === 401, 'revérification : code expiré refusé');
+  r = await call('DELETE', '/profile/' + idS, {}, cS2);
+  assert(r.status === 200 && !db.prepare('SELECT 1 FROM users WHERE id = ?').get(idS), 'suppression après revérification par code : compte supprimé');
+
   // Entreprise : le nom de l'entreprise devient le nom du compte ; doublon accepté (suffixe)
   r = await login('direction@atelier.com');
   const c2 = r.cookie, id2 = r.json.id;

@@ -11476,12 +11476,21 @@
   // plutôt qu'un fetch dédié, puis on reconstruit un fichier téléchargeable
   // à partir de l'objet reçu — pas besoin d'un second aller-retour réseau.
   // 30 oct. 2026 (confidentialité) : l'export contient des noms de tiers ; il redemande d'abord le mot de passe (fenêtre commune).
+  // Revérification (export, suppression) : mot de passe si le compte en a un, sinon code à 6 chiffres envoyé à son courriel (même fenêtre commune, aucun nouveau bouton).
+  function askReauth(msg, okLabel) {
+    return api('GET', '/api/profile/' + profile.id).then(function (p) {
+      if (p.hasPassword) return TMT.ui.confirm(msg, { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) { return pwd === false ? false : { password: pwd }; });
+      return api('POST', '/api/email-code', { email: p.email }).then(function () {
+        return TMT.ui.confirm(t('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: p.email }), { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'text', maxLength: 6, label: t('Code à 6 chiffres'), placeholder: t('Code à 6 chiffres') } });
+      }).then(function (code) { return code === false ? false : { code: code }; });
+    });
+  }
   $('exportDataBtn').addEventListener('click', function () {
     $('exportDataMsg').textContent = '';
-    TMT.ui.confirm(t('Saisis ton mot de passe pour exporter tes données.'), { ok: t('Exporter mes données'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
-    if (pwd === false) return;
+    askReauth(t('Saisis ton mot de passe pour exporter tes données.'), t('Exporter mes données')).then(function (body) {
+    if (body === false) return;
     $('exportDataBtn').disabled = true;
-    api('POST', '/api/session/reauth', { password: pwd })
+    api('POST', '/api/session/reauth', body)
       .then(function () { return api('GET', '/api/profile/export'); })
       .then(function (data) {
         var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -14597,18 +14606,28 @@
     $('deleteAccountPin').value = '';
     $('deleteAccountMsg').textContent = '';
   }
-  $('deleteAccountOpenBtn').addEventListener('click', function () { $('deleteAccountModal').classList.remove('hidden'); });
+  var deleteByCode = false;
+  $('deleteAccountOpenBtn').addEventListener('click', function () {
+    $('deleteAccountModal').classList.remove('hidden');
+    api('GET', '/api/profile/' + profile.id).then(function (p) {
+      deleteByCode = !p.hasPassword;
+      $('deleteAccountPin').type = deleteByCode ? 'text' : 'password';
+      $('deleteAccountPin').maxLength = deleteByCode ? 6 : 128;
+      $('deleteAccountPin').placeholder = deleteByCode ? t('Code reçu par courriel') : t('Saisis ton mot de passe pour confirmer');
+      if (deleteByCode) api('POST', '/api/email-code', { email: p.email }).catch(function () {});
+    }).catch(function () {});
+  });
   $('deleteAccountClose').addEventListener('click', closeDeleteAccountModal);
   $('deleteAccountCancel').addEventListener('click', closeDeleteAccountModal);
   $('settingsBackBtn').addEventListener('click', closeAllSettingsSections);
   $('deleteAccountBtn').addEventListener('click', function () {
     var pin = $('deleteAccountPin').value.trim();
     $('deleteAccountMsg').textContent = '';
-    if (!pin) { $('deleteAccountMsg').textContent = t('Saisis ton mot de passe pour confirmer la suppression.'); return; }
+    if (!pin) { $('deleteAccountMsg').textContent = deleteByCode ? t('Saisis le code reçu par courriel.') : t('Saisis ton mot de passe pour confirmer la suppression.'); return; }
     TMT.ui.confirm(t('Supprimer définitivement ton compte ? Cette action est irréversible.'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
     TMT.ui.confirm(t('Dernière confirmation : tout ton historique et tes notes seront perdus. Continuer ?'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
     $('deleteAccountBtn').disabled = true;
-    api('DELETE', '/api/profile/' + profile.id, { pin: pin })
+    (deleteByCode ? api('POST', '/api/session/reauth', { code: pin }) : Promise.resolve()).then(function () { return api('DELETE', '/api/profile/' + profile.id, { pin: pin }); })
       .then(function () {
         clearProfile();
         location.reload();

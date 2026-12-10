@@ -6,6 +6,7 @@
 // avant ce chantier mais aucun témoin de session — voir public/app.js) et
 // de quoi se déconnecter explicitement.
 const express = require('express');
+const emailCode = require('../lib/emailcode');
 const router = express.Router();
 const { setSessionCookie, clearSessionCookie, requireAuth, bumpSessionEpoch, markReauth } = require('../lib/session');
 const db = require('../db');
@@ -46,6 +47,14 @@ router.post('/session/logout-all', requireAuth, (req, res) => {
 // Réussie, elle est notée dans le témoin de CETTE session ; l'export du compte l'exige depuis moins de 5 min.
 router.post('/session/reauth', requireAuth, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+  // Compte sans mot de passe (connexion par code, 10 déc. 2026) : la revérification se fait par un code envoyé à son courriel (même mécanisme que /email-code : 10 min, usage unique, 5 essais).
+  if (user && !user.pin && user.email) {
+    const code = String((req.body && req.body.code) || '').trim();
+    const mail = String(user.email).trim().toLowerCase();
+    if (!/^[0-9]{6}$/.test(code) || !emailCode.check(mail, code) || !emailCode.consume(mail)) return res.status(401).json({ error: 'Code incorrect ou expiré.', needsCode: true });
+    markReauth(req, res);
+    return res.json({ ok: true });
+  }
   if (user && !user.pin && db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)) return res.status(409).json({ error: 'Reconnecte-toi avec Apple ou Google.', needsOAuth: true });
   if (!user || !user.pin) return res.status(401).json({ error: 'Mot de passe incorrect.' });
   const pin = String((req.body && req.body.password) || '').trim();
