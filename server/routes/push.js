@@ -76,7 +76,7 @@ router.delete('/push/subscribe', (req, res) => {
 
   const row = db.prepare('SELECT id, userId FROM push_subscriptions WHERE endpoint = ?').get(endpoint);
   if (!row) return res.json({ ok: true }); // déjà absent : rien à faire, pas une erreur
-  if (row.userId !== userId) return res.status(403).json({ error: "Cet appareil n'est pas abonné avec ton profil." });
+  if (row.userId !== userId) return res.status(403).json({ error: "Cet appareil n'est pas abonné avec votre profil." });
 
   db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id);
   res.json({ ok: true });

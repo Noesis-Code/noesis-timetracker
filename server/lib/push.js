@@ -90,20 +90,20 @@ function truncate(text, max) {
 const TEXTS = {
   fr: {
     inviteTitle: 'Invitation',
-    inviteBody: (from, activity) => `${from} t'invite sur « ${activity} ».`,
+    inviteBody: (from, activity) => `${from} vous invite sur « ${activity} ».`,
     followTitle: 'Demande de suivi',
-    followBody: (from) => `${from} souhaite te suivre.`,
+    followBody: (from) => `${from} souhaite vous suivre.`,
     postTitle: '📣 Communauté',
     tradeTitle: 'Trade Tracker',
     tradeBody: (symbol, qty, price) => `Nouvel achat : ${symbol}` + (qty != null ? ` — ${qty} × ${price} $` : ''),
     tradeSecurity: {
-      login: 'Nouvelle connexion à ton compte.', new_device: 'Connexion depuis un nouvel appareil.', broker_token_set: 'Jeton courtier connecté.',
+      login: 'Nouvelle connexion à votre compte.', new_device: 'Connexion depuis un nouvel appareil.', broker_token_set: 'Jeton courtier connecté.',
       broker_token_replaced: 'Jeton courtier remplacé.', broker_token_deleted: 'Jeton courtier supprimé.',
-      auth_failures: 'Plusieurs échecs de vérification sur ton compte.', backup_code: 'Un code de secours a été utilisé.',
-      passkey_added: 'Une passkey a été ajoutée à ton compte.', passkey_removed: 'Une passkey a été retirée de ton compte.', passkey_clone: 'Une passkey a été refusée : copie possible. Vérifie ton compte.',
-      prices_stale: 'Les prix de ton portefeuille ne se mettent plus à jour (synchro en retard).',
+      auth_failures: 'Plusieurs échecs de vérification sur votre compte.', backup_code: 'Un code de secours a été utilisé.',
+      passkey_added: 'Une passkey a été ajoutée à votre compte.', passkey_removed: 'Une passkey a été retirée de votre compte.', passkey_clone: 'Une passkey a été refusée : copie possible. Vérifie ton compte.',
+      prices_stale: 'Les prix de votre portefeuille ne se mettent plus à jour (synchro en retard).',
     },
-    tradeSecurityHint: 'Pas toi ? Ferme toutes les sessions dans Trade Tracker.',
+    tradeSecurityHint: 'Pas vous ? Fermez toutes les sessions dans Trade Tracker.',
     announcementTitle: 'Noèsis',
   },
   en: {

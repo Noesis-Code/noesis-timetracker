@@ -42,7 +42,7 @@ polls.registerScopeGuard('profile', function (userId, scopeId) {
   const owner = db.prepare('SELECT id FROM users WHERE id = ?').get(scopeId);
   if (!owner) return { error: { status: 404, body: { error: 'Profil introuvable.' } } };
   if (!profileRoutes.canViewProjects(userId, owner.id)) {
-    return { error: { status: 403, body: { error: "Tu n'as pas accès à ce profil." } } };
+    return { error: { status: 403, body: { error: "Vous n'avez pas accès à ce profil." } } };
   }
   // Lire et voter : tout membre identifié. Créer : le propriétaire du profil
   // seulement — un sondage de scope 'profile' EST une publication de ce
@@ -87,7 +87,7 @@ router.post('/polls', (req, res) => {
   const access = polls.checkScopeAccess(scope, scopeId, userId);
   if (access.error) return res.status(access.error.status).json(access.error.body);
   if (!access.canCreate) {
-    return res.status(403).json({ error: 'Tu ne peux pas créer de sondage ici.' });
+    return res.status(403).json({ error: 'Vous ne pouvez pas créer de sondage ici.' });
   }
 
   const created = polls.createPoll({

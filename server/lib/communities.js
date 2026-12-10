@@ -80,7 +80,7 @@ function membersGraph(userId, id) {
 
 function create(userId, name, topic, priceCents, sector) {
   const n = db.prepare('SELECT COUNT(*) AS n FROM communities WHERE ownerId = ?').get(userId).n;
-  if (n >= MAX_PER_OWNER) return { error: 'Tu as déjà ' + MAX_PER_OWNER + ' communautés.' };
+  if (n >= MAX_PER_OWNER) return { error: 'Vous avez déjà ' + MAX_PER_OWNER + ' communautés.' };
   const now = new Date().toISOString();
   const id = db.prepare('INSERT INTO communities (ownerId, name, topic, sector, priceCents, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
     .run(userId, name, topic, sector || '', priceCents, now).lastInsertRowid;

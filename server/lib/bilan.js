@@ -25,7 +25,7 @@ const O = () => require('./objectifs');
 
 function member(userId, activityId) {
   const a = db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.id = ? AND a.active = 1').get(userId, Number(activityId));
-  if (!a) throw err('Choisis une de tes activités.', 403);
+  if (!a) throw err('Choisissez une de vos activités.', 403);
   return a;
 }
 // Les 4 dernières périodes COMPLÈTES (28 jours chacune, grille de l'application) avant la période en cours : [{ start, end, n }] de la plus ancienne à la plus récente.
@@ -137,7 +137,7 @@ function setProportion(userId, activityId, parts) {
 // heures de chaque membre dans la catégorie (un pôle compte aussi ses secteurs). Confidentialité : un simple membre ne voit que SON temps ; un responsable, celui de la portée qu'il gère (403 hors portée).
 function tempsMembres(userId, activityId, cat, today) {
   const act = member(userId, activityId), t = today || require('./dates').userToday(), vs = regard(userId, act.id);
-  if (cat && vs && vs.roots.length && !vs.has(cat)) throw err('Cette catégorie est hors de ta portée.', 403);
+  if (cat && vs && vs.roots.length && !vs.has(cat)) throw err('Cette catégorie est hors de votre portée.', 403);
   const keys = cat ? require('./portee').expand(act.id, String(cat)) : null;
   const cur = O().periodStartOf(t), p = O().gridOf(cur).period, periods = [];
   for (let i = 1; i <= 13; i += 1) { const s = addDays(cur, 28 * (i - p)); periods.push({ n: i, start: s, end: addDays(s, 27) }); }

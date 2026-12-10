@@ -71,7 +71,7 @@ a{color:#c4b9e6}
 <form id="step2" class="hidden" autocomplete="on" novalidate>
   <div class="row2"><input id="prenom" type="text" maxlength="60" autocomplete="given-name" placeholder="Prénom" aria-label="Prénom" required><input id="nom" type="text" maxlength="60" autocomplete="family-name" placeholder="Nom" aria-label="Nom" required></div>
   <input id="courriel" type="email" maxlength="254" autocomplete="email" placeholder="Courriel" aria-label="Courriel" required>
-  <label class="cap" for="note">Pourquoi veux-tu ce rendez-vous ?</label><textarea id="note" maxlength="500"></textarea>
+  <label class="cap" for="note">Pourquoi voulez-vous ce rendez-vous ?</label><textarea id="note" maxlength="500"></textarea>
   <div class="hp" aria-hidden="true"><label for="site">Ne pas remplir</label><input id="site" type="text" tabindex="-1" autocomplete="off"></div>
   <label class="consent"><input id="consent" type="checkbox"><span id="consentTxt"></span></label>
   <p class="hint">Un courriel de confirmation est envoyé à cette adresse. Aucun compte n’est créé.</p>
@@ -138,7 +138,7 @@ a{color:#c4b9e6}
   var first = true;
   function load() {
     get(api + (first ? '?v=1' : '')).then(function (r) {
-      if (r.status === 429) { say('Trop de demandes. Réessaie dans quelques minutes.'); return; }
+      if (r.status === 429) { say('Trop de demandes. Réessayez dans quelques minutes.'); return; }
       if (r.status !== 200) { show('step1', false); say('Ce lien n’est plus actif.'); return; }
       first = false; data = r.body;
       var keep = sel.date && data.days.some(function (d) { return d.date === sel.date; }) ? sel.date : null;
@@ -148,10 +148,10 @@ a{color:#c4b9e6}
       var s1 = el('span', null, 'J’accepte que Noèsis transmette mon prénom, mon nom, mon courriel et ma note à ' + data.name + ' pour organiser ce rendez-vous. Ces renseignements sont conservés chez Noèsis et hébergés chez Railway (Amsterdam, Pays-Bas). Le rendez-vous apparaîtra dans l’agenda de ' + data.name + ' et pourra être lu par les outils qu’il y connecte (calendrier externe, IA). Je peux demander leur retrait à tout moment en écrivant à admin@compagnienoesis.com. ');
       var a = el('a', null, 'Politique de confidentialité'); a.href = '/confidentialite'; a.target = '_blank'; a.rel = 'noopener noreferrer';
       $('consentTxt').appendChild(s1); $('consentTxt').appendChild(a);
-      if (!data.days.length) { show('step1', false); say('Aucune disponibilité pour le moment. Reviens plus tard.'); return; }
+      if (!data.days.length) { show('step1', false); say('Aucune disponibilité pour le moment. Revenez plus tard.'); return; }
       say(''); if (!view) { view = monthOf(sel.date || data.days[0].date); }
       step(1); paintCal(); paintTimes();
-    }).catch(function () { say('Impossible de charger les disponibilités. Réessaie dans un instant.'); });
+    }).catch(function () { say('Impossible de charger les disponibilités. Réessayez dans un instant.'); });
   }
   LETTRES.forEach(function (l) { $('wds').appendChild(el('div', 'wd', l)); });
   $('prev').addEventListener('click', function () { view = view.m ? { y: view.y, m: view.m - 1 } : { y: view.y - 1, m: 11 }; paintCal(); });
@@ -177,11 +177,11 @@ a{color:#c4b9e6}
         box.appendChild(card);
         var acc = el('a', null, 'Créer mon compte (facultatif)'); acc.href = '/'; acc.target = '_blank'; acc.rel = 'noopener noreferrer'; acc.style.cssText = 'display:block;margin-top:16px;text-align:center;font-size:14px';
         box.appendChild(acc);
-        var note = el('p', 'hint', 'Un courriel de confirmation vient d’être envoyé à ' + mail + '. Sans compte, tu n’as rien à faire : aucun compte n’est créé sans ton accord.'); note.style.marginTop = '16px'; note.style.fontSize = '13px'; box.appendChild(note);
+        var note = el('p', 'hint', 'Un courriel de confirmation vient d’être envoyé à ' + mail + '. Sans compte, vous n’avez rien à faire : aucun compte n’est créé sans votre accord.'); note.style.marginTop = '16px'; note.style.fontSize = '13px'; box.appendChild(note);
         return;
       }
-      if (r.status === 409) { sel.time = null; step(1); say('Ce créneau vient d’être pris. Choisis-en un autre.'); load(); return; }
-      $('msg').textContent = r.status === 429 ? 'Trop de demandes. Réessaie dans quelques minutes.' : (r.body && r.body.error) || 'Impossible d’envoyer pour le moment.';
+      if (r.status === 409) { sel.time = null; step(1); say('Ce créneau vient d’être pris. Choisissez-en un autre.'); load(); return; }
+      $('msg').textContent = r.status === 429 ? 'Trop de demandes. Réessayez dans quelques minutes.' : (r.body && r.body.error) || 'Impossible d’envoyer pour le moment.';
       sync();
     }).catch(function () { $('msg').textContent = 'Impossible d’envoyer pour le moment.'; sync(); });
   });

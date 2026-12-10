@@ -530,7 +530,7 @@ function removeCategory(activityId, key, opts) {
     }
   }
   if (taskCount > 0 && choice !== 'delete' && choice !== 'keep') {
-    throw Object.assign(new Error('Choisis quoi faire des tâches affiliées (les supprimer ou les conserver).'), { statusCode: 409, taskCount });
+    throw Object.assign(new Error('Choisissez quoi faire des tâches affiliées (les supprimer ou les conserver).'), { statusCode: 409, taskCount });
   }
   db.exec('BEGIN');
   try {

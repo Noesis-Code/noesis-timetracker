@@ -7,9 +7,9 @@ const aicache = require('./aicache');
 const FEATURE = 'niveau-questions';
 const KEYS = ['accompli', 'regularite', 'anciennete'];
 const FIXED = [
-  { key: 'accompli', q: 'Ce que tu as déjà accompli', choices: ['Rien encore', 'Un premier essai', 'Plusieurs résultats', 'Des résultats solides'] },
-  { key: 'regularite', q: 'Ta régularité par semaine', choices: ['Aucune', '1 fois', '2 ou 3 fois', '4 fois ou plus'] },
-  { key: 'anciennete', q: 'Ton ancienneté', choices: ['Moins de 3 mois', '3 à 12 mois', '1 à 3 ans', 'Plus de 3 ans'] },
+  { key: 'accompli', q: 'Ce que vous avez déjà accompli', choices: ['Rien encore', 'Un premier essai', 'Plusieurs résultats', 'Des résultats solides'] },
+  { key: 'regularite', q: 'Votre régularité par semaine', choices: ['Aucune', '1 fois', '2 ou 3 fois', '4 fois ou plus'] },
+  { key: 'anciennete', q: 'Votre ancienneté', choices: ['Moins de 3 mois', '3 à 12 mois', '1 à 3 ans', 'Plus de 3 ans'] },
 ];
 
 // Règle de déduction (testée) : somme des trois index (0 à 9) ; 0-2 débutant, 3-6 intermédiaire, 7-9 avancé.

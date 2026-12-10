@@ -9,7 +9,7 @@ function access(req, res) {
   const id = Number(req.params.id);
   const act = Number.isInteger(id) && db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(id);
   const member = act && db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(id, req.userId);
-  if (!member) { res.status(403).json({ error: "Tu n'es pas membre de cette activité." }); return null; }
+  if (!member) { res.status(403).json({ error: "Vous n'êtes pas membre de cette activité." }); return null; }
   return { id, isOwner: act.ownerId === req.userId };
 }
 

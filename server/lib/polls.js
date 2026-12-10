@@ -380,7 +380,7 @@ function votePoll(pollId, userId, optionIds, suggestion) {
   if (isPollClosed(row)) return { error: { status: 409, body: { error: 'Ce sondage est clos.' } } };
 
   const already = db.prepare('SELECT 1 FROM poll_votes WHERE pollId = ? AND userId = ?').get(pollId, userId);
-  if (already) return { error: { status: 409, body: { error: 'Tu as déjà voté à ce sondage.' } } };
+  if (already) return { error: { status: 409, body: { error: 'Vous avez déjà voté à ce sondage.' } } };
 
   const ids = Array.isArray(optionIds) ? optionIds.map(Number).filter((n) => !isNaN(n)) : [];
   const unique = ids.filter((v, i) => ids.indexOf(v) === i);
@@ -422,7 +422,7 @@ function votePoll(pollId, userId, optionIds, suggestion) {
     }
   }
 
-  if (unique.length === 0 && !suggested) return { error: { status: 400, body: { error: 'Choisis une réponse.' } } };
+  if (unique.length === 0 && !suggested) return { error: { status: 400, body: { error: 'Choisissez une réponse.' } } };
   // La réponse libre compte comme un choix : sur un sondage à choix unique,
   // elle ne peut donc pas s'ajouter à une case déjà cochée.
   const totalChoices = unique.length + (suggested ? 1 : 0);

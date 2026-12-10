@@ -66,13 +66,13 @@ async function createOrReuse({ req, activityId, userId, guardianName, guardianEm
   const text = [
     `Bonjour ${guardianName},`,
     '',
-    `Un utilisateur de Noèsis t'a indiqué·e comme représentant légal pour souscrire à Expansion (${priceLabel}, résiliable à tout moment).`,
+    `Un utilisateur de Noèsis vous a indiqué·e comme représentant légal pour souscrire à Expansion (${priceLabel}, résiliable à tout moment).`,
     '',
-    "La loi québécoise (art. 157 du Code civil du Québec) exige ton consentement exprès pour cet engagement financier récurrent avant qu'il ne soit activé, puisqu'il excède les besoins ordinaires et usuels d'un mineur.",
+    "La loi québécoise (art. 157 du Code civil du Québec) exige votre consentement exprès pour cet engagement financier récurrent avant qu'il ne soit activé, puisqu'il excède les besoins ordinaires et usuels d'un mineur.",
     '',
-    `Pour donner ton consentement, ouvre ce lien : ${confirmUrl}`,
+    `Pour donner votre consentement, ouvrez ce lien : ${confirmUrl}`,
     '',
-    `Ce lien expire le ${new Date(expiresAt).toLocaleDateString('fr-CA')}. Si tu ne reconnais pas cette demande, tu peux simplement l'ignorer : aucun abonnement ne sera créé sans ta confirmation.`,
+    `Ce lien expire le ${new Date(expiresAt).toLocaleDateString('fr-CA')}. Si vous ne reconnaissez pas cette demande, vous pouvez simplement l'ignorer : aucun abonnement ne sera créé sans votre confirmation.`,
     '',
     'Noèsis Inc. — admin@compagnienoesis.com',
   ].join('\n');

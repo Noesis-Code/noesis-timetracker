@@ -11,7 +11,7 @@ const router = express.Router();
 function guard(req, res, next) {
   const id = Number(req.params.id);
   const member = Number.isInteger(id) && db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(id, req.userId);
-  if (!member) return res.status(403).json({ error: "Tu n'es pas membre de cette activité." });
+  if (!member) return res.status(403).json({ error: "Vous n'êtes pas membre de cette activité." });
   if (!activityHasEssor(id, req.userId)) return res.status(403).json({ error: 'essor_required' });
   next();
 }

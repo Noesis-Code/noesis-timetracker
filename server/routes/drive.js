@@ -12,7 +12,7 @@ const router = express.Router();
 function guard(req, res, next) {
   const id = Number((req.query && req.query.activityId) ?? (req.body && req.body.activityId));
   const member = Number.isInteger(id) && db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(id, req.userId);
-  if (!member) return res.status(403).json({ error: "Tu n'es pas membre de cette activité." });
+  if (!member) return res.status(403).json({ error: "Vous n'êtes pas membre de cette activité." });
   if (!activityHasEssor(id, req.userId)) return res.status(403).json({ error: 'essor_required' });
   req.activityId = id;
   next();
@@ -70,7 +70,7 @@ router.post('/drive/sync/added/restore', ...chain, wrap((req) => drivesync.resto
 router.get('/drive/callback', requireAuth, requireOffer1Access, async (req, res) => {
   try {
     const activityId = await drive.handleCallback(req.userId, req.query || {}, (a) => {
-      if (!db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(a, req.userId)) throw Object.assign(new Error("Tu n'es pas membre de cette activité."), { statusCode: 403 });
+      if (!db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(a, req.userId)) throw Object.assign(new Error("Vous n'êtes pas membre de cette activité."), { statusCode: 403 });
       if (!activityHasEssor(a, req.userId)) throw Object.assign(new Error('essor_required'), { statusCode: 403 });
       const ow = db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(a);
       if (!ow || ow.ownerId !== req.userId) throw Object.assign(new Error("Seul le propriétaire de l'activité peut connecter Drive."), { statusCode: 403 });

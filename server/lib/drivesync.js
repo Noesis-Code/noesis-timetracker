@@ -213,8 +213,8 @@ function notify(userId, activityId, added, proposed) {
     const fr = (db.prepare('SELECT lang FROM users WHERE id = ?').get(userId) || {}).lang === 'fr';
     const n = added || proposed;
     let body;
-    if (added) body = fr ? `${n} tâche${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} depuis ton Drive` : `${n} task${n > 1 ? 's' : ''} added from your Drive`;
-    else body = fr ? `${n} nouvelle${n > 1 ? 's' : ''} tâche${n > 1 ? 's' : ''} proposée${n > 1 ? 's' : ''} depuis ton Drive` : `${n} new task${n > 1 ? 's' : ''} suggested from your Drive`;
+    if (added) body = fr ? `${n} tâche${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} depuis votre Drive` : `${n} task${n > 1 ? 's' : ''} added from your Drive`;
+    else body = fr ? `${n} nouvelle${n > 1 ? 's' : ''} tâche${n > 1 ? 's' : ''} proposée${n > 1 ? 's' : ''} depuis votre Drive` : `${n} new task${n > 1 ? 's' : ''} suggested from your Drive`;
     push.sendToUsers([userId], { module: 'ai', title: 'Noèsis', body, tag: 'drive-sync-' + activityId, url: '/?notif=drivesync&activityId=' + activityId });
   } catch (e) { /* une notification ratée ne doit rien bloquer */ }
 }
@@ -653,7 +653,7 @@ async function submitQueue(userId, activityId, queue, st, existing, out) {
 async function syncNow(userId, activityId, folderId) {
   const c = drive.getConn(userId, activityId);
   if (!c) throw httpError(409, 'Drive n’est pas connecté pour cette activité.');
-  if (!drive.foldersOf(userId, activityId).length) throw httpError(409, 'Choisis d’abord un dossier Drive.');
+  if (!drive.foldersOf(userId, activityId).length) throw httpError(409, 'Choisissez d’abord un dossier Drive.');
   if (folderId && !drive.foldersOf(userId, activityId).some((f) => f.id === folderId)) throw httpError(404, 'Dossier introuvable.');
   const r = await syncConnection(userId, activityId, folderId ? { folderId, manual: true } : { manual: true });
   return { ...r, ...settings(userId, activityId) };

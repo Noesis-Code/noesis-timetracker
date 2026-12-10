@@ -118,7 +118,7 @@ function titlesFor(userId, body) {
       else if (c.poleKey) { where = "activityId = ? AND level = 'pole' AND poleKey = ?"; args = [aid, String(c.poleKey)]; }
       db.prepare('SELECT id, title, metaJson FROM user_objectives WHERE userId = ? AND isMacro = 0 AND ' + where + ' ORDER BY id DESC').all(userId, ...args).filter(notAb).slice(0, 2).forEach((r) => rows.push(r));
     });
-  } else throw err('Indique des objectifs ou des colonnes à relier.');
+  } else throw err('Indiquez des objectifs ou des colonnes à relier.');
   const seen = new Set(), titles = []; titles.descs = [];
   rows.forEach((r) => { if (!seen.has(r.id)) { seen.add(r.id); titles.push(String(r.title)); titles.descs.push(descOf(r.metaJson)); } });
   if (!titles.length) throw err('Aucun objectif à relier.');

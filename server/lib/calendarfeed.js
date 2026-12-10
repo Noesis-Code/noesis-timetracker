@@ -343,7 +343,7 @@ function assertActivityMember(userId, activityId) {
   const activity = db.prepare('SELECT id FROM activities WHERE id = ?').get(activityId);
   if (!activity) throw Object.assign(new Error('Activité introuvable.'), { statusCode: 404 });
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId);
-  if (!membership) throw Object.assign(new Error("Tu n'es pas membre de cette activité."), { statusCode: 403 });
+  if (!membership) throw Object.assign(new Error("Vous n'êtes pas membre de cette activité."), { statusCode: 403 });
 }
 
 // Jour local du serveur (America/Toronto, voir server/index.js) — même

@@ -13,7 +13,7 @@ const router = express.Router();
 
 function checkActivityAccess(req, res, activityId) {
   if (!sp.isActivityMember(req.userId, activityId)) {
-    res.status(403).json({ error: "Tu n'es pas membre de cette activité." });
+    res.status(403).json({ error: "Vous n'êtes pas membre de cette activité." });
     return false;
   }
   return true;

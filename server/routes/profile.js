@@ -352,7 +352,7 @@ function loginIpLimited(ip) {
   return e.n > LOGIN_IP_LIMIT;
 }
 router.get('/users', (req, res) => {
-  if (usersRateLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de recherches. Réessaie dans une minute.' });
+  if (usersRateLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de recherches. Réessayez dans une minute.' });
   const q = (req.query.q || '').trim();
   if (q) {
     if (q.length < USERS_SEARCH_MIN_LENGTH) return res.json([]);
@@ -493,7 +493,7 @@ function postAttachmentsFor(postId) {
 router.get('/profile/posts', (req, res) => {
   // Sécurité (chantier 1) : c'est le fil du profil COURANT (celui de
   // l'appelant), plus jamais un userId annoncé par le client.
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -520,10 +520,10 @@ router.get('/profile/posts', (req, res) => {
 // périmètre exact (ce qui est inclus, ce qui est strictement exclu parce
 // qu'appartenant à un tiers) est documenté dans server/lib/dataexport.js.
 router.get('/profile/export', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   // Confidentialité (30 oct. 2026) : l'export contient des noms de tiers (employés du module Horaire) ; servi seulement
   // après une revérification du mot de passe sur cette session (POST /api/session/reauth, moins de 5 min).
-  if (!require('../lib/session').hasRecentReauth(req)) return res.status(403).json({ error: 'Confirme ton mot de passe pour exporter tes données.', needsReauth: true });
+  if (!require('../lib/session').hasRecentReauth(req)) return res.status(403).json({ error: 'Confirmez votre mot de passe pour exporter vos données.', needsReauth: true });
   const data = buildUserExport(req.userId);
   if (!data) return res.status(404).json({ error: 'Profil introuvable.' });
   const fileDate = new Date().toISOString().slice(0, 10);
@@ -587,7 +587,7 @@ router.put('/profile/onboarding', (req, res) => {
 // 10 oct. 2026 (trames 2 et 4) : consentement commercial et annuaire de connexion, utilisateur connecté seulement.
 // Déclarées AVANT PUT /profile/:id (sinon « marketing-consent » serait pris pour un :id).
 router.put('/profile/marketing-consent', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.consent !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const at = new Date().toISOString();
   const r = db.prepare('UPDATE users SET marketingConsent = ?, marketingConsentAt = ?, marketingConsentVersion = ? WHERE id = ?')
@@ -597,7 +597,7 @@ router.put('/profile/marketing-consent', (req, res) => {
 });
 // Trame 13 : confirmation de l'info IA (date serveur + version). N'autorise ni ne refuse rien : l'IA fonctionne dans tous les cas.
 router.put('/profile/ai-notice-ack', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const at = new Date().toISOString();
   const r = db.prepare('UPDATE users SET aiNoticeAckAt = ?, aiNoticeVersion = ? WHERE id = ?').run(at, AI_NOTICE_VERSION, req.userId);
   if (!r.changes) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -606,20 +606,20 @@ router.put('/profile/ai-notice-ack', (req, res) => {
 // Compte entreprise : n'afficher que le nom du responsable (30 oct. 2026, Émilien). Principe de confidentialité : hors de son compte, personne ne voit le nom de l'entreprise.
 // Afficher mon score d'exécution sur mon profil (1er nov. 2026) : privé tant que le membre ne l'active pas.
 router.put('/profile/communities-sharing', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.shared !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   db.prepare('UPDATE users SET communitiesShown = ? WHERE id = ?').run(req.body.shared ? 1 : 0, req.userId);
   res.json({ ok: true, communitiesShown: req.body.shared });
 });
 router.put('/profile/score-sharing', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.shared !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   db.prepare('UPDATE users SET scoreShared = ? WHERE id = ?').run(req.body.shared ? 1 : 0, req.userId);
   res.json({ ok: true, scoreShared: req.body.shared });
 });
 
 router.put('/profile/hide-company', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.hidden !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const u = db.prepare('SELECT id, name, lastName, accountType, hideCompany, companyName, managerName FROM users WHERE id = ?').get(req.userId);
   if (!u) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -632,7 +632,7 @@ router.put('/profile/hide-company', (req, res) => {
   res.json({ ok: true, hideCompany: req.body.hidden });
 });
 router.put('/profile/directory-consent', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.consent !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const r = db.prepare('UPDATE users SET directoryConsent = ? WHERE id = ?').run(req.body.consent ? 1 : 0, req.userId);
   if (!r.changes) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -666,8 +666,8 @@ const AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp);base64,/;
 // (résolu depuis le témoin de session, jamais depuis :id) doit désormais
 // correspondre au profil visé.
 router.put('/profile/:id', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -702,10 +702,10 @@ router.put('/profile/:id', (req, res) => {
 
   const phone = normalizePhone(req.body.phone !== undefined ? req.body.phone : (user.phone || ''));
   // Revalidé seulement s'il a changé par rapport au profil enregistré (un ancien format ne bloque jamais l'enregistrement du reste).
-  if (req.body.phone !== undefined && phone !== normalizePhone(user.phone) && !isValidPhone(phone)) return res.status(400).json({ error: 'Indique un numéro de téléphone avec au moins 7 chiffres.' });
+  if (req.body.phone !== undefined && phone !== normalizePhone(user.phone) && !isValidPhone(phone)) return res.status(400).json({ error: 'Indiquez un numéro de téléphone avec au moins 7 chiffres.' });
 
   const email = normalizeEmail(req.body.email !== undefined ? req.body.email : (user.email || ''));
-  if (req.body.email !== undefined && email !== normalizeEmail(user.email) && !isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
+  if (req.body.email !== undefined && email !== normalizeEmail(user.email) && !isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
 
   // contactShareEmail / contactSharePhone (7 septembre 2026) : deux cases à
   // cocher indépendantes dans Réglages > Identité, toujours envoyées par le
@@ -766,8 +766,8 @@ router.put('/profile/:id', (req, res) => {
 // effet au clic, pas attendre le bouton "Enregistrer" du reste du formulaire
 // d'Identité.
 router.put('/profile/:id/notify-community', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -780,15 +780,15 @@ router.put('/profile/:id/notify-community', (req, res) => {
 // 5 oct. 2026 (Emilien) : « Gestion de l'IA » — mode choisi par l'utilisateur (null tant que non choisi).
 const AI_MODES = ['partiel', 'absence']; // le mode « autonome » est supprimé (30 oct. 2026, Émilien) ; les comptes qui l'avaient sont passés à « partiel » (db.js)
 router.get('/profile/:id/ai-mode', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux lire que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez lire que votre propre profil.' });
   const user = db.prepare('SELECT aiMode FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   res.json({ mode: user.aiMode || null });
 });
 router.put('/profile/:id/ai-mode', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
   const mode = String(req.body.mode || '');
   if (AI_MODES.indexOf(mode) === -1) return res.status(400).json({ error: 'Mode invalide.' });
   const r = db.prepare('UPDATE users SET aiMode = ? WHERE id = ?').run(mode, req.params.id);
@@ -798,7 +798,7 @@ router.put('/profile/:id/ai-mode', (req, res) => {
 
 // Modules activables (socle, 19 oct. 2026) : lecture/écriture de l'état ; ne masque rien encore, ne supprime aucune donnée.
 router.get('/profile/:id/modules', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   // Les modules sont toujours ceux du compte connecté (session) : un id de profil périmé côté client ne bloque plus.
   const modules = require('../lib/modules');
   const state = modules.getModules(req.userId);
@@ -807,7 +807,7 @@ router.get('/profile/:id/modules', (req, res) => {
   res.json({ modules: state, list: modules.list(req.userId), tradeAllowed: modules.isTradeAllowed(req.userId), horaireAllowed: modules.isHoraireAllowed(req.userId), modulesChosen: !mc || mc.modulesChosen !== 0 });
 });
 router.put('/profile/:id/modules', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const r = require('../lib/modules').setModules(req.userId, req.body && req.body.modules);
   if (!r.ok) return res.status(r.status).json({ error: r.error });
   db.prepare('UPDATE users SET modulesChosen = 1 WHERE id = ?').run(req.userId);
@@ -921,8 +921,8 @@ router.post('/email-verify', (req, res) => {
 
 // Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.
 router.post('/profile/:id/remove-pin', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   if (!user.pin) return res.json({ ok: true });
@@ -954,7 +954,7 @@ router.post('/profile/:id/set-pin', (req, res) => {
   // l'approprier. Le cas "code déjà existant" reste protégé comme avant par
   // currentPin (un vrai second facteur), sans exiger de session en plus.
   if (!user.pin && req.userId !== user.id) {
-    return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+    return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   }
 
   if (user.pin) {
@@ -1004,8 +1004,8 @@ router.post('/profile/:id/set-pin', (req, res) => {
 //    le contenu et les votes/messages des autres survivent dans les deux cas.
 // Remise à zéro de l'apprentissage du classement IA (exemples tirés des corrections du compte). Sans écran : appelable par l'API.
 router.delete('/profile/:id/ai-examples', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux effacer que ton propre apprentissage.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez effacer que votre propre apprentissage.' });
   res.json({ deleted: require('../lib/goalsclassifyexamples').resetForUser(req.userId) });
 });
 
@@ -1014,8 +1014,8 @@ router.delete('/profile/:id', (req, res) => {
   // cette route n'était protégée que par le PIN, jamais par la session.
   // Défense en profondeur, même principe que PUT /profile/:id ci-dessus —
   // le PIN reste exigé en plus, il n'est pas remplacé.
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux supprimer que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1041,7 +1041,7 @@ router.delete('/profile/:id', (req, res) => {
 // déclarée avant GET /profile/:id pour ne pas être masquée par elle) ----------
 
 router.post('/profile/posts', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1070,7 +1070,7 @@ router.post('/profile/posts', (req, res) => {
 router.delete('/profile/posts/:id', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Tu ne peux supprimer que tes propres messages.' });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos propres messages.' });
 
   db.prepare('DELETE FROM profile_posts WHERE id = ?').run(post.id);
   res.json({ ok: true });
@@ -1081,7 +1081,7 @@ router.delete('/profile/posts/:id', (req, res) => {
 router.post('/profile/posts/:id/attachments', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton message." });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre message." });
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM profile_post_attachments WHERE postId = ?').get(post.id).n;
   if (count >= MAX_ATTACHMENTS_PER_NOTE) {
@@ -1112,7 +1112,7 @@ router.delete('/profile/post-attachments/:id', (req, res) => {
     WHERE a.id = ?
   `).get(req.params.id);
   if (!attachment) return res.status(404).json({ error: 'Pièce jointe introuvable.' });
-  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ta pièce jointe." });
+  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre pièce jointe." });
 
   db.prepare('DELETE FROM profile_post_attachments WHERE id = ?').run(attachment.id);
   res.json({ message: 'Pièce jointe supprimée.' });
@@ -1154,7 +1154,7 @@ router.get('/profile/:userId/projects', (req, res) => {
   // sinon n'importe qui pouvait se prétendre abonné accepté de n'importe
   // qui d'autre simplement en changeant ce paramètre.
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses projets." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses projets." });
   }
 
   const rows = db.prepare('SELECT * FROM profile_projects WHERE userId = ? ORDER BY position ASC, id ASC').all(owner.id);
@@ -1188,7 +1188,7 @@ router.get('/profile/:userId/public', (req, res) => {
   // requête cliente — voir le commentaire équivalent sur /projects ci-dessus.
   const viewerId = req.userId;
   if (!canViewProjects(viewerId, owner.id)) {
-    return res.status(403).json({ error: "Connecte-toi pour voir ce profil." });
+    return res.status(403).json({ error: "Connectez-vous pour voir ce profil." });
   }
 
   const canSeePosts = canViewPosts(viewerId, owner.id);
@@ -1282,7 +1282,7 @@ router.get('/profile/:userId/stats', (req, res) => {
   // confidentialité (section 4.1) annonce comme privé par défaut. Elle passe
   // donc de « tout membre identifié » à « abonné accepté ».
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses statistiques." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses statistiques." });
   }
 
   const period = PROFILE_STATS_PERIODS.indexOf(req.query.period) !== -1 ? req.query.period : 'week';
@@ -1311,7 +1311,7 @@ router.get('/profile/:userId/posts', (req, res) => {
   if (!owner) return res.status(404).json({ error: 'Profil introuvable.' });
 
   if (!canViewPosts(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses messages." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses messages." });
   }
 
   const rows = db.prepare('SELECT id, body, createdAt FROM profile_posts WHERE userId = ? ORDER BY createdAt DESC, id DESC LIMIT 100').all(owner.id);
@@ -1321,7 +1321,7 @@ router.get('/profile/:userId/posts', (req, res) => {
 });
 
 router.post('/profile/projects', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1356,7 +1356,7 @@ router.post('/profile/projects', (req, res) => {
 // appareil, par exemple) est silencieusement ignoré par la clause
 // "AND userId = ?" plutôt que de faire échouer toute la requête.
 router.put('/profile/projects/reorder', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1380,7 +1380,7 @@ router.put('/profile/projects/reorder', (req, res) => {
 router.put('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Le nom du projet est requis.' });
@@ -1404,7 +1404,7 @@ router.put('/profile/projects/:id', (req, res) => {
 router.delete('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   db.prepare('DELETE FROM profile_projects WHERE id = ?').run(project.id);
   res.json({ ok: true });

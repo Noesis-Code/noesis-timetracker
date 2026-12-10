@@ -44,7 +44,7 @@ ${body}
 
 const NOT_FOUND_BODY = '<h1>Lien invalide</h1><p>Ce lien de consentement est introuvable. Il a peut-être été mal copié depuis le courriel.</p>';
 const ALREADY_CONSUMED_BODY = "<h1>Déjà utilisé</h1><p>Le consentement a déjà été donné et l'abonnement a déjà été activé. Aucune action supplémentaire n'est nécessaire.</p>";
-const EXPIRED_BODY = "<h1>Ce lien a expiré</h1><p>Ce lien de consentement n'est plus valide. Si la souscription est toujours d'actualité, demande à la personne concernée de relancer la démarche depuis l'application — un nouveau courriel te sera envoyé.</p>";
+const EXPIRED_BODY = "<h1>Ce lien a expiré</h1><p>Ce lien de consentement n'est plus valide. Si la souscription est toujours d'actualité, demandez à la personne concernée de relancer la démarche depuis l'application — un nouveau courriel vous sera envoyé.</p>";
 
 router.get('/offer/parental-consent/:token', (req, res) => {
   const request = parentalconsent.get(req.params.token);
@@ -63,12 +63,12 @@ router.get('/offer/parental-consent/:token', (req, res) => {
     title: 'Consentement parental',
     body: `
       <h1>Consentement à un abonnement Expansion</h1>
-      <p><strong>${escapeHtml(request.guardianName)}</strong>, tu es indiqué·e comme représentant légal d'un utilisateur de Noèsis âgé de 16 ou 17 ans qui souhaite souscrire à Expansion (${OFFER1_PRICE_LABEL}, résiliable à tout moment).</p>
-      <p>En vertu de l'article 157 du Code civil du Québec, cet engagement financier récurrent nécessite ton consentement exprès avant d'être activé.</p>
+      <p><strong>${escapeHtml(request.guardianName)}</strong>, vous êtes indiqué·e comme représentant légal d'un utilisateur de Noèsis âgé de 16 ou 17 ans qui souhaite souscrire à Expansion (${OFFER1_PRICE_LABEL}, résiliable à tout moment).</p>
+      <p>En vertu de l'article 157 du Code civil du Québec, cet engagement financier récurrent nécessite votre consentement exprès avant d'être activé.</p>
       <form method="post" action="/api/offer/parental-consent/${encodeURIComponent(request.token)}">
         <button type="submit">Je consens à cet abonnement</button>
       </form>
-      <p class="muted">Si tu ne reconnais pas cette demande, ferme simplement cette page : aucun abonnement ne sera créé sans ta confirmation.</p>
+      <p class="muted">Si vous ne reconnaissez pas cette demande, fermez simplement cette page : aucun abonnement ne sera créé sans votre confirmation.</p>
     `,
   }));
 });
@@ -81,7 +81,7 @@ router.post('/offer/parental-consent/:token', (req, res) => {
 
   res.send(page({
     title: 'Merci',
-    body: "<h1>Merci, c'est confirmé</h1><p>Ton consentement a été enregistré. La personne concernée peut maintenant retourner dans l'application pour terminer son abonnement à Expansion.</p>",
+    body: "<h1>Merci, c'est confirmé</h1><p>Votre consentement a été enregistré. La personne concernée peut maintenant retourner dans l'application pour terminer son abonnement à Expansion.</p>",
   }));
 });
 

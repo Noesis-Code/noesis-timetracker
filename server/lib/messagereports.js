@@ -28,9 +28,9 @@ function createReport(reporterId, messageRef, reason, detail, now) {
   const t = now || new Date();
   const since = new Date(t.getTime() - 3600000).toISOString();
   const n = db.prepare('SELECT COUNT(*) AS n FROM message_reports WHERE reporterId = ? AND createdAt > ?').get(reporterId, since).n;
-  if (n >= MAX_PER_HOUR) return { status: 429, error: 'Trop de signalements en peu de temps. Réessaie plus tard.' };
+  if (n >= MAX_PER_HOUR) return { status: 429, error: 'Trop de signalements en peu de temps. Réessayez plus tard.' };
   if (db.prepare('SELECT 1 FROM message_reports WHERE reporterId = ? AND messageRef = ?').get(reporterId, messageRef)) {
-    return { status: 409, error: 'Tu as déjà signalé ce message.' };
+    return { status: 409, error: 'Vous avez déjà signalé ce message.' };
   }
   const info = db.prepare('INSERT INTO message_reports (reporterId, messageRef, reason, detail, createdAt) VALUES (?, ?, ?, ?, ?)')
     .run(reporterId, messageRef, reason, detail || null, t.toISOString());
@@ -42,7 +42,7 @@ function createReport(reporterId, messageRef, reason, detail, now) {
 function reportPost(reporterId, postId, now) {
   const post = db.prepare('SELECT p.id, p.userId, p.body, u.shareProfile FROM profile_posts p JOIN users u ON u.id = p.userId WHERE p.id = ?').get(postId);
   if (!post) return { status: 404, error: 'Publication introuvable.' };
-  if (post.userId === reporterId) return { status: 400, error: 'Tu ne peux pas signaler ta propre publication.' };
+  if (post.userId === reporterId) return { status: 400, error: 'Vous ne pouvez pas signaler votre propre publication.' };
   const visible = post.shareProfile === 1 && db.prepare("SELECT 1 FROM follows WHERE followerId = ? AND followeeId = ? AND status = 'accepted'").get(reporterId, post.userId);
   if (!visible) return { status: 404, error: 'Publication introuvable.' };
   const r = createReport(reporterId, 'post:' + post.id, 'inapproprie', '', now);

@@ -56,7 +56,7 @@ router.post('/session/reauth', requireAuth, (req, res) => {
     markReauth(req, res);
     return res.json({ ok: true });
   }
-  if (user && !user.pin && db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)) return res.status(409).json({ error: 'Reconnecte-toi avec Apple ou Google.', needsOAuth: true });
+  if (user && !user.pin && db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)) return res.status(409).json({ error: 'Reconnectez-vous avec Apple ou Google.', needsOAuth: true });
   if (!user || !user.pin) return res.status(401).json({ error: 'Mot de passe incorrect.' });
   const pin = String((req.body && req.body.password) || '').trim();
   const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
