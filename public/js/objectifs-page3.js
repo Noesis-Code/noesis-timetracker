@@ -880,15 +880,16 @@
   // de la couleur de l'activité ou du pôle affilié, anneau gris neutre sans couleur si l'événement n'est pas affilié ; 0 ou 1 événement = rien. Partagé avec la bande de Tâches (aujourdhui.js).
   TMT.fillDayChips = function (box, tasks, events) {
     box.textContent = ''; events = TMT.evFilter ? TMT.evFilter(events) : events;
-    // Nombre de tâches du jour : petit rectangle violet foncé sous le numéro (10 déc. 2026, demande de Gaspard) ; puis un point par événement (3 au plus) dès le premier.
+    // Un point par événement (3 au plus) dès le premier, puis dessous le nombre de tâches du jour dans un petit rectangle violet foncé (10 déc. 2026, demande de Gaspard).
+    if (events && events.length) {
+      var dots = document.createElement('span'); dots.className = 'goalsCalDots'; dots.title = events.map(function (e) { return e.title; }).join(' · ');
+      events.slice(0, 3).forEach(function (ev) {
+        var d = document.createElement('i'), c = TMT.eventColor(ev); d.className = 'goalsCalDot' + (c ? '' : ' none'); if (c) d.style.background = c; dots.appendChild(d);
+      });
+      box.appendChild(dots);
+    }
     var n = (tasks || []).length;
     if (n) { var k = document.createElement('span'); k.className = 'goalsCalChip'; k.textContent = String(n); k.title = n + ' ' + (n > 1 ? t('tâches') : t('tâche')); box.appendChild(k); }
-    if (!events || !events.length) return;
-    var dots = document.createElement('span'); dots.className = 'goalsCalDots'; dots.title = events.map(function (e) { return e.title; }).join(' · ');
-    events.slice(0, 3).forEach(function (ev) {
-      var d = document.createElement('i'), c = TMT.eventColor(ev); d.className = 'goalsCalDot' + (c ? '' : ' none'); if (c) d.style.background = c; dots.appendChild(d);
-    });
-    box.appendChild(dots);
   };
   var evDaysCache = { key: '', at: 0, days: {} };
   TMT.loadEventDays = function (from, to) { // → Promise({iso: [{title, from, to, allDay}]}) ; cache 60 s
