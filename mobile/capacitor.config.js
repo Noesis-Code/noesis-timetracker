@@ -34,3 +34,5 @@ module.exports = iosStaging
       server: { url: SERVER, cleartext: false, androidScheme: 'https' },
       android: { allowMixedContent: false },
     };
+// Android staging (CAP_ANDROID_STAGING=1, APK de test seulement) : charge le site de staging ; la production ne change pas.
+if (process.env.CAP_ANDROID_STAGING === '1' && !ios) { module.exports.appName = 'Noèsis STAGING'; module.exports.server.url = STAGING_SERVER; }

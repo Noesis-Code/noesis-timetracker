@@ -4,7 +4,8 @@ android {
     namespace "com.compagnienoesis.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.compagnienoesis.app"
+        // Staging (ANDROID_STAGING=1, APK de test) : identifiant distinct, coexiste avec la production. Le namespace ne change pas.
+        applicationId "com.compagnienoesis.app" + (System.getenv("ANDROID_STAGING") == "1" ? ".staging" : "")
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "2")
