@@ -14,7 +14,7 @@ module.exports = iosStaging
       appId: STAGING_APP_ID,
       appName: 'Noèsis STAGING',
       webDir: 'www-ios',
-      backgroundColor: '#000000',
+      backgroundColor: '#15111C',
       server: { url: STAGING_SERVER, cleartext: false },
       plugins: { Keyboard: { resize: 'none' } },
     }
@@ -23,14 +23,14 @@ module.exports = iosStaging
       appId: 'com.compagnienoesis.app',
       appName: 'Noèsis',
       webDir: 'www-ios',
-      backgroundColor: '#000000',
+      backgroundColor: '#15111C',
       plugins: { CapacitorHttp: { enabled: true }, CapacitorCookies: { enabled: true }, Keyboard: { resize: 'none' } },
     }
   : {
       appId: 'com.compagnienoesis.app',
       appName: 'Noèsis',
       webDir: 'www',
-      backgroundColor: '#000000',
+      backgroundColor: '#15111C',
       server: { url: SERVER, cleartext: false, androidScheme: 'https' },
       android: { allowMixedContent: false },
     };
