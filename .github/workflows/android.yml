@@ -3,12 +3,21 @@
 name: Android
 on:
   workflow_dispatch:
+    inputs:
+      cible:
+        description: "production = APK de test normal ; staging = APK « Noèsis STAGING » (site de staging, identifiant .staging, jamais pour le Play Store)"
+        type: choice
+        default: production
+        options: [production, staging]
   push:
     branches: [staging]
     paths: ['mobile/**', '.github/workflows/android.yml']
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      CAP_ANDROID_STAGING: ${{ inputs.cible == 'staging' && '1' || '0' }}
+      ANDROID_STAGING: ${{ inputs.cible == 'staging' && '1' || '0' }}
     defaults:
       run:
         working-directory: mobile
@@ -26,10 +35,17 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
       - run: npm ci
       - run: npx cap sync android
+      - name: Marquage staging (nom et icône à bandeau orange, jamais pour le Play Store)
+        if: inputs.cible == 'staging'
+        working-directory: .
+        run: |
+          sed -i 's|<string name="app_name">Noèsis</string>|<string name="app_name">Noèsis STAGING</string>|; s|<string name="title_activity_main">Noèsis</string>|<string name="title_activity_main">Noèsis STAGING</string>|' mobile/android/app/src/main/res/values/strings.xml
+          grep -q 'Noèsis STAGING' mobile/android/app/src/main/res/values/strings.xml
+          for f in mobile/android/app/src/main/res/mipmap-*/ic_launcher*.png; do node scripts/icone-staging.js "$f"; done
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: noesis-debug-apk
+          name: ${{ inputs.cible == 'staging' && 'noesis-staging-apk' || 'noesis-debug-apk' }}
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   aab:
