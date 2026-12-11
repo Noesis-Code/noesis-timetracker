@@ -215,6 +215,9 @@ html.bsNew #bootSplash.bsSheet .spPhr, html.bsNew #bootSplash.bsSheet .spCta { a
 html.bsNew #bootSplash.bsSheet .spN { animation: bsNBig .6s cubic-bezier(.22, .61, .36, 1) forwards; }
 html.bsNew #bootSplash.bsUnsheet .spPhr, html.bsNew #bootSplash.bsUnsheet .spCta { animation: bsIn .6s ease-out .25s both; }
 html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22, .61, .36, 1) forwards; }
+/* Collage et appui long (11 déc. 2026) : les champs de la feuille acceptent explicitement la sélection et le menu Coller ; le touch-action:none de l'accueil ne s'applique plus tant que la feuille est ouverte. */
+#bootSplash.bsSheet { touch-action: manipulation; }
+#bootSplash .spSh input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: manipulation; }
 #bootSplash.bsSheet .spOv { opacity: 1; pointer-events: auto; }
 #bootSplash.bsSheet .spSh { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
 /* Verrou (11 déc. 2026) : la feuille se pose sur le N (même taille que l'accueil), plan et mot effacés, fond uni #15111C (aucune image : .bsFx n'existe que pour html.bsNew). */
@@ -910,7 +913,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
     </div>
     <div class="bsView" id="bsCodeView" hidden>
-      <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+      <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
       <button type="button" class="spLk" id="bsResend">Renvoyer le code</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
     </div>

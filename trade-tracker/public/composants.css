@@ -270,13 +270,16 @@
 .cmpSend::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--cmp-hit)); height: max(100%, var(--cmp-hit)); transform: translate(-50%, -50%); }
 .cmpSend:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
+/* Phrase des règles du mot de passe (11 déc. 2026) : cachée tant qu'on n'écrit pas dans le champ désigné par data-rule-for (comportement unique : js/saisie.js) ; jamais sur un écran de connexion. */
+.pwdRuleHint[hidden] { display: none; }
+
 /* Œil « voir / masquer le mot de passe » (26 oct. 2026) : défini une seule fois (R29), posé par app.js sur chaque champ mot de passe ; zone de toucher de 44 px. */
 .cmpPwdWrap { position: relative; display: block; }
 .cmpEye { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text-light); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.cmpEye::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; }
+.cmpEye::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .cmpPwdWrap > input.hidden + .cmpEye { display: none; }
 .cmpEye[aria-pressed="true"] { color: var(--purple); }
-.cmpEye[aria-pressed="true"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
+.cmpEye[aria-pressed="true"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
 
 
 /* État vide commun (Répartition du Chrono et des Statistiques de la Feuille de route) : même message sans donnée, centré, au rendu de .hint. */
@@ -364,3 +367,19 @@ label.retVal { cursor: text; }
 .cmpRulerItem.on { font-size: 15px; font-weight: 600; color: var(--text); }
 .cmpRulerNeedle { position: absolute; left: 50%; top: 0; width: 2px; height: 32px; margin-left: -1px; border-radius: 1px; background: var(--purple); pointer-events: none; }
 .cmpRulerItem:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; border-radius: 8px; }
+/* Feuille du bas (R56) : composant unique, partagé par le Graphique (.otSheet) et le détail d'une activité (#categoryStatsModal). Titre centré, ✕ officiel .cmpClose en haut à droite, AUCUNE poignée, fond .cmpGlass, coins du haut arrondis, corps défilant. */
+.cmpSheet { width: 100%; max-width: 560px; box-sizing: border-box; display: flex; flex-direction: column; border-radius: 24px 24px 0 0; border-bottom: 0; }
+.cmpSheetHead { position: relative; flex: none; height: 56px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; }
+.cmpSheet .cmpSheetX { position: absolute; right: 16px; top: 12px; } /* composant officiel .cmpClose, sans aucun style propre */
+.cmpSheetTitle { min-width: 0; max-width: calc(100% - 112px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.cmpSheetBody { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 8px; border-top: 1px solid var(--sep); }
+/* Hôte en pop-up de page (fond voilé, feuille collée en bas) : écran Chrono « détail d'une activité » */
+:root:root .communityMembersModal.cmpSheetHost:not(#activityPage):not(#profilePage):not(#goalsActivitySwitcher):not(#goalsDetailPage) { align-items: flex-end; padding: 0; }
+:root:root .communityMembersModal.cmpSheetHost:not(#activityPage):not(#profilePage):not(#goalsActivitySwitcher):not(#goalsDetailPage) > .cmpSheet { height: 80vh; max-height: 80vh; border: 1px solid var(--sheet-line); border-bottom: 0; border-radius: 24px 24px 0 0; }
+/* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
+.cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cmpRule { position: relative; display: flex; align-items: center; gap: 12px; min-height: 20px; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+.cmpRule::before { content: ''; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--sep); }
+.cmpRule.ok { color: var(--text); }
+.cmpRule.ok::before { background: var(--good); border-color: var(--good); }
+.cmpRule.ok::after { content: ''; position: absolute; left: 5px; top: 50%; width: 4px; height: 8px; margin-top: -6px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
