@@ -8,7 +8,7 @@
 const express = require('express');
 const emailCode = require('../lib/emailcode');
 const router = express.Router();
-const { setSessionCookie, clearSessionCookie, requireAuth, bumpSessionEpoch, markReauth } = require('../lib/session');
+const { setSessionCookie, clearSessionCookie, renewSessionCookie, requireAuth, bumpSessionEpoch, markReauth } = require('../lib/session');
 const db = require('../db');
 const { checkPin, LOCK_MESSAGE } = require('../lib/auth');
 
@@ -16,6 +16,7 @@ const { checkPin, LOCK_MESSAGE } = require('../lib/auth');
 // permet au client de savoir qu'il N'A PAS de session.
 router.get('/session/me', (req, res) => {
   const out = { userId: req.userId || null };
+  renewSessionCookie(req, res); // ouverture de l'app : témoin renouvelé (180 jours depuis aujourd'hui)
   if (require('../lib/diagmesures').active(req.userId)) out.diag = true; // staging seulement : le client envoie ses mesures
   res.json(out);
 });

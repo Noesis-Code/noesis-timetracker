@@ -134,7 +134,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(rules.length >= 4 && rules.every((r) => /data-rule-for="/.test(r) && / hidden>/.test(r)), 'phrase des règles : cachée d\'emblée partout (création, migration, reset, Réglages)');
   assert(!/id="bsLockView"[\s\S]{0,900}10 caractères/.test(html) && !/id="bsPassView"[\s\S]{0,700}10 caractères/.test(html), 'aucune phrase de règles sur la connexion ni le déverrouillage');
   assert(/data-rule-for/.test(fs.readFileSync(path.join(pub, 'js/saisie.js'), 'utf8')), 'comportement unique d\'affichage de la règle dans saisie.js');
-  assert(/#bootSplash \.spChk input:checked \{[^}]*background: rgba\(243, 238, 232, \.05\)/.test(html) && !/good-rgb/.test(html + fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : cochée = verre des champs, aucun vert');
+  assert(/#bootSplash \.spChk input:checked \{[^}]*background: var\(--purple\)/.test(html) && !/good-rgb/.test(html + fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : cochée = carré violet de lapp (jeton), aucun vert');
   const css = fs.readFileSync(path.join(pub, 'css/reglages.css'), 'utf8');
 
   srv.close();

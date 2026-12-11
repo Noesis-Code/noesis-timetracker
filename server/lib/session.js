@@ -235,6 +235,15 @@ function setSessionCookie(req, res, userId, opts) {
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${attrs.join('; ')}`);
 }
 
+// Renouvelle le témoin de CETTE session (même personne, mêmes droits « ra » et « pk », échéance repoussée de 180 jours). Appelé à chaque ouverture de l'app (GET /session/me) :
+// la coque iOS (WKWebView) n'écrit pas toujours un témoin sur disque tout de suite ; l'ouvrir de nouveau le reposte et empêche qu'une session de plusieurs semaines expire (11 déc. 2026).
+function renewSessionCookie(req, res) {
+  const sc = req.sessionClaims;
+  if (!sc) return;
+  const token = sign(sc.userId, sc.epoch, { ra: sc.ra, pk: sc.pk });
+  res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
+}
+
 function clearSessionCookie(req, res) {
   const attrs = cookieAttributes(req, 0);
   res.append('Set-Cookie', `${COOKIE_NAME}=; ${attrs.join('; ')}`);
@@ -339,6 +348,7 @@ module.exports = {  middleware,
   requireAuth,
   setSessionCookie,
   clearSessionCookie,
+  renewSessionCookie,
   bumpSessionEpoch,
   markReauth,
   hasRecentReauth,

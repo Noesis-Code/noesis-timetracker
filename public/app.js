@@ -222,6 +222,8 @@
       sessionStorage.setItem('noesisSessionLostAt', String(Date.now()));
     } catch (e) {}
     if (!profile) return; // pas connecté : rien à recharger, l'écran de connexion s'affiche
+    // Feuille d'accueil encore là (démarrage sans session) : on l'ouvre ici, sans recharger. Un rechargement relançait le démarrage, qui redemandait un code : deux codes en 150 ms, le premier invalidé (11 déc. 2026).
+    if (profile.email && window.bsCodeOpen && window.bsCodeOpen(profile.email)) { showOnboarding(); return; }
     location.reload();
   }
 
