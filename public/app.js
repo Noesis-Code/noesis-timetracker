@@ -167,12 +167,11 @@
     // "Anglais" ne faisait rien).
     if (p && p.lang === undefined && profile && profile.lang) p.lang = profile.lang;
     profile = p;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); localStorage.removeItem('noesis_reconnect'); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
     applyTheme(p.theme);
     renderIdentityHeader();
   }
   function clearProfile() {
-    try { if (profile) localStorage.setItem('noesis_reconnect', '1'); } catch (e) { /* ignore */ } // reconnexion : l'accueil rouvre la feuille de connexion seul (classe bsLockMode)
     if (window.TMT && TMT.lock) TMT.lock.clear(); // déconnexion explicite : plus de verrou ni de biométrie locale
     // 25 septembre 2026 : aucune donnée hors ligne ne survit à la déconnexion.
     clearOfflineData();
@@ -2004,7 +2003,7 @@
   });
   // Flèche ‹ en haut à droite (exception à R13, décision d'Émilien 11 déc. 2026) : retour au début sans rien enregistrer ; en se reconnectant, le parcours reprend à la même étape.
   function onbExit() {
-    var done = function () { clearProfile(); try { localStorage.removeItem('noesis_reconnect'); } catch (e) { /* ignore */ } location.reload(); }; // ✕ : retour au bouton « Commencer » (pas de réouverture automatique de la feuille)
+    var done = function () { clearProfile(); location.reload(); }; // ✕ : retour au bouton « Commencer »
     api('POST', '/api/session/logout').then(done, done);
   }
   $('onbStepsClose').addEventListener('click', onbExit);
