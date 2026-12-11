@@ -194,6 +194,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
 #bootSplash .spO:disabled { opacity: .5; cursor: default; }
 #bootSplash .spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
+#bootSplash .spLk:disabled { opacity: .5; cursor: default; }
 #bootSplash .spHint { margin: 0; text-align: center; font-size: 14px; line-height: 1.4; color: #A59E96; }
 #bootSplash .spLegal { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #A59E96; }
 #bootSplash .spLegal a { color: #C4B9E6; }
@@ -418,6 +419,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
         if (!$b('bsPwdNewView').hidden) { if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); return; }
+        if (bsRelogin) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         sheet(false); return;
       }
       var o = t.closest('[data-bs]');
@@ -448,10 +450,21 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
-    function post(url, body) {
-      return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: (j && j.error) || 'Réessayez', status: r.status }; return j; });
-      }, function () { throw { message: 'Pas de connexion. Réessayez.' }; });
+    // Serveur en redéploiement (502/503/504, même en JSON sans champ error) ou coupure : message clair, jamais « Erreur serveur ». retry : un seul réessai après 3 s (vérification du code seulement, jamais l'envoi d'un code).
+    var MSG_UNAV = 'Connexion momentanément indisponible. Réessayez dans un instant.';
+    function post(url, body, retry) {
+      var once = function () {
+        return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) { var gw = (r.status === 502 || r.status === 503 || r.status === 504) && !(j && j.error); throw { message: gw ? MSG_UNAV : (j && j.error) || 'Réessayez', status: r.status, gateway: gw }; }
+            return j;
+          });
+        }, function () { throw { message: MSG_UNAV, gateway: true }; });
+      };
+      return once().catch(function (e) {
+        if (retry && e && e.gateway) return new Promise(function (ok) { setTimeout(ok, 3000); }).then(once);
+        throw e;
+      });
     }
     var bsMail = '', bsBusy = false;
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
@@ -473,6 +486,18 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       try { window.dispatchEvent(new Event('bsLockShown')); } catch (e) { /* rien */ }
     }
     window.bsLockNow = function (info) { if (done) return false; lockInfo = info || {}; showLock(); return lockShown; }; // Apple/Google d'un compte AVEC mot de passe : la même vue « Bienvenue {nom}. / Entrez votre mot de passe » tout de suite (la feuille est déjà montée)
+    // Session perdue (ou profil mémorisé sans session valide) : la même feuille, vue « Mon courriel » préremplie, code envoyé aussitôt, puis les 6 cases (11 déc. 2026). Faux si l'accueil est déjà effacé.
+    var bsRelogin = false;
+    window.bsCodeOpen = function (email) {
+      var el = $b('bootSplash'); if (done || !el) return false;
+      if (bsRelogin) return true; // déjà ouverte (plusieurs appels refusés en rafale) : un seul code envoyé
+      bsHold(); bsRelogin = true;
+      el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
+      $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      $b('bsEmail').value = email || ''; view('bsEmailView');
+      if (validMail($b('bsEmail').value.trim())) sendCode();
+      return true;
+    };
     window.bsLockClose = function () { lockWanted = false; hold = false; removeSplash(); };
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
     window.bsPwdOpen = function (noTerms, knownName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
@@ -504,8 +529,24 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
         $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; bsCodeVal = '';
-        view('bsCodeView'); codeState();
+        view('bsCodeView'); codeState(); resendStart();
       }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
+    }
+    // « Renvoyer le code » : même route et même courriel ; 30 s d'attente (compte à rebours dans le libellé). Le serveur invalide l'ancien code (un seul code vivant) et limite les envois (5 par heure et par adresse).
+    var resendTimer = null, resendAt = 0;
+    function resendTick() {
+      var b = $b('bsResend'), n = Math.ceil((resendAt - Date.now()) / 1000);
+      if (n > 0) { b.disabled = true; b.textContent = T('Renvoyer le code ({s} s)', { s: n }); }
+      else { b.disabled = false; b.textContent = T('Renvoyer le code'); if (resendTimer) { clearInterval(resendTimer); resendTimer = null; } }
+    }
+    function resendStart() { resendAt = Date.now() + 30000; if (resendTimer) clearInterval(resendTimer); resendTimer = setInterval(resendTick, 500); resendTick(); }
+    function resendCode() {
+      if (bsBusy || $b('bsResend').disabled || !bsMail) return;
+      bsBusy = true; $b('bsResend').disabled = true; say('');
+      post('/api/email-code', { email: bsMail }).then(function () {
+        bsBusy = false; $b('bsCode').value = ''; otpPaint(); bsCodeVal = ''; resendStart();
+        say(T('Un nouveau code a été envoyé.')); try { $b('bsCode').focus(); } catch (er) { /* rien */ }
+      }).catch(function (e) { bsBusy = false; $b('bsResend').disabled = false; resendTick(); say(T(e.message)); });
     }
     var bsCodeVal = ''; // code déjà validé, gardé pour la vue « Bienvenue » (même code envoyé avec le mot de passe)
     function passState() { $b('bsPassGo').disabled = !$b('bsPwd').value.trim() || bsBusy; }
@@ -516,7 +557,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       if (onPass && !pin) return;
       if (pin) body.password = pin;
       bsBusy = true; codeState(); passState(); say('');
-      post('/api/email-verify', body).then(function (p) {
+      post('/api/email-verify', body, true).then(function (p) {
         bsBusy = false;
         if (p.needsPassword) { // double vérification : vue « Bienvenue {prénom} », le mot de passe en plus du code (aucune session avant)
           bsCodeVal = body.code; $b('bsPwd').value = ''; $b('bsUserP').value = bsMail;
@@ -544,6 +585,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       var t = e.target && e.target.closest ? e.target : null;
       if (!t || done) return;
       if (t.closest('#bsEmailGo')) sendCode();
+      else if (t.closest('#bsResend')) resendCode();
       else if (t.closest('#bsPwdNewGo')) savePwd();
       else if (t.closest('#bsPassGo')) verifyCode();
       else if (t.closest('#bsPassFace')) { if (typeof window.bsFaceId === 'function') window.bsFaceId(removeSplash, say); }
@@ -788,6 +830,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
     </div>
     <div class="bsView" id="bsCodeView" hidden>
       <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+      <button type="button" class="spLk" id="bsResend">Renvoyer le code</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
     </div>
     <!-- Compte existant avec mot de passe (11 déc. 2026) : après un code valide, vue « Bienvenue {prénom} » ; la session n'existe qu'une fois le mot de passe vérifié par le serveur. -->
@@ -853,24 +896,6 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
 <div id="onboarding" class="screen cmpHalo hidden">
   <div class="onboarding-card">
     <h1>Noèsis</h1>
-
-    <div id="onbCreate">
-      <!-- 10 déc. 2026 (Émilien) : courriel seul, puis un code à 6 chiffres reçu par courriel (connexion si le courriel est connu, sinon création). Le mot de passe n'est demandé que si le compte a la double vérification (Réglages > Sécurité). Le profil se précise ensuite dans #onbSteps. -->
-      <div id="onbIdStep">
-      <p class="lead">Mon courriel</p>
-      <input type="email" id="onbEmail" placeholder="Adresse email" maxlength="254" autocomplete="email">
-      <button class="btn btn-primary btnBrique" id="onbNextBtn" disabled>Continuer</button>
-      <!-- Phrase « En continuant… » : déplacée dans la feuille de l'accueil (#bsSheet, #onbLegalTermsText). Lien « J'ai déjà un profil » retiré (10 déc. 2026) : le courriel + code est le seul chemin. -->
-      </div>
-      <div id="onbCodeStep" class="hidden">
-        <p class="lead">Entrez le code reçu</p>
-        <p class="hint" id="onbCodeHint"></p>
-        <input type="text" id="onbCode" placeholder="Code à 6 chiffres" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code">
-        <input type="password" id="onbCodePwd" class="hidden" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
-        <button class="btn btn-primary btnBrique" id="onbCodeBtn" disabled>Continuer</button>
-        <p class="switchLink"><a href="#" id="onbCodeBack">Changer de courriel</a></p>
-      </div>
-    </div>
 
     <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. 11 déc. 2026 (Émilien, exception à R13) : pages plein écran sans carte, flèche ‹ en haut à droite = retour au début sans enregistrer (le parcours reprend à la même étape), balayage horizontal = étape précédente. -->
     <div id="onbSteps" class="hidden">

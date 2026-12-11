@@ -216,7 +216,7 @@
       var last = Number(sessionStorage.getItem('noesisSessionLostAt') || 0);
       if (Date.now() - last < 15000) {
         // Déjà rechargé à l'instant et toujours sans session : redemande le code ici plutôt que d'afficher une app vide.
-        if (profile) { showOnboarding(); showOnbPinStep({ id: profile.id, name: profile.name, lastName: profile.lastName || '', color: profile.color, hasPin: true }); }
+        if (profile) { if (profile.email) askEmailCode(profile.email); else { showOnboarding(); showOnbPinStep({ id: profile.id, name: profile.name, lastName: profile.lastName || '', color: profile.color, hasPin: true }); } }
         return;
       }
       sessionStorage.setItem('noesisSessionLostAt', String(Date.now()));
@@ -717,7 +717,19 @@
     });
   }
 
+  // 11 déc. 2026 : serveur en redéploiement (502/503/504, y compris la réponse JSON de la passerelle) ou coupure : jamais « Erreur serveur ».
+  // Un seul réessai après ~3 s, seulement pour une lecture (GET) ou pour la vérification du code / la connexion ; jamais pour l'envoi d'un code courriel (/email-code) ni une autre écriture.
+  var MSG_UNAVAILABLE = 'Connexion momentanément indisponible. Réessayez dans un instant.';
+  function apiRetryable(method, url) { return method === 'GET' || /\/(email-verify|login-email)(\?|$)/.test(String(url)); }
   function apiNetwork(method, url, body, extra) {
+    return apiNetworkOnce(method, url, body, extra).catch(function (err) {
+      var gateway = err && (err.status === 502 || err.status === 503 || err.status === 504) && !err.offline;
+      var cut = err && err.offline && !err.timedOut && navigator.onLine !== false && method !== 'GET'; // coupure réseau : réessai pour la connexion seulement (un GET hors ligne se replie sur la copie locale sans attendre)
+      if (!(gateway || cut) || !apiRetryable(method, url) || (extra && extra.noRetry)) throw err;
+      return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return apiNetworkOnce(method, url, body, extra); });
+    });
+  }
+  function apiNetworkOnce(method, url, body, extra) {
     var opts = { method: method, headers: {} };
     if (extra && extra.signal) opts.signal = extra.signal;
     // `extra.tz` : fuseau noté à la saisie (chrono hors ligne rejoué plus tard) ; sinon celui du téléphone maintenant.
@@ -735,13 +747,14 @@
       // 16 oct. 2026 : une réponse non JSON (redémarrage, route absente) faisait afficher le message
       // BRUT du navigateur (anglais : « The string did not match the expected pattern »). Message maison.
       // 502/503/504 sans JSON = serveur en redémarrage ou injoignable : même message qu'une coupure réseau.
-      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? 'Connexion impossible. Réessayez.' : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
+      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? MSG_UNAVAILABLE : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
         if (!r.ok) {
           if (data.needsLogin) handleSessionLost();
           if (data.mustChangePassword) showForcePassword();
           if (data.mustAddEmail) showForceEmail();
           // Code technique (« offer1_required ») renvoyé par une route réservée : jamais montré tel quel.
-          var apiErr = new Error(t(!data.error ? 'Erreur serveur' : /^[a-z0-9_]+$/.test(data.error) ? 'Accès refusé.' : data.error));
+          var gatewayDown = (r.status === 502 || r.status === 503 || r.status === 504) && !data.offline && !data.error; // la passerelle répond en JSON sans champ `error` pendant un redéploiement
+          var apiErr = new Error(t(gatewayDown ? MSG_UNAVAILABLE : !data.error ? 'Erreur serveur' : /^[a-z0-9_]+$/.test(data.error) ? 'Accès refusé.' : data.error));
           apiErr.status = r.status;
           if (data.code) apiErr.code = data.code;
           if (data.needsCode) apiErr.needsCode = true;
@@ -1108,11 +1121,7 @@
   function dismissBootSplash(mode) {
     if (typeof window.hideBootSplash === 'function') window.hideBootSplash(mode === 'welcome' ? 'welcome' : undefined);
   }
-  // Boutons de l'accueil : « Commencer » = premier écran de l'onboarding (création, déjà affiché dessous) ;
-  // « J’ai déjà un compte » = même bascule que le lien « J'ai déjà un compte » de l'onboarding (recherche du profil).
-  window.bsWelcomeAction = function (kind) {
-    $('onbCreate').classList.remove('hidden');
-  };
+  // « Commencer » ouvre la feuille de l'accueil (index.html) : plus d'écran de création derrière.
 
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
   // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
@@ -1821,7 +1830,7 @@
   // ----- Étape « Créez vos activités » (compte individu) : une première activité obligatoire ; le bouton Ajouter la crée puis ouvre l'app -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
   function showOnboardingActivitiesStep() {
-    ['onbCreate', 'onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('onbActivities').classList.remove('hidden');
     $('onbMsg').textContent = '';
     $('onbNewActivitySave').disabled = !$('onbNewActivityName').value.trim();
@@ -1854,64 +1863,12 @@
     if (text && isError && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  // Formulaire courriel + code (10 déc. 2026, Émilien) : le courriel seul ; un code à 6 chiffres reçu par courriel prouve l'adresse.
-  // Courriel inconnu = création du compte, puis le parcours d'arrivée (profil, détails, IA, activités) ; courriel connu = connexion directe.
-  // Le mot de passe n'est demandé qu'en double vérification (Réglages > Sécurité), après le code. En continuant, l'utilisateur accepte les conditions (le serveur l'enregistre à la création).
-  var onbCodeEmail = '';
-  function onbUpdateCreateBtnState() {
-    $('onbNextBtn').disabled = !$('onbEmail').value.trim();
-    $('onbCodeBtn').disabled = !/^[0-9]{6}$/.test($('onbCode').value.trim()) || (!$('onbCodePwd').classList.contains('hidden') && !$('onbCodePwd').value.trim());
+  // Courriel + code : UNE seule interface, la feuille de l'accueil (index.html, #bsSheet : 6 cases, puis « Bienvenue {nom}. » avec le mot de passe si la double vérification est active).
+  // Tout chemin qui demandait le courriel ou le code (session perdue, profil mémorisé sans session) l'ouvre par window.bsCodeOpen.
+  function askEmailCode(email) {
+    if (window.bsCodeOpen && window.bsCodeOpen(email)) { showOnboarding(); return; }
+    clearProfile(); location.reload(); // accueil déjà effacé (utilisation en cours) : retour à « Commencer », aucune donnée supprimée
   }
-  $('onbEmail').addEventListener('input', onbUpdateCreateBtnState);
-  $('onbCode').addEventListener('input', onbUpdateCreateBtnState);
-  $('onbCodePwd').addEventListener('input', onbUpdateCreateBtnState);
-  function onbShowCodeStep(show) {
-    $('onbIdStep').classList.toggle('hidden', show);
-    $('onbCodeStep').classList.toggle('hidden', !show);
-    $('onbMsg').textContent = '';
-    if (!show) { $('onbCode').value = ''; $('onbCodePwd').value = ''; $('onbCodePwd').classList.add('hidden'); }
-    onbUpdateCreateBtnState();
-  }
-  $('onbNextBtn').addEventListener('click', function () {
-    var email = $('onbEmail').value.trim();
-    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    $('onbMsg').textContent = '';
-    $('onbNextBtn').disabled = true;
-    api('POST', '/api/email-code', { email: email })
-      .then(function () {
-        onbCodeEmail = email;
-        $('onbCodeHint').textContent = t('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: email });
-        onbShowCodeStep(true);
-        $('onbCode').focus();
-      })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
-  });
-  $('onbCodeBtn').addEventListener('click', function () {
-    var body = { email: onbCodeEmail, code: $('onbCode').value.trim(), lang: currentLang };
-    var pin = $('onbCodePwd').value.trim();
-    if (pin) body.password = pin;
-    $('onbMsg').textContent = '';
-    $('onbCodeBtn').disabled = true;
-    api('POST', '/api/email-verify', body)
-      .then(function (p) {
-        if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
-          $('onbCodePwd').classList.remove('hidden'); $('onbCodePwd').focus();
-          $('onbCodeHint').textContent = t('Code bon. Entrez aussi votre mot de passe.');
-          onbUpdateCreateBtnState();
-          return;
-        }
-        window.bsEmailDone(p, pin);
-      })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); onbUpdateCreateBtnState(); });
-  });
-  function onbRelogin(email) {
-    ['onbExisting', 'onbPinStep', 'onbActivities', 'onbSteps'].forEach(function (x) { $(x).classList.add('hidden'); });
-    $('onbCreate').classList.remove('hidden');
-    $('onbEmail').value = email;
-    onbShowCodeStep(false);
-    $('onbNextBtn').click();
-  }
-  $('onbCodeBack').addEventListener('click', function (e) { e.preventDefault(); onbShowCodeStep(false); });
   function onbAfterAuth(p) {
     if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
   }
@@ -1930,7 +1887,7 @@
   }
   var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
   function onbShowStepPanel(id) {
-    ['onbCreate', 'onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
+    ['onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
     $('onbSteps').classList.remove('hidden');
     ['onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     $('onbMsg').textContent = '';
@@ -2273,7 +2230,6 @@
 
   function showOnbPinStep(user, fromSearch) {
     // Connexion par code (10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil (puis mot de passe si la double vérification est active).
-    if (!fromSearch && profile && profile.email) { onbRelogin(profile.email); return; }
     // Garde-fou : cette fonction est aussi appelée directement (hors clic
     // sur une carte de résultat de recherche) par le flux de
     // revérification de session au démarrage — voir plus bas,
@@ -2281,7 +2237,6 @@
     // encore en mode autonome (raccourci), l'écran d'installation doit
     // rester affiché plutôt que de laisser passer l'étape code PIN.
     pendingPinUser = user;
-    $('onbCreate').classList.add('hidden');
     $('onbExisting').classList.add('hidden');
     $('onbPinStep').classList.remove('hidden');
     $('onbMsg').textContent = '';
@@ -2375,7 +2330,7 @@
           else proceedAfterProfile();
         })
         .catch(function (err) {
-          if (err && err.needsCode) { pendingPinUser = null; $('onbPinStep').classList.add('hidden'); $('onbExisting').classList.add('hidden'); $('onbCreate').classList.remove('hidden'); onbShowCodeStep(false); }
+          if (err && err.needsCode) { pendingPinUser = null; $('onbPinStep').classList.add('hidden'); $('onbExisting').classList.add('hidden'); askEmailCode(profile && profile.email); return; }
           $('onbMsg').textContent = err.message;
         })
         .finally(function () { $('onbPinSubmit').disabled = false; });
@@ -17208,6 +17163,7 @@
             try { if (!localStorage.getItem(STORAGE_KEY)) location.reload(); } catch (e) { /* jamais de boucle : sans profil local effacé, on ne recharge pas */ } // l'accueil (feuille « Continuer avec ») s'affiche
             return;
           }
+          if (profile.email) { askEmailCode(profile.email); return; } // session absente : la feuille de l'accueil (code à 6 cases), jamais un ancien écran
           showOnboarding();
           showOnbPinStep(match);
         }).catch(function () {

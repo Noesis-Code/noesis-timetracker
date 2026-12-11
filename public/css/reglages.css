@@ -185,11 +185,7 @@
 #onbAiHost #aiConnectBox > .btn.btn-primary { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
 #onbAiHost #aiConnectBox { display: flex; flex-direction: column; gap: 12px; }
 #onbAiHost .aiConnectWrite { margin: 0; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); align-items: flex-start; }
-#onbIdStep .btnBrique { margin-top: 8px; }
 #onbProfileStep .pollFormRow { align-items: flex-start; margin: 16px 0; text-align: left; } /* case des conditions (Loi 25, 10 déc. 2026) : composant .pollFormRow existant, calée à gauche entre les choix et Continuer */
-#onbIdStep .onbLegalText { margin: 8px 0 0; font-size: 13px; color: var(--text-light); text-align: center; } /* « En continuant, tu acceptes… » : phrase discrète sous Continuer (10 déc. 2026) */
-#onbCodeStep .btnBrique { margin-top: 8px; }
-#onbCodeStep input { margin-bottom: 8px; }
 
 /* Réglages retriés (27 oct. 2026) : trois cartes ; une ligne = titre à gauche, valeur grise à droite, chevron (R21). Mon IA : titre plus grand. */
 .settingsParamsWrap { display: flex; flex-direction: column; }

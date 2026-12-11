@@ -59,6 +59,7 @@ const SUITE_FILES = [
   'isolation-comptes-test.js',
   'confid-acces-test.js',
   'delai-requetes-test.js',
+  'api-indisponible-test.js',
   'stats-insights-memo-test.js',
   'langue-bascule-test.js',
   'chrono-deux-appareils-test.js',
