@@ -73,12 +73,13 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert((await call('POST', '/profile/phone-verify', { phone: '+15145550102', code: c2b }, B.cookie, '10.77.0.9')).status === 401 && !db.prepare('SELECT phoneVerifiedAt FROM users WHERE id = ?').get(B.id).phoneVerifiedAt, '2 cinq essais ratés : le code est détruit, même le bon est refusé');
 
   // 3. Limites d'envoi : 5 par heure et par numéro, 20 par heure et par IP
+  const send = async (ph, ip, acc) => { try { await sms.send(ph, 'verify', ip, Date.now(), acc); return 200; } catch (e) { return e.status; } };
   const lim = [];
-  for (let i = 0; i < 6; i++) lim.push((await call('POST', '/profile/phone-code', { phone: '+15145550103' }, B.cookie, '10.88.0.1')).status);
-  assert(lim.slice(0, 5).every((s) => s === 200) && lim[5] === 429, '3 par numéro : 5 envois, le 6e refusé (429)');
+  for (let i = 0; i < 6; i++) lim.push(await send('+15145550103', '10.88.0.1', 'compte-n' + i)); // comptes différents : seule la limite du numéro joue
+  assert(lim.slice(0, 5).every((x) => x === 200) && lim[5] === 429, '3 par numéro : 5 envois, le 6e refusé (429)');
   const ipRes = [];
-  for (let i = 0; i < 21; i++) ipRes.push((await call('POST', '/profile/phone-code', { phone: '+1514555' + String(2000 + i) }, B.cookie, '10.88.0.2')).status);
-  assert(ipRes.slice(0, 20).every((s) => s === 200) && ipRes[20] === 429, '3 par IP : 20 envois, le 21e refusé (429)');
+  for (let i = 0; i < 21; i++) ipRes.push(await send('+1514555' + String(2000 + i), '10.88.0.2', 'compte-i' + i)); // numéros et comptes différents : seule la limite de l'IP joue
+  assert(ipRes.slice(0, 20).every((x) => x === 200) && ipRes[20] === 429, '3 par IP : 20 envois, le 21e refusé (429)');
 
   // 3b. Limite par compte sur la vérification du numéro : 5 par heure
   const E = await arrive('pumping@exemple.com');
