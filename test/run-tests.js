@@ -165,6 +165,7 @@ const SUITE_FILES = [
   'case-cochee-test.js',
   'session-ouverture-test.js',
   'connexion-couverture-test.js',
+  'libelles-connexion-test.js',
   'parcours-arrivee-test.js',
   'compte-existant-test.js',
   'oauth-mot-de-passe-test.js',

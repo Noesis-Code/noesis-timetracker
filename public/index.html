@@ -455,7 +455,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Bienvenue.', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et règlement', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -576,7 +576,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // Continuer d'un écran à l'autre (le champ de l'écran suivant se vide pour la confirmation).
     function pwdNext(from) {
       if (from === 'new') { if ($b('bsPwdNewGo').disabled) return; $b('bsPwdConfirm').value = ''; view('bsPwdConfView', T('Confirmez votre mot de passe')); pwdState(); }
-      else if (from === 'conf') { if ($b('bsPwdConfGo').disabled) return; if (bsNoTerms || bsReset) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView', T('Bienvenue {name}.', { name: bsPwdName })); pwdState(); } }
+      else if (from === 'conf') { if ($b('bsPwdConfGo').disabled) return; if (bsNoTerms || bsReset) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
       else if (from === 'legal') { if (!$b('bsLegalGo').disabled) savePwd(); }
     }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
@@ -915,7 +915,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <div class="bsView" id="bsCodeView" hidden>
       <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
       <button type="button" class="spLk" id="bsResend">Renvoyer le code</button>
-      <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
+      <button type="button" class="spO" id="bsBack">Changer de courriel</button>
     </div>
     <!-- Compte existant avec mot de passe (11 déc. 2026) : après un code valide, vue « Bienvenue {prénom} » ; la session n'existe qu'une fois le mot de passe vérifié par le serveur. -->
     <!-- Titre « Bienvenue {nom}. » seul au-dessus du champ ; Face ID se lance seul à l'arrivée s'il est configuré (jamais un bouton). Formulaire + identifiant réel (non readonly) : le trousseau du système peut proposer le mot de passe. -->
@@ -942,7 +942,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
       <button type="button" class="spO spMain" id="bsPwdConfGo" disabled>Continuer</button>
     </form>
-    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Bienvenue {nom}. », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
+    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Conditions et règlement », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
     <div class="bsView" id="bsLegalView" hidden>
       <div class="bsRows">
         <button type="button" class="bsRow" id="bsTermsLink"><span>Conditions d'utilisation</span><span class="bsRowGo">Lire ›</span></button>
