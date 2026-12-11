@@ -28,7 +28,7 @@ router.get('/auth/config', (req, res) => {
 });
 
 function profileOf(u) {
-  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false, onboardingStep: u.onboardingStep || null, accountType: u.accountType };
+  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false, hasPassword: !!u.pin, needsPassword: !u.pin, termsExplicit: u.termsAcceptMethod === 'explicite', onboardingStep: u.onboardingStep || null, accountType: u.accountType };
 }
 
 function splitName(raw, info) {
@@ -73,7 +73,7 @@ async function signIn(provider, req, res) {
   }
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return fail(res, {});
-  setSessionCookie(req, res, user.id);
+  setSessionCookie(req, res, user.id, { passkeyGrant: true }); // Apple/Google vient de prouver la personne : Face ID peut être proposé tout de suite (comme après un code courriel)
   res.status(isNew ? 201 : 200).json({ user: profileOf(user), isNew });
 }
 router.post('/auth/apple', (req, res) => signIn('apple', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));

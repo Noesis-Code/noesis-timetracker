@@ -160,6 +160,7 @@ const SUITE_FILES = [
   'communautes-demo-test.js',
   'compte-a-staging-test.js',
   'oauth-test.js',
+  'verrou-test.js',
   'parcours-arrivee-test.js',
   'compte-b-retard-test.js',
   'compte-b-ouverture-test.js',
@@ -599,6 +600,9 @@ async function main() {
   let oaOk = true;
   try { await runChild('oauth-test.js'); } catch (e) { oaOk = false; }
   assert(oaOk, 'connexion Apple / Google (test/oauth-test.js) passe');
+  let vkOk = true;
+  try { await runChild('verrou-test.js'); } catch (e) { vkOk = false; }
+  assert(vkOk, 'mot de passe pour tous, consentement serveur, déverrouillage (test/verrou-test.js) passe');
   let paOk = true;
   try { await runChild('parcours-arrivee-test.js'); } catch (e) { paOk = false; }
   assert(paOk, 'parcours d arrivée (test/parcours-arrivee-test.js) passe');

@@ -546,7 +546,7 @@ router.get('/profile/:id', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
@@ -561,7 +561,7 @@ function freeLastName(name, selfId) {
 }
 router.put('/profile/onboarding', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod FROM users WHERE id = ?').get(req.userId);
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod, pin FROM users WHERE id = ?').get(req.userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const body = req.body || {};
   const step = ONB_STEPS.indexOf(body.step);
@@ -572,8 +572,9 @@ router.put('/profile/onboarding', (req, res) => {
   if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
   if (body.step === 'profil') {
     if (PROFILE_TYPES.indexOf(body.profileType) === -1) return res.status(400).json({ error: 'Choisissez un profil.' });
-    const alreadyExplicit = user.termsAcceptMethod === 'explicite'; // déjà donné à l'étape du mot de passe (set-pin)
-    if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Accepte les conditions et la politique de confidentialité pour continuer.' }); // Loi 25 : consentement explicite (case cochée)
+    if (!user.pin) return res.status(400).json({ error: 'Créez votre mot de passe pour continuer.', needsPassword: true }); // obligatoire pour tout nouveau compte, quel que soit le fournisseur
+    const alreadyExplicit = user.termsAcceptMethod === 'explicite'; // donné à l'étape du mot de passe (set-pin), seul endroit où la case existe
+    if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Acceptez les conditions et la politique de confidentialité pour continuer.', needsPassword: true }); // Loi 25 : consentement explicite (case cochée)
     db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
     const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
@@ -948,7 +949,7 @@ router.post('/profile/:id/set-pin', (req, res) => {
   const strength = checkPasswordStrength(newPin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
   // Compte créé par courriel : le mot de passe est l'étape où le consentement explicite (Loi 25) est donné ; sans lui, refus côté serveur (10 déc. 2026).
-  const consentHere = !user.pin && user.onboardingStep === 'profil' && user.termsAcceptMethod === 'implicite';
+  const consentHere = !user.pin && user.onboardingStep === 'profil' && user.termsAcceptMethod !== 'explicite'; // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
   if (consentHere && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   // Sécurité (chantier 1) : quand ce profil n'a PAS ENCORE de code (comptes
@@ -968,11 +969,12 @@ router.post('/profile/:id/set-pin', (req, res) => {
     if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
   }
 
+  const firstPassword = !user.pin;
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);
-  if (req.userId === user.id) setSessionCookie(req, res, user.id);
+  if (req.userId === user.id) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
   res.json({ ok: true });
 });
 

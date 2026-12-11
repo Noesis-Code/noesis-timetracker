@@ -172,6 +172,7 @@
     renderIdentityHeader();
   }
   function clearProfile() {
+    if (window.TMT && TMT.lock) TMT.lock.clear(); // déconnexion explicite : plus de verrou ni de biométrie locale
     // 25 septembre 2026 : aucune donnée hors ligne ne survit à la déconnexion.
     clearOfflineData();
     profile = null;
@@ -1116,15 +1117,19 @@
   // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
   // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
   // Mot de passe à créer : compte neuf, ou parcours d'arrivée à l'étape « profil » sans mot de passe (reprise). Strictement `false` : Apple/Google et anciens profils locaux n'en ont pas.
-  function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil'); }
+  function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil' || p.needsPassword === true); } // needsPassword : compte Apple/Google existant sans mot de passe (11 déc. 2026)
   // Enregistrement depuis la vue de la feuille (index.html : bsPwdSave) ; la promesse refusée porte le message affiché sous le champ.
   window.bsPwdSave = function (pw, termsAccepted) {
     var problem = passwordProblem(pw);
     if (problem) return Promise.reject({ message: problem });
     return api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw, termsAccepted: termsAccepted === true }).then(function () {
-      profile.hasPassword = true; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré : l'étape « profil » ne redemande pas la case
+      profile.hasPassword = true; profile.needsPassword = false; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré ici, seul endroit où la case existe
       saveProfile(profile);
-      setTimeout(function () { onbResume('profil'); }, 0);
+      // Une seule proposition « Activer Face ID ? », juste après la création du mot de passe ; puis la suite du parcours (ou l'app pour un compte existant en reprise).
+      setTimeout(function () {
+        var go = function () { if (profile.onboardingStep) onbResume(profile.onboardingStep); else proceedAfterProfile(); };
+        (TMT.lock && TMT.lock.offerFaceId ? TMT.lock.offerFaceId() : Promise.resolve()).then(go, go);
+      }, 0);
     });
   };
   window.bsEmailDone = function (p, pin) {
@@ -1146,7 +1151,13 @@
         say((err && err.message) || t('Face ID n’a pas pu vous connecter.'));
       });
   };
-  window.bsOAuthDone = function (user, isNew) { saveProfile(user); if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
+  // Apple/Google : un compte NEUF (ou existant sans mot de passe) passe par la même vue « Créez votre mot de passe » que le courriel, obligatoire, avec la case de consentement.
+  window.bsOAuthDone = function (user, isNew) {
+    if (isNew === true) user.isNew = true;
+    saveProfile(user);
+    if (onbNeedsPwd(user) && window.bsPwdOpen && window.bsPwdOpen(user.termsExplicit === true)) return;
+    if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true);
+  };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
   // un onglet de navigateur "classique" (pas encore ajoutée à l'écran
@@ -1924,8 +1935,7 @@
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
       var box = $('onbProfileChoices'); box.textContent = '';
-      onbProfileType = ''; $('onbProfileNext').disabled = true; $('onbProfileTerms').checked = !!profile.termsExplicit;
-      $('onbProfileTerms').closest('label').classList.toggle('hidden', !!profile.termsExplicit); // case déjà cochée à l'étape du mot de passe : plus demandée (Apple/Google : elle reste)
+      onbProfileType = ''; $('onbProfileNext').disabled = true; // le consentement est donné à l'étape du mot de passe (courriel, Apple et Google) ; le serveur le vérifie
       ONB_PROFILE_TYPES.forEach(function (o) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'aiModeChoice'; b.setAttribute('data-type', o[0]);
         var ti = document.createElement('span'); ti.className = 'aiModeChoiceTitle'; ti.textContent = t(o[1]); b.appendChild(ti);
@@ -1963,15 +1973,11 @@
     if (!profile || !profile.onboardingStep) return;
     onbStepSave({ step: 'activites' }).catch(function () {});
   }
-  // Loi 25 : « Continuer » exige un profil choisi ET la case des conditions cochée.
-  function onbProfileSync() { $('onbProfileNext').disabled = !(onbProfileType && $('onbProfileTerms').checked); }
-  $('onbProfileTerms').addEventListener('change', onbProfileSync);
-  $('onbProfileTermsLink').addEventListener('click', function (e) { e.preventDefault(); $('onbLegalTermsLink').click(); });
-  $('onbProfilePrivacyLink').addEventListener('click', function (e) { e.preventDefault(); $('onbPrivacyPolicyLink').click(); });
+  function onbProfileSync() { $('onbProfileNext').disabled = !onbProfileType; }
   $('onbProfileNext').addEventListener('click', function () {
-    if (!onbProfileType || !$('onbProfileTerms').checked) return;
+    if (!onbProfileType) return;
     $('onbProfileNext').disabled = true;
-    onbStepSave({ step: 'profil', profileType: onbProfileType, termsAccepted: true })
+    onbStepSave({ step: 'profil', profileType: onbProfileType })
       .then(function () { onbResume('details'); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbProfileNext').disabled = false; });
   });
@@ -11423,13 +11429,14 @@
     if (!blk) return;
     var ok = !!(TMT.passkey && TMT.passkey.supported());
     blk.classList.toggle('hidden', !ok);
-    if (!ok) return;
+    if (!ok) { if (TMT.lock) TMT.lock.bindSettings(blk, $('passkeyList'), $('passkeyAddBtn'), $('passkeyMsg')); return; } // coque native : biométrie locale à la place des clés d'accès
     $('passkeyMsg').textContent = '';
     api('GET', '/api/passkey/list').then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function () {});
   };
   if ($('passkeyAddBtn')) $('passkeyAddBtn').addEventListener('click', function () {
     var msg = $('passkeyMsg');
     msg.textContent = '';
+    if (TMT.lock && TMT.lock.settingsActive()) { TMT.lock.settingsClick(); return; }
     var btn = $('passkeyAddBtn');
     btn.disabled = true;
     TMT.passkeyActivate()
@@ -17112,10 +17119,12 @@
   // — code partagé entre le démarrage normal (session déjà valide) et la
   // redemande de code ci-dessous (une fois le témoin de session posé).
   function refreshProfileAndEnter() {
-    var resumed = !!profile.onboardingStep;
+    var resumed = !!profile.onboardingStep, knewNeeds = profile.needsPassword === true;
     api('GET', '/api/profile/' + profile.id).then(function (fresh) {
       var langChanged = !!fresh.lang && fresh.lang !== currentLang;
       saveProfile(fresh);
+      if (fresh.needsPassword === true && !knewNeeds) { location.reload(); return; } // compte Apple/Google sans mot de passe découvert à l'instant : au rechargement, la vue de création s'ouvre
+      if (TMT.lock) TMT.lock.engage(fresh, true); // profil local ancien (hasPassword inconnu) : le verrou de démarrage joue quand même
       if (langChanged) location.reload();
       else if (fresh.onboardingStep && !resumed) onbResume(fresh.onboardingStep); // parcours commencé ailleurs
       else if (!fresh.onboardingStep && resumed) showApp(); // terminé entre-temps
@@ -17148,6 +17157,9 @@
     // Réseau direct (jamais la copie hors ligne de api()) : une ancienne réponse « c'est bien toi » ferait entrer sans session.
     apiNetwork('GET', '/api/session/me').then(function (session) {
       if (session.userId && session.userId === profile.id) {
+        // Compte Apple/Google existant sans mot de passe : la vue « Créez votre mot de passe » avant tout (reprise).
+        if (profile.needsPassword === true && profile.hasPassword === false && window.bsPwdOpen && window.bsPwdOpen(profile.termsExplicit === true)) return;
+        if (TMT.lock) TMT.lock.engage(profile, true); // écran de verrouillage : session valide + mot de passe
         refreshProfileAndEnter();
       } else {
         // ⚠️ 7 septembre 2026 (incident 2026-001) : cet appel demandait

@@ -379,7 +379,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       }).then(function (j) {
         oauthBusy = false;
         var fn = window.bsOAuthDone;
-        removeSplash();
+        if (j.isNew || (j.user && j.user.needsPassword)) bsHold(); else removeSplash(); // compte neuf ou sans mot de passe : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsOAuthDone)
         if (typeof fn === 'function') fn(j.user, j.isNew);
       }).catch(function (err) {
         oauthBusy = false;
@@ -434,21 +434,24 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Vue « Créez votre mot de passe » : la feuille reste ouverte (l'écran d'accueil n'est ni effacé par le filet de sécurité ni par app.js) jusqu'à l'enregistrement.
     var hold = false;
     function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
-    window.bsPwdOpen = function () { // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
+    var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
+    window.bsPwdOpen = function (noTerms) { // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
       var el = $b('bootSplash'); if (done || !el) return false;
       bsHold();
       el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
+      bsNoTerms = noTerms === true; $b('bsTerms').closest('label').hidden = bsNoTerms;
       $b('bsPwdNew').value = ''; $b('bsTerms').checked = false; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView');
       return true;
     };
     function savePwd() {
       var pw = $b('bsPwdNew').value.trim();
-      if (!pw || !$b('bsTerms').checked || bsBusy || typeof window.bsPwdSave !== 'function') return;
+      if (!pw || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
       bsBusy = true; $b('bsPwdNewGo').disabled = true; say('');
-      window.bsPwdSave(pw, true).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
+      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
     }
-    function pwdState() { var pw = $b('bsPwdNew').value.trim(); $b('bsPwdNewGo').disabled = !pw || !$b('bsTerms').checked || bsBusy || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw)); }
+    function pwdState() { var pw = $b('bsPwdNew').value.trim(); $b('bsPwdNewGo').disabled = !pw || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw)); }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
       var email = $b('bsEmail').value.trim();
@@ -736,6 +739,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
     <!-- Nouveau compte (10 déc. 2026) : le mot de passe est obligatoire, dans la même feuille, juste après le code. Ni « Passer » ni « Changer de courriel ». -->
     <div class="bsView" id="bsPwdNewView" hidden>
+      <input type="text" id="bsUser" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
       <input type="password" class="spIn" id="bsPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Mot de passe">
       <p class="spHint">10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
       <label class="spChk"><input type="checkbox" id="bsTerms"> <span>J'accepte les <a href="#" id="bsTermsLink">conditions</a> et la <a href="#" id="bsPrivacyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</span></label>
@@ -773,6 +777,17 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <link rel="stylesheet" href="/css/reglages.css">
 
 <!-- ===================== ONBOARDING (première ouverture) ===================== -->
+<!-- Écran de verrouillage (11 déc. 2026) : plein écran sur --bg, même format que les étapes d'arrivée (sans carte) ; mot de passe ou Face ID seulement, jamais de courriel ni de code. Logique : js/verrou.js. -->
+<div id="lockScreen" class="hidden" role="dialog" aria-modal="true" aria-label="Déverrouiller">
+  <p class="lead">Déverrouiller</p>
+  <p class="spHint">Entrez votre mot de passe.</p>
+  <input type="text" id="lockUser" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+  <input type="password" class="spIn" id="lockPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe">
+  <p class="spHint lockMsg" id="lockMsg" role="status"></p>
+  <button type="button" class="spO spMain" id="lockGo" disabled>Continuer</button>
+  <button type="button" class="spO hidden" id="lockBio">Face ID</button>
+</div>
+
 <div id="onboarding" class="screen cmpHalo hidden">
   <div class="onboarding-card">
     <h1>Noèsis</h1>
@@ -802,7 +817,6 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         <p class="lead">Quel est votre profil ?</p>
         <p class="spHint">Pour adapter la suite.</p>
         <div class="aiModeChoices" id="onbProfileChoices"></div>
-        <label class="pollFormRow"><input type="checkbox" id="onbProfileTerms"> <span class="onbLegalText">J'accepte les <a href="#" id="onbProfileTermsLink">conditions</a> et la <a href="#" id="onbProfilePrivacyLink">politique de confidentialité</a></span></label>
         <button class="spO spMain" id="onbProfileNext" disabled>Continuer</button>
       </div>
       <div id="onbDetailStep" class="hidden">
@@ -4155,6 +4169,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <script src="/js/saisie.js"></script>
 <script src="/js/composants.js"></script>
 <script src="/js/passkey.js"></script>
+<script src="/js/verrou.js"></script>
 <script src="/js/modules.js"></script>
 <script src="/app.js"></script>
 <script src="/js/trade.js"></script>

@@ -66,4 +66,17 @@ router.post('/session/reauth', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// Déverrouillage de l'écran de verrouillage (11 déc. 2026) : ne vérifie QUE le mot de passe du compte de la SESSION COURANTE, sans code courriel.
+// Même contrôle et même verrou que la connexion (checkPin : 3 échecs = 30 min). Ne marque pas de revérification (pas d'élévation de droits) et ne touche aucun autre compte.
+router.post('/session/unlock', requireAuth, (req, res) => {
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+  if (!user) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (!user.pin) return res.status(409).json({ error: 'Aucun mot de passe sur ce compte.', needsPassword: true });
+  const pin = String((req.body && req.body.password) || '').trim();
+  const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
+  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  res.json({ ok: true });
+});
+
 module.exports = router;

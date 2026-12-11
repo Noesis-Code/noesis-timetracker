@@ -259,3 +259,17 @@
 .rdvPlat { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
 .rdvPlat input[type="text"] { min-height: 44px; font-size: 14px; }
 .rdvPlat .cmpRemove { left: auto; right: 8px; top: 8px; }
+
+/* Écran de verrouillage (11 déc. 2026) : même format que les étapes d'arrivée ci-dessus (page plein écran sur --bg, titre, champ .spIn, boutons .spO), sans carte. Au-dessus de l'app, sous l'écran d'ouverture (#bootSplash, 9999). */
+#lockScreen { position: fixed; inset: 0; z-index: 9998; background: var(--bg); display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px); box-sizing: border-box; overflow-y: auto; }
+#lockScreen.hidden { display: none; }
+#lockScreen .lead { margin: 0 0 10px; min-height: 44px; display: flex; align-items: center; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+#lockScreen .spHint { margin: 0; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+#lockScreen .lockMsg { min-height: 20px; }
+#lockScreen .spIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 20px; border-radius: 26px; border: 0; background: var(--glass-bg); color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+#lockScreen .spIn::placeholder { color: var(--text-light); }
+#lockScreen .spO { width: 100%; height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+#lockScreen .spO.hidden { display: none; }
+#lockScreen .spO.spMain { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+#lockScreen .spO:disabled { opacity: .5; cursor: default; }
+.autofillUser { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; } /* identifiant lié au champ mot de passe (autocomplete=username), hors écran */

@@ -42,7 +42,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 401 && r.json.error === 'Code incorrect ou expiré.', 'mauvais code : refusé');
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: good, lang: 'fr' });
   assert(r.status === 201 && r.json.isNew === true && r.json.hasPassword === false && r.json.onboardingStep === 'profil', 'bon code : compte créé à l\'étape « profil »');
-  const cookie = r.cookie, id = r.json.id;
+  let cookie = r.cookie; const id = r.json.id;
   const row = db.prepare('SELECT pin, termsAcceptedAt, termsAcceptMethod, termsVersion, privacyVersion, shareProfile FROM users WHERE id = ?').get(id);
   assert(row.termsAcceptMethod === 'implicite', 'Loi 25 : acceptation enregistrée comme IMPLICITE (« en continuant »)');
   assert(row.pin === null && row.termsAcceptedAt && row.termsVersion && row.privacyVersion, 'création sans mot de passe, acceptation des conditions enregistrée');
@@ -89,11 +89,13 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 400, 'étape sautée : refusée');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'astronaute' }, cookie);
   assert(r.status === 400, 'type de profil inconnu : refusé');
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cookie);
-  assert(r.status === 400 && db.prepare('SELECT onboardingStep FROM users WHERE id = ?').get(id).onboardingStep === 'profil', 'profil sans case cochée : refusé, étape inchangée');
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant', termsAccepted: 'true' }, cookie);
-  assert(r.status === 400, 'profil : termsAccepted doit être exactement true');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant', termsAccepted: true }, cookie);
+  assert(r.status === 400 && r.json.needsPassword === true && db.prepare('SELECT onboardingStep FROM users WHERE id = ?').get(id).onboardingStep === 'profil', 'profil sans mot de passe : refusé (le serveur exige le mot de passe), étape inchangée');
+  r = await call('POST', '/profile/' + id + '/set-pin', { pin: 'Xk9#Longue-2026!' }, cookie);
+  assert(r.status === 400 && !db.prepare('SELECT pin FROM users WHERE id = ?').get(id).pin, 'mot de passe sans consentement : refusé');
+  r = await call('POST', '/profile/' + id + '/set-pin', { pin: 'Xk9#Longue-2026!', termsAccepted: true }, cookie); cookie = r.cookie || cookie;
+  assert(r.status === 200 && db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(id).termsAcceptMethod === 'explicite', 'mot de passe + consentement : enregistrés (seul endroit de la case)');
+  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cookie);
   assert(db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(id).termsAcceptMethod === 'explicite', 'Loi 25 : acceptation avec case cochée enregistrée comme EXPLICITE');
   assert(r.status === 200 && r.json.onboardingStep === 'details' && r.json.accountType === 'individu', 'profil : étape suivante « détails »');
   r = await call('GET', '/profile/' + id, null, cookie);
@@ -112,6 +114,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('GET', '/profile/' + id, null, cookie);
   assert(r.json.onboardingStep === null, 'profil terminé : plus d\'étape');
 
+  db.prepare('UPDATE users SET pin = NULL WHERE id = ?').run(id); // ancien compte courriel sans mot de passe (facultatif avant le 11 déc.) : la suite teste la connexion par code seul
   // Connexion : courriel connu = même écran de code, aucun parcours
   r = await login('CAMILLE@exemple.com');
   assert(r.status === 200 && r.json.id === id && !r.json.isNew && r.json.hasPassword === false && !r.json.onboardingStep, 'courriel connu : connexion par le code, pas de parcours');
@@ -197,8 +200,9 @@ app.use('/api', require('../server/routes/profile'));
 
   // Entreprise : le nom de l'entreprise devient le nom du compte ; doublon accepté (suffixe)
   r = await login('direction@atelier.com');
-  const c2 = r.cookie, id2 = r.json.id;
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise', termsAccepted: true }, c2);
+  let c2 = r.cookie; const id2 = r.json.id;
+  r = await call('POST', '/profile/' + id2 + '/set-pin', { pin: 'Xk9#Longue-2026!', termsAccepted: true }, c2); c2 = r.cookie || c2;
+  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise' }, c2);
   assert(r.json.accountType === 'entreprise', 'type entreprise : compte entreprise');
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, c2);
   assert(r.status === 200 && r.json.name === 'Camille' && /^#[0-9a-f]+$/.test(r.json.lastName || ''), 'nom déjà pris : accepté, repère « #xxxx » sur le nom de famille');

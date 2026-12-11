@@ -122,6 +122,7 @@ const SHELL = [
   '/js/saisie.js',
   '/js/composants.js',
   '/js/passkey.js',
+  '/js/verrou.js',
   '/css/verre-calme.css',
   '/css/barre-volets.css',
   '/css/reglages.css',
