@@ -764,8 +764,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <div class="bsView" id="bsPwdNewView" hidden>
       <input type="text" id="bsUser" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
       <input type="password" class="spIn" id="bsPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Mot de passe">
-      <p class="spHint pwdRuleHint" data-rule-for="bsPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
       <input type="password" class="spIn" id="bsPwdConfirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Confirmer le mot de passe">
+      <p class="spHint pwdRuleHint" data-rule-for="bsPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
       <label class="spChk"><input type="checkbox" id="bsTerms"> <span>J'accepte les <a href="#" id="bsTermsLink">conditions</a> et la <a href="#" id="bsPrivacyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</span></label>
       <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
     </div>
@@ -4068,9 +4068,9 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
   <div class="forcePwdCard cmpGlass">
     <p class="sectionTitle" id="resetPwdTitle">Choisissez un nouveau mot de passe</p>
-    <p class="hint pwdRuleHint" id="resetPwdHint" data-rule-for="resetPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <input type="password" id="resetPwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <p class="hint pwdRuleHint" id="resetPwdHint" data-rule-for="resetPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
     <p id="resetPwdMsg" class="msg"></p>
     <button type="button" class="activityEditCancel" id="resetPwdCancel">Annuler</button>
@@ -4094,8 +4094,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <p class="spHint">Votre ancien code à 4 chiffres est remplacé par un mot de passe solide.</p>
     <input type="password" class="spIn hidden" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password">
     <input type="password" class="spIn" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <p class="spHint pwdRuleHint" data-rule-for="forcePwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <input type="password" class="spIn" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <p class="spHint pwdRuleHint" data-rule-for="forcePwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <button type="button" class="spO spMain" id="forcePwdSave">Enregistrer</button>
     <p id="forcePwdMsg" class="spHint lockMsg" role="status"></p>
     <button type="button" class="spLk hidden" id="forcePwdForgot">Mot de passe oublié ?</button>
