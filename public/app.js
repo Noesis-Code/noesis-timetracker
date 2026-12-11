@@ -1133,8 +1133,11 @@
     });
   };
   window.bsEmailDone = function (p, pin) {
+    // Compte RECONNU (déjà créé) sans aucun mot de passe : « Bienvenue {nom}. » puis « Choisissez un mot de passe », jamais « Créez » (11 déc. 2026). Une création en cours (étape « profil ») reste « Créez ».
+    var known = !p.isNew && p.noPassword === true && !p.onboardingStep;
+    if (known) p.needsPassword = true;
     saveProfile(p);
-    if (onbNeedsPwd(p) && window.bsPwdOpen && window.bsPwdOpen()) return; // nouveau compte : « Créez votre mot de passe » dans la même feuille, obligatoire
+    if (onbNeedsPwd(p) && window.bsPwdOpen && window.bsPwdOpen(known ? p.termsExplicit === true : undefined, known ? p.name : undefined)) return; // nouveau compte : « Créez votre mot de passe » dans la même feuille, obligatoire
     var go = function () { if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
     if (p.passkeyCount === 0 && !p.isNew && TMT.passkeyOffer) TMT.passkeyOffer().then(go, go); else go(); // une seule proposition « Activer Face ID ? » (appareil compatible, aucune clé, jamais refusée)
   };
@@ -17170,7 +17173,7 @@
     apiNetwork('GET', '/api/session/me').then(function (session) {
       if (session.userId && session.userId === profile.id) {
         // Compte Apple/Google existant sans mot de passe : la vue « Créez votre mot de passe » avant tout (reprise).
-        if (profile.needsPassword === true && profile.hasPassword === false && window.bsPwdOpen && window.bsPwdOpen(profile.termsExplicit === true)) return;
+        if (profile.needsPassword === true && profile.hasPassword === false && window.bsPwdOpen && window.bsPwdOpen(profile.termsExplicit === true, profile.onboardingStep ? undefined : profile.name)) return;
         if (TMT.lock) TMT.lock.engage(profile, true); // écran de verrouillage : session valide + mot de passe
         refreshProfileAndEnter();
       } else {

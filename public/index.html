@@ -437,14 +437,14 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     var hold = false;
     function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
-    window.bsPwdOpen = function (noTerms) { // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
+    window.bsPwdOpen = function (noTerms, knownName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
       var el = $b('bootSplash'); if (done || !el) return false;
       bsHold();
       el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
       try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
       bsNoTerms = noTerms === true; $b('bsTerms').closest('label').hidden = bsNoTerms;
-      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; document.querySelector('[data-rule-for="bsPwdNew"]').hidden = true; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView');
+      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; document.querySelector('[data-rule-for="bsPwdNew"]').hidden = true; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenue {name}.', { name: knownName }) : undefined); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
       return true;
     };
     function savePwd() {
@@ -483,6 +483,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         if (p.needsPassword) { // double vérification : vue « Bienvenue {prénom} », le mot de passe en plus du code (aucune session avant)
           bsCodeVal = body.code; $b('bsPwd').value = ''; $b('bsUserP').value = bsMail;
           $b('bsPassFace').hidden = !(typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable()); // Face ID : seulement si une clé d'accès existe sur cet appareil
+          $b('bsPassHint').textContent = T(p.legacyCode ? 'Entrez votre ancien code à chiffres' : 'Entrez votre mot de passe'); $b('bsPwd').placeholder = T(p.legacyCode ? 'Ancien code' : 'Mot de passe'); // ancien code : même champ, même feuille
           view('bsPassView', T('Bienvenue {name}.', { name: p.name || '' })); passState();
           return;
         }
@@ -753,7 +754,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
     <!-- Compte existant avec mot de passe (11 déc. 2026) : après un code valide, vue « Bienvenue {prénom} » ; la session n'existe qu'une fois le mot de passe vérifié par le serveur. -->
     <div class="bsView" id="bsPassView" hidden>
-      <p class="spHint">Entrez votre mot de passe</p>
+      <p class="spHint" id="bsPassHint">Entrez votre mot de passe</p>
       <input type="text" id="bsUserP" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
       <input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe">
       <button type="button" class="spO spMain" id="bsPassGo" disabled>Continuer</button>

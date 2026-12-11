@@ -546,7 +546,7 @@ router.get('/profile/:id', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
@@ -841,7 +841,8 @@ function verifyPin(req, res) {
   res.json(loginBody(user));
 }
 function loginBody(user) {
-  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
+  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
+ termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -901,7 +902,7 @@ router.post('/email-verify', (req, res) => {
   const known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
   if (known && known.pin) { // double vérification : le mot de passe en plus du code (le code reste valable pour l'étape suivante)
     const pin = String((req.body && req.body.password) || '').trim();
-    if (!pin) return res.json({ needsPassword: true, name: known.name }); // seul le prénom, et seulement après un code valide : aucune autre donnée, aucune session avant le mot de passe
+    if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.name }); // legacyCode : ancien code à chiffres (le client le dit dans la même feuille « Bienvenue ») // seul le prénom, et seulement après un code valide : aucune autre donnée, aucune session avant le mot de passe
     const state = pin.length > 128 ? 'bad' : checkPin(known, pin);
     if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
     if (state === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
@@ -949,8 +950,8 @@ router.post('/profile/:id/set-pin', (req, res) => {
   const strength = checkPasswordStrength(newPin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
   // Compte créé par courriel : le mot de passe est l'étape où le consentement explicite (Loi 25) est donné ; sans lui, refus côté serveur (10 déc. 2026).
-  const consentHere = !user.pin && user.onboardingStep === 'profil' && user.termsAcceptMethod !== 'explicite'; // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
-  if (consentHere && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
+  const consentHere = !user.pin && user.termsAcceptMethod !== 'explicite' && (user.onboardingStep === 'profil' || req.body.termsAccepted === true); // compte reconnu sans mot de passe : la case, si elle a été cochée, enregistre le consentement explicite // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
+  if (consentHere && user.onboardingStep === 'profil' && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   // Sécurité (chantier 1) : quand ce profil n'a PAS ENCORE de code (comptes
   // créés avant l'ajout de cette protection), rien d'autre que :id ne
