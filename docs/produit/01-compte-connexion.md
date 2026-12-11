@@ -13,7 +13,7 @@
 ## Connexion
 - Recherche par nom complet (3 caractères), puis écran du mot de passe.
 - Face ID / passkey (`/api/passkey/login/*`, `public/js/passkey.js`).
-- Mot de passe oublié : lien par courriel (`/api/password/forgot`, `/password/reset`).
+- Mot de passe oublié : code par texto au numéro vérifié seulement (`/api/password/forgot-sms`, `/reset-sms-verify`, `/reset-sms`) ; l'ancien lien par courriel est supprimé (11 déc. 2026).
 - Nom oublié : courriel + mot de passe (`/api/login-email`).
 - Déconnexion : `/api/session/logout`, `/logout-all`.
 

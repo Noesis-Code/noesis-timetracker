@@ -30,7 +30,7 @@ router.get('/auth/config', (req, res) => {
 });
 
 function profileOf(u) {
-  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false, hasPassword: !!u.pin, needsPassword: !u.pin, termsExplicit: u.termsAcceptMethod === 'explicite', onboardingStep: u.onboardingStep || null, accountType: u.accountType };
+  return { id: u.id, name: u.name, lastName: u.lastName || null, phone: u.phone || null, phoneVerified: !!u.phoneVerifiedAt, email: u.email || null, color: u.color, createdAt: u.createdAt, theme: u.theme, lang: u.lang || 'fr', shareProfile: !!u.shareProfile, avatar: u.avatar || null, contactShareEmail: !!u.contactShareEmail, contactSharePhone: !!u.contactSharePhone, communityNotifyEnabled: !!u.communityNotifyEnabled, mustChangePassword: false, hasPassword: !!u.pin, needsPassword: !u.pin, termsExplicit: u.termsAcceptMethod === 'explicite', onboardingStep: u.onboardingStep || null, accountType: u.accountType };
 }
 
 function splitName(raw, info) {

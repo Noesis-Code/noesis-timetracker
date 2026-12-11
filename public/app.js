@@ -1873,7 +1873,9 @@
     clearProfile(); location.reload(); // accueil déjà effacé (utilisation en cours) : retour à « Commencer », aucune donnée supprimée
   }
   function onbAfterAuth(p) {
-    if (p.onboardingStep) onbResume(p.onboardingStep); else proceedAfterProfile();
+    if (p.onboardingStep) onbResume(p.onboardingStep);
+    else if (p.phoneVerified === false) onbPhoneOnlyStart(); // compte ancien sans numéro vérifié : une étape unique « Vérifiez votre numéro », sans contournement
+    else proceedAfterProfile();
   }
 
   // ----- Parcours d'arrivée d'un nouveau compte : profil -> détails -> connexion d'IA -> activités (étape gardée côté serveur : reprise après une sortie) -----
@@ -1917,10 +1919,12 @@
     } else if (step === 'details') {
       var company = profile.accountType === 'entreprise';
       onbShowStepPanel('onbDetailStep');
+      onbPhoneOnly = false; onbDetailMode(false);
       $('onbDetailLead').textContent = t(company ? "Comment s'appelle votre entreprise ?" : 'Comment vous appelez-vous ?');
       $('onbDetailName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
       $('onbDetailName').value = '';
-      $('onbDetailNext').disabled = true;
+      $('onbDetailPhone').value = '';
+      onbDetailSync();
       faceIdOfferOnce(); // « Activer Face ID ? » : seule proposition de l'arrivée, intégrée à l'étape Détails
     } else if (step === 'ia') {
       onbShowStepPanel('onbAiStep');
@@ -1956,15 +1960,79 @@
       .then(function () { onbResume('details'); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbProfileNext').disabled = false; });
   });
-  $('onbDetailName').addEventListener('input', function () { $('onbDetailNext').disabled = !$('onbDetailName').value.trim(); });
+  // Détails : prénom (ou entreprise) + numéro de téléphone OBLIGATOIRE, confirmé par un code reçu par texto (11 déc. 2026). Le numéro vérifié sert à refaire un mot de passe oublié.
+  // onbPhoneOnly : compte ancien sans numéro vérifié, étape unique « Vérifiez votre numéro » (ni prénom ni suite du parcours).
+  var onbPhoneOnly = false, onbPhoneTyped = '', onbResendTimer = null, onbResendAt = 0;
+  function onbNeedsPhone() { return !profile.phoneVerified; }
+  function onbDetailMode(code) { // code : true = les 6 cases ; false = le formulaire
+    var needPhone = onbNeedsPhone();
+    $('onbDetailName').classList.toggle('hidden', code || onbPhoneOnly);
+    $('onbDetailPhone').classList.toggle('hidden', code || !needPhone);
+    $('onbDetailNext').classList.toggle('hidden', code);
+    $('onbPhoneOtp').classList.toggle('hidden', !code);
+    $('onbPhoneResend').classList.toggle('hidden', !code);
+    if (code) $('onbDetailLead').textContent = t('Entrez le code reçu');
+    else if (onbPhoneOnly) $('onbDetailLead').textContent = t('Vérifiez votre numéro');
+  }
+  function onbDetailSync() {
+    var okName = onbPhoneOnly || !!$('onbDetailName').value.trim();
+    var okPhone = !onbNeedsPhone() || !!(window.Saisie && Saisie.toE164($('onbDetailPhone').value));
+    $('onbDetailNext').disabled = !(okName && okPhone);
+  }
+  function onbOtpPaint() { var v = $('onbPhoneCode').value, bx = $('onbPhoneOtp').children; for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i); }
+  function onbResendTick() {
+    var b = $('onbPhoneResend'), n = Math.ceil((onbResendAt - Date.now()) / 1000);
+    if (n > 0) { b.disabled = true; b.textContent = t('Renvoyer le code ({s} s)').replace('{s}', n); }
+    else { b.disabled = false; b.textContent = t('Renvoyer le code'); if (onbResendTimer) { clearInterval(onbResendTimer); onbResendTimer = null; } }
+  }
+  function onbResendStart() { onbResendAt = Date.now() + 30000; if (onbResendTimer) clearInterval(onbResendTimer); onbResendTimer = setInterval(onbResendTick, 500); onbResendTick(); }
+  function onbPhoneCodeOpen() {
+    onbDetailMode(true); $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart();
+    setTimeout(function () { try { $('onbPhoneCode').focus(); } catch (e) { /* rien */ } }, 60);
+  }
+  function onbDetailAfterPhone() {
+    if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); proceedAfterProfile(); return Promise.resolve(); }
+    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim() }).then(function () { onbResume('ia'); });
+  }
+  $('onbDetailName').addEventListener('input', onbDetailSync);
+  $('onbDetailPhone').addEventListener('input', onbDetailSync);
   $('onbDetailNext').addEventListener('click', function () {
-    var name = $('onbDetailName').value.trim();
-    if (!name) return;
+    if (!onbPhoneOnly && !$('onbDetailName').value.trim()) return;
     $('onbDetailNext').disabled = true;
-    onbStepSave({ step: 'details', name: name })
-      .then(function () { onbResume('ia'); })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
+    if (onbNeedsPhone()) {
+      onbPhoneTyped = Saisie.toE164($('onbDetailPhone').value);
+      api('POST', '/api/profile/phone-code', { phone: onbPhoneTyped })
+        .then(function () { $('onbMsg').textContent = ''; onbPhoneCodeOpen(); })
+        .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
+      return;
+    }
+    onbDetailAfterPhone().catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
   });
+  var onbPhoneBusy = false;
+  $('onbPhoneCode').addEventListener('input', function () {
+    var el = $('onbPhoneCode'); el.value = el.value.replace(/\D/g, '').slice(0, 6); onbOtpPaint();
+    if (el.value.length !== 6 || onbPhoneBusy) return; // 6 chiffres : validé tout de suite, sans bouton
+    onbPhoneBusy = true;
+    api('POST', '/api/profile/phone-verify', { phone: onbPhoneTyped, code: el.value })
+      .then(function (r) { profile.phoneVerified = true; profile.phone = r.phone; saveProfile(profile); $('onbMsg').textContent = ''; onbDetailMode(false); return onbDetailAfterPhone(); })
+      .catch(function (err) { el.value = ''; onbOtpPaint(); showMsg($('onbMsg'), err.message); try { el.focus(); } catch (e) { /* rien */ } if (err && err.status === 409) { onbDetailMode(false); $('onbDetailNext').disabled = false; } })
+      .then(function () { onbPhoneBusy = false; });
+  });
+  $('onbPhoneResend').addEventListener('click', function () {
+    var b = $('onbPhoneResend'); if (b.disabled) return;
+    b.disabled = true;
+    api('POST', '/api/profile/phone-code', { phone: onbPhoneTyped })
+      .then(function () { $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart(); showMsg($('onbMsg'), t('Un nouveau code a été envoyé.')); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); onbResendTick(); });
+  });
+  function onbPhoneOnlyStart() {
+    showOnboarding();
+    onbPhoneOnly = true; onbCurStep = 'phone';
+    onbShowStepPanel('onbDetailStep');
+    onbDetailMode(false);
+    $('onbDetailPhone').value = '';
+    onbDetailSync();
+  }
   $('onbAiSkip').addEventListener('click', function () {
     $('onbAiSkip').disabled = true;
     onbStepSave({ step: 'ia' })
@@ -2111,7 +2179,6 @@
     forceKnownPin = knownPin || '';
     forceAfter = after || null;
     $('forcePwdCurrent').classList.toggle('hidden', !!forceKnownPin);
-    $('forcePwdForgot').classList.toggle('hidden', !!forceKnownPin); // ancien code demandé : il peut être oublié, le lien par courriel est la sortie
     $('forcePwdCurrent').value = ''; $('forcePwdNew').value = ''; $('forcePwdConfirm').value = ''; $('forcePwdMsg').textContent = '';
     $('forcePwd').classList.remove('hidden');
   }
@@ -2167,79 +2234,10 @@
       .finally(function () { $('forceEmailSave').disabled = false; });
   });
 
-  // ----- Mot de passe oublié : demander le lien (écran de connexion) -----
-  // ----- Connexion par courriel + mot de passe (« nom d'utilisateur oublié ») -----
-  // Lien « Nom d'utilisateur oublié ? » retiré (10 déc. 2026) : le courriel + code de la feuille de l'accueil le remplace.
-
-  // « Mot de passe oublié ? » : le bloc courriel REMPLACE le bloc du mot de passe (champ, Valider, Face ID, lien) ; Retour ramène à l'écran du mot de passe, remis à zéro.
-  function setForgotMode(on) {
-    ['onbPinInput', 'onbPinConfirmInput', 'onbPinSubmit', 'onbFaceIdRow', 'onbForgotLink'].forEach(function (id) {
-      var el = $(id); if (!el) return;
-      var box = (id === 'onbForgotLink' || el.parentNode.classList.contains('cmpPwdWrap')) ? el.parentNode : el; // l'œil est dans le même habillage que le champ
-      box.style.display = on ? 'none' : '';
-    });
-    $('onbForgot').classList.toggle('hidden', !on);
-    $('onbForgotMsg').textContent = '';
-    $('onbForgotEmail').value = '';
-    $('onbMsg').textContent = '';
-    $('onbPinInput').value = '';
-    $('onbPinConfirmInput').value = '';
-    pendingForgot = on;
-  }
-  var pendingForgot = false;
-
-  // Même bloc sur l'écran du mot de passe (suffixe vide) et sur la recherche de profil (suffixe « S »).
-  ['', 'S'].filter(function (sfx) { return $('onbForgotLink' + sfx); }).forEach(function (sfx) {
-    $('onbForgotLink' + sfx).addEventListener('click', function (e) {
-      e.preventDefault();
-      setForgotMode(true);
-    });
-    $('onbForgotSend' + sfx).addEventListener('click', function () {
-      var email = $('onbForgotEmail' + sfx).value.trim();
-      if (!Saisie.isValidEmail(email)) { showMsg($('onbForgotMsg' + sfx), t(MSG_EMAIL)); return; }
-      $('onbForgotSend' + sfx).disabled = true;
-      api('POST', '/api/password/forgot', { email: email })
-        .then(function (r) { $('onbForgotMsg' + sfx).textContent = t((r && r.message) || 'Un lien vient d’être envoyé.'); })
-        .catch(function (err) { $('onbForgotMsg' + sfx).textContent = err.message; })
-        .finally(function () { $('onbForgotSend' + sfx).disabled = false; });
-    });
-  });
-
-  // ----- Mot de passe oublié : le lien reçu par courriel ouvre l'app avec ?reset=… -----
-  (function () {
-    var tok = '';
-    try { tok = new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { tok = ''; }
-    if (!tok) return;
-    $('resetPwd').classList.remove('hidden');
-    function leave() { try { window.history.replaceState(null, '', window.location.pathname); sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) {} window.location.reload(); }
-    $('resetPwdCancel').addEventListener('click', leave);
-    $('resetPwdSave').addEventListener('click', function () {
-      var pw = $('resetPwdNew').value.trim();
-      var problem = passwordProblem(pw);
-      if (problem) { $('resetPwdMsg').textContent = problem; return; }
-      if (pw !== $('resetPwdConfirm').value.trim()) { $('resetPwdMsg').textContent = t('Les deux mots de passe ne correspondent pas.'); return; }
-      $('resetPwdSave').disabled = true;
-      api('POST', '/api/password/reset', { token: tok, password: pw })
-        .then(function (r) {
-          // Tous les autres appareils sont déconnectés ; celui-ci est connecté.
-          return api('GET', '/api/profile/' + r.id).then(function (p) { saveProfile(p); leave(); });
-        })
-        .catch(function (err) { $('resetPwdMsg').textContent = err.message; })
-        .finally(function () { $('resetPwdSave').disabled = false; });
-    });
-  })();
-
   // ✕ : déconnexion locale puis retour au bouton « Commencer » (aucune donnée supprimée).
   $('forcePwdLogout').addEventListener('click', function () {
     api('POST', '/api/session/logout').catch(function () {}).then(function () { $('forcePwd').classList.add('hidden'); clearProfile(); location.reload(); });
   });
-  // Ancien code oublié : même flux que « Mot de passe oublié ? » de la feuille d'accès (/api/password/forgot, lien par courriel valable une heure, ?reset= ouvre le choix du mot de passe).
-  $('forcePwdForgot').addEventListener('click', function () {
-    var p = profile || loadProfile();
-    if (!p || !p.email) { showMsg($('forcePwdMsg'), t('Réessayez')); return; }
-    api('POST', '/api/password/forgot', { email: p.email }).then(function (r) { showMsg($('forcePwdMsg'), t((r && r.message) || 'Un lien vient d’être envoyé.')); }).catch(function (er) { showMsg($('forcePwdMsg'), er.message); });
-  });
-
   function showOnbPinStep(user, fromSearch) {
     // Connexion par code (10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil (puis mot de passe si la double vérification est active).
     // Garde-fou : cette fonction est aussi appelée directement (hors clic
@@ -2252,7 +2250,6 @@
     $('onbExisting').classList.add('hidden');
     $('onbPinStep').classList.remove('hidden');
     $('onbMsg').textContent = '';
-    setForgotMode(false);
     $('onbPinInput').value = '';
     $('onbPinConfirmInput').value = '';
     // 8 septembre 2026, puis 10 septembre 2026 (Connexion / Création de
@@ -2307,7 +2304,6 @@
 
   $('onbPinCancel').addEventListener('click', function (e) {
     e.preventDefault();
-    if (pendingForgot) { setForgotMode(false); return; }
     pendingPinUser = null;
     $('onbPinStep').classList.add('hidden');
     $('onbExisting').classList.remove('hidden');

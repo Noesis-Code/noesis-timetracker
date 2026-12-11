@@ -189,12 +189,12 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash [hidden] { display: none; }
 #bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
 #bootSplash .spIn::placeholder { color: #A59E96; }
-#bootSplash .bsOtp { position: relative; display: flex; gap: 8px; }
-#bootSplash .bsOtpB { flex: 1 1 0; min-width: 0; height: 64px; border-radius: 16px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
-#bootSplash .bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
+.bsOtp { position: relative; display: flex; gap: 8px; }
+.bsOtpB { flex: 1 1 0; min-width: 0; height: 64px; border-radius: 16px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+.bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
 #bootSplash .spO:disabled { opacity: .5; cursor: default; }
-#bootSplash .spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
-#bootSplash .spLk:disabled { opacity: .5; cursor: default; }
+.spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
+.spLk:disabled { opacity: .5; cursor: default; }
 #bootSplash .spHint { margin: 0; text-align: center; font-size: 14px; line-height: 1.4; color: #A59E96; }
 #bootSplash .spLegal { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #A59E96; }
 #bootSplash .spLegal a { color: #C4B9E6; }
@@ -455,16 +455,17 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
       var ttl = title || T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
-      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm', 'bsLockPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm', 'bsLockPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      $b('bsBack').hidden = bsReset; // code reçu par texto (mot de passe oublié) : un seul lien, « Renvoyer le code »
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
-      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPhoneView' ? $b('bsPhone') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f && !noFocus) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
     // Serveur en redéploiement (502/503/504, même en JSON sans champ error) ou coupure : message clair, jamais « Erreur serveur ». retry : un seul réessai après 3 s (vérification du code seulement, jamais l'envoi d'un code).
@@ -484,7 +485,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       });
     }
     var bsPwdName = '';
-    var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetCode = '';
+    var bsResetPhone = '';
+    var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetToken = '', bsResetProof = ''; // mot de passe oublié : preuve d'identification (ou session du verrou) et jeton remis après le bon code reçu par texto
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
     function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
     // Vue « Créez votre mot de passe » : la feuille reste ouverte (l'écran d'accueil n'est ni effacé par le filet de sécurité ni par app.js) jusqu'à l'enregistrement.
@@ -548,8 +550,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!pw || pw !== $b('bsPwdConfirm').value.trim() || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
       bsBusy = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; say('');
       var fail = function (e) { bsBusy = false; pwdState(); say(T(e && e.message || 'Réessayez')); };
-      if (bsReset) { // mot de passe oublié : code déjà vérifié, nouveau mot de passe, session posée par le serveur
-        post('/api/password/reset-code', { email: bsMail, code: bsResetCode, password: pw }).then(function (p) {
+      if (bsReset) { // mot de passe oublié : code reçu par texto déjà vérifié, nouveau mot de passe, session posée par le serveur
+        post('/api/password/reset-sms', { resetToken: bsResetToken, password: pw }).then(function (p) {
           bsBusy = false; bsReset = false; hold = false; removeSplash(); lockWanted = false;
           if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pw);
         }, fail);
@@ -599,9 +601,9 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     }
     function resendStart() { resendAt = Date.now() + 30000; if (resendTimer) clearInterval(resendTimer); resendTimer = setInterval(resendTick, 500); resendTick(); }
     function resendCode() {
-      if (bsBusy || $b('bsResend').disabled || !bsMail) return;
+      if (bsBusy || $b('bsResend').disabled || (!bsMail && !bsReset)) return;
       bsBusy = true; $b('bsResend').disabled = true; say('');
-      post(bsReset ? '/api/password/forgot-code' : '/api/email-code', { email: bsMail }).then(function () {
+      post(bsReset ? '/api/password/forgot-sms' : '/api/email-code', bsReset ? { proof: bsResetProof, phone: bsResetPhone } : { email: bsMail }).then(function () {
         bsBusy = false; $b('bsCode').value = ''; otpPaint(); bsCodeVal = ''; resendStart();
         say(T('Un nouveau code a été envoyé.')); try { $b('bsCode').focus(); } catch (er) { /* rien */ }
       }).catch(function (e) { bsBusy = false; $b('bsResend').disabled = false; resendTick(); say(T(e.message)); });
@@ -636,29 +638,35 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       bsBusy = true; say('');
       var done = function (p) {
         bsBusy = false;
-        if (bsReset) { bsResetCode = code; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
+        if (bsReset) { bsResetToken = p.resetToken; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
         if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode); return; }
         bsHold();
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p); // compte neuf ou sans mot de passe : « Créez / Choisissez un mot de passe »
       };
-      var req = bsReset ? post('/api/password/reset-code', { email: bsMail, code: code }, true) : post('/api/email-verify', { email: bsMail, code: code, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }, true);
+      var req = bsReset ? post('/api/password/reset-sms-verify', { proof: bsResetProof, code: code }, true) : post('/api/email-verify', { email: bsMail, code: code, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }, true);
       req.then(done).catch(function (e) {
         bsBusy = false;
         $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } // code refusé : on repart à zéro
         say(T(e.status && e.status < 500 && e.status !== 429 ? 'Code incorrect, veuillez réessayer.' : e.message));
       });
     }
-    // Mot de passe oublié : code par courriel (6 cases), nouveau mot de passe, puis l'app. fromLock : lancé depuis le verrou (✕ = déconnexion locale).
+    // Mot de passe oublié : code par TEXTO au numéro vérifié du compte (6 cases, comme le code courriel), nouveau mot de passe, puis l'app. Le compte est déjà identifié (preuve, ou session du verrou : fromLock, ✕ = déconnexion locale).
+    // Étape 1 : « Entrez votre numéro de téléphone » (un seul champ). Étape 2 : « Entrez le code ». Le serveur répond pareil que le numéro soit le bon ou non.
     function resetStart(email, fromLock) {
-      email = String(email || '').trim();
-      if (!validMail(email)) { say(T('Indiquez une adresse courriel valide (ex. nom@domaine.com).')); return; }
       if (bsBusy) return;
-      bsReset = true; bsResetFromLock = !!fromLock; bsMail = email; bsBusy = true; say('');
-      post('/api/password/forgot-code', { email: email }).then(function () {
-        bsBusy = false; bsHold();
-        var el = $b('bootSplash'); el.classList.add('bsSheet'); el.classList.remove('bsUnsheet'); $b('bsSheet').removeAttribute('inert');
-        $b('bsCode').value = ''; otpPaint(); view('bsCodeView'); resendStart();
-      }).catch(function (e) { bsBusy = false; bsReset = false; say(T(e.message)); });
+      bsReset = true; bsResetFromLock = !!fromLock; bsResetProof = fromLock ? '' : bsProof; bsResetPhone = '';
+      var el = $b('bootSplash'); bsHold(); el.classList.add('bsSheet'); el.classList.remove('bsUnsheet'); $b('bsSheet').removeAttribute('inert');
+      $b('bsPhone').value = ''; $b('bsPhoneGo').disabled = true; view('bsPhoneView');
+    }
+    function phoneOk() { return !!(window.Saisie && Saisie.toE164 && Saisie.toE164($b('bsPhone').value)); }
+    function phoneSend() {
+      if (bsBusy || !phoneOk()) return;
+      bsBusy = true; $b('bsPhoneGo').disabled = true; say('');
+      var phone = Saisie.toE164($b('bsPhone').value);
+      post('/api/password/forgot-sms', { proof: bsResetProof, phone: phone }).then(function () {
+        bsBusy = false; bsResetPhone = phone;
+        $b('bsCode').value = ''; otpPaint(); view('bsCodeView', T('Entrez le code')); resendStart();
+      }).catch(function (e) { bsBusy = false; $b('bsPhoneGo').disabled = !phoneOk(); if (e && e.status === 401 && !bsResetFromLock) { bsReset = false; view('bsChoices'); } say(T(e.message)); });
     }
     window.bsForgotStart = resetStart;
     function otpPaint() {
@@ -670,6 +678,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!t || done) return;
       if (t.closest('#bsEmailGo')) sendCode();
       else if (t.closest('#bsResend')) resendCode();
+      else if (t.closest('#bsPhoneGo')) phoneSend();
       else if (t.closest('#bsPwdNewGo')) pwdNext('new');
       else if (t.closest('#bsPwdConfGo')) pwdNext('conf');
       else if (t.closest('#bsLegalGo')) pwdNext('legal');
@@ -682,6 +691,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     document.addEventListener('input', function (e) {
       var id = e.target && e.target.id;
       if (id === 'bsEmail') mailState();
+      else if (id === 'bsPhone') $b('bsPhoneGo').disabled = !phoneOk() || bsBusy;
       else if (id === 'bsCode') {
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
         if (e.target.value.length === 6 && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
@@ -694,6 +704,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var id = e.target && e.target.id;
       if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
       else if (id === 'bsPwd' && $b('bsPwd').value.trim() && !bsBusy) verifyCode();
+      else if (id === 'bsPhone') phoneSend();
       else if (id === 'bsPwdNew') pwdNext('new');
       else if (id === 'bsPwdConfirm') pwdNext('conf');
     });
@@ -912,6 +923,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="email" class="spIn" id="bsEmail" placeholder="Adresse email" maxlength="254" autocomplete="email" aria-label="Mon courriel">
       <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
     </div>
+    <!-- Mot de passe oublié, étape 1 (11 déc. 2026) : un seul champ, le numéro du compte ; le code part par texto seulement s'il correspond au numéro vérifié (réponse identique sinon). -->
+    <div class="bsView" id="bsPhoneView" hidden>
+      <input type="tel" class="spIn" id="bsPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
+      <button type="button" class="spO spMain" id="bsPhoneGo" disabled>Continuer</button>
+    </div>
     <div class="bsView" id="bsCodeView" hidden>
       <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
       <button type="button" class="spLk" id="bsResend">Renvoyer le code</button>
@@ -1008,7 +1024,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <div id="onbDetailStep" class="hidden">
         <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
         <input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
+        <input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
         <button class="spO spMain" id="onbDetailNext" disabled>Continuer</button>
+        <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->
+        <div class="bsOtp hidden" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+        <button type="button" class="spLk hidden" id="onbPhoneResend">Renvoyer le code</button>
       </div>
       <div id="onbAiStep" class="hidden">
         <p class="lead">Connecter votre IA</p>
@@ -1055,13 +1075,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="password" id="onbPinConfirmInput" placeholder="Confirmez le mot de passe" maxlength="128" autocomplete="new-password" class="hidden">
       <button class="btn btn-primary btnBrique" id="onbPinSubmit">Valider</button>
       <p class="switchLink hidden" id="onbFaceIdRow"><a href="#" id="onbFaceIdLink">Se connecter avec Face ID</a></p>
-      <p class="switchLink"><a href="#" id="onbForgotLink">Mot de passe oublié</a></p>
-      <div id="onbForgot" class="hidden">
-        <p class="hint">Entrez le courriel de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.</p>
-        <input type="email" id="onbForgotEmail" placeholder="Courriel du compte" maxlength="254" autocomplete="email">
-        <button type="button" class="btn btn-primary btnBrique" id="onbForgotSend">Envoyer le lien</button>
-        <p id="onbForgotMsg" class="msg"></p>
-      </div>
     </div>
 
     
@@ -4225,18 +4238,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
      Design) : pose window.NOESIS_THEME_PALETTES, lu par app.js juste après.
      Doit être chargé avant app.js, comme i18n.js. Voir public/theme-palette.js
      et server/lib/theme.js (même source, consommée côté serveur via require). -->
-<!-- Mot de passe oublié : écran du lien reçu par courriel (?reset=…), et courriel obligatoire pour les comptes qui n'en ont pas encore. Hors de toute zone cachée. -->
-<div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
-  <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="resetPwdTitle">Choisissez un nouveau mot de passe</p>
-    <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="resetPwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <p class="hint pwdRuleHint" id="resetPwdHint" data-rule-for="resetPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
-    <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
-    <p id="resetPwdMsg" class="msg"></p>
-    <button type="button" class="activityEditCancel" id="resetPwdCancel">Annuler</button>
-  </div>
-</div>
 <div id="forceEmail" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forceEmailTitle">
   <div class="forcePwdCard cmpGlass">
     <p class="sectionTitle" id="forceEmailTitle">Ajoutez votre courriel</p>
@@ -4259,7 +4260,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <p class="spHint pwdRuleHint" data-rule-for="forcePwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <button type="button" class="spO spMain" id="forcePwdSave">Enregistrer</button>
     <p id="forcePwdMsg" class="spHint lockMsg" role="status"></p>
-    <button type="button" class="spLk hidden" id="forcePwdForgot">Mot de passe oublié</button>
   </div>
 </div>
 <script src="/theme-palette.js"></script>

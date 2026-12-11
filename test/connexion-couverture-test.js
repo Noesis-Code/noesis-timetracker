@@ -113,30 +113,37 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
     const old = await call('POST', '/auth/' + provider, { idToken: idt('v-' + provider, provider + '-vieux@exemple.com') });
     assert(old.status === 409 && !old.cookie && !db.prepare('SELECT 1 FROM users WHERE email = ?').get(provider + '-vieux@exemple.com'), P + ' : ancien client = message clair, aucun compte, aucune session');
   }
-  // 10. Mot de passe oublié : code courriel -> nouveau mot de passe -> session (jamais avant)
+  // 10. Mot de passe oublié : code par TEXTO au numéro vérifié -> nouveau mot de passe -> session (jamais avant), aucun courriel
+  const sms = require('../server/lib/sms');
   const idF = mk('oubli@exemple.com', PWD);
-  r = await call('POST', '/password/forgot-code', { email: 'oubli@exemple.com' });
-  const inconnu = await call('POST', '/password/forgot-code', { email: 'personne@exemple.com' });
-  assert(r.status === 200 && JSON.stringify(r.json) === JSON.stringify(inconnu.json) && !r.cookie, '10 mot de passe oublié : même réponse pour un courriel connu ou inconnu, aucune session');
-  const cF = lastCode('oubli@exemple.com');
-  r = await call('POST', '/password/reset-code', { email: 'oubli@exemple.com', code: cF === '000000' ? '000001' : '000000', password: NEW });
-  assert(r.status === 401 && !r.cookie && db.prepare('SELECT pin FROM users WHERE id = ?').get(idF).pin !== makePinRecord(NEW), '10 mauvais code : refusé, aucun changement, aucune session');
-  r = await call('POST', '/password/reset-code', { email: 'oubli@exemple.com', code: cF });
-  assert(r.status === 200 && !r.cookie, '10 vérification du code seule : aucune session');
-  r = await call('POST', '/password/reset-code', { email: 'oubli@exemple.com', code: cF, password: 'faible' });
+  db.prepare("UPDATE users SET phone = '+15145550142', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), idF);
+  const nMails = () => fs.readdirSync(process.env.NOESIS_MAIL_DIR).length;
+  const pf = (await emailProof('oubli@exemple.com')).json.proof;
+  const mails0 = nMails();
+  r = await call('POST', '/password/forgot-sms', { proof: pf, phone: '514 555 0142' });
+  assert(r.status === 200 && !r.cookie && JSON.stringify(r.json) === '{"ok":true}', '10 mot de passe oublié : code envoyé par texto, aucune session');
+  assert(nMails() === mails0, '10 aucun courriel envoyé pour le mot de passe oublié');
+  const cF = sms.testLastCode('+15145550142');
+  r = await call('POST', '/password/reset-sms-verify', { proof: pf, code: cF === '000000' ? '000001' : '000000' });
+  assert(r.status === 401 && !r.cookie && !r.json.resetToken, '10 mauvais code : refusé, aucune session');
+  r = await call('POST', '/password/reset-sms-verify', { proof: pf, code: cF });
+  assert(r.status === 200 && !r.cookie && !!r.json.resetToken, '10 bon code : jeton d\'un seul nouveau mot de passe, aucune session');
+  const rt = r.json.resetToken;
+  r = await call('POST', '/password/reset-sms', { resetToken: pf, password: NEW });
+  assert(r.status === 401 && !r.cookie, '10 la preuve d\'identification n\'est pas un jeton de réinitialisation');
+  r = await call('POST', '/password/reset-sms', { resetToken: rt, password: 'faible' });
   assert(r.status === 400 && !r.cookie, '10 mot de passe faible : refusé, aucune session');
-  r = await call('POST', '/password/reset-code', { email: 'oubli@exemple.com', code: cF, password: NEW });
+  r = await call('POST', '/password/reset-sms', { resetToken: rt, password: NEW });
   assert(r.status === 200 && !!r.cookie && r.json.id === idF, '10 code + nouveau mot de passe : session');
   const me = await call('GET', '/session/me', null, r.cookie);
   assert(me.json.userId === idF, '10 la session est celle du compte');
-  r = await call('POST', '/password/reset-code', { email: 'oubli@exemple.com', code: cF, password: NEW });
-  assert(r.status === 401 && !r.cookie, '10 le code est à usage unique');
-  r = await call('POST', '/password/forgot-code', { email: 'oubli@exemple.com' });
-  const cF2 = lastCode('oubli@exemple.com');
+  r = await call('POST', '/password/reset-sms', { resetToken: rt, password: NEW });
+  assert(r.status === 401 && !r.cookie, '10 le jeton est à usage unique');
+  r = await call('POST', '/password/reset-sms-verify', { proof: pf, code: cF });
+  assert(r.status === 401, '10 le code est à usage unique');
   for (let i = 0; i < 3; i++) await call('POST', '/session/login-password', { proof: (await emailProof('oubli@exemple.com')).json.proof, password: 'Mauvais-1-mot-de-passe!' });
   r = await call('POST', '/session/login-password', { proof: (await emailProof('oubli@exemple.com')).json.proof, password: NEW });
   assert(r.status === 429 && !r.cookie, '10 verrou de 30 min : 3 échecs, même le bon mot de passe est refusé');
-  assert(!!cF2, '10 deuxième code envoyé (renvoi)');
 
   // 11. Arrivée inachevée, reprise : même séquence, le mot de passe d'abord, puis la reprise à l'étape où l'on s'était arrêté
   const idR = mk('reprise@exemple.com', PWD, { step: 'details' });
@@ -210,6 +217,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert((await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, ck)).json.onboardingStep === 'details', '14a Profil -> Détails');
   blocked = await call('GET', '/activities', null, ck);
   assert(blocked.status === 403, '14a toujours fermé à l\'étape Détails');
+  db.prepare("UPDATE users SET phone = '+15145550143', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), idA); // numéro vérifié (parcours complet : test/telephone-verifie-test.js)
   assert((await call('PUT', '/profile/onboarding', { step: 'details', name: 'Gaspard' }, ck)).json.onboardingStep === 'ia', '14a Détails -> Mon IA');
   blocked = await call('GET', '/activities', null, ck);
   assert(blocked.status !== 403 || !blocked.json.needsOnboarding, '14a Mon IA et Activités ont besoin des routes de l\'app : ouvertes');

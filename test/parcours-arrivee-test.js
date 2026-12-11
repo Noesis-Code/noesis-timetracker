@@ -112,6 +112,9 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 200 && r.json.onboardingStep === 'details' && r.json.accountType === 'individu', 'profil : étape suivante « détails »');
   r = await call('GET', '/profile/' + id, null, cookie);
   assert(r.json.onboardingStep === 'details', 'reprise : le profil rapporte l\'étape en cours');
+  r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, cookie);
+  assert(r.status === 400 && r.json.needsPhone === true && db.prepare('SELECT onboardingStep FROM users WHERE id = ?').get(id).onboardingStep === 'details', 'détails sans numéro vérifié : refusé, étape inchangée');
+  db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run('+15145550150', new Date().toISOString(), id); // numéro vérifié (parcours complet : test/telephone-verifie-test.js)
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: '   ' }, cookie);
   assert(r.status === 400, 'détails : prénom vide refusé');
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, cookie);
@@ -229,6 +232,7 @@ app.use('/api', require('../server/routes/profile'));
   let c2 = r.cookie; const id2 = r.id;
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise' }, c2);
   assert(r.json.accountType === 'entreprise', 'type entreprise : compte entreprise');
+  db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run('+15145550151', new Date().toISOString(), id2);
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, c2);
   assert(r.status === 200 && r.json.name === 'Camille' && /^#[0-9a-f]+$/.test(r.json.lastName || ''), 'nom déjà pris : accepté, repère « #xxxx » sur le nom de famille');
 

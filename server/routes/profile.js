@@ -38,7 +38,7 @@ const MAX_POST_LENGTH = 2000;
 // Validation volontairement légère (format uniquement) : pas de vérification
 // réelle (aucun SMS/email de confirmation envoyé) — juste de quoi filtrer
 // une saisie manifestement incomplète ou invalide.
-const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone } = require('../../public/js/saisie'); // règles uniques de saisie
+const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone, toE164 } = require('../../public/js/saisie'); // règles uniques de saisie
 const emailCode = require('../lib/emailcode');
 const loginProof = require('../lib/loginproof');
 
@@ -544,11 +544,11 @@ router.get('/profile/export', (req, res) => {
 // (comme /public) : elle sert aussi à afficher l'identité publique d'un
 // tiers, seuls les trois champs sensibles sont gated.
 router.get('/profile/:id', (req, res) => {
-  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, onboardingStep FROM users WHERE id = ?').get(req.params.id);
+  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
@@ -563,7 +563,7 @@ function freeLastName(name, selfId) {
 }
 router.put('/profile/onboarding', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod, pin FROM users WHERE id = ?').get(req.userId);
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod, pin, phoneVerifiedAt FROM users WHERE id = ?').get(req.userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const body = req.body || {};
   const step = ONB_STEPS.indexOf(body.step);
@@ -579,6 +579,7 @@ router.put('/profile/onboarding', (req, res) => {
     if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Acceptez les conditions et la politique de confidentialité pour continuer.', needsPassword: true }); // Loi 25 : consentement explicite (case cochée)
     db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
+    if (!user.phoneVerifiedAt) return res.status(400).json({ error: 'Vérifiez votre numéro de téléphone pour continuer.', needsPhone: true }); // numéro obligatoire et confirmé par texto (11 déc. 2026)
     const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
     if (!name) return res.status(400).json({ error: user.accountType === 'entreprise' ? "Indiquez le nom de l'entreprise." : 'Indiquez votre prénom.' });
     db.prepare('UPDATE users SET name = ?, lastName = ?, shareProfile = 1 WHERE id = ?').run(name, freeLastName(name, user.id), user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
@@ -747,6 +748,7 @@ router.put('/profile/:id', (req, res) => {
   if (user.hideCompany) db.prepare('UPDATE users SET companyName = ?, managerName = ? WHERE id = ?').run(name, lastName, user.id);
 
   if (email !== normalizeEmail(user.email)) db.prepare('UPDATE users SET emailProvenAt = NULL WHERE id = ?').run(user.id); // courriel changé : plus prouvé
+  if (toE164(phone) !== toE164(user.phone)) db.prepare('UPDATE users SET phoneVerifiedAt = NULL WHERE id = ?').run(user.id); // un autre numéro doit être revérifié par texto
   db.prepare('UPDATE users SET name = ?, lastName = ?, phone = ?, email = ?, color = ?, theme = ?, lang = ?, shareProfile = ?, avatar = ?, contactShareEmail = ?, contactSharePhone = ?, communityNotifyEnabled = ? WHERE id = ?')
     .run(shownName, user.hideCompany ? null : (lastName || null), phone || null, email || null, color, theme, lang, shareProfile, avatar, contactShareEmail ? 1 : 0, contactSharePhone ? 1 : 0, communityNotifyEnabled ? 1 : 0, user.id);
 
@@ -851,7 +853,7 @@ function arrivalNeverDone(user) {
 }
 function loginBody(user) {
   return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
- termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
+ termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, phoneVerified: !!user.phoneVerifiedAt, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -957,35 +959,71 @@ router.post('/session/login-password', (req, res) => {
   res.json(Object.assign(loginBody(user), { passkeyCount: require('../lib/passkeys').count(user.id) }));
 });
 
-// Mot de passe oublié (11 déc. 2026) : code à 6 chiffres envoyé au courriel (même mécanique que la connexion, usage 'reset'), puis nouveau mot de passe ; la session n'existe qu'après. Réponse identique que le courriel soit connu ou non.
-router.post('/password/forgot-code', async (req, res) => {
-  if (emailCode.ipLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans quelques minutes.' });
-  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
-  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
-  if (emailCode.mailLimited(email, 'reset')) return res.status(429).json({ error: 'Trop de codes demandés, réessayez plus tard.' });
-  const known = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email);
-  if (known) {
-    const code = emailCode.issue(email, 'reset');
-    if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[password/forgot-code] (local) code pour ' + email + ' : ' + code);
-    try {
-      await sendMail({ to: email, subject: 'Noèsis : votre code ' + code, html: '<p>Votre code Noèsis : <b style="font-size:28px;letter-spacing:6px">' + code + '</b></p><p>Il est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.</p>', text: 'Votre code Noèsis : ' + code + '\n\nIl est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.' });
-    } catch (e) { console.error('[password/forgot-code] échec de l’envoi : ' + (e && e.message ? e.message : e)); }
-  }
-  res.json(CODE_SENT);
+// Téléphone vérifié (11 déc. 2026, Émilien) : à l'étape Détails de l'arrivée (et à la prochaine connexion d'un compte ancien sans numéro vérifié), le numéro est confirmé par un code reçu par texto.
+// Le numéro vérifié (format international) sert, seul, à refaire un mot de passe oublié : pour pirater un compte il faut ET le courriel (ou Apple/Google) ET le téléphone.
+const sms = require('../lib/sms');
+const smsFail = (res, e) => (e && e.status ? res.status(e.status).json({ error: e.message }) : res.status(503).json({ error: sms.UNAVAILABLE }));
+const PHONE_BAD = 'Indiquez un numéro de téléphone valide.';
+const SMS_BAD = 'Code incorrect, veuillez réessayer.';
+router.post('/profile/phone-code', async (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  const phone = toE164(req.body && req.body.phone);
+  if (!phone) return res.status(400).json({ error: PHONE_BAD });
+  try { await sms.send(phone, 'verify', req.ip || 'inconnu', Date.now(), req.userId); } catch (e) { return smsFail(res, e); }
+  res.json({ ok: true });
 });
-router.post('/password/reset-code', (req, res) => {
-  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
-  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+router.post('/profile/phone-verify', async (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (loginIpLimited('tel:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const phone = toE164(req.body && req.body.phone);
+  if (!phone) return res.status(400).json({ error: PHONE_BAD });
+  if (!(await sms.verify(phone, 'verify', String((req.body && req.body.code) || '').trim()))) return res.status(401).json({ error: SMS_BAD });
+  // Un numéro déjà vérifié sur un AUTRE compte n'est pas repris (dit seulement à qui vient de prouver qu'il le possède).
+  if (db.prepare('SELECT 1 FROM users WHERE phone = ? AND phoneVerifiedAt IS NOT NULL AND id != ?').get(phone, req.userId)) return res.status(409).json({ error: 'Ce numéro est déjà associé à un compte.' });
+  db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run(phone, new Date().toISOString(), req.userId);
+  res.json({ ok: true, phone, phoneVerified: true });
+});
+
+// Mot de passe oublié (11 déc. 2026) : le compte est déjà identifié (preuve d'identification, ou session du verrou) ; le code part UNIQUEMENT par texto vers son numéro vérifié.
+// Étapes : forgot-sms (envoi), reset-sms-verify (code juste -> jeton d'un seul nouveau mot de passe), reset-sms (nouveau mot de passe -> session). Plus aucun code par courriel pour cette fonction.
+function resetTarget(req) {
+  const pr = loginProof.read(req.body && req.body.proof);
+  const id = pr ? pr.userId : req.userId;
+  const u = id ? db.prepare('SELECT id, phone, phoneVerifiedAt FROM users WHERE id = ?').get(id) : null;
+  return u && u.phone && u.phoneVerifiedAt && toE164(u.phone) ? { user: u, phone: toE164(u.phone) } : { user: u || null, phone: null };
+}
+router.post('/password/forgot-sms', async (req, res) => {
+  const t = resetTarget(req);
+  if (!t.user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  if (!t.phone) return res.status(409).json({ error: 'Contactez l’assistance.', noPhone: true }); // compte sans numéro vérifié : pas de contournement par courriel
+  // Le numéro saisi doit être celui du compte (comparaison en E.164). Réponse, limites et délai identiques qu'il corresponde ou non : aucun texto n'est envoyé s'il ne correspond pas, rien n'est divulgué.
+  const typed = toE164(req.body && req.body.phone);
+  if (!typed) return res.status(400).json({ error: PHONE_BAD });
+  try {
+    if (typed === t.phone) await sms.send(t.phone, 'reset', req.ip || 'inconnu', Date.now(), t.user.id);
+    else await sms.sendBlank(typed, req.ip || 'inconnu', t.user.id);
+  } catch (e) { return smsFail(res, e); }
+  res.json({ ok: true });
+});
+router.post('/password/reset-sms-verify', async (req, res) => {
+  if (loginIpLimited('rs:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const t = resetTarget(req);
   const code = String((req.body && req.body.code) || '').trim();
+  if (!t.user || !t.phone || !(await sms.verify(t.phone, 'reset', code))) return res.status(401).json({ error: SMS_BAD });
+  res.json({ ok: true, resetToken: loginProof.issue(t.user.id, Date.now(), 'smsreset') });
+});
+router.post('/password/reset-sms', (req, res) => {
+  if (loginIpLimited('rp:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const token = String((req.body && req.body.resetToken) || '');
   const password = String((req.body && req.body.password) || '').trim();
-  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code, 'reset', req.ip || 'inconnu')) return res.status(401).json({ error: CODE_BAD });
-  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
-  if (!user) return res.status(401).json({ error: CODE_BAD });
-  if (!password) return res.json({ ok: true }); // vérification du code seule (non consommé) : la feuille passe ensuite au nouveau mot de passe
+  const g = loginProof.read(token, Date.now(), 'smsreset');
+  if (!g) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(g.userId);
+  if (!user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
   const strength = checkPasswordStrength(password);
-  if (!strength.ok) return res.status(400).json({ error: strength.error }); // le code reste valable : on peut réessayer
-  if (!emailCode.consume(email, 'reset')) return res.status(401).json({ error: CODE_BAD });
-  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL, emailProvenAt = ? WHERE id = ?').run(makePinRecord(password), new Date().toISOString(), user.id);
+  if (!strength.ok) return res.status(400).json({ error: strength.error }); // le jeton reste valable : on peut réessayer
+  if (!loginProof.consume(token, Date.now(), 'smsreset')) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(password), user.id);
   bumpSessionEpoch(user.id); // tous les autres appareils sont déconnectés
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   setSessionCookie(req, res, user.id, { passkeyGrant: true });
