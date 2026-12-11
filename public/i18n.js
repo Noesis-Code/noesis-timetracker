@@ -1087,7 +1087,7 @@
     'Saisissez le code reçu par courriel.': 'Enter the code received by email.',
     'Créez votre mot de passe': 'Create your password',
     'Entrez le code': 'Enter the code',
-    'Conditions et règlement': 'Terms and rules',
+    'Conditions et politiques': 'Terms and policies',
     'Code à 6 chiffres': '6-digit code',
     'Changer de courriel': 'Change email',
     'Renvoyer le code': 'Resend the code',

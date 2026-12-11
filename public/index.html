@@ -455,7 +455,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et règlement', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -942,7 +942,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
       <button type="button" class="spO spMain" id="bsPwdConfGo" disabled>Continuer</button>
     </form>
-    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Conditions et règlement », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
+    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Conditions et politiques », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
     <div class="bsView" id="bsLegalView" hidden>
       <div class="bsRows">
         <button type="button" class="bsRow" id="bsTermsLink"><span>Conditions d'utilisation</span><span class="bsRowGo">Lire ›</span></button>
