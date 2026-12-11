@@ -162,6 +162,7 @@ const SUITE_FILES = [
   'compte-a-staging-test.js',
   'oauth-test.js',
   'verrou-test.js',
+  'case-cochee-test.js',
   'parcours-arrivee-test.js',
   'compte-existant-test.js',
   'oauth-mot-de-passe-test.js',
@@ -606,6 +607,9 @@ async function main() {
   let vkOk = true;
   try { await runChild('verrou-test.js'); } catch (e) { vkOk = false; }
   assert(vkOk, 'mot de passe pour tous, consentement serveur, déverrouillage (test/verrou-test.js) passe');
+  let ccOk = true;
+  try { await runChild('case-cochee-test.js'); } catch (e) { ccOk = false; }
+  assert(ccOk, 'case « J accepte » cochée visible (test/case-cochee-test.js) passe');
   let paOk = true;
   try { await runChild('parcours-arrivee-test.js'); } catch (e) { paOk = false; }
   assert(paOk, 'parcours d arrivée (test/parcours-arrivee-test.js) passe');
