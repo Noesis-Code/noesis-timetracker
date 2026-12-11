@@ -124,7 +124,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(/id="bsClose"/.test(html) && /id="lockExit"/.test(html) && /id="forcePwdLogout"[^>]*aria-label="Fermer"/.test(html), 'chaque vue d\'accès a une ✕ (feuille, verrou, migration de l\'ancien code)');
   assert(/window\.bsPwdExit/.test(appJs) && !/location\.reload\(\); return; \} \/\/ reprise/.test(html), 'sortie de « Créez votre mot de passe » = déconnexion locale (pas de boucle)');
   assert(/id="forcePwdForgot"/.test(html) && /\/api\/password\/forgot/.test(appJs) && !/Se déconnecter<\/button>\s*<\/div>\s*<\/div>\s*<script src="\/theme-palette/.test(html), 'migration : « Mot de passe oublié ? » par courriel, plus de « Se déconnecter » doublon');
-  assert(/T\('Bienvenue \{name\}'/.test(html) && !/Bienvenue \{name\} !/.test(html) && /"Bienvenue \{name\}": "Welcome \{name\}"/.test(fs.readFileSync(path.join(pub, 'i18n.js'), 'utf8')), 'titre « Bienvenue {prénom} » sans point d\'exclamation, traduit');
+  assert(/T\('Bienvenue \{name\}\.'/.test(html) && /"Bienvenue \{name\}\.": "Welcome \{name\}\."/.test(fs.readFileSync(path.join(pub, 'i18n.js'), 'utf8')), 'titre « Bienvenue {prénom} » sans point d\'exclamation, traduit');
   const comp = fs.readFileSync(path.join(pub, 'css/composants.css'), 'utf8');
   assert(!/\.cmpEye::before[^\n]*circle/.test(comp), 'œil : plus de pupille, seulement la fente');
   assert(/id="bsPwdConfirm"[^>]*autocomplete="new-password"/.test(html) && html.indexOf('id="bsPwdConfirm"') < html.indexOf('id="bsTerms"') && html.indexOf('id="bsTerms"') < html.indexOf('id="bsPwdNewGo"'), 'création : confirmation puis case de consentement, puis Continuer');
@@ -132,7 +132,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(rules.length >= 4 && rules.every((r) => /data-rule-for="/.test(r) && / hidden>/.test(r)), 'phrase des règles : cachée d\'emblée partout (création, migration, reset, Réglages)');
   assert(!/id="lockScreen"[\s\S]{0,900}10 caractères/.test(html) && !/id="bsPassView"[\s\S]{0,700}10 caractères/.test(html), 'aucune phrase de règles sur la connexion ni le déverrouillage');
   assert(/data-rule-for/.test(fs.readFileSync(path.join(pub, 'js/saisie.js'), 'utf8')), 'comportement unique d\'affichage de la règle dans saisie.js');
-  assert(/#bootSplash \.spChk input:checked \{[^}]*background: rgb\(var\(--good-rgb\)\)/.test(html) && /--good-rgb: 111, 201, 160/.test(fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : vert plein (opacité du bouton Continuer), jeton existant');
+  assert(/#bootSplash \.spChk input:checked \{[^}]*background: rgba\(243, 238, 232, \.05\)/.test(html) && !/good-rgb/.test(html + fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : cochée = verre des champs, aucun vert');
   const css = fs.readFileSync(path.join(pub, 'css/reglages.css'), 'utf8');
   assert(!/#lockScreen[^{]*\{[^}]*#[0-9a-fA-F]{3,8}\b/.test(css), 'écran de verrouillage : aucune couleur en dur');
 
