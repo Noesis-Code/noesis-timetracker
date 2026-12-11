@@ -29,6 +29,7 @@
 
   /* ---- États (réussite, alerte, danger) ---- */
   --good-text: #6FC9A0;
+  --good-rgb: 111, 201, 160;   /* même vert en composantes : case de consentement (exception R12, 11 déc. 2026) */
   --warn-orange: #C4B9E6;
   --warn-text-1: #C4B9E6;
   --warn-text-2: #C4B9E6;

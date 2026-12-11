@@ -198,7 +198,8 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spLegal { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #A59E96; }
 #bootSplash .spLegal a { color: #C4B9E6; }
 #bootSplash .spChk { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 13px; line-height: 1.4; color: #A59E96; cursor: pointer; }
-#bootSplash .spChk input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #9C8CC8; }
+#bootSplash .spChk input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; appearance: none; -webkit-appearance: none; border-radius: 6px; border: 1px solid rgba(243, 238, 232, .12); background: transparent; cursor: pointer; }
+#bootSplash .spChk input:checked { background: rgba(var(--good-rgb), .05); border-color: rgba(var(--good-rgb), .5); }   /* vert sémantique à l'opacité du fond des champs .spIn (.05), sans coche */
 #bootSplash .spChk a { color: #C4B9E6; }
 body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
 #bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
@@ -412,14 +413,14 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue !' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
       var ttl = title || T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
-      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
@@ -443,16 +444,20 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
       try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
       bsNoTerms = noTerms === true; $b('bsTerms').closest('label').hidden = bsNoTerms;
-      $b('bsPwdNew').value = ''; $b('bsTerms').checked = false; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView');
+      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; document.querySelector('[data-rule-for="bsPwdNew"]').hidden = true; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView');
       return true;
     };
     function savePwd() {
       var pw = $b('bsPwdNew').value.trim();
-      if (!pw || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
+      if (!pw || pw !== $b('bsPwdConfirm').value.trim() || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
       bsBusy = true; $b('bsPwdNewGo').disabled = true; say('');
       window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
     }
-    function pwdState() { var pw = $b('bsPwdNew').value.trim(); $b('bsPwdNewGo').disabled = !pw || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw)); }
+    function pwdState() {
+      var pw = $b('bsPwdNew').value.trim(), cf = $b('bsPwdConfirm').value.trim(), diff = !!cf && pw !== cf;
+      if (!$b('bsPwdNewView').hidden) say(diff ? T('Les mots de passe diffèrent.') : '');
+      $b('bsPwdNewGo').disabled = !pw || diff || pw !== cf || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw));
+    }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
       var email = $b('bsEmail').value.trim();
@@ -478,7 +483,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         if (p.needsPassword) { // double vérification : vue « Bienvenue {prénom} », le mot de passe en plus du code (aucune session avant)
           bsCodeVal = body.code; $b('bsPwd').value = ''; $b('bsUserP').value = bsMail;
           $b('bsPassFace').hidden = !(typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable()); // Face ID : seulement si une clé d'accès existe sur cet appareil
-          view('bsPassView', T('Bienvenue {name} !', { name: p.name || '' })); passState();
+          view('bsPassView', T('Bienvenue {name}', { name: p.name || '' })); passState();
           return;
         }
         if (p.isNew) bsHold(); else removeSplash(); // nouveau compte : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsEmailDone)
@@ -517,7 +522,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
         if (e.target.value.length === 6 && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
       } else if (id === 'bsPwd') passState();
-      else if (id === 'bsPwdNew') pwdState();
+      else if (id === 'bsPwdNew' || id === 'bsPwdConfirm') pwdState();
     });
     document.addEventListener('change', function (e) { var i = e.target && e.target.id; if (i === 'bsEmail') mailState(); else if (i === 'bsTerms') pwdState(); }); // remplissage automatique du courriel
     document.addEventListener('keydown', function (e) {
@@ -525,7 +530,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       var id = e.target && e.target.id;
       if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
       else if (id === 'bsPwd' && $b('bsPwd').value.trim() && !bsBusy) verifyCode();
-      else if (id === 'bsPwdNew') savePwd();
+      else if (id === 'bsPwdNew' || id === 'bsPwdConfirm') savePwd();
     });
 
     // Clavier (app native : la page ne se déplace pas) : la feuille se pose juste au-dessus. Événements du plugin Keyboard, puis visualViewport en secours.
@@ -759,7 +764,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     <div class="bsView" id="bsPwdNewView" hidden>
       <input type="text" id="bsUser" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
       <input type="password" class="spIn" id="bsPwdNew" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Mot de passe">
-      <p class="spHint">10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
+      <p class="spHint pwdRuleHint" data-rule-for="bsPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
+      <input type="password" class="spIn" id="bsPwdConfirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" enterkeyhint="go" aria-label="Confirmer le mot de passe">
       <label class="spChk"><input type="checkbox" id="bsTerms"> <span>J'accepte les <a href="#" id="bsTermsLink">conditions</a> et la <a href="#" id="bsPrivacyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</span></label>
       <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
     </div>
@@ -3107,7 +3113,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
                 <input type="password" id="settingsCurrentPin" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password">
                 <input type="password" id="settingsNewPin" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
                 <input type="password" id="settingsNewPinConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-                <p class="hint pwdRules">10 caractères ou plus.</p>
+                <p class="hint pwdRules pwdRuleHint" data-rule-for="settingsNewPin" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
               </div>
               <button id="settingsPinSaveBtn" class="btn btn-primary btn-small">Changer mon mot de passe</button>
               </div>
@@ -4062,7 +4068,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
   <div class="forcePwdCard cmpGlass">
     <p class="sectionTitle" id="resetPwdTitle">Choisissez un nouveau mot de passe</p>
-    <p class="hint" id="resetPwdHint">10 caractères ou plus.</p>
+    <p class="hint pwdRuleHint" id="resetPwdHint" data-rule-for="resetPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <input type="password" id="resetPwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
@@ -4085,9 +4091,10 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
   <div class="forcePwdCard">
     <button type="button" class="cmpClose" id="forcePwdLogout" aria-label="Fermer"></button>
     <h2 id="forcePwdTitle">Choisissez un nouveau mot de passe</h2>
-    <p class="spHint">Votre ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
+    <p class="spHint">Votre ancien code à 4 chiffres est remplacé par un mot de passe solide.</p>
     <input type="password" class="spIn hidden" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password">
     <input type="password" class="spIn" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <p class="spHint pwdRuleHint" data-rule-for="forcePwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
     <input type="password" class="spIn" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
     <button type="button" class="spO spMain" id="forcePwdSave">Enregistrer</button>
     <p id="forcePwdMsg" class="spHint lockMsg" role="status"></p>

@@ -29,6 +29,16 @@
     return '';
   }
 
+  // Phrase des règles : tout élément portant data-rule-for="<id du champ>" et hidden apparaît dès le 1er caractère tapé dans ce champ, puis reste affiché (création et changement de mot de passe seulement).
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('input', function (e) {
+      var el = e.target;
+      if (!el || !el.id || !el.value) return;
+      var hints = document.querySelectorAll('[data-rule-for="' + el.id + '"]');
+      for (var i = 0; i < hints.length; i++) hints[i].hidden = false;
+    });
+  }
+
   return { EMAIL_RE: EMAIL_RE, normalizeEmail: normalizeEmail, isValidEmail: isValidEmail, normalizePhone: normalizePhone, isValidPhone: isValidPhone,
     PASSWORD_MIN: PASSWORD_MIN, PASSWORD_MAX: PASSWORD_MAX, MSG_PASSWORD_MIN: MSG_PASSWORD_MIN, passwordProblem: passwordProblem };
 });
