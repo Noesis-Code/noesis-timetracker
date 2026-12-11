@@ -58,18 +58,15 @@
     var app = $('app'); if (app) app.setAttribute('inert', '');
     return true;
   }
-  // Connexion Apple/Google d'un compte qui a un mot de passe : la session serveur existe déjà, mais l'app ne s'ouvre qu'après le mot de passe (ou Face ID), comme après courriel + code.
-  function engageNow(p, then) {
-    if (locked || !p || typeof window.bsLockNow !== 'function') return false;
-    if (!window.bsLockNow({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
-    locked = true; started = true; afterUnlock = then || null;
-    var app = $('app'); if (app) app.setAttribute('inert', '');
-    return true;
-  }
   // La feuille est montée (après le N de chargement) : Face ID se lance seul s'il est activé ; annulé ou échoué, le champ mot de passe reste là.
+  // Face ID automatique, jamais un bouton : une seule tentative par affichage de la feuille (aucune relance après un échec ou une annulation) ; sinon le champ mot de passe prend le focus.
+  var autoTried = false;
+  function focusPwd() { var f = $('bsLockPwd'); if (f) try { f.focus(); } catch (e) { /* rien */ } }
   window.addEventListener('bsLockShown', function () {
     if (!locked) return;
-    if (faceIdOn()) setTimeout(function () { if (locked) faceId(true); }, 350);
+    autoTried = false;
+    if (faceIdOn()) setTimeout(function () { if (locked && !autoTried) { autoTried = true; faceId(true); } }, 350);
+    else focusPwd();
   });
   function submit() {
     var pw = $('bsLockPwd').value.trim();
@@ -84,7 +81,7 @@
     if (busy) return;
     var p = profile();
     if (nativeOn()) {
-      nativeAuth().then(unlock, function () { if (!auto) say(T('Face ID n’a pas pu vous reconnaître.')); });
+      nativeAuth().then(unlock, function () { focusPwd(); });
     } else if (webOn()) {
       busy = true;
       api('POST', '/api/passkey/login/options', {})
@@ -95,7 +92,7 @@
           // la clé choisie est celle d'un autre compte : la session a changé, on repart de la connexion complète
           api('POST', '/api/session/logout', {}).catch(function () {}).then(function () { location.reload(); });
         })
-        .catch(function (err) { if (!auto && !(err && (err.name === 'NotAllowedError' || err.name === 'AbortError'))) say((err && err.message) || T('Face ID n’a pas pu vous reconnaître.')); })
+        .catch(function (err) { focusPwd(); if (!(err && (err.name === 'NotAllowedError' || err.name === 'AbortError'))) say((err && err.message) || T('Face ID n’a pas pu vous reconnaître.')); })
         .then(function () { busy = false; sync(); });
     }
   }
@@ -104,10 +101,9 @@
     var t = e.target && e.target.closest ? e.target : null;
     if (!t || !locked) return;
     if (t.closest('#bsLockGo')) submit();
-    else if (t.closest('#bsLockBio')) faceId(false);
     else if (t.closest('#bsLockForgot')) {
       var pr = profile();
-      api('POST', '/api/password/forgot', { email: (pr && pr.email) || '' }).then(function (r) { say(T((r && r.message) || 'Un lien vient d’être envoyé.')); }, function (er) { say(T((er && er.message) || 'Réessayez')); });
+      if (typeof window.bsForgotStart === 'function') window.bsForgotStart((pr && pr.email) || '', true); // code par courriel, nouveau mot de passe, puis l'app
     }
   });
   document.addEventListener('input', function (e) { if (e.target && e.target.id === 'bsLockPwd') sync(); });
@@ -151,9 +147,9 @@
 
   TMT.lock = {
     eligible: eligible,
-    engageNow: engageNow,
     engage: engage,                         // engage(profil, true) : lancement à froid uniquement
     isLocked: function () { return locked; },
+    release: function () { locked = false; busy = false; afterUnlock = null; var app = $('app'); if (app) app.removeAttribute('inert'); }, // sortie du verrou par « Mot de passe oublié » (nouveau mot de passe = nouvelle session)
     offerFaceId: offer,
     bindSettings: bindSettings,
     settingsActive: function () { return !!settings; },

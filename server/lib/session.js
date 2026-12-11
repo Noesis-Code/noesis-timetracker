@@ -353,6 +353,7 @@ module.exports = {  middleware,
   markReauth,
   hasRecentReauth,
   hasPasskeyGrant,
+  getSecret,
   IDLE_ENTREPRISE_MS,
   REAUTH_MS,
 };

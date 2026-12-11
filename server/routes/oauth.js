@@ -5,11 +5,13 @@ const oauth = require('../lib/oauth');
 const { createUser } = require('../lib/usercreate');
 const { setSessionCookie, requireAuth, markReauth, bumpSessionEpoch } =require('../lib/session');
 const profile = require('./profile');
+const proof = require('../lib/loginproof');
 const { isValidEmail } = require('../../public/js/saisie');
 
 const router = express.Router();
 const PALETTE = ['#A04B52', '#A0674B', '#A0864B', '#83A04B', '#4BA075', '#4B98A0', '#4B75A0', '#594BA0', '#914BA0']; // même palette que POST /api/profile
 const MESSAGES = {
+  client_ancien: [409, 'Mise à jour requise : fermez puis rouvrez l’application.'],
   jeton_invalide: [401, 'Connexion refusée. Réessayez.'],
   jeton_expire: [401, 'Connexion expirée. Réessayez.'],
   courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
@@ -54,6 +56,10 @@ async function signIn(provider, req, res) {
   if (profile.loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
   let info;
   try { info = await oauth.verifyIdToken(provider, req.body && req.body.idToken); } catch (e) { return fail(res, e); }
+  // Algorithme de connexion (11 déc. 2026) : Apple/Google prouvent la personne mais n'ouvrent JAMAIS la session. La réponse est une preuve d'identification (server/lib/loginproof.js, 10 min, un seul usage) ;
+  // la session n'est posée qu'après le mot de passe (POST /api/session/login-password) ou le choix du premier mot de passe (POST /api/profile/:id/set-pin avec la preuve).
+  // body.v === 2 : client qui connaît ce protocole ; un ancien client en cache reçoit un message clair (409), jamais une page cassée, et aucun compte n'est créé.
+  if (!req.body || req.body.v !== 2) return fail(res, { code: 'client_ancien' });
   let isNew = false;
   const link = db.prepare('SELECT userId FROM user_oauth WHERE provider = ? AND sub = ?').get(provider, info.sub);
   let userId = link && link.userId;
@@ -73,8 +79,9 @@ async function signIn(provider, req, res) {
   }
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
   if (!user) return fail(res, {});
-  setSessionCookie(req, res, user.id, { passkeyGrant: true }); // Apple/Google vient de prouver la personne : Face ID peut être proposé tout de suite (comme après un code courriel)
-  res.status(isNew ? 201 : 200).json({ user: profileOf(user), isNew });
+  // Aucun cookie ici. state : 'create' (compte neuf), 'choose' (existant sans mot de passe), 'login' (avec mot de passe).
+  const state = isNew ? 'create' : user.pin ? 'login' : 'choose';
+  res.status(isNew ? 201 : 200).json({ state, isNew, proof: proof.issue(user.id), id: user.id, name: user.name, email: user.email || null, termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null });
 }
 router.post('/auth/apple', (req, res) => signIn('apple', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));
 router.post('/auth/google', (req, res) => signIn('google', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));

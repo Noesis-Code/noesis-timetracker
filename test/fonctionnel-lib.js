@@ -55,7 +55,17 @@ function client(base, tz) {
     const dir = MAIL_DIRS.get(base);
     const mails = fs.readdirSync(dir).sort().map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'))).filter((m) => m.to === String(email).toLowerCase());
     const code = mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
-    return call('POST', '/api/email-verify', { email, code, password, lang: 'fr' });
+    const v = await call('POST', '/api/email-verify', { email, code, lang: 'fr', v: 2 });
+    if (v.status !== 200 || !v.body || v.body.state !== 'login') return v; // compte neuf ou sans mot de passe : preuve seulement, aucune session
+    if (password === undefined) return { status: 200, body: Object.assign({ needsPassword: true }, v.body), headers: v.headers };
+    return call('POST', '/api/session/login-password', { proof: v.body.proof, password });
+  }
+  // Compte neuf ou sans mot de passe (client actuel) : code -> preuve -> premier mot de passe avec consentement = session.
+  async function codeCreate(email, password) {
+    const v = await codeLogin(email);
+    if (!v.body || !v.body.proof) return v;
+    const r = await call('POST', '/api/profile/' + v.body.id + '/set-pin', { pin: password, termsAccepted: true, proof: v.body.proof });
+    return { status: v.status, body: Object.assign({ isNew: v.body.isNew }, r.body), headers: r.headers, setPinStatus: r.status };
   }
   // Création de profil (POST /api/profile) : le courriel doit être prouvé par un code. Sauf si le test fournit lui-même emailCode (même vide, pour tester le refus), on le demande et on le lit ici.
   async function proveEmail(email) {
@@ -68,7 +78,7 @@ function client(base, tz) {
     if (u === '/api/profile' && !('emailCode' in b) && b.email) b = Object.assign({}, b, { emailCode: await proveEmail(b.email) });
     return call('POST', u, b);
   }
-  return { codeLogin, proveEmail, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post, put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
+  return { codeLogin, codeCreate, proveEmail, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post, put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
 }
 
 // Crée un profil (connecte le client) puis une activité personnelle.

@@ -98,7 +98,7 @@
     "Nom du responsable": "Name of the person in charge",
     "Indiquez le nom de l'entreprise.": "Enter the company name.",
     "Indique le nom du responsable.": "Enter the name of the person in charge.",
-    "Mot de passe oublié ?": "Forgot your password?",
+    "Mot de passe oublié": "Forgot password",
     "Entrez le courriel de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe.": "Enter your account email: we will send you a link to choose a new password.",
     "Courriel du compte": "Account email",
     "Envoyer le lien": "Send the link",
@@ -1100,7 +1100,7 @@
     // Feuille « Continuer avec » : courriel et code (10 déc. 2026)
     'Continuer avec': 'Continue with',
     'Mot de passe': 'Password',
-    'Mot de passe oublié ?': 'Forgot your password?',
+    'Mot de passe oublié': 'Forgot password',
     'Un lien vient d’être envoyé.': 'A link has just been sent.',
     'Pas de connexion. Réessayez.': 'No connection. Try again.',
     'Réessayez': 'Try again',

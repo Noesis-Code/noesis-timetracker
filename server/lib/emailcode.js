@@ -9,7 +9,7 @@ const db = require('../db');
 const TTL_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;          // par source
 const MAX_GLOBAL = 25;           // toutes sources confondues
-const PURPOSES = ['login', 'reauth'];
+const PURPOSES = ['login', 'reauth', 'reset'];
 const iso = (ms) => new Date(ms).toISOString();
 const hash = (salt, email, purpose, code) => crypto.createHmac('sha256', salt).update(email + ':' + purpose + ':' + code).digest('hex');
 const okPurpose = (p) => (PURPOSES.includes(p) ? p : 'login');

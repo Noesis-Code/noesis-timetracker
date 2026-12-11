@@ -40,6 +40,7 @@ const MAX_POST_LENGTH = 2000;
 // une saisie manifestement incomplète ou invalide.
 const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone } = require('../../public/js/saisie'); // règles uniques de saisie
 const emailCode = require('../lib/emailcode');
+const loginProof = require('../lib/loginproof');
 
 // Langues proposées par l'interface (voir public/i18n.js). Le français est
 // la langue par défaut de tout nouveau compte depuis le 9 septembre 2026
@@ -902,27 +903,87 @@ router.post('/email-verify', (req, res) => {
   const code = String((req.body && req.body.code) || '').trim();
   if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code, 'login', req.ip || 'inconnu')) return res.status(401).json({ error: CODE_BAD });
   const known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
-  if (known && known.pin) { // double vérification : le mot de passe en plus du code (le code reste valable pour l'étape suivante)
-    const pin = String((req.body && req.body.password) || '').trim();
-    if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.name }); // legacyCode : ancien code à chiffres (le client le dit dans la même feuille « Bienvenue ») // seul le prénom, et seulement après un code valide : aucune autre donnée, aucune session avant le mot de passe
-    const state = pin.length > 128 ? 'bad' : checkPin(known, pin);
-    if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
-    if (state === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+  // Algorithme de connexion (11 déc. 2026) : le code prouve l'adresse mais n'ouvre JAMAIS la session. Client v2 : on consomme le code et on remet une preuve d'identification
+  // (server/lib/loginproof.js) ; la session n'est posée qu'après le mot de passe (POST /api/session/login-password) ou le choix du premier mot de passe (set-pin + preuve).
+  const v2 = !!(req.body && req.body.v === 2);
+  if (v2) {
+    if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
+    if (known) {
+      db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
+      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
+    }
+    const name = (email.split('@')[0] || 'Moi').slice(0, 40);
+    const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
+    const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
+    const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
+    const { id } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
+    db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), id);
+    return res.status(201).json({ state: 'create', isNew: true, proof: loginProof.issue(id), id, name, lastName, termsExplicit: false, onboardingStep: 'profil' });
   }
-  if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
+  // Ancien client (page en cache) : seul le chemin « compte avec mot de passe, code + mot de passe dans la même demande » reste ; tout le reste (compte neuf, compte sans mot de passe) exigerait une session sans mot de passe : message clair.
+  if (!known || !known.pin) return res.status(409).json({ error: 'Mise à jour requise : fermez puis rouvrez l’application.', needsUpdate: true });
+  const pin = String((req.body && req.body.password) || '').trim();
+  if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.name }); // legacyCode : ancien code à chiffres // seul le prénom, et seulement après un code valide : aucune session avant le mot de passe
+  const pinState = pin.length > 128 ? 'bad' : checkPin(known, pin);
+  if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (pinState === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+  if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD });
+  db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
+  setSessionCookie(req, res, known.id, { passkeyGrant: true }); // code ET mot de passe viennent d'être prouvés
+  return res.json(Object.assign(loginBody(known), { passkeyCount: require('../lib/passkeys').count(known.id) }));
+});
+
+// Échange d'une preuve d'identification (Apple, Google ou code courriel) + mot de passe contre la session. Seule porte de connexion d'un compte qui a un mot de passe (avec set-pin pour le premier).
+// Même verrou que partout (checkPin : 3 échecs = 30 min), même limite par IP. La preuve reste valable après un mot de passe faux (10 min), jamais après un succès.
+router.post('/session/login-password', (req, res) => {
+  if (loginIpLimited('mdp:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const pr = loginProof.read(req.body && req.body.proof);
+  if (!pr) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pr.userId);
+  if (!user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  if (!user.pin) return res.status(409).json({ error: 'Choisissez un mot de passe.', needsPassword: true });
+  const pin = String((req.body && req.body.password) || '').trim();
+  const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
+  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  if (!loginProof.consume(req.body.proof)) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  setSessionCookie(req, res, user.id, { passkeyGrant: true });
+  res.json(Object.assign(loginBody(user), { passkeyCount: require('../lib/passkeys').count(user.id) }));
+});
+
+// Mot de passe oublié (11 déc. 2026) : code à 6 chiffres envoyé au courriel (même mécanique que la connexion, usage 'reset'), puis nouveau mot de passe ; la session n'existe qu'après. Réponse identique que le courriel soit connu ou non.
+router.post('/password/forgot-code', async (req, res) => {
+  if (emailCode.ipLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
+  if (emailCode.mailLimited(email, 'reset')) return res.status(429).json({ error: 'Trop de codes demandés, réessayez plus tard.' });
+  const known = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email);
   if (known) {
-    db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
-    setSessionCookie(req, res, known.id, { passkeyGrant: true }); // le code (et le mot de passe s'il existe) vient d'être prouvé : permet d'activer Face ID tout de suite
-    return res.json(Object.assign(loginBody(known), { passkeyCount: require('../lib/passkeys').count(known.id) }));
+    const code = emailCode.issue(email, 'reset');
+    if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[password/forgot-code] (local) code pour ' + email + ' : ' + code);
+    try {
+      await sendMail({ to: email, subject: 'Noèsis : votre code ' + code, html: '<p>Votre code Noèsis : <b style="font-size:28px;letter-spacing:6px">' + code + '</b></p><p>Il est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.</p>', text: 'Votre code Noèsis : ' + code + '\n\nIl est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.' });
+    } catch (e) { console.error('[password/forgot-code] échec de l’envoi : ' + (e && e.message ? e.message : e)); }
   }
-  const name = (email.split('@')[0] || 'Moi').slice(0, 40);
-  const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
-  const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
-  const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
-  // Création sans mot de passe ; l'acceptation des conditions et de la politique est enregistrée par createUser (termsAcceptedAt, versions).
-  const { id, createdAt } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
-  setSessionCookie(req, res, id, { passkeyGrant: true });
-  res.status(201).json({ isNew: true, hasPassword: false, onboardingStep: 'profil', id, name, lastName, phone: null, email, color, createdAt, theme: 'dark', lang, shareProfile: false, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, accountType: 'individu' });
+  res.json(CODE_SENT);
+});
+router.post('/password/reset-code', (req, res) => {
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  const code = String((req.body && req.body.code) || '').trim();
+  const password = String((req.body && req.body.password) || '').trim();
+  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code, 'reset', req.ip || 'inconnu')) return res.status(401).json({ error: CODE_BAD });
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+  if (!user) return res.status(401).json({ error: CODE_BAD });
+  if (!password) return res.json({ ok: true }); // vérification du code seule (non consommé) : la feuille passe ensuite au nouveau mot de passe
+  const strength = checkPasswordStrength(password);
+  if (!strength.ok) return res.status(400).json({ error: strength.error }); // le code reste valable : on peut réessayer
+  if (!emailCode.consume(email, 'reset')) return res.status(401).json({ error: CODE_BAD });
+  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL, emailProvenAt = ? WHERE id = ?').run(makePinRecord(password), new Date().toISOString(), user.id);
+  bumpSessionEpoch(user.id); // tous les autres appareils sont déconnectés
+  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  setSessionCookie(req, res, user.id, { passkeyGrant: true });
+  res.json(Object.assign(loginBody(fresh), { passkeyCount: require('../lib/passkeys').count(user.id) }));
 });
 
 // Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.
@@ -962,7 +1023,8 @@ router.post('/profile/:id/set-pin', (req, res) => {
   // pouvait poser un PIN sur le compte de quelqu'un d'autre et se
   // l'approprier. Le cas "code déjà existant" reste protégé comme avant par
   // currentPin (un vrai second facteur), sans exiger de session en plus.
-  if (!user.pin && req.userId !== user.id) {
+  const viaProof = !user.pin && req.userId !== user.id && loginProof.valid(req.body.proof, user.id); // premier mot de passe choisi avec la preuve d'identification (Apple, Google, code) : la session naît ici
+  if (!user.pin && req.userId !== user.id && !viaProof) {
     return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   }
 
@@ -978,8 +1040,9 @@ router.post('/profile/:id/set-pin', (req, res) => {
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);
-  if (req.userId === user.id) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
-  res.json({ ok: true });
+  if (viaProof) loginProof.consume(req.body.proof);
+  if (req.userId === user.id || viaProof) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
+  res.json(viaProof ? Object.assign(loginBody(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)), { ok: true }) : { ok: true });
 });
 
 // Suppression définitive d'un compte (29 août 2026, demande d'Emilien).

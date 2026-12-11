@@ -47,8 +47,9 @@ const T = makeCounter(); const assert = T.assert;
 
     // --- Blocage après 3 essais (même avec le bon code ensuite) ---
     const d3 = client(s.base);
-    for (let i = 0; i < 3; i++) await d3.codeLogin('camille.recup@exemple.test', '1111');
-    const locked = await d3.codeLogin('camille.recup@exemple.test', 'Xk9#Longue-2026!');
+    const pv3 = await d3.codeLogin('camille.recup@exemple.test'); // une seule preuve d'identification, plusieurs essais de mot de passe
+    for (let i = 0; i < 3; i++) await d3.post('/api/session/login-password', { proof: pv3.body.proof, password: '1111' });
+    const locked = await d3.post('/api/session/login-password', { proof: pv3.body.proof, password: 'Xk9#Longue-2026!' });
     assert(locked.status === 429 && /30 minutes/.test(locked.body.error), '3 mauvais codes : blocage 30 min, même le bon code est refusé');
     assert((await d3.get('/api/session/me')).body.userId === null, 'bloqué : aucune session');
 

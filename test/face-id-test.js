@@ -114,10 +114,10 @@ function makeAuthenticator(rpId, origin) {
     // --- compte créé par code courriel (sans mot de passe) : Face ID s'active tout de suite après la connexion, sans mot de passe ---
     const c = client(s.base);
     const email2 = 'codeseul.essai@exemple.test';
-    const cl = await c.codeLogin(email2);
-    assert(cl.status === 201 && cl.body.isNew, 'compte créé par code courriel');
+    const cl = await c.codeCreate(email2, 'Wm4#Cerisier-Blanc-2026!');
+    assert(cl.status === 201 && cl.body.isNew && cl.setPinStatus === 200, 'compte créé par code courriel puis mot de passe choisi (la session naît du mot de passe)');
     const ro10 = await c.post('/api/passkey/register/options', {});
-    assert(ro10.status === 200 && ro10.body.options.challenge, 'activer sans mot de passe : accepté juste après la connexion par code');
+    assert(ro10.status === 200 && ro10.body.options.challenge, 'activer : accepté juste après le premier mot de passe (autorisation de 5 min)');
     const auth2 = makeAuthenticator(rpId, origin);
     const evil = makeAuthenticator('evil.example', origin);
     assert((await c.post('/api/passkey/register/verify', { response: evil.register(ro10.body.options), label: 'Pirate' })).status === 400, 'activer : mauvais rpID refusé');

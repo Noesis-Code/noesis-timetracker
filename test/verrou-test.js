@@ -44,35 +44,45 @@ const PWD = 'Xk9#Longue-2026!';
     return { status: r.status, json: await r.json().catch(() => ({})), cookie: set };
   };
 
-  // 1. Compte NEUF Apple : sans mot de passe, il doit en créer un ; le serveur tient l'obligation et le consentement
+  // 1. Compte NEUF Apple : AUCUNE session avant le mot de passe ; le serveur tient l'obligation et le consentement
   let r = await call('POST', '/auth/apple', { idToken: token('apple', { sub: 'ap-1', email: 'pomme@exemple.com' }) });
-  assert(r.status === 201 && r.json.isNew === true && r.json.user.hasPassword === false && r.json.user.needsPassword === true && r.json.user.onboardingStep === 'profil', 'Apple neuf : sans mot de passe, étape profil, needsPassword');
-  const idA = r.json.user.id; let cA = r.cookie;
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant', termsAccepted: true }, cA);
-  assert(r.status === 400 && r.json.needsPassword === true, 'Apple : profil sans mot de passe refusé par le serveur');
-  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: PWD }, cA);
-  assert(r.status === 400 && !db.prepare('SELECT pin FROM users WHERE id = ?').get(idA).pin, 'Apple : mot de passe sans consentement explicite refusé');
-  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: 'court', termsAccepted: true }, cA);
+  assert(r.status === 409 && !r.cookie && !db.prepare('SELECT 1 FROM users WHERE email = ?').get('pomme@exemple.com'), 'ancien client (sans v:2) : message clair, aucun compte créé, aucune session');
+  r = await call('POST', '/auth/apple', { idToken: token('apple', { sub: 'ap-1', email: 'pomme@exemple.com' }), v: 2 });
+  assert(r.status === 201 && r.json.isNew === true && r.json.state === 'create' && !r.cookie && !!r.json.proof && !r.json.user && r.json.onboardingStep === 'profil', 'Apple neuf : état create, preuve remise, AUCUN cookie de session, aucune donnée de profil');
+  const idA = r.json.id, prA = r.json.proof;
+  r = await call('GET', '/session/me', null, r.cookie);
+  assert(!r.json.userId, 'Apple neuf : pas de session');
+  r = await call('GET', '/profile/export');
+  assert(r.status === 401, 'Apple neuf : la preuve seule ne donne accès à aucune donnée (accès direct à l\'API refusé)');
+  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: PWD, proof: prA });
+  assert(r.status === 400 && !r.cookie && !db.prepare('SELECT pin FROM users WHERE id = ?').get(idA).pin, 'Apple : mot de passe sans consentement explicite refusé');
+  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: 'court', termsAccepted: true, proof: prA });
   assert(r.status === 400, 'Apple : mot de passe trop faible refusé');
-  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: PWD, termsAccepted: true }, cA); cA = r.cookie || cA;
-  assert(r.status === 200 && db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(idA).termsAcceptMethod === 'explicite', 'Apple : mot de passe + consentement explicite enregistré ensemble');
+  r = await call('POST', '/profile/' + idA + '/set-pin', { pin: PWD, termsAccepted: true, proof: prA }); const cA = r.cookie;
+  assert(r.status === 200 && !!cA && db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(idA).termsAcceptMethod === 'explicite', 'Apple : mot de passe + consentement explicite enregistrés ensemble ; la session naît ici');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cA);
   assert(r.status === 200 && r.json.onboardingStep === 'details', 'Apple : profil accepté sans case (consentement déjà enregistré)');
 
   // 2. Google neuf : même garde
-  r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }) });
-  const idG = r.json.user.id; const cG = r.cookie;
-  r = await call('POST', '/profile/' + idG + '/set-pin', { pin: PWD, termsAccepted: false }, cG);
-  assert(r.status === 400, 'Google : termsAccepted=false refusé');
+  r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
+  const idG = r.json.id, prG = r.json.proof;
+  r = await call('POST', '/profile/' + idG + '/set-pin', { pin: PWD, termsAccepted: false, proof: prG });
+  assert(r.status === 400 && !r.cookie, 'Google : termsAccepted=false refusé');
 
-  // 3. Compte Apple/Google EXISTANT sans mot de passe : needsPassword à la reprise ; un compte courriel sans mot de passe ne l'est pas
+  // 3. Compte Apple/Google EXISTANT sans mot de passe : « choose » à chaque retour, jamais de session ; avec mot de passe : « login »
   db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idG);
+  r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
+  assert(r.status === 200 && r.json.state === 'choose' && !r.cookie && !!r.json.proof, 'Google existant sans mot de passe : état choose, aucune session');
+  r = await call('POST', '/session/login-password', { proof: r.json.proof, password: PWD });
+  assert(r.status === 409 && !r.cookie, 'sans mot de passe : la preuve ne s\'échange pas contre une session');
+  r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
+  r = await call('POST', '/profile/' + idG + '/set-pin', { pin: PWD, proof: r.json.proof });
+  const cG = r.cookie;
+  assert(r.status === 200 && !!cG, 'compte existant hors parcours : mot de passe choisi avec la preuve (sans case, déjà passée) ; la session naît ici');
   r = await call('GET', '/profile/' + idG, null, cG);
-  assert(r.json.hasPassword === false && r.json.needsPassword === true, 'Google existant sans mot de passe : needsPassword (reprise)');
-  r = await call('POST', '/profile/' + idG + '/set-pin', { pin: PWD }, cG);
-  assert(r.status === 200, 'compte existant hors parcours : mot de passe créé sans case (déjà passé)');
-  r = await call('GET', '/profile/' + idG, null, r.cookie || cG);
   assert(r.json.hasPassword === true && r.json.needsPassword === false, 'après création : plus de reprise');
+  r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
+  assert(r.status === 200 && r.json.state === 'login' && !r.cookie, 'Google existant avec mot de passe : état login, aucune session');
   db.prepare("INSERT INTO users (id, name, email, color, createdAt, passwordStrong) VALUES ('mail-1', 'Courriel', 'seul@exemple.com', '#9C8CC8', datetime('now'), 1)").run();
   let cM = ''; require('../server/lib/session').setSessionCookie({ secure: false }, { append: (k, v) => { cM = v.split(';')[0]; } }, 'mail-1');
   r = await call('GET', '/profile/mail-1', null, cM);
@@ -116,7 +126,9 @@ const PWD = 'Xk9#Longue-2026!';
   assert(!/localStorage\.setItem\([^)]*(pwd|password|pin)/i.test(lock), 'aucun mot de passe stocké');
   const lockBlock = html.slice(html.indexOf('id="bsLockView"'), html.indexOf('id="bsMsg"'));
   assert(!/id="lockScreen"/.test(html) && !/type="email"|id="bsLockEmail"|id="bsLockCode"/.test(lockBlock) && /id="bsLockPwd"/.test(lockBlock) && /autocomplete="current-password"/.test(lockBlock) && /autocomplete="username"/.test(lockBlock), 'verrou = vue #bsLockView de la feuille (ancien #lockScreen supprimé) : mot de passe seul, identifiant lié caché, jamais courriel ni code');
-  assert(/id="bsLockGo"[^>]*>Continuer/.test(lockBlock) && /id="bsLockBio"[^>]*>Face ID/.test(lockBlock) && /class="spLk" id="bsLockForgot">Mot de passe oublié \?/.test(lockBlock) && !/Déconnexion/.test(lockBlock), 'verrou : Continuer, Face ID, « Mot de passe oublié ? », aucun lien « Déconnexion » (la ✕ déconnecte)');
+  assert(/id="bsLockGo"[^>]*>Continuer/.test(lockBlock) && !/bsLockBio/.test(html) && !/bsPassFace/.test(html) && /class="spLk" id="bsLockForgot">Mot de passe oublié</.test(lockBlock) && !/>Mot de passe oublié \?</.test(html) && !/Entrez votre mot de passe/.test(lockBlock) && !/bsPassHint/.test(html) && !/Déconnexion/.test(lockBlock), 'verrou : Continuer, « Mot de passe oublié » sans point d\'interrogation, plus de phrase au-dessus du champ ni de bouton Face ID, aucun lien « Déconnexion » (la ✕ déconnecte)');
+  assert(/function focusPwd/.test(lock) && /autoTried/.test(lock) && /if \(locked && !autoTried\) \{ autoTried = true; faceId\(true\);/.test(lock) && /else focusPwd\(\)/.test(lock) && /catch\(function \(err\) \{ focusPwd\(\);/.test(lock), 'verrou : Face ID lancé seul (une seule tentative par affichage) ; échec, annulation ou absence : le champ mot de passe prend le focus');
+  assert(/<form class="bsView" id="bsLockView"/.test(html) && /<form class="bsView" id="bsPassView"/.test(html) && !/id="bsUserP"[^>]*readonly/.test(html) && !/id="bsLockUser"[^>]*readonly/.test(html) && !/id="bsUser"[^>]*readonly/.test(html) && /id="bsPwdNew"[^>]*passwordrules=/.test(html), 'trousseau : formulaires, identifiant non readonly, new-password avec passwordrules (l\'effet réel iOS se vérifie sur l\'appareil)');
   assert(/#bootSplash\.bsLock \.spN/.test(html) && !/#bootSplash\.bsLock[^{]*\{[^}]*(url\(|\.bsFx)/.test(html), 'verrou : posé sur le N, fond uni, aucune image');
   assert(/id="bsPwdNew"[^>]*autocomplete="new-password"/.test(html) && /id="bsUser"[^>]*autocomplete="username"/.test(html), 'création : new-password + identifiant lié');
   assert(!/onbProfileTerms/.test(html) && !/onbProfileTerms/.test(fs.readFileSync(path.join(pub, 'app.js'), 'utf8')), 'case de consentement retirée de l\'étape Profil');

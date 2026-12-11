@@ -1129,54 +1129,53 @@
   // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
   // Mot de passe à créer : compte neuf, ou parcours d'arrivée à l'étape « profil » sans mot de passe (reprise). Strictement `false` : Apple/Google et anciens profils locaux n'en ont pas.
   function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil' || p.needsPassword === true); } // needsPassword : compte Apple/Google existant sans mot de passe (11 déc. 2026)
+  // Algorithme de connexion (11 déc. 2026) : le code courriel, Apple et Google ne donnent qu'une PREUVE d'identification (jeton court, un seul usage) ; aucune session n'existe avant le mot de passe.
+  // authPending : la preuve en attente du choix du premier mot de passe (compte neuf ou sans mot de passe) ; la session naît de set-pin.
+  var authPending = null;
   // Enregistrement depuis la vue de la feuille (index.html : bsPwdSave) ; la promesse refusée porte le message affiché sous le champ.
   window.bsPwdSave = function (pw, termsAccepted) {
     var problem = passwordProblem(pw);
     if (problem) return Promise.reject({ message: problem });
-    return api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: pw, termsAccepted: termsAccepted === true }).then(function () {
+    var ap = authPending;
+    var body = { pin: pw, termsAccepted: termsAccepted === true };
+    if (ap) body.proof = ap.proof;
+    return api('POST', '/api/profile/' + (ap ? ap.id : profile.id) + '/set-pin', body).then(function (r) {
+      if (ap) { authPending = null; var np = Object.assign({}, r); delete np.ok; if (ap.isNew) np.isNew = true; saveProfile(np); } // la session vient d'être posée par le serveur
       profile.hasPassword = true; profile.needsPassword = false; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré ici, seul endroit où la case existe
       saveProfile(profile);
-      // Une seule proposition « Activer Face ID ? », juste après la création du mot de passe ; puis la suite du parcours (ou l'app pour un compte existant en reprise).
-      setTimeout(function () {
-        var go = function () { if (profile.onboardingStep) onbResume(profile.onboardingStep); else proceedAfterProfile(); };
-        (TMT.lock && TMT.lock.offerFaceId ? TMT.lock.offerFaceId() : Promise.resolve()).then(go, go);
-      }, 0);
+      // « Activer Face ID ? » n'est plus proposé ici : une seule proposition, à l'étape Détails de la création (onbResume).
+      setTimeout(function () { if (profile.onboardingStep) onbResume(profile.onboardingStep); else proceedAfterProfile(); }, 0);
     });
   };
-  window.bsEmailDone = function (p, pin) {
-    // Compte RECONNU (déjà créé) sans aucun mot de passe : « Bienvenue {nom}. » puis « Choisissez un mot de passe », jamais « Créez » (11 déc. 2026). Une création en cours (étape « profil ») reste « Créez ».
-    var known = !p.isNew && p.noPassword === true && !p.onboardingStep;
-    if (known) p.needsPassword = true;
-    saveProfile(p);
-    if (onbNeedsPwd(p) && window.bsPwdOpen && window.bsPwdOpen(known ? p.termsExplicit === true : undefined, known ? p.name : undefined)) return; // nouveau compte : « Créez votre mot de passe » dans la même feuille, obligatoire
-    var go = function () { if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p); };
-    if (p.passkeyCount === 0 && !p.isNew && TMT.passkeyOffer) TMT.passkeyOffer().then(go, go); else go(); // une seule proposition « Activer Face ID ? » (appareil compatible, aucune clé, jamais refusée)
+  // Choix du premier mot de passe : compte neuf (« Créez ») ou compte reconnu sans mot de passe (« Bienvenue {nom}. / Choisissez un mot de passe »). p : réponse de /email-verify ou /auth/apple|google (state create | choose, proof).
+  window.bsEmailDone = function (p) {
+    authPending = { proof: p.proof, id: p.id, isNew: p.isNew === true };
+    var known = p.isNew !== true && !p.onboardingStep;
+    if (window.bsPwdOpen && window.bsPwdOpen(p.termsExplicit === true, known ? p.name : undefined)) return;
+    authPending = null; clearProfile(); location.reload(); // feuille déjà effacée : retour à « Commencer », aucune session n'a été posée
   };
-  // Face ID à l'ouverture de la vue « Mon courriel » de la feuille (geste = le choix « Courriel ») : seulement si cet appareil a déjà une clé ; annulé ou échoué, le courriel et le code restent là (10 déc. 2026).
+  window.bsOAuthDone = window.bsEmailDone; // Apple/Google : mêmes vues que le courriel
+  // Connexion réussie par mot de passe (ou code oublié + nouveau mot de passe) : la session existe, p est le profil.
+  window.bsLoginDone = function (p, pin) {
+    authPending = null;
+    if (TMT.lock && TMT.lock.release) TMT.lock.release(); // sortie d'un verrou par « Mot de passe oublié »
+    saveProfile(p);
+    if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p);
+  };
+  // Face ID à l'arrivée sur « Bienvenue {nom}. » (navigateur / PWA : clé d'accès existante sur cet appareil). Une seule tentative par affichage, lancée par la feuille ; onFail : annulé, échoué ou indisponible -> le champ mot de passe prend le focus.
   window.bsFaceIdAvailable = function () { return passkeyOnDevice(); };
-  window.bsFaceId = function (closeSheet, say) {
-    if (!passkeyOnDevice()) return;
+  window.bsFaceId = function (closeSheet, say, onFail) {
+    if (!passkeyOnDevice()) { if (onFail) onFail(); return; }
     api('POST', '/api/passkey/login/options', {})
       .then(function (r) { return TMT.passkey.get(r.options); })
       .then(function (assertion) { return api('POST', '/api/passkey/login/verify', { response: assertion }); })
       .then(function (r) { return api('GET', '/api/profile/' + r.id); })
-      .then(function (p) { try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} closeSheet(); saveProfile(p); proceedAfterProfile(); })
+      .then(function (p) { try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} closeSheet(); saveProfile(p); onbAfterAuth(p); })
       .catch(function (err) {
+        if (onFail) onFail();
         if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // annulé : aucun message
-        say((err && err.message) || t('Face ID n’a pas pu vous connecter.'));
+        if (say) say((err && err.message) || t('Face ID n’a pas pu vous connecter.'));
       });
-  };
-  // Apple/Google : un compte NEUF (ou existant sans mot de passe) passe par la même vue « Créez votre mot de passe » que le courriel, obligatoire, avec la case de consentement.
-  window.bsOAuthDone = function (user, isNew) {
-    if (isNew === true) user.isNew = true;
-    saveProfile(user);
-    var known = isNew !== true && user.hasPassword === false && !user.onboardingStep; // compte reconnu sans mot de passe : « Bienvenue {nom}. » + « Choisissez un mot de passe »
-    if (onbNeedsPwd(user) && window.bsPwdOpen && window.bsPwdOpen(user.termsExplicit === true, known ? user.name : undefined)) return;
-    var go = function () { if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
-    // Compte avec mot de passe : la session serveur existe déjà, mais l'app ne s'ouvre qu'après « Entrez votre mot de passe » (ou Face ID), comme courriel + code (11 déc. 2026).
-    if (isNew !== true && user.hasPassword === true && TMT.lock && TMT.lock.engageNow && TMT.lock.engageNow(user, go)) return;
-    if (isNew !== true && user.hasPassword === true) { if (typeof onbExit === 'function') onbExit(); else location.reload(); return; } // le verrou n'a pas pu s'ouvrir : on n'entre JAMAIS sans le mot de passe (déconnexion locale, retour à « Commencer »)
-    go();
   };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
@@ -1921,6 +1920,7 @@
       $('onbDetailName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
       $('onbDetailName').value = '';
       $('onbDetailNext').disabled = true;
+      faceIdOfferOnce(); // « Activer Face ID ? » : seule proposition de l'arrivée, intégrée à l'étape Détails
     } else if (step === 'ia') {
       onbShowStepPanel('onbAiStep');
       var ai = $('aiConnectBox');
@@ -1930,6 +1930,12 @@
     } else {
       onbGoActivities();
     }
+  }
+  var faceIdOffered = false;
+  function faceIdOfferOnce() {
+    if (faceIdOffered) return;
+    faceIdOffered = true;
+    setTimeout(function () { if (TMT.lock && TMT.lock.offerFaceId) TMT.lock.offerFaceId().catch(function () {}); }, 400); // appareil compatible seulement, jamais refusé ni déjà activé (vérifié par l'offre elle-même)
   }
   function onbGoActivities() {
     onbCurStep = 'activites';
@@ -11392,7 +11398,7 @@
   // Proposition unique après une connexion par code : appareil avec Face ID/Touch ID, aucune clé, jamais refusée. « Plus tard » ou ✕ = on ne redemande plus (Réglages > Sécurité reste).
   TMT.passkeyOffer = function () {
     var none = Promise.resolve();
-    try { if (localStorage.getItem('noesis_passkey_declined') === '1') return none; } catch (e) { return none; }
+    try { if (localStorage.getItem('noesis_passkey_declined') === '1' || localStorage.getItem('noesis_passkey_device') === '1') return none; } catch (e) { return none; } // refusé ou déjà activé sur cet appareil : aucune proposition
     if (!(TMT.passkey && TMT.passkey.supported() && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)) return none;
     return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) {
       if (!ok) return;
