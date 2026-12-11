@@ -10,7 +10,7 @@
   var BIO_KEY = 'noesis_bio_lock';          // biométrie locale activée sur cet appareil (coque native)
   var BIO_DECLINED = 'noesis_bio_declined'; // « Plus tard » : la proposition n'est plus refaite (Réglages reste)
   var SKIP_KEY = 'noesis_no_lock_once';     // posé par app.js avant un rechargement qui suit immédiatement une connexion (nouveau mot de passe choisi)
-  var locked = false, busy = false, started = false; // started : le verrou de démarrage a déjà joué dans ce lancement
+  var locked = false, busy = false, started = false, afterUnlock = null; // started : le verrou de démarrage a déjà joué dans ce lancement
 
   function $(id) { return document.getElementById(id); }
   function T(s) { try { if (window.NoesisI18n && NoesisI18n.t) return NoesisI18n.t(s); } catch (e) { /* français */ } return s; }
@@ -44,6 +44,7 @@
     var app = $('app'); if (app) app.removeAttribute('inert');
     $('bsLockPwd').value = ''; say('');
     if (typeof window.bsLockClose === 'function') window.bsLockClose();
+    var cb = afterUnlock; afterUnlock = null; if (cb) cb(); // connexion Apple/Google : la suite du parcours seulement après le mot de passe
   }
   // Lancement à froid seulement : app.js appelle engage(profil, true) au démarrage ; tout autre appel (retour au premier plan) est ignoré.
   function engage(p, force) {
@@ -55,6 +56,13 @@
     if (typeof window.bsLockOpen !== 'function' || !window.bsLockOpen({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
     locked = true;
     var app = $('app'); if (app) app.setAttribute('inert', '');
+    return true;
+  }
+  // Connexion Apple/Google d'un compte qui a un mot de passe : la session serveur existe déjà, mais l'app ne s'ouvre qu'après le mot de passe (ou Face ID), comme après courriel + code.
+  function engageNow(p, then) {
+    if (locked || !p || typeof window.bsLockNow !== 'function') return false;
+    if (!window.bsLockNow({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
+    locked = true; started = true; afterUnlock = then || null;
     return true;
   }
   // La feuille est montée (après le N de chargement) : Face ID se lance seul s'il est activé ; annulé ou échoué, le champ mot de passe reste là.
@@ -141,6 +149,7 @@
   }
 
   TMT.lock = {
+    engageNow: engageNow,
     engage: engage,                         // engage(profil, true) : lancement à froid uniquement
     isLocked: function () { return locked; },
     offerFaceId: offer,

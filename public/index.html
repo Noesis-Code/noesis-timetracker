@@ -402,7 +402,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       }).then(function (j) {
         oauthBusy = false;
         var fn = window.bsOAuthDone;
-        if (j.isNew || (j.user && j.user.needsPassword)) bsHold(); else removeSplash(); // compte neuf ou sans mot de passe : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsOAuthDone)
+        if (j.isNew || (j.user && (j.user.needsPassword || j.user.hasPassword))) bsHold(); else removeSplash(); // compte neuf, sans mot de passe OU avec mot de passe : la feuille reste ouverte (« Créez/Choisissez un mot de passe » ou « Entrez votre mot de passe », app.js : bsOAuthDone) ; jamais d'entrée directe (11 déc. 2026)
         if (typeof fn === 'function') fn(j.user, j.isNew);
       }).catch(function (err) {
         oauthBusy = false;
@@ -472,6 +472,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       view('bsLockView', T('Bienvenue {name}.', { name: lockInfo.name || '' }));
       try { window.dispatchEvent(new Event('bsLockShown')); } catch (e) { /* rien */ }
     }
+    window.bsLockNow = function (info) { if (done) return false; lockInfo = info || {}; showLock(); return lockShown; }; // Apple/Google d'un compte AVEC mot de passe : la même vue « Bienvenue {nom}. / Entrez votre mot de passe » tout de suite (la feuille est déjà montée)
     window.bsLockClose = function () { lockWanted = false; hold = false; removeSplash(); };
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
     window.bsPwdOpen = function (noTerms, knownName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
