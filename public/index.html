@@ -417,7 +417,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       for (var id in VIEWS) $b(id).hidden = id !== name;
       var ttl = T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
-      say(''); $b('onbLegalTermsText').hidden = name === 'bsPwdNewView'; // la phrase « En continuant » cède la place à la case de consentement (vue du mot de passe)
+      say('');
       if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : null;
@@ -742,8 +742,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
     </div>
     <p class="spMsg" id="bsMsg" role="status"></p>
-    <!-- Phrase de consentement (Loi 25) : le même paragraphe et les mêmes liens qu'avant (#onbLegalTermsText), déplacé ici pour couvrir Apple, Google et courriel ; texte inchangé. -->
-    <p class="spLegal" id="onbLegalTermsText">En continuant, vous acceptez les <a href="#" id="onbLegalTermsLink">conditions</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et vous avez 16 ans ou plus.</p>
+    <!-- Plus de phrase « En continuant… » (11 déc. 2026, Émilien) : le consentement se coche une seule fois, à la création du mot de passe (et à l'étape Profil pour Apple/Google). Ces deux liens cachés restent les ouvreurs des pages légales utilisés par les cases de consentement (app.js). -->
+    <p id="onbLegalTermsText" hidden><a href="#" id="onbLegalTermsLink">conditions</a> <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a></p>
   </div>
 </div>
 <!-- Feuilles de style placées APRÈS l'écran de chargement : elles ne bloquent plus son premier rendu (le N est déjà là à l'arrivée, sans flash blanc). L'écran les recouvre jusqu'à ce que l'app soit prête. -->
