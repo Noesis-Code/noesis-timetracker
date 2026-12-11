@@ -111,6 +111,7 @@ const PWD = 'Xk9#Longue-2026!';
   const lock = fs.readFileSync(path.join(pub, 'js/verrou.js'), 'utf8');
   const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
   assert(/LOCK_GRACE_MS = 2 \* 60 \* 60 \* 1000/.test(lock), 'délai de grâce : constante nommée, 2 heures');
+  assert(/if \(force === true\) \{[\s\S]*?started = true;\s*\} else if \(!stale\(\)\)/.test(lock), 'lancement à froid : verrou même avec une activité récente ; le délai de 2 h ne vaut que pour le retour au premier plan');
   assert(/noesis_last_active/.test(lock) && /visibilitychange/.test(lock) && /pagehide/.test(lock), 'horodatage de dernière activité mémorisé (arrière-plan et démarrage à froid)');
   assert(/BiometricAuthNative/.test(lock) && /nativeAvailable/.test(lock) && /if \(!nativeShell\(\) \|\| !P/.test(lock), 'biométrie native : repli sans plugin');
   assert(!/localStorage\.setItem\([^)]*(pwd|password|pin)/i.test(lock), 'aucun mot de passe stocké');

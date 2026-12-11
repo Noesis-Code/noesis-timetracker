@@ -7,7 +7,7 @@ Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d
 
 ## Modèle
 - Identifiant = courriel (code), Apple ou Google (première connexion sur un appareil). Accès ensuite = mot de passe OU Face ID / empreinte.
-- Écran de verrouillage : session locale valide + mot de passe sur le compte + dernière activité au premier plan remontant à **2 h ou plus** (`LOCK_GRACE_MS` dans `public/js/verrou.js`) ; au démarrage à froid on compare à la dernière activité mémorisée (`noesis_last_active`, mise à jour au passage en arrière-plan, à `pagehide` et chaque minute au premier plan). Jamais pendant la connexion ni le parcours d'arrivée. Aucun courriel, aucun code.
+- Écran de verrouillage : session locale valide + mot de passe sur le compte + **lancement à froid** (app fermée puis rouverte, ou page rechargée : `engage(profil, true)`) = verrou TOUJOURS, quel que soit le temps écoulé (11 déc. 2026) ; **simple retour au premier plan** = verrou seulement si la dernière activité remonte à **2 h ou plus** (`LOCK_GRACE_MS` dans `public/js/verrou.js`, `noesis_last_active` mise à jour au passage en arrière-plan, à `pagehide` et chaque minute au premier plan). Dans une coque Capacitor/PWA, un rechargement de la page par le système vaut un lancement à froid (verrou). Seule exception : le rechargement voulu par l'app juste après un choix de mot de passe (flag `noesis_no_lock_once`). Jamais pendant la connexion ni le parcours d'arrivée. Aucun courriel, aucun code.
 - Mot de passe : `POST /api/session/unlock` (compte de la session courante, `checkPin` : 3 échecs = 30 min, aucune revérification accordée). Face ID : PWA = clé d'accès existante ; coque native = plugin `@aparajita/capacitor-biometric-auth` (voir rapport).
 - Déconnexion explicite (Réglages) : `clearProfile` efface le verrou et la biométrie locale, retour à la connexion complète. Session expirée : `needsLogin` recharge vers la connexion complète.
 - Serveur maître : `PUT /profile/onboarding` (étape profil) exige un mot de passe ET un consentement explicite ; `set-pin` exige `termsAccepted === true` pour tout compte en étape profil sans consentement explicite (courriel, Apple, Google). Comptes courriel déjà explicites : inchangés.
@@ -40,4 +40,4 @@ Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d
 - `public/sw.js` (précache `verrou.js`), `public/i18n.js`, `public/css/reglages.css`, `server/routes/{session,profile,oauth}.js`.
 - Coque : `mobile/package.json` + lock, `Info.plist` (`NSFaceIDUsageDescription`), `AndroidManifest.xml` (`USE_BIOMETRIC`).
 
-Écarts : aucun. Risque connu : un navigateur de test automatisé doit vider `noesis_last_active` (ou attendre 2 h) pour voir l'écran de verrouillage ; ses captures d'app ouverte ne sont pas gênées.
+Écarts : aucun. Risque connu : chaque ouverture/rechargement d'une session avec mot de passe verrouille (un navigateur de test automatisé voit l'écran de verrouillage à chaque chargement).

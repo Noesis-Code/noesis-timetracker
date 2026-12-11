@@ -10,6 +10,7 @@
   var LAST_KEY = 'noesis_last_active';      // dernière activité au premier plan (horodatage), lue au retour et au démarrage à froid
   var BIO_KEY = 'noesis_bio_lock';          // biométrie locale activée sur cet appareil (coque native)
   var BIO_DECLINED = 'noesis_bio_declined'; // « Plus tard » : la proposition n'est plus refaite (Réglages reste)
+  var SKIP_KEY = 'noesis_no_lock_once';     // posé par app.js avant un rechargement qui suit immédiatement une connexion (nouveau mot de passe choisi)
   var locked = false, busy = false, started = false; // started : le verrou de démarrage a déjà joué dans ce lancement
 
   function $(id) { return document.getElementById(id); }
@@ -62,8 +63,13 @@
   }
   function engage(p, force) {
     if (locked || (force === true && started) || !eligible(p, force === true)) return false;
-    if (!stale()) { touch(); return false; }
-    if (force === true) started = true;
+    if (force === true) {
+      // Lancement à froid (app fermée puis rouverte, ou page rechargée) : verrou TOUJOURS, quel que soit le temps écoulé (11 déc. 2026, Émilien).
+      // Seule exception : un rechargement voulu par l'app juste après une connexion (flag de session, consommé ici), pour ne pas verrouiller à la sortie d'un choix de mot de passe.
+      var skip = false; try { skip = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch (e) { /* rien */ }
+      if (skip) { touch(); started = true; return false; }
+      started = true;
+    } else if (!stale()) { touch(); return false; } // simple retour au premier plan : le délai de grâce de 2 h s'applique
     locked = true; show();
     if (faceIdOn()) setTimeout(function () { if (locked) faceId(true); }, 350); // lancé seul ; annulé ou échoué, le champ mot de passe reste là
     else setTimeout(function () { try { $('lockPwd').focus(); } catch (e) { /* rien */ } }, 80);

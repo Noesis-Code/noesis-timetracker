@@ -2152,7 +2152,7 @@
     api('POST', '/api/profile/' + p.id + '/set-pin', { pin: pw, currentPin: cur })
       .then(function () {
         $('forcePwd').classList.add('hidden');
-        if (forceAfter) forceAfter(); else window.location.reload();
+        if (forceAfter) forceAfter(); else { try { sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) {} window.location.reload(); } // vient de se connecter : pas de verrou au rechargement
       })
       .catch(function (err) { showMsg($('forcePwdMsg'), err.message); })
       .finally(function () { $('forcePwdSave').disabled = false; });
@@ -2236,7 +2236,7 @@
     try { tok = new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { tok = ''; }
     if (!tok) return;
     $('resetPwd').classList.remove('hidden');
-    function leave() { try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {} window.location.reload(); }
+    function leave() { try { window.history.replaceState(null, '', window.location.pathname); sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) {} window.location.reload(); }
     $('resetPwdCancel').addEventListener('click', leave);
     $('resetPwdSave').addEventListener('click', function () {
       var pw = $('resetPwdNew').value.trim();
