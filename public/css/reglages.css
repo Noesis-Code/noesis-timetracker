@@ -161,16 +161,30 @@
 .passkeyRow + .passkeyRow { border-top: 1px solid var(--sep); }
 .passkeyName { flex: 1; font-size: 15px; }
 
-/* Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. Pas de titre « Noèsis » ; ✕ officiel (.cmpClose) en haut à droite (R13) ; espacements 8/16/24. */
-#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) { position: relative; padding-top: 48px; }
-#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) > h1 { display: none; }
-#onbSteps .cmpClose { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; }
-#onbSteps .lead { margin: 0 0 8px; font-size: 20px; }
-#onbSteps .hint { margin: 0 0 24px; font-size: 14px; text-align: left; }
-#onbSteps .aiModeChoices { margin: 0 0 16px; }
-#onbSteps input[type=text], #onbSteps input[type=password] { margin-bottom: 16px; }
-#onbSteps .btnBrique, #onbSteps .cmpBtn { width: 100%; }
-#onbAiHost { text-align: left; margin-bottom: 16px; }
+/* Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA, activités.
+   11 déc. 2026 (Émilien) : PAGES plein écran sur le fond de l'app (--bg), sans carte ni pop-up ni image ; contenu écrit directement sur la page, mêmes titre, champs et boutons que la feuille de connexion de l'accueil (.spIn, .spO, .spMain, .spHint : valeurs de index.html, reprises ici car cette feuille est limitée à #bootSplash, bloc qu'on ne touche pas) ;
+   flèche ‹ (.cmpNavArrow) en haut à droite = retour au début sans enregistrer (exception à R13, docs/regles/regles-rangement.md). Espacements 12/24. */
+#onboarding:has(#onbSteps:not(.hidden)), #onboarding:has(#onbActivities:not(.hidden)) { background: var(--bg); }
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)), #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) {
+  align-self: center; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; text-align: left;
+}
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) > h1, #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) > h1 { display: none; }
+#onbSteps .onbExitArrow, #onbActivities .onbExitArrow { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; padding: 0; font-size: 40px; line-height: 1; font-weight: 300; color: var(--text); z-index: 2; display: flex; align-items: center; justify-content: center; }
+#onbSteps > div:not(.hidden), #onbActivities { display: flex; flex-direction: column; gap: 12px; }
+#onbSteps .lead, #onbActivities .lead { margin: 0 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+#onbSteps .spHint, #onbActivities .spHint { margin: 0; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+#onboarding #onbSteps .spIn, #onboarding #onbActivities .spIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 20px; border-radius: 26px; border: 0; background: var(--glass-bg); color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+#onbSteps .spIn::placeholder, #onbActivities .spIn::placeholder { color: var(--text-light); }
+#onbSteps .spO, #onbActivities .spO { width: 100%; height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+#onbSteps .spO.spMain, #onbActivities .spO.spMain { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+#onbSteps .spO:disabled, #onbActivities .spO:disabled { opacity: .5; cursor: default; }
+#onbSteps .aiModeChoices, #onbActivities .colorSwatches { margin: 0; }
+#onbActivities .colorPickLabel { margin: 0; }
+#onbAiHost { text-align: left; margin-bottom: 0; display: flex; flex-direction: column; gap: 12px; }
+#onbAiHost #aiConnectBox > .btn, #onbAiHost #aiConnectBox > .iconBtn { width: 100%; height: 52px; min-height: 52px; margin: 0; padding: 0; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: none; }
+#onbAiHost #aiConnectBox > .btn.btn-primary { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+#onbAiHost #aiConnectBox { display: flex; flex-direction: column; gap: 12px; }
+#onbAiHost .aiConnectWrite { margin: 0; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); align-items: flex-start; }
 #onbIdStep .btnBrique { margin-top: 8px; }
 #onbProfileStep .pollFormRow { align-items: flex-start; margin: 16px 0; text-align: left; } /* case des conditions (Loi 25, 10 déc. 2026) : composant .pollFormRow existant, calée à gauche entre les choix et Continuer */
 #onbIdStep .onbLegalText { margin: 8px 0 0; font-size: 13px; color: var(--text-light); text-align: center; } /* « En continuant, tu acceptes… » : phrase discrète sous Continuer (10 déc. 2026) */

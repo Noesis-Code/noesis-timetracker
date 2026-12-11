@@ -795,26 +795,26 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       </div>
     </div>
 
-    <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA ; ✕ en haut à droite (R13) = quitter, le parcours reprend à la même étape. -->
+    <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. 11 déc. 2026 (Émilien, exception à R13) : pages plein écran sans carte, flèche ‹ en haut à droite = retour au début sans enregistrer (le parcours reprend à la même étape), balayage horizontal = étape précédente. -->
     <div id="onbSteps" class="hidden">
-      <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Fermer"></button>
+      <button type="button" class="cmpNavArrow onbExitArrow" id="onbStepsClose" aria-label="Retour au début">‹</button>
       <div id="onbProfileStep" class="hidden">
         <p class="lead">Quel est votre profil ?</p>
-        <p class="hint">Pour adapter la suite.</p>
+        <p class="spHint">Pour adapter la suite.</p>
         <div class="aiModeChoices" id="onbProfileChoices"></div>
         <label class="pollFormRow"><input type="checkbox" id="onbProfileTerms"> <span class="onbLegalText">J'accepte les <a href="#" id="onbProfileTermsLink">conditions</a> et la <a href="#" id="onbProfilePrivacyLink">politique de confidentialité</a></span></label>
-        <button class="btn btn-primary btnBrique" id="onbProfileNext" disabled>Continuer</button>
+        <button class="spO spMain" id="onbProfileNext" disabled>Continuer</button>
       </div>
       <div id="onbDetailStep" class="hidden">
         <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
-        <input type="text" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
-        <button class="btn btn-primary btnBrique" id="onbDetailNext" disabled>Continuer</button>
+        <input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
+        <button class="spO spMain" id="onbDetailNext" disabled>Continuer</button>
       </div>
       <div id="onbAiStep" class="hidden">
         <p class="lead">Connecter votre IA</p>
-        <p class="hint">Pour organiser vos tâches avec votre propre IA. Réglable plus tard.</p>
+        <p class="spHint">Pour organiser vos tâches avec votre propre IA. Réglable plus tard.</p>
         <div id="onbAiHost"></div>
-        <button type="button" class="cmpBtn cmpBtnIdle" id="onbAiSkip">Passer</button>
+        <button type="button" class="spO" id="onbAiSkip">Passer</button>
       </div>
     </div>
 
@@ -839,14 +839,13 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 
     <!-- 26 oct. 2026 (Émilien) : un individu crée au moins une activité après le choix des modules (une entreprise : l'activité porte son nom, créée seule). -->
     <div id="onbActivities" class="hidden">
+      <button type="button" class="cmpNavArrow onbExitArrow" id="onbActivitiesBack" aria-label="Retour au début">‹</button>
       <p class="lead">Créez vos activités</p>
-      <p class="hint">Choisissez votre première activité et une couleur. Vous pourrez en ajouter ou en modifier plus tard dans Réglages.</p>
-      <div class="entryCard">
-        <input type="text" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
-        <p class="colorPickLabel">Couleur</p>
-        <div id="onbNewActivitySwatches" class="colorSwatches"></div>
-      </div>
-      <button id="onbNewActivitySave" class="btn btn-primary btnBrique" disabled>Ajouter</button>
+      <p class="spHint">Choisissez votre première activité et une couleur. Vous pourrez en ajouter ou en modifier plus tard dans Réglages.</p>
+      <input type="text" class="spIn" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
+      <p class="colorPickLabel">Couleur</p>
+      <div id="onbNewActivitySwatches" class="colorSwatches"></div>
+      <button id="onbNewActivitySave" class="spO spMain" disabled>Ajouter</button>
     </div>
 
     <div id="onbPinStep" class="hidden">
