@@ -1971,6 +1971,8 @@
   $('onbStepsClose').addEventListener('click', onbExit);
   // Sortie de la feuille « Créez votre mot de passe » (✕) et du verrou (✕) : même déconnexion locale, retour au bouton « Commencer » ; aucune donnée supprimée.
   window.bsPwdExit = onbExit;
+  // ✕ du verrou : même déconnexion locale, SANS rechargement (l'accueil est posé en place par index.html, le N de chargement n'est pas rejoué).
+  window.bsLockLogout = function (cb) { var d = function () { clearProfile(); if (cb) cb(); }; api('POST', '/api/session/logout').then(d, d); };
   $('onbActivitiesBack').addEventListener('click', onbExit);
   // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
   (function () {

@@ -222,6 +222,11 @@ html.bsLockMode #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forw
 html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
 @media (prefers-reduced-motion: reduce) { html.bsLockMode #bootSplash .spPlan { opacity: 0; } }
 @keyframes bsSettleLock { from { transform: none; } to { transform: translate(0, -9vh) scale(.46); } }
+/* ✕ du verrou (11 déc. 2026) : accueil normal posé EN PLACE (html.bsInPlace), sans rejouer le chargement : plan/mot effacés, phrases et « Commencer » par la fermeture « Continuer avec » (bsUnsheet), image en fondu court. */
+html.bsInPlace #bootSplash .spPlan, html.bsInPlace #bootSplash .spW { animation: none; opacity: 0; }
+html.bsInPlace #bootSplash .spL { animation: none; }
+html.bsInPlace #bootSplash .bsFx { animation: bsFxIn 1.2s ease-out both; }
+html.bsInPlace #bootSplash .spN g.spO polygon { animation: bsGlassIn 1.2s ease-out both; }
 @keyframes bsOut { to { opacity: 0; } }
 @keyframes bsIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
@@ -252,8 +257,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) {
-      document.documentElement.classList.add('bsNew'); FAILSAFE = 15500;
+    function bsPickFond() {
       // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
       var FONDS = [['blue-cliff', 49, 50, .32, 0, 0], ['navire-qui-passe', 47, 50, .07, .19, .31], ['sierra-nevada', 29, 50, .37, .08, 1], ['hodler', 50, 50, .45, .20, 0], ['church-twilight', 34, 79, .12, 0, 1]];
       var fond = Math.floor(Math.random() * FONDS.length);
@@ -266,7 +270,8 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       st.setProperty('--fond', 'url(/img/accueil/' + FONDS[fond][0] + '.webp)');
       st.setProperty('--fx', FONDS[fond][1] + '%'); st.setProperty('--fy', FONDS[fond][2] + '%');
       st.setProperty('--f', FONDS[fond][3]); st.setProperty('--z', FONDS[fond][4]); st.setProperty('--ts', FONDS[fond][5]);
-    }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
+    }
+    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15500; bsPickFond(); }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
     // MODE VERROU : classe unique `bsLockMode` posée sur <html> dès le démarrage (avant le premier rendu) quand la personne devra se déverrouiller :
     //   - verrou : profil mémorisé avec mot de passe, parcours d'arrivée terminé (lancement à froid) ; la feuille s'ouvre sur #bsLockView (window.bsLockOpen, après le N de chargement) et #bootSplash reçoit alors `bsLock` ;
     // Aucun style n'y est attaché ici : la séquence (zoom/dézoom du N) appartient à la session de l'accueil, qui peut s'y brancher.
@@ -416,7 +421,7 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
-        if (!$b('bsLockView').hidden) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
+        if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) { if (typeof window.bsLockLogout === 'function') window.bsLockExit(); else if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); } return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
         if (!$b('bsPwdNewView').hidden) { if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); return; }
         if (bsRelogin) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
@@ -499,6 +504,18 @@ html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-ou
       return true;
     };
     window.bsLockClose = function () { lockWanted = false; hold = false; removeSplash(); };
+    // ✕ du verrou : déconnexion locale (app.js, sans rechargement) puis accueil normal en place : feuille fermée, N à sa taille d'accueil, image, phrases et « Commencer » ; le N de chargement n'est PAS rejoué.
+    window.bsLockExit = function () {
+      var el = $b('bootSplash'); if (done || !el) return;
+      window.bsLockLogout(function () {
+        if (done) return;
+        var h = document.documentElement;
+        bsPickFond(); isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
+        h.classList.remove('bsLockMode'); h.classList.add('bsNew', 'bsInPlace');
+        el.classList.remove('bsSheet', 'bsLock'); el.classList.add('bsUnsheet');
+        $b('bsSheet').setAttribute('inert', ''); activate();
+      });
+    };
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
     window.bsPwdOpen = function (noTerms, knownName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
       var el = $b('bootSplash'); if (done || !el) return false;
