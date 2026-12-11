@@ -1737,6 +1737,7 @@
   }, { passive: false });
 
   function showApp() {
+    if (window.bsArrivalEnd) window.bsArrivalEnd(); // fin de l'arrivée : le fond de l'accueil s'efface
     $('onboarding').classList.add('hidden');
     $('app').classList.remove('hidden');
     syncTopbarHeightVar();
@@ -1890,6 +1891,8 @@
       return r;
     });
   }
+  var onbDraft = { type: '', name: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
+  window.bsArrivalWanted = function () { return !!(profile && profile.onboardingStep); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
   var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
   function onbShowStepPanel(id) {
     ['onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
@@ -1901,17 +1904,17 @@
   function onbResume(step) {
     if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
     showOnboarding();
+    if (onbDraft.id !== profile.id) onbDraft = { id: profile.id, type: '', name: '', phone: '' }; // autre compte : aucune réponse reprise
     onbCurStep = step === 'profil' || step === 'details' || step === 'ia' ? step : 'activites';
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
       var box = $('onbProfileChoices'); box.textContent = '';
-      onbProfileType = ''; $('onbProfileNext').disabled = true; // le consentement est donné à l'étape du mot de passe (courriel, Apple et Google) ; le serveur le vérifie
+      onbProfileType = onbDraft.type; $('onbProfileNext').disabled = !onbProfileType; // le consentement est donné à l'étape du mot de passe (courriel, Apple et Google) ; le serveur le vérifie
       ONB_PROFILE_TYPES.forEach(function (o) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'aiModeChoice'; b.setAttribute('data-type', o[0]);
-        var ti = document.createElement('span'); ti.className = 'aiModeChoiceTitle'; ti.textContent = t(o[1]); b.appendChild(ti);
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpChoice' + (onbProfileType === o[0] ? ' on' : ''); b.setAttribute('data-type', o[0]); b.textContent = t(o[1]);
         b.addEventListener('click', function () {
-          onbProfileType = o[0];
-          box.querySelectorAll('.aiModeChoice').forEach(function (x) { x.classList.toggle('on', x === b); });
+          onbProfileType = o[0]; onbDraft.type = o[0];
+          box.querySelectorAll('.cmpChoice').forEach(function (x) { x.classList.toggle('on', x === b); });
           onbProfileSync();
         });
         box.appendChild(b);
@@ -1922,8 +1925,8 @@
       onbPhoneOnly = false; onbDetailMode(false);
       $('onbDetailLead').textContent = t(company ? "Comment s'appelle votre entreprise ?" : 'Comment vous appelez-vous ?');
       $('onbDetailName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
-      $('onbDetailName').value = '';
-      $('onbDetailPhone').value = '';
+      $('onbDetailName').value = onbDraft.name;
+      $('onbDetailPhone').value = onbDraft.phone;
       onbDetailSync();
       faceIdOfferOnce(); // « Activer Face ID ? » : seule proposition de l'arrivée, intégrée à l'étape Détails
     } else if (step === 'ia') {
@@ -1994,8 +1997,8 @@
     if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); proceedAfterProfile(); return Promise.resolve(); }
     return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim() }).then(function () { onbResume('ia'); });
   }
-  $('onbDetailName').addEventListener('input', onbDetailSync);
-  $('onbDetailPhone').addEventListener('input', onbDetailSync);
+  $('onbDetailName').addEventListener('input', function () { onbDraft.name = $('onbDetailName').value; onbDetailSync(); });
+  $('onbDetailPhone').addEventListener('input', function () { onbDraft.phone = $('onbDetailPhone').value; onbDetailSync(); });
   $('onbDetailNext').addEventListener('click', function () {
     if (!onbPhoneOnly && !$('onbDetailName').value.trim()) return;
     $('onbDetailNext').disabled = true;
@@ -2045,12 +2048,26 @@
     var done = function () { clearProfile(); location.reload(); }; // ✕ : retour au bouton « Commencer »
     api('POST', '/api/session/logout').then(done, done);
   }
-  $('onbStepsClose').addEventListener('click', onbExit);
+  // ✕ de l'arrivée (11 déc. 2026, R13) : UNE étape en arrière (Activités > Mon IA > Détails > Profil), sans se déconnecter, réponses conservées (onbDraft), serveur inchangé (étape monotone : une étape déjà passée ne se refait pas). Sur Profil : retour à « Commencer » en place (déconnexion locale, comme les ✕ de connexion) ; le compte existe déjà, il se reconnecte et le serveur reprend l'arrivée à l'étape non terminée.
+  // Recul : le serveur redescend l'étape de reprise (quitter l'app ici = reprise à CETTE étape) ; s'il refuse, l'affichage recule quand même (aucune régression).
+  var onbBackBusy = false;
+  function onbGoBack(prev) {
+    if (onbBackBusy) return; onbBackBusy = true;
+    onbStepSave({ step: prev, back: true }).catch(function () {}).then(function () { onbBackBusy = false; onbResume(prev); });
+  }
+  function onbClose() {
+    var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
+    if (PREV[onbCurStep]) { onbGoBack(PREV[onbCurStep]); return; }
+    var sp = document.getElementById('bootSplash');
+    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); window.bsLockExit(); return; }
+    onbExit();
+  }
+  $('onbStepsClose').addEventListener('click', onbClose);
   // Sortie de la feuille « Créez votre mot de passe » (✕) et du verrou (✕) : même déconnexion locale, retour au bouton « Commencer » ; aucune donnée supprimée.
   window.bsPwdExit = onbExit;
   // ✕ du verrou : même déconnexion locale, SANS rechargement (l'accueil est posé en place par index.html, le N de chargement n'est pas rejoué).
   window.bsLockLogout = function (cb) { authPending = null; var d = function () { clearProfile(); if (cb) cb(); }; api('POST', '/api/session/logout').then(d, d); };
-  $('onbActivitiesBack').addEventListener('click', onbExit);
+  $('onbActivitiesBack').addEventListener('click', onbClose);
   // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
   (function () {
     var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
@@ -2065,7 +2082,7 @@
       var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       var prev = PREV[onbCurStep];
-      if (prev) onbResume(prev);
+      if (prev) onbGoBack(prev);
     }
     ['onbSteps', 'onbActivities'].forEach(function (id) {
       $(id).addEventListener('touchstart', start, { passive: true });

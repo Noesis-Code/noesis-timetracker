@@ -570,6 +570,12 @@ router.put('/profile/onboarding', (req, res) => {
   if (step === -1) return res.status(400).json({ error: 'Étape invalide.' });
   const cur = ONB_STEPS.indexOf(user.onboardingStep);
   const out = (u) => res.json({ ok: true, onboardingStep: u.onboardingStep || null, name: u.name, lastName: u.lastName || null, accountType: u.accountType, profileType: u.profileType || null });
+  // ✕ de l'arrivée (11 déc. 2026) : recul d'UNE étape (jamais en avant, jamais sans parcours en cours). L'étape de reprise redescend ; aucune réponse n'est effacée ici.
+  if (body.back === true) {
+    if (!user.onboardingStep || step !== cur - 1) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep || null });
+    db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(ONB_STEPS[step], user.id);
+    return out(db.prepare('SELECT name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(user.id));
+  }
   if (!user.onboardingStep || step < cur) return out(user); // déjà passée : rien à refaire
   if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
   if (body.step === 'profil') {

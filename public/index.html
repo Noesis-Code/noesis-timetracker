@@ -218,6 +218,9 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 /* Collage et appui long (11 déc. 2026) : les champs de la feuille acceptent explicitement la sélection et le menu Coller ; le touch-action:none de l'accueil ne s'applique plus tant que la feuille est ouverte. */
 #bootSplash.bsSheet { touch-action: manipulation; }
 #bootSplash .spSh input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: manipulation; }
+/* Arrivée (11 déc. 2026) : la feuille de connexion et son voile s'effacent, le fond et le N restent, sous #onboarding (les feuilles vitrées pleine page). */
+#bootSplash.bsArrival { z-index: 0; }
+#bootSplash.bsArrival .spOv, #bootSplash.bsArrival .spSh { display: none; }
 #bootSplash.bsSheet .spOv { opacity: 1; pointer-events: auto; }
 #bootSplash.bsSheet .spSh { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
 /* Verrou (11 déc. 2026) : la feuille se pose sur le N (même taille que l'accueil), plan et mot effacés, fond uni #15111C (aucune image : .bsFx n'existe que pour html.bsNew). */
@@ -529,7 +532,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         if (!h.classList.contains('bsLockMode')) h.classList.add('bsFromBig'); // pas en mode verrou : le N est encore en grand, il descend à sa taille d'accueil
         bsPickFond(); bsRelogin = false; bsReset = false; bsProof = ''; isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
         h.classList.remove('bsLockMode'); h.classList.add('bsNew', 'bsInPlace');
-        el.classList.remove('bsSheet', 'bsLock'); el.classList.add('bsUnsheet');
+        el.classList.remove('bsSheet', 'bsLock', 'bsArrival'); el.classList.add('bsUnsheet'); arrivalKept = false;
         $b('bsSheet').setAttribute('inert', ''); activate();
       });
     };
@@ -557,7 +560,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         }, fail);
         return;
       }
-      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, fail);
+      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(true); }, fail);
     }
     // Une ligne par règle (composant .cmpRules) : la pastille devient verte avec ✓ dès que la règle est respectée ; Continuer s'active quand les cinq le sont.
     var RULE_TESTS = { len: function (p) { return p.length >= 10; }, upper: function (p) { return /[A-Z]/.test(p); }, lower: function (p) { return /[a-z]/.test(p); }, digit: function (p) { return /[0-9]/.test(p); }, symbol: function (p) { return /[^A-Za-z0-9]/.test(p); } };
@@ -715,8 +718,15 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     window.addEventListener('keyboardDidShow', function (e) { bsKb(e && e.keyboardHeight); });
     window.addEventListener('keyboardWillHide', function () { bsKb(0); });
 
-    function removeSplash() {
+    // Arrivée d'un nouveau compte (11 déc. 2026) : après le mot de passe, le fond de l'accueil (image + N) RESTE sous les feuilles vitrées pleine page (class bsArrival) ; il s'efface à la fin de l'arrivée (bsArrivalEnd) ou revient à « Commencer » (bsLockExit).
+    var arrivalKept = false;
+    window.bsArrivalEnd = function () { if (!arrivalKept) return; arrivalKept = false; hold = false; removeSplash(); };
+    function removeSplash(keepForArrival) {
       if (done) return;
+      if (keepForArrival === true && typeof window.bsArrivalWanted === 'function' && window.bsArrivalWanted()) {
+        var ek = document.getElementById('bootSplash');
+        if (ek) { arrivalKept = true; hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } ek.classList.add('bsArrival'); return; }
+      }
       done = true;
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
       var el = document.getElementById('bootSplash');
@@ -1013,12 +1023,12 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <h1>Noèsis</h1>
 
     <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. 11 déc. 2026 (Émilien, exception à R13) : pages plein écran sans carte, flèche ‹ en haut à droite = retour au début sans enregistrer (le parcours reprend à la même étape), balayage horizontal = étape précédente. -->
-    <div id="onbSteps" class="hidden">
-      <button type="button" class="cmpNavArrow onbExitArrow" id="onbStepsClose" aria-label="Retour au début">‹</button>
+    <div id="onbSteps" class="cmpGlass cmpSheetFull hidden">
+      <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Retour"></button>
       <div id="onbProfileStep" class="hidden">
         <p class="lead">Quel est votre profil ?</p>
         <p class="spHint">Pour adapter la suite.</p>
-        <div class="aiModeChoices" id="onbProfileChoices"></div>
+        <div class="cmpChoices" id="onbProfileChoices"></div>
         <button class="spO spMain" id="onbProfileNext" disabled>Continuer</button>
       </div>
       <div id="onbDetailStep" class="hidden">
@@ -1058,8 +1068,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     </div>
 
     <!-- 26 oct. 2026 (Émilien) : un individu crée au moins une activité après le choix des modules (une entreprise : l'activité porte son nom, créée seule). -->
-    <div id="onbActivities" class="hidden">
-      <button type="button" class="cmpNavArrow onbExitArrow" id="onbActivitiesBack" aria-label="Retour au début">‹</button>
+    <div id="onbActivities" class="cmpGlass cmpSheetFull hidden">
+      <button type="button" class="cmpClose" id="onbActivitiesBack" aria-label="Retour"></button>
       <p class="lead">Créez vos activités</p>
       <p class="spHint">Choisissez votre première activité et une couleur. Vous pourrez en ajouter ou en modifier plus tard dans Réglages.</p>
       <input type="text" class="spIn" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">

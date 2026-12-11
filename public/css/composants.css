@@ -376,6 +376,14 @@ label.retVal { cursor: text; }
 /* Hôte en pop-up de page (fond voilé, feuille collée en bas) : écran Chrono « détail d'une activité » */
 :root:root .communityMembersModal.cmpSheetHost:not(#activityPage):not(#profilePage):not(#goalsActivitySwitcher):not(#goalsDetailPage) { align-items: flex-end; padding: 0; }
 :root:root .communityMembersModal.cmpSheetHost:not(#activityPage):not(#profilePage):not(#goalsActivitySwitcher):not(#goalsDetailPage) > .cmpSheet { height: 80vh; max-height: 80vh; border: 1px solid var(--sheet-line); border-bottom: 0; border-radius: 24px 24px 0 0; }
+/* Feuille vitrée pleine page (11 déc. 2026, demande d'Émilien) : composant unique des étapes d'arrivée (Profil, Détails, Mon IA, Activités et suivantes). Se pose avec .cmpGlass (même verre que la feuille de connexion, R31) sur le fond coloré de l'accueil et prend toute la page ; titre (.lead) à gauche à la hauteur de la ✕ (.cmpClose officiel, en haut à droite), contenu dessous. */
+.cmpSheetFull { position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; }
+.cmpSheetFull .lead { margin: 0; padding-right: 44px; min-height: 44px; display: flex; align-items: center; }
+/* Case de choix large et rectangulaire (format de la liste de choix de Finary, 11 déc. 2026) : une grande ligne par choix, pleine largeur, coins peu arrondis ; sélectionnée = contour violet. Composant unique de tous les choix de l'arrivée. */
+.cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: inset 0 0 0 1px var(--glass-calm-line); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
+.cmpChoice.on { box-shadow: inset 0 0 0 2px var(--purple); }
 /* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
 .cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .cmpRule { position: relative; display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; line-height: 1.3; color: var(--text-light); }

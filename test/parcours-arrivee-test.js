@@ -241,6 +241,53 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, c2);
   assert(r.status === 200 && r.json.onboardingStep === null && db.prepare('SELECT accountType FROM users WHERE id = ?').get(id2).accountType === 'entreprise', 'compte terminé : appel sans effet');
 
+  // ✕ de la feuille Profil (11 déc. 2026) : retour à « Commencer » (déconnexion locale) ; le compte existe déjà, la reconnexion reprend l'arrivée à Profil, rien n'est perdu côté serveur.
+  {
+    const e = await enter('sortie-profil@exemple.com');
+    assert(e.status === 200 && e.json.onboardingStep === 'profil', 'sortie ✕ : compte créé, étape Profil');
+    let o = await call('POST', '/session/logout', {}, e.cookie);
+    assert(o.status === 200, 'sortie ✕ depuis Profil : déconnexion locale');
+    const idE = e.id; const before = db.prepare('SELECT onboardingStep, accountType, profileType, name FROM users WHERE id = ?').get(idE);
+    o = await login('sortie-profil@exemple.com');
+    assert(o.status === 200 && o.json.state === 'login' && !o.cookie && o.json.onboardingStep === 'profil', 'reconnexion : compte EXISTANT (état login), arrivée reprise à Profil');
+    o = await call('POST', '/session/login-password', { proof: o.json.proof, password: PWD });
+    assert(o.status === 200 && o.json.onboardingStep === 'profil' && !!o.cookie, 'mot de passe : session, étape Profil conservée');
+    assert(JSON.stringify(db.prepare('SELECT onboardingStep, accountType, profileType, name FROM users WHERE id = ?').get(idE)) === JSON.stringify(before), 'rien perdu côté serveur');
+    // Retour d'une étape (✕ sur Détails) : refaire une étape déjà passée ne change ni l'étape ni la réponse
+    let q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, o.cookie);
+    assert(q.json.onboardingStep === 'details', 'Profil validé : étape Détails');
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, o.cookie);
+    assert(q.status === 200 && q.json.onboardingStep === 'details' && db.prepare('SELECT profileType FROM users WHERE id = ?').get(idE).profileType === 'parent', 'retour sur Profil puis Continuer : étape serveur inchangée, réponse gardée');
+  }
+
+  // ✕ de l'arrivée : l'étape de reprise serveur RECULE d'une étape ; jamais en avant ; rien n'est effacé.
+  {
+    const e = await enter('recul@exemple.com'); const c = e.cookie, idR = e.id;
+    const step = () => db.prepare('SELECT onboardingStep s FROM users WHERE id = ?').get(idR).s;
+    await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, c);
+    db.prepare("UPDATE users SET phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), idR);
+    await call('PUT', '/profile/onboarding', { step: 'details', name: 'Rémi' }, c);
+    await call('PUT', '/profile/onboarding', { step: 'ia' }, c);
+    assert(step() === 'activites', 'recul : parcours à Activités');
+    let q = await call('PUT', '/profile/onboarding', { step: 'ia', back: true }, c);
+    assert(q.status === 200 && step() === 'ia', 'recul : ✕ depuis Activités -> reprise à Mon IA');
+    q = await call('PUT', '/profile/onboarding', { step: 'details', back: true }, c);
+    assert(q.status === 200 && step() === 'details', 'recul : ✕ depuis Mon IA -> reprise à Détails (quitter ici = reprise à Détails)');
+    q = await call('PUT', '/profile/onboarding', { step: 'activites', back: true }, c);
+    assert(q.status === 400 && step() === 'details', 'recul : jamais en avant par cette voie');
+    q = await call('PUT', '/profile/onboarding', { step: 'ia', back: true }, c);
+    assert(q.status === 400 && step() === 'details', 'recul : une étape à la fois seulement (pas de saut)');
+    const row = db.prepare('SELECT profileType, name, phoneVerifiedAt FROM users WHERE id = ?').get(idR);
+    assert(row.profileType === 'parent' && row.name === 'Rémi' && !!row.phoneVerifiedAt, 'recul : réponses et numéro vérifié conservés');
+    q = await call('PUT', '/profile/onboarding', { step: 'ia', back: true });
+    assert(q.status === 401, 'recul : session exigée');
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', back: true }, c);
+    assert(q.status === 200 && step() === 'profil', 'recul : retour à Profil (le verrou needsOnboarding revient)');
+    const outer = await enter('recul-fini@exemple.com'); db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(outer.id);
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', back: true }, outer.cookie);
+    assert(q.status === 400 && db.prepare('SELECT onboardingStep s FROM users WHERE id = ?').get(outer.id).s === null, 'recul : arrivée terminée, jamais rouverte');
+  }
+
   srv.close();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('Tout est OK');
