@@ -40,6 +40,7 @@ let tradeFiles = [];
 try { require.resolve('@simplewebauthn/server', { paths: [path.join(__dirname, '..', 'trade-tracker')] }); tradeFiles = fs.readdirSync(TRADE_DIR).filter((n) => n.endsWith('-test.js')).sort().sort((a, b) => TRADE_SLOW.includes(b) - TRADE_SLOW.includes(a)).map((n) => path.join(TRADE_DIR, n)); } catch (e) { /* dépendances Trade absentes : childTrade() échoue */ }
 const SUITE_FILES = [
   'offer1access-test.js',
+  'coque-clavier-test.js',
   'modules-test.js',
   'messages-clairs-test.js',
   'commentaire-chrono-test.js',

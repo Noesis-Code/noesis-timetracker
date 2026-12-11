@@ -63,11 +63,5 @@
   try { delete window.PublicKeyCredential; } catch (e) {}
   // L'app installée n'a pas à proposer « Ajouter à l'écran d'accueil ».
   try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
-  // Clavier : sans barre ^ v ✓ au-dessus, et la page ne se déplace pas (resize « none » dans capacitor.config.js).
-  try {
-    var kb = cap.Plugins && cap.Plugins.Keyboard;
-    if (kb) {
-      kb.setAccessoryBarVisible({ isVisible: false });
-    }
-  } catch (e) {}
+  // Clavier : la page ne se déplace pas (resize « none » dans capacitor.config.js). 11 déc. 2026 : on ne masque plus la barre d'accessoires par setAccessoryBarVisible(false) (appel natif qui remplace l'inputAccessoryView du WKWebView) : hypothèse n°1 de l'absence du menu « Coller » dans la coque TestFlight, à confirmer sur iPhone ; le plugin Keyboard n'est donc plus appelé ici.
 })();
