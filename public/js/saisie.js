@@ -18,6 +18,14 @@
     return p.length <= 40 && p.replace(/\D/g, '').length >= 7;
   }
 
+  // Format international (E.164) pour les textos : « +» suivi de 8 à 15 chiffres. Un numéro nord-américain à 10 chiffres (ou 11 avec le 1) reçoit +1 ; « 00 » vaut « + ». Autre chose : '' (refusé).
+  function toE164(v) {
+    var raw = normalizePhone(v).replace(/\s*(poste|ext\.?|x)\s*\d+\s*$/i, ''), plus = raw.charAt(0) === '+' || raw.slice(0, 2) === '00', d = raw.replace(/\D/g, '');
+    if (raw.slice(0, 2) === '00') d = d.slice(2);
+    if (!plus) { if (d.length === 10) d = '1' + d; else if (!(d.length === 11 && d.charAt(0) === '1')) return ''; }
+    return d.length >= 8 && d.length <= 15 && d.charAt(0) !== '0' ? '+' + d : '';
+  }
+
   // Mot de passe : une seule règle de forme (10 déc. 2026) : 10 caractères ou plus avec majuscule, minuscule, chiffre et symbole. Aucune autre vérification.
   var PASSWORD_MIN = 10;
   var PASSWORD_MAX = 128;
@@ -39,6 +47,6 @@
     });
   }
 
-  return { EMAIL_RE: EMAIL_RE, normalizeEmail: normalizeEmail, isValidEmail: isValidEmail, normalizePhone: normalizePhone, isValidPhone: isValidPhone,
+  return { EMAIL_RE: EMAIL_RE, normalizeEmail: normalizeEmail, isValidEmail: isValidEmail, normalizePhone: normalizePhone, isValidPhone: isValidPhone, toE164: toE164,
     PASSWORD_MIN: PASSWORD_MIN, PASSWORD_MAX: PASSWORD_MAX, MSG_PASSWORD_MIN: MSG_PASSWORD_MIN, passwordProblem: passwordProblem };
 });

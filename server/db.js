@@ -1350,6 +1350,21 @@ CREATE TABLE IF NOT EXISTS email_codes (
   PRIMARY KEY (email, purpose)
 );
 `);
+// Téléphone vérifié (11 déc. 2026) : numéro au format international confirmé par un code reçu par texto ; il sert à refaire le mot de passe. Colonne additive, migration idempotente.
+if (!columnExists('users', 'phoneVerifiedAt')) {
+  db.exec('ALTER TABLE users ADD COLUMN phoneVerifiedAt TEXT');
+}
+// Codes reçus par texto (clé = usage:numéro) : empreinte salée (vide quand le fournisseur Twilio Verify garde le code), 5 essais, 10 min, usage unique.
+db.exec(`
+CREATE TABLE IF NOT EXISTS sms_codes (
+  key TEXT PRIMARY KEY,
+  salt TEXT NOT NULL DEFAULT '',
+  codeHash TEXT NOT NULL DEFAULT '',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  expiresAt TEXT NOT NULL
+);
+`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS user_passkeys (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
