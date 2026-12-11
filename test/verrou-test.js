@@ -132,7 +132,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(rules.length >= 4 && rules.every((r) => /data-rule-for="/.test(r) && / hidden>/.test(r)), 'phrase des règles : cachée d\'emblée partout (création, migration, reset, Réglages)');
   assert(!/id="lockScreen"[\s\S]{0,900}10 caractères/.test(html) && !/id="bsPassView"[\s\S]{0,700}10 caractères/.test(html), 'aucune phrase de règles sur la connexion ni le déverrouillage');
   assert(/data-rule-for/.test(fs.readFileSync(path.join(pub, 'js/saisie.js'), 'utf8')), 'comportement unique d\'affichage de la règle dans saisie.js');
-  assert(/#bootSplash \.spChk input:checked \{[^}]*--good-rgb[^}]*\.05/.test(html) && /--good-rgb: 111, 201, 160/.test(fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : vert à l\'opacité des champs, jeton existant');
+  assert(/#bootSplash \.spChk input:checked \{[^}]*background: rgb\(var\(--good-rgb\)\)/.test(html) && /--good-rgb: 111, 201, 160/.test(fs.readFileSync(path.join(pub, 'styles.css'), 'utf8')), 'case de consentement : vert plein (opacité du bouton Continuer), jeton existant');
   const css = fs.readFileSync(path.join(pub, 'css/reglages.css'), 'utf8');
   assert(!/#lockScreen[^{]*\{[^}]*#[0-9a-fA-F]{3,8}\b/.test(css), 'écran de verrouillage : aucune couleur en dur');
 
