@@ -1,13 +1,12 @@
-/* Écran de verrouillage (11 déc. 2026, Émilien) : sur un appareil où la personne est déjà connectée (session valide), l'app rouverte ou revenue au premier plan demande
-   UNIQUEMENT Face ID (lancé seul s'il est activé) ou le mot de passe. Jamais de courriel ni de code. Le verrou est LOCAL : la session serveur reste.
+/* Verrou (11 déc. 2026, Émilien) : au LANCEMENT À FROID seulement (app fermée puis rouverte, ou page rechargée), quand une session existe et que le compte a un mot de passe,
+   la feuille de l'accueil (#bsSheet, vue #bsLockView, posée sur le N, fond uni) demande UNIQUEMENT Face ID (lancé seul s'il est activé) ou le mot de passe. Jamais de courriel ni de code.
+   Aucun verrou au retour d'arrière-plan, quelle que soit la durée. Le verrou est LOCAL : la session serveur reste. La ✕ = déconnexion locale, retour à « Commencer » (aucun lien « Déconnexion »).
    Mot de passe : POST /api/session/unlock (compte de la session courante, mêmes 3 essais puis 30 min que la connexion).
    Face ID : navigateur/PWA = clé d'accès WebAuthn existante (TMT.passkey) ; coque NATIVE iOS (clés d'accès désactivées dans native-shell.js) = plugin Capacitor de biométrie locale
    (@aparajita/capacitor-biometric-auth, nom natif « BiometricAuthNative » ; Face ID / Touch ID sur iPhone, empreinte ou visage sur Android, code de l'appareil à défaut), qui ne sert qu'à lever ce verrou : aucune donnée biométrique ni mot de passe n'est stocké. Sans le plugin (build qui ne l'embarque pas), repli sur le mot de passe seul. */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
-  var LOCK_GRACE_MS = 2 * 60 * 60 * 1000; // délai de grâce (décision d'Émilien, 11 déc. 2026) : le verrou n'apparaît qu'après 2 h ou plus hors du premier plan ; en dessous, retour direct dans l'app
-  var LAST_KEY = 'noesis_last_active';      // dernière activité au premier plan (horodatage), lue au retour et au démarrage à froid
   var BIO_KEY = 'noesis_bio_lock';          // biométrie locale activée sur cet appareil (coque native)
   var BIO_DECLINED = 'noesis_bio_declined'; // « Plus tard » : la proposition n'est plus refaite (Réglages reste)
   var SKIP_KEY = 'noesis_no_lock_once';     // posé par app.js avant un rechargement qui suit immédiatement une connexion (nouveau mot de passe choisi)
@@ -36,51 +35,39 @@
   function webOn() { try { return !!(TMT.passkey && TMT.passkey.supported() && ls('noesis_passkey_device') === '1'); } catch (e) { return false; } }
   function faceIdOn() { return nativeOn() || webOn(); }
 
-  // ----- Écran -----
-  function touch() { ls(LAST_KEY, String(Date.now())); }
-  function stale() { var last = Number(ls(LAST_KEY)); return !last || Date.now() - last >= LOCK_GRACE_MS; } // jamais vu = on verrouille
-  function appVisible() { var a = $('app'); return !!a && !a.classList.contains('hidden'); }
-  function eligible(p, force) { return !!(p && p.hasPassword === true && !p.needsPassword && !p.onboardingStep && (force || appVisible())); }
-  function say(m) { var el = $('lockMsg'); if (el) el.textContent = m || ''; }
-  function sync() { var go = $('lockGo'); if (go) go.disabled = busy || !$('lockPwd').value.trim(); }
-  function show() {
-    var el = $('lockScreen'), app = $('app');
-    if (!el) return;
-    el.classList.remove('hidden');
-    if (app) app.setAttribute('inert', '');
-    document.documentElement.classList.add('verrouille');
-    var pr = profile(); $('lockUser').value = (pr && pr.email) || ''; // identifiant lié, invisible : le gestionnaire de mots de passe remplit le champ (Face ID)
-    $('lockPwd').value = ''; say(''); sync();
-    $('lockBio').classList.toggle('hidden', !faceIdOn());
-  }
+  // ----- Feuille (index.html : #bsSheet > #bsLockView, ouverte par window.bsLockOpen après le N de chargement) -----
+  function eligible(p) { return !!(p && p.hasPassword === true && !p.needsPassword && !p.onboardingStep); }
+  function say(m) { var el = $('bsMsg'); if (el) el.textContent = m || ''; }
+  function sync() { var go = $('bsLockGo'); if (go) go.disabled = busy || !$('bsLockPwd').value.trim(); }
   function unlock() {
-    locked = false; busy = false; touch();
-    var el = $('lockScreen'), app = $('app');
-    if (el) el.classList.add('hidden');
-    if (app) app.removeAttribute('inert');
-    document.documentElement.classList.remove('verrouille');
-    $('lockPwd').value = ''; say('');
+    locked = false; busy = false;
+    var app = $('app'); if (app) app.removeAttribute('inert');
+    $('bsLockPwd').value = ''; say('');
+    if (typeof window.bsLockClose === 'function') window.bsLockClose();
   }
+  // Lancement à froid seulement : app.js appelle engage(profil, true) au démarrage ; tout autre appel (retour au premier plan) est ignoré.
   function engage(p, force) {
-    if (locked || (force === true && started) || !eligible(p, force === true)) return false;
-    if (force === true) {
-      // Lancement à froid (app fermée puis rouverte, ou page rechargée) : verrou TOUJOURS, quel que soit le temps écoulé (11 déc. 2026, Émilien).
-      // Seule exception : un rechargement voulu par l'app juste après une connexion (flag de session, consommé ici), pour ne pas verrouiller à la sortie d'un choix de mot de passe.
-      var skip = false; try { skip = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch (e) { /* rien */ }
-      if (skip) { touch(); started = true; return false; }
-      started = true;
-    } else if (!stale()) { touch(); return false; } // simple retour au premier plan : le délai de grâce de 2 h s'applique
-    locked = true; show();
-    if (faceIdOn()) setTimeout(function () { if (locked) faceId(true); }, 350); // lancé seul ; annulé ou échoué, le champ mot de passe reste là
-    else setTimeout(function () { try { $('lockPwd').focus(); } catch (e) { /* rien */ } }, 80);
+    if (force !== true || locked || started || !eligible(p)) return false;
+    // Seule exception : un rechargement voulu par l'app juste après une connexion (flag de session, consommé ici), pour ne pas verrouiller à la sortie d'un choix de mot de passe.
+    var skip = false; try { skip = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch (e) { /* rien */ }
+    started = true;
+    if (skip) return false;
+    if (typeof window.bsLockOpen !== 'function' || !window.bsLockOpen({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
+    locked = true;
+    var app = $('app'); if (app) app.setAttribute('inert', '');
     return true;
   }
+  // La feuille est montée (après le N de chargement) : Face ID se lance seul s'il est activé ; annulé ou échoué, le champ mot de passe reste là.
+  window.addEventListener('bsLockShown', function () {
+    if (!locked) return;
+    if (faceIdOn()) setTimeout(function () { if (locked) faceId(true); }, 350);
+  });
   function submit() {
-    var pw = $('lockPwd').value.trim();
+    var pw = $('bsLockPwd').value.trim();
     if (!pw || busy) return;
     busy = true; sync(); say('');
     api('POST', '/api/session/unlock', { password: pw }).then(unlock, function (e) {
-      busy = false; $('lockPwd').value = ''; sync();
+      busy = false; $('bsLockPwd').value = ''; sync();
       say((e && e.message) || T('Réessayez')); // session expirée (needsLogin) : api() recharge vers la connexion complète
     });
   }
@@ -107,16 +94,15 @@
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target : null;
     if (!t || !locked) return;
-    if (t.closest('#lockGo')) submit(); else if (t.closest('#lockBio')) faceId(false);
+    if (t.closest('#bsLockGo')) submit();
+    else if (t.closest('#bsLockBio')) faceId(false);
+    else if (t.closest('#bsLockForgot')) {
+      var pr = profile();
+      api('POST', '/api/password/forgot', { email: (pr && pr.email) || '' }).then(function (r) { say(T((r && r.message) || 'Un lien vient d’être envoyé.')); }, function (er) { say(T((er && er.message) || 'Réessayez')); });
+    }
   });
-  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'lockPwd') sync(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'lockPwd') submit(); });
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') { if (!locked) touch(); return; }
-    engage(profile()); // retour au premier plan : verrouille si la dernière activité remonte à 2 h ou plus (sinon, rafraîchit l'horodatage)
-  });
-  window.addEventListener('pagehide', function () { if (!locked) touch(); });
-  setInterval(function () { if (!locked && document.visibilityState === 'visible' && profile() && appVisible()) touch(); }, 60 * 1000); // l'app ouverte reste « active » ; un système qui la tue sans événement laisse au pire 1 min d'écart
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'bsLockPwd') sync(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'bsLockPwd') submit(); });
 
   // ----- Proposition « Activer Face ID ? » (une seule fois, juste après la création du mot de passe) et Réglages -----
   function offer() {
@@ -155,8 +141,7 @@
   }
 
   TMT.lock = {
-    GRACE_MS: LOCK_GRACE_MS,
-    engage: engage,                         // engage(profil, force) : force = démarrage, avant l'affichage de l'app
+    engage: engage,                         // engage(profil, true) : lancement à froid uniquement
     isLocked: function () { return locked; },
     offerFaceId: offer,
     bindSettings: bindSettings,

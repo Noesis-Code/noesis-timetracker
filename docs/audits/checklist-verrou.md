@@ -7,7 +7,7 @@ Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d
 
 ## Modèle
 - Identifiant = courriel (code), Apple ou Google (première connexion sur un appareil). Accès ensuite = mot de passe OU Face ID / empreinte.
-- Écran de verrouillage : session locale valide + mot de passe sur le compte + **lancement à froid** (app fermée puis rouverte, ou page rechargée : `engage(profil, true)`) = verrou TOUJOURS, quel que soit le temps écoulé (11 déc. 2026) ; **simple retour au premier plan** = verrou seulement si la dernière activité remonte à **2 h ou plus** (`LOCK_GRACE_MS` dans `public/js/verrou.js`, `noesis_last_active` mise à jour au passage en arrière-plan, à `pagehide` et chaque minute au premier plan). Dans une coque Capacitor/PWA, un rechargement de la page par le système vaut un lancement à froid (verrou). Seule exception : le rechargement voulu par l'app juste après un choix de mot de passe (flag `noesis_no_lock_once`). Jamais pendant la connexion ni le parcours d'arrivée. Aucun courriel, aucun code.
+- Verrou : session locale valide + mot de passe sur le compte + **lancement à froid uniquement** (app fermée puis rouverte, ou page rechargée : `engage(profil, true)`). **Aucun verrou au retour d'arrière-plan**, même après des jours : plus de délai, plus d'horodatage d'activité (11 déc. 2026, Émilien). Il s'affiche dans la feuille de l'accueil (`#bsSheet`, vue `#bsLockView`, posée sur le N, fond uni #15111C, sans image), après le N de chargement : mot de passe (œil), Face ID si activé, « Mot de passe oublié ? ». Pas de lien « Déconnexion » : la ✕ déconnecte et ramène à « Commencer ». Dans une coque Capacitor/PWA, un rechargement de la page par le système vaut un lancement à froid (verrou). Seule exception : le rechargement voulu par l'app juste après un choix de mot de passe (flag `noesis_no_lock_once`). Jamais pendant la connexion ni le parcours d'arrivée. Aucun courriel, aucun code. Classe de mode `bsLockMode` sur `<html>` dès le démarrage (verrou ou reconnexion attendus).
 - Mot de passe : `POST /api/session/unlock` (compte de la session courante, `checkPin` : 3 échecs = 30 min, aucune revérification accordée). Face ID : PWA = clé d'accès existante ; coque native = plugin `@aparajita/capacitor-biometric-auth` (voir rapport).
 - Déconnexion explicite (Réglages) : `clearProfile` efface le verrou et la biométrie locale, retour à la connexion complète. Session expirée : `needsLogin` recharge vers la connexion complète.
 - Serveur maître : `PUT /profile/onboarding` (étape profil) exige un mot de passe ET un consentement explicite ; `set-pin` exige `termsAccepted === true` pour tout compte en étape profil sans consentement explicite (courriel, Apple, Google). Comptes courriel déjà explicites : inchangés.
@@ -27,7 +27,7 @@ Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d
 | R13 | OK | Écran de verrouillage sans fermeture (on ne le quitte qu'en déverrouillant) ; la vue du mot de passe garde sa ✕. Exception R13 des étapes d'arrivée inchangée. |
 | R14, R17, R24, R31 | OK | Fond `--bg` plein, comme les étapes d'arrivée ; champ et boutons en verre calme. |
 | R15 | OK | Aucune icône nouvelle. |
-| R23, R29 | OK | Mêmes classes `.spIn`, `.spO`, `.spMain` ; le CSS de `#lockScreen` reprend les valeurs des étapes d'arrivée (blocs non réutilisables tels quels car limités à `#onbSteps`). |
+| R23, R29 | OK | Vue `#bsLockView` bâtie sur les mêmes classes `.spIn`, `.spO`, `.spMain`, `.spLk` que le reste de la feuille ; l'ancien écran plein `#lockScreen` et son CSS sont supprimés (F2 : une fonction à un seul endroit). |
 | R30 | OK | Capture finale conforme à la demande. |
 | R35, R52 | OK | Continuer grisé tant que le champ est vide (verrouillage) ou invalide (création). |
 | R57 | OK | Vouvoiement, FR et EN dans `public/i18n.js`. |
@@ -36,7 +36,7 @@ Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d
 
 ## Hors des écrans prévus
 - `public/app.js` : `onbNeedsPwd`, `bsPwdSave`, `bsOAuthDone`, démarrage (`engage`), `clearProfile`, Réglages > Face ID (branche native).
-- `public/index.html` : `#lockScreen`, champs `username` cachés, suite Apple/Google dans le script de l'accueil (`bsHold`, `bsPwdOpen(noTerms)`). `#bootSplash` : aucune modification de N, séquence, phrases, images ; seule la conservation de la feuille ouverte pour un compte Apple/Google neuf (même mécanisme que le courriel).
+- `public/index.html` : vue `#bsLockView` de `#bsSheet`, `window.bsLockOpen/bsLockClose`, `showLock` (le script de l'accueil enchaîne la feuille après le N ; N, séquence, phrases, images intouchés), suite Apple/Google (`bsHold`, `bsPwdOpen(noTerms)`).
 - `public/sw.js` (précache `verrou.js`), `public/i18n.js`, `public/css/reglages.css`, `server/routes/{session,profile,oauth}.js`.
 - Coque : `mobile/package.json` + lock, `Info.plist` (`NSFaceIDUsageDescription`), `AndroidManifest.xml` (`USE_BIOMETRIC`).
 
