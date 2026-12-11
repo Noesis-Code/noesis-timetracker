@@ -64,8 +64,8 @@ async function signIn(provider, req, res) {
     // Rattachement d'un compte courriel/mot de passe : son courriel n'a jamais été confirmé, quelqu'un a pu le créer à l'avance avec le courriel d'autrui. Pour qu'il ne garde pas la main, on rend l'ancien mot de passe inutilisable (pin = NULL ; « mot de passe oublié » le rétablit) et on révoque toutes les sessions existantes (sessionEpoch), puis on ouvre la session du fournisseur plus bas. Compte déjà lié à ce fournisseur : connexion simple plus haut, rien n'est effacé.
     if (byMail) {
       userId = byMail.id;
-      const row = db.prepare('SELECT pin FROM users WHERE id = ?').get(userId);
-      if (row && row.pin) db.prepare('UPDATE users SET pin = NULL WHERE id = ?').run(userId);
+      const row = db.prepare('SELECT pin, emailProvenAt FROM users WHERE id = ?').get(userId);
+      if (row && row.pin && !row.emailProvenAt) db.prepare('UPDATE users SET pin = NULL WHERE id = ?').run(userId); // courriel prouvé par un code (emailProvenAt) : le mot de passe reste ; sinon (jamais confirmé) il est retiré
       bumpSessionEpoch(userId);
     }
     else { userId = createFromIdentity(info, req.body && req.body.name, req.body && req.body.lang); isNew = true; }

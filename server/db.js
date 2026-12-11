@@ -2626,6 +2626,8 @@ if (!db.prepare("PRAGMA table_info(users)").all().some((c) => c.name === 'lastSe
 if (!db.prepare("PRAGMA table_info(users)").all().some((c) => c.name === 'inactiveNoticeAt')) {
   db.exec('ALTER TABLE users ADD COLUMN inactiveNoticeAt TEXT');
 }
+// 11 déc. 2026 : courriel PROUVÉ par un code reçu (NULL = non prouvé, ancien comportement). Sert au rattachement Apple/Google : un courriel prouvé garde son mot de passe.
+if (!db.prepare("PRAGMA table_info(users)").all().some((c) => c.name === 'emailProvenAt')) db.exec('ALTER TABLE users ADD COLUMN emailProvenAt TEXT');
 // Trame 13 (info IA, 10 oct. 2026) : date et version de l'info IA confirmee. Aucun blocage cote serveur.
 for (const col of ['aiNoticeAckAt', 'aiNoticeVersion']) {
   if (!db.prepare("PRAGMA table_info(users)").all().some((c) => c.name === col)) db.exec('ALTER TABLE users ADD COLUMN ' + col + ' TEXT');

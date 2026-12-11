@@ -1173,6 +1173,7 @@
     var go = function () { if (user.onboardingStep) onbResume(user.onboardingStep); else proceedAfterProfile(isNew === true); };
     // Compte avec mot de passe : la session serveur existe déjà, mais l'app ne s'ouvre qu'après « Entrez votre mot de passe » (ou Face ID), comme courriel + code (11 déc. 2026).
     if (isNew !== true && user.hasPassword === true && TMT.lock && TMT.lock.engageNow && TMT.lock.engageNow(user, go)) return;
+    if (isNew !== true && user.hasPassword === true) { if (typeof onbExit === 'function') onbExit(); else location.reload(); return; } // le verrou n'a pas pu s'ouvrir : on n'entre JAMAIS sans le mot de passe (déconnexion locale, retour à « Commencer »)
     go();
   };
 

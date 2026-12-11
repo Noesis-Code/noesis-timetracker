@@ -468,6 +468,7 @@ router.post('/profile', (req, res) => {
   // connexion — le témoin posé ici est ce qui authentifiera ensuite chaque
   // appel de ce profil, plutôt que l'id renvoyé ci-dessous (gardé pour
   // l'affichage côté client, plus jamais comme preuve d'identité serveur).
+  db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), id); // courriel prouvé par le code consommé plus haut
   setSessionCookie(req, res, id);
   res.status(201).json({ id, name, lastName, phone, email, color, createdAt, theme: 'dark', lang, shareProfile: true, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, marketingConsent: !!marketingConsent, marketingConsentAt: createdAt, marketingConsentAsked: true, directoryConsent: !!directoryConsent });
 });
@@ -744,6 +745,7 @@ router.put('/profile/:id', (req, res) => {
   if (clash) return res.status(409).json({ error: `"${shownName}" est déjà pris par un autre profil.` });
   if (user.hideCompany) db.prepare('UPDATE users SET companyName = ?, managerName = ? WHERE id = ?').run(name, lastName, user.id);
 
+  if (email !== normalizeEmail(user.email)) db.prepare('UPDATE users SET emailProvenAt = NULL WHERE id = ?').run(user.id); // courriel changé : plus prouvé
   db.prepare('UPDATE users SET name = ?, lastName = ?, phone = ?, email = ?, color = ?, theme = ?, lang = ?, shareProfile = ?, avatar = ?, contactShareEmail = ?, contactSharePhone = ?, communityNotifyEnabled = ? WHERE id = ?')
     .run(shownName, user.hideCompany ? null : (lastName || null), phone || null, email || null, color, theme, lang, shareProfile, avatar, contactShareEmail ? 1 : 0, contactSharePhone ? 1 : 0, communityNotifyEnabled ? 1 : 0, user.id);
 
@@ -909,6 +911,7 @@ router.post('/email-verify', (req, res) => {
   }
   if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
   if (known) {
+    db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
     setSessionCookie(req, res, known.id, { passkeyGrant: true }); // le code (et le mot de passe s'il existe) vient d'être prouvé : permet d'activer Face ID tout de suite
     return res.json(Object.assign(loginBody(known), { passkeyCount: require('../lib/passkeys').count(known.id) }));
   }

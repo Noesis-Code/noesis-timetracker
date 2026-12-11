@@ -36,7 +36,7 @@
   function faceIdOn() { return nativeOn() || webOn(); }
 
   // ----- Feuille (index.html : #bsSheet > #bsLockView, ouverte par window.bsLockOpen après le N de chargement) -----
-  function eligible(p) { return !!(p && p.hasPassword === true && !p.needsPassword && !p.onboardingStep); }
+  function eligible(p) { return !!(p && p.hasPassword === true && !p.needsPassword); } // onboardingStep n'exclut plus : un compte avec mot de passe et une arrivée inachevée passe par le verrou AVANT la reprise (11 déc. 2026)
   function say(m) { var el = $('bsMsg'); if (el) el.textContent = m || ''; }
   function sync() { var go = $('bsLockGo'); if (go) go.disabled = busy || !$('bsLockPwd').value.trim(); }
   function unlock() {
@@ -63,6 +63,7 @@
     if (locked || !p || typeof window.bsLockNow !== 'function') return false;
     if (!window.bsLockNow({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
     locked = true; started = true; afterUnlock = then || null;
+    var app = $('app'); if (app) app.setAttribute('inert', '');
     return true;
   }
   // La feuille est montée (après le N de chargement) : Face ID se lance seul s'il est activé ; annulé ou échoué, le champ mot de passe reste là.
@@ -149,6 +150,7 @@
   }
 
   TMT.lock = {
+    eligible: eligible,
     engageNow: engageNow,
     engage: engage,                         // engage(profil, true) : lancement à froid uniquement
     isLocked: function () { return locked; },
