@@ -2,6 +2,9 @@
 
 Branche `claude/verrou-mot-de-passe`. Captures : `docs/audits/captures-verrou/` (`verrou-390`, `verrou-360`, `verrou-erreur-390`, `verrou-erreur-360` = écran de verrouillage ; `mdp-apple-google-390`, `mdp-apple-google-360` = vue « Créez votre mot de passe » ouverte pour un compte neuf Apple/Google, même vue que le courriel). Avant : `docs/audits/captures-mdp-consentement/` (vue du mot de passe, inchangée visuellement).
 
+## Connexion complète, compte existant avec mot de passe (ajout)
+Après courriel + code, une seule feuille (mêmes `.spIn`, `.spO.spMain`, fond d'accueil assombri, ✕ en haut) : compte neuf = « Créez votre mot de passe » ; compte existant avec mot de passe = nouvelle vue `#bsPassView` « Bienvenue {prénom} » (remplace `#bsPwdBox`), champ `current-password`, Continuer, « Face ID » si une clé d'accès existe sur l'appareil (PWA ; en natif aucun bouton : une biométrie locale ne peut pas ouvrir une session serveur), « Mot de passe oublié ? ». Serveur : `email-verify` sans mot de passe ne renvoie que `{needsPassword, name}` (prénom, après un code valide), aucune session ; le mot de passe est vérifié par `checkPin` (3 échecs = 30 min) avant tout cookie. Captures : `bienvenue-390.png`, `bienvenue-360.png` (vue forcée pour la capture, bouton Face ID montré à titre d'exemple), `mdp-apple-google-*` (création).
+
 ## Modèle
 - Identifiant = courriel (code), Apple ou Google (première connexion sur un appareil). Accès ensuite = mot de passe OU Face ID / empreinte.
 - Écran de verrouillage : session locale valide + mot de passe sur le compte + dernière activité au premier plan remontant à **2 h ou plus** (`LOCK_GRACE_MS` dans `public/js/verrou.js`) ; au démarrage à froid on compare à la dernière activité mémorisée (`noesis_last_active`, mise à jour au passage en arrière-plan, à `pagehide` et chaque minute au premier plan). Jamais pendant la connexion ni le parcours d'arrivée. Aucun courriel, aucun code.

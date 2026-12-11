@@ -901,7 +901,7 @@ router.post('/email-verify', (req, res) => {
   const known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
   if (known && known.pin) { // double vérification : le mot de passe en plus du code (le code reste valable pour l'étape suivante)
     const pin = String((req.body && req.body.password) || '').trim();
-    if (!pin) return res.json({ needsPassword: true });
+    if (!pin) return res.json({ needsPassword: true, name: known.name }); // seul le prénom, et seulement après un code valide : aucune autre donnée, aucune session avant le mot de passe
     const state = pin.length > 128 ? 'bad' : checkPin(known, pin);
     if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
     if (state === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }

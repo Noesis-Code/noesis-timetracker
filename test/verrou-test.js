@@ -119,6 +119,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(/id="bsPwdNew"[^>]*autocomplete="new-password"/.test(html) && /id="bsUser"[^>]*autocomplete="username"/.test(html), 'création : new-password + identifiant lié');
   assert(!/onbProfileTerms/.test(html) && !/onbProfileTerms/.test(fs.readFileSync(path.join(pub, 'app.js'), 'utf8')), 'case de consentement retirée de l\'étape Profil');
   assert(/\/js\/verrou\.js/.test(fs.readFileSync(path.join(pub, 'sw.js'), 'utf8')), 'verrou.js précaché');
+  assert(/id="bsPassView"/.test(html) && !/bsPwdBox/.test(html) && /id="bsPwd"[^>]*autocomplete="current-password"/.test(html) && /Bienvenue \{name\}/.test(html), 'feuille : vue « Bienvenue {prénom} » dédiée, plus de #bsPwdBox');
   const css = fs.readFileSync(path.join(pub, 'css/reglages.css'), 'utf8');
   assert(!/#lockScreen[^{]*\{[^}]*#[0-9a-fA-F]{3,8}\b/.test(css), 'écran de verrouillage : aucune couleur en dur');
 

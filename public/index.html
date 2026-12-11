@@ -411,16 +411,16 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue' };
     function $b(id) { return document.getElementById(id); }
-    function view(name) {
+    function view(name, title) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
-      var ttl = T(VIEWS[name]);
+      var ttl = title || T(VIEWS[name]);
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
       if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
-      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : null;
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
     function post(url, body) {
@@ -459,28 +459,36 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       bsBusy = true; mailState(); say('');
       post('/api/email-code', { email: email }).then(function () {
         bsBusy = false; bsMail = email;
-        $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; $b('bsPwdBox').hidden = true; $b('bsForgot').hidden = true;
+        $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; bsCodeVal = '';
         view('bsCodeView'); codeState();
       }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
     }
+    var bsCodeVal = ''; // code déjà validé, gardé pour la vue « Bienvenue » (même code envoyé avec le mot de passe)
+    function passState() { $b('bsPassGo').disabled = !$b('bsPwd').value.trim() || bsBusy; }
     function verifyCode() {
-      var body = { email: bsMail, code: $b('bsCode').value.trim(), lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' };
-      var pin = $b('bsPwd').value.trim();
+      var onPass = !$b('bsPassView').hidden;
+      var body = { email: bsMail, code: onPass ? bsCodeVal : $b('bsCode').value.trim(), lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' };
+      var pin = onPass ? $b('bsPwd').value.trim() : '';
+      if (onPass && !pin) return;
       if (pin) body.password = pin;
-      bsBusy = true; codeState(); say('');
+      bsBusy = true; codeState(); passState(); say('');
       post('/api/email-verify', body).then(function (p) {
         bsBusy = false;
-        if (p.needsPassword) { // double vérification : le mot de passe, en plus du code
-          $b('bsPwdBox').hidden = false; $b('bsForgot').hidden = false; $b('bsPwd').focus();
-          codeState(); return;
+        if (p.needsPassword) { // double vérification : vue « Bienvenue {prénom} », le mot de passe en plus du code (aucune session avant)
+          bsCodeVal = body.code; $b('bsPwd').value = ''; $b('bsUserP').value = bsMail;
+          $b('bsPassFace').hidden = !(typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable()); // Face ID : seulement si une clé d'accès existe sur cet appareil
+          view('bsPassView', T('Bienvenue {name}', { name: p.name || '' })); passState();
+          return;
         }
         if (p.isNew) bsHold(); else removeSplash(); // nouveau compte : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsEmailDone)
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p, pin);
       }).catch(function (e) {
         bsBusy = false;
-        if ($b('bsPwdBox').hidden) { $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } } // code refusé : on repart à zéro
-        codeState();
-        say(T(e.status && e.status < 500 && e.status !== 429 && $b('bsPwdBox').hidden ? 'Code incorrect, veuillez réessayer.' : e.message));
+        var onPass = !$b('bsPassView').hidden;
+        if (!onPass) { $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } } // code refusé : on repart à zéro
+        else { $b('bsPwd').value = ''; }
+        codeState(); passState();
+        say(T(e.status && e.status < 500 && e.status !== 429 && !onPass ? 'Code incorrect, veuillez réessayer.' : e.message));
       });
     }
     function otpPaint() {
@@ -492,6 +500,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (!t || done) return;
       if (t.closest('#bsEmailGo')) sendCode();
       else if (t.closest('#bsPwdNewGo')) savePwd();
+      else if (t.closest('#bsPassGo')) verifyCode();
+      else if (t.closest('#bsPassFace')) { if (typeof window.bsFaceId === 'function') window.bsFaceId(removeSplash, say); }
       else if (t.closest('#bsTermsLink')) { e.preventDefault(); $b('onbLegalTermsLink').click(); }
       else if (t.closest('#bsPrivacyLink')) { e.preventDefault(); $b('onbPrivacyPolicyLink').click(); }
             else if (t.closest('#bsBack')) view('bsEmailView');
@@ -504,8 +514,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (id === 'bsEmail') mailState();
       else if (id === 'bsCode') {
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
-        if (e.target.value.length === 6 && $b('bsPwdBox').hidden && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
-      } else if (id === 'bsPwd') codeState();
+        if (e.target.value.length === 6 && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
+      } else if (id === 'bsPwd') passState();
       else if (id === 'bsPwdNew') pwdState();
     });
     document.addEventListener('change', function (e) { var i = e.target && e.target.id; if (i === 'bsEmail') mailState(); else if (i === 'bsTerms') pwdState(); }); // remplissage automatique du courriel
@@ -733,9 +743,16 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     </div>
     <div class="bsView" id="bsCodeView" hidden>
       <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
-      <div id="bsPwdBox" hidden><input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe"></div>
-            <button type="button" class="spLk" id="bsForgot" hidden>Mot de passe oublié ?</button>
       <button type="button" class="spLk" id="bsBack">Changer de courriel</button>
+    </div>
+    <!-- Compte existant avec mot de passe (11 déc. 2026) : après un code valide, vue « Bienvenue {prénom} » ; la session n'existe qu'une fois le mot de passe vérifié par le serveur. -->
+    <div class="bsView" id="bsPassView" hidden>
+      <p class="spHint">Entrez votre mot de passe</p>
+      <input type="text" id="bsUserP" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <input type="password" class="spIn" id="bsPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe">
+      <button type="button" class="spO spMain" id="bsPassGo" disabled>Continuer</button>
+      <button type="button" class="spO" id="bsPassFace" hidden>Face ID</button>
+      <button type="button" class="spLk" id="bsForgot">Mot de passe oublié ?</button>
     </div>
     <!-- Nouveau compte (10 déc. 2026) : le mot de passe est obligatoire, dans la même feuille, juste après le code. Ni « Passer » ni « Changer de courriel ». -->
     <div class="bsView" id="bsPwdNewView" hidden>

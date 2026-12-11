@@ -127,7 +127,7 @@ app.use('/api', require('../server/routes/profile'));
   await call('POST', '/email-code', { email: 'camille@exemple.com' });
   const g4 = lastCode('camille@exemple.com');
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4 });
-  assert(r.status === 200 && r.json.needsPassword === true && !r.cookie, 'code bon, compte avec mot de passe : le mot de passe est demandé, pas de session');
+  assert(r.status === 200 && r.json.needsPassword === true && !r.cookie && Object.keys(r.json).sort().join() === 'name,needsPassword' && r.json.name === 'Camille', 'code bon, compte avec mot de passe : le mot de passe est demandé, pas de session');
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4, password: 'mauvais-mot-de-passe' });
   assert(r.status === 401 && !r.cookie, 'mauvais mot de passe : refusé');
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4, password: PWD });

@@ -126,6 +126,8 @@
     "Vous pourrez toujours vous connecter avec le code reçu par courriel.": "You can still sign in with the code sent by email.",
     "Activer Face ID ?": "Turn on Face ID?",
     "Déverrouiller": "Unlock",
+    "Bienvenue {name}": "Welcome {name}",
+    "Entrez votre mot de passe": "Enter your password",
     "Entrez votre mot de passe.": "Enter your password.",
     "Déverrouiller Noèsis": "Unlock Noèsis",
     "Déverrouillez Noèsis plus vite la prochaine fois.": "Unlock Noèsis faster next time.",

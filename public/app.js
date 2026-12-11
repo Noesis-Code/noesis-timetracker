@@ -1139,6 +1139,7 @@
     if (p.passkeyCount === 0 && !p.isNew && TMT.passkeyOffer) TMT.passkeyOffer().then(go, go); else go(); // une seule proposition « Activer Face ID ? » (appareil compatible, aucune clé, jamais refusée)
   };
   // Face ID à l'ouverture de la vue « Mon courriel » de la feuille (geste = le choix « Courriel ») : seulement si cet appareil a déjà une clé ; annulé ou échoué, le courriel et le code restent là (10 déc. 2026).
+  window.bsFaceIdAvailable = function () { return passkeyOnDevice(); };
   window.bsFaceId = function (closeSheet, say) {
     if (!passkeyOnDevice()) return;
     api('POST', '/api/passkey/login/options', {})
