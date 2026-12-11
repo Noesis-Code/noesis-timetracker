@@ -1909,6 +1909,7 @@
       return r;
     });
   }
+  var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
   function onbShowStepPanel(id) {
     ['onbCreate', 'onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
     $('onbSteps').classList.remove('hidden');
@@ -1919,6 +1920,7 @@
   function onbResume(step) {
     if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
     showOnboarding();
+    onbCurStep = step === 'profil' || step === 'details' || step === 'ia' ? step : 'activites';
     if (step === 'profil') {
       onbShowStepPanel('onbProfileStep');
       var box = $('onbProfileChoices'); box.textContent = '';
@@ -1952,6 +1954,7 @@
     }
   }
   function onbGoActivities() {
+    onbCurStep = 'activites';
     if (onbAiHome) onbAiHome.appendChild($('aiConnectBox'));
     $('onbSteps').classList.add('hidden');
     proceedAfterProfile(true);
@@ -1988,11 +1991,34 @@
       .catch(function (err) { showMsg($('onbMsg'), err.message); })
       .then(function () { $('onbAiSkip').disabled = false; });
   });
-  // ✕ (R13) : quitte le parcours ; en se reconnectant, il reprend à la même étape.
-  $('onbStepsClose').addEventListener('click', function () {
+  // Flèche ‹ en haut à droite (exception à R13, décision d'Émilien 11 déc. 2026) : retour au début sans rien enregistrer ; en se reconnectant, le parcours reprend à la même étape.
+  function onbExit() {
     var done = function () { clearProfile(); location.reload(); };
     api('POST', '/api/session/logout').then(done, done);
-  });
+  }
+  $('onbStepsClose').addEventListener('click', onbExit);
+  $('onbActivitiesBack').addEventListener('click', onbExit);
+  // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
+  (function () {
+    var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
+    var sx = null, sy = null;
+    function start(e) {
+      sx = null;
+      if (e.touches.length !== 1 || (e.target.closest && e.target.closest('input, textarea, select, button, a, label, [contenteditable]'))) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }
+    function end(e) {
+      if (sx == null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      var prev = PREV[onbCurStep];
+      if (prev) onbResume(prev);
+    }
+    ['onbSteps', 'onbActivities'].forEach(function (id) {
+      $(id).addEventListener('touchstart', start, { passive: true });
+      $(id).addEventListener('touchend', end, { passive: true });
+    });
+  })();
 
   // ⚠️ 7 septembre 2026 (incident 2026-001) : cet écran chargeait TOUT
   // l'annuaire (`GET /api/users` sans paramètre) puis filtrait côté client —
