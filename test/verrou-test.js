@@ -76,7 +76,7 @@ const PWD = 'Xk9#Longue-2026!';
   db.prepare("INSERT INTO users (id, name, email, color, createdAt, passwordStrong) VALUES ('mail-1', 'Courriel', 'seul@exemple.com', '#9C8CC8', datetime('now'), 1)").run();
   let cM = ''; require('../server/lib/session').setSessionCookie({ secure: false }, { append: (k, v) => { cM = v.split(';')[0]; } }, 'mail-1');
   r = await call('GET', '/profile/mail-1', null, cM);
-  assert(r.json.hasPassword === false && r.json.needsPassword === false, 'compte courriel sans mot de passe : pas de reprise forcée');
+  assert(r.json.hasPassword === false && r.json.needsPassword === true, 'compte courriel déjà créé sans mot de passe : reprise « Choisissez un mot de passe » (11 déc. 2026, plus de saisie libre sans mot de passe)');
 
   // 4. Déverrouillage : mot de passe du compte de la SESSION COURANTE, sans code courriel
   r = await call('POST', '/session/unlock', { password: PWD });

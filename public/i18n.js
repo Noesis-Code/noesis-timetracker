@@ -131,6 +131,8 @@
     "Confirmer le mot de passe": "Confirm password",
     "Les mots de passe diffèrent.": "The passwords differ.",
     "Entrez votre mot de passe": "Enter your password",
+    "Entrez votre ancien code à chiffres": "Enter your old numeric code",
+    "Choisissez un mot de passe": "Choose a password",
     "Entrez votre mot de passe.": "Enter your password.",
     "Déverrouiller Noèsis": "Unlock Noèsis",
     "Déverrouillez Noèsis plus vite la prochaine fois.": "Unlock Noèsis faster next time.",
