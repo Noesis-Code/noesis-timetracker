@@ -2004,6 +2004,9 @@
     api('POST', '/api/session/logout').then(done, done);
   }
   $('onbStepsClose').addEventListener('click', onbExit);
+  // Sortie de la feuille « Créez votre mot de passe » (✕) et de l'écran de verrouillage (✕) : même déconnexion locale, retour au bouton « Commencer » ; aucune donnée supprimée.
+  window.bsPwdExit = onbExit;
+  $('lockExit').addEventListener('click', onbExit);
   $('onbActivitiesBack').addEventListener('click', onbExit);
   // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
   (function () {
@@ -2133,6 +2136,7 @@
     forceKnownPin = knownPin || '';
     forceAfter = after || null;
     $('forcePwdCurrent').classList.toggle('hidden', !!forceKnownPin);
+    $('forcePwdForgot').classList.toggle('hidden', !!forceKnownPin); // ancien code demandé : il peut être oublié, le lien par courriel est la sortie
     $('forcePwdCurrent').value = ''; $('forcePwdNew').value = ''; $('forcePwdConfirm').value = ''; $('forcePwdMsg').textContent = '';
     $('forcePwd').classList.remove('hidden');
   }
@@ -2250,8 +2254,15 @@
     });
   })();
 
+  // ✕ : déconnexion locale puis retour au bouton « Commencer » (aucune donnée supprimée).
   $('forcePwdLogout').addEventListener('click', function () {
-    api('POST', '/api/session/logout').catch(function () {}).then(function () { $('forcePwd').classList.add('hidden'); handleSessionLost(); });
+    api('POST', '/api/session/logout').catch(function () {}).then(function () { $('forcePwd').classList.add('hidden'); clearProfile(); location.reload(); });
+  });
+  // Ancien code oublié : même flux que « Mot de passe oublié ? » de la feuille d'accès (/api/password/forgot, lien par courriel valable une heure, ?reset= ouvre le choix du mot de passe).
+  $('forcePwdForgot').addEventListener('click', function () {
+    var p = profile || loadProfile();
+    if (!p || !p.email) { showMsg($('forcePwdMsg'), t('Réessayez')); return; }
+    api('POST', '/api/password/forgot', { email: p.email }).then(function (r) { showMsg($('forcePwdMsg'), t((r && r.message) || 'Un lien vient d’être envoyé.')); }).catch(function (er) { showMsg($('forcePwdMsg'), er.message); });
   });
 
   function showOnbPinStep(user, fromSearch) {

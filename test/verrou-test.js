@@ -120,6 +120,11 @@ const PWD = 'Xk9#Longue-2026!';
   assert(!/onbProfileTerms/.test(html) && !/onbProfileTerms/.test(fs.readFileSync(path.join(pub, 'app.js'), 'utf8')), 'case de consentement retirée de l\'étape Profil');
   assert(/\/js\/verrou\.js/.test(fs.readFileSync(path.join(pub, 'sw.js'), 'utf8')), 'verrou.js précaché');
   assert(/id="bsPassView"/.test(html) && !/bsPwdBox/.test(html) && /id="bsPwd"[^>]*autocomplete="current-password"/.test(html) && /Bienvenue \{name\}/.test(html), 'feuille : vue « Bienvenue {prénom} » dédiée, plus de #bsPwdBox');
+  const appJs = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
+  assert(/id="bsClose"/.test(html) && /id="lockExit"/.test(html) && /id="forcePwdLogout"[^>]*aria-label="Fermer"/.test(html), 'chaque vue d\'accès a une ✕ (feuille, verrou, migration de l\'ancien code)');
+  assert(/window\.bsPwdExit/.test(appJs) && !/location\.reload\(\); return; \} \/\/ reprise/.test(html), 'sortie de « Créez votre mot de passe » = déconnexion locale (pas de boucle)');
+  assert(/id="forcePwdForgot"/.test(html) && /\/api\/password\/forgot/.test(appJs) && !/Se déconnecter<\/button>\s*<\/div>\s*<\/div>\s*<script src="\/theme-palette/.test(html), 'migration : « Mot de passe oublié ? » par courriel, plus de « Se déconnecter » doublon');
+  assert(/Bienvenue \{name\} !/.test(html) && /"Bienvenue \{name\} !": "Welcome \{name\}!"/.test(fs.readFileSync(path.join(pub, 'i18n.js'), 'utf8')), 'titre « Bienvenue {prénom} ! » traduit');
   const css = fs.readFileSync(path.join(pub, 'css/reglages.css'), 'utf8');
   assert(!/#lockScreen[^{]*\{[^}]*#[0-9a-fA-F]{3,8}\b/.test(css), 'écran de verrouillage : aucune couleur en dur');
 

@@ -392,7 +392,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
-        if (!$b('bsPwdNewView').hidden && !isNew) { location.reload(); return; } // reprise sans bouton « Commencer » : on repart de l'ouverture, la feuille revient tant que le mot de passe n'est pas créé
+        // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
+        if (!$b('bsPwdNewView').hidden) { if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); return; }
         sheet(false); return;
       }
       var o = t.closest('[data-bs]');
@@ -411,7 +412,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue !' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -477,7 +478,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         if (p.needsPassword) { // double vérification : vue « Bienvenue {prénom} », le mot de passe en plus du code (aucune session avant)
           bsCodeVal = body.code; $b('bsPwd').value = ''; $b('bsUserP').value = bsMail;
           $b('bsPassFace').hidden = !(typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable()); // Face ID : seulement si une clé d'accès existe sur cet appareil
-          view('bsPassView', T('Bienvenue {name}', { name: p.name || '' })); passState();
+          view('bsPassView', T('Bienvenue {name} !', { name: p.name || '' })); passState();
           return;
         }
         if (p.isNew) bsHold(); else removeSplash(); // nouveau compte : la feuille reste ouverte, vue « Créez votre mot de passe » (app.js : bsEmailDone)
@@ -796,6 +797,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 <!-- ===================== ONBOARDING (première ouverture) ===================== -->
 <!-- Écran de verrouillage (11 déc. 2026) : plein écran sur --bg, même format que les étapes d'arrivée (sans carte) ; mot de passe ou Face ID seulement, jamais de courriel ni de code. Logique : js/verrou.js. -->
 <div id="lockScreen" class="hidden" role="dialog" aria-modal="true" aria-label="Déverrouiller">
+  <button type="button" class="cmpClose" id="lockExit" aria-label="Fermer"></button>
   <p class="lead">Déverrouiller</p>
   <p class="spHint">Entrez votre mot de passe.</p>
   <input type="text" id="lockUser" class="autofillUser" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
@@ -4078,16 +4080,18 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
   </div>
 </div>
 <!-- Mot de passe fort : écran bloquant (hors de toute zone cachée) pour les comptes qui ont encore l'ancien code à 4 chiffres. -->
+<!-- Migration de l'ancien code à 4 chiffres (11 déc. 2026) : même format que la feuille d'accès (feuille du bas, .spIn, .spO.spMain, ✕ en haut à droite). ✕ = retour au début en déconnectant la session locale (remplace « Se déconnecter »). « Mot de passe oublié ? » (ancien code introuvable) = le lien courriel existant. -->
 <div id="forcePwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forcePwdTitle">
-  <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="forcePwdTitle">Choisissez un nouveau mot de passe</p>
-    <p class="hint">Pour protéger votre compte et vos données, votre ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
-    <input type="password" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password" class="hidden">
-    <input type="password" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <button type="button" class="cmpBtn" id="forcePwdSave">Enregistrer</button>
-    <p id="forcePwdMsg" class="msg"></p>
-    <button type="button" class="activityEditCancel" id="forcePwdLogout">Se déconnecter</button>
+  <div class="forcePwdCard">
+    <button type="button" class="cmpClose" id="forcePwdLogout" aria-label="Fermer"></button>
+    <h2 id="forcePwdTitle">Choisissez un nouveau mot de passe</h2>
+    <p class="spHint">Votre ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
+    <input type="password" class="spIn hidden" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password">
+    <input type="password" class="spIn" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <input type="password" class="spIn" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <button type="button" class="spO spMain" id="forcePwdSave">Enregistrer</button>
+    <p id="forcePwdMsg" class="spHint lockMsg" role="status"></p>
+    <button type="button" class="spLk hidden" id="forcePwdForgot">Mot de passe oublié ?</button>
   </div>
 </div>
 <script src="/theme-palette.js"></script>
