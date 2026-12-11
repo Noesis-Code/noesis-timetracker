@@ -843,6 +843,12 @@ function verifyPin(req, res) {
   setSessionCookie(req, res, user.id);
   res.json(loginBody(user));
 }
+// Arrivée jamais faite : aucune étape en cours, aucun type de profil répondu, aucune activité créée (un compte réellement utilisé n'est pas renvoyé dans le parcours).
+function arrivalNeverDone(user) {
+  if (user.onboardingStep) return true;
+  if (user.profileType) return false;
+  return !db.prepare('SELECT 1 FROM activities WHERE ownerId = ? LIMIT 1').get(user.id);
+}
 function loginBody(user) {
   return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
  termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
@@ -1037,12 +1043,15 @@ router.post('/profile/:id/set-pin', (req, res) => {
 
   const firstPassword = !user.pin;
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
+  // Créer son premier mot de passe mène TOUJOURS à l'arrivée (Profil, Détails + Face ID, Mon IA, Activités) tant qu'elle n'a pas été faite. Un compte ancien dont l'étape est vide n'est « terminé » que s'il porte une trace de l'arrivée (type de profil ou une activité) ; sinon elle est reprise à Profil. Cause du bug de Gaspard : l'étape vide valait « terminé » pour le client (11 déc. 2026).
+  if (firstPassword && !user.onboardingStep && arrivalNeverDone(user)) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(user.id);
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);
   if (viaProof) loginProof.consume(req.body.proof);
   if (req.userId === user.id || viaProof) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
-  res.json(viaProof ? Object.assign(loginBody(db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)), { ok: true }) : { ok: true });
+  const after = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  res.json(viaProof ? Object.assign(loginBody(after), { ok: true }) : { ok: true, onboardingStep: after.onboardingStep || null }); // le client reprend l'arrivée d'après CETTE valeur, jamais d'après son profil gardé en local
 });
 
 // Suppression définitive d'un compte (29 août 2026, demande d'Emilien).

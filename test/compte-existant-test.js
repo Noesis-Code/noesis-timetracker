@@ -83,7 +83,7 @@ app.use('/api', require('../server/routes/profile'));
   // statique : libellés et branches du client
   const pub = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), app_ = fs.readFileSync(path.join(pub, 'app.js'), 'utf8'), i18n = fs.readFileSync(path.join(pub, 'i18n.js'), 'utf8');
-  assert(/bsPwdOpen = function \(noTerms, knownName, title\)/.test(html) && /Choisissez un mot de passe/.test(html) && /legacyCode/.test(html), 'feuille : titre « Bienvenue {nom}. » + « Choisissez un mot de passe » pour un compte reconnu, ancien code dit dans la vue Bienvenue');
+  assert(/bsPwdOpen = function \(noTerms, knownName, title, displayName\)/.test(html) && /Choisissez un mot de passe/.test(html) && /legacyCode/.test(html), 'feuille : titre « Bienvenue {nom}. » + « Choisissez un mot de passe » pour un compte reconnu, ancien code dit dans la vue Bienvenue');
   assert(/p\.isNew !== true && !p\.onboardingStep/.test(app_) && /profile\.onboardingStep \? undefined : profile\.name/.test(app_), 'client : compte reconnu sans mot de passe -> bsPwdOpen avec le prénom (email-verify et démarrage)');
   assert(/"Choisissez un mot de passe": "Choose a password"/.test(i18n) && /"Entrez votre ancien code à chiffres"/.test(i18n), 'traductions EN');
   srv.close();

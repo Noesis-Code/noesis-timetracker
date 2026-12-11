@@ -35,62 +35,67 @@ app.use('/api', require('../server/routes/oauth'));
   const STRONG = 'Zq7-vitrail-lumen-83';
   const mk = (email, pin) => { const id = crypto.randomUUID(); db.prepare("INSERT INTO users (id,name,lastName,phone,email,color,createdAt,pin,theme,shareProfile,lang,passwordStrong,onboardingStep) VALUES (?,?,?,?,?,?,?,?,'dark',1,'fr',?,NULL)").run(id, 'Emilien', null, '', email, '#9C8CC8', new Date().toISOString(), pin ? makePinRecord(pin) : null, pin ? 1 : 0); db.prepare("INSERT INTO user_oauth (provider, sub, userId, createdAt) VALUES ('apple', ?, ?, ?)").run('sub-' + id, id, new Date().toISOString()); return id; };
 
-  // (1) lié Apple, onboarding terminé, AVEC mot de passe : le serveur pose la session pleine ; le client doit donc exiger le mot de passe lui-même
+  // Algorithme de connexion : Apple prouve la personne, JAMAIS de session avant le mot de passe.
+  const ap = (idTok, extra) => call('POST', '/auth/apple', Object.assign({ idToken: idTok, v: 2 }, extra || {}));
+  // (1) lié Apple, AVEC mot de passe : état login, aucun cookie
   const withId = mk('avec@exemple.com', STRONG);
-  let r = await call('POST', '/auth/apple', { idToken: token('sub-' + withId, 'avec@exemple.com') });
-  assert(r.status === 200 && r.json.user.hasPassword === true && r.json.user.needsPassword === false && !r.json.isNew && !r.json.user.onboardingStep && !!r.cookie, 'avec mot de passe : réponse hasPassword:true + session posée (cause : le client n\'avait pas de vue pour ce cas et entrait)');
-  const me = await call('GET', '/session/me', null, r.cookie);
-  assert(me.json.userId === withId, 'avec mot de passe : session pleine dès le retour OAuth (le serveur ne l\'impose pas : le verrou client la précède)');
-  let u = await call('POST', '/session/unlock', { password: 'faux-mot-de-passe-1A!' }, r.cookie);
-  assert(u.status === 401, 'avec mot de passe : un mauvais mot de passe est refusé par /session/unlock');
-  u = await call('POST', '/session/unlock', { password: STRONG }, r.cookie);
-  assert(u.status === 200, 'avec mot de passe : le bon mot de passe déverrouille');
+  let r = await ap(token('sub-' + withId, 'avec@exemple.com'));
+  assert(r.status === 200 && r.json.state === 'login' && !r.json.isNew && !r.cookie && !!r.json.proof && !r.json.user, 'avec mot de passe : état login, preuve remise, AUCUN cookie, aucune donnée de profil');
+  const proofW = r.json.proof;
+  let me = await call('GET', '/session/me');
+  assert(!me.json.userId, 'avec mot de passe : pas de session');
+  let u = await call('POST', '/session/login-password', { proof: proofW, password: 'faux-mot-de-passe-1A!' });
+  assert(u.status === 401 && !u.cookie, 'avec mot de passe : un mauvais mot de passe est refusé, aucune session');
+  u = await call('POST', '/session/login-password', { proof: proofW, password: STRONG });
+  assert(u.status === 200 && !!u.cookie && u.json.id === withId, 'avec mot de passe : le bon mot de passe ouvre la session');
+  me = await call('GET', '/session/me', null, u.cookie);
+  assert(me.json.userId === withId, 'la session ouverte est bien celle du compte');
+  u = await call('POST', '/session/login-password', { proof: proofW, password: STRONG });
+  assert(u.status === 401 && !u.cookie, 'la preuve est à usage unique');
+  const other = mk('autre@exemple.com', 'Aa1-autre-mdp-77x');
+  u = await call('POST', '/session/login-password', { proof: 'x.y', password: STRONG });
+  assert(u.status === 401, 'preuve forgée : refusée');
+  assert(other !== withId, 'comptes distincts');
 
-  // (2) lié Apple, onboarding terminé, SANS mot de passe
+  // (2) lié Apple, SANS mot de passe : « Bienvenue {nom}. / Choisissez » ; aucune session
   const noId = mk('sans@exemple.com', null);
-  r = await call('POST', '/auth/apple', { idToken: token('sub-' + noId, 'sans@exemple.com') });
-  assert(r.status === 200 && r.json.user.hasPassword === false && r.json.user.needsPassword === true && !r.json.isNew && !r.json.user.onboardingStep && r.json.user.name === 'Emilien', 'sans mot de passe : needsPassword:true, compte reconnu avec son prénom (« Bienvenue Emilien. » + « Choisissez »)');
+  r = await ap(token('sub-' + noId, 'sans@exemple.com'));
+  assert(r.status === 200 && r.json.state === 'choose' && !r.cookie && !r.json.isNew && r.json.name === 'Emilien', 'sans mot de passe : état choose, aucune session, prénom pour « Bienvenue Emilien. »');
 
   // (3) compte neuf
-  r = await call('POST', '/auth/apple', { idToken: token('sub-neuf', 'neuf@exemple.com'), name: 'Zoe' });
-  assert(r.status === 201 && r.json.isNew === true && r.json.user.hasPassword === false && r.json.user.needsPassword === true && !!r.json.user.onboardingStep, 'compte neuf : isNew, aucun mot de passe, parcours d\'arrivée (« Créez »)');
+  r = await ap(token('sub-neuf', 'neuf@exemple.com'), { name: 'Zoe' });
+  assert(r.status === 201 && r.json.isNew === true && r.json.state === 'create' && !r.cookie && r.json.onboardingStep === 'profil', 'compte neuf : état create, aucune session, parcours d\'arrivée (« Créez »)');
 
-
-  // (4) VRAI test d'éligibilité du verrou : verrou.js exécuté (vm), profil hasPassword + onboardingStep
+  // (4) éligibilité du verrou (verrou.js exécuté)
   {
     const vm = require('vm');
     const els = {}; const stub = (id) => els[id] || (els[id] = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, value: '', classList: { add() {}, remove() {} } });
-    const win = { TMT: {}, addEventListener() {}, bsLockNow: () => true };
+    const win = { TMT: {}, addEventListener() {} };
     const ctx = { window: win, document: { getElementById: stub, addEventListener() {} }, localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} }, sessionStorage: { getItem() { return null; }, removeItem() {} }, setTimeout, Event: function () {}, console };
     ctx.window.window = win; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'verrou.js'), 'utf8'), ctx);
     const L = win.TMT.lock;
     assert(L.eligible({ hasPassword: true, needsPassword: false, onboardingStep: 'profil' }) === true, 'verrou : hasPassword + onboardingStep inachevé = éligible (le verrou passe avant la reprise)');
-    assert(L.eligible({ hasPassword: true, needsPassword: false, onboardingStep: null }) === true && L.eligible({ hasPassword: false, needsPassword: true }) === false && L.eligible({ hasPassword: true, needsPassword: true }) === false, 'verrou : éligibilité inchangée pour les autres cas (sans mot de passe : jamais de verrou)');
-    let called = 0; assert(L.engageNow({ name: 'Emilien', email: 'e@x.com' }, () => { called++; }) === true && els.app.attrs.inert === '' && called === 0, 'engageNow : #app reçoit inert, la suite ne démarre pas');
+    assert(L.eligible({ hasPassword: true, needsPassword: false, onboardingStep: null }) === true && L.eligible({ hasPassword: false, needsPassword: true }) === false && L.eligible({ hasPassword: true, needsPassword: true }) === false, 'verrou : éligibilité inchangée pour les autres cas');
+    assert(typeof L.engageNow === 'undefined', 'verrou : plus d\'entrée « session déjà ouverte » pour Apple/Google (la session naît du mot de passe)');
   }
-  const fnb = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
-  assert(fnb.includes("hasPassword === true) { if (typeof onbExit === 'function') onbExit();"), 'bsOAuthDone : si le verrou ne s ouvre pas, déconnexion locale (onbExit), jamais d entrée (fail-closed)');
 
   // (5) rattachement Apple par courriel : mot de passe gardé si le courriel a été PROUVÉ par un code, retiré sinon
   const mkMail = (email, proven) => { const id = crypto.randomUUID(); db.prepare("INSERT INTO users (id,name,lastName,phone,email,color,createdAt,pin,theme,shareProfile,lang,passwordStrong,onboardingStep,emailProvenAt) VALUES (?,?,?,?,?,?,?,?,'dark',1,'fr',1,NULL,?)").run(id, 'Lea' + id.slice(0, 4), null, '', email, '#9C8CC8', new Date().toISOString(), makePinRecord(STRONG), proven ? new Date().toISOString() : null); return id; };
   const prId = mkMail('prouve@exemple.com', true), npId = mkMail('nonprouve@exemple.com', false);
-  r = await call('POST', '/auth/apple', { idToken: token('sub-pr', 'prouve@exemple.com') });
-  assert(r.status === 200 && r.json.user.id === prId && r.json.user.hasPassword === true && !!db.prepare('SELECT pin FROM users WHERE id = ?').get(prId).pin, 'courriel prouvé : rattachement Apple, mot de passe conservé');
-  r = await call('POST', '/auth/apple', { idToken: token('sub-np', 'nonprouve@exemple.com') });
-  assert(r.status === 200 && r.json.user.id === npId && r.json.user.hasPassword === false && !db.prepare('SELECT pin FROM users WHERE id = ?').get(npId).pin, 'courriel non prouvé (NULL, comptes existants) : ancien comportement, mot de passe retiré');
-  const cookiePr = (await call('POST', '/auth/apple', { idToken: token('sub-pr', 'prouve@exemple.com') })).cookie;
-  r = await call('PUT', '/profile/' + prId, { email: 'autre@exemple.com' }, cookiePr);
-  
-  assert(r.status === 200 && db.prepare('SELECT emailProvenAt FROM users WHERE id = ?').get(prId).emailProvenAt === null, 'PUT /profile : changer le courriel remet emailProvenAt à NULL');
+  r = await ap(token('sub-pr', 'prouve@exemple.com'));
+  assert(r.status === 200 && r.json.id === prId && r.json.state === 'login' && !!db.prepare('SELECT pin FROM users WHERE id = ?').get(prId).pin, 'courriel prouvé : rattachement Apple, mot de passe conservé (état login)');
+  r = await ap(token('sub-np', 'nonprouve@exemple.com'));
+  assert(r.status === 200 && r.json.id === npId && r.json.state === 'choose' && !db.prepare('SELECT pin FROM users WHERE id = ?').get(npId).pin, 'courriel non prouvé (NULL, comptes existants) : mot de passe retiré (état choose)');
+
+  // (6) ancien client (sans v:2) : message clair, aucun compte créé, aucune session
+  r = await call('POST', '/auth/apple', { idToken: token('sub-vieux', 'vieux@exemple.com') });
+  assert(r.status === 409 && /Mise à jour requise/.test(r.json.error) && !r.cookie && !db.prepare('SELECT 1 FROM users WHERE email = ?').get('vieux@exemple.com'), 'ancien client : 409 « Mise à jour requise », aucun compte, aucune session');
 
   // Client : chaque cas a sa vue dans la feuille, aucune entrée directe
   const root = path.join(__dirname, '..', 'public');
-  const app_ = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), lock = fs.readFileSync(path.join(root, 'js', 'verrou.js'), 'utf8');
-  const fn = app_.slice(app_.indexOf('window.bsOAuthDone'), app_.indexOf('function isStandaloneMode'));
-  assert(/known \? user\.name : undefined/.test(fn) && /hasPassword === true && TMT\.lock && TMT\.lock\.engageNow && TMT\.lock\.engageNow\(user, go\)\) return;/.test(fn) && fn.indexOf('bsPwdOpen') < fn.indexOf('engageNow'), 'bsOAuthDone : sans mot de passe = « Bienvenue {nom}. / Choisissez », avec mot de passe = verrou avant la suite, neuf = « Créez », go() seulement ensuite');
-  assert(/j\.user\.needsPassword \|\| j\.user\.hasPassword/.test(html) && /window\.bsLockNow = function/.test(html), 'accueil : la feuille reste ouverte pour un compte avec mot de passe (plus de removeSplash direct)');
-  assert(/function engageNow\(p, then\)/.test(lock) && /afterUnlock = then/.test(lock) && /var cb = afterUnlock; afterUnlock = null; if \(cb\) cb\(\);/.test(lock), 'verrou : engageNow ouvre la vue mot de passe, la suite (afterUnlock) ne part qu\'après déverrouillage');
-  assert(/!\$b\('bsLockView'\)\.hidden\) \{ if \(t\.closest\('#bsClose'\) && typeof window\.bsPwdExit/.test(html), 'sortie : ✕ = déconnexion locale (retour à Commencer), pas de boucle');
+  const app_ = fs.readFileSync(path.join(root, 'app.js'), 'utf8'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert(/window\.bsOAuthDone = window\.bsEmailDone/.test(app_) && /authPending = \{ proof: p\.proof/.test(app_), 'client : Apple/Google passent par les mêmes vues que le courriel (preuve gardée en attente du mot de passe)');
+  assert(/if \(j\.state === 'login'\) \{[^}]*showPass\(j\.name, false\)/.test(html) && /v: 2/.test(html) && !/removeSplash\(\); \/\/ compte neuf/.test(html), 'accueil : jamais d\'entrée directe après Apple/Google (la feuille reste ouverte), protocole v:2');
   srv.close();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('Tout passe.'); process.exit(0);

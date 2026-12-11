@@ -1141,6 +1141,7 @@
     if (ap) body.proof = ap.proof;
     return api('POST', '/api/profile/' + (ap ? ap.id : profile.id) + '/set-pin', body).then(function (r) {
       if (ap) { authPending = null; var np = Object.assign({}, r); delete np.ok; if (ap.isNew) np.isNew = true; saveProfile(np); } // la session vient d'être posée par le serveur
+      if (r && 'onboardingStep' in r) profile.onboardingStep = r.onboardingStep; // étape décidée par le serveur (arrivée jamais faite = Profil), pas celle gardée en local
       profile.hasPassword = true; profile.needsPassword = false; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré ici, seul endroit où la case existe
       saveProfile(profile);
       // « Activer Face ID ? » n'est plus proposé ici : une seule proposition, à l'étape Détails de la création (onbResume).
@@ -1151,7 +1152,7 @@
   window.bsEmailDone = function (p) {
     authPending = { proof: p.proof, id: p.id, isNew: p.isNew === true };
     var known = p.isNew !== true && !p.onboardingStep;
-    if (window.bsPwdOpen && window.bsPwdOpen(p.termsExplicit === true, known ? p.name : undefined)) return;
+    if (window.bsPwdOpen && window.bsPwdOpen(p.termsExplicit === true, known ? p.name : undefined, undefined, p.name)) return;
     authPending = null; clearProfile(); location.reload(); // feuille déjà effacée : retour à « Commencer », aucune session n'a été posée
   };
   window.bsOAuthDone = window.bsEmailDone; // Apple/Google : mêmes vues que le courriel
@@ -1980,7 +1981,7 @@
   // Sortie de la feuille « Créez votre mot de passe » (✕) et du verrou (✕) : même déconnexion locale, retour au bouton « Commencer » ; aucune donnée supprimée.
   window.bsPwdExit = onbExit;
   // ✕ du verrou : même déconnexion locale, SANS rechargement (l'accueil est posé en place par index.html, le N de chargement n'est pas rejoué).
-  window.bsLockLogout = function (cb) { var d = function () { clearProfile(); if (cb) cb(); }; api('POST', '/api/session/logout').then(d, d); };
+  window.bsLockLogout = function (cb) { authPending = null; var d = function () { clearProfile(); if (cb) cb(); }; api('POST', '/api/session/logout').then(d, d); };
   $('onbActivitiesBack').addEventListener('click', onbExit);
   // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
   (function () {

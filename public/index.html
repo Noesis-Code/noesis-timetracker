@@ -203,6 +203,10 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spChk input:checked { background: var(--purple); border-color: var(--purple); }   /* cochée = carré violet de l'app (même violet que Continuer) avec coche sombre ; décochée = verre */
 #bootSplash .spChk input:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 #bootSplash .spChk a { color: #C4B9E6; }
+#bootSplash .bsRows { display: flex; flex-direction: column; margin: 0; }
+#bootSplash .bsRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0; margin: 0; background: none; border: 0; border-bottom: 1px solid rgba(243, 238, 232, .12); border-radius: 0; font: inherit; font-size: 15px; line-height: 1.4; color: #F3EEE8; text-align: left; }
+#bootSplash button.bsRow { cursor: pointer; width: 100%; }
+#bootSplash .bsRowGo { color: #C4B9E6; font-size: 14px; }
 body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
 #bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
 #bootSplash .spO.spMain { background: #9C8CC8; border-color: #9C8CC8; color: #15111C; font-weight: 500; }
@@ -427,7 +431,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
-        if (!$b('bsPwdNewView').hidden) { bsExitToWelcome(); return; }
+        if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
         if (bsReset && bsResetFromLock) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // code du « Mot de passe oublié » lancé depuis le verrou : ✕ = déconnexion locale
         if (bsRelogin) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         sheet(false); return;
@@ -448,7 +452,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code reçu', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Bienvenue.', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -457,7 +461,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       say('');
       if (!view.tr) { view.tr = 1; ['bsEmail', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm', 'bsLockPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
-      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPassView' ? $b('bsPwd') : null;
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f && !noFocus) setTimeout(function () { try { f.focus(); } catch (e) { /* rien */ } }, 60);
     }
     // Serveur en redéploiement (502/503/504, même en JSON sans champ error) ou coupure : message clair, jamais « Erreur serveur ». retry : un seul réessai après 3 s (vérification du code seulement, jamais l'envoi d'un code).
@@ -476,6 +480,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         throw e;
       });
     }
+    var bsPwdName = '';
     var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetCode = '';
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
     function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
@@ -517,40 +522,59 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         if (done) return;
         var h = document.documentElement;
         if (!h.classList.contains('bsLockMode')) h.classList.add('bsFromBig'); // pas en mode verrou : le N est encore en grand, il descend à sa taille d'accueil
-        bsPickFond(); bsRelogin = false; isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
+        bsPickFond(); bsRelogin = false; bsReset = false; bsProof = ''; isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
         h.classList.remove('bsLockMode'); h.classList.add('bsNew', 'bsInPlace');
         el.classList.remove('bsSheet', 'bsLock'); el.classList.add('bsUnsheet');
         $b('bsSheet').setAttribute('inert', ''); activate();
       });
     };
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
-    window.bsPwdOpen = function (noTerms, knownName, title) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
+    window.bsPwdOpen = function (noTerms, knownName, title, displayName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
       var el = $b('bootSplash'); if (done || !el) return false;
       bsHold();
       el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
       try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
-      bsNoTerms = noTerms === true; $b('bsTerms').closest('label').hidden = bsNoTerms;
-      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; document.querySelector('[data-rule-for="bsPwdNew"]').hidden = true; $b('bsPwdNewGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenue {name}.', { name: knownName }) : title); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
+      bsNoTerms = noTerms === true; bsPwdName = knownName || displayName || '';
+      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; paintRules(''); $b('bsPwdNewGo').disabled = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenue {name}.', { name: knownName }) : title); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
       return true;
     };
+    // Écran 3 (ou 2 si déjà accepté / mot de passe oublié) : enregistrement. Les erreurs s'affichent sous le champ de l'écran courant.
     function savePwd() {
       var pw = $b('bsPwdNew').value.trim();
       if (!pw || pw !== $b('bsPwdConfirm').value.trim() || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
-      bsBusy = true; $b('bsPwdNewGo').disabled = true; say('');
+      bsBusy = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; say('');
+      var fail = function (e) { bsBusy = false; pwdState(); say(T(e && e.message || 'Réessayez')); };
       if (bsReset) { // mot de passe oublié : code déjà vérifié, nouveau mot de passe, session posée par le serveur
         post('/api/password/reset-code', { email: bsMail, code: bsResetCode, password: pw }).then(function (p) {
           bsBusy = false; bsReset = false; hold = false; removeSplash(); lockWanted = false;
           if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pw);
-        }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(T(e && e.message || 'Réessayez')); });
+        }, fail);
         return;
       }
-      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
+      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, fail);
+    }
+    // Une ligne par règle (composant .cmpRules) : la pastille devient verte avec ✓ dès que la règle est respectée ; Continuer s'active quand les cinq le sont.
+    var RULE_TESTS = { len: function (p) { return p.length >= 10; }, upper: function (p) { return /[A-Z]/.test(p); }, lower: function (p) { return /[a-z]/.test(p); }, digit: function (p) { return /[0-9]/.test(p); }, symbol: function (p) { return /[^A-Za-z0-9]/.test(p); } };
+    function paintRules(pw) {
+      var items = $b('bsRules').children;
+      for (var i = 0; i < items.length; i++) items[i].classList.toggle('ok', !!pw && RULE_TESTS[items[i].getAttribute('data-rule')](pw));
     }
     function pwdState() {
-      var pw = $b('bsPwdNew').value.trim(), cf = $b('bsPwdConfirm').value.trim(), diff = !!cf && pw !== cf;
-      if (!$b('bsPwdNewView').hidden) say(diff ? T('Les mots de passe diffèrent.') : '');
-      $b('bsPwdNewGo').disabled = !pw || diff || pw !== cf || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw));
+      paintRules($b('bsPwdNew').value.trim());
+      var pw = $b('bsPwdNew').value.trim(), cf = $b('bsPwdConfirm').value.trim();
+      var weak = !pw || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw));
+      var diff = !!cf && pw !== cf;
+      if (!$b('bsPwdConfView').hidden) say(diff && cf.length >= pw.length ? T('Les mots de passe diffèrent.') : '');
+      $b('bsPwdNewGo').disabled = weak || bsBusy;
+      $b('bsPwdConfGo').disabled = weak || !cf || pw !== cf || bsBusy;
+      $b('bsLegalGo').disabled = !$b('bsTerms').checked || bsBusy;
+    }
+    // Continuer d'un écran à l'autre (le champ de l'écran suivant se vide pour la confirmation).
+    function pwdNext(from) {
+      if (from === 'new') { if ($b('bsPwdNewGo').disabled) return; $b('bsPwdConfirm').value = ''; view('bsPwdConfView', T('Confirmez votre mot de passe')); pwdState(); }
+      else if (from === 'conf') { if ($b('bsPwdConfGo').disabled) return; if (bsNoTerms || bsReset) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView', T('Bienvenue {name}.', { name: bsPwdName })); pwdState(); } }
+      else if (from === 'legal') { if (!$b('bsLegalGo').disabled) savePwd(); }
     }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
@@ -643,7 +667,9 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!t || done) return;
       if (t.closest('#bsEmailGo')) sendCode();
       else if (t.closest('#bsResend')) resendCode();
-      else if (t.closest('#bsPwdNewGo')) savePwd();
+      else if (t.closest('#bsPwdNewGo')) pwdNext('new');
+      else if (t.closest('#bsPwdConfGo')) pwdNext('conf');
+      else if (t.closest('#bsLegalGo')) pwdNext('legal');
       else if (t.closest('#bsPassGo')) verifyCode();
       else if (t.closest('#bsTermsLink')) { e.preventDefault(); $b('onbLegalTermsLink').click(); }
       else if (t.closest('#bsPrivacyLink')) { e.preventDefault(); $b('onbPrivacyPolicyLink').click(); }
@@ -665,7 +691,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var id = e.target && e.target.id;
       if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
       else if (id === 'bsPwd' && $b('bsPwd').value.trim() && !bsBusy) verifyCode();
-      else if (id === 'bsPwdNew' || id === 'bsPwdConfirm') savePwd();
+      else if (id === 'bsPwdNew') pwdNext('new');
+      else if (id === 'bsPwdConfirm') pwdNext('conf');
     });
 
     // Clavier (app native : la page ne se déplace pas) : la feuille se pose juste au-dessus. Événements du plugin Keyboard, puis visualViewport en secours.
@@ -895,15 +922,33 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <button type="button" class="spO spMain" id="bsPassGo" disabled>Continuer</button>
       <button type="button" class="spLk" id="bsForgot">Mot de passe oublié</button>
     </form>
-    <!-- Nouveau compte (10 déc. 2026) : le mot de passe est obligatoire, dans la même feuille, juste après le code. Ni « Passer » ni « Changer de courriel ». -->
+    <!-- Création / choix du mot de passe (11 déc. 2026) : TROIS écrans, une seule chose chacun. 1) le mot de passe (la règle n'apparaît qu'en tapant), 2) sa confirmation, 3) l'acceptation (deux liens, une case, Confirmer) ; l'écran 3 est sauté pour qui a déjà accepté et pour « Mot de passe oublié ». ✕ en haut à droite, aucun bouton Retour. -->
     <form class="bsView" id="bsPwdNewView" hidden onsubmit="return false">
       <input type="text" id="bsUser" name="username" class="autofillUser" autocomplete="username" tabindex="-1">
       <input type="password" class="spIn" id="bsPwdNew" name="new-password" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Mot de passe">
-      <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
-      <p class="spHint pwdRuleHint" data-rule-for="bsPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
-      <label class="spChk"><input type="checkbox" id="bsTerms"> <span>J'accepte les <a href="#" id="bsTermsLink">conditions</a> et la <a href="#" id="bsPrivacyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</span></label>
+      <ul class="cmpRules" id="bsRules" aria-live="polite">
+        <li class="cmpRule" data-rule="len">10 caractères ou plus</li>
+        <li class="cmpRule" data-rule="upper">Une majuscule</li>
+        <li class="cmpRule" data-rule="lower">Une minuscule</li>
+        <li class="cmpRule" data-rule="digit">Un chiffre</li>
+        <li class="cmpRule" data-rule="symbol">Un symbole</li>
+      </ul>
       <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
     </form>
+    <form class="bsView" id="bsPwdConfView" hidden onsubmit="return false">
+      <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
+      <button type="button" class="spO spMain" id="bsPwdConfGo" disabled>Continuer</button>
+    </form>
+    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Bienvenue {nom}. », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
+    <div class="bsView" id="bsLegalView" hidden>
+      <div class="bsRows">
+        <button type="button" class="bsRow" id="bsTermsLink"><span>Conditions d'utilisation</span><span class="bsRowGo">Lire ›</span></button>
+        <button type="button" class="bsRow" id="bsPrivacyLink"><span>Politique de confidentialité</span><span class="bsRowGo">Lire ›</span></button>
+        <div class="bsRow"><span>Vous avez 16 ans ou plus</span></div>
+      </div>
+      <label class="spChk"><input type="checkbox" id="bsTerms"> <span>Accepter</span></label>
+      <button type="button" class="spO spMain" id="bsLegalGo" disabled>Confirmer</button>
+    </div>
     <!-- Verrou (11 déc. 2026) : lancement à froid, session + mot de passe. Posé sur le N, fond uni (aucune image : seul l'accueil des nouveaux en a une). Mot de passe ou Face ID, jamais de courriel ni de code. -->
     <form class="bsView" id="bsLockView" hidden onsubmit="return false">
       <input type="text" id="bsLockUser" name="username" class="autofillUser" autocomplete="username" tabindex="-1">

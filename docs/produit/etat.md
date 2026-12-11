@@ -4,6 +4,7 @@ Une ligne par sujet : statut · date · fiche. Statuts : FAIT (sur staging) · E
 Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émilien au lieu de le refaire.
 
 ## Compte et connexion
+- Algorithme de connexion (tableau d'Émilien en texte) · EN COURS (branche claude/algo-connexion, à valider) · `algorithme-connexion.md`
 - Accueil (phrase, reflet, boutons) · FAIT 8 déc. · `01-compte-connexion.md`
 - Feuille « Se connecter » Apple / Google / courriel (code) · FAIT 8 déc. · `connexion-apple-google.md`
 - Clés Apple / Google dans Railway · BLOQUÉ (Émilien : console Google puis Apple) · `connexion-apple-google.md`

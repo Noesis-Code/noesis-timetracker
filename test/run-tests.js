@@ -164,6 +164,7 @@ const SUITE_FILES = [
   'verrou-test.js',
   'case-cochee-test.js',
   'session-ouverture-test.js',
+  'connexion-couverture-test.js',
   'parcours-arrivee-test.js',
   'compte-existant-test.js',
   'oauth-mot-de-passe-test.js',
@@ -614,6 +615,9 @@ async function main() {
   let soOk = true;
   try { await runChild('session-ouverture-test.js'); } catch (e) { soOk = false; }
   assert(soOk, 'session à l ouverture (test/session-ouverture-test.js) passe');
+  let cvOk = true;
+  try { await runChild('connexion-couverture-test.js'); } catch (e) { cvOk = false; }
+  assert(cvOk, 'tableau de couverture de la connexion (test/connexion-couverture-test.js) passe');
   let paOk = true;
   try { await runChild('parcours-arrivee-test.js'); } catch (e) { paOk = false; }
   assert(paOk, 'parcours d arrivée (test/parcours-arrivee-test.js) passe');

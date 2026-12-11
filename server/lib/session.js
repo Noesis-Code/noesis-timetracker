@@ -300,6 +300,7 @@ function touchLastSeen(userId) {
 }
 
 // Mot de passe fort (26 oct. 2026) : un compte encore protégé par l'ancien code à 4-6 chiffres (users.passwordStrong = 0) n'a accès qu'à la connexion, à la session et au changement de mot de passe, tant qu'il n'en a pas choisi un fort.
+const ONBOARDING_FREE = /^\/api\/(session\/|version$|password\/|passkey\/|auth\/|email-|profile(\/|$))/;
 const PASSWORD_FREE = /^\/api\/(session\/|version$|password\/|profile\/[^/]+\/(set-pin|verify-pin)$)/;
 // Courriel obligatoire pour tous (26 oct. 2026) : il sert à retrouver son compte (mot de passe oublié). Un compte plus ancien sans courriel valable n'a accès
 // qu'à l'ajout de son courriel (PUT /api/profile/:id) tant qu'il n'est pas renseigné.
@@ -318,7 +319,9 @@ function middleware(req, res, next) {
     res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(sign(sc.userId, sc.epoch, { ra: sc.ra, pk: sc.pk }))}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
   }
   if (req.userId && req.path.indexOf('/api/') === 0 && !PASSWORD_FREE.test(req.path)) {
-    const row = db.prepare('SELECT passwordStrong, email FROM users WHERE id = ?').get(req.userId);
+    const row = db.prepare('SELECT passwordStrong, email, onboardingStep FROM users WHERE id = ?').get(req.userId);
+    // Arrivée à Profil ou Détails : tant qu'elle n'est pas passée, la session n'ouvre que le profil, la connexion et les clés d'accès (jamais les données de l'app). IA et Activités ont besoin des routes de l'app : elles restent ouvertes.
+    if (row && (row.onboardingStep === 'profil' || row.onboardingStep === 'details') && !ONBOARDING_FREE.test(req.path)) return res.status(403).json({ error: 'Terminez votre arrivée pour continuer.', needsOnboarding: true, onboardingStep: row.onboardingStep });
     if (row && !row.passwordStrong) return res.status(403).json({ error: 'Choisissez un nouveau mot de passe pour continuer.', mustChangePassword: true });
     if (row && !EMAIL_VALID.test(String(row.email || '').trim()) && !EMAIL_FREE(req)) return res.status(403).json({ error: 'Ajoutez votre courriel pour continuer.', mustAddEmail: true });
   }
