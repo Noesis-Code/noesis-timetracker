@@ -61,7 +61,7 @@ const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf
     const badGuardian = await u.c.post('/api/offer/checkout', { ageDeclaration: 'minor', guardianName: 'Parent', guardianEmail: 'pasuncourriel', activityChoice: { activityId: u.activityId } });
     assert(badGuardian.status === 400, 'courriel du représentant invalide refusé');
     const mailDown = await u.c.post('/api/offer/checkout', { ageDeclaration: 'minor', guardianName: 'Parent', guardianEmail: 'parent@exemple.test', activityChoice: { activityId: u.activityId } });
-    assert(mailDown.status === 502, 'mineur : pas de session de paiement si le courriel de consentement ne part pas');
+    assert(mailDown.status === 202 && mailDown.body.pendingParentalConsent === true && !mailDown.body.url, "mineur : pas de session de paiement tant que le représentant légal n'a pas confirmé (le courriel part dans le dossier d'essai)");
     assert((await client(s.base).get('/api/offer/parental-consent/inconnu')).status === 404, 'jeton de consentement inconnu = 404');
 
     // Page publique du représentant légal (jeton inséré en base comme le fait createOrReuse).
