@@ -215,6 +215,12 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 #bootSplash.bsLock .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; transition: transform .6s cubic-bezier(.22, .61, .36, 1); }
 #bootSplash.bsLock .spPlan, #bootSplash.bsLock .spW { opacity: 0; transition: opacity .4s ease; animation: none; }
 @keyframes bsSettle { from { transform: none; } to { transform: translate(0, -10vh) scale(.24); } }
+/* Reconnexion / verrou (html.bsLockMode, 11 déc. 2026) : même N de chargement (6,4 s) puis dézoom qui s'arrête à la taille de la feuille ouverte (.46), fond #15111C uni, ni image ni phrases ni « Commencer » ; la feuille monte au début du dézoom (animationstart). */
+html.bsLockMode #bootSplash .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; animation: bsSettleLock 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
+html.bsLockMode #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
+html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
+@media (prefers-reduced-motion: reduce) { html.bsLockMode #bootSplash .spPlan { opacity: 0; } }
+@keyframes bsSettleLock { from { transform: none; } to { transform: translate(0, -9vh) scale(.46); } }
 @keyframes bsOut { to { opacity: 0; } }
 @keyframes bsIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
@@ -245,7 +251,9 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
-    if (isNew) {
+    var reconnect = false;
+    try { reconnect = isNew && localStorage.getItem('noesis_reconnect') === '1'; } catch (e) { /* rien */ }
+    if (isNew && !reconnect) {
       document.documentElement.classList.add('bsNew'); FAILSAFE = 15500;
       // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
       var FONDS = [['blue-cliff', 49, 50, .32, 0, 0], ['navire-qui-passe', 47, 50, .07, .19, .31], ['sierra-nevada', 29, 50, .37, .08, 1], ['hodler', 50, 50, .45, .20, 0], ['church-twilight', 34, 79, .12, 0, 1]];
@@ -264,14 +272,14 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     //   - verrou : profil mémorisé avec mot de passe, parcours d'arrivée terminé (lancement à froid) ; la feuille s'ouvre sur #bsLockView (window.bsLockOpen, après le N de chargement) et #bootSplash reçoit alors `bsLock` ;
     //   - reconnexion : aucun profil mais déconnexion explicite / session perdue (drapeau localStorage « noesis_reconnect », posé par app.js clearProfile, retiré par saveProfile) ; la feuille « Continuer avec » s'ouvre seule à la fin du N de chargement, sans bouton « Commencer ».
     // Aucun style n'y est attaché ici : la séquence (zoom/dézoom du N) appartient à la session de l'accueil, qui peut s'y brancher.
-    var reconnect = false;
     try {
       var pr0 = JSON.parse(localStorage.getItem('noesis_profile') || 'null'), skip0 = sessionStorage.getItem('noesis_no_lock_once') === '1';
-      reconnect = isNew && localStorage.getItem('noesis_reconnect') === '1';
       if (reconnect || (!isNew && pr0 && pr0.hasPassword === true && !pr0.needsPassword && !pr0.onboardingStep && !skip0)) document.documentElement.classList.add('bsLockMode');
     } catch (e) { /* rien */ }
     var reconnectOpened = false;
-    function openReconnect() { if (reconnect && !reconnectOpened && !done) { reconnectOpened = true; sheet(true, 'Continuer avec'); } }
+    // La feuille (reconnexion ou verrou) monte au DÉBUT du dézoom du N (animationstart de bsSettleLock, 6,4 s), jamais avant.
+    var settleStarted = !document.documentElement.classList.contains('bsLockMode');
+    function openReconnect() { if (reconnect && settleStarted && !reconnectOpened && !done) { reconnectOpened = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } sheet(true, 'Continuer avec'); } }
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
     var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
@@ -280,7 +288,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // suite, et aucun `animationend` ne viendra jamais. Rien à attendre.
     try {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        identDone = true; ctaShown = true;
+        identDone = true; ctaShown = true; settleStarted = true;
       }
     } catch (e) { /* pas de matchMedia : le filet IDENT_MAX ci-dessous suffit */ }
 
@@ -293,13 +301,15 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
     // risque de manquer l'événement.
     document.addEventListener('animationend', function (e) {
       if (e.animationName === 'bsWord') { identDone = true; maybeHide(); openReconnect(); }
+      if (e.animationName === 'bsSettleLock') { settleStarted = true; maybeHide(); openReconnect(); }
       if (e.animationName === 'bsIn' && e.target && e.target.className === 'spCta') { ctaShown = true; activate(); }
     }, true);
-    setTimeout(function () { identDone = true; maybeHide(); openReconnect(); }, IDENT_MAX);
+    setTimeout(function () { identDone = true; settleStarted = true; maybeHide(); openReconnect(); }, IDENT_MAX);
 
     // L'écran s'efface au PLUS TARD des deux conditions, jamais à la première.
     function maybeHide() {
       if (done || !identDone || !appReady) return;
+      if (lockWanted && !settleStarted) return; // verrou : attendre le début du dézoom
       if (lockWanted) { showLock(); return; } // verrou : la feuille s'ouvre sur le N, l'app reste cachée derrière
       if (hold) return;
       removeSplash();
@@ -413,6 +423,7 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
         if (!$b('bsPwdNewView').hidden) { if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); return; }
+        if (reconnect) return; // reconnexion : pas de « Commencer » derrière, la feuille reste
         sheet(false); return;
       }
       var o = t.closest('[data-bs]');
