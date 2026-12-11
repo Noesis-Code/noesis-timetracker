@@ -75,12 +75,12 @@ router.post('/password/reset', (req, res) => {
   const token = String((req.body && req.body.token) || '');
   const password = String((req.body && req.body.password) || '').trim();
   const userId = reset.peek(token);
-  if (!userId) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
+  if (!userId) return res.status(400).json({ error: 'Lien invalide ou expiré. Demandez un nouveau lien.' });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-  if (!user) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
+  if (!user) return res.status(400).json({ error: 'Lien invalide ou expiré. Demandez un nouveau lien.' });
   const strength = checkPasswordStrength(password);
   if (!strength.ok) return res.status(400).json({ error: strength.error }); // le lien reste valable : on peut réessayer
-  if (!reset.consume(token)) return res.status(400).json({ error: 'Lien invalide ou expiré. Demande un nouveau lien.' });
+  if (!reset.consume(token)) return res.status(400).json({ error: 'Lien invalide ou expiré. Demandez un nouveau lien.' });
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(password), user.id);
   bumpSessionEpoch(user.id); // tous les autres appareils sont déconnectés
   setSessionCookie(req, res, user.id); // celui-ci reste connecté

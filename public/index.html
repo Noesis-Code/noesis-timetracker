@@ -260,6 +260,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
+    // Lien « Mot de passe oublié » reçu par courriel (?reset=jeton) : jamais l'accueil ni le verrou ni le code de connexion. La feuille s'ouvre sur « Choisissez votre nouveau mot de passe » (même vue que « Créez votre mot de passe »). Le splash (z-index 9999) recouvre tout écran posé dessous : c'était la cause du lien « qui amène à l'application web ».
+    var resetTok = '';
+    try { resetTok = new URLSearchParams(location.search).get('reset') || ''; } catch (e) { resetTok = ''; }
+    if (resetTok) isNew = false;
     function bsPickFond() {
       // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
       var FONDS = [['blue-cliff', 49, 50, .32, 0, 0], ['navire-qui-passe', 47, 50, .07, .19, .31], ['sierra-nevada', 29, 50, .37, .08, 1], ['hodler', 50, 50, .45, .20, 0], ['church-twilight', 34, 79, .12, 0, 1]];
@@ -282,6 +286,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var pr0 = JSON.parse(localStorage.getItem('noesis_profile') || 'null'), skip0 = sessionStorage.getItem('noesis_no_lock_once') === '1';
       if ((!isNew && pr0 && pr0.hasPassword === true && !pr0.needsPassword && !pr0.onboardingStep && !skip0)) document.documentElement.classList.add('bsLockMode');
     } catch (e) { /* rien */ }
+    if (resetTok) document.documentElement.classList.add('bsLockMode'); // même N de chargement et fond uni que le verrou
     // La feuille de verrou monte au DÉBUT du dézoom du N (animationstart de bsSettleLock, 6,4 s), jamais avant.
     var settleStarted = !document.documentElement.classList.contains('bsLockMode');
     var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
@@ -424,6 +429,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
+        if (resetTok) { if (t.closest('#bsClose')) bsResetLeave(); return; } // lien « mot de passe oublié » : ✕ = retour au démarrage normal (jeton retiré de l'adresse) ; le fond ne ferme rien
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
         if (!$b('bsPwdNewView').hidden) { bsExitToWelcome(); return; }
@@ -482,9 +488,17 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
     // Verrou (lancement à froid avec session + mot de passe) : verrou.js appelle bsLockOpen au démarrage ; la feuille ne s'ouvre qu'à la fin du N de chargement et du chargement de l'app (maybeHide).
     var lockWanted = false, lockShown = false, lockInfo = null;
-    window.bsLockOpen = function (info) { if (done) return false; lockWanted = true; lockInfo = info || {}; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } failsafeTimer = setTimeout(function () { identDone = true; appReady = true; maybeHide(); }, FAILSAFE); return true; };
+    var openingReset = false;
+    function bsResetLeave() { try { window.history.replaceState(null, '', location.pathname); } catch (e) { /* rien */ } location.reload(); }
+    window.bsLockOpen = function (info) { if (resetTok) return !done; if (done) return false; lockWanted = true; lockInfo = info || {}; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } failsafeTimer = setTimeout(function () { identDone = true; appReady = true; maybeHide(); }, FAILSAFE); return true; };
     function showLock() {
       var el = $b('bootSplash'); if (done || lockShown || !el) return;
+      if (resetTok) { // lien « mot de passe oublié » : la feuille s'ouvre sur « Choisissez votre nouveau mot de passe » (créer, confirmer), posée sur le N comme le verrou
+        lockShown = true; openingReset = true; window.bsPwdOpen(true); openingReset = false;
+        $b('bsTerms').closest('label').style.display = 'none'; // pas de consentement à redonner : le compte existe déjà
+        el.classList.add('bsLock'); view('bsPwdNewView',T('Choisissez votre nouveau mot de passe'));
+        return;
+      }
       lockShown = true; hold = true;
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
       el.classList.add('bsSheet', 'bsLock'); el.classList.remove('bsUnsheet');
@@ -498,6 +512,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var bsRelogin = false;
     window.bsCodeOpen = function (email) {
       var el = $b('bootSplash'); if (done || !el) return false;
+      if (resetTok) return true; // lien « mot de passe oublié » : aucun code de connexion envoyé, la feuille du nouveau mot de passe est celle qui s'ouvre
       if (bsRelogin) return true; // déjà ouverte (plusieurs appels refusés en rafale) : un seul code envoyé
       bsHold(); bsRelogin = true;
       el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
@@ -525,6 +540,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
     window.bsPwdOpen = function (noTerms, knownName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
       var el = $b('bootSplash'); if (done || !el) return false;
+      if (resetTok && !openingReset) return true; // lien « mot de passe oublié » : la feuille est déjà celle du nouveau mot de passe
       bsHold();
       el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
@@ -537,7 +553,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var pw = $b('bsPwdNew').value.trim();
       if (!pw || pw !== $b('bsPwdConfirm').value.trim() || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
       bsBusy = true; $b('bsPwdNewGo').disabled = true; say('');
-      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
+      (resetTok && typeof window.bsResetSave === 'function' ? window.bsResetSave(resetTok, pw) : window.bsPwdSave(pw, bsNoTerms ? undefined : true)).then(function () { hold = false; removeSplash(); }, function (e) { bsBusy = false; $b('bsPwdNewGo').disabled = false; say(e && e.message || T('Réessayez')); });
     }
     function pwdState() {
       var pw = $b('bsPwdNew').value.trim(), cf = $b('bsPwdConfirm').value.trim(), diff = !!cf && pw !== cf;
@@ -671,6 +687,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     failsafeTimer = setTimeout(function () {
       identDone = true; appReady = true; removeSplash();
     }, FAILSAFE);
+    // Lien « mot de passe oublié » : même attente que le verrou (N de chargement, puis la feuille), sans dépendre d'app.js ni d'un profil.
+    if (resetTok) { lockWanted = true; clearTimeout(failsafeTimer); failsafeTimer = setTimeout(function () { identDone = true; appReady = true; maybeHide(); }, FAILSAFE); }
   })();
 </script>
 
@@ -4149,18 +4167,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
      Design) : pose window.NOESIS_THEME_PALETTES, lu par app.js juste après.
      Doit être chargé avant app.js, comme i18n.js. Voir public/theme-palette.js
      et server/lib/theme.js (même source, consommée côté serveur via require). -->
-<!-- Mot de passe oublié : écran du lien reçu par courriel (?reset=…), et courriel obligatoire pour les comptes qui n'en ont pas encore. Hors de toute zone cachée. -->
-<div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
-  <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="resetPwdTitle">Choisissez un nouveau mot de passe</p>
-    <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="resetPwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <p class="hint pwdRuleHint" id="resetPwdHint" data-rule-for="resetPwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
-    <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
-    <p id="resetPwdMsg" class="msg"></p>
-    <button type="button" class="activityEditCancel" id="resetPwdCancel">Annuler</button>
-  </div>
-</div>
+<!-- Courriel obligatoire pour les comptes qui n'en ont pas encore. Hors de toute zone cachée. (Le lien « mot de passe oublié » ?reset= n'a plus d'écran propre : il ouvre la feuille de l'accueil, #bsPwdNewView.) -->
 <div id="forceEmail" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forceEmailTitle">
   <div class="forcePwdCard cmpGlass">
     <p class="sectionTitle" id="forceEmailTitle">Ajoutez votre courriel</p>

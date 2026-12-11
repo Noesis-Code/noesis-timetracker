@@ -2198,29 +2198,19 @@
     });
   });
 
-  // ----- Mot de passe oublié : le lien reçu par courriel ouvre l'app avec ?reset=… -----
-  (function () {
-    var tok = '';
-    try { tok = new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { tok = ''; }
-    if (!tok) return;
-    $('resetPwd').classList.remove('hidden');
-    function leave() { try { window.history.replaceState(null, '', window.location.pathname); sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) {} window.location.reload(); }
-    $('resetPwdCancel').addEventListener('click', leave);
-    $('resetPwdSave').addEventListener('click', function () {
-      var pw = $('resetPwdNew').value.trim();
-      var problem = passwordProblem(pw);
-      if (problem) { $('resetPwdMsg').textContent = problem; return; }
-      if (pw !== $('resetPwdConfirm').value.trim()) { $('resetPwdMsg').textContent = t('Les deux mots de passe ne correspondent pas.'); return; }
-      $('resetPwdSave').disabled = true;
-      api('POST', '/api/password/reset', { token: tok, password: pw })
-        .then(function (r) {
-          // Tous les autres appareils sont déconnectés ; celui-ci est connecté.
-          return api('GET', '/api/profile/' + r.id).then(function (p) { saveProfile(p); leave(); });
-        })
-        .catch(function (err) { $('resetPwdMsg').textContent = err.message; })
-        .finally(function () { $('resetPwdSave').disabled = false; });
+  // ----- Mot de passe oublié : le lien reçu par courriel (?reset=jeton) ouvre la feuille « Choisissez votre nouveau mot de passe » (index.html : resetTok, même vue que « Créez votre mot de passe ») ; elle appelle ceci -----
+  // Le jeton remplace le code courriel. Les autres appareils sont déconnectés ; celui-ci reçoit la nouvelle session, puis l'app s'ouvre sans verrou (mot de passe qui vient d'être choisi).
+  window.bsResetSave = function (token, pw) {
+    var problem = passwordProblem(pw);
+    if (problem) return Promise.reject({ message: problem });
+    return api('POST', '/api/password/reset', { token: token, password: pw }).then(function (r) {
+      return api('GET', '/api/profile/' + r.id).then(function (p) {
+        saveProfile(p);
+        try { window.history.replaceState(null, '', window.location.pathname); sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) { /* rien */ }
+        window.location.reload();
+      });
     });
-  })();
+  };
 
   // ✕ : déconnexion locale puis retour au bouton « Commencer » (aucune donnée supprimée).
   $('forcePwdLogout').addEventListener('click', function () {

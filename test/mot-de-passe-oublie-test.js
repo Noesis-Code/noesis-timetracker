@@ -34,6 +34,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const lg = await client(s.base).codeLogin('RITA.OUBLI@exemple.test', 'Xk9#Nouveau-2026!');
     assert(lg.status === 200, 'connexion par courriel avec le nouveau mot de passe');
     assert((await client(s.base).codeLogin('rita.oubli@exemple.test', 'Xk9#Ancien-2026!')).status === 401, 'ancien mot de passe refusé');
+    // Le lien ouvre la feuille du nouveau mot de passe (cause du bug : l'ancien écran #resetPwd, z-index 600, restait sous #bootSplash, z-index 9999).
+    const html = fs.readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8'), appJs = fs.readFileSync(require('path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
+    assert(!/id="resetPwd"/.test(html) && !/resetPwd/.test(appJs), "plus d'écran #resetPwd caché sous le splash");
+    assert(html.includes(".get('reset')") && html.includes("classList.add('bsLockMode')") && /Choisissez votre nouveau mot de passe/.test(html), 'index.html : ?reset= ouvre la feuille « Choisissez votre nouveau mot de passe » sans accueil');
+    assert(appJs.includes('window.bsResetSave') && appJs.includes("'/api/password/reset'"), 'app.js : la feuille enregistre via /api/password/reset');
   } finally { s.stop(); }
   console.log(T.failed ? 'ÉCHEC : ' + T.failed : 'OK : ' + T.passed + ' vérifications');
   process.exit(T.failed ? 1 : 0);
