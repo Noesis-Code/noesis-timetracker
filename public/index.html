@@ -227,6 +227,8 @@ html.bsInPlace #bootSplash .spPlan, html.bsInPlace #bootSplash .spW { animation:
 html.bsInPlace #bootSplash .spL { animation: none; }
 html.bsInPlace #bootSplash .bsFx { animation: bsFxIn 1.2s ease-out both; }
 html.bsInPlace #bootSplash .spN g.spO polygon { animation: bsGlassIn 1.2s ease-out both; }
+html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezier(.22, .61, .36, 1) forwards; }
+@keyframes bsSettleQ { from { transform: none; } to { transform: translate(0, -10vh) scale(.24); } }
 @keyframes bsOut { to { opacity: 0; } }
 @keyframes bsIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
@@ -421,10 +423,10 @@ html.bsInPlace #bootSplash .spN g.spO polygon { animation: bsGlassIn 1.2s ease-o
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
-        if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) { if (typeof window.bsLockLogout === 'function') window.bsLockExit(); else if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); } return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
+        if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
-        if (!$b('bsPwdNewView').hidden) { if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); return; }
-        if (bsRelogin) { if (t.closest('#bsClose') && typeof window.bsPwdExit === 'function') window.bsPwdExit(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
+        if (!$b('bsPwdNewView').hidden) { bsExitToWelcome(); return; }
+        if (bsRelogin) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         sheet(false); return;
       }
       var o = t.closest('[data-bs]');
@@ -505,12 +507,15 @@ html.bsInPlace #bootSplash .spN g.spO polygon { animation: bsGlassIn 1.2s ease-o
     };
     window.bsLockClose = function () { lockWanted = false; hold = false; removeSplash(); };
     // ✕ du verrou : déconnexion locale (app.js, sans rechargement) puis accueil normal en place : feuille fermée, N à sa taille d'accueil, image, phrases et « Commencer » ; le N de chargement n'est PAS rejoué.
+    // UNE seule sortie pour les trois ✕ de la feuille de connexion (verrou, session perdue, « Créez votre mot de passe ») : R13, une technique par fonction.
+    function bsExitToWelcome() { if (typeof window.bsLockLogout === 'function') window.bsLockExit(); else if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); }
     window.bsLockExit = function () {
       var el = $b('bootSplash'); if (done || !el) return;
       window.bsLockLogout(function () {
         if (done) return;
         var h = document.documentElement;
-        bsPickFond(); isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
+        if (!h.classList.contains('bsLockMode')) h.classList.add('bsFromBig'); // pas en mode verrou : le N est encore en grand, il descend à sa taille d'accueil
+        bsPickFond(); bsRelogin = false; isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
         h.classList.remove('bsLockMode'); h.classList.add('bsNew', 'bsInPlace');
         el.classList.remove('bsSheet', 'bsLock'); el.classList.add('bsUnsheet');
         $b('bsSheet').setAttribute('inert', ''); activate();
