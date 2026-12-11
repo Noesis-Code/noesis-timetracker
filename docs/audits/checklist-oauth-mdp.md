@@ -36,3 +36,5 @@ Justification commune (cochée = conforme par réutilisation) : la vue n'est ni 
 - [x] F1 Aucun onglet ajouté. F2 Une fonction, un endroit (le verrou sert aux deux entrées). F3 Sans objet. F4 Sans objet. F5 Aucune fusion qui retire une fonction.
 
 Sécurité / serveur (hors design) : le serveur pose toujours la session à l'identification Apple/Google ; le mot de passe n'est exigé que par le client (verrou, `inert` sur #app, échec de l'ouverture = déconnexion locale). Nouvelle colonne additive `users.emailProvenAt` : un courriel prouvé par un code garde son mot de passe lors d'un rattachement Apple/Google ; NULL = ancien comportement.
+
+- R30 : vue réutilisée sans changement visuel (pas de capture du plan) ; décision d'Émilien du 9 déc. 2026 : pas d'attente de son Oui, validation après sur staging ; captures finales 390 et 360 px jointes (captures-oauth-mdp/).
