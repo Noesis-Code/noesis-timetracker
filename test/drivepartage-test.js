@@ -26,7 +26,7 @@ ins.run('A', act, 'f', 'k2', 'pending', 'T2', KEY); ins.run('B', act, 'f', 'k2',
 ins.run('A', act, 'f', 'k3', 'pending', 'T3', KEY); ins.run('B', act, 'f', 'k3', 'pending', 'T3', KEY);    // une seule pending
 ins.run('A', act, 'f', 'k4', 'pending', 'T4', KEY);                                                        // seule : intacte
 // redémarrage simulé : modules rechargés, la migration repasse au chargement
-for (const m of Object.keys(require.cache)) if (/server\/lib\/drive/.test(m)) delete require.cache[m];
+for (const m of Object.keys(require.cache)) if (/server[\\/]lib[\\/]drive/.test(m)) delete require.cache[m];
 drive = require('../server/lib/drive'); ds = require('../server/lib/drivesync');
 const rows = db.prepare('SELECT taskKey, status, userId FROM drive_seen_tasks ORDER BY taskKey').all();
 assert(rows.length === 4, 'migration : une ligne par clé (4)');
