@@ -145,18 +145,13 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   r = await call('POST', '/session/login-password', { proof: (await emailProof('oubli@exemple.com')).json.proof, password: NEW });
   assert(r.status === 429 && !r.cookie, '10 verrou de 30 min : 3 échecs, même le bon mot de passe est refusé');
 
-  // 11. Arrivée inachevée, reprise : même séquence, le mot de passe d'abord, puis la reprise à l'étape où l'on s'était arrêté
+  // 11. Arrivée inachevée (12 déc. 2026) : rien n'est gardé ; le même courriel repart d'un compte neuf (voir test/reprise-compte-inacheve-test.js)
   const idR = mk('reprise@exemple.com', PWD, { step: 'details' });
-  db.prepare("UPDATE users SET phoneVerifiedAt = '2026-12-12' WHERE id = ?").run(idR); // numéro vérifié : sinon l'arrivée se recommence (test/reprise-compte-inacheve-test.js)
   r = await emailProof('reprise@exemple.com');
-  assert(r.json.state === 'login' && r.json.onboardingStep === 'details' && !r.cookie, '11 arrivée inachevée avec mot de passe : état login, étape connue, aucune session');
-  const cR = await loginStep('11 arrivée inachevée', idR, r, PWD);
-  const prof = await call('GET', '/profile/' + idR, null, cR);
-  assert(prof.json.onboardingStep === 'details', '11 après le mot de passe : le profil rapporte l\'étape à reprendre');
+  assert(r.status === 201 && r.json.isNew === true && r.json.id !== idR && r.json.state === 'create' && !r.cookie, '11 arrivée inachevée : compte neuf, ancien effacé, aucune session');
   const idR2 = mk('reprise2@exemple.com', null, { step: 'profil' });
   r = await emailProof('reprise2@exemple.com');
-  assert(r.json.state === 'choose' && r.json.onboardingStep === 'profil', '11 arrivée inachevée sans mot de passe : choix du mot de passe avant tout, étape conservée');
-  await chooseStep('11 arrivée inachevée sans mot de passe', idR2, r);
+  assert(r.status === 201 && r.json.isNew === true && r.json.id !== idR2, '11 arrivée inachevée sans mot de passe : compte neuf aussi');
 
   // 12. Verrou à froid : session existante + mot de passe ; la session seule ne suffit pas côté app, le déverrouillage exige le mot de passe, jamais de session sans mot de passe côté serveur pour les chemins ci-dessus
   const cV = (await call('POST', '/session/login-password', { proof: (await emailProof('avec@exemple.com')).json.proof, password: PWD })).cookie;
@@ -232,7 +227,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   // (b3) étape explicite en cours (ex. details) : conservée
   const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' });
   g = await withPreuve('gaspard-b3@exemple.com');
-  assert(g.sp.json.onboardingStep === 'details', '14b étape en cours conservée (Détails)');
+  assert(g.id !== idB3 && g.v.json.isNew === true && g.sp.json.onboardingStep === 'profil', '14b étape en cours (Détails) mais arrivée jamais terminée : compte neuf, rien n’est gardé');
   // (c) nouveau compte
   g = await withPreuve('gaspard-c@exemple.com');
   assert(g.v.json.state === 'create' && g.sp.json.onboardingStep === 'profil', '14c nouveau compte : après le mot de passe, étape Profil');

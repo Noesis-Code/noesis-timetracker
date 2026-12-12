@@ -61,6 +61,12 @@ async function signIn(provider, req, res) {
   // body.v === 2 : client qui connaît ce protocole ; un ancien client en cache reçoit un message clair (409), jamais une page cassée, et aucun compte n'est créé.
   if (!req.body || req.body.v !== 2) return fail(res, { code: 'client_ancien' });
   let isNew = false;
+  { // arrivée jamais terminée (compte relié ou même courriel) : effacée, on repart d'un compte neuf (12 déc. 2026)
+    const l0 = db.prepare('SELECT userId FROM user_oauth WHERE provider = ? AND sub = ?').get(provider, info.sub);
+    const m0 = l0 ? null : (info.emailVerified && info.email ? db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(info.email) : null);
+    const u0 = l0 || m0 ? db.prepare('SELECT * FROM users WHERE id = ?').get(l0 ? l0.userId : m0.id) : null;
+    if (u0 && profile.abandonedArrival(u0)) { profile.dropAbandoned(u0); db.prepare('DELETE FROM user_oauth WHERE userId = ?').run(u0.id); }
+  }
   const link = db.prepare('SELECT userId FROM user_oauth WHERE provider = ? AND sub = ?').get(provider, info.sub);
   let userId = link && link.userId;
   if (!userId) {

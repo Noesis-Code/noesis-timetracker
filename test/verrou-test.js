@@ -62,15 +62,16 @@ const PWD = 'Xk9#Longue-2026!';
   assert(r.status === 200 && !!cA && db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(idA).termsAcceptMethod === 'explicite', 'Apple : mot de passe + consentement explicite enregistrés ensemble ; la session naît ici');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cA);
   assert(r.status === 200 && r.json.onboardingStep === 'details', 'Apple : profil accepté sans case (consentement déjà enregistré)');
+  db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idA); // arrivée terminée : sinon un nouveau code la recommence à neuf (reprise-compte-inacheve-test.js)
 
   // 2. Google neuf : même garde
   r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
   const idG = r.json.id, prG = r.json.proof;
   r = await call('POST', '/profile/' + idG + '/set-pin', { pin: PWD, termsAccepted: false, proof: prG });
   assert(r.status === 400 && !r.cookie, 'Google : termsAccepted=false refusé');
+  db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idG); // arrivée terminée (sinon elle repart à neuf : reprise-compte-inacheve-test.js)
 
   // 3. Compte Apple/Google EXISTANT sans mot de passe : « choose » à chaque retour, jamais de session ; avec mot de passe : « login »
-  db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idG);
   r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
   assert(r.status === 200 && r.json.state === 'choose' && !r.cookie && !!r.json.proof, 'Google existant sans mot de passe : état choose, aucune session');
   r = await call('POST', '/session/login-password', { proof: r.json.proof, password: PWD });
@@ -81,6 +82,7 @@ const PWD = 'Xk9#Longue-2026!';
   assert(r.status === 200 && !!cG, 'compte existant hors parcours : mot de passe choisi avec la preuve (sans case, déjà passée) ; la session naît ici');
   r = await call('GET', '/profile/' + idG, null, cG);
   assert(r.json.hasPassword === true && r.json.needsPassword === false, 'après création : plus de reprise');
+  db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idG);
   r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'go-1', email: 'goog@exemple.com' }), v: 2 });
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie, 'Google existant avec mot de passe : état login, aucune session');
   db.prepare("INSERT INTO users (id, name, email, color, createdAt, passwordStrong) VALUES ('mail-1', 'Courriel', 'seul@exemple.com', '#9C8CC8', datetime('now'), 1)").run();

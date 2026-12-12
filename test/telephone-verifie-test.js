@@ -139,7 +139,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
 
   // 5c. Limites identiques pour un faux et un bon numéro : 5 par heure et par compte (20 par heure et par IP et 5 par numéro : voir 3)
   const C = await arrive('limites@exemple.com');
-  db.prepare("UPDATE users SET phone = '+15145550166', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), C.id);
+  db.prepare("UPDATE users SET phone = '+15145550166', phoneVerifiedAt = ?, onboardingStep = NULL WHERE id = ?").run(new Date().toISOString(), C.id);
   const pc = (await emailProof('limites@exemple.com')).json.proof;
   const lr = [];
   for (let i = 0; i < 5; i++) lr.push(await call('POST', '/password/forgot-sms', { proof: pc, phone: '+151455509' + String(10 + i) }));
@@ -151,7 +151,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   const pn = [];
   const D = await arrive('numero@exemple.com');
   db.prepare("UPDATE users SET phone = '+15145550177', phoneVerifiedAt = NULL WHERE id = ?").run(D.id);
-  db.prepare("UPDATE users SET phone = '+15145550188', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), D.id);
+  db.prepare("UPDATE users SET phone = '+15145550188', phoneVerifiedAt = ?, onboardingStep = NULL WHERE id = ?").run(new Date().toISOString(), D.id);
   const pd = (await emailProof('numero@exemple.com')).json.proof;
   for (let i = 0; i < 6; i++) pn.push((await call('POST', '/password/forgot-sms', { proof: pd, phone: '+15145550188' })).status);
   assert(pn.slice(0, 5).every((x) => x === 200) && pn[5] === 429, '5c bon numéro : 5 envois par heure, le 6e refusé');
