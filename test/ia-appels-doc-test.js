@@ -15,7 +15,7 @@ for (const f of walk(path.join(root, 'server'))) {
   if (!CALL.test(src)) continue;
   found++;
   assert(doc.includes(base), rel + ' : documenté dans docs/ia/ia-appels.md');
-  if (base === 'aibatch.js') assert(/aibudget\.record\([^)]*surveillance-drive-batch/.test(strip(fs.readFileSync(path.join(root, 'server/lib/drivesync.js'), 'utf8'))), rel + ' : coût des lots enregistré par drivesync.js');
+  if (base === 'aibatch.js') assert(/aibudget\.record\([^\n]*surveillance-drive-batch/.test(strip(fs.readFileSync(path.join(root, 'server/lib/drivesync.js'), 'utf8'))), rel + ' : coût des lots enregistré par drivesync.js');
   else if (/api\.anthropic\.com/.test(src)) assert(/fetchAnthropic\(|aibudget\.record\(/.test(src), rel + ' : appel API journalisé (fetchAnthropic ou record)');
   // callModel(prompt, max) sans feature (3e argument) retombe sur « classement-tache » : interdit hors goalstaskclassify.
   if (base !== 'goalstaskclassify.js' && base !== 'goalsrewrite.js') {
