@@ -388,6 +388,14 @@ label.retVal { cursor: text; }
 .cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
 .cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: inset 0 0 0 1px var(--glass-calm-line); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
 .cmpChoice.on { box-shadow: inset 0 0 0 2px var(--purple); }
+/* Feuille montante .cmpSheetUp (12 déc. 2026) : composant unique, même format que la feuille « Mon courriel » de l'accueil (titre à gauche, ✕ officiel en haut à droite, champ et bouton pleine largeur). Monte du bas sur la MÊME page (aucune translation de page), voile derrière. Ouverte = classe .open (voile et feuille). */
+.cmpSheetUpOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.cmpSheetUpOv.open { opacity: 1; pointer-events: auto; }
+.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid var(--glass-border); border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
+.cmpSheetUp.open { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1), bottom .25s ease; }
+.cmpSheetUp.bsKbOn { padding-bottom: 18px; }
+.cmpSheetUp > .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; }
+.cmpSheetUp > h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
 /* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
 .cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .cmpRule { position: relative; display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; line-height: 1.3; color: var(--text-light); }

@@ -18,5 +18,13 @@ assert(/removeSplash\(true\)/.test(html) && /#bootSplash\.bsArrival \{ z-index: 
 assert(/#onboarding:has\(#onbSteps:not\(\.hidden\)\)[^{]*\{ background: none/.test(reg), 'l\'écran #onboarding est transparent (le fond de l\'accueil se voit à travers le verre)');
 assert(app.includes("onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false)") && html.slice(html.indexOf('id="onbSteps"'), html.indexOf('id="onbExisting"')).includes('id="onbPhoneOtp"'), 'Détails : numéro et 6 cases du code texto DANS la feuille ; ✕ sur les 6 cases revient au formulaire');
 assert(app.includes("api('POST', '/api/profile/onboarding/restart')"), 'sur Profil : la ✕ efface ce que l arrivée a créé (route dédiée) avant le retour à Commencer');
+// Profil = domaine (12 déc. 2026)
+assert(/ONB_PROFILE_TYPES = \[\['affaires', 'Affaires'\], \['art', 'Art'\], \['carriere', 'Carrière'\], \['etudes', 'Études'\], \['famille', 'Famille'\], \['sante', 'Santé'\], \['autre', 'Autre'\]\]/.test(app), 'Profil : 7 choix d\'un mot, ordre alphabétique, « Autre » en dernier, valeurs stables');
+const profBlock = html.slice(html.indexOf('id="onbProfileStep"'), html.indexOf('id="onbDetailStep"'));
+assert(/Dans quel domaine souhaitez-vous exceller \?/.test(profBlock) && !/Continuer/.test(profBlock) && !/onbProfileNext/.test(html + app), 'Profil : nouveau titre, plus de bouton Continuer');
+assert(/id="onbSheetOther"/.test(html) && /id="onbSheetBiz"/.test(html) && /Quel est votre statut \?/.test(html) && /\.cmpSheetUp \{[^}]*transform: translateY\(105%\)/.test(cmp), 'feuilles montantes « Autre » et « Affaires » (.cmpSheetUp, format Mon courriel)');
+assert(/ONB_BIZ_TYPES = \[\['entreprise', 'Entreprise'\], \['independant', 'Indépendant'\], \['autre', 'Autre'\]\]/.test(app) && /profileDetail === 'entreprise'/.test(app), 'Affaires : Entreprise, Indépendant, Autre ; Entreprise = nom d\'entreprise à Détails (compte individuel)');
+assert(/function onbSlide\(dir, change\)/.test(app) && /translateX\(100%\)/.test(app) && /onbResume\(prev, 'back'\)/.test(app) && /onbResume\('details', 'fwd'\)/.test(app), 'glissement horizontal : arrivée par la droite, retour vers la droite');
+assert(!/\.cmpSheetUp[^{]*\{[^}]*(#[0-9a-fA-F]{3,6}\b|rgb\()/.test(cmp), 'feuille montante : aucune couleur en dur');
 console.log(failed ? '\n' + failed + ' échec(s)' : '\nOK');
 process.exit(failed ? 1 : 0);

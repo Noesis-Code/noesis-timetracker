@@ -95,19 +95,19 @@ app.use('/api', require('../server/routes/profile'));
   assert(kn.status === un.status && JSON.stringify(kn.json) === JSON.stringify(un.json), 'envoi du code : même réponse pour un courriel connu ou inconnu');
 
   // Étapes
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' });
+  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudes' });
   assert(r.status === 401, 'sans session : 401');
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, cookie);
   assert(r.status === 400, 'étape sautée : refusée');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'astronaute' }, cookie);
   assert(r.status === 400, 'type de profil inconnu : refusé');
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant', termsAccepted: true }, cookie);
+  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudes', termsAccepted: true }, cookie);
   assert(r.status === 400 && r.json.needsPassword === true && db.prepare('SELECT onboardingStep FROM users WHERE id = ?').get(id).onboardingStep === 'profil', 'profil sans mot de passe : refusé (le serveur exige le mot de passe), étape inchangée');
   r = await call('POST', '/profile/' + id + '/set-pin', { pin: 'Xk9#Longue-2026!' }, cookie);
   assert(r.status === 400 && !db.prepare('SELECT pin FROM users WHERE id = ?').get(id).pin, 'mot de passe sans consentement : refusé');
   r = await call('POST', '/profile/' + id + '/set-pin', { pin: 'Xk9#Longue-2026!', termsAccepted: true }, cookie); cookie = r.cookie || cookie;
   assert(r.status === 200 && db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(id).termsAcceptMethod === 'explicite', 'mot de passe + consentement : enregistrés (seul endroit de la case)');
-  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cookie);
+  r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudes' }, cookie);
   assert(db.prepare('SELECT termsAcceptMethod FROM users WHERE id = ?').get(id).termsAcceptMethod === 'explicite', 'Loi 25 : acceptation avec case cochée enregistrée comme EXPLICITE');
   assert(r.status === 200 && r.json.onboardingStep === 'details' && r.json.accountType === 'individu', 'profil : étape suivante « détails »');
   r = await call('GET', '/profile/' + id, null, cookie);
@@ -121,7 +121,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 200 && r.json.name === 'Camille' && r.json.onboardingStep === 'ia', 'détails : prénom enregistré, étape « ia »');
   assert(db.prepare('SELECT shareProfile FROM users WHERE id = ?').get(id).shareProfile === 1, 'détails : partage du profil rétabli (valeur par défaut des comptes)');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, cookie);
-  assert(r.status === 200 && r.json.onboardingStep === 'ia' && db.prepare('SELECT profileType FROM users WHERE id = ?').get(id).profileType === 'etudiant', 'étape déjà passée : rien ne change');
+  assert(r.status === 200 && r.json.onboardingStep === 'ia' && db.prepare('SELECT profileType FROM users WHERE id = ?').get(id).profileType === 'etudes', 'étape déjà passée : rien ne change');
   r = await call('PUT', '/profile/onboarding', { step: 'ia' }, cookie);
   assert(r.json.onboardingStep === 'activites', 'IA passée : étape « activités »');
   r = await call('PUT', '/profile/onboarding', { step: 'activites' }, cookie);
@@ -235,6 +235,27 @@ app.use('/api', require('../server/routes/profile'));
   db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run('+15145550151', new Date().toISOString(), id2);
   r = await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, c2);
   assert(r.status === 200 && r.json.name === 'Camille' && /^#[0-9a-f]+$/.test(r.json.lastName || ''), 'nom déjà pris : accepté, repère « #xxxx » sur le nom de famille');
+
+  // 12 déc. 2026 : domaines (Affaires, Art, Carrière, Études, Famille, Santé, Autre). Anciennes valeurs acceptées et converties à la lecture ; « Affaires > Entreprise » : compte individuel, nom d'entreprise demandé à Détails ; « Autre » : texte gardé.
+  {
+    const A = await enter('affaires@exemple.com');
+    let q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'affaires', profileDetail: 'entreprise' }, A.cookie);
+    assert(q.status === 200 && q.json.accountType === 'individu' && q.json.profileType === 'affaires' && q.json.profileDetail === 'entreprise', 'Affaires > Entreprise : compte individuel, statut gardé');
+    const B = await enter('autre-domaine@exemple.com');
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'autre', profileDetail: '  Musique et cinéma  ' }, B.cookie);
+    assert(q.status === 200 && q.json.profileType === 'autre' && q.json.profileDetail === 'Musique et cinéma', 'Autre : domaine en quelques mots enregistré');
+    const C = await enter('art@exemple.com');
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'art', profileDetail: 'x' }, C.cookie);
+    assert(q.status === 200 && q.json.profileType === 'art' && q.json.profileDetail === null, 'autre domaine : aucune précision gardée');
+    db.prepare("UPDATE users SET profileType = 'parent', profileDetail = NULL WHERE id = ?").run(C.id);
+    q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'art' }, C.cookie);
+    assert(q.json.profileType === 'famille', 'ancienne valeur « parent » convertie à la lecture en « famille » (base inchangée)');
+    db.prepare("UPDATE users SET profileType = 'etudiant' WHERE id = ?").run(C.id);
+    assert((await call('GET', '/profile/' + C.id, null, C.cookie)).json.profileType === 'etudes', 'GET profil : « etudiant » lu comme « etudes »');
+    db.prepare("UPDATE users SET profileType = 'independant' WHERE id = ?").run(C.id);
+    q = await call('GET', '/profile/' + C.id, null, C.cookie);
+    assert(q.json.profileType === 'affaires' && q.json.profileDetail === 'independant', '« independant » lu comme Affaires > Indépendant');
+  }
 
   // Un compte ancien (sans étape) n'est jamais renvoyé dans le parcours
   db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(id2);

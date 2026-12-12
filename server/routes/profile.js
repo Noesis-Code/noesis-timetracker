@@ -544,16 +544,19 @@ router.get('/profile/export', (req, res) => {
 // (comme /public) : elle sert aussi à afficher l'identité publique d'un
 // tiers, seuls les trois champs sensibles sont gated.
 router.get('/profile/:id', (req, res) => {
-  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
+  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, profileType, profileDetail, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, profileType: profileTypeOut(user.profileType), profileDetail: profileDetailOut(user), onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
 const ONB_STEPS = ['profil', 'details', 'ia', 'activites'];
-const PROFILE_TYPES = ['entreprise', 'etudiant', 'independant', 'parent', 'autre'];
+const PROFILE_TYPES = ['affaires', 'art', 'carriere', 'etudes', 'famille', 'sante', 'autre', 'entreprise', 'etudiant', 'independant', 'parent']; // 12 déc. 2026 : domaines ; les 4 dernières = anciennes valeurs, toujours acceptées
+const LEGACY_PROFILE = { entreprise: 'affaires', independant: 'affaires', etudiant: 'etudes', parent: 'famille' }; // converties à la lecture (rien n'est réécrit en base)
+const profileTypeOut = (v) => (v ? (LEGACY_PROFILE[v] || v) : null);
+const profileDetailOut = (u) => u.profileDetail || (u.profileType === 'entreprise' || u.profileType === 'independant' ? u.profileType : null);
 // La paire prénom + nom de famille est unique (base). Nom de famille laissé vide si le prénom est libre ; sinon un repère court « #a3f9 », jamais un refus.
 function freeLastName(name, selfId) {
   const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, selfId || '');
@@ -563,18 +566,18 @@ function freeLastName(name, selfId) {
 }
 router.put('/profile/onboarding', (req, res) => {
   if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
-  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, onboardingStep, termsAcceptMethod, pin, phoneVerifiedAt FROM users WHERE id = ?').get(req.userId);
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, profileDetail, onboardingStep, termsAcceptMethod, pin, phoneVerifiedAt FROM users WHERE id = ?').get(req.userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const body = req.body || {};
   const step = ONB_STEPS.indexOf(body.step);
   if (step === -1) return res.status(400).json({ error: 'Étape invalide.' });
   const cur = ONB_STEPS.indexOf(user.onboardingStep);
-  const out = (u) => res.json({ ok: true, onboardingStep: u.onboardingStep || null, name: u.name, lastName: u.lastName || null, accountType: u.accountType, profileType: u.profileType || null });
+  const out = (u) => res.json({ ok: true, onboardingStep: u.onboardingStep || null, name: u.name, lastName: u.lastName || null, accountType: u.accountType, profileType: profileTypeOut(u.profileType), profileDetail: profileDetailOut(u) });
   // ✕ de l'arrivée (11 déc. 2026) : recul d'UNE étape (jamais en avant, jamais sans parcours en cours). L'étape de reprise redescend ; aucune réponse n'est effacée ici.
   if (body.back === true) {
     if (!user.onboardingStep || step !== cur - 1) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep || null });
     db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(ONB_STEPS[step], user.id);
-    return out(db.prepare('SELECT name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(user.id));
+    return out(db.prepare('SELECT name, lastName, accountType, profileType, profileDetail, onboardingStep FROM users WHERE id = ?').get(user.id));
   }
   if (!user.onboardingStep || step < cur) return out(user); // déjà passée : rien à refaire
   if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
@@ -583,6 +586,11 @@ router.put('/profile/onboarding', (req, res) => {
     if (!user.pin) return res.status(400).json({ error: 'Créez votre mot de passe pour continuer.', needsPassword: true }); // obligatoire pour tout nouveau compte, quel que soit le fournisseur
     const alreadyExplicit = user.termsAcceptMethod === 'explicite'; // donné à l'étape du mot de passe (set-pin), seul endroit où la case existe
     if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Acceptez les conditions et la politique de confidentialité pour continuer.', needsPassword: true }); // Loi 25 : consentement explicite (case cochée)
+    // « Affaires » : statut (entreprise | independant | autre) ; « Autre » : domaine en quelques mots. Le compte reste individuel (le nom d'entreprise est seulement le nom saisi à Détails).
+    let detail = String(body.profileDetail || '').replace(/[ -]/g, '').trim().slice(0, 80) || null;
+    if (body.profileType === 'affaires' && ['entreprise', 'independant', 'autre'].indexOf(detail) === -1) detail = null;
+    if (['affaires', 'autre'].indexOf(body.profileType) === -1) detail = null;
+    db.prepare('UPDATE users SET profileDetail = ? WHERE id = ?').run(detail, user.id);
     db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
     if (!user.phoneVerifiedAt) return res.status(400).json({ error: 'Vérifiez votre numéro de téléphone pour continuer.', needsPhone: true }); // numéro obligatoire et confirmé par texto (11 déc. 2026)
@@ -592,7 +600,7 @@ router.put('/profile/onboarding', (req, res) => {
   }
   const next = ONB_STEPS[step + 1] || null;
   db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);
-  out(db.prepare('SELECT name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(user.id));
+  out(db.prepare('SELECT name, lastName, accountType, profileType, profileDetail, onboardingStep FROM users WHERE id = ?').get(user.id));
 });
 
 // ✕ depuis Profil (12 déc. 2026) : retour à « Commencer ». Efface UNIQUEMENT ce que l'arrivée du compte courant a créé (type de profil, nom/prénom, passkeys, jetons IA, activités créés depuis onboardingStartedAt) et remet l'arrivée à Profil. Jamais : courriel, mot de passe, consentements, téléphone vérifié, user_oauth, sessions. Idempotent ; sans effet si l'arrivée est terminée.
@@ -605,7 +613,7 @@ router.post('/profile/onboarding/restart', (req, res) => {
   const origName = ((user.email || '').split('@')[0] || 'Moi').slice(0, 40); // nom d'origine du compte : le préfixe du courriel
   db.exec('BEGIN');
   try {
-    db.prepare("UPDATE users SET profileType = NULL, accountType = 'individu', onboardingStep = 'profil', name = ?, lastName = ?, shareProfile = 0, onboardingStartedAt = ? WHERE id = ?").run(origName, freeLastName(origName, user.id), since || new Date().toISOString(), user.id);
+    db.prepare("UPDATE users SET profileType = NULL, profileDetail = NULL, accountType = 'individu', onboardingStep = 'profil', name = ?, lastName = ?, shareProfile = 0, onboardingStartedAt = ? WHERE id = ?").run(origName, freeLastName(origName, user.id), since || new Date().toISOString(), user.id);
     if (since) {
       db.prepare('DELETE FROM user_passkeys WHERE userId = ? AND createdAt >= ?').run(user.id, since);
       db.prepare('DELETE FROM ai_tokens WHERE userId = ? AND createdAt >= ?').run(user.id, since);

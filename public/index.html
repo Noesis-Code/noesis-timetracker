@@ -1028,9 +1028,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <div id="onbSteps" class="cmpGlass cmpSheetFull hidden">
       <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Retour"></button>
       <div id="onbProfileStep" class="hidden">
-        <p class="lead">Quel est votre profil ?</p>
+        <p class="lead">Dans quel domaine souhaitez-vous exceller ?</p>
         <div class="cmpChoices" id="onbProfileChoices"></div>
-        <button class="spO spMain cmpSheetCta" id="onbProfileNext" disabled>Continuer</button>
       </div>
       <div id="onbDetailStep" class="hidden">
         <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
@@ -1040,6 +1039,19 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->
         <div class="bsOtp hidden" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
         <button type="button" class="spLk hidden" id="onbPhoneResend">Renvoyer le code</button>
+      </div>
+      <!-- Feuilles montantes de Profil (12 déc. 2026) : « Autre » (domaine en quelques mots) et « Affaires » (statut). Même format que la feuille « Mon courriel » de l'accueil (.cmpSheetUp), ouvertes sur la même page sans translation. -->
+      <div class="cmpSheetUpOv" id="onbSheetOv"></div>
+      <div class="cmpSheetUp" id="onbSheetOther" role="dialog" aria-label="Votre domaine" inert>
+        <button type="button" class="cmpClose" id="onbSheetOtherClose" aria-label="Fermer"></button>
+        <h2>Votre domaine</h2>
+        <input type="text" class="spIn" id="onbOtherText" placeholder="En quelques mots" maxlength="80" autocomplete="off" aria-label="Votre domaine">
+        <button type="button" class="spO spMain" id="onbOtherGo" disabled>Continuer</button>
+      </div>
+      <div class="cmpSheetUp" id="onbSheetBiz" role="dialog" aria-label="Quel est votre statut ?" inert>
+        <button type="button" class="cmpClose" id="onbSheetBizClose" aria-label="Fermer"></button>
+        <h2>Quel est votre statut ?</h2>
+        <div class="cmpChoices" id="onbBizChoices"></div>
       </div>
       <div id="onbAiStep" class="hidden">
         <p class="lead">Connecter votre IA</p>
