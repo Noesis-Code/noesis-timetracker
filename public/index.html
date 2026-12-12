@@ -221,6 +221,8 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 /* Arrivée (11 déc. 2026) : la feuille de connexion et son voile s'effacent, le fond et le N restent, sous #onboarding (les feuilles vitrées pleine page). */
 #bootSplash.bsArrival { z-index: 0; }
 #bootSplash.bsArrival .spOv, #bootSplash.bsArrival .spSh { display: none; }
+/* 12 déc. 2026 (Émilien) : sous les feuilles de l'arrivée, SEULE l'image de fond reste (ni N, ni phrases, ni « Commencer »). */
+html #bootSplash.bsArrival .spN, html #bootSplash.bsArrival .spPhr, html #bootSplash.bsArrival .spCta { display: none; }
 #bootSplash.bsSheet .spOv { opacity: 1; pointer-events: auto; }
 #bootSplash.bsSheet .spSh { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
 /* Verrou (11 déc. 2026) : la feuille se pose sur le N (même taille que l'accueil), plan et mot effacés, fond uni #15111C (aucune image : .bsFx n'existe que pour html.bsNew). */
@@ -1027,15 +1029,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Retour"></button>
       <div id="onbProfileStep" class="hidden">
         <p class="lead">Quel est votre profil ?</p>
-        <p class="spHint">Pour adapter la suite.</p>
         <div class="cmpChoices" id="onbProfileChoices"></div>
-        <button class="spO spMain" id="onbProfileNext" disabled>Continuer</button>
+        <button class="spO spMain cmpSheetCta" id="onbProfileNext" disabled>Continuer</button>
       </div>
       <div id="onbDetailStep" class="hidden">
         <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
         <input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
         <input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
-        <button class="spO spMain" id="onbDetailNext" disabled>Continuer</button>
+        <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
         <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->
         <div class="bsOtp hidden" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
         <button type="button" class="spLk hidden" id="onbPhoneResend">Renvoyer le code</button>
@@ -1044,7 +1045,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <p class="lead">Connecter votre IA</p>
         <p class="spHint">Pour organiser vos tâches avec votre propre IA. Réglable plus tard.</p>
         <div id="onbAiHost"></div>
-        <button type="button" class="spO" id="onbAiSkip">Passer</button>
+        <button type="button" class="spO cmpSheetCta" id="onbAiSkip">Passer</button>
       </div>
     </div>
 
@@ -1075,7 +1076,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="text" class="spIn" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
       <p class="colorPickLabel">Couleur</p>
       <div id="onbNewActivitySwatches" class="colorSwatches"></div>
-      <button id="onbNewActivitySave" class="spO spMain" disabled>Ajouter</button>
+      <button id="onbNewActivitySave" class="spO spMain cmpSheetCta" disabled>Ajouter</button>
     </div>
 
     <div id="onbPinStep" class="hidden">

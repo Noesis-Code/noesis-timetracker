@@ -42,6 +42,7 @@
   --good: #6FC9A0;                          /* R12 : semaine atteinte */
   /* Verre (R14/R17, S1 étape 2) : UNE seule recette de verre calme pour toute l'app, TimeTracker, Expansion et Trade Tracker. */
   --glass-bg: rgba(243, 238, 232, .05);
+  --glass-sheet-bg: rgba(21, 17, 28, .82);  /* feuilles vitrées pleine page de l'arrivée (.cmpSheetFull) : plus opaque que le verre standard, voulu par Émilien (12 déc. 2026) */
   --glass-border: var(--sep);
   --glass-shadow: inset 0 0 0 1px rgba(243, 238, 232, .12);
   --glass-blur: blur(12px) saturate(1.1);
@@ -378,6 +379,9 @@ label.retVal { cursor: text; }
 :root:root .communityMembersModal.cmpSheetHost:not(#activityPage):not(#profilePage):not(#goalsActivitySwitcher):not(#goalsDetailPage) > .cmpSheet { height: 80vh; max-height: 80vh; border: 1px solid var(--sheet-line); border-bottom: 0; border-radius: 24px 24px 0 0; }
 /* Feuille vitrée pleine page (11 déc. 2026, demande d'Émilien) : composant unique des étapes d'arrivée (Profil, Détails, Mon IA, Activités et suivantes). Se pose avec .cmpGlass (même verre que la feuille de connexion, R31) sur le fond coloré de l'accueil et prend toute la page ; titre (.lead) à gauche à la hauteur de la ✕ (.cmpClose officiel, en haut à droite), contenu dessous. */
 .cmpSheetFull { position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+.cmpSheetFull { background: var(--glass-sheet-bg); }
+/* Bouton de validation de la feuille (Continuer, Ajouter, Passer) : toujours au même endroit, tout en bas, comme « Commencer » de l'accueil (marges 22 px, bas max(30px, zone de sécurité), 52 px de haut, 420 px au plus). */
+.cmpSheetFull .cmpSheetCta { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 44px)); z-index: 2; }
 .cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; }
 .cmpSheetFull .lead { margin: 0; padding-right: 44px; min-height: 44px; display: flex; align-items: center; }
 /* Case de choix large et rectangulaire (format de la liste de choix de Finary, 11 déc. 2026) : une grande ligne par choix, pleine largeur, coins peu arrondis ; sélectionnée = contour violet. Composant unique de tous les choix de l'arrivée. */
