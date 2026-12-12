@@ -82,7 +82,7 @@ const OLD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(v.json.id);
   v = await emailProof('ancien-vide@exemple.com');
   r = await call('POST', '/profile/' + v.json.id + '/set-pin', { pin: NEW, termsAccepted: true, proof: v.json.proof });
-  assert(v.json.phoneVerified === false, 'compte sans numéro vérifié : phoneVerified faux (pas de « Mot de passe oublié » à l'écran)');
+  assert(v.json.phoneVerified === false, 'compte sans numéro vérifié : phoneVerified faux (pas de « Mot de passe oublié » à l’écran)');
   assert(v.json.state === 'login' && r.status === 401 && verifyPinRecord(OLD, pinOf(v.json.id)), 'compte ancien sans numéro vérifié, arrivée finie : protégé (login, set-pin refusé)');
   const fo = await call('POST', '/password/forgot-sms', { proof: v.json.proof, phone: '+15145550123' });
   assert(fo.status === 409 && fo.json.noPhone === true, 'ce compte-là garde « Contactez l\'assistance »');
