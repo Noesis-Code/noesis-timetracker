@@ -221,6 +221,9 @@ html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22
 /* Arrivée (11 déc. 2026) : la feuille de connexion et son voile s'effacent, le fond et le N restent, sous #onboarding (les feuilles vitrées pleine page). */
 #bootSplash.bsArrival { z-index: 0; }
 #bootSplash.bsArrival .spOv, #bootSplash.bsArrival .spSh { display: none; }
+/* Numéro de cellulaire (12 déc. 2026) : même fond que le verrou, sans image (la feuille #onbSteps.onbSheetLow monte sur le N qui descend en partie, comme « Commencer »). */
+html.bsNew #bootSplash.bsPlain .bsFx, html.bsNew #bootSplash.bsPlain .spPhr, html.bsNew #bootSplash.bsPlain .spCta { display: none; }
+html.bsNew #bootSplash.bsPlain .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; animation: bsSettleLock .6s cubic-bezier(.22, .61, .36, 1) both; }
 #bootSplash.bsSheet .spOv { opacity: 1; pointer-events: auto; }
 #bootSplash.bsSheet .spSh { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
 /* Verrou (11 déc. 2026) : la feuille se pose sur le N (même taille que l'accueil), plan et mot effacés, fond uni #15111C (aucune image : .bsFx n'existe que pour html.bsNew). */
@@ -627,7 +630,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!pin || bsBusy) return;
       bsBusy = true; passState(); say('');
       post('/api/session/login-password', { proof: bsProof, password: pin }).then(function (p) {
-        bsBusy = false; removeSplash();
+        bsBusy = false; removeSplash(p && p.phoneVerified === false ? 'phone' : undefined); // numéro non vérifié : le fond reste sous la feuille « Cellulaire »
         if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pin);
       }).catch(function (e) {
         bsBusy = false; $b('bsPwd').value = ''; passState();
@@ -720,10 +723,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
     // Arrivée d'un nouveau compte (11 déc. 2026) : après le mot de passe, le fond de l'accueil (image + N) RESTE sous les feuilles vitrées pleine page (class bsArrival) ; il s'efface à la fin de l'arrivée (bsArrivalEnd) ou revient à « Commencer » (bsLockExit).
     var arrivalKept = false;
+    window.bsPhoneOnlyOpen = function () { var el = $b('bootSplash'); if (done || !el) return false; hold = true; arrivalKept = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } el.classList.remove('bsSheet', 'bsUnsheet'); el.classList.add('bsArrival', 'bsLock', 'bsPlain'); return true; };
     window.bsArrivalEnd = function () { if (!arrivalKept) return; arrivalKept = false; hold = false; removeSplash(); };
     function removeSplash(keepForArrival) {
       if (done) return;
-      if (keepForArrival === true && typeof window.bsArrivalWanted === 'function' && window.bsArrivalWanted()) {
+      if ((keepForArrival === true && typeof window.bsArrivalWanted === 'function' && window.bsArrivalWanted()) || keepForArrival === 'phone') {
         var ek = document.getElementById('bootSplash');
         if (ek) { arrivalKept = true; hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } ek.classList.add('bsArrival'); return; }
       }
