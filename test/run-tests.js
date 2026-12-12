@@ -169,6 +169,7 @@ const SUITE_FILES = [
   'libelles-connexion-test.js',
   'parcours-arrivee-test.js',
   'compte-existant-test.js',
+  'reprise-compte-inacheve-test.js',
   'oauth-mot-de-passe-test.js',
   'compte-b-retard-test.js',
   'compte-b-ouverture-test.js',

@@ -851,6 +851,10 @@ function arrivalNeverDone(user) {
   if (user.profileType) return false;
   return !db.prepare('SELECT 1 FROM activities WHERE ownerId = ? LIMIT 1').get(user.id);
 }
+// Arrivée inachevée (12 déc. 2026, Émilien) : mot de passe créé mais aucun numéro vérifié et étape Profil/Détails. Un tel compte ne peut pas être récupéré par « Mot de passe oublié » (texto seul) : la personne recommence par « Commencer » (même courriel, code, NOUVEAU mot de passe). Un compte dont le numéro est vérifié, ou dont l'arrivée est finie, n'est JAMAIS concerné.
+function restartable(user) {
+  return !!(user && user.pin && !user.phoneVerifiedAt && (user.onboardingStep === 'profil' || user.onboardingStep === 'details'));
+}
 function loginBody(user) {
   return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
  termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, phoneVerified: !!user.phoneVerifiedAt, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
@@ -916,6 +920,10 @@ router.post('/email-verify', (req, res) => {
   const v2 = !!(req.body && req.body.v === 2);
   if (v2) {
     if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
+    if (known && restartable(known)) {
+      db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
+      return res.json({ state: 'create', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: false, termsExplicit: false, onboardingStep: 'profil' }); // l'ancien mot de passe n'est demandé nulle part : il sera remplacé par set-pin
+    }
     if (known) {
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
       return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
@@ -995,6 +1003,12 @@ function resetTarget(req) {
 router.post('/password/forgot-sms', async (req, res) => {
   const t = resetTarget(req);
   if (!t.user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  if (!t.phone && restartable(db.prepare('SELECT * FROM users WHERE id = ?').get(t.user.id))) { // arrivée inachevée : réponse identique à un numéro inconnu, aucun texto, aucun indice
+    const typed0 = toE164(req.body && req.body.phone);
+    if (!typed0) return res.status(400).json({ error: PHONE_BAD });
+    try { await sms.sendBlank(typed0, req.ip || 'inconnu', t.user.id); } catch (e) { return smsFail(res, e); }
+    return res.json({ ok: true });
+  }
   if (!t.phone) return res.status(409).json({ error: 'Contactez l’assistance.', noPhone: true }); // compte sans numéro vérifié : pas de contournement par courriel
   // Le numéro saisi doit être celui du compte (comparaison en E.164). Réponse, limites et délai identiques qu'il corresponde ou non : aucun texto n'est envoyé s'il ne correspond pas, rien n'est divulgué.
   const typed = toE164(req.body && req.body.phone);
@@ -1058,7 +1072,9 @@ router.post('/profile/:id/set-pin', (req, res) => {
   const strength = checkPasswordStrength(newPin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
   // Compte créé par courriel : le mot de passe est l'étape où le consentement explicite (Loi 25) est donné ; sans lui, refus côté serveur (10 déc. 2026).
-  const consentHere = !user.pin && user.termsAcceptMethod !== 'explicite' && (user.onboardingStep === 'profil' || req.body.termsAccepted === true); // compte reconnu sans mot de passe : la case, si elle a été cochée, enregistre le consentement explicite // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
+  const restart = restartable(user) && loginProof.valid(req.body.proof, user.id); // recommencer une arrivée inachevée : l'ancien mot de passe est remplacé (preuve par code courriel exigée, jamais une simple session)
+  if (restart && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
+  const consentHere = restart || !user.pin && user.termsAcceptMethod !== 'explicite' && (user.onboardingStep === 'profil' || req.body.termsAccepted === true); // compte reconnu sans mot de passe : la case, si elle a été cochée, enregistre le consentement explicite // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
   if (consentHere && user.onboardingStep === 'profil' && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   // Sécurité (chantier 1) : quand ce profil n'a PAS ENCORE de code (comptes
@@ -1067,20 +1083,22 @@ router.post('/profile/:id/set-pin', (req, res) => {
   // pouvait poser un PIN sur le compte de quelqu'un d'autre et se
   // l'approprier. Le cas "code déjà existant" reste protégé comme avant par
   // currentPin (un vrai second facteur), sans exiger de session en plus.
-  const viaProof = !user.pin && req.userId !== user.id && loginProof.valid(req.body.proof, user.id); // premier mot de passe choisi avec la preuve d'identification (Apple, Google, code) : la session naît ici
+  const viaProof = (!user.pin || restartable(user)) && req.userId !== user.id && loginProof.valid(req.body.proof, user.id); // premier mot de passe choisi avec la preuve d'identification (Apple, Google, code) : la session naît ici
   if (!user.pin && req.userId !== user.id && !viaProof) {
     return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   }
 
-  if (user.pin) {
+  if (user.pin && !restart) {
     const currentPin = (req.body.currentPin || '').trim();
     const pinState = checkPin(user, currentPin);
     if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
     if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
   }
 
-  const firstPassword = !user.pin;
-  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
+  const firstPassword = !user.pin || restart;
+  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(newPin), user.id);
+  if (restart) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(user.id);
+  if (restart) db.prepare('DELETE FROM user_passkeys WHERE userId = ?').run(user.id); // clés d'accès de l'ancienne arrivée : retirées, sinon elles ouvriraient une session sans le nouveau mot de passe
   // Créer son premier mot de passe mène TOUJOURS à l'arrivée (Profil, Détails + Face ID, Mon IA, Activités) tant qu'elle n'a pas été faite. Un compte ancien dont l'étape est vide n'est « terminé » que s'il porte une trace de l'arrivée (type de profil ou une activité) ; sinon elle est reprise à Profil. Cause du bug de Gaspard : l'étape vide valait « terminé » pour le client (11 déc. 2026).
   if (firstPassword && !user.onboardingStep && arrivalNeverDone(user)) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(user.id);
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);

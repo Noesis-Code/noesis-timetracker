@@ -149,6 +149,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 200 && r.json.id === id && r.cookie, 'ancien client : code + mot de passe dans la même demande : connecté');
   const cookie2 = r.cookie;
   await enter('v2login@exemple.com');
+  db.prepare("UPDATE users SET phoneVerifiedAt = '2026-12-12' WHERE email = 'v2login@exemple.com'").run(); // numéro vérifié : sinon l'arrivée inachevée se recommence (reprise-compte-inacheve-test.js)
   r = await login('v2login@exemple.com');
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie && Object.keys(r.json).indexOf('onboardingStep') >= 0, 'client actuel : code bon, compte avec mot de passe : état « login », preuve, AUCUNE session');
   const pf = r.json.proof;
@@ -181,6 +182,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(rowC.termsAcceptMethod === 'explicite' && rowC.termsAcceptedAt && rowC.termsVersion, 'consentement explicite enregistré avec le mot de passe');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cNew2);
   assert(r.status === 200, 'étape profil : sans case cochée : acceptée, le consentement explicite est déjà enregistré');
+  db.prepare("UPDATE users SET phoneVerifiedAt = '2026-12-12' WHERE email = 'avecmdp@exemple.com'").run(); // numéro vérifié (voir reprise-compte-inacheve-test.js pour le cas sans numéro)
   r = await login('avecmdp@exemple.com');
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie, 'connexion suivante : code puis mot de passe demandé');
   r = await login('passer@exemple.com');

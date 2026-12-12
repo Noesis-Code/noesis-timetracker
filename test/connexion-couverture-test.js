@@ -147,6 +147,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
 
   // 11. Arrivée inachevée, reprise : même séquence, le mot de passe d'abord, puis la reprise à l'étape où l'on s'était arrêté
   const idR = mk('reprise@exemple.com', PWD, { step: 'details' });
+  db.prepare("UPDATE users SET phoneVerifiedAt = '2026-12-12' WHERE id = ?").run(idR); // numéro vérifié : sinon l'arrivée se recommence (test/reprise-compte-inacheve-test.js)
   r = await emailProof('reprise@exemple.com');
   assert(r.json.state === 'login' && r.json.onboardingStep === 'details' && !r.cookie, '11 arrivée inachevée avec mot de passe : état login, étape connue, aucune session');
   const cR = await loginStep('11 arrivée inachevée', idR, r, PWD);
