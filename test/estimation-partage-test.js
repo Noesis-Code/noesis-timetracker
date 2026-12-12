@@ -56,6 +56,6 @@ assert(est(a, 'produit', 'Faire le lavage').minutes === 40, '9. un planifié (40
 a = mkActivity(); period(a, 'produit', W1, 'Finir le grand ménage'); period(a, 'entreprise', W1, 'Finir le bilan annuel'); chrono(a, D1, 480);
 assert(goals.estimateForGoal(a, 'produit', 'main', 'Finir le grand ménage').minutes === 240, '10. grands objectifs de deux secteurs, 480 min : 240 chacun');
 
-fs.rmSync(dir, { recursive: true, force: true });
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* Windows : base SQLite encore ouverte, supprimée à la sortie */ }
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
 process.exit(0);

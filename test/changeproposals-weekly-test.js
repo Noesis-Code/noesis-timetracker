@@ -107,7 +107,7 @@ const pendingCount = () => db.prepare("SELECT COUNT(*) c FROM change_proposals W
   r = await cp.generateForWeekly('own', act, w.id);
   assert(r.added === 0 && r.failed === true, 'échec IA : silencieux (pas d’exception)');
 
-  fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true });
+  try { fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true }); } catch (e) { /* Windows : base SQLite encore ouverte, supprimée à la sortie */ }
   console.log(failed ? `\n${failed} échec(s)` : '\nTous les tests passent');
   process.exit(failed ? 1 : 0);
 })();

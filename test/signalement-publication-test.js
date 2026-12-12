@@ -33,5 +33,5 @@ assert(ids().includes(pb2), 'avant blocage : publication visible');
 db.prepare('INSERT INTO blocks (blockerId, blockedId, createdAt) VALUES (?, ?, ?)').run('a', 'b', now);
 assert(ids().length === 1 && ids()[0] === pa, 'après blocage : plus aucune publication de l\'auteur bloqué, les miennes restent');
 assert(polls.pollsForFollowing('a').every((p) => !p.author || p.author.id !== 'b'), 'sondages de l\'auteur bloqué masqués');
-fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true });
+try { fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true }); } catch (e) { /* Windows : base SQLite encore ouverte, supprimée à la sortie */ }
 process.exit(failed ? 1 : 0);

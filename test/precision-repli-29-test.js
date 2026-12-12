@@ -105,6 +105,6 @@ const chronoSec = (act, day, sec) => db.prepare("INSERT INTO time_entries (userI
     const manuel = goals.setWeekly(a, K, pn, 2, row.text);
     assert(manuel.minutes === row.estimateMinutes && manuel.source === row.estimateSource, 'même titre saisi à la main : même estimation que le plan IA');
   }
-  fs.rmSync(dir, { recursive: true, force: true });
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* Windows : base SQLite encore ouverte, supprimée à la sortie */ }
   console.log(failed ? '\n' + failed + ' échec(s)' : '\nOK'); process.exit(failed ? 1 : 0);
 })();

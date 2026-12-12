@@ -21,5 +21,5 @@ assert(mr.hiddenRefsFor('u1', 'activity:').join() === 'activity:1' && mr.hiddenR
 for (let i = 3; i < 12; i++) mr.createReport('u1', 'activity:' + i, 'autre');
 assert(mr.createReport('u1', 'activity:99', 'autre').status === 429, 'limite de débit');
 assert(mr.createReport('u1', 'activity:98', 'autre', '', new Date(Date.now() + 2 * 3600000)).ok, 'limite levée après une heure');
-fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true });
+try { fs.rmSync(process.env.NOESIS_DATA_DIR, { recursive: true, force: true }); } catch (e) { /* Windows : base SQLite encore ouverte, supprimée à la sortie */ }
 process.exit(failed ? 1 : 0);
