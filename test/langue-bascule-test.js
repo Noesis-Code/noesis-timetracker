@@ -16,7 +16,7 @@ const win = {}; win.window = win;
 vm.runInNewContext(rd('public/i18n.js'), Object.assign(win, { document: { documentElement: { setAttribute() {} } }, console }));
 const I = win.NoesisI18n;
 const toEn = (s) => { I.setLang('en'); const r = I.t(s); I.setLang('fr'); return r; };
-const SAME_IN_EN = new Set(['Public', 'Total', 'Minutes', 'Description', 'Date', 'importance', 'max. h', 'Expansion', 'Trade', 'Chrono', 'STOP']);
+const SAME_IN_EN = new Set(['Public', 'Total', 'Minutes', 'Description', 'Date', 'importance', 'max. h', 'Expansion', 'Trade', 'Note', 'Chrono', 'STOP']);
 
 // ---- 1. Toute chaîne passée à t() par l'application a une traduction anglaise ----
 const files = ['public/app.js'].concat(fs.readdirSync(path.join(__dirname, '..', 'public', 'js')).filter((f) => f.endsWith('.js')).map((f) => 'public/js/' + f));
