@@ -81,7 +81,7 @@ async function signIn(provider, req, res) {
   if (!user) return fail(res, {});
   // Aucun cookie ici. state : 'create' (compte neuf), 'choose' (existant sans mot de passe), 'login' (avec mot de passe).
   const state = isNew ? 'create' : user.pin ? 'login' : 'choose';
-  res.status(isNew ? 201 : 200).json({ state, isNew, proof: proof.issue(user.id), id: user.id, name: user.name, email: user.email || null, termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null });
+  res.status(isNew ? 201 : 200).json({ state, isNew, proof: proof.issue(user.id), id: user.id, name: user.name, email: user.email || null, phoneVerified: !!user.phoneVerifiedAt, termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null });
 }
 router.post('/auth/apple', (req, res) => signIn('apple', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));
 router.post('/auth/google', (req, res) => signIn('google', req, res).catch(() => res.status(500).json({ error: 'Erreur serveur' })));

@@ -53,6 +53,7 @@
     var skip = false; try { skip = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch (e) { /* rien */ }
     started = true;
     if (skip) return false;
+    var lf = $('bsLockForgot'); if (lf) lf.hidden = p.phoneVerified === false; // aucun numéro vérifié : pas de « Mot de passe oublié » (texto impossible)
     if (typeof window.bsLockOpen !== 'function' || !window.bsLockOpen({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
     locked = true;
     var app = $('app'); if (app) app.setAttribute('inert', '');

@@ -418,7 +418,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       }).then(function (j) {
         oauthBusy = false;
         bsHold(); // jamais d'entrée directe (11 déc. 2026) : la feuille reste ouverte jusqu'au mot de passe (Bienvenue {nom}. / Créez ou Choisissez un mot de passe)
-        if (j.state === 'login') { bsMail = j.email || ''; bsProof = j.proof; showPass(j.name, false); return; }
+        if (j.state === 'login') { bsMail = j.email || ''; bsProof = j.proof; showPass(j.name, false, j.phoneVerified === false); return; }
         var fn = window.bsOAuthDone;
         if (typeof fn === 'function') fn(j);
       }).catch(function (err) {
@@ -611,7 +611,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var bsCodeVal = '';
     function passState() { $b('bsPassGo').disabled = !$b('bsPwd').value.trim() || bsBusy; }
     // « Bienvenue {nom}. » : mot de passe, ou Face ID lancé seul s'il est configuré (une seule tentative par affichage ; échec, annulation ou indisponible : le champ prend le focus). Jamais de bouton Face ID, jamais de phrase au-dessus du champ.
-    function showPass(name, legacy) {
+    function showPass(name, legacy, noPhone) {
+      $b('bsForgot').hidden = noPhone === true; // aucun numéro vérifié : pas de « Mot de passe oublié » pour ce compte (texto impossible) ; le numéro sera exigé à la connexion
       $b('bsPwd').value = ''; $b('bsUserP').value = bsMail; $b('bsPwd').placeholder = T(legacy ? 'Ancien code' : 'Mot de passe');
       var fid = !legacy && typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable();
       view('bsPassView', T('Bienvenue {name}.', { name: name || '' }), fid); passState();
@@ -639,7 +640,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var done = function (p) {
         bsBusy = false;
         if (bsReset) { bsResetToken = p.resetToken; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
-        if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode); return; }
+        if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode, p.phoneVerified === false); return; }
         bsHold();
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p); // compte neuf ou sans mot de passe : « Créez / Choisissez un mot de passe »
       };

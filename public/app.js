@@ -17108,6 +17108,7 @@
       if (TMT.lock) TMT.lock.engage(fresh, true); // profil local ancien (hasPassword inconnu) : le verrou de démarrage joue quand même
       if (langChanged) location.reload();
       else if (fresh.onboardingStep && !resumed) onbResume(fresh.onboardingStep); // parcours commencé ailleurs
+      else if (!fresh.onboardingStep && fresh.phoneVerified === false) onbPhoneOnlyStart(); // session déjà ouverte, numéro jamais vérifié : étape unique obligatoire (12 déc. 2026)
       else if (!fresh.onboardingStep && resumed) showApp(); // terminé entre-temps
     }).catch(function () { /* hors-ligne ou profil supprimé : on garde la version locale */ });
     if (resumed) { onbResume(profile.onboardingStep); return; }

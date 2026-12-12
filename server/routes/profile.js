@@ -926,7 +926,7 @@ router.post('/email-verify', (req, res) => {
     }
     if (known) {
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
-      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
+      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, phoneVerified: !!known.phoneVerifiedAt, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
     }
     const name = (email.split('@')[0] || 'Moi').slice(0, 40);
     const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
