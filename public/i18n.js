@@ -95,6 +95,7 @@
     "Je suis un individu": "I am an individual",
     "Je suis une entreprise": "I am a company",
     "Nom de l'entreprise": "Company name",
+    "Domaine": "Field", "Agriculture": "Agriculture", "Commerce": "Retail", "Construction": "Construction", "Culture": "Culture", "Éducation": "Education", "Finance": "Finance", "Industrie": "Industry", "Minier": "Mining", "Restauration": "Food service", "Santé": "Health", "Services": "Services", "Technologie": "Technology", "Transport": "Transport",
     "Nom du responsable": "Name of the person in charge",
     "Indiquez le nom de l'entreprise.": "Enter the company name.",
     "Indique le nom du responsable.": "Enter the name of the person in charge.",

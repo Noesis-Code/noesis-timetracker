@@ -1892,7 +1892,7 @@
       return r;
     });
   }
-  var onbDraft = { type: '', detail: '', name: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
+  var onbDraft = { type: '', detail: '', name: '', last: '', company: '', domain: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
   window.bsArrivalWanted = function () { return !!(profile && (profile.onboardingStep || profile.phoneVerified === false)); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
   var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
   // Page tournée comme un livre (12 déc. 2026) : la page suivante arrive par la DROITE ; au retour, la page quittée repart vers la DROITE (copie qui glisse au-dessus de la page précédente déjà en place). Les feuilles montantes ne glissent pas latéralement.
@@ -1941,7 +1941,7 @@
   function onbResume(step, dir) {
     if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
     showOnboarding();
-    if (onbDraft.id !== profile.id) onbDraft = { id: profile.id, type: '', detail: '', name: '', phone: '' }; // autre compte : aucune réponse reprise
+    if (onbDraft.id !== profile.id) onbDraft = { id: profile.id, type: '', detail: '', name: '', last: '', company: '', domain: '', phone: '' }; // autre compte : aucune réponse reprise
     onbCurStep = step === 'profil' || step === 'details' || step === 'ia' ? step : 'activites';
     if (dir) onbSlide(dir, function () { onbResumeShow(step); }); else onbResumeShow(step);
   }
@@ -1964,12 +1964,15 @@
         box.appendChild(b);
       });
     } else if (step === 'details') {
-      var company = profile.accountType === 'entreprise' || profile.profileDetail === 'entreprise'; // « Affaires » > « Entreprise » : le compte reste individuel, seul le nom demandé change (12 déc. 2026)
+      var company = onbIsCompany(); // « Affaires » > « Entreprise » : le compte reste individuel ; entreprise = nom de l'entreprise + domaine en plus (12 déc. 2026)
       onbShowStepPanel('onbDetailStep');
       onbPhoneOnly = false; onbDetailMode(false);
       $('onbDetailLead').textContent = t(company ? "Comment s'appelle votre entreprise ?" : 'Comment vous appelez-vous ?');
-      $('onbDetailName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
-      $('onbDetailName').value = onbDraft.name;
+      $('onbDetailName').placeholder = t('Prénom'); $('onbDetailLast').placeholder = t('Nom');
+      $('onbDetailCompany').placeholder = t("Nom de l'entreprise");
+      var dom = $('onbDetailDomain'); dom.setAttribute('aria-label', t('Domaine'));
+      Array.prototype.forEach.call(dom.options, function (o) { if (!o.hasAttribute('data-fr')) o.setAttribute('data-fr', o.textContent); o.textContent = t(o.getAttribute('data-fr')); });
+      $('onbDetailName').value = onbDraft.name; $('onbDetailLast').value = onbDraft.last; $('onbDetailCompany').value = onbDraft.company; dom.value = onbDraft.domain;
       $('onbDetailPhone').value = onbDraft.phone;
       onbDetailSync();
       faceIdOfferOnce(); // « Activer Face ID ? » : seule proposition de l'arrivée, intégrée à l'étape Détails
@@ -2023,9 +2026,13 @@
   // onbPhoneOnly : compte ancien sans numéro vérifié, étape unique « Vérifiez votre numéro » (ni prénom ni suite du parcours).
   var onbPhoneOnly = false, onbPhoneTyped = '', onbResendTimer = null, onbResendAt = 0;
   function onbNeedsPhone() { return !profile.phoneVerified; }
+  function onbIsCompany() { return (profile.profileType === 'affaires' && profile.profileDetail === 'entreprise'); }
   function onbDetailMode(code) { // code : true = les 6 cases ; false = le formulaire
     var needPhone = onbNeedsPhone();
     $('onbDetailName').classList.toggle('hidden', code || onbPhoneOnly);
+    $('onbDetailLast').classList.toggle('hidden', code || onbPhoneOnly);
+    $('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
+    $('onbDetailDomain').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
     $('onbDetailPhone').classList.toggle('hidden', code || !needPhone);
     $('onbDetailNext').classList.toggle('hidden', code);
     $('onbPhoneOtp').classList.toggle('hidden', !code);
@@ -2034,7 +2041,7 @@
     else if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
   }
   function onbDetailSync() {
-    var okName = onbPhoneOnly || !!$('onbDetailName').value.trim();
+    var okName = onbPhoneOnly || (!!$('onbDetailName').value.trim() && !!$('onbDetailLast').value.trim() && (!onbIsCompany() || (!!$('onbDetailCompany').value.trim() && !!$('onbDetailDomain').value)));
     var okPhone = !onbNeedsPhone() || !!(window.Saisie && Saisie.toE164($('onbDetailPhone').value));
     $('onbDetailNext').disabled = !(okName && okPhone);
   }
@@ -2051,12 +2058,15 @@
   }
   function onbDetailAfterPhone() {
     if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); $('onbSteps').classList.remove('onbSheetLow'); proceedAfterProfile(); return Promise.resolve(); }
-    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim() }).then(function () { onbResume('ia', 'fwd'); });
+    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim(), lastName: $('onbDetailLast').value.trim(), companyName: onbIsCompany() ? $('onbDetailCompany').value.trim() : undefined, companyDomain: onbIsCompany() ? $('onbDetailDomain').value : undefined }).then(function () { onbResume('ia', 'fwd'); });
   }
   $('onbDetailName').addEventListener('input', function () { onbDraft.name = $('onbDetailName').value; onbDetailSync(); });
+  $('onbDetailLast').addEventListener('input', function () { onbDraft.last = $('onbDetailLast').value; onbDetailSync(); });
+  $('onbDetailCompany').addEventListener('input', function () { onbDraft.company = $('onbDetailCompany').value; onbDetailSync(); });
+  $('onbDetailDomain').addEventListener('change', function () { onbDraft.domain = $('onbDetailDomain').value; onbDetailSync(); });
   $('onbDetailPhone').addEventListener('input', function () { onbDraft.phone = $('onbDetailPhone').value; onbDetailSync(); });
   $('onbDetailNext').addEventListener('click', function () {
-    if (!onbPhoneOnly && !$('onbDetailName').value.trim()) return;
+    if (!onbPhoneOnly && $('onbDetailNext').disabled) return;
     $('onbDetailNext').disabled = true;
     if (onbNeedsPhone()) {
       onbPhoneTyped = Saisie.toE164($('onbDetailPhone').value);
@@ -2118,7 +2128,7 @@
     if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
     if (PREV[onbCurStep]) { onbGoBack(PREV[onbCurStep]); return; }
     var sp = document.getElementById('bootSplash');
-    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { api('POST', '/api/profile/onboarding/restart').catch(function () {}).then(function () { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', phone: '' }; window.bsLockExit(); }); return; }
+    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { api('POST', '/api/profile/onboarding/restart').catch(function () {}).then(function () { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', last: '', company: '', domain: '', phone: '' }; window.bsLockExit(); }); return; }
     onbExit();
   }
   $('onbStepsClose').addEventListener('click', onbClose);

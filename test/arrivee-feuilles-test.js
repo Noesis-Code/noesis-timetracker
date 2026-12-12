@@ -26,5 +26,7 @@ assert(/id="onbSheetOther"/.test(html) && /id="onbSheetBiz"/.test(html) && /Quel
 assert(/ONB_BIZ_TYPES = \[\['entreprise', 'Entreprise'\], \['independant', 'Indépendant'\], \['autre', 'Autre'\]\]/.test(app) && /profileDetail === 'entreprise'/.test(app), 'Affaires : Entreprise, Indépendant, Autre ; Entreprise = nom d\'entreprise à Détails (compte individuel)');
 assert(/function onbSlide\(dir, change\)/.test(app) && /translateX\(100%\)/.test(app) && /onbResume\(prev, 'back'\)/.test(app) && /onbResume\('details', 'fwd'\)/.test(app), 'glissement horizontal : arrivée par la droite, retour vers la droite');
 assert(!/\.cmpSheetUp[^{]*\{[^}]*(#[0-9a-fA-F]{3,6}\b|rgb\()/.test(cmp), 'feuille montante : aucune couleur en dur');
+assert(['onbDetailCompany', 'onbDetailDomain', 'onbDetailName', 'onbDetailLast', 'onbDetailPhone'].map((i) => html.indexOf('id="' + i + '"')).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1])) && /<select class="spIn hidden" id="onbDetailDomain"/.test(html) && (html.match(/<option value="[a-z]+">/g) || []).length >= 15, 'Détails : ordre entreprise, domaine (liste déroulante de 15), prénom, nom, cellulaire');
+assert(app.includes("function onbIsCompany()") && app.includes("$('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany())") && !/select.spIn[^}]*#[0-9a-fA-F]{3,6}b/.test(reg), 'Détails : champs entreprise seulement pour Affaires > Entreprise, aucune couleur en dur');
 console.log(failed ? '\n' + failed + ' échec(s)' : '\nOK');
 process.exit(failed ? 1 : 0);

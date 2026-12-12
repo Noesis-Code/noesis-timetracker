@@ -1037,7 +1037,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       </div>
       <div id="onbDetailStep" class="hidden">
         <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
+        <input type="text" class="spIn hidden" id="onbDetailCompany" placeholder="Nom de l'entreprise" maxlength="60" autocomplete="organization">
+        <select class="spIn hidden" id="onbDetailDomain" aria-label="Domaine"><option value="" disabled selected>Domaine</option><option value="agriculture">Agriculture</option><option value="commerce">Commerce</option><option value="construction">Construction</option><option value="culture">Culture</option><option value="education">Éducation</option><option value="finance">Finance</option><option value="immobilier">Immobilier</option><option value="industrie">Industrie</option><option value="minier">Minier</option><option value="restauration">Restauration</option><option value="sante">Santé</option><option value="services">Services</option><option value="technologie">Technologie</option><option value="transport">Transport</option><option value="autre">Autre</option></select>
         <input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
+        <input type="text" class="spIn" id="onbDetailLast" placeholder="Nom" maxlength="60" autocomplete="family-name">
         <input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
         <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
         <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->

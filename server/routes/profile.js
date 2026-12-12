@@ -555,7 +555,9 @@ router.get('/profile/:id', (req, res) => {
 const ONB_STEPS = ['profil', 'details', 'ia', 'activites'];
 const PROFILE_TYPES = ['affaires', 'art', 'carriere', 'etudes', 'famille', 'sante', 'autre', 'entreprise', 'etudiant', 'independant', 'parent']; // 12 déc. 2026 : domaines ; les 4 dernières = anciennes valeurs, toujours acceptées
 const LEGACY_PROFILE = { entreprise: 'affaires', independant: 'affaires', etudiant: 'etudes', parent: 'famille' }; // converties à la lecture (rien n'est réécrit en base)
-const profileTypeOut = (v) => (v ? (LEGACY_PROFILE[v] || v) : null);
+// Domaine d'une entreprise (Détails) : liste fermée, clés sans accent ; les libellés sont traduits côté client.
+const COMPANY_DOMAINS = ['agriculture', 'commerce', 'construction', 'culture', 'education', 'finance', 'immobilier', 'industrie', 'minier', 'restauration', 'sante', 'services', 'technologie', 'transport', 'autre'];
+const profileTypeOut =(v) => (v ? (LEGACY_PROFILE[v] || v) : null);
 const profileDetailOut = (u) => u.profileDetail || (u.profileType === 'entreprise' || u.profileType === 'independant' ? u.profileType : null);
 // La paire prénom + nom de famille est unique (base). Nom de famille laissé vide si le prénom est libre ; sinon un repère court « #a3f9 », jamais un refus.
 function freeLastName(name, selfId) {
@@ -594,9 +596,24 @@ router.put('/profile/onboarding', (req, res) => {
     db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   } else if (body.step === 'details') {
     if (!user.phoneVerifiedAt) return res.status(400).json({ error: 'Vérifiez votre numéro de téléphone pour continuer.', needsPhone: true }); // numéro obligatoire et confirmé par texto (11 déc. 2026)
-    const name = String(body.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
-    if (!name) return res.status(400).json({ error: user.accountType === 'entreprise' ? "Indiquez le nom de l'entreprise." : 'Indiquez votre prénom.' });
-    db.prepare('UPDATE users SET name = ?, lastName = ?, shareProfile = 1 WHERE id = ?').run(name, freeLastName(name, user.id), user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
+    const clean = (v) => String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
+    const name = clean(body.name);
+    if (!name) return res.status(400).json({ error: 'Indiquez votre prénom.' });
+    // Entreprise (Affaires > Entreprise ; le compte reste individuel, 12 déc. 2026) : nom de l'entreprise + domaine en plus (liste fermée).
+    const isCompany = (profileTypeOut(user.profileType) === 'affaires' && user.profileDetail === 'entreprise');
+    let companyName = null, companyDomain = null;
+    if (isCompany) {
+      companyName = clean(body.companyName);
+      if (!companyName) return res.status(400).json({ error: "Indiquez le nom de l'entreprise." });
+      companyDomain = String(body.companyDomain || '');
+      if (COMPANY_DOMAINS.indexOf(companyDomain) === -1) return res.status(400).json({ error: 'Choisissez un domaine.' });
+    }
+    // Nom de famille facultatif côté serveur (anciens comptes) ; la paire prénom + nom est unique : en cas de doublon, repère court « #a3f9 ».
+    let lastName = clean(body.lastName);
+    const pairTaken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, user.id);
+    if (!lastName) lastName = freeLastName(name, user.id);
+    else { const base = lastName.slice(0, 50); for (let n = 0; pairTaken(lastName) && n < 50; n++) lastName = base + ' #' + randomUUID().slice(0, 4 + (n >> 3)); }
+    db.prepare('UPDATE users SET name = ?, lastName = ?, companyName = ?, companyDomain = ?, shareProfile = 1 WHERE id = ?').run(name, lastName, companyName, companyDomain, user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
   }
   const next = ONB_STEPS[step + 1] || null;
   db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);

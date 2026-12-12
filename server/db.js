@@ -1323,6 +1323,8 @@ if (!columnExists('users', 'hideCompany')) {
 if (!columnExists('users', 'onboardingStartedAt')) db.exec('ALTER TABLE users ADD COLUMN onboardingStartedAt TEXT');
 // 12 déc. 2026 : précision du profil (statut d'« Affaires » : entreprise | independant | autre ; texte libre de « Autre »). Additif.
 if (!columnExists('users', 'profileDetail')) db.exec('ALTER TABLE users ADD COLUMN profileDetail TEXT');
+// 12 déc. 2026 : domaine de l'entreprise saisi à Détails (liste fermée validée par le serveur). Additif.
+if (!columnExists('users', 'companyDomain')) db.exec('ALTER TABLE users ADD COLUMN companyDomain TEXT');
 if (!columnExists('users', 'profileType')) {
   db.exec('ALTER TABLE users ADD COLUMN profileType TEXT');
   db.exec('ALTER TABLE users ADD COLUMN onboardingStep TEXT');
