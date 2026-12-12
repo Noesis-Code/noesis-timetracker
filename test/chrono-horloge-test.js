@@ -78,8 +78,8 @@ assert(/delete copy\.serverNow/.test(src), 'copie locale hors ligne : serverNow 
     await c.post('/api/timer/stop', {});
     // --- 4. Changement d'heure / horloge changée pendant une session ---
     // Retour à l'heure normale (1er nov. 2026, Montréal) : 01:30 EDT -> 01:10 EST = 40 min réelles, envoyées en instants exacts (UTC).
-    // Instants relatifs à maintenant (la garde anti-triche refuse le futur et plus de 48 h dans le passé) : 40 min réelles.
-    const dstStart = new Date(Date.now() - 2 * 3600e3), dstEnd = new Date(dstStart.getTime() + 40 * 60e3);
+    // Instants relatifs à maintenant (la garde anti-triche refuse le futur et plus de 48 h dans le passé) : 40 min réelles, 30 h plus tôt (aucun chevauchement avec les entrées du test : le serveur refuse les heures qui en chevauchent une autre).
+    const dstStart = new Date(Date.now() - 30 * 3600e3), dstEnd = new Date(dstStart.getTime() + 40 * 60e3);
     await c.post('/api/timer/start', { activityId: A, startTime: new Date(Date.now() - 3600e3).toISOString() });
     const dstStop = await c.post('/api/timer/stop', { startTime: dstStart.toISOString(), endTime: dstEnd.toISOString() });
     assert(dstStop.status === 200, 'retour à l\'heure normale : arrêt accepté avec instants exacts');
