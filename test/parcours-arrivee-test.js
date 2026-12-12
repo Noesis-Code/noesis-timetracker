@@ -288,6 +288,40 @@ app.use('/api', require('../server/routes/profile'));
     assert(q.status === 400 && db.prepare('SELECT onboardingStep s FROM users WHERE id = ?').get(outer.id).s === null, 'recul : arrivée terminée, jamais rouverte');
   }
 
+  // ✕ depuis Profil : effacement de ce que l'arrivée a créé, rien d'autre.
+  {
+    const e = await enter('efface@exemple.com'); const c = e.cookie, idF = e.id;
+    const started = db.prepare('SELECT onboardingStartedAt s FROM users WHERE id = ?').get(idF).s;
+    assert(!!started, 'effacement : début de l arrivée posé');
+    db.prepare("UPDATE users SET phoneVerifiedAt = ?, phone = '+15145550999' WHERE id = ?").run(new Date().toISOString(), idF);
+    // donnée hors arrivée, antérieure au début
+    db.prepare("INSERT INTO activities (name, ownerId, createdAt) VALUES ('Avant', ?, ?)").run(idF, '2000-01-01T00:00:00.000Z');
+    await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'entreprise' }, c);
+    await call('PUT', '/profile/onboarding', { step: 'details', name: 'Zoé' }, c);
+    const later = new Date(Date.now() + 1000).toISOString();
+    db.prepare("INSERT INTO activities (name, ownerId, createdAt) VALUES ('Pendant', ?, ?)").run(idF, later);
+    db.prepare("INSERT INTO ai_tokens (userId, label, tokenHash, createdAt) VALUES (?, 'ia', 'h-efface', ?)").run(idF, later);
+    db.prepare("INSERT INTO user_passkeys (userId, credentialId, publicKey, createdAt) VALUES (?, 'cred-efface', 'pk', ?)").run(idF, later);
+    const keep = db.prepare('SELECT email, pin, termsAcceptMethod, termsAcceptedAt, phone, phoneVerifiedAt FROM users WHERE id = ?').get(idF);
+    let q = await call('POST', '/profile/onboarding/restart', {});
+    assert(q.status === 401, 'effacement : session exigée');
+    q = await call('POST', '/profile/onboarding/restart', {}, c);
+    assert(q.status === 200 && q.json.onboardingStep === 'profil', 'effacement : retour à Profil');
+    const u = db.prepare('SELECT profileType, accountType, onboardingStep, name, lastName, shareProfile FROM users WHERE id = ?').get(idF);
+    assert(u.profileType === null && u.accountType === 'individu' && u.onboardingStep === 'profil' && u.name === 'efface' && !u.lastName && u.shareProfile === 0, 'effacement : type de profil, nom et étape remis à zéro (nom = préfixe du courriel)');
+    assert(!db.prepare("SELECT 1 FROM activities WHERE name = 'Pendant'").get() && !db.prepare("SELECT 1 FROM ai_tokens WHERE userId = ?").get(idF) && !db.prepare("SELECT 1 FROM user_passkeys WHERE userId = ?").get(idF), 'effacement : activités, jetons IA et passkeys créés pendant l arrivée supprimés');
+    assert(!!db.prepare("SELECT 1 FROM activities WHERE name = 'Avant'").get(), 'effacement : donnée antérieure à l arrivée intacte');
+    assert(JSON.stringify(db.prepare('SELECT email, pin, termsAcceptMethod, termsAcceptedAt, phone, phoneVerifiedAt FROM users WHERE id = ?').get(idF)) === JSON.stringify(keep), 'effacement : courriel, mot de passe, consentements, téléphone vérifié intacts');
+    q = await call('POST', '/profile/onboarding/restart', {}, c);
+    assert(q.status === 200 && db.prepare('SELECT onboardingStep s FROM users WHERE id = ?').get(idF).s === 'profil', 'effacement : idempotent');
+    let l = await login('efface@exemple.com');
+    assert(l.json.state === 'login' && l.json.onboardingStep === 'profil', 'reconnexion : compte existant, arrivée à Profil, vide');
+    db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idF);
+    db.prepare("INSERT INTO activities (name, ownerId, createdAt) VALUES ('Apres', ?, ?)").run(idF, later);
+    q = await call('POST', '/profile/onboarding/restart', {}, c);
+    assert(q.json.onboardingStep === null && !!db.prepare("SELECT 1 FROM activities WHERE name = 'Apres'").get(), 'effacement : arrivée terminée, rien n est touché');
+  }
+
   srv.close();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('Tout est OK');

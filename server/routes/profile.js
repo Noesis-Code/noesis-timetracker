@@ -595,6 +595,29 @@ router.put('/profile/onboarding', (req, res) => {
   out(db.prepare('SELECT name, lastName, accountType, profileType, onboardingStep FROM users WHERE id = ?').get(user.id));
 });
 
+// ✕ depuis Profil (12 déc. 2026) : retour à « Commencer ». Efface UNIQUEMENT ce que l'arrivée du compte courant a créé (type de profil, nom/prénom, passkeys, jetons IA, activités créés depuis onboardingStartedAt) et remet l'arrivée à Profil. Jamais : courriel, mot de passe, consentements, téléphone vérifié, user_oauth, sessions. Idempotent ; sans effet si l'arrivée est terminée.
+router.post('/profile/onboarding/restart', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  const user = db.prepare('SELECT id, email, onboardingStep, onboardingStartedAt FROM users WHERE id = ?').get(req.userId);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  if (!user.onboardingStep) return res.json({ ok: true, onboardingStep: null }); // arrivée terminée : rien n'est touché
+  const since = user.onboardingStartedAt || '';
+  const origName = ((user.email || '').split('@')[0] || 'Moi').slice(0, 40); // nom d'origine du compte : le préfixe du courriel
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE users SET profileType = NULL, accountType = 'individu', onboardingStep = 'profil', name = ?, lastName = ?, shareProfile = 0, onboardingStartedAt = ? WHERE id = ?").run(origName, freeLastName(origName, user.id), since || new Date().toISOString(), user.id);
+    if (since) {
+      db.prepare('DELETE FROM user_passkeys WHERE userId = ? AND createdAt >= ?').run(user.id, since);
+      db.prepare('DELETE FROM ai_tokens WHERE userId = ? AND createdAt >= ?').run(user.id, since);
+      for (const a of db.prepare('SELECT id FROM activities WHERE ownerId = ? AND createdAt >= ?').all(user.id, since)) {
+        try { db.prepare('DELETE FROM activities WHERE id = ?').run(a.id); } catch (e) { /* activité déjà utilisée (entrées de temps) : conservée */ }
+      }
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); return res.status(500).json({ error: 'Réessayez.' }); }
+  res.json({ ok: true, onboardingStep: 'profil' });
+});
+
 // 10 oct. 2026 (trames 2 et 4) : consentement commercial et annuaire de connexion, utilisateur connecté seulement.
 // Déclarées AVANT PUT /profile/:id (sinon « marketing-consent » serait pris pour un :id).
 router.put('/profile/marketing-consent', (req, res) => {
@@ -1089,6 +1112,7 @@ router.post('/profile/:id/set-pin', (req, res) => {
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
   // Créer son premier mot de passe mène TOUJOURS à l'arrivée (Profil, Détails + Face ID, Mon IA, Activités) tant qu'elle n'a pas été faite. Un compte ancien dont l'étape est vide n'est « terminé » que s'il porte une trace de l'arrivée (type de profil ou une activité) ; sinon elle est reprise à Profil. Cause du bug de Gaspard : l'étape vide valait « terminé » pour le client (11 déc. 2026).
   if (firstPassword && !user.onboardingStep && arrivalNeverDone(user)) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(user.id);
+  if (firstPassword) db.prepare("UPDATE users SET onboardingStartedAt = ? WHERE id = ? AND onboardingStep = 'profil'").run(new Date().toISOString(), user.id); // début de l'arrivée : seul ce qui est créé après sera effacé par « Commencer » depuis Profil
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);

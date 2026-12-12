@@ -1319,6 +1319,8 @@ if (!columnExists('users', 'hideCompany')) {
   db.exec('ALTER TABLE users ADD COLUMN managerName TEXT');
 }
 // Parcours d'arrivée (9 déc. 2026) : type de profil choisi, et étape en cours ('profil' | 'details' | 'ia' | 'activites') ; NULL = terminé (tous les comptes existants).
+// 12 déc. 2026 : début de l'arrivée (✕ depuis Profil = retour à zéro de ce que l'arrivée a créé). Additif, idempotent.
+if (!columnExists('users', 'onboardingStartedAt')) db.exec('ALTER TABLE users ADD COLUMN onboardingStartedAt TEXT');
 if (!columnExists('users', 'profileType')) {
   db.exec('ALTER TABLE users ADD COLUMN profileType TEXT');
   db.exec('ALTER TABLE users ADD COLUMN onboardingStep TEXT');

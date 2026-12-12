@@ -2057,9 +2057,10 @@
   }
   function onbClose() {
     var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
+    if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
     if (PREV[onbCurStep]) { onbGoBack(PREV[onbCurStep]); return; }
     var sp = document.getElementById('bootSplash');
-    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); window.bsLockExit(); return; }
+    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { api('POST', '/api/profile/onboarding/restart').catch(function () {}).then(function () { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', name: '', phone: '' }; window.bsLockExit(); }); return; }
     onbExit();
   }
   $('onbStepsClose').addEventListener('click', onbClose);
