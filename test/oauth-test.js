@@ -34,10 +34,12 @@ app.use('/api', require('../server/routes/oauth'));
   const srv = await new Promise((ok) => { const s = app.listen(0, '127.0.0.1', () => ok(s)); });
   const base = 'http://127.0.0.1:' + srv.address().port + '/api';
   const call = async (method, path, body, cookie) => {
+    if (/^\/auth\/(google|apple)$/.test(path) && body) body = { v: 2, ...body }; // protocole du 11 déc. 2026 : preuve d'identification, jamais de session
     const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.0.' + Math.floor(++ipN / 200) + '.' + (ipN % 200), ...(cookie ? { Cookie: cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const set = (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map((c) => c.split(';')[0]).join('; ');
     return { status: r.status, json: await r.json().catch(() => ({})), cookie: set };
   };
+  const U = (j) => db.prepare('SELECT * FROM users WHERE id = ?').get(j.id);
   const count = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
 
   delete process.env.APPLE_CLIENT_IDS; delete process.env.GOOGLE_CLIENT_IDS;
@@ -52,23 +54,21 @@ app.use('/api', require('../server/routes/oauth'));
   assert(r.json.apple && r.json.google && r.json.appleClientId === 'autre.id' && r.json.googleClientId === 'client-test.google', 'config : ids publics');
 
   r = await call('POST', '/auth/google', { idToken: token('google', { given_name: 'Zoé', family_name: 'Martin' }) });
-  assert(r.status === 201 && r.json.isNew === true && r.json.user.name === 'Zoé' && r.json.user.lastName === 'Martin' && r.json.user.email === 'zoe@exemple.com', 'jeton valide : compte créé avec nom et courriel');
-  assert(/noesis/i.test(r.cookie) || r.cookie.length > 10, 'cookie de session posé');
-  const id1 = r.json.user.id;
+  assert(r.status === 201 && r.json.isNew === true && U(r.json).name === 'Zoé' && U(r.json).lastName === 'Martin' && r.json.email === 'zoe@exemple.com', 'jeton valide : compte créé avec nom et courriel');
+  assert(typeof r.json.proof === 'string' && r.json.proof.length > 10 && r.json.state === 'create' && !r.cookie, 'preuve d\'identification émise, aucun cookie de session (la session suit le mot de passe)');
+  const id1 = r.json.id;
   const row = db.prepare('SELECT pin, passwordStrong, termsAcceptedAt FROM users WHERE id = ?').get(id1);
   assert(row.pin === null && row.passwordStrong === 1, 'compte sans mot de passe, utilisable (passwordStrong)');
-  const me = await call('GET', '/profile/' + id1, null, r.cookie);
-  assert(me.status === 200, 'la session ouvre le profil (pas de blocage « nouveau mot de passe »)');
   db.prepare('INSERT INTO users (id, name, email, pin, color, createdAt) VALUES (?, ?, ?, ?, ?, ?)').run('pw-user', 'Piège', 'victime@exemple.com', 'x', '#9C8CC8', new Date().toISOString());
   db.prepare('UPDATE users SET passwordStrong = 1 WHERE id = ?').run('pw-user');
   let oldCookie = ''; require('../server/lib/session').setSessionCookie({ secure: false }, { append: (k, v) => { oldCookie = v.split(';')[0]; } }, 'pw-user');
   assert(!!(await call('GET', '/profile/pw-user', null, oldCookie)).json.email, 'ancienne session du compte courriel valide avant rattachement');
   const n0 = count();
   r = await call('POST', '/auth/google', { idToken: token('google', { sub: 'sub-v', email: 'victime@exemple.com' }) });
-  assert(r.status === 200 && r.json.isNew === false && r.json.user.id === 'pw-user' && count() === n0 && !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ? AND provider = ? AND sub = ?').get('pw-user', 'google', 'sub-v'), 'courriel connu + jeton vérifié : connexion, sub mémorisé, aucune création');
+  assert(r.status === 200 && r.json.isNew === false && r.json.id === 'pw-user' && count() === n0 && !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ? AND provider = ? AND sub = ?').get('pw-user', 'google', 'sub-v'), 'courriel connu + jeton vérifié : connexion, sub mémorisé, aucune création');
   assert(db.prepare('SELECT pin FROM users WHERE id = ?').get('pw-user').pin === null, 'rattachement : ancien mot de passe invalidé');
   assert(!(await call('GET', '/profile/pw-user', null, oldCookie)).json.email, 'rattachement : anciennes sessions révoquées');
-  assert(!!(await call('GET', '/profile/pw-user', null, r.cookie)).json.email, 'rattachement : session du fournisseur ouverte');
+  assert(r.json.state === 'choose' && !r.cookie, 'rattachement : aucune session ouverte, le client doit choisir un mot de passe');
   r = await call('POST', '/login-email', { email: 'victime@exemple.com', password: 'x' });
   assert(r.status === 409 && r.json.needsCode === true, 'compte sans mot de passe : /login-email répond comme pour tout courriel (code par courriel exigé)');
   const ep = db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get('pw-user').sessionEpoch;
@@ -81,16 +81,16 @@ app.use('/api', require('../server/routes/oauth'));
   assert(r.status === 201 && r.json.isNew === true && count() === n0 + 2, 'courriel inconnu : création');
   const n = count();
   r = await call('POST', '/auth/google', { idToken: token('google', {}) });
-  assert(r.status === 200 && r.json.isNew === false && r.json.user.id === id1 && count() === n, 'connexion suivante : même compte, aucun doublon');
+  assert(r.status === 200 && r.json.isNew === false && r.json.id === id1 && count() === n, 'connexion suivante : même compte, aucun doublon');
 
   r = await call('POST', '/auth/apple', { idToken: token('apple', { sub: 'ap-1', email: 'zoe@exemple.com', email_verified: 'true' }), name: 'Zoé Martin' });
-  assert(r.status === 200 && r.json.user.id === id1 && count() === n, 'Apple, même courriel vérifié : lié au compte existant');
+  assert(r.status === 200 && r.json.id === id1 && count() === n, 'Apple, même courriel vérifié : lié au compte existant');
   assert(db.prepare('SELECT COUNT(*) AS n FROM user_oauth WHERE userId = ?').get(id1).n === 2, 'deux liaisons (google, apple)');
 
   r = await call('POST', '/auth/apple', { idToken: token('apple', { sub: 'ap-2', email: 'lea@privaterelay.appleid.com' }), name: 'Léa Roy' });
-  assert(r.status === 201 && r.json.user.name === 'Léa' && r.json.user.lastName === 'Roy', 'Apple : nom passé par le client à la 1re connexion');
+  assert(r.status === 201 && U(r.json).name === 'Léa' && U(r.json).lastName === 'Roy', 'Apple : nom passé par le client à la 1re connexion');
   r = await call('POST', '/auth/apple', { idToken: token('apple', { sub: 'ap-3', email: 'lea2@privaterelay.appleid.com' }), name: 'Léa Roy' });
-  assert(r.status === 201 && r.json.user.lastName !== 'Roy', 'nom déjà pris : suffixe, pas de refus');
+  assert(r.status === 201 && U(r.json).lastName !== 'Roy', 'nom déjà pris : suffixe, pas de refus');
 
   const bad = async (label, t, status) => { const x = await call('POST', '/auth/google', { idToken: t }); assert(x.status === status, label + ' (' + x.status + ')'); };
   const nb = count();
@@ -108,14 +108,15 @@ app.use('/api', require('../server/routes/oauth'));
 
   // Suppression d'un compte sans mot de passe : revérification par jeton frais, puis suppression.
   const s = await call('POST', '/auth/google', { idToken: token('google', { sub: 'del-1', email: 'del@b.co' }) });
-  const idDel = s.json.user.id;
-  let d = await call('DELETE', '/profile/' + idDel, {}, s.cookie);
+  const idDel = s.json.id;
+  let sCookie = ''; require('../server/lib/session').setSessionCookie({ secure: false }, { append: (k, v) => { sCookie = v.split(';')[0]; } }, idDel); // la session s'ouvre après le mot de passe : posée ici directement
+  let d = await call('DELETE', '/profile/' + idDel, {}, sCookie);
   assert(d.status === 409 && d.json.needsOAuth === true, 'suppression sans revérification : refusée');
-  const ra = await call('POST', '/session/reauth', { password: 'x' }, s.cookie);
+  const ra = await call('POST', '/session/reauth', { password: 'x' }, sCookie);
   assert(ra.status === 409 && ra.json.needsOAuth, '/session/reauth indique de passer par Apple/Google');
-  const rb = await call('POST', '/auth/reauth', { provider: 'google', idToken: token('google', { sub: 'g-iss', email: 'iss@b.co' }) }, s.cookie);
+  const rb = await call('POST', '/auth/reauth', { provider: 'google', idToken: token('google', { sub: 'g-iss', email: 'iss@b.co' }) }, sCookie);
   assert(rb.status === 401, 'reauth avec le jeton d’un AUTRE compte refusée');
-  const rc = await call('POST', '/auth/reauth', { provider: 'google', idToken: token('google', { sub: 'del-1', email: 'del@b.co' }) }, s.cookie);
+  const rc = await call('POST', '/auth/reauth', { provider: 'google', idToken: token('google', { sub: 'del-1', email: 'del@b.co' }) }, sCookie);
   assert(rc.status === 200, 'reauth avec son propre jeton frais acceptée');
   d = await call('DELETE', '/profile/' + idDel, {}, rc.cookie);
   assert(d.status === 200 && !db.prepare('SELECT 1 FROM users WHERE id = ?').get(idDel) && !db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(idDel), 'compte supprimé, liaison supprimée');
