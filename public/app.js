@@ -11033,7 +11033,7 @@
       return;
     }
 
-    if (target === 'activity') {
+    if (target === 'activity' || target === 'member-time') { // member-time : « Temps prévu modifié » (tempsmembres.js), même écran : la Page 2 de l'activité
       // 20 oct. 2026 : l'écran Discussion n'existe plus (retiré le 15 oct.). Une ancienne notification de
       // message d'activité (?notif=activity) ouvre l'écran le plus proche : la Page 2 de cette activité.
       var activityId = notifIdParam(params, 'activityId');

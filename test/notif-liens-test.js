@@ -18,7 +18,7 @@ const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).
   if (!e.name.endsWith('.js')) return;
   read(rel).split('\n').forEach((l) => {
     if (/^\s*\/\//.test(l)) return;
-    for (const m of l.matchAll(/\?notif=([a-z]+)/g)) types.add(m[1]);
+    for (const m of l.matchAll(/\?notif=([a-z-]+)/g)) types.add(m[1]);
   });
 });
 walk('server');
