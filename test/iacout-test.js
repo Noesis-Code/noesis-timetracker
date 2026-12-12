@@ -214,7 +214,7 @@ const touch = (id, text) => { docs[id].text = text; docs[id].mt = new Date(Date.
   submitFail = false;
   // budget bloqué : rien n'est soumis, rien n'est marqué
   docs['b5-aaaaa'] = { text: 'Cinquième texte', mt: '2026-10-07T00:00:00Z', parents: ['fold-1111'] };
-  ab.record('own', sonnet2, { input_tokens: 1e7 }, 'test-budget');
+  ab.record(ab.keyFor('own', act), sonnet2, { input_tokens: 1e7 }, 'test-budget');
   const nS2 = nSubmit;
   r = await ds2.syncConnection('own', act);
   assert(r.aiBlocked && nSubmit === nS2 && !seenF('b5-aaaaa'), 'budget bloqué : aucun lot soumis, fichier non marqué');
@@ -420,7 +420,7 @@ const touch = (id, text) => { docs[id].text = text; docs[id].mt = new Date(Date.
   endBatch('msgbatch_' + nSubmit, []);
   await ds.syncConnection('own', act);
   for (let k = 1; k <= 3; k++) addDoc('bud' + k + '-aaaaa', NW(30, 'budget' + k + '_'));
-  const sp0 = ab.status('own');
+  const sp0 = ab.status(ab.keyFor('own', act));
   const reqCost = (() => { const prep = { parts: { stable: 'x'.repeat(4000), variable: 'y'.repeat(2000) }, want: { t: true, c: false } }; const pr = require('../server/lib/docanalysis').requestParams(prep); return (Math.ceil((JSON.stringify(pr.system).length + JSON.stringify(pr.messages).length) / 4) * 3 + pr.max_tokens * 15) * 0.5 / 1e6; })();
   process.env.AI_BUDGET_MONTH_USD = String(sp0.spentMonth + reqCost * 1.6);
   const sub2 = nSubmit;
@@ -485,7 +485,7 @@ const touch = (id, text) => { docs[id].text = text; docs[id].mt = new Date(Date.
   const plainTok = Math.ceil(JSON.stringify(prm.messages[0].content[1]).length / 4);
   const pr = ab.priceFor(prm.model);
   assert(Math.abs(ds.maxCostOf(prm) - ((cacheTok * 1.25 + plainTok) * pr.in + prm.max_tokens * pr.out) * 0.5 / 1e6) < 1e-12, 'N3 : estimation = entrée mise en cache x 1,25 + entrée normale x 1 + sortie maximale, à 50 %');
-  const sp3 = ab.status('own'); const c3 = ds.maxCostOf(prm);
+  const sp3 = ab.status(ab.keyFor('own', act)); const c3 = ds.maxCostOf(prm);
   process.env.AI_BUDGET_MONTH_USD = String(sp3.spentMonth + c3 * 1.6);
   addDoc('n3a-aaaaa', NW(30, 'n3a_'));
   const sub3 = nSubmit; rr = await ds.syncConnection('own', act);
