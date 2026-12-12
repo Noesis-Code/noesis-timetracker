@@ -126,11 +126,14 @@ for (const t of ['horaire_employees', 'horaire_positions', 'horaire_qualificatio
   'horaire_settings', 'horaire_category_rules', 'horaire_employee_rules', 'horaire_zones', 'horaire_floor_counts', 'horaire_inbound_threads', 'horaire_event_types', 'horaire_event_type_ratios', 'horaire_notes']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'horaire' };
 // Horaire éphémère (30 oct. 2026) : tables toujours vides, données de la semaine en mémoire seule (server/lib/horaire-ephemere.js).
 for (const t of ['horaire_availabilities', 'horaire_rotation', 'horaire_schedules', 'horaire_assignments', 'horaire_covers', 'horaire_timeoff']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'NON: horaire éphémère, table toujours vide (mémoire seule, jamais stockée)' };
-P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
+P.user_oauth = { cols: ['userId'], erase: 'cascade', exp: 'NON: identifiant stable du fournisseur Apple/Google relié au compte (aucun contenu)' };
+P.ai_call_log = { cols: ['userId'], erase: 'cascade', exp: 'NON: journal technique des appels du connecteur IA (outil, heure), purgé après quelques jours' };
+P.user_events = { cols: ['userId'], erase: 'explicit', exp: 'NON: événements créés dans l\'app (à exporter si Émilien le demande)' };
+P.horaire_refused_threads ={ cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
 // Tables sans aucune colonne qui désigne un compte (contenu d'activité, journaux globaux, jetons de webhooks...).
 const NON_PERSONAL = new Set(['task_share_pct_migre', 'hour_allocations_migration', 'task_share_minutes','activities_rebuild', 'activity_billing_cycles', 'activity_goal_categories', 'activity_goal_plans', 'activity_offre1',
   'announcements', 'generation_quality_log', 'goal_cross_sector_suggestions', 'goal_periods', 'goal_year_goals', 'goal_years', 'inactive_account_runs',
-  'poll_options', 'plan_activation_attempts', 'stripe_webhook_events', 'sub_project_item_queue', 'ai_alerts_sent', 'passkey_challenges', 'horaire_migrations', 'objectifs_signaux', 'ai_free_cost', 'rangement_motifs', 'paliers_delais_globaux', 'rangement_exemples_connecteur']);
+  'poll_options', 'plan_activation_attempts', 'stripe_webhook_events', 'sub_project_item_queue', 'ai_alerts_sent', 'passkey_challenges', 'horaire_migrations', 'objectifs_signaux', 'ai_free_cost', 'rangement_motifs', 'paliers_delais_globaux', 'rangement_exemples_connecteur', 'email_codes', 'sms_codes', 'rdv_move_ok', 'rdv_plat_links']); // email_codes/sms_codes : empreinte salée, 10 min, aucune colonne de compte ; rdv_* : aucun compte
 
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
 const info = (t) => db.prepare(`PRAGMA table_info(${t})`).all();
