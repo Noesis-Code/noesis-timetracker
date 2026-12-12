@@ -1893,7 +1893,7 @@
     });
   }
   var onbDraft = { type: '', detail: '', name: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
-  window.bsArrivalWanted = function () { return !!(profile && profile.onboardingStep); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
+  window.bsArrivalWanted = function () { return !!(profile && (profile.onboardingStep || profile.phoneVerified === false)); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
   var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
   // Page tournée comme un livre (12 déc. 2026) : la page suivante arrive par la DROITE ; au retour, la page quittée repart vers la DROITE (copie qui glisse au-dessus de la page précédente déjà en place). Les feuilles montantes ne glissent pas latéralement.
   function onbSlide(dir, change) {
@@ -2031,7 +2031,7 @@
     $('onbPhoneOtp').classList.toggle('hidden', !code);
     $('onbPhoneResend').classList.toggle('hidden', !code);
     if (code) $('onbDetailLead').textContent = t('Entrez le code reçu');
-    else if (onbPhoneOnly) $('onbDetailLead').textContent = t('Vérifiez votre numéro');
+    else if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
   }
   function onbDetailSync() {
     var okName = onbPhoneOnly || !!$('onbDetailName').value.trim();
@@ -2050,7 +2050,7 @@
     setTimeout(function () { try { $('onbPhoneCode').focus(); } catch (e) { /* rien */ } }, 60);
   }
   function onbDetailAfterPhone() {
-    if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); proceedAfterProfile(); return Promise.resolve(); }
+    if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); $('onbSteps').classList.remove('onbSheetLow'); proceedAfterProfile(); return Promise.resolve(); }
     return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim() }).then(function () { onbResume('ia', 'fwd'); });
   }
   $('onbDetailName').addEventListener('input', function () { onbDraft.name = $('onbDetailName').value; onbDetailSync(); });
@@ -2088,6 +2088,8 @@
     showOnboarding();
     onbPhoneOnly = true; onbCurStep = 'phone';
     onbShowStepPanel('onbDetailStep');
+    $('onbSteps').classList.add('onbSheetLow'); // feuille basse sans ✕ ni flèche, montée avec le N qui descend (index.html : bsPhoneOnlyOpen)
+    if (window.bsPhoneOnlyOpen) window.bsPhoneOnlyOpen();
     onbDetailMode(false);
     $('onbDetailPhone').value = '';
     onbDetailSync();
