@@ -1,4 +1,5 @@
 // Diagnostic « Coller » : staging seulement (404 ailleurs), borné, limité, point d'entrée déclaré. Usage : node test/diag-coller-test.js
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-diag-coller-'); // base propre : le dossier par défaut est partagé avec les tests lancés en parallèle
 const fs = require('fs'), path = require('path');
 let failed = 0;
 const assert = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
