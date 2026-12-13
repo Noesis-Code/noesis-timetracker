@@ -2176,6 +2176,9 @@
   }
   function onbClose() {
     if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
+    // 13 déc. 2026 (Émilien) : ✕ à partir de la 2e page = retour à la page précédente (comme le balayage) ; seule la 1re page (profil) quitte vers « Commencer ».
+    var ONB_PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
+    if (ONB_PREV[onbCurStep]) { onbGoBack(ONB_PREV[onbCurStep]); return; }
     // 13 déc. 2026 (décision d'Émilien) : ✕ dans une étape d'arrivée = tout repart de zéro (déconnexion locale, retour à « Commencer ») ; le serveur remet le compte inachevé à zéro au prochain code courriel.
     var sp = document.getElementById('bootSplash');
     if (sp && sp.classList.contains('bsArrival') && window.bsLockExit) { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; window.bsLockExit(); return; }
