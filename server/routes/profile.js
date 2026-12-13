@@ -980,7 +980,7 @@ router.post('/email-verify', (req, res) => {
     // (profil, details, ia, activites ; remis à NULL seulement à la fin du dernier écran « Terminé »). Un compte complet (étape NULL, y compris les anciens) n'est JAMAIS touché.
     // Révisé le 13 déc. 2026 : plus de remise à zéro, l'arrivée inachevée est reprise telle quelle (ci-dessous), seulement après un code valide.
     // Reprise : compte inachevé + code valide => session posée (le code prouve l'adresse), aucun mot de passe demandé, le client reprend à onboardingStep.
-    if (known && isFreshArrival(known)) {
+    if (known && isFreshArrival(known) && known.pin && known.termsAcceptMethod === 'explicite') { // reprise seulement si mot de passe créé ET conditions acceptées ; sinon, retour au choix du mot de passe (aucun compte sans mot de passe ne se termine)
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
       setSessionCookie(req, res, known.id);
       return res.json(Object.assign(loginBody(known), { state: 'resume', name: '' }));
