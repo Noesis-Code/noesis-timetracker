@@ -1918,9 +1918,14 @@
     change();
     var cur = onbSheetVisible(), ins = cur ? onbParts(cur, cur.id === 'onbSteps') : [];
     function roll(el, from, to, delay, dur) { try { return el.animate([{ translate: from[0], opacity: from[1] }, { translate: to[0], opacity: to[1] }], { duration: dur, delay: delay, easing: ease, fill: 'backwards' }); } catch (e) { return null; } }
-    outs.forEach(function (el) { var lead = el.classList.contains('lead'); roll(el, ['0 0', 1], lead ? ['0 -22px', 0] : [dx * -1 + 'px 0', 0], 0, 240); el.style.opacity = '0'; });
-    ins.forEach(function (el) { var lead = el.classList.contains('lead'); roll(el, lead ? ['0 22px', 0] : [dx + 'px 0', 0], ['0 0', 1], 60, 320); });
-    setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 420);
+    // 13 déc. 2026 (Émilien) : défilement continu comme un balayage — la page quittée glisse vers la gauche (retour : vers la droite) pendant que la nouvelle entre de l'autre côté, les deux ensemble, même durée. Le titre ne bouge pas : l'ancien reste jusqu'à la fin du glissement, le nouveau apparaît dès que la page est en place.
+    var W = Math.round(sheet.clientWidth || window.innerWidth || 390), D = 380, sx = sheet.style.overflowX;
+    sheet.style.overflowX = 'hidden'; ghost.style.overflowX = 'hidden';
+    var sgn = fwd ? 1 : -1;
+    outs.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 1], ['0 0', 1], 0, D); else roll(el, ['0 0', 1], [(-sgn * W) + 'px 0', 1], 0, D); el.style.opacity = lead ? '1' : '0'; if (lead) setTimeout(function () { el.style.opacity = '0'; }, D); });
+    ins.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 0], ['0 0', 1], D, 140); else roll(el, [(sgn * W) + 'px 0', 1], ['0 0', 1], 0, D); });
+    setTimeout(function () { sheet.style.overflowX = sx; }, D + 160);
+    setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, D + 60);
   }
   // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
   function onbSheetOpen(id) {
