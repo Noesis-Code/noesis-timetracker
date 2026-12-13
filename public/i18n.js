@@ -1125,7 +1125,7 @@
     'Trop de codes demandés, réessayez plus tard.': 'Too many codes requested, try again later.',
     'Courriel non envoyé, réessayez.': 'Email not sent, try again.',
     'Trop de tentatives. Réessayez dans quelques minutes.': 'Too many attempts. Try again in a few minutes.',
-    'Dans quel domaine souhaitez-vous exceller ?': 'In which field do you want to excel?', 'Affaires': 'Business', 'Art': 'Art', 'Carrière': 'Career', 'Études': 'Studies', 'Famille': 'Family', 'Santé': 'Health', 'Quel est votre statut ?': 'What is your status?', 'Votre domaine': 'Your field', 'En quelques mots': 'In a few words',
+    'Dans quel domaine souhaitez-vous exceller ?': 'In which field do you want to excel?', 'Affaires': 'Business', 'Art': 'Art', 'Carrière': 'Career', 'Études': 'Studies', 'Famille': 'Family', 'Santé': 'Health', 'Quel est votre statut ?': 'What is your status?', 'Votre domaine': 'Your field', 'Saisissez votre domaine': 'Enter your field',
     'Quel est votre profil ?': 'What is your profile?',
     'Pour adapter la suite.': 'To tailor what comes next.',
     "J'accepte les": 'I accept the',
