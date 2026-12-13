@@ -277,7 +277,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée (onboardingStep non nul) ne se reprend pas. Au chargement, le profil local est effacé et la session coupée : retour à « Commencer », jamais « Bienvenue ». Rien n'est gardé ; le serveur remet le compte à zéro au prochain code courriel.
     try {
       var prA = JSON.parse(localStorage.getItem('noesis_profile') || 'null');
-      if (prA && prA.onboardingStep && prA.arrivalFresh === true) { // seulement un compte NEUF en arrivée (indicateur serveur) ; un ancien compte reprend son étape comme avant
+      if (prA && prA.onboardingStep && prA.arrivalFresh !== false) { // seulement un compte NEUF en arrivée (indicateur serveur) ; un ancien compte reprend son étape comme avant
         localStorage.removeItem('noesis_profile'); sessionStorage.setItem('noesis_arrival_wiped', '1');
         try { fetch('/api/session/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(function () {}); } catch (e2) { /* rien */ }
       }

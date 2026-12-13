@@ -1002,7 +1002,7 @@ router.post('/email-verify', (req, res) => {
     if (isFreshArrival(known)) known = resetUnfinishedAccount(known);
     if (known) {
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
-      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
+      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.onboardingStep ? "" : known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
     }
     const name = (email.split('@')[0] || 'Moi').slice(0, 40);
     const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
@@ -1015,7 +1015,7 @@ router.post('/email-verify', (req, res) => {
   // Ancien client (page en cache) : seul le chemin « compte avec mot de passe, code + mot de passe dans la même demande » reste ; tout le reste (compte neuf, compte sans mot de passe) exigerait une session sans mot de passe : message clair.
   if (!known || !known.pin) return res.status(409).json({ error: 'Mise à jour requise : fermez puis rouvrez l’application.', needsUpdate: true });
   const pin = String((req.body && req.body.password) || '').trim();
-  if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.name }); // legacyCode : ancien code à chiffres // seul le prénom, et seulement après un code valide : aucune session avant le mot de passe
+  if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.onboardingStep ? "" : known.name }); // legacyCode : ancien code à chiffres // seul le prénom, et seulement après un code valide : aucune session avant le mot de passe
   const pinState = pin.length > 128 ? 'bad' : checkPin(known, pin);
   if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
   if (pinState === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }

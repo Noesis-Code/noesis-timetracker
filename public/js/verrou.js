@@ -53,7 +53,7 @@
     var skip = false; try { skip = sessionStorage.getItem(SKIP_KEY) === '1'; sessionStorage.removeItem(SKIP_KEY); } catch (e) { /* rien */ }
     started = true;
     if (skip) return false;
-    if (typeof window.bsLockOpen !== 'function' || !window.bsLockOpen({ name: p.name || '', email: p.email || '', faceId: faceIdOn() })) return false;
+    if (typeof window.bsLockOpen !== 'function' || !window.bsLockOpen({ name: p.onboardingStep ? '' : (p.name || ''), email: p.email || '', faceId: faceIdOn() })) return false;
     locked = true;
     var app = $('app'); if (app) app.setAttribute('inert', '');
     return true;
