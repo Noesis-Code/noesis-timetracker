@@ -445,7 +445,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
         if (bsReset && bsResetFromLock) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // code du « Mot de passe oublié » lancé depuis le verrou : ✕ = déconnexion locale
         if (bsRelogin) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
-        sheet(false); return;
+        bsResetAll(); sheet(false); return; // ✕ = tout repart de zéro (courriel, code, mots de passe, case des conditions) : rien ne reste en mémoire
       }
       var o = t.closest('[data-bs]');
       if (!o) return;
@@ -588,6 +588,16 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (from === 'new') { if ($b('bsPwdNewGo').disabled) return; $b('bsPwdConfirm').value = ''; view('bsPwdConfView', T('Confirmez votre mot de passe')); pwdState(); }
       else if (from === 'conf') { if ($b('bsPwdConfGo').disabled) return; if (bsNoTerms || bsReset) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
       else if (from === 'legal') { if (!$b('bsLegalGo').disabled) savePwd(); }
+    }
+    // Réinitialisation complète de la feuille d'accueil (13 déc. 2026, demande d'Émilien) : la croix efface tout ce qui a été saisi ; il faut tout reprendre du début.
+    function bsResetAll() {
+      bsBusy = false; bsMail = ''; bsProof = ''; bsReset = false; bsResetFromLock = false; bsResetToken = ''; bsResetProof = ''; bsResetPhone = ''; bsCodeVal = '';
+      if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+      ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm'].forEach(function (i) { var el = $b(i); if (el) el.value = ''; });
+      var tc = $b('bsTerms'); if (tc) tc.checked = false;
+      try { otpPaint(); } catch (e) { /* rien */ }
+      ['bsEmailGo', 'bsPhoneGo', 'bsPassGo', 'bsPwdNewGo', 'bsPwdConfGo', 'bsLegalGo'].forEach(function (i) { var el = $b(i); if (el) el.disabled = true; });
+      say('');
     }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
     function sendCode() {
