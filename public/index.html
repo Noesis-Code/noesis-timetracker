@@ -274,6 +274,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // Accueil (maquette v34) : seulement si aucun profil n'est mémorisé sur cet appareil (premier lancement).
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
+    // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée (onboardingStep non nul) ne se reprend pas. Au chargement, le profil local est effacé et la session coupée : retour à « Commencer », jamais « Bienvenue ». Rien n'est gardé ; le serveur remet le compte à zéro au prochain code courriel.
+    try {
+      var prA = JSON.parse(localStorage.getItem('noesis_profile') || 'null');
+      if (prA && prA.onboardingStep) {
+        localStorage.removeItem('noesis_profile'); sessionStorage.setItem('noesis_arrival_wiped', '1');
+        try { fetch('/api/session/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(function () {}); } catch (e2) { /* rien */ }
+      }
+    } catch (e) { /* profil illisible : traité comme absent plus bas */ }
     try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
     function bsPickFond() {
       // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
