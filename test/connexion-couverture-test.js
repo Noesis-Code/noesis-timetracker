@@ -218,7 +218,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   blocked = await call('GET', '/activities', null, ck);
   assert(blocked.status === 403, '14a toujours fermé à l\'étape Détails');
   db.prepare("UPDATE users SET phone = '+15145550143', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), idA); // numéro vérifié (parcours complet : test/telephone-verifie-test.js)
-  assert((await call('PUT', '/profile/onboarding', { step: 'details', name: 'Gaspard' }, ck)).json.onboardingStep === 'ia', '14a Détails -> Mon IA');
+  assert((await call('PUT', '/profile/onboarding', { step: 'details', name: 'Gaspard' }, ck)).json.onboardingStep === 'faceid', '14a Détails -> Face ID');
   blocked = await call('GET', '/activities', null, ck);
   assert(blocked.status !== 403 || !blocked.json.needsOnboarding, '14a Mon IA et Activités ont besoin des routes de l\'app : ouvertes');
   // (b) étape vide MAIS arrivée déjà faite (type de profil répondu) : pas de reprise ; (b2) idem avec une activité créée

@@ -388,6 +388,7 @@ label.retVal { cursor: text; }
 .cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
 .cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: inset 0 0 0 1px var(--glass-calm-line); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
 .cmpChoice.on { box-shadow: inset 0 0 0 2px var(--purple); }
+.cmpChoice.cmpChoiceMain { background: var(--purple); box-shadow: none; color: var(--on-action); } /* choix principal d'une paire (« Oui » de l'écran Face ID) */
 /* Feuille montante .cmpSheetUp (12 déc. 2026) : composant unique, même format que la feuille « Mon courriel » de l'accueil (titre à gauche, ✕ officiel en haut à droite, champ et bouton pleine largeur). Monte du bas sur la MÊME page (aucune translation de page), voile derrière. Ouverte = classe .open (voile et feuille). */
 .cmpSheetUpOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 .cmpSheetUpOv.open { opacity: 1; pointer-events: auto; }
@@ -403,3 +404,11 @@ label.retVal { cursor: text; }
 .cmpRule.ok { color: var(--text); }
 .cmpRule.ok::before { background: var(--good); border-color: var(--good); }
 .cmpRule.ok::after { content: ''; position: absolute; left: 4px; top: 50%; width: 3px; height: 6px; margin-top: -5px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+
+/* Champ obligatoire (13 déc. 2026, Émilien) : composant unique R29. Un habillage .spReqWrap autour d'un .spIn (input ou select) ; le span .spReq répète l'invite en invisible puis une astérisque du rouge officiel, collée à sa fin ; il disparaît dès qu'il y a une saisie. Le texte du span est rempli par spReqPaint() (app.js). */
+.spReqWrap { position: relative; display: block; }
+.spReqWrap:has(> .hidden) { display: none; }
+.spReq { position: absolute; left: 20px; top: 0; bottom: 0; display: none; align-items: center; pointer-events: none; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; white-space: pre; }
+.spReq i { font-style: normal; visibility: hidden; }
+.spReq b { font-weight: 400; color: var(--danger); margin-left: 2px; }
+.spReqWrap:has(> input:placeholder-shown) > .spReq, .spReqWrap:has(> select option[value=""]:checked) > .spReq { display: flex; }

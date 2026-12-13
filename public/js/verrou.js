@@ -122,6 +122,23 @@
       });
     }).catch(function () {});
   }
+  // Écran « Face ID » de l'arrivée (13 déc. 2026) : mêmes mécanismes que offer(), sans fenêtre de confirmation (l'écran EST la question).
+  // faceIdProbe() : vrai seulement sur téléphone ou tablette dont la biométrie est disponible, jamais déjà activée ni refusée ; ordinateur = faux (l'écran est sauté).
+  function faceIdProbe() {
+    if (nativeShell()) {
+      if (ls(BIO_DECLINED) === '1' || ls(BIO_KEY) === '1' || !nativePossible()) return Promise.resolve(false);
+      return nativeAvailable().then(function (ok) { return !!ok; }, function () { return false; });
+    }
+    try { if (localStorage.getItem('noesis_passkey_declined') === '1' || localStorage.getItem('noesis_passkey_device') === '1') return Promise.resolve(false); } catch (e) { return Promise.resolve(false); }
+    var mobile = /iPhone|iPad|Android/.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+    if (!mobile || !(TMT.passkey && TMT.passkey.supported() && window.PublicKeyCredential && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)) return Promise.resolve(false);
+    return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { return !!ok; }, function () { return false; });
+  }
+  // « Oui » : vraie configuration (coque native : biométrie locale ; navigateur / PWA : clé d'accès). Annulé ou échec = rien d'enregistré, activable plus tard dans Réglages.
+  function faceIdAccept() {
+    if (nativeShell()) return nativeAuth().then(function () { ls(BIO_KEY, '1'); ls(BIO_DECLINED, null); return true; }, function () { return false; });
+    return (TMT.passkeyActivate ? TMT.passkeyActivate() : Promise.resolve(null)).then(function (list) { return !!list; }, function () { return false; });
+  }
   // Réglages > Sécurité, coque native : le bloc Face ID sert à activer / désactiver la biométrie locale (les clés d'accès n'y existent pas).
   var settings = null;
   function paintSettings() { if (settings) settings.btn.textContent = T(ls(BIO_KEY) === '1' ? 'Désactiver Face ID sur cet appareil' : 'Activer Face ID sur cet appareil'); }
@@ -151,6 +168,7 @@
     isLocked: function () { return locked; },
     release: function () { locked = false; busy = false; afterUnlock = null; var app = $('app'); if (app) app.removeAttribute('inert'); }, // sortie du verrou par « Mot de passe oublié » (nouveau mot de passe = nouvelle session)
     offerFaceId: offer,
+    faceIdProbe: faceIdProbe, faceIdAccept: faceIdAccept, // écran Face ID de l'arrivée
     bindSettings: bindSettings,
     settingsActive: function () { return !!settings; },
     settingsClick: settingsClick,

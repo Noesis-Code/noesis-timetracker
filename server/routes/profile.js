@@ -552,7 +552,7 @@ router.get('/profile/:id', (req, res) => {
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
-const ONB_STEPS = ['profil', 'details', 'ia', 'activites'];
+const ONB_STEPS = ['profil', 'details', 'faceid', 'ia', 'activites']; // 'faceid' ajoutée le 13 déc. 2026 (Face ID, sans validation serveur) ; les comptes restés à 'ia' ou plus loin ne sont pas touchés
 const PROFILE_TYPES = ['affaires', 'art', 'carriere', 'etudes', 'famille', 'sante', 'autre', 'entreprise', 'etudiant', 'independant', 'parent']; // 12 déc. 2026 : domaines ; les 4 dernières = anciennes valeurs, toujours acceptées
 const LEGACY_PROFILE = { entreprise: 'affaires', independant: 'affaires', etudiant: 'etudes', parent: 'famille' }; // converties à la lecture (rien n'est réécrit en base)
 // Domaine d'une entreprise (Détails) : liste fermée, clés sans accent ; les libellés sont traduits côté client.

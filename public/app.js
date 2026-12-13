@@ -1895,23 +1895,32 @@
   var onbDraft = { type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
   window.bsArrivalWanted = function () { return !!(profile && (profile.onboardingStep || profile.phoneVerified === false)); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
   var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
-  // Page tournée comme un livre (12 déc. 2026) : la page suivante arrive par la DROITE ; au retour, la page quittée repart vers la DROITE (copie qui glisse au-dessus de la page précédente déjà en place). Les feuilles montantes ne glissent pas latéralement.
+  // Transition entre les écrans d'arrivée (13 déc. 2026, remplace la page qui glissait par-dessus) : la coquille et le fond ne bougent pas ; seul le contenu change.
+  // Avant : boutons et champs sortent vers la gauche (retour : vers la droite) pendant que ceux du nouvel écran entrent depuis la droite (retour : depuis la gauche), léger fondu ; le titre « roule » (l'ancien monte et sort, le nouveau arrive du bas). ~320 ms. Sans animation si prefers-reduced-motion.
+  function onbSheetVisible() { return ['onbSteps', 'onbActivities'].map($).filter(function (e) { return e && !e.classList.contains('hidden'); })[0] || null; }
+  function onbParts(sheet, steps) { // éléments animés d'une feuille : enfants visibles du panneau actif (ou de la feuille Activités), sans la ✕
+    var host = sheet;
+    if (steps) { host = [].filter.call(sheet.children, function (c) { return /Step$/.test(c.id || '') && !c.classList.contains('hidden'); })[0]; if (!host) return []; }
+    return [].filter.call(host.children, function (c) { return !c.classList.contains('hidden') && !c.classList.contains('cmpClose') && !c.classList.contains('cmpSheetUp') && !c.classList.contains('cmpSheetUpOv'); });
+  }
   function onbSlide(dir, change) {
-    var el = $('onbSteps'), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!el.animate || reduce || el.classList.contains('hidden')) { change(); return; }
-    var ease = 'cubic-bezier(.22, .61, .36, 1)';
-    if (dir === 'back') {
-      var ghost = el.cloneNode(true);
-      ghost.removeAttribute('id'); ghost.setAttribute('inert', ''); ghost.setAttribute('aria-hidden', 'true'); ghost.style.pointerEvents = 'none'; ghost.style.zIndex = '2';
-      [].forEach.call(ghost.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
-      change();
-      el.parentNode.insertBefore(ghost, el.nextSibling);
-      var a = ghost.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], { duration: 380, easing: ease, fill: 'forwards' });
-      a.onfinish = a.oncancel = function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); };
-    } else {
-      change();
-      el.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 380, easing: ease });
-    }
+    var sheet = onbSheetVisible(), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!sheet || !sheet.animate || reduce) { change(); return; }
+    var fwd = dir !== 'back', ease = 'cubic-bezier(.22, .61, .36, 1)', dx = fwd ? 36 : -36;
+    var ghost = sheet.cloneNode(true); // copie de l'écran quitté : seul son contenu s'anime, par-dessus le nouveau
+    ghost.removeAttribute('id'); ghost.setAttribute('inert', ''); ghost.setAttribute('aria-hidden', 'true');
+    [].forEach.call(ghost.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+    ghost.style.cssText = 'background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;pointer-events:none;z-index:3;animation:none;overflow:hidden';
+    [].forEach.call(ghost.querySelectorAll('.cmpClose'), function (n) { n.style.display = 'none'; });
+    var isSteps = sheet.id === 'onbSteps', outs = onbParts(ghost, isSteps), top = sheet.scrollTop;
+    sheet.parentNode.insertBefore(ghost, sheet.nextSibling);
+    ghost.scrollTop = top;
+    change();
+    var cur = onbSheetVisible(), ins = cur ? onbParts(cur, cur.id === 'onbSteps') : [];
+    function roll(el, from, to, delay, dur) { try { return el.animate([{ translate: from[0], opacity: from[1] }, { translate: to[0], opacity: to[1] }], { duration: dur, delay: delay, easing: ease, fill: 'backwards' }); } catch (e) { return null; } }
+    outs.forEach(function (el) { var lead = el.classList.contains('lead'); roll(el, ['0 0', 1], lead ? ['0 -22px', 0] : [dx * -1 + 'px 0', 0], 0, 240); el.style.opacity = '0'; });
+    ins.forEach(function (el) { var lead = el.classList.contains('lead'); roll(el, lead ? ['0 22px', 0] : [dx + 'px 0', 0], ['0 0', 1], 60, 320); });
+    setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 420);
   }
   // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
   function onbSheetOpen(id) {
@@ -1934,15 +1943,36 @@
   function onbShowStepPanel(id) {
     ['onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
     $('onbSteps').classList.remove('hidden');
-    ['onbProfileStep', 'onbDetailStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    ['onbProfileStep', 'onbDetailStep', 'onbFaceStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     $('onbMsg').textContent = '';
     if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
   }
+  // Face ID (13 déc. 2026) : étape sautée (enregistrée côté serveur sans rien afficher) quand l'appareil n'a pas de biométrie (ordinateur) ; résultat gardé pour tout le parcours.
+  var onbFaceOk = null;
+  function onbFaceProbe() {
+    if (onbFaceOk !== null) return Promise.resolve(onbFaceOk);
+    if (!(window.TMT && TMT.lock && TMT.lock.faceIdProbe)) return Promise.resolve(false);
+    return TMT.lock.faceIdProbe().then(function (ok) { onbFaceOk = !!ok; return onbFaceOk; }, function () { return false; });
+  }
+  // Astérisque des champs obligatoires (css/composants.css, .spReqWrap) : le span reprend le texte de l'invite (ou de l'option vide) pour se coller à sa fin.
+  function spReqPaint() {
+    [].forEach.call(document.querySelectorAll('.spReqWrap'), function (w) {
+      var f = w.querySelector('.spIn'), i = w.querySelector('.spReq i');
+      if (f && i) i.textContent = f.tagName === 'SELECT' ? ((f.options[0] && f.options[0].textContent) || '') : (f.placeholder || '');
+    });
+  }
   function onbResume(step, dir) {
+    if (step !== 'faceid') { onbResumeInner(step, dir); return; }
+    onbFaceProbe().then(function (ok) {
+      if (ok) { onbResumeInner('faceid', dir); return; }
+      onbStepSave({ step: 'faceid' }).catch(function () {}).then(function () { onbResumeInner('ia', dir); });
+    });
+  }
+  function onbResumeInner(step, dir) {
     if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
     showOnboarding();
     if (onbDraft.id !== profile.id) onbDraft = { id: profile.id, type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; // autre compte : aucune réponse reprise
-    onbCurStep = step === 'profil' || step === 'details' || step === 'ia' ? step : 'activites';
+    onbCurStep = step === 'profil' || step === 'details' || step === 'faceid' || step === 'ia' ? step : 'activites';
     if (dir) onbSlide(dir, function () { onbResumeShow(step); }); else onbResumeShow(step);
   }
   function onbResumeShow(step) {
@@ -1967,15 +1997,19 @@
       var company = onbIsCompany(); // « Affaires » > « Entreprise » : le compte reste individuel ; entreprise = nom de l'entreprise + domaine en plus (12 déc. 2026)
       onbShowStepPanel('onbDetailStep');
       onbPhoneOnly = false; onbDetailMode(false);
-      $('onbDetailLead').textContent = t(company ? "Comment s'appelle votre entreprise ?" : 'Comment vous appelez-vous ?');
+      $('onbDetailLead').textContent = t('Identité'); // titre de la page Détails (individu et entreprise, 13 déc. 2026)
       $('onbDetailName').placeholder = t('Prénom'); $('onbDetailLast').placeholder = t('Nom'); $('onbDetailAddress').placeholder = t('Adresse (facultatif)'); $('onbDetailAddress').value = onbDraft.address;
-      $('onbDetailCompany').placeholder = t("Nom de l'entreprise");
+      $('onbDetailCompany').placeholder = t("Nom légal de l'entreprise");
       var dom = $('onbDetailDomain'); dom.setAttribute('aria-label', t('Domaine'));
       Array.prototype.forEach.call(dom.options, function (o) { if (!o.hasAttribute('data-fr')) o.setAttribute('data-fr', o.textContent); o.textContent = t(o.getAttribute('data-fr')); });
       $('onbDetailName').value = onbDraft.name; $('onbDetailLast').value = onbDraft.last; $('onbDetailCompany').value = onbDraft.company; dom.value = onbDraft.domain;
       $('onbDetailPhone').value = onbDraft.phone;
-      onbDetailSync();
-      faceIdOfferOnce(); // « Activer Face ID ? » : seule proposition de l'arrivée, intégrée à l'étape Détails
+      onbDetailSync(); spReqPaint();
+    } else if (step === 'faceid') {
+      onbShowStepPanel('onbFaceStep');
+      var ua = navigator.userAgent || '', android = window.TMT_NATIVE_SHELL === 'android' || /Android/.test(ua);
+      $('onbFaceLead').textContent = t(android ? 'Voulez-vous configurer le verrouillage de votre appareil pour les prochaines utilisations ?' : 'Voulez-vous configurer votre Face ID pour les prochaines utilisations ?');
+      $('onbFaceYes').disabled = false; $('onbFaceLater').disabled = false;
     } else if (step === 'ia') {
       onbShowStepPanel('onbAiStep');
       var ai = $('aiConnectBox');
@@ -1986,12 +2020,17 @@
       onbGoActivities();
     }
   }
-  var faceIdOffered = false;
-  function faceIdOfferOnce() {
-    if (faceIdOffered) return;
-    faceIdOffered = true;
-    setTimeout(function () { if (TMT.lock && TMT.lock.offerFaceId) TMT.lock.offerFaceId().catch(function () {}); }, 400); // appareil compatible seulement, jamais refusé ni déjà activé (vérifié par l'offre elle-même)
+  // Écran Face ID : un toucher = écran suivant. « Oui » lance la vraie configuration (annulée ou échouée : rien d'enregistré, activable dans Réglages) ; « Passer » n'a aucun effet (même bouton que Mon IA).
+  function onbFaceNext() {
+    $('onbFaceYes').disabled = true; $('onbFaceLater').disabled = true;
+    onbStepSave({ step: 'faceid' }).then(function () { onbResume('ia', 'fwd'); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbFaceYes').disabled = false; $('onbFaceLater').disabled = false; });
   }
+  $('onbFaceYes').addEventListener('click', function () {
+    $('onbFaceYes').disabled = true; $('onbFaceLater').disabled = true;
+    (TMT.lock && TMT.lock.faceIdAccept ? TMT.lock.faceIdAccept() : Promise.resolve(false)).catch(function () {}).then(onbFaceNext);
+  });
+  $('onbFaceLater').addEventListener('click', onbFaceNext);
   function onbGoActivities() {
     onbCurStep = 'activites';
     if (onbAiHome) onbAiHome.appendChild($('aiConnectBox'));
@@ -2032,6 +2071,10 @@
     $('onbDetailName').classList.toggle('hidden', code || onbPhoneOnly);
     $('onbDetailLast').classList.toggle('hidden', code || onbPhoneOnly);
     $('onbDetailAddress').classList.toggle('hidden', code || onbPhoneOnly);
+    var co = onbIsCompany() && !onbPhoneOnly; // entreprise : deux sections (entreprise + adresse, puis responsable sans adresse) ; individu : liste simple, adresse en dernier
+    $('onbDetailSecCo').classList.toggle('hidden', code || !co);
+    $('onbDetailSecResp').classList.toggle('hidden', code || !co);
+    if (co) $('onbDetailSecResp').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailSecResp')); else $('onbDetailNext').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailNext'));
     $('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
     $('onbDetailDomain').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
     $('onbDetailPhone').classList.toggle('hidden', code || !needPhone);
@@ -2059,7 +2102,7 @@
   }
   function onbDetailAfterPhone() {
     if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); $('onbSteps').classList.remove('onbSheetLow'); proceedAfterProfile(); return Promise.resolve(); }
-    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim(), lastName: $('onbDetailLast').value.trim(), address: $('onbDetailAddress').value.trim(), companyName: onbIsCompany() ? $('onbDetailCompany').value.trim() : undefined, companyDomain: onbIsCompany() ? $('onbDetailDomain').value : undefined }).then(function () { onbResume('ia', 'fwd'); });
+    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim(), lastName: $('onbDetailLast').value.trim(), address: $('onbDetailAddress').value.trim(), companyName: onbIsCompany() ? $('onbDetailCompany').value.trim() : undefined, companyDomain: onbIsCompany() ? $('onbDetailDomain').value : undefined }).then(function () { onbResume('faceid', 'fwd'); });
   }
   $('onbDetailName').addEventListener('input', function () { onbDraft.name = $('onbDetailName').value; onbDetailSync(); });
   $('onbDetailLast').addEventListener('input', function () { onbDraft.last = $('onbDetailLast').value; onbDetailSync(); });
@@ -2123,10 +2166,16 @@
   var onbBackBusy = false;
   function onbGoBack(prev) {
     if (onbBackBusy) return; onbBackBusy = true;
-    onbStepSave({ step: prev, back: true }).catch(function () {}).then(function () { onbBackBusy = false; onbResume(prev, 'back'); });
+    var go = function (target, twice) { // twice : Face ID sauté en reculant (deux étapes serveur d'un coup)
+      var p = onbStepSave({ step: prev, back: true }).catch(function () {});
+      if (twice) p = p.then(function () { return onbStepSave({ step: target, back: true }).catch(function () {}); });
+      p.then(function () { onbBackBusy = false; onbResume(target, 'back'); });
+    };
+    if (prev === 'faceid') onbFaceProbe().then(function (ok) { if (ok) go('faceid'); else go('details', true); });
+    else go(prev);
   }
   function onbClose() {
-    var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
+    var PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
     if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
     if (PREV[onbCurStep]) { onbGoBack(PREV[onbCurStep]); return; }
     var sp = document.getElementById('bootSplash');
@@ -2141,7 +2190,7 @@
   $('onbActivitiesBack').addEventListener('click', onbClose);
   // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
   (function () {
-    var PREV = { details: 'profil', ia: 'details', activites: 'ia' };
+    var PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
     var sx = null, sy = null;
     function start(e) {
       sx = null;

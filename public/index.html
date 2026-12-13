@@ -1036,12 +1036,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <div class="cmpChoices" id="onbProfileChoices"></div>
       </div>
       <div id="onbDetailStep" class="hidden">
-        <p class="lead" id="onbDetailLead">Comment vous appelez-vous ?</p>
-        <input type="text" class="spIn hidden" id="onbDetailCompany" placeholder="Nom de l'entreprise" maxlength="60" autocomplete="organization">
-        <select class="spIn hidden" id="onbDetailDomain" aria-label="Domaine"><option value="" disabled selected>Domaine</option><option value="agriculture">Agriculture</option><option value="commerce">Commerce</option><option value="construction">Construction</option><option value="culture">Culture</option><option value="education">Éducation</option><option value="finance">Finance</option><option value="immobilier">Immobilier</option><option value="industrie">Industrie</option><option value="minier">Minier</option><option value="restauration">Restauration</option><option value="sante">Santé</option><option value="services">Services</option><option value="technologie">Technologie</option><option value="transport">Transport</option><option value="autre">Autre</option></select>
-        <input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name">
-        <input type="text" class="spIn" id="onbDetailLast" placeholder="Nom" maxlength="60" autocomplete="family-name">
-        <input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
+        <p class="lead" id="onbDetailLead">Identité</p>
+        <p class="spHint hidden" id="onbDetailSecCo">Information sur l'entreprise</p>
+        <span class="spReqWrap"><input type="text" class="spIn hidden" id="onbDetailCompany" placeholder="Nom légal de l'entreprise" maxlength="60" autocomplete="organization"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <span class="spReqWrap"><select class="spIn hidden" id="onbDetailDomain" aria-label="Domaine"><option value="" disabled selected>Domaine</option><option value="agriculture">Agriculture</option><option value="commerce">Commerce</option><option value="construction">Construction</option><option value="culture">Culture</option><option value="education">Éducation</option><option value="finance">Finance</option><option value="immobilier">Immobilier</option><option value="industrie">Industrie</option><option value="minier">Minier</option><option value="restauration">Restauration</option><option value="sante">Santé</option><option value="services">Services</option><option value="technologie">Technologie</option><option value="transport">Transport</option><option value="autre">Autre</option></select><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <p class="spHint hidden" id="onbDetailSecResp">Information sur le responsable</p>
+        <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailLast" placeholder="Nom" maxlength="60" autocomplete="family-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <span class="spReqWrap"><input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
         <input type="text" class="spIn" id="onbDetailAddress" placeholder="Adresse (facultatif)" maxlength="200" autocomplete="street-address">
         <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
         <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->
@@ -1060,6 +1062,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <button type="button" class="cmpClose" id="onbSheetBizClose" aria-label="Fermer"></button>
         <h2>Quel est votre statut ?</h2>
         <div class="cmpChoices" id="onbBizChoices"></div>
+      </div>
+      <!-- Face ID (13 déc. 2026) : entre Détails et Mon IA ; un toucher = étape suivante, comme les choix du Profil. Sauté quand l'appareil n'a pas de biométrie (ordinateur). -->
+      <div id="onbFaceStep" class="hidden">
+        <p class="lead" id="onbFaceLead">Voulez-vous configurer votre Face ID pour les prochaines utilisations ?</p>
+        <div class="cmpChoices">
+          <button type="button" class="cmpChoice cmpChoiceMain" id="onbFaceYes">Oui</button>
+          <button type="button" class="spO cmpSheetCta" id="onbFaceLater">Passer</button>
+        </div>
       </div>
       <div id="onbAiStep" class="hidden">
         <p class="lead">Connecter votre IA</p>
