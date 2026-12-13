@@ -1101,6 +1101,7 @@
     'Renvoyer le code ({s} s)': 'Resend the code ({s} s)',
     'Un nouveau code a été envoyé.': 'A new code has been sent.',
     'Cellulaire': 'Cellphone',
+    'Vérifiez votre numéro': 'Verify your number',
     'Entrez votre numéro de téléphone': 'Enter your phone number',
     'Entrez le code': 'Enter the code',
     'Contactez l’assistance.': 'Please contact support.',

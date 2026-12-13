@@ -57,7 +57,8 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert(r.status === 200 && urow.phone === '+15145550101' && !!urow.phoneVerifiedAt && r.json.phoneVerified === true, '1 bon code : numéro gardé en format international, vérification datée');
   assert((await call('POST', '/profile/phone-verify', { phone: '5145550101', code: c1 }, A.cookie)).status === 401, '1 le code est à usage unique');
   assert((await call('GET', '/profile/' + A.id, null, A.cookie)).json.phoneVerified === true, '1 le profil rapporte le numéro vérifié');
-  assert((await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, A.cookie)).json.onboardingStep === 'ia', '1 Détails (numéro vérifié) -> Mon IA');
+  assert((await call('PUT', '/profile/onboarding', { step: 'details', name: 'Camille' }, A.cookie)).json.onboardingStep === 'faceid', '1 Détails (numéro vérifié) -> Face ID');
+  assert((await call('PUT', '/profile/onboarding', { step: 'faceid' }, A.cookie)).json.onboardingStep === 'ia', '1 Face ID -> Mon IA');
   assert((await call('PUT', '/profile/onboarding', { step: 'ia' }, A.cookie)).json.onboardingStep === 'activites', '1 Mon IA -> Activités');
   assert((await call('PUT', '/profile/onboarding', { step: 'activites' }, A.cookie)).json.onboardingStep === null, '1 Activités -> terminé');
 
@@ -138,7 +139,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert(!/\?reset=|resetPwd|onbForgot/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8')), '5b plus de traitement client du paramètre ?reset=');
 
   // 5c. Limites identiques pour un faux et un bon numéro : 5 par heure et par compte (20 par heure et par IP et 5 par numéro : voir 3)
-  const C = await arrive('limites@exemple.com');
+  const C = await arrive('limites@exemple.com'); db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(C.id);
   db.prepare("UPDATE users SET phone = '+15145550166', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), C.id);
   const pc = (await emailProof('limites@exemple.com')).json.proof;
   const lr = [];
@@ -149,7 +150,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert(sixBad.status === 429 && sixGood.status === 429 && sixBad.json.error === sixGood.json.error, '5c le 6e envoi est refusé (429) avec le même message, que le numéro soit faux ou bon : la limite par compte compte les deux');
   assert(sms.testLastCode('+15145550166') === null, '5c aucun texto n\'est parti pour le vrai numéro');
   const pn = [];
-  const D = await arrive('numero@exemple.com');
+  const D = await arrive('numero@exemple.com'); db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(D.id);
   db.prepare("UPDATE users SET phone = '+15145550177', phoneVerifiedAt = NULL WHERE id = ?").run(D.id);
   db.prepare("UPDATE users SET phone = '+15145550188', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), D.id);
   const pd = (await emailProof('numero@exemple.com')).json.proof;

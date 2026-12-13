@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diagnostic Coller</title>
+<style>
+body{overflow-x:hidden;margin:0;padding:12px 12px 90px;background:#000;color:#eee;font:15px/1.35 -apple-system,Helvetica,Arial,sans-serif}
+h1{font-size:18px;margin:0 0 8px}
+pre{white-space:pre-wrap;word-break:break-all;font-size:11px;background:#111;padding:8px;margin:8px 0}
+ol{margin:6px 0 10px;padding-left:20px}
+.row{border-top:1px solid #333;padding:10px 0}
+.row b{display:inline-block;width:22px}
+.f{font-size:16px;width:calc(100% - 30px);box-sizing:border-box;padding:8px;margin:4px 0}
+.btns button,.top button{font-size:14px;padding:10px;margin:2px 4px 2px 0;min-height:44px}
+.st{font-size:12px;color:#9c8cc8}
+#g{box-sizing:border-box;position:fixed;left:0;right:0;bottom:0;padding:8px 12px;background:#222;transform:translateZ(0)}
+#g input{font-size:16px;width:100%;box-sizing:border-box;padding:8px}
+</style>
+</head>
+<body>
+<h1>Diagnostic Coller</h1>
+<ol>
+<li>Copiez un texte.</li>
+<li>Appui long dans A.</li>
+<li>Touchez le bouton qui décrit ce que vous voyez.</li>
+<li>Faites B…J. Puis touchez Envoyer.</li>
+</ol>
+<pre id="env">…</pre>
+<pre id="auto">test automatique…</pre>
+<div class="top"><button id="envoyer">Envoyer</button> <span class="st" id="stAll"></span></div>
+<div id="rows"></div>
+<div id="g"><span class="st">G (div fixe + transform)</span><input id="fG" data-f="G" type="text" placeholder="G"><div class="btns" id="bG"></div></div>
+<script>
+(function () {
+  var MAX = 60000, T0 = Date.now(), trace = [], results = {};
+  var PROPS = ['user-select', '-webkit-user-select', '-webkit-touch-callout', 'touch-action', 'pointer-events', 'display', 'position'];
+  function cap() { return window.Capacitor; }
+  function envInfo() {
+    var C = cap(), kb = !!(C && C.Plugins && C.Plugins.Keyboard);
+    var d = Object.getOwnPropertyDescriptor(navigator, 'standalone');
+    var vv = window.visualViewport;
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+    document.body.appendChild(probe);
+    var cs = getComputedStyle(probe);
+    var safe = { top: cs.paddingTop, bottom: cs.paddingBottom, left: cs.paddingLeft, right: cs.paddingRight };
+    document.body.removeChild(probe);
+    return {
+      userAgent: navigator.userAgent,
+      capacitor: !!C,
+      platform: C && C.getPlatform ? C.getPlatform() : (C ? C.platform : null),
+      isNative: C && C.isNativePlatform ? C.isNativePlatform() : null,
+      standalone: navigator.standalone,
+      standaloneSurchargé: !!d,
+      keyboardPlugin: kb,
+      plugins: C && C.Plugins ? Object.keys(C.Plugins) : [],
+      visualViewport: vv ? { w: vv.width, h: vv.height, top: vv.offsetTop, left: vv.offsetLeft, scale: vv.scale } : null,
+      safeArea: safe,
+      inner: [window.innerWidth, window.innerHeight],
+      host: location.host
+    };
+  }
+  function envLine() {
+    var e = envInfo();
+    return 'Capacitor: ' + e.capacitor + ' (' + e.platform + ', natif=' + e.isNative + ')\nPlugin Keyboard: ' + e.keyboardPlugin +
+      '\nnavigator.standalone: ' + e.standalone + (e.standaloneSurchargé ? ' (SURCHARGÉ par un script)' : ' (natif)') +
+      '\nPlugins: ' + e.plugins.join(', ');
+  }
+  document.getElementById('env').textContent = envLine();
+
+  function post(kind, data) {
+    var body = JSON.stringify({ kind: kind, at: new Date().toISOString(), data: data });
+    if (body.length > MAX) body = JSON.stringify({ kind: kind, at: new Date().toISOString(), data: { tronqué: true, taille: body.length } });
+    return fetch('/api/diag/coller', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) { return r.ok ? 'ok' : 'HTTP ' + r.status; }, function (e) { return 'erreur ' + e.message; });
+  }
+
+  /* ---- trace des événements ---- */
+  function fieldOf(node) {
+    var el = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    while (el) { if (el.getAttribute && el.getAttribute('data-f')) return el.getAttribute('data-f'); el = el.parentElement; }
+    return null;
+  }
+  function frameField(doc) { return doc.defaultView && doc.defaultView.frameElement ? fieldOf(doc.defaultView.frameElement) : null; }
+  var EVS = ['touchstart', 'touchend', 'pointerdown', 'contextmenu', 'selectstart', 'focus', 'blur', 'input', 'paste', 'beforeinput', 'copy', 'cut'];
+  function watch(doc, forced) {
+    function rec(type, ev, field) {
+      if (!field) return;
+      var row = { t: Date.now() - T0, f: field, e: type };
+      trace.push(row);
+      setTimeout(function () { row.dp = ev ? ev.defaultPrevented : null; }, 0);
+      if (trace.length > 400) trace.shift();
+    }
+    EVS.forEach(function (n) {
+      doc.addEventListener(n, function (ev) { rec(n, ev, forced || fieldOf(ev.target)); }, true);
+    });
+    doc.addEventListener('selectionchange', function () {
+      var ae = doc.activeElement;
+      rec('selectionchange', null, forced || fieldOf(ae) || (ae && ae.tagName === 'IFRAME' ? fieldOf(ae) : null));
+    }, true);
+  }
+  watch(document, null);
+
+  /* ---- instantané ---- */
+  function styleChain(el) {
+    var out = [], n = 0;
+    while (el && el.nodeType === 1 && n < 14) {
+      var cs = el.ownerDocument.defaultView.getComputedStyle(el), o = { n: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') };
+      PROPS.forEach(function (p) { o[p] = cs.getPropertyValue(p); });
+      out.push(o); el = el.parentElement; n++;
+    }
+    return out;
+  }
+  function sel(doc) { try { return doc.defaultView.getSelection().toString().length; } catch (e) { return null; } }
+  function snapshot(id) {
+    var el = fieldEl(id), ae = document.activeElement, win = el && el.ownerDocument.defaultView;
+    var cutoff = Date.now() - T0 - 60000;
+    return {
+      id: id,
+      env: envInfo(),
+      styles: el ? styleChain(el) : null,
+      activeElement: ae ? ae.tagName + (ae.id ? '#' + ae.id : '') + (ae.getAttribute && ae.getAttribute('data-f') ? '[' + ae.getAttribute('data-f') + ']' : '') : null,
+      selectionLength: sel(document),
+      selectionLengthDansCadre: el && el.ownerDocument !== document ? sel(el.ownerDocument) : null,
+      events: trace.filter(function (r) { return r.t >= cutoff && r.f === id; })
+    };
+  }
+
+  /* ---- matrice ---- */
+  var DEFS = [
+    ['A', 'input text nu', '<input data-f="A" type="text">'],
+    ['B', 'textarea nu', '<textarea data-f="B" rows="2"></textarea>'],
+    ['C', 'user-select:text', '<input data-f="C" type="text" style="-webkit-user-select:text;user-select:text">'],
+    ['D', 'autocomplete/capitalize/correct/spellcheck off', '<input data-f="D" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">'],
+    ['E', 'type=email', '<input data-f="E" type="email">'],
+    ['F', 'type=password', '<input data-f="F" type="password">'],
+    ['H', 'input dans iframe srcdoc', '<iframe data-f="H" id="ifH" style="width:calc(100% - 30px);box-sizing:border-box;height:46px;border:1px solid #555" srcdoc="&lt;body style=&quot;margin:0&quot;&gt;&lt;input id=&quot;i&quot; type=&quot;text&quot; style=&quot;font-size:16px;width:90%;padding:8px&quot;&gt;"></iframe>'],
+    ['I', 'contenteditable', '<div data-f="I" contenteditable="true" style="min-height:34px;border:1px solid #555;padding:8px;font-size:16px;width:calc(100% - 30px);box-sizing:border-box"></div>'],
+    ['J', 'readonly (témoin)', '<input data-f="J" type="text" readonly value="texte readonly">']
+  ];
+  function fieldEl(id) {
+    if (id === 'H') { var f = document.getElementById('ifH'); try { return f.contentDocument.getElementById('i'); } catch (e) { return f; } }
+    return document.querySelector('[data-f="' + id + '"]');
+  }
+  function btns(id) {
+    return '<div class="btns"><button data-r="oui" data-id="' + id + '">Coller est apparu</button><button data-r="non" data-id="' + id + '">Rien n\'apparaît</button> <span class="st" id="st' + id + '"></span></div>';
+  }
+  var html = DEFS.map(function (d) { return '<div class="row"><b>' + d[0] + '</b><span class="st">' + d[1] + '</span><br>' + d[2] + btns(d[0]) + '</div>'; }).join('');
+  document.getElementById('rows').innerHTML = html;
+  document.getElementById('bG').innerHTML = btns('G').replace('class="btns"', '');
+  document.getElementById('ifH').addEventListener('load', function () { try { watch(this.contentDocument, 'H'); } catch (e) {} });
+  try { var ih = document.getElementById('ifH'); if (ih.contentDocument && ih.contentDocument.readyState === 'complete' && ih.contentDocument.getElementById('i')) watch(ih.contentDocument, 'H'); } catch (e) {}
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button[data-r]');
+    if (!b) return;
+    var id = b.getAttribute('data-id'), r = b.getAttribute('data-r'), s = document.getElementById('st' + id);
+    var snap = snapshot(id); snap.reponse = r; results[id] = snap;
+    s.textContent = 'envoi…';
+    post('champ', snap).then(function (x) { s.textContent = r === 'oui' ? 'Oui — ' + x : 'Non — ' + x; });
+  });
+
+  /* ---- test automatique du presse-papier ---- */
+  var autoRes = {};
+  function runAuto(when) {
+    var a = fieldEl('A'), res = { quand: when };
+    try { a.focus(); res.execCommandPaste = document.execCommand('paste'); } catch (e) { res.execCommandPasteErreur = String(e); }
+    var p;
+    try {
+      p = navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().then(function (t) { res.readText = 'ok, ' + t.length + ' car.'; }, function (e) { res.readTextErreur = e.name + ': ' + e.message; }) : (res.readText = 'API absente', Promise.resolve());
+    } catch (e) { res.readTextErreur = String(e); p = Promise.resolve(); }
+    return p.then(function () { autoRes[when] = res; if (when === 'chargement') document.getElementById('auto').textContent = 'Auto: ' + JSON.stringify(res); return post('auto', res); });
+  }
+  runAuto('chargement');
+
+  document.getElementById('envoyer').addEventListener('click', function () {
+    var st = document.getElementById('stAll'); st.textContent = 'envoi…';
+    runAuto('envoyer').then(function () {
+      return post('recap', { env: envInfo(), auto: autoRes, resultats: Object.keys(results).map(function (k) { return { id: k, reponse: results[k].reponse }; }), trace: trace.slice(-200) });
+    }).then(function (x) { st.textContent = 'Envoyé : ' + x; });
+  });
+})();
+</script>
+</body>
+</html>
