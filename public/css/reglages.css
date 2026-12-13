@@ -287,3 +287,6 @@
 #forcePwd .cmpEye { top: 4px; right: 8px; }
 #forcePwd .cmpEye::before { width: 16px; height: 16px; }
 #forcePwd .cmpPwdWrap:has(> input.hidden) { display: none; }
+
+/* Croix des étapes d'arrivée et de leurs feuilles montantes : même couleur que le titre (13 déc. 2026, demande d'Émilien). */
+#onbSteps > .cmpClose, .cmpSheetUp > .cmpClose { color: var(--violet-soft); }
