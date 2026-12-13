@@ -387,6 +387,8 @@ app.listen(PORT, HOST, () => {
   require('./lib/stagingprompts').resetStagingPromptsOnce();
   // Fermeture des comptes inactifs (Loi 25, 10 oct. 2026) : 24 mois sans connexion, avis puis rappel puis suppression. Voir server/lib/inactiveaccounts.js.
   require('./lib/inactiveaccounts').startInactiveAccountsCron();
+  // Comptes dont l'arrivée n'est jamais terminée : supprimés après 7 jours (13 déc. 2026). Voir server/lib/unfinishedaccounts.js.
+  require('./lib/unfinishedaccounts').startUnfinishedAccountsCron();
   // Annonce programmée (variables NOESIS_ANNOUNCE_*), sans effet si absentes.
   require('./lib/announcementschedule').startAnnouncementSchedule();
 });
