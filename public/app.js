@@ -1155,6 +1155,13 @@
     if (window.bsPwdOpen && window.bsPwdOpen(p.termsExplicit === true, known ? p.name : undefined, undefined, p.name)) return;
     authPending = null; clearProfile(); location.reload(); // feuille déjà effacée : retour à « Commencer », aucune session n'a été posée
   };
+  // Arrivée inachevée reprise par code courriel (state 'resume') : session posée par le serveur, reprise à l'étape sauvegardée, sans mot de passe.
+  window.bsResumeDone = function (p) {
+    authPending = null;
+    var np = Object.assign({}, p); delete np.state;
+    saveProfile(np);
+    setTimeout(function () { if (np.onboardingStep) onbResume(np.onboardingStep); else proceedAfterProfile(); }, 0);
+  };
   window.bsOAuthDone = window.bsEmailDone; // Apple/Google : mêmes vues que le courriel
   // Connexion réussie par mot de passe (ou code oublié + nouveau mot de passe) : la session existe, p est le profil.
   window.bsLoginDone = function (p, pin) {

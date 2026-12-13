@@ -149,7 +149,9 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   // 13 déc. 2026 : plus de reprise d'une arrivée inachevée ; le nouveau code remet le compte à zéro (création neuve, sans mot de passe).
   const idR = mk('reprise@exemple.com', PWD, { step: 'details' }); db.prepare('UPDATE users SET onboardingStartedAt = createdAt WHERE id = ?').run(idR); // compte NEUF en arrivée
   r = await emailProof('reprise@exemple.com');
-  assert(r.json.state === 'choose' && r.json.onboardingStep === 'profil' && !r.cookie && db.prepare('SELECT pin FROM users WHERE id = ?').get(idR).pin === null, '11 arrivée inachevée avec mot de passe : remise à zéro, « choisir un mot de passe », étape Profil, aucune session');
+  assert(r.json.state === 'resume' && r.json.onboardingStep === 'details' && !!r.cookie && !r.json.proof && db.prepare('SELECT pin FROM users WHERE id = ?').get(idR).pin !== null, '11 arrivée inachevée avec mot de passe : session posée, reprise à l\'étape sauvegardée, aucun mot de passe demandé, rien remis à zéro');
+  { mk('complet-11@exemple.com', PWD); r = await emailProof('complet-11@exemple.com'); assert(r.json.state === 'login' && !r.cookie && !!r.json.proof, '11 compte terminé : mot de passe demandé, aucune session'); }
+  { await call('POST', '/email-code', { email: 'reprise@exemple.com' }); r = await call('POST', '/email-verify', { email: 'reprise@exemple.com', code: '000000', lang: 'fr', v: 2 }); assert(r.status === 401 && !r.cookie, '11 code faux : rien'); }
   const idR2 = mk('reprise2@exemple.com', null, { step: 'profil' });
   r = await emailProof('reprise2@exemple.com');
   assert(r.json.state === 'choose' && r.json.onboardingStep === 'profil', '11 arrivée inachevée sans mot de passe : choix du mot de passe avant tout, étape conservée');
@@ -199,7 +201,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   const oauthSrc = fs.readFileSync(path.join(__dirname, '..', 'server/routes/oauth.js'), 'utf8').split('async function signIn')[1].split("router.post('/auth/apple'")[0];
   assert(!/setSessionCookie\(/.test(oauthSrc), 'serveur : /auth/apple et /auth/google ne posent jamais le témoin de session');
   const ev = fs.readFileSync(path.join(__dirname, '..', 'server/routes/profile.js'), 'utf8').split("router.post('/email-verify'")[1].split("router.post('/session/login-password'")[0];
-  assert((ev.match(/setSessionCookie\(/g) || []).length === 1 && /checkPin\(known, pin\)/.test(ev) && ev.indexOf('checkPin(known, pin)') < ev.indexOf('setSessionCookie('), 'serveur : /email-verify ne pose le témoin qu\'après checkPin (ancien client, code + mot de passe), jamais pour un compte neuf ou sans mot de passe');
+  assert((ev.match(/setSessionCookie\(/g) || []).length === 2 && /checkPin\(known, pin\)/.test(ev) && ev.indexOf("state: 'resume'") > 0 && ev.indexOf("state: 'resume'") < ev.indexOf('checkPin(known, pin)'), 'serveur : /email-verify ne pose le témoin que pour la reprise d\'un compte inachevé (code valide consommé) ou après checkPin, jamais pour un compte neuf ou terminé sans mot de passe');
 
   // 14. BUG de Gaspard (11 déc. 2026) : créer ou choisir son mot de passe ne mène JAMAIS à l'app tant que l'arrivée (Profil, Détails + Face ID, Mon IA, Activités) n'est pas faite.
   // Cause prouvée : un compte EXISTANT sans mot de passe dont l'étape est vide (null) était lu comme « arrivée terminée » ; après le mot de passe le client appelait proceedAfterProfile() (l'app) au lieu de reprendre à Profil.
@@ -229,7 +231,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   // (b3) étape explicite en cours (ex. details) : conservée
   const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' }); db.prepare('UPDATE users SET onboardingStartedAt = createdAt WHERE id = ?').run(idB3);
   g = await withPreuve('gaspard-b3@exemple.com');
-  assert(g.sp.json.onboardingStep === 'profil', '14b étape en cours (Détails) : remise à zéro au nouveau code, retour à Profil');
+  assert(g.v.json.state === 'resume' && g.v.json.onboardingStep === 'details' && !!g.v.cookie, '14b étape en cours (Détails) : reprise à Détails, session posée, sans mot de passe');
   // (c) nouveau compte
   g = await withPreuve('gaspard-c@exemple.com');
   assert(g.v.json.state === 'create' && g.sp.json.onboardingStep === 'profil', '14c nouveau compte : après le mot de passe, étape Profil');

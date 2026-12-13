@@ -959,31 +959,11 @@ router.post('/email-code', async (req, res) => {
   }
   res.json(CODE_SENT);
 });
-// Remise à zéro d'un compte dont l'arrivée n'est pas terminée (onboardingStep non nul) : retour au point « Créez un mot de passe ». Garde le courriel (preuve faite), l'id, la couleur, la langue.
-// Efface mot de passe, conditions (redevenues implicites), profil, détails, nom, entreprise, domaine, adresse, téléphone (numéro libéré), passkeys, jetons IA et activités créées pendant l'arrivée.
 // Critère « compte NEUF en arrivée » : onboardingStartedAt non nul ET créé pendant cette arrivée (onboardingStartedAt - createdAt < 24 h). Un ancien compte (createdAt très antérieur, ou arrivée démarrée par set-pin bien après la création) n'est jamais remis à zéro.
 function isFreshArrival(u) {
   if (!u || !u.onboardingStep || !u.onboardingStartedAt) return false;
   const a = Date.parse(u.onboardingStartedAt), c = Date.parse(u.createdAt);
   return Number.isFinite(a) && Number.isFinite(c) && a - c < 24 * 3600 * 1000;
-}
-function resetUnfinishedAccount(u) {
-  const name = ((u.email || '').split('@')[0] || 'Moi').slice(0, 40);
-  const since = u.onboardingStartedAt || '';
-  const now = new Date().toISOString();
-  db.exec('BEGIN');
-  try {
-    db.prepare("UPDATE users SET pin = NULL, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL, termsAcceptMethod = 'implicite', termsAcceptedAt = ?, profileType = NULL, profileDetail = NULL, accountType = 'individu', name = ?, lastName = ?, companyName = NULL, companyDomain = NULL, address = NULL, phone = '', phoneVerifiedAt = NULL, avatar = NULL, shareProfile = 0, onboardingStep = 'profil', onboardingStartedAt = ? WHERE id = ?")
-      .run(now, name, freeLastName(name, u.id), now, u.id);
-    if (since) db.prepare('DELETE FROM user_passkeys WHERE userId = ? AND createdAt >= ?').run(u.id, since); // borné par le début de l'arrivée : rien d'antérieur n'est détruit
-    if (since) db.prepare('DELETE FROM ai_tokens WHERE userId = ? AND createdAt >= ?').run(u.id, since);
-    if (since) for (const a of db.prepare('SELECT id FROM activities WHERE ownerId = ? AND createdAt >= ?').all(u.id, since)) {
-      try { db.prepare('DELETE FROM activities WHERE id = ?').run(a.id); } catch (e) { /* déjà utilisée : conservée */ }
-    }
-    db.exec('COMMIT');
-  } catch (e) { db.exec('ROLLBACK'); throw e; }
-  bumpSessionEpoch(u.id); // anciennes sessions (autre appareil) invalidées
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
 }
 router.post('/email-verify', (req, res) => {
   if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
@@ -998,8 +978,13 @@ router.post('/email-verify', (req, res) => {
     if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
     // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée ne laisse rien derrière elle. Critère « arrivée inachevée » = users.onboardingStep non nul
     // (profil, details, ia, activites ; remis à NULL seulement à la fin du dernier écran « Terminé »). Un compte complet (étape NULL, y compris les anciens) n'est JAMAIS touché.
-    // Ici le NOUVEAU code courriel vient d'être consommé : c'est la preuve qui autorise la remise à zéro, jamais avant.
-    if (isFreshArrival(known)) known = resetUnfinishedAccount(known);
+    // Révisé le 13 déc. 2026 : plus de remise à zéro, l'arrivée inachevée est reprise telle quelle (ci-dessous), seulement après un code valide.
+    // Reprise : compte inachevé + code valide => session posée (le code prouve l'adresse), aucun mot de passe demandé, le client reprend à onboardingStep.
+    if (known && isFreshArrival(known)) {
+      db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
+      setSessionCookie(req, res, known.id);
+      return res.json(Object.assign(loginBody(known), { state: 'resume', name: '' }));
+    }
     if (known) {
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
       return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.onboardingStep ? "" : known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });

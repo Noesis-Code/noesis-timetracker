@@ -274,7 +274,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // Accueil (maquette v34) : seulement si aucun profil n'est mémorisé sur cet appareil (premier lancement).
     // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
     var isNew = false;
-    // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée (onboardingStep non nul) ne se reprend pas. Au chargement, le profil local est effacé et la session coupée : retour à « Commencer », jamais « Bienvenue ». Rien n'est gardé ; le serveur remet le compte à zéro au prochain code courriel.
+    // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée (onboardingStep non nul) ne se reprend pas. Au chargement, le profil local est effacé et la session coupée : retour à « Commencer », jamais « Bienvenue ». Le compte serveur n'est pas touché : au prochain code valide, le serveur pose la session et l'arrivée reprend à l'étape sauvegardée.
     try {
       var prA = JSON.parse(localStorage.getItem('noesis_profile') || 'null');
       if (prA && prA.onboardingStep && prA.arrivalFresh !== false) { // seulement un compte NEUF en arrivée (indicateur serveur) ; un ancien compte reprend son étape comme avant
@@ -666,6 +666,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         bsBusy = false;
         if (bsReset) { bsResetToken = p.resetToken; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
         if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode); return; }
+        if (p.state === 'resume') { hold = false; removeSplash(true); if (typeof window.bsResumeDone === 'function') window.bsResumeDone(p); return; } // arrivée inachevée : session posée par le serveur, reprise à l'étape sauvegardée, aucun mot de passe
         bsHold();
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p); // compte neuf ou sans mot de passe : « Créez / Choisissez un mot de passe »
       };

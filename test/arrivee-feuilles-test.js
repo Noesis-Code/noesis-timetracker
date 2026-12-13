@@ -28,5 +28,6 @@ assert(/function onbParts/.test(app) && !/translateX\(100%\)/.test(app) && /pref
 assert(!/\.cmpSheetUp[^{]*\{[^}]*(#[0-9a-fA-F]{3,6}\b|rgb\()/.test(cmp), 'feuille montante : aucune couleur en dur');
 assert(['onbDetailCompany', 'onbDetailDomain', 'onbDetailName', 'onbDetailLast', 'onbDetailPhone'].map((i) => html.indexOf('id="' + i + '"')).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1])) && /<select class="spIn hidden" id="onbDetailDomain"/.test(html) && (html.match(/<option value="[a-z]+">/g) || []).length >= 15, 'Détails : ordre entreprise, domaine (liste déroulante de 15), prénom, nom, cellulaire');
 assert(app.includes("function onbIsCompany()") && app.includes("$('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany())") && !/select.spIn[^}]*#[0-9a-fA-F]{3,6}b/.test(reg), 'Détails : champs entreprise seulement pour Affaires > Entreprise, aucune couleur en dur');
+assert(/p\.state === 'resume'/.test(html) && /window\.bsResumeDone = function/.test(app) && /onbResume\(np\.onboardingStep\)/.test(app), "reprise d'une arrivée inachevée : l'état 'resume' ferme la feuille et reprend à l'étape sauvegardée, sans mot de passe");
 console.log(failed ? '\n' + failed + ' échec(s)' : '\nOK');
 process.exit(failed ? 1 : 0);
