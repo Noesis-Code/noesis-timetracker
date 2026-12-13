@@ -613,7 +613,7 @@ router.put('/profile/onboarding', (req, res) => {
     const pairTaken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, user.id);
     if (!lastName) lastName = freeLastName(name, user.id);
     else { const base = lastName.slice(0, 50); for (let n = 0; pairTaken(lastName) && n < 50; n++) lastName = base + ' #' + randomUUID().slice(0, 4 + (n >> 3)); }
-    db.prepare('UPDATE users SET name = ?, lastName = ?, companyName = ?, companyDomain = ?, shareProfile = 1 WHERE id = ?').run(name, lastName, companyName, companyDomain, user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
+    db.prepare('UPDATE users SET name = ?, lastName = ?, companyName = ?, companyDomain = ?, address = ?, shareProfile = 1 WHERE id = ?').run(name, lastName, companyName, companyDomain, String(body.address || '').replace(/[ -]/g, '').trim().slice(0, 200) || null, user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
   }
   const next = ONB_STEPS[step + 1] || null;
   db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);
