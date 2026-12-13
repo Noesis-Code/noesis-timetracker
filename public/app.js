@@ -2175,11 +2175,10 @@
     else go(prev);
   }
   function onbClose() {
-    var PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
     if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
-    if (PREV[onbCurStep]) { onbGoBack(PREV[onbCurStep]); return; }
+    // 13 déc. 2026 (décision d'Émilien) : ✕ dans une étape d'arrivée = tout repart de zéro (déconnexion locale, retour à « Commencer ») ; le serveur remet le compte inachevé à zéro au prochain code courriel.
     var sp = document.getElementById('bootSplash');
-    if (onbCurStep === 'profil' && sp && sp.classList.contains('bsArrival') && window.bsLockExit) { api('POST', '/api/profile/onboarding/restart').catch(function () {}).then(function () { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; window.bsLockExit(); }); return; }
+    if (sp && sp.classList.contains('bsArrival') && window.bsLockExit) { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; window.bsLockExit(); return; }
     onbExit();
   }
   $('onbStepsClose').addEventListener('click', onbClose);
@@ -17253,6 +17252,7 @@
   }
 
   // ===================== DÉMARRAGE =====================
+  try { if (sessionStorage.getItem('noesis_arrival_wiped') === '1') { sessionStorage.removeItem('noesis_arrival_wiped'); if (window.TMT && TMT.lock) TMT.lock.clear(); clearOfflineData(); } } catch (e) { /* rien */ } // arrivée inachevée effacée par index.html : plus de verrou ni de donnée locale
   profile = loadProfile();
   if (profile) {
     applyTheme('dark');

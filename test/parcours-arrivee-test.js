@@ -152,7 +152,7 @@ app.use('/api', require('../server/routes/profile'));
   r = await call('POST', '/email-verify', { email: 'camille@exemple.com', code: g4, password: PWD });
   assert(r.status === 200 && r.json.id === id && r.cookie, 'ancien client : code + mot de passe dans la même demande : connecté');
   const cookie2 = r.cookie;
-  await enter('v2login@exemple.com');
+  const idV2 = (await enter('v2login@exemple.com')).id; db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idV2); // arrivée terminée : chemin « mot de passe » habituel
   r = await login('v2login@exemple.com');
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie && Object.keys(r.json).indexOf('onboardingStep') >= 0, 'client actuel : code bon, compte avec mot de passe : état « login », preuve, AUCUNE session');
   const pf = r.json.proof;
@@ -185,6 +185,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(rowC.termsAcceptMethod === 'explicite' && rowC.termsAcceptedAt && rowC.termsVersion, 'consentement explicite enregistré avec le mot de passe');
   r = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'etudiant' }, cNew2);
   assert(r.status === 200, 'étape profil : sans case cochée : acceptée, le consentement explicite est déjà enregistré');
+  db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idNew); // arrivée terminée
   r = await login('avecmdp@exemple.com');
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie, 'connexion suivante : code puis mot de passe demandé');
   r = await login('passer@exemple.com');
@@ -290,12 +291,15 @@ app.use('/api', require('../server/routes/profile'));
     assert(e.status === 200 && e.json.onboardingStep === 'profil', 'sortie ✕ : compte créé, étape Profil');
     let o = await call('POST', '/session/logout', {}, e.cookie);
     assert(o.status === 200, 'sortie ✕ depuis Profil : déconnexion locale');
-    const idE = e.id; const before = db.prepare('SELECT onboardingStep, accountType, profileType, name FROM users WHERE id = ?').get(idE);
+    const idE = e.id;
+    db.prepare("UPDATE users SET phone = '+15145550123', phoneVerifiedAt = ?, address = 'x', companyName = 'Acme' WHERE id = ?").run(new Date().toISOString(), idE);
+    // 13 déc. 2026 : arrivée jamais terminée = rien n'est gardé ; le NOUVEAU code courriel remet le compte à zéro (création neuve).
     o = await login('sortie-profil@exemple.com');
-    assert(o.status === 200 && o.json.state === 'login' && !o.cookie && o.json.onboardingStep === 'profil', 'reconnexion : compte EXISTANT (état login), arrivée reprise à Profil');
-    o = await call('POST', '/session/login-password', { proof: o.json.proof, password: PWD });
-    assert(o.status === 200 && o.json.onboardingStep === 'profil' && !!o.cookie, 'mot de passe : session, étape Profil conservée');
-    assert(JSON.stringify(db.prepare('SELECT onboardingStep, accountType, profileType, name FROM users WHERE id = ?').get(idE)) === JSON.stringify(before), 'rien perdu côté serveur');
+    assert(o.status === 200 && o.json.state === 'choose' && !o.cookie && o.json.onboardingStep === 'profil', 'compte inachevé + nouveau code : traité comme une création (« choisir un mot de passe »), aucune session');
+    const z = db.prepare('SELECT pin, phone, phoneVerifiedAt, address, companyName, profileType, termsAcceptMethod, onboardingStep FROM users WHERE id = ?').get(idE);
+    assert(z.pin === null && !z.phone && z.phoneVerifiedAt === null && z.address === null && z.companyName === null && z.profileType === null && z.termsAcceptMethod === 'implicite' && z.onboardingStep === 'profil', 'compte inachevé remis à zéro (mot de passe, téléphone libéré, adresse, entreprise, profil, conditions)');
+    o = await call('POST', '/profile/' + idE + '/set-pin', { pin: PWD, termsAccepted: true, proof: o.json.proof });
+    assert(o.status === 200 && o.json.onboardingStep === 'profil' && !!o.cookie, 'premier mot de passe rechoisi : session, étape Profil');
     // Retour d'une étape (✕ sur Détails) : refaire une étape déjà passée ne change ni l'étape ni la réponse
     let q = await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'parent' }, o.cookie);
     assert(q.json.onboardingStep === 'details', 'Profil validé : étape Détails');
@@ -361,11 +365,30 @@ app.use('/api', require('../server/routes/profile'));
     q = await call('POST', '/profile/onboarding/restart', {}, c);
     assert(q.status === 200 && db.prepare('SELECT onboardingStep s FROM users WHERE id = ?').get(idF).s === 'profil', 'effacement : idempotent');
     let l = await login('efface@exemple.com');
-    assert(l.json.state === 'login' && l.json.onboardingStep === 'profil', 'reconnexion : compte existant, arrivée à Profil, vide');
+    assert(l.json.state === 'choose' && l.json.onboardingStep === 'profil', 'reconnexion : compte inachevé remis à zéro (nouveau code), arrivée à Profil');
+    const sp2 = await call('POST', '/profile/' + idF + '/set-pin', { pin: PWD, termsAccepted: true, proof: l.json.proof }); const c3 = sp2.cookie;
     db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(idF);
     db.prepare("INSERT INTO activities (name, ownerId, createdAt) VALUES ('Apres', ?, ?)").run(idF, later);
-    q = await call('POST', '/profile/onboarding/restart', {}, c);
+    q = await call('POST', '/profile/onboarding/restart', {}, c3);
     assert(q.json.onboardingStep === null && !!db.prepare("SELECT 1 FROM activities WHERE name = 'Apres'").get(), 'effacement : arrivée terminée, rien n est touché');
+  }
+
+  // Compte COMPLET : le nouveau code ne remet rien à zéro (chemin « mot de passe » habituel).
+  {
+    const k = await enter('complet@exemple.com');
+    await call('PUT', '/profile/onboarding', { step: 'profil', profileType: 'art' }, k.cookie);
+    db.prepare("UPDATE users SET onboardingStep = NULL, address = 'Rue 1', phone = '+15145550777', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), k.id);
+    const before = JSON.stringify(db.prepare('SELECT pin, phone, phoneVerifiedAt, address, profileType, name, termsAcceptMethod FROM users WHERE id = ?').get(k.id));
+    const o = await login('complet@exemple.com');
+    assert(o.status === 200 && o.json.state === 'login' && !o.cookie, 'compte complet + nouveau code : « mot de passe » habituel');
+    assert(JSON.stringify(db.prepare('SELECT pin, phone, phoneVerifiedAt, address, profileType, name, termsAcceptMethod FROM users WHERE id = ?').get(k.id)) === before, 'compte complet : AUCUNE donnée touchée');
+    // numéro tenu par un compte inachevé : libéré par la remise à zéro
+    const w = await enter('inacheve-tel@exemple.com');
+    db.prepare("UPDATE users SET phone = '+15145550888', phoneVerifiedAt = ? WHERE id = ?").run(new Date().toISOString(), w.id);
+    await login('inacheve-tel@exemple.com');
+    assert(!db.prepare("SELECT 1 FROM users WHERE phone = '+15145550888'").get(), 'numéro d un compte inachevé libéré');
+    const stale = await call('GET', '/session/me', null, w.cookie);
+    assert(!stale.json.userId, 'ancienne session du compte inachevé invalidée');
   }
 
   srv.close();
