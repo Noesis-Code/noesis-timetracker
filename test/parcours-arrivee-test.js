@@ -391,6 +391,26 @@ app.use('/api', require('../server/routes/profile'));
     assert(!stale.json.userId, 'ancienne session du compte inachevé invalidée');
   }
 
+  // ANCIEN compte resté à une étape (createdAt très antérieur à onboardingStartedAt) : le nouveau code ne remet RIEN à zéro.
+  {
+    const o = await enter('ancien-etape@exemple.com');
+    const old = '2026-01-01T00:00:00.000Z';
+    db.prepare("UPDATE users SET createdAt = ?, onboardingStep = 'details', phone = '+15145550666', phoneVerifiedAt = ?, address = 'Rue 9', profileType = 'art' WHERE id = ?").run(old, old, o.id);
+    db.prepare("INSERT INTO user_passkeys (userId, credentialId, publicKey, createdAt) VALUES (?, 'cred-ancien', 'pk', ?)").run(o.id, old);
+    db.prepare("INSERT INTO ai_tokens (userId, label, tokenHash, createdAt) VALUES (?, 'ia', 'h-ancien', ?)").run(o.id, old);
+    const before = JSON.stringify(db.prepare('SELECT pin, phone, phoneVerifiedAt, address, profileType, name, onboardingStep FROM users WHERE id = ?').get(o.id));
+    const v = await login('ancien-etape@exemple.com');
+    assert(v.json.state === 'login' && JSON.stringify(db.prepare('SELECT pin, phone, phoneVerifiedAt, address, profileType, name, onboardingStep FROM users WHERE id = ?').get(o.id)) === before, 'ancien compte à une étape + nouveau code : NON remis à zéro (mot de passe, téléphone, adresse, profil intacts)');
+    assert(!!db.prepare("SELECT 1 FROM user_passkeys WHERE credentialId = 'cred-ancien'").get() && !!db.prepare("SELECT 1 FROM ai_tokens WHERE tokenHash = 'h-ancien'").get(), 'ancien compte : passkeys et jetons IA intacts');
+    // compte neuf inachevé : remis à zéro ; élément antérieur au début de l'arrivée conservé (bornage)
+    const n = await enter('neuf-borne@exemple.com');
+    db.prepare("INSERT INTO ai_tokens (userId, label, tokenHash, createdAt) VALUES (?, 'ia', 'h-avant', '2000-01-01T00:00:00.000Z')").run(n.id);
+    db.prepare("INSERT INTO ai_tokens (userId, label, tokenHash, createdAt) VALUES (?, 'ia', 'h-pendant', ?)").run(n.id, new Date(Date.now() + 1000).toISOString());
+    const w = await login('neuf-borne@exemple.com');
+    assert(w.json.state === 'choose' && db.prepare('SELECT pin FROM users WHERE id = ?').get(n.id).pin === null, 'compte neuf inachevé : remis à zéro');
+    assert(!db.prepare("SELECT 1 FROM ai_tokens WHERE tokenHash = 'h-pendant'").get() && !!db.prepare("SELECT 1 FROM ai_tokens WHERE tokenHash = 'h-avant'").get(), 'remise à zéro bornée : jeton créé pendant la phase d arrivée effacé, jeton antérieur conservé');
+  }
+
   srv.close();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('Tout est OK');

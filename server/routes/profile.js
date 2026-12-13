@@ -544,11 +544,11 @@ router.get('/profile/export', (req, res) => {
 // (comme /public) : elle sert aussi à afficher l'identité publique d'un
 // tiers, seuls les trois champs sensibles sont gated.
 router.get('/profile/:id', (req, res) => {
-  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, profileType, profileDetail, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
+  const user = db.prepare('SELECT onboardingStartedAt, id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, profileType, profileDetail, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, profileType: profileTypeOut(user.profileType), profileDetail: profileDetailOut(user), onboardingStep: user.onboardingStep || null, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, profileType: profileTypeOut(user.profileType), profileDetail: profileDetailOut(user), onboardingStep: user.onboardingStep || null, arrivalFresh: isOwner && isFreshArrival(user), hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
 });
 
 // Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
@@ -907,7 +907,7 @@ function arrivalNeverDone(user) {
 }
 function loginBody(user) {
   return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
- termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, phoneVerified: !!user.phoneVerifiedAt, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
+ termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, arrivalFresh: isFreshArrival(user), accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, phoneVerified: !!user.phoneVerifiedAt, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
@@ -961,6 +961,12 @@ router.post('/email-code', async (req, res) => {
 });
 // Remise à zéro d'un compte dont l'arrivée n'est pas terminée (onboardingStep non nul) : retour au point « Créez un mot de passe ». Garde le courriel (preuve faite), l'id, la couleur, la langue.
 // Efface mot de passe, conditions (redevenues implicites), profil, détails, nom, entreprise, domaine, adresse, téléphone (numéro libéré), passkeys, jetons IA et activités créées pendant l'arrivée.
+// Critère « compte NEUF en arrivée » : onboardingStartedAt non nul ET créé pendant cette arrivée (onboardingStartedAt - createdAt < 24 h). Un ancien compte (createdAt très antérieur, ou arrivée démarrée par set-pin bien après la création) n'est jamais remis à zéro.
+function isFreshArrival(u) {
+  if (!u || !u.onboardingStep || !u.onboardingStartedAt) return false;
+  const a = Date.parse(u.onboardingStartedAt), c = Date.parse(u.createdAt);
+  return Number.isFinite(a) && Number.isFinite(c) && a - c < 24 * 3600 * 1000;
+}
 function resetUnfinishedAccount(u) {
   const name = ((u.email || '').split('@')[0] || 'Moi').slice(0, 40);
   const since = u.onboardingStartedAt || '';
@@ -969,8 +975,8 @@ function resetUnfinishedAccount(u) {
   try {
     db.prepare("UPDATE users SET pin = NULL, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL, termsAcceptMethod = 'implicite', termsAcceptedAt = ?, profileType = NULL, profileDetail = NULL, accountType = 'individu', name = ?, lastName = ?, companyName = NULL, companyDomain = NULL, address = NULL, phone = '', phoneVerifiedAt = NULL, avatar = NULL, shareProfile = 0, onboardingStep = 'profil', onboardingStartedAt = ? WHERE id = ?")
       .run(now, name, freeLastName(name, u.id), now, u.id);
-    db.prepare('DELETE FROM user_passkeys WHERE userId = ?').run(u.id);
-    db.prepare('DELETE FROM ai_tokens WHERE userId = ?').run(u.id);
+    if (since) db.prepare('DELETE FROM user_passkeys WHERE userId = ? AND createdAt >= ?').run(u.id, since); // borné par le début de l'arrivée : rien d'antérieur n'est détruit
+    if (since) db.prepare('DELETE FROM ai_tokens WHERE userId = ? AND createdAt >= ?').run(u.id, since);
     if (since) for (const a of db.prepare('SELECT id FROM activities WHERE ownerId = ? AND createdAt >= ?').all(u.id, since)) {
       try { db.prepare('DELETE FROM activities WHERE id = ?').run(a.id); } catch (e) { /* déjà utilisée : conservée */ }
     }
@@ -993,7 +999,7 @@ router.post('/email-verify', (req, res) => {
     // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée ne laisse rien derrière elle. Critère « arrivée inachevée » = users.onboardingStep non nul
     // (profil, details, ia, activites ; remis à NULL seulement à la fin du dernier écran « Terminé »). Un compte complet (étape NULL, y compris les anciens) n'est JAMAIS touché.
     // Ici le NOUVEAU code courriel vient d'être consommé : c'est la preuve qui autorise la remise à zéro, jamais avant.
-    if (known && known.onboardingStep) known = resetUnfinishedAccount(known);
+    if (isFreshArrival(known)) known = resetUnfinishedAccount(known);
     if (known) {
       db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
       return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });

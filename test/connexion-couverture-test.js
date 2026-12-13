@@ -147,7 +147,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
 
   // 11. Arrivée inachevée, reprise : même séquence, le mot de passe d'abord, puis la reprise à l'étape où l'on s'était arrêté
   // 13 déc. 2026 : plus de reprise d'une arrivée inachevée ; le nouveau code remet le compte à zéro (création neuve, sans mot de passe).
-  const idR = mk('reprise@exemple.com', PWD, { step: 'details' });
+  const idR = mk('reprise@exemple.com', PWD, { step: 'details' }); db.prepare('UPDATE users SET onboardingStartedAt = createdAt WHERE id = ?').run(idR); // compte NEUF en arrivée
   r = await emailProof('reprise@exemple.com');
   assert(r.json.state === 'choose' && r.json.onboardingStep === 'profil' && !r.cookie && db.prepare('SELECT pin FROM users WHERE id = ?').get(idR).pin === null, '11 arrivée inachevée avec mot de passe : remise à zéro, « choisir un mot de passe », étape Profil, aucune session');
   const idR2 = mk('reprise2@exemple.com', null, { step: 'profil' });
@@ -227,7 +227,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   g = await withPreuve('gaspard-b2@exemple.com');
   assert(g.sp.json.onboardingStep === null, '14b compte déjà utilisé (une activité) : pas de reprise');
   // (b3) étape explicite en cours (ex. details) : conservée
-  const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' });
+  const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' }); db.prepare('UPDATE users SET onboardingStartedAt = createdAt WHERE id = ?').run(idB3);
   g = await withPreuve('gaspard-b3@exemple.com');
   assert(g.sp.json.onboardingStep === 'profil', '14b étape en cours (Détails) : remise à zéro au nouveau code, retour à Profil');
   // (c) nouveau compte
