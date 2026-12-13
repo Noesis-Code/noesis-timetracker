@@ -229,7 +229,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   g = await withPreuve('gaspard-b2@exemple.com');
   assert(g.sp.json.onboardingStep === null, '14b compte déjà utilisé (une activité) : pas de reprise');
   // (b3) étape explicite en cours (ex. details) : conservée
-  const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' }); db.prepare('UPDATE users SET onboardingStartedAt = createdAt WHERE id = ?').run(idB3);
+  const idB3 = mk('gaspard-b3@exemple.com', null, { step: 'details' }); db.prepare("UPDATE users SET onboardingStartedAt = createdAt, pin = 'x', termsAcceptMethod = 'explicite' WHERE id = ?").run(idB3);
   g = await withPreuve('gaspard-b3@exemple.com');
   assert(g.v.json.state === 'resume' && g.v.json.onboardingStep === 'details' && !!g.v.cookie, '14b étape en cours (Détails) : reprise à Détails, session posée, sans mot de passe');
   // (c) nouveau compte

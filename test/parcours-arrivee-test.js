@@ -190,6 +190,7 @@ app.use('/api', require('../server/routes/profile'));
   assert(r.status === 200 && r.json.state === 'login' && !r.cookie, 'connexion suivante : code puis mot de passe demandé');
   r = await login('passer@exemple.com');
   assert(r.status === 201 && !r.cookie && db.prepare('SELECT pin FROM users WHERE id = ?').get(r.json.id).pin === null, 'plus de « Passer » : sans mot de passe choisi, aucune session');
+  db.prepare("UPDATE users SET pin = 'x', termsAcceptMethod = 'explicite' WHERE LOWER(email) = ?").run('passer@exemple.com'); // mot de passe créé et conditions acceptées : seul cas repris sans mot de passe
   r = await login('passer@exemple.com');
   assert(r.status === 200 && r.json.state === 'resume' && r.json.onboardingStep === 'profil' && !!r.cookie && r.json.name === '', 'compte jamais terminé + code valide : session posée, reprise à l\'étape, aucun mot de passe demandé');
   { await call('POST', '/email-code', { email: 'passer@exemple.com' }); const bad = await call('POST', '/email-verify', { email: 'passer@exemple.com', code: '000000', lang: 'fr', v: 2 }); assert(bad.status === 401 && !bad.cookie, 'code faux : rien (ni session, ni reprise)'); }

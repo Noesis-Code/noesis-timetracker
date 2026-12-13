@@ -1930,7 +1930,7 @@
     sheet.style.overflowX = 'hidden'; ghost.style.overflowX = 'hidden';
     var sgn = fwd ? 1 : -1;
     outs.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 1], ['0 0', 1], 0, D); else roll(el, ['0 0', 1], [(-sgn * W) + 'px 0', 1], 0, D); el.style.opacity = lead ? '1' : '0'; if (lead) setTimeout(function () { el.style.opacity = '0'; }, D); });
-    ins.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 0], ['0 0', 1], D, 140); else roll(el, [(sgn * W) + 'px 0', 1], ['0 0', 1], 0, D); });
+    ins.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 0], ['0 0', 1], D, 1); else roll(el, [(sgn * W) + 'px 0', 1], ['0 0', 1], 0, D); });
     setTimeout(function () { sheet.style.overflowX = sx; }, D + 160);
     setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, D + 60);
   }
