@@ -1065,9 +1065,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <span class="spReqWrap"><input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
         <input type="text" class="spIn" id="onbDetailAddress" placeholder="Adresse (facultatif)" maxlength="200" autocomplete="street-address">
         <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
-        <!-- Code reçu par texto (11 déc. 2026) : même composant que le code courriel de la feuille de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s, aucun autre texte). -->
-        <div class="bsOtp hidden" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
-        <button type="button" class="spLk hidden" id="onbPhoneResend">Renvoyer le code</button>
       </div>
       <!-- Feuilles montantes de Profil (12 déc. 2026) : « Autre » (domaine en quelques mots) et « Affaires » (statut). Même format que la feuille « Mon courriel » de l'accueil (.cmpSheetUp), ouvertes sur la même page sans translation. -->
       <div class="cmpSheetUpOv" id="onbSheetOv"></div>
@@ -1081,6 +1078,13 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <button type="button" class="cmpClose" id="onbSheetBizClose" aria-label="Fermer"></button>
         <h2>Quel est votre statut ?</h2>
         <div class="cmpChoices" id="onbBizChoices"></div>
+      </div>
+      <!-- Code reçu par texto (14 déc. 2026, Émilien) : feuille montante sur la même page, comme le code courriel de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s). -->
+      <div class="cmpSheetUp" id="onbSheetPhone" role="dialog" aria-label="Entrez le code" inert>
+        <button type="button" class="cmpClose" id="onbSheetPhoneClose" aria-label="Fermer"></button>
+        <h2>Entrez le code</h2>
+        <div class="bsOtp" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+        <button type="button" class="spLk" id="onbPhoneResend">Renvoyer le code</button>
       </div>
       <!-- Face ID (13 déc. 2026) : entre Détails et Mon IA ; un toucher = étape suivante, comme les choix du Profil. Sauté quand l'appareil n'a pas de biométrie (ordinateur). -->
       <div id="onbFaceStep" class="hidden">

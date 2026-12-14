@@ -1936,20 +1936,23 @@
   }
   // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
   function onbSheetOpen(id) {
-    ['onbSheetOther', 'onbSheetBiz'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
+    var st = $('onbSteps'); st.scrollTop = 0; st.style.overflowY = 'hidden'; // la page derrière ne bouge pas tant qu'une fenêtre est ouverte (sinon elle défile et cache les champs)
     $('onbSheetOv').classList.add('open');
     if (id === 'onbSheetOther') {
       $('onbOtherText').value = onbDraft.detail && onbDraft.type === 'autre' ? onbDraft.detail : '';
       $('onbOtherGo').disabled = !$('onbOtherText').value.trim();
       setTimeout(function () { try { $('onbOtherText').focus(); } catch (e) { /* rien */ } }, 350);
     }
+    if (id === 'onbSheetPhone') setTimeout(function () { try { $('onbPhoneCode').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 350); // sans défilement : sinon la page derrière glisse et la feuille monte trop haut
   }
   function onbSheetClose() {
-    ['onbSheetOther', 'onbSheetBiz'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
-    $('onbSheetOv').classList.remove('open');
+    if ($('onbSheetPhone').classList.contains('open')) onbDetailSync(); // fenêtre du code fermée : le bouton Continuer redevient actif
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
+    $('onbSheetOv').classList.remove('open'); $('onbSteps').style.overflowY = '';
     try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* rien */ }
   }
-  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
+  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
   window.addEventListener('keyboardWillShow', function (e) { onbKb(e && e.keyboardHeight); });
   window.addEventListener('keyboardWillHide', function () { onbKb(0); });
   function onbShowStepPanel(id) {
@@ -2067,6 +2070,7 @@
   $('onbOtherGo').addEventListener('click', function () { var v = $('onbOtherText').value.trim(); if (v) onbProfileGo('autre', v); });
   $('onbSheetOtherClose').addEventListener('click', onbSheetClose);
   $('onbSheetBizClose').addEventListener('click', onbSheetClose);
+  $('onbSheetPhoneClose').addEventListener('click', onbSheetClose);
   $('onbSheetOv').addEventListener('click', onbSheetClose);
   ONB_BIZ_TYPES.forEach(function (o) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpChoice'; b.setAttribute('data-biz', o[0]); b.textContent = t(o[1]);
@@ -2091,10 +2095,7 @@
     $('onbDetailDomain').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
     $('onbDetailPhone').classList.toggle('hidden', code || !needPhone);
     $('onbDetailNext').classList.toggle('hidden', code);
-    $('onbPhoneOtp').classList.toggle('hidden', !code);
-    $('onbPhoneResend').classList.toggle('hidden', !code);
-    if (code) $('onbDetailLead').textContent = t('Entrez le code reçu');
-    else if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
+    if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
   }
   function onbDetailSync() {
     var okName = onbPhoneOnly || (!!$('onbDetailName').value.trim() && !!$('onbDetailLast').value.trim() && (!onbIsCompany() || (!!$('onbDetailCompany').value.trim() && !!$('onbDetailDomain').value)));
@@ -2109,8 +2110,7 @@
   }
   function onbResendStart() { onbResendAt = Date.now() + 30000; if (onbResendTimer) clearInterval(onbResendTimer); onbResendTimer = setInterval(onbResendTick, 500); onbResendTick(); }
   function onbPhoneCodeOpen() {
-    onbDetailMode(true); $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart();
-    setTimeout(function () { try { $('onbPhoneCode').focus(); } catch (e) { /* rien */ } }, 60);
+    $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart(); onbSheetOpen('onbSheetPhone'); // feuille montante sur la même page (14 déc. 2026)
   }
   function onbDetailAfterPhone() {
     if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); $('onbSteps').classList.remove('onbSheetLow'); proceedAfterProfile(); return Promise.resolve(); }
@@ -2140,8 +2140,8 @@
     if (el.value.length !== 6 || onbPhoneBusy) return; // 6 chiffres : validé tout de suite, sans bouton
     onbPhoneBusy = true;
     api('POST', '/api/profile/phone-verify', { phone: onbPhoneTyped, code: el.value })
-      .then(function (r) { profile.phoneVerified = true; profile.phone = r.phone; saveProfile(profile); $('onbMsg').textContent = ''; onbDetailMode(false); return onbDetailAfterPhone(); })
-      .catch(function (err) { el.value = ''; onbOtpPaint(); showMsg($('onbMsg'), err.message); try { el.focus(); } catch (e) { /* rien */ } if (err && err.status === 409) { onbDetailMode(false); $('onbDetailNext').disabled = false; } })
+      .then(function (r) { profile.phoneVerified = true; profile.phone = r.phone; saveProfile(profile); $('onbMsg').textContent = ''; onbSheetClose(); return onbDetailAfterPhone(); })
+      .catch(function (err) { el.value = ''; onbOtpPaint(); showMsg($('onbMsg'), err.message); try { el.focus(); } catch (e) { /* rien */ } if (err && err.status === 409) { onbSheetClose(); $('onbDetailNext').disabled = false; } })
       .then(function () { onbPhoneBusy = false; });
   });
   $('onbPhoneResend').addEventListener('click', function () {
@@ -2187,7 +2187,6 @@
     else go(prev);
   }
   function onbClose() {
-    if (onbCurStep === 'details' && !$('onbPhoneOtp').classList.contains('hidden')) { onbDetailMode(false); onbDetailSync(); return; } // les 6 cases du code texto : ✕ revient d'abord au formulaire Détails
     // 13 déc. 2026 (Émilien) : ✕ à partir de la 2e page = retour à la page précédente (comme le balayage) ; seule la 1re page (profil) quitte vers « Commencer ».
     var ONB_PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
     if (ONB_PREV[onbCurStep]) { onbGoBack(ONB_PREV[onbCurStep]); return; }
