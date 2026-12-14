@@ -622,6 +622,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var resendTimer = null, resendAt = 0;
     function resendTick() {
       var b = $b('bsResend'), n = Math.ceil((resendAt - Date.now()) / 1000);
+      if (!b) { if (resendTimer) { clearInterval(resendTimer); resendTimer = null; } return; } // feuille de l'accueil déjà retirée (arrivée commencée) : plus rien à mettre à jour
       if (n > 0) { b.disabled = true; b.textContent = T('Renvoyer le code ({s} s)', { s: n }); }
       else { b.disabled = false; b.textContent = T('Renvoyer le code'); if (resendTimer) { clearInterval(resendTimer); resendTimer = null; } }
     }

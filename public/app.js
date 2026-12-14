@@ -1640,6 +1640,7 @@
       document.addEventListener('focusin', function (e) {
         var el = e.target;
         if (!_isTextInputEl(el) || !el.closest || !el.closest('#onboarding')) return;
+        if (el.closest('.cmpSheetUp')) return; // champ d'une fenêtre montante : la page derrière ne bouge jamais (sinon elle défile et cache l'Identité, 14 déc. 2026)
         setTimeout(function () {
           if (document.activeElement === el) { try { el.scrollIntoView({ block: 'center' }); } catch (err) {} }
         }, 350);
@@ -1952,6 +1953,7 @@
     $('onbSheetOv').classList.remove('open'); $('onbSteps').style.overflowY = '';
     try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* rien */ }
   }
+  $('onbSteps').addEventListener('scroll', function () { if (this.scrollTop && $('onbSheetOv').classList.contains('open')) this.scrollTop = 0; }); // filet : fenêtre ouverte = page derrière immobile
   function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
   window.addEventListener('keyboardWillShow', function (e) { onbKb(e && e.keyboardHeight); });
   window.addEventListener('keyboardWillHide', function () { onbKb(0); });
