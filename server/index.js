@@ -135,6 +135,7 @@ app.use(require('./lib/ratelimit').middleware()); // limitation de débit des é
 app.use((req, res, next) => require('./lib/aibudget').runAs(req.userId, next)); // utilisateur courant pour le budget IA
 app.use(require('./lib/modulegate').moduleGate); // modules désactivés : 403 « module_off » (données conservées), voir server/lib/modulegate.js
 app.use(require('./routes/mcp')); // « Connecter mon IA » : POST /mcp (lecture seule) + /api/ai-tokens
+app.use(require('./routes/aikey')); // « Noèsis utilise mon IA » : clé API personnelle chiffrée, /api/ai-key
 
 // Sauvegarde chiffrée hors site (Cloudflare R2, compte de Gaspard — après un
 // aller-retour via OVHcloud le 7 septembre 2026, voir GUIDE-SAUVEGARDE-R2.md

@@ -88,9 +88,63 @@
       card.appendChild(go);
     }
     box.appendChild(card);
-    var adv = el('div', 'aiArrCard aiArrAdv'); adv.appendChild(el('span', 'aiArrTitle', tr('Noèsis utilise mon IA'))); adv.appendChild(el('span', 'hint', tr('Bientôt')));
-    box.appendChild(adv);
+    box.appendChild(paintCle());
     box.appendChild(el('p', 'spMsg', msgText || ''));
+  }
+
+  // « Noèsis utilise mon IA » (14 déc. 2026) : ligne repliée « Avancé » (chevron à droite, R21) ; dépliée, la clé API de l'utilisateur (chiffrée côté serveur, jamais réaffichée).
+  var cleOpen = false, cleAccepte = false, cleInfo = null, cleMsg = '';
+  function conditionsCle() {
+    return [tr("Noèsis envoie à ton fournisseur, avec ta clé, les données nécessaires pour organiser tes tâches."),
+      tr("Les coûts sont à ta charge, chez ton fournisseur."),
+      tr("Ta clé est chiffrée, jamais affichée, et tu peux la retirer à tout moment."),
+      tr("Noèsis ne voit pas tes autres données chez ce fournisseur.")].join(String.fromCharCode(10, 10));
+  }
+  function paintCle() {
+    var wrap = el('div');
+    function render() {
+      wrap.innerHTML = '';
+      var card = el('div', 'aiArrCard');
+      var head = el('button', 'aiArrHead'); head.type = 'button'; head.setAttribute('aria-expanded', cleOpen ? 'true' : 'false');
+      head.appendChild(el('span', 'aiArrTitle', cleOpen ? tr('Noèsis utilise mon IA') : tr('Avancé')));
+      if (window.TMT && TMT.ui && TMT.ui.chev) head.appendChild(TMT.ui.chev(cleOpen));
+      head.addEventListener('click', function () {
+        cleOpen = !cleOpen;
+        if (cleOpen && !cleInfo) call('GET', '/api/ai-key').then(function (d) { cleInfo = d; render(); }, function () { cleInfo = { configured: false }; render(); });
+        render();
+      });
+      card.appendChild(head);
+      wrap.appendChild(card);
+      if (!cleOpen || !cleInfo) return;
+      if (cleInfo.configured) {
+        var row = el('div', 'aiArrKeyRow'); row.appendChild(el('span', 'spHint', tr('Clé enregistrée') + ' (' + tr('se termine par') + ' ' + cleInfo.last4 + ')'));
+        var rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.title = tr('Retirer'); rm.setAttribute('aria-label', tr('Retirer'));
+        rm.addEventListener('click', function () {
+          var run = function () { return call('DELETE', '/api/ai-key').then(function () { cleInfo = { configured: false }; cleAccepte = false; cleMsg = ''; render(); }, function (e) { cleMsg = e.message; render(); }); };
+          if (window.TMT && typeof window.TMT.confirmDelete === 'function') window.TMT.confirmDelete({ title: tr('Retirer la clé ?'), text: tr("Noèsis n'utilisera plus ta clé : les fonctions IA reprendront avec le crédit de Noèsis."), onConfirm: run }); else run();
+        });
+        row.appendChild(rm); card.appendChild(row);
+      } else {
+        var inp = el('input', 'aiConnectField'); inp.type = 'password'; inp.placeholder = tr('Clé API'); inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', tr('Clé API'));
+        card.appendChild(inp);
+        var lab = el('label', 'spChk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = cleAccepte; lab.appendChild(cb);
+        var sp = el('span'); sp.appendChild(document.createTextNode(tr("J'accepte les") + ' '));
+        var lk = el('a', null, tr('conditions de connexion')); lk.href = '#'; sp.appendChild(lk); lab.appendChild(sp);
+        lk.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (window.TMT && TMT.ui && TMT.ui.confirm) TMT.ui.confirm(conditionsCle(), { choices: [{ value: true, label: tr('Fermer') }] }); });
+        card.appendChild(lab);
+        var go = el('button', 'spO spMain', tr('Enregistrer')); go.type = 'button'; go.disabled = true;
+        var upd = function () { cleAccepte = cb.checked; go.disabled = !(cleAccepte && inp.value.trim()); };
+        cb.addEventListener('change', upd); inp.addEventListener('input', upd);
+        go.addEventListener('click', function () {
+          if (go.disabled) return; go.disabled = true; cleMsg = '';
+          call('PUT', '/api/ai-key', { provider: 'anthropic', key: inp.value.trim() }).then(function (d) { cleInfo = d; cleMsg = ''; render(); }, function (e) { cleMsg = e.message; render(); });
+        });
+        card.appendChild(go);
+      }
+      if (cleMsg) card.appendChild(el('p', 'spHint', cleMsg));
+    }
+    render();
+    return wrap;
   }
 
   function paint(data, msgText) {

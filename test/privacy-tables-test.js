@@ -38,6 +38,7 @@ const P = {
   password_resets: { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte du jeton de réinitialisation (1 h), jamais le jeton lui-même' },
   user_passkeys: { cols: ['userId'], erase: 'cascade', exp: 'NON: clés d\'accès (Face ID) : identifiant public et clé publique, aucun secret' },
   ai_tokens: { cols: ['userId'], erase: 'cascade', exp: 'NON: jetons de connexion IA, secret (empreinte)' },
+  ai_user_keys: { cols: ['userId'], erase: 'cascade', exp: 'NON: clé API personnelle chiffrée, secret (jamais exportée)' },
   ai_token_notifs: { cols: [], erase: 'via', exp: 'NON: journal technique d\'un jeton' },
   ai_write_log: { cols: ['userId'], erase: 'cascade', exp: 'NON: journal technique des écritures de l\'IA du compte (copies de tâches), effacé avec le compte' },
   diag_mesures: { cols: ['userId'], erase: 'cascade', exp: 'NON: mesures de mise en page (staging, sans donnée personnelle), 50 dernières' },

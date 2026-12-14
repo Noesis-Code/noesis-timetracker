@@ -118,6 +118,7 @@ const SUITE_FILES = [
   'signalement-publication-test.js',
   'guard-integrity.js',
   'aibudget-test.js',
+  'cle-api-ia-test.js',
   'changeproposals-test.js',
   'changeproposals-weekly-test.js',
   'hebdo-strategie-test.js',
