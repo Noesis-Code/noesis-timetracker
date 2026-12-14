@@ -442,4 +442,7 @@ label.retVal { cursor: text; }
 .aiArrKeyRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .aiArrCard .aiConnectField { flex: none; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
 .onbActQ { margin: 0 0 12px; font-size: 16px; line-height: 1.4; color: var(--text); }
-.onbExtraActs { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 12px; }
+.onbAddedActs { display: flex; flex-direction: column; margin: 0 0 12px; }
+.onbAddedActs:empty { display: none; }
+.onbAddedRow { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--glass-border); font-size: 16px; color: var(--text); }
+.onbAddedRow .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }

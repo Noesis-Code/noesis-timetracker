@@ -1852,32 +1852,50 @@
     if (ty === 'sante') return t('Quel objectif de santé voulez-vous suivre ?');
     return t('Quelle est votre première activité ?');
   }
-  // Activités supplémentaires : autant qu'on veut, un champ de plus par toucher du bouton « + » ; couleur attribuée à la suite de la palette.
-  function onbAddExtraActivity() {
-    var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'spIn onbExtraName'; inp.maxLength = 60; inp.placeholder = t('Autre activité');
-    $('onbExtraActs').appendChild(inp); try { inp.focus(); } catch (e) { /* rien */ }
+  // Activités ajoutées une à une (14 déc. 2026, Émilien) : « Ajouter une activité » enregistre celle du formulaire (nom + couleur, comme dans Réglages), l'affiche au-dessus et vide le formulaire pour la suivante.
+  var onbAdded = [];
+  function onbAddedPaint() {
+    var box = $('onbAddedActs'); box.innerHTML = '';
+    onbAdded.forEach(function (x) {
+      var row = document.createElement('div'); row.className = 'onbAddedRow';
+      var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = x.color;
+      var nm = document.createElement('span'); nm.textContent = x.name; row.appendChild(dot); row.appendChild(nm); box.appendChild(row);
+    });
+    onbActSync();
   }
-  $('onbAddActivity').addEventListener('click', onbAddExtraActivity);
+  function onbActSync() {
+    var filled = !!$('onbNewActivityName').value.trim();
+    $('onbNewActivitySave').disabled = !(filled || onbAdded.length);
+    $('onbNewActivitySave').textContent = filled || !onbAdded.length ? t('Ajouter') : t('Continuer');
+  }
+  function onbNextColor() {
+    var pal = PALETTES[currentTheme], used = onbAdded.map(function (x) { return x.color; }).concat([onbNewActivityColor]);
+    onbNewActivityColor = pal.filter(function (c) { return used.indexOf(c) < 0; })[0] || pal[onbAdded.length % pal.length];
+    renderColorSwatches($('onbNewActivitySwatches'), onbNewActivityColor, function (c) { onbNewActivityColor = c; });
+  }
+  $('onbAddActivity').addEventListener('click', function () {
+    var name = $('onbNewActivityName').value.trim();
+    if (!name) { try { $('onbNewActivityName').focus(); } catch (e) { /* rien */ } return; }
+    $('onbAddActivity').disabled = true;
+    api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function () {
+      onbAdded.push({ name: name, color: onbNewActivityColor }); $('onbMsg').textContent = ''; $('onbNewActivityName').value = ''; onbNextColor(); onbAddedPaint();
+    }).catch(function (err) { showMsg($('onbMsg'), err.message); }).then(function () { $('onbAddActivity').disabled = false; });
+  });
   function showOnboardingActivitiesStep() {
-    $('onbActQuestion').textContent = onbActQuestionText(); $('onbExtraActs').innerHTML = '';
+    $('onbActQuestion').textContent = onbActQuestionText(); onbAddedPaint();
     if (profile.profileType === undefined) api('GET', '/api/profile/' + profile.id).then(function (p) { profile.profileType = p.profileType || null; profile.profileDetail = p.profileDetail || null; $('onbActQuestion').textContent = onbActQuestionText(); }).catch(function () {}); // reprise : le profil choisi n'est pas encore connu du client
     ['onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('onbActivities').classList.remove('hidden');
     $('onbMsg').textContent = '';
-    $('onbNewActivitySave').disabled = !$('onbNewActivityName').value.trim();
+    onbActSync();
     renderColorSwatches($('onbNewActivitySwatches'), onbNewActivityColor, function (c) { onbNewActivityColor = c; });
   }
-  $('onbNewActivityName').addEventListener('input', function () { $('onbNewActivitySave').disabled = !$('onbNewActivityName').value.trim(); });
+  $('onbNewActivityName').addEventListener('input', onbActSync);
   $('onbNewActivitySave').addEventListener('click', function () {
     var name = $('onbNewActivityName').value.trim();
-    if (!name) return;
+    if (!name && !onbAdded.length) return;
     $('onbNewActivitySave').disabled = true;
-    var list = [{ name: name, color: onbNewActivityColor }], pal = PALETTES[currentTheme], used = [onbNewActivityColor];
-    Array.prototype.forEach.call(document.querySelectorAll('.onbExtraName'), function (el) {
-      var n = el.value.trim(); if (!n) return;
-      var c = pal.filter(function (x) { return used.indexOf(x) < 0; })[0] || pal[used.length % pal.length]; used.push(c); list.push({ name: n, color: c });
-    });
-    list.reduce(function (p, x) { return p.then(function () { return api('POST', '/api/activities', { name: x.name, color: x.color, userId: profile.id }); }); }, Promise.resolve())
+    (name ? api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }) : Promise.resolve())
       .then(function () { onbFinish(); showApp(); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
   });
