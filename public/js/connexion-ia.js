@@ -52,6 +52,44 @@
     return chain.then(function () { shown = null; return refresh(); });
   }
 
+  // Conditions de la connexion d'une IA (14 déc. 2026, Émilien) : une seule case « J'accepte les conditions de connexion », le détail s'ouvre en lisant le lien. Même texte que la section 4.6 de la politique de confidentialité.
+  function conditionsTexte() {
+    return [tr("Ce que votre IA peut faire : lire et modifier, avec votre accès, vos tâches, vos objectifs, vos sessions de temps, votre stratégie et votre calendrier. Chaque modification est inscrite au journal et s'annule pendant 30 jours. Elle n'a accès ni à la Communauté, ni aux messages, ni aux autres membres, ni à votre mot de passe ni à la sécurité du compte."),
+      tr("Ce que Noèsis lit : ce qui passe par les outils de connexion (la catégorie, l'objectif, la nature, la raison et la confiance choisis par votre IA, et vos corrections). Noèsis ne voit jamais les instructions ni le modèle de votre IA."),
+      tr("À quoi cela sert : de façon anonyme et regroupée, à améliorer le classement et le service de Noèsis. Rien n'est revendu."),
+      tr("Votre fournisseur d'IA : tout ce que votre IA lit chez Noèsis est traité selon les conditions de ce fournisseur, hors de Noèsis."),
+      tr("Vous pouvez révoquer l'accès à tout moment, dans Réglages. L'adresse de connexion contient votre accès : ne la partagez pas.")].join(String.fromCharCode(10,10));
+  }
+  // Page « Connecter votre IA » du parcours d'arrivée : deux sections ; « Mon IA utilise Noèsis » (une case, un bouton) et « Noèsis utilise mon IA » (avancé, bientôt).
+  var accepte = false;
+  function paintArrivee(data, msgText, connected) {
+    var card = el('div', 'aiArrCard');
+    card.appendChild(el('div', 'aiArrTitle', tr('Mon IA utilise Noèsis')));
+    if (shown) {
+      card.appendChild(copyLine((data.origin || window.TMT_SERVER_ORIGIN || location.origin) + '/mcp/t/' + shown.token));
+      card.appendChild(el('p', 'spHint', tr("Collez cette adresse dans votre IA (Claude : Paramètres > Connecteurs). Elle ne sera plus affichée.")));
+      var ok = el('button', 'spO spMain', tr("J'ai copié")); ok.type = 'button';
+      ok.addEventListener('click', function () { shown = null; paint(data); });
+      card.appendChild(ok);
+    } else if (connected) {
+      card.appendChild(el('p', 'spHint', tr('Connectée. Vous pouvez la révoquer dans Réglages.')));
+    } else {
+      var lab = el('label', 'spChk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = accepte; lab.appendChild(cb);
+      var sp = el('span'); sp.appendChild(document.createTextNode(tr("J'accepte les ") + ' '));
+      var lk = el('a', null, tr('conditions de connexion')); lk.href = '#'; sp.appendChild(lk); lab.appendChild(sp);
+      lk.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (window.TMT && TMT.ui && TMT.ui.confirm) TMT.ui.confirm(conditionsTexte(), { choices: [{ value: true, label: tr('Fermer') }] }); });
+      card.appendChild(lab);
+      var go = el('button', 'spO spMain', tr('Connecter')); go.type = 'button'; go.disabled = !accepte;
+      cb.addEventListener('change', function () { accepte = cb.checked; go.disabled = !accepte; });
+      go.addEventListener('click', function () { if (!accepte) return; canWrite = true; go.disabled = true; create(data, true).catch(function (e) { paint(data, e.message); }); });
+      card.appendChild(go);
+    }
+    box.appendChild(card);
+    var adv = el('div', 'aiArrCard aiArrAdv'); adv.appendChild(el('span', 'aiArrTitle', tr('Noèsis utilise mon IA'))); adv.appendChild(el('span', 'hint', tr('Bientôt')));
+    box.appendChild(adv);
+    box.appendChild(el('p', 'spMsg', msgText || ''));
+  }
+
   function paint(data, msgText) {
     box.innerHTML = '';
     if (!writeInit) {
@@ -60,6 +98,7 @@
       else { try { canWrite = localStorage.getItem(WKEY) === '1'; } catch (e) {} }
     }
     var connected = data.tokens.length > 0;
+    if (box.closest('#onbAiStep')) return paintArrivee(data, msgText, connected);
     var top = el('div', 'notifRow');
     top.appendChild(el('span', 'notifRowLabel', tr('Connecter mon IA')));
     top.appendChild(el('span', 'hint', connected ? tr('Connectée') : tr('Non connectée')));
