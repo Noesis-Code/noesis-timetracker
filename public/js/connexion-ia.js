@@ -96,8 +96,8 @@
   var cleOpen = false, cleAccepte = false, cleInfo = null, cleMsg = '', cleProv = null, cleMenu = false;
   // IA au choix (14 déc. 2026) : on choisit d'abord l'IA, puis ses étapes pour obtenir une clé API, puis la clé (un seul fournisseur actif par compte).
   var CLE_IA = [
-    { id: 'anthropic', name: 'Claude', steps: ["Ouvrez console.anthropic.com et connectez-vous.", "Allez dans API Keys, puis touchez Create Key.", "Ajoute du crédit (facturation) : l'API est facturée à part de votre abonnement Claude.", "Copiez la clé et collez-la ci-dessous."] },
-    { id: 'openai', name: 'ChatGPT', steps: ["Ouvrez platform.openai.com et connectez-vous.", "Allez dans API keys, puis touchez Create new secret key.", "Ajoute du crédit (facturation) : l'API est facturée à part de votre abonnement ChatGPT.", "Copiez la clé et collez-la ci-dessous."] },
+    { id: 'anthropic', name: 'Claude', steps: ["Ouvrez console.anthropic.com et connectez-vous.", "Allez dans API Keys, puis touchez Create Key.", "Ajoutez du crédit (facturation) : l'API est facturée à part de votre abonnement Claude.", "Copiez la clé et collez-la ci-dessous."] },
+    { id: 'openai', name: 'ChatGPT', steps: ["Ouvrez platform.openai.com et connectez-vous.", "Allez dans API keys, puis touchez Create new secret key.", "Ajoutez du crédit (facturation) : l'API est facturée à part de votre abonnement ChatGPT.", "Copiez la clé et collez-la ci-dessous."] },
     { id: 'google', name: 'Gemini', steps: ["Ouvrez aistudio.google.com et connectez-vous.", "Touchez Get API key, puis Create API key.", "Copiez la clé et collez-la ci-dessous."] }
   ];
   function cleIa(id) { for (var i = 0; i < CLE_IA.length; i++) if (CLE_IA[i].id === id) return CLE_IA[i]; return null; }
