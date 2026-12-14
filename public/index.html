@@ -203,6 +203,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .spChk input:checked { background: var(--purple); border-color: var(--purple); }   /* cochée = carré violet de l'app (même violet que Continuer) avec coche sombre ; décochée = verre */
 #bootSplash .spChk input:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 #bootSplash .spChk a { color: #C4B9E6; }
+#bootSplash .bsFaceIco { display: block; margin: 8px auto 4px; }
 #bootSplash .bsRows { display: flex; flex-direction: column; margin: 0; }
 #bootSplash .bsRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0; margin: 0; background: none; border: 0; border-bottom: 1px solid rgba(243, 238, 232, .12); border-radius: 0; font: inherit; font-size: 15px; line-height: 1.4; color: #F3EEE8; text-align: left; }
 #bootSplash button.bsRow { cursor: pointer; width: 100%; }
@@ -450,7 +451,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
-        if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
+        if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsFaceView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
         if (bsReset && bsResetFromLock) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // code du « Mot de passe oublié » lancé depuis le verrou : ✕ = déconnexion locale
         if (bsRelogin) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         bsResetAll(); sheet(false); return; // ✕ = tout repart de zéro (courriel, code, mots de passe, case des conditions) : rien ne reste en mémoire
@@ -471,7 +472,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsFaceView: 'Connexion rapide avec Face ID', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -594,8 +595,32 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     // Continuer d'un écran à l'autre (le champ de l'écran suivant se vide pour la confirmation).
     function pwdNext(from) {
       if (from === 'new') { if ($b('bsPwdNewGo').disabled) return; $b('bsPwdConfirm').value = ''; view('bsPwdConfView', T('Confirmez votre mot de passe')); pwdState(); }
-      else if (from === 'conf') { if ($b('bsPwdConfGo').disabled) return; if (bsNoTerms || bsReset) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
+      else if (from === 'conf') {
+        if ($b('bsPwdConfGo').disabled) return;
+        if (bsReset) { savePwd(); return; } // mot de passe oublié : compte déjà configuré, pas de Face ID ici
+        // Face ID (14 déc. 2026, Émilien) : juste après les mots de passe, avant les politiques ; sauté quand l'appareil n'a pas de biométrie (ordinateur).
+        var probe = (window.TMT && TMT.lock && TMT.lock.faceIdProbe) ? TMT.lock.faceIdProbe().then(function (ok) { return !!ok; }, function () { return false; }) : Promise.resolve(false);
+        $b('bsPwdConfGo').disabled = true;
+        probe.then(function (ok) { if (ok) faceShow(); else afterFace(); });
+      }
       else if (from === 'legal') { if (!$b('bsLegalGo').disabled) savePwd(); }
+    }
+    // Écran Face ID dans la feuille d'accueil : dessin du visage, « Passer » en texte au-dessus de « Continuer » ; « Continuer » vérifie vraiment la biométrie (échec ou annulation = on reste ici, rien d'enregistré).
+    function faceShow() {
+      var droid = /Android/.test(navigator.userAgent || '');
+      var ttl = T(droid ? 'Connexion rapide avec la biométrie' : 'Connexion rapide avec Face ID');
+      $b('bsFaceTxt').textContent = T(droid ? 'Ouvrez Noèsis avec votre empreinte ou votre visage, sans retaper votre mot de passe.' : 'Ouvrez Noèsis d’un regard, sans retaper votre mot de passe.');
+      view('bsFaceView', ttl); $b('bsFaceGo').disabled = false; $b('bsFaceSkip').disabled = false;
+    }
+    function afterFace() { if (bsNoTerms) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
+    function faceGo() {
+      $b('bsFaceGo').disabled = true; $b('bsFaceSkip').disabled = true; say('');
+      var run = (window.TMT && TMT.lock && TMT.lock.faceIdAccept) ? TMT.lock.faceIdAccept() : Promise.resolve(false);
+      run.then(function (ok) { return !!ok; }, function () { return false; }).then(function (ok) {
+        if (ok) { afterFace(); return; }
+        $b('bsFaceGo').disabled = false; $b('bsFaceSkip').disabled = false;
+        say(T('La vérification n’a pas abouti. Réessayez, ou passez cette étape.'));
+      });
     }
     // Réinitialisation complète de la feuille d'accueil (13 déc. 2026, demande d'Émilien) : la croix efface tout ce qui a été saisi ; il faut tout reprendre du début.
     function bsResetAll() {
@@ -710,6 +735,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       else if (t.closest('#bsPwdNewGo')) pwdNext('new');
       else if (t.closest('#bsPwdConfGo')) pwdNext('conf');
       else if (t.closest('#bsLegalGo')) pwdNext('legal');
+      else if (t.closest('#bsFaceGo')) faceGo();
+      else if (t.closest('#bsFaceSkip')) afterFace();
       else if (t.closest('#bsPassGo')) verifyCode();
       else if (t.closest('#bsTermsLink')) { e.preventDefault(); $b('onbLegalTermsLink').click(); }
       else if (t.closest('#bsPrivacyLink')) { e.preventDefault(); $b('onbPrivacyPolicyLink').click(); }
@@ -994,6 +1021,16 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
       <button type="button" class="spO spMain" id="bsPwdConfGo" disabled>Continuer</button>
     </form>
+    <!-- Face ID (14 déc. 2026, Émilien) : juste après les mots de passe, avant les politiques ; même fenêtre montante que les autres vues, dessin du visage, « Passer » en simple texte au-dessus de « Continuer ». -->
+    <div class="bsView" id="bsFaceView" hidden>
+      <svg class="bsFaceIco" viewBox="0 0 96 96" width="96" height="96" fill="none" stroke="#9C8CC8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M30 10H20a10 10 0 0 0-10 10v10M66 10h10a10 10 0 0 1 10 10v10M30 86H20a10 10 0 0 1-10-10V66M66 86h10a10 10 0 0 0 10-10V66"/>
+        <path d="M35 35v8M61 35v8M48 36v14c0 2-1 3-3 3M34 63c8 8 20 8 28 0"/>
+      </svg>
+      <p class="spHint" id="bsFaceTxt"></p>
+      <button type="button" class="spLk" id="bsFaceSkip">Passer</button>
+      <button type="button" class="spO spMain" id="bsFaceGo">Continuer</button>
+    </div>
     <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Conditions et politiques », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
     <div class="bsView" id="bsLegalView" hidden>
       <div class="bsRows">

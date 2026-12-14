@@ -1967,6 +1967,7 @@
   // Face ID (13 déc. 2026) : étape sautée (enregistrée côté serveur sans rien afficher) quand l'appareil n'a pas de biométrie (ordinateur) ; résultat gardé pour tout le parcours.
   var onbFaceOk = null;
   function onbFaceProbe() {
+    return Promise.resolve(false); // 14 déc. 2026 (Émilien) : Face ID n'est plus une étape de ce parcours ; il vient juste après la création du mot de passe (feuille d'accueil, vue bsFaceView)
     if (onbFaceOk !== null) return Promise.resolve(onbFaceOk);
     if (!(window.TMT && TMT.lock && TMT.lock.faceIdProbe)) return Promise.resolve(false);
     return TMT.lock.faceIdProbe().then(function (ok) { onbFaceOk = !!ok; return onbFaceOk; }, function () { return false; });
