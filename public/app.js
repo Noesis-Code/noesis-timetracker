@@ -1915,11 +1915,11 @@
     if (!sheet || !sheet.animate || reduce) { change(); return; }
     var fwd = dir !== 'back', ease = 'cubic-bezier(.22, .61, .36, 1)', dx = fwd ? 36 : -36;
     var ghost = sheet.cloneNode(true); // copie de l'écran quitté : seul son contenu s'anime, par-dessus le nouveau
-    ghost.removeAttribute('id'); ghost.setAttribute('inert', ''); ghost.setAttribute('aria-hidden', 'true');
-    [].forEach.call(ghost.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+    var isSteps = sheet.id === 'onbSteps', outs = onbParts(ghost, isSteps); // AVANT de retirer les identifiants : onbParts repère l'étape visible par son id (sinon la page quittée ne glisse pas et reste figée sous la nouvelle)
+    ghost.setAttribute('inert', ''); ghost.setAttribute('aria-hidden', 'true'); // les identifiants de la copie restent : les règles CSS en #onbSteps (titre violet, police) s'y appliquent encore, sinon le titre devient blanc et change de format ; l'original est avant dans la page, donc c'est lui que $() trouve
     ghost.style.cssText = 'background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;pointer-events:none;z-index:3;animation:none;overflow:hidden';
     [].forEach.call(ghost.querySelectorAll('.cmpClose'), function (n) { n.style.display = 'none'; });
-    var isSteps = sheet.id === 'onbSteps', outs = onbParts(ghost, isSteps), top = sheet.scrollTop;
+    var top = sheet.scrollTop;
     sheet.parentNode.insertBefore(ghost, sheet.nextSibling);
     ghost.scrollTop = top;
     change();
