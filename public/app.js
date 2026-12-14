@@ -1937,7 +1937,7 @@
   }
   // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
   function onbSheetOpen(id) {
-    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
     var st = $('onbSteps'); st.scrollTop = 0; st.style.overflowY = 'hidden'; // la page derrière ne bouge pas tant qu'une fenêtre est ouverte (sinon elle défile et cache les champs)
     $('onbSheetOv').classList.add('open');
     if (id === 'onbSheetOther') {
@@ -1946,16 +1946,15 @@
       setTimeout(function () { try { $('onbOtherText').focus(); } catch (e) { /* rien */ } }, 350);
     }
     if (id === 'onbSheetPhone') setTimeout(function () { try { $('onbPhoneCode').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 350); // sans défilement : sinon la page derrière glisse et la feuille monte trop haut
-    if (id === 'onbSheetCc') { var lst = $('onbCcList'), cur = lst.querySelector('.on'); lst.scrollTop = cur ? Math.max(0, cur.offsetTop - lst.offsetTop - 96) : 0; } // la liste s'ouvre sur le pays choisi
   }
   function onbSheetClose() {
     if ($('onbSheetPhone').classList.contains('open')) onbDetailSync(); // fenêtre du code fermée : le bouton Continuer redevient actif
-    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
     $('onbSheetOv').classList.remove('open'); $('onbSteps').style.overflowY = '';
     try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* rien */ }
   }
   $('onbSteps').addEventListener('scroll', function () { if (this.scrollTop && $('onbSheetOv').classList.contains('open')) this.scrollTop = 0; }); // filet : fenêtre ouverte = page derrière immobile
-  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
+  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
   window.addEventListener('keyboardWillShow', function (e) { onbKb(e && e.keyboardHeight); });
   window.addEventListener('keyboardWillHide', function () { onbKb(0); });
   function onbShowStepPanel(id) {
@@ -2091,9 +2090,14 @@
   function onbCcPaint() { if (onbCc) $('onbDetailCcLabel').innerHTML = '<span>' + onbCcFlag(onbCc.iso) + ' +' + onbCc.code + '</span><span aria-hidden="true">▾</span>'; }
   function onbCcPick(iso) {
     var rows = $('onbCcList').children, hit = null;
-    Array.prototype.forEach.call(rows, function (r) { var on = r.getAttribute('data-iso') === iso; r.classList.toggle('on', on); if (on) hit = r; });
+    Array.prototype.forEach.call(rows, function (r) { var on = r.getAttribute('data-iso') === iso; r.classList.toggle('active', on); if (on) hit = r; });
     if (hit) onbCc = { iso: iso, code: hit.getAttribute('data-code') };
     onbDraft.cc = iso; onbCcPaint();
+  }
+  function onbCcMenu(open) { // menu déroulant du pays : un toucher sur l'étiquette l'ouvre/le ferme ; il s'ouvre sur le pays choisi
+    var m = $('onbCcList'); if (open === undefined) open = m.classList.contains('hidden');
+    m.classList.toggle('hidden', !open); $('onbDetailCcLabel').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var cur = m.querySelector('.active'); if (cur) m.scrollTop = Math.max(0, cur.offsetTop - 96); }
   }
   function onbCcInit() {
     var box = $('onbCcList'); if (box.children.length) return;
@@ -2101,10 +2105,10 @@
     var list = ONB_CC.split(',').map(function (x) { var iso = x.slice(0, 2); return { iso: iso, code: x.slice(2), name: (nm && nm.of(iso)) || iso }; });
     list.sort(function (p, q) { return p.name.localeCompare(q.name, 'fr'); });
     list.forEach(function (c) {
-      var r = document.createElement('button'); r.type = 'button'; r.className = 'spCcRow'; r.setAttribute('data-iso', c.iso); r.setAttribute('data-code', c.code);
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'statsPeriodMenuItem spCcRow'; r.setAttribute('data-iso', c.iso); r.setAttribute('data-code', c.code);
       r.innerHTML = '<span aria-hidden="true">' + onbCcFlag(c.iso) + '</span><span class="spCcName"></span><span class="spCcCode">+' + c.code + '</span>';
       r.querySelector('.spCcName').textContent = c.name;
-      r.addEventListener('click', function () { onbCcPick(c.iso); onbSheetClose(); onbDetailSync(); });
+      r.addEventListener('click', function () { onbCcPick(c.iso); onbCcMenu(false); onbDetailSync(); });
       box.appendChild(r);
     });
     var reg = ((navigator.language || '').split('-')[1] || '').toUpperCase(); if (!box.querySelector('[data-iso="' + reg + '"]')) reg = 'CA';
@@ -2161,8 +2165,8 @@
   $('onbDetailCompany').addEventListener('input', function () { onbDraft.company = $('onbDetailCompany').value; onbDetailSync(); });
   $('onbDetailDomain').addEventListener('change', function () { onbDraft.domain = $('onbDetailDomain').value; onbDetailSync(); });
   $('onbDetailPhone').addEventListener('input', function () { onbDraft.phone = $('onbDetailPhone').value; onbDetailSync(); });
-  $('onbDetailCcLabel').addEventListener('click', function () { onbSheetOpen('onbSheetCc'); });
-  $('onbSheetCcClose').addEventListener('click', onbSheetClose);
+  $('onbDetailCcLabel').addEventListener('click', function (e) { e.stopPropagation(); onbCcMenu(); });
+  document.addEventListener('click', function (e) { var m = $('onbCcList'); if (m && !m.classList.contains('hidden') && !e.target.closest('#onbCcList')) onbCcMenu(false); });
   $('onbDetailNext').addEventListener('click', function () {
     if (!onbPhoneOnly && $('onbDetailNext').disabled) return;
     $('onbDetailNext').disabled = true;
