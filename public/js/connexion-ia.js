@@ -93,9 +93,16 @@
   }
 
   // « Noèsis utilise mon IA » (14 déc. 2026) : ligne repliée « Avancé » (chevron à droite, R21) ; dépliée, la clé API de l'utilisateur (chiffrée côté serveur, jamais réaffichée).
-  var cleOpen = false, cleAccepte = false, cleInfo = null, cleMsg = '';
+  var cleOpen = false, cleAccepte = false, cleInfo = null, cleMsg = '', cleProv = null, cleMenu = false;
+  // IA au choix (14 déc. 2026) : on choisit d'abord l'IA, puis ses étapes pour obtenir une clé API, puis la clé (un seul fournisseur actif par compte).
+  var CLE_IA = [
+    { id: 'anthropic', name: 'Claude', steps: ["Ouvre console.anthropic.com et connecte-toi.", "Va dans API Keys, puis touche Create Key.", "Ajoute du crédit (facturation) : l'API est facturée à part de ton abonnement Claude.", "Copie la clé et colle-la ci-dessous."] },
+    { id: 'openai', name: 'ChatGPT', steps: ["Ouvre platform.openai.com et connecte-toi.", "Va dans API keys, puis touche Create new secret key.", "Ajoute du crédit (facturation) : l'API est facturée à part de ton abonnement ChatGPT.", "Copie la clé et colle-la ci-dessous."] },
+    { id: 'google', name: 'Gemini', steps: ["Ouvre aistudio.google.com et connecte-toi.", "Touche Get API key, puis Create API key.", "Copie la clé et colle-la ci-dessous."] }
+  ];
+  function cleIa(id) { for (var i = 0; i < CLE_IA.length; i++) if (CLE_IA[i].id === id) return CLE_IA[i]; return null; }
   function conditionsCle() {
-    return [tr("Noèsis envoie à ton fournisseur, avec ta clé, les données nécessaires pour organiser tes tâches."),
+    return [tr("Noèsis envoie au fournisseur que tu as choisi (Anthropic, OpenAI ou Google), avec ta clé, les données nécessaires pour organiser tes tâches."),
       tr("Les coûts sont à ta charge, chez ton fournisseur."),
       tr("Ta clé est chiffrée, jamais affichée, et tu peux la retirer à tout moment."),
       tr("Noèsis ne voit pas tes autres données chez ce fournisseur.")].join(String.fromCharCode(10, 10));
@@ -117,7 +124,7 @@
       wrap.appendChild(card);
       if (!cleOpen || !cleInfo) return;
       if (cleInfo.configured) {
-        var row = el('div', 'aiArrKeyRow'); row.appendChild(el('span', 'spHint', tr('Clé enregistrée') + ' (' + tr('se termine par') + ' ' + cleInfo.last4 + ')'));
+        var row = el('div', 'aiArrKeyRow'); var savedIa = cleIa(cleInfo.provider); row.appendChild(el('span', 'spHint', tr('Clé enregistrée') + ' (' + (savedIa ? savedIa.name + ', ' : '') + tr('se termine par') + ' ' + cleInfo.last4 + ')'));
         var rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.title = tr('Retirer'); rm.setAttribute('aria-label', tr('Retirer'));
         rm.addEventListener('click', function () {
           var run = function () { return call('DELETE', '/api/ai-key').then(function () { cleInfo = { configured: false }; cleAccepte = false; cleMsg = ''; render(); }, function (e) { cleMsg = e.message; render(); }); };
@@ -125,6 +132,28 @@
         });
         row.appendChild(rm); card.appendChild(row);
       } else {
+        // 1. Choix de l'IA : menu déroulant en verre (.statsPeriodMenu, comme le pays du téléphone).
+        var pw = el('div', 'statsPeriodMenuWrap aiArrPickWrap');
+        var pb = el('button', 'aiArrPick'); pb.type = 'button'; pb.setAttribute('aria-expanded', cleMenu ? 'true' : 'false');
+        pb.appendChild(el('span', null, cleProv ? cleIa(cleProv).name : tr('Choisir mon IA')));
+        if (window.TMT && TMT.ui && TMT.ui.chev) pb.appendChild(TMT.ui.chev(cleMenu));
+        pb.addEventListener('click', function () { cleMenu = !cleMenu; render(); });
+        pw.appendChild(pb);
+        if (cleMenu) {
+          var pm = el('div', 'statsPeriodMenu aiArrPickMenu');
+          CLE_IA.forEach(function (ia) {
+            var it = el('button', 'statsPeriodMenuItem' + (ia.id === cleProv ? ' active' : ''), ia.name); it.type = 'button';
+            it.addEventListener('click', function () { cleProv = ia.id; cleMenu = false; cleMsg = ''; render(); });
+            pm.appendChild(it);
+          });
+          pw.appendChild(pm);
+        }
+        card.appendChild(pw);
+        if (!cleProv) { if (cleMsg) card.appendChild(el('p', 'spHint', cleMsg)); return; }
+        // 2. Étapes propres à cette IA.
+        var st = el('ol', 'aiArrSteps');
+        cleIa(cleProv).steps.forEach(function (s) { st.appendChild(el('li', null, tr(s))); });
+        card.appendChild(st);
         var inp = el('input', 'aiConnectField'); inp.type = 'password'; inp.placeholder = tr('Clé API'); inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('aria-label', tr('Clé API'));
         card.appendChild(inp);
         var lab = el('label', 'spChk'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = cleAccepte; lab.appendChild(cb);
@@ -137,7 +166,7 @@
         cb.addEventListener('change', upd); inp.addEventListener('input', upd);
         go.addEventListener('click', function () {
           if (go.disabled) return; go.disabled = true; cleMsg = '';
-          call('PUT', '/api/ai-key', { provider: 'anthropic', key: inp.value.trim() }).then(function (d) { cleInfo = d; cleMsg = ''; render(); }, function (e) { cleMsg = e.message; render(); });
+          call('PUT', '/api/ai-key', { provider: cleProv, key: inp.value.trim() }).then(function (d) { cleInfo = d; cleMsg = ''; render(); }, function (e) { cleMsg = e.message; render(); });
         });
         card.appendChild(go);
       }

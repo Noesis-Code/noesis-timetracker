@@ -6,7 +6,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 
-const PROVIDERS = ['anthropic']; // extensible : un fournisseur de plus = une entrée ici + sa validation dans validate()
+const PROVIDERS = ['anthropic', 'openai', 'google']; // un seul fournisseur actif par compte (enregistrer remplace) ; un de plus = une entrée ici + aiproviders.js
 db.exec(`
 CREATE TABLE IF NOT EXISTS ai_user_keys (
   userId TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -56,6 +56,13 @@ function remove(userId) { return db.prepare('DELETE FROM ai_user_keys WHERE user
 
 // Validation par un appel minimal (1 jeton de sortie, modèle léger) avec la clé proposée.
 async function validate(provider, key) {
+  if (provider === 'openai' || provider === 'google') { // liste des modèles : aucun nom de modèle, aucun jeton consommé
+    let r;
+    try { r = await require('./aiproviders').validateKey(provider, key); } catch (e) { throw httpError(502, 'Impossible de vérifier la clé pour le moment. Réessaie.'); }
+    if (r.invalid) throw httpError(400, "Cette clé n'est pas valide. Vérifie-la chez ton fournisseur.");
+    if (!r.ok && r.status !== 429) throw httpError(400, "Cette clé n'a pas pu être vérifiée (réponse du fournisseur : " + r.status + ').');
+    return true;
+  }
   if (provider !== 'anthropic') throw httpError(400, 'Fournisseur non pris en charge.');
   const ab = require('./aibudget');
   let res;

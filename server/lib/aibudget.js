@@ -524,6 +524,9 @@ async function fetchAnthropic(feature, url, init, userId, opts) {
   // Clé API personnelle (« Noèsis utilise mon IA ») : l'appel part avec la clé de l'utilisateur, à ses frais ; aucun budget ni plafond Noèsis, rien au journal de coût.
   const own = forced ? { key: opts.apiKey } : (uid !== SYSTEM_USER ? require('./aikey').getKey(uid) : null);
   if (own) {
+    if (own.provider && own.provider !== 'anthropic') { // OpenAI / Google : requête traduite, réponse au format Anthropic (aiproviders.js)
+      return require('./aiproviders').call(own.provider, own.key, init && typeof init.body === 'string' ? { ...init, body: aiscrub.scrubBody(init.body) } : init, fetchWithRetry);
+    }
     init = compatSonnet5(init);
     const headers = { ...((init && init.headers) || {}), 'x-api-key': own.key };
     return fetchWithRetry(url || ANTHROPIC_URL, { ...init, headers, body: init && typeof init.body === 'string' ? aiscrub.scrubBody(init.body) : (init && init.body) });
