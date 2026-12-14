@@ -2103,6 +2103,8 @@
     var okName = onbPhoneOnly || (!!$('onbDetailName').value.trim() && !!$('onbDetailLast').value.trim() && (!onbIsCompany() || (!!$('onbDetailCompany').value.trim() && !!$('onbDetailDomain').value)));
     var okPhone = !onbNeedsPhone() || !!(window.Saisie && Saisie.toE164($('onbDetailPhone').value));
     $('onbDetailNext').disabled = !(okName && okPhone);
+    var phoneTyped = $('onbDetailPhone').value.trim(), phoneHint = t("Indiquez le numéro avec l'indicatif du pays, par exemple +33 6 56 69 94 65.");
+    if (onbNeedsPhone() && phoneTyped && !(window.Saisie && Saisie.toE164(phoneTyped))) showMsg($('onbMsg'), phoneHint, false); else if ($('onbMsg').textContent === phoneHint) $('onbMsg').textContent = '';
   }
   function onbOtpPaint() { var v = $('onbPhoneCode').value, bx = $('onbPhoneOtp').children; for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i); }
   function onbResendTick() {

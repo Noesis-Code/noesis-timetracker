@@ -193,7 +193,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   const pub = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), app_ = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
   assert(/id="bsPhoneView"/.test(html) && /id="bsPhone"[^>]*type="tel"|type="tel"[^>]*id="bsPhone"/.test(html) && /Entrez le code'/.test(html) && /forgot-sms/.test(html) && /reset-sms-verify/.test(html) && /reset-sms'/.test(html) && !/forgot-code|reset-code/.test(html), '9 la feuille : « Mot de passe oublié » passe par le texto (forgot-sms, reset-sms-verify, reset-sms), plus de route courriel');
-  assert(/id="onbDetailPhone"/.test(html) && /id="onbPhoneCode"/.test(html) && /class="bsOtp hidden" id="onbPhoneOtp"/.test(html), '9 Détails : champ du numéro et 6 cases (même composant bsOtp que le code courriel)');
+  assert(/id="onbDetailPhone"/.test(html) && /id="onbPhoneCode"/.test(html) && /class="bsOtp" id="onbPhoneOtp"/.test(html) && html.includes('id="onbSheetPhone"'), '9 Détails : champ du numéro et 6 cases (même composant bsOtp que le code courriel)');
   assert(/phone-code/.test(app_) && /phone-verify/.test(app_) && /onbPhoneOnlyStart/.test(app_) && /phoneVerified === false/.test(app_), '9 le client demande le code, le vérifie, et propose « Vérifiez votre numéro » aux anciens comptes');
   assert(!/bsBack'\)\.hidden = false/.test(html) && /\$b\('bsBack'\)\.hidden = bsReset/.test(html), '9 code du mot de passe oublié : un seul lien (« Changer de courriel » masqué)');
 

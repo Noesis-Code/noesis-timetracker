@@ -22,7 +22,7 @@
   function toE164(v) {
     var raw = normalizePhone(v).replace(/\s*(poste|ext\.?|x)\s*\d+\s*$/i, ''), plus = raw.charAt(0) === '+' || raw.slice(0, 2) === '00', d = raw.replace(/\D/g, '');
     if (raw.slice(0, 2) === '00') d = d.slice(2);
-    if (!plus) { if (d.length === 10) d = '1' + d; else if (!(d.length === 11 && d.charAt(0) === '1')) return ''; }
+    if (!plus) { if (d.length === 10) d = '1' + d; else if (!(d.length === 11 && d.charAt(0) === '1')) return ''; if (!/^1[2-9]\d{2}[2-9]\d{6}$/.test(d)) return ''; } // sans « + » : seulement un vrai numéro nord-américain (indicatif régional 2 à 9) ; un 06… français sans +33 devenait +1 06… et ne recevait jamais de texto
     return d.length >= 8 && d.length <= 15 && d.charAt(0) !== '0' ? '+' + d : '';
   }
 
