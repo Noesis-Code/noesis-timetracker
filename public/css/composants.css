@@ -435,3 +435,6 @@ label.retVal { cursor: text; }
 .aiArrCard .spO { height: 48px; border-radius: 24px; border: 1px solid var(--purple); background: var(--purple); color: var(--on-action); font: 500 16px inherit; font-family: inherit; cursor: pointer; }
 .aiArrCard .spO:disabled { opacity: .5; cursor: default; }
 .aiArrCard .spHint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-light); }
+.aiArrSteps { list-style: none; counter-reset: aiStep; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.aiArrSteps li { counter-increment: aiStep; display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.4; color: var(--text); }
+.aiArrSteps li::before { content: counter(aiStep); flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--purple); color: var(--on-action); font-size: 13px; font-weight: 500; }

@@ -67,7 +67,10 @@
     card.appendChild(el('div', 'aiArrTitle', tr('Mon IA utilise Noèsis')));
     if (shown) {
       card.appendChild(copyLine((data.origin || window.TMT_SERVER_ORIGIN || location.origin) + '/mcp/t/' + shown.token));
-      card.appendChild(el('p', 'spHint', tr("Collez cette adresse dans votre IA (Claude : Paramètres > Connecteurs). Elle ne sera plus affichée.")));
+      // Étapes à suivre (14 déc. 2026, Émilien) : numérotées, bien marquées, sous l'adresse.
+      var steps = el('ol', 'aiArrSteps');
+      [tr("Copiez l'adresse ci-dessus (elle ne sera plus affichée)."), tr("Ouvrez votre IA (Claude, ChatGPT…) : Paramètres, puis Connecteurs."), tr("Touchez « Ajouter un connecteur personnalisé »."), tr("Collez l'adresse, puis validez."), tr("Revenez ici et touchez « J'ai copié ».")].forEach(function (s) { steps.appendChild(el('li', null, s)); });
+      card.appendChild(steps);
       var ok = el('button', 'spO spMain', tr("J'ai copié")); ok.type = 'button';
       ok.addEventListener('click', function () { shown = null; paint(data); });
       card.appendChild(ok);
