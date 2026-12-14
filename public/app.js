@@ -1841,7 +1841,26 @@
 
   // ----- Étape « Créez vos activités » (compte individu) : une première activité obligatoire ; le bouton Ajouter la crée puis ouvre l'app -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
+  // Question personnalisée selon le profil choisi (14 déc. 2026, Émilien) : une phrase au-dessus du champ de la première activité.
+  function onbActQuestionText() {
+    var ty = profile.profileType, de = profile.profileDetail;
+    if (ty === 'art') return t('En quoi consiste votre art, quel est votre style ?');
+    if (ty === 'affaires') return de === 'independant' ? t('Quel service ou quel métier exercez-vous ?') : t('Quelle est votre activité principale ?');
+    if (ty === 'carriere') return t('Dans quel domaine bâtissez-vous votre carrière ?');
+    if (ty === 'etudes') return t('Qu’étudiez-vous ?');
+    if (ty === 'famille') return t('Quel projet familial voulez-vous faire avancer ?');
+    if (ty === 'sante') return t('Quel objectif de santé voulez-vous suivre ?');
+    return t('Quelle est votre première activité ?');
+  }
+  // Activités supplémentaires : autant qu'on veut, un champ de plus par toucher du bouton « + » ; couleur attribuée à la suite de la palette.
+  function onbAddExtraActivity() {
+    var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'spIn onbExtraName'; inp.maxLength = 60; inp.placeholder = t('Autre activité');
+    $('onbExtraActs').appendChild(inp); try { inp.focus(); } catch (e) { /* rien */ }
+  }
+  $('onbAddActivity').addEventListener('click', onbAddExtraActivity);
   function showOnboardingActivitiesStep() {
+    $('onbActQuestion').textContent = onbActQuestionText(); $('onbExtraActs').innerHTML = '';
+    if (profile.profileType === undefined) api('GET', '/api/profile/' + profile.id).then(function (p) { profile.profileType = p.profileType || null; profile.profileDetail = p.profileDetail || null; $('onbActQuestion').textContent = onbActQuestionText(); }).catch(function () {}); // reprise : le profil choisi n'est pas encore connu du client
     ['onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('onbActivities').classList.remove('hidden');
     $('onbMsg').textContent = '';
@@ -1853,7 +1872,12 @@
     var name = $('onbNewActivityName').value.trim();
     if (!name) return;
     $('onbNewActivitySave').disabled = true;
-    api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id })
+    var list = [{ name: name, color: onbNewActivityColor }], pal = PALETTES[currentTheme], used = [onbNewActivityColor];
+    Array.prototype.forEach.call(document.querySelectorAll('.onbExtraName'), function (el) {
+      var n = el.value.trim(); if (!n) return;
+      var c = pal.filter(function (x) { return used.indexOf(x) < 0; })[0] || pal[used.length % pal.length]; used.push(c); list.push({ name: n, color: c });
+    });
+    list.reduce(function (p, x) { return p.then(function () { return api('POST', '/api/activities', { name: x.name, color: x.color, userId: profile.id }); }); }, Promise.resolve())
       .then(function () { onbFinish(); showApp(); })
       .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
   });

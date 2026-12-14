@@ -1166,10 +1166,12 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <div id="onbActivities" class="cmpGlass cmpSheetFull hidden">
       <button type="button" class="cmpClose" id="onbActivitiesBack" aria-label="Retour"></button>
       <p class="lead">Créez vos activités</p>
-      <p class="spHint">Choisissez votre première activité et une couleur. Vous pourrez en ajouter ou en modifier plus tard dans Réglages.</p>
+      <p class="onbActQ" id="onbActQuestion"></p>
       <input type="text" class="spIn" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
       <p class="colorPickLabel">Couleur</p>
       <div id="onbNewActivitySwatches" class="colorSwatches"></div>
+      <div id="onbExtraActs" class="onbExtraActs"></div>
+      <button type="button" class="cmpAdd" id="onbAddActivity"><b>+</b>Ajouter une activité</button>
       <button id="onbNewActivitySave" class="spO spMain cmpSheetCta" disabled>Ajouter</button>
     </div>
 
