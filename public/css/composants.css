@@ -412,3 +412,15 @@ label.retVal { cursor: text; }
 .spReq i { font-style: normal; visibility: hidden; }
 .spReq b { font-weight: 400; color: var(--danger); margin-left: 2px; }
 .spReqWrap:has(> input:placeholder-shown) > .spReq, .spReqWrap:has(> select option[value=""]:checked) > .spReq { display: flex; }
+/* Téléphone avec pays (14 déc. 2026, Émilien) : composant unique ; pays à gauche (drapeau + indicatif dans un bouton .spIn qui ouvre la liste), numéro à droite. Liste = fenêtre montante .cmpSheetUp, une ligne par pays séparée d'un bord à l'autre (R22). */
+.spPhoneRow { display: flex; gap: 8px; align-items: stretch; }
+.spPhoneRow.hidden { display: none; }
+.spPhoneRow > .spReqWrap { flex: 1 1 auto; min-width: 0; }
+.spCcWrap { position: relative; flex: 0 0 112px; display: block; }
+.spCcLabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; white-space: nowrap; padding-left: 14px; padding-right: 12px; text-align: left; cursor: pointer; }
+.spCcSheet { max-height: 78dvh; }
+.spCcList { display: flex; flex-direction: column; margin: 0 -18px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; }
+.spCcRow { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-height: 48px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--glass-border); background: none; color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; text-align: left; cursor: pointer; }
+.spCcRow .spCcName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spCcRow .spCcCode { color: var(--violet-soft); }
+.spCcRow.on .spCcName { color: var(--violet-soft); }

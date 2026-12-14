@@ -1937,7 +1937,7 @@
   }
   // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
   function onbSheetOpen(id) {
-    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
     var st = $('onbSteps'); st.scrollTop = 0; st.style.overflowY = 'hidden'; // la page derrière ne bouge pas tant qu'une fenêtre est ouverte (sinon elle défile et cache les champs)
     $('onbSheetOv').classList.add('open');
     if (id === 'onbSheetOther') {
@@ -1946,15 +1946,16 @@
       setTimeout(function () { try { $('onbOtherText').focus(); } catch (e) { /* rien */ } }, 350);
     }
     if (id === 'onbSheetPhone') setTimeout(function () { try { $('onbPhoneCode').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 350); // sans défilement : sinon la page derrière glisse et la feuille monte trop haut
+    if (id === 'onbSheetCc') { var lst = $('onbCcList'), cur = lst.querySelector('.on'); lst.scrollTop = cur ? Math.max(0, cur.offsetTop - lst.offsetTop - 96) : 0; } // la liste s'ouvre sur le pays choisi
   }
   function onbSheetClose() {
     if ($('onbSheetPhone').classList.contains('open')) onbDetailSync(); // fenêtre du code fermée : le bouton Continuer redevient actif
-    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
     $('onbSheetOv').classList.remove('open'); $('onbSteps').style.overflowY = '';
     try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* rien */ }
   }
   $('onbSteps').addEventListener('scroll', function () { if (this.scrollTop && $('onbSheetOv').classList.contains('open')) this.scrollTop = 0; }); // filet : fenêtre ouverte = page derrière immobile
-  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
+  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone', 'onbSheetCc'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
   window.addEventListener('keyboardWillShow', function (e) { onbKb(e && e.keyboardHeight); });
   window.addEventListener('keyboardWillHide', function () { onbKb(0); });
   function onbShowStepPanel(id) {
@@ -2020,7 +2021,7 @@
       var dom = $('onbDetailDomain'); dom.setAttribute('aria-label', t('Domaine'));
       Array.prototype.forEach.call(dom.options, function (o) { if (!o.hasAttribute('data-fr')) o.setAttribute('data-fr', o.textContent); o.textContent = t(o.getAttribute('data-fr')); });
       $('onbDetailName').value = onbDraft.name; $('onbDetailLast').value = onbDraft.last; $('onbDetailCompany').value = onbDraft.company; dom.value = onbDraft.domain;
-      $('onbDetailPhone').value = onbDraft.phone;
+      onbCcInit(); $('onbDetailPhone').value = onbDraft.phone;
       onbDetailSync(); spReqPaint();
     } else if (step === 'faceid') {
       onbShowStepPanel('onbFaceStep');
@@ -2083,6 +2084,40 @@
   // onbPhoneOnly : compte ancien sans numéro vérifié, étape unique « Vérifiez votre numéro » (ni prénom ni suite du parcours).
   var onbPhoneOnly = false, onbPhoneTyped = '', onbResendTimer = null, onbResendAt = 0;
   function onbNeedsPhone() { return !profile.phoneVerified; }
+  // Pays du téléphone (14 déc. 2026, Émilien) : drapeau + indicatif à gauche du numéro. Noms par Intl.DisplayNames, drapeaux par les lettres du pays ; défaut = région de la langue de l'appareil, sinon Canada.
+  var ONB_CC = 'AF93,AL355,DZ213,AS1,AD376,AO244,AI1,AG1,AR54,AM374,AW297,AU61,AT43,AZ994,BS1,BH973,BD880,BB1,BY375,BE32,BZ501,BJ229,BM1,BT975,BO591,BA387,BW267,BR55,VG1,BN673,BG359,BF226,BI257,KH855,CM237,CA1,CV238,KY1,CF236,TD235,CL56,CN86,CO57,KM269,CG242,CD243,CK682,CR506,CI225,HR385,CU53,CW599,CY357,CZ420,DK45,DJ253,DM1,DO1,EC593,EG20,SV503,GQ240,ER291,EE372,SZ268,ET251,FK500,FO298,FJ679,FI358,FR33,GF594,PF689,GA241,GM220,GE995,DE49,GH233,GI350,GR30,GL299,GD1,GP590,GU1,GT502,GN224,GW245,GY592,HT509,HN504,HK852,HU36,IS354,IN91,ID62,IR98,IQ964,IE353,IL972,IT39,JM1,JP81,JO962,KZ7,KE254,KI686,XK383,KW965,KG996,LA856,LV371,LB961,LS266,LR231,LY218,LI423,LT370,LU352,MO853,MG261,MW265,MY60,MV960,ML223,MT356,MH692,MQ596,MR222,MU230,YT262,MX52,FM691,MD373,MC377,MN976,ME382,MS1,MA212,MZ258,MM95,NA264,NR674,NP977,NL31,NC687,NZ64,NI505,NE227,NG234,NU683,KP850,MK389,MP1,NO47,OM968,PK92,PW680,PS970,PA507,PG675,PY595,PE51,PH63,PL48,PT351,PR1,QA974,RE262,RO40,RU7,RW250,WS685,SM378,ST239,SA966,SN221,RS381,SC248,SL232,SG65,SX1,SK421,SI386,SB677,SO252,ZA27,KR82,SS211,ES34,LK94,BL590,SH290,KN1,LC1,MF590,PM508,VC1,SD249,SR597,SE46,CH41,SY963,TW886,TJ992,TZ255,TH66,TL670,TG228,TK690,TO676,TT1,TN216,TR90,TM993,TC1,TV688,UG256,UA380,AE971,GB44,US1,UY598,VI1,UZ998,VU678,VA39,VE58,VN84,WF681,YE967,ZM260,ZW263';
+  function onbCcFlag(iso) { return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65); }
+  var onbCc = null; // pays choisi : { iso, code }
+  function onbCcPaint() { if (onbCc) $('onbDetailCcLabel').innerHTML = '<span>' + onbCcFlag(onbCc.iso) + ' +' + onbCc.code + '</span><span aria-hidden="true">▾</span>'; }
+  function onbCcPick(iso) {
+    var rows = $('onbCcList').children, hit = null;
+    Array.prototype.forEach.call(rows, function (r) { var on = r.getAttribute('data-iso') === iso; r.classList.toggle('on', on); if (on) hit = r; });
+    if (hit) onbCc = { iso: iso, code: hit.getAttribute('data-code') };
+    onbDraft.cc = iso; onbCcPaint();
+  }
+  function onbCcInit() {
+    var box = $('onbCcList'); if (box.children.length) return;
+    var nm; try { nm = new Intl.DisplayNames([document.documentElement.lang || 'fr'], { type: 'region' }); } catch (e) { nm = null; }
+    var list = ONB_CC.split(',').map(function (x) { var iso = x.slice(0, 2); return { iso: iso, code: x.slice(2), name: (nm && nm.of(iso)) || iso }; });
+    list.sort(function (p, q) { return p.name.localeCompare(q.name, 'fr'); });
+    list.forEach(function (c) {
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'spCcRow'; r.setAttribute('data-iso', c.iso); r.setAttribute('data-code', c.code);
+      r.innerHTML = '<span aria-hidden="true">' + onbCcFlag(c.iso) + '</span><span class="spCcName"></span><span class="spCcCode">+' + c.code + '</span>';
+      r.querySelector('.spCcName').textContent = c.name;
+      r.addEventListener('click', function () { onbCcPick(c.iso); onbSheetClose(); onbDetailSync(); });
+      box.appendChild(r);
+    });
+    var reg = ((navigator.language || '').split('-')[1] || '').toUpperCase(); if (!box.querySelector('[data-iso="' + reg + '"]')) reg = 'CA';
+    onbCcPick(onbDraft.cc || reg);
+  }
+  // Numéro complet au format international : « + » ou « 00 » tapé = tel quel ; sinon indicatif du pays choisi + numéro (0 d'appel retiré hors Amérique du Nord).
+  function onbPhoneE164() {
+    var raw = $('onbDetailPhone').value.trim(); if (!raw || !window.Saisie) return '';
+    if (/^(\+|00)/.test(raw)) return Saisie.toE164(raw);
+    var code = onbCc ? onbCc.code : '1', d = raw.replace(/\D/g, '');
+    if (code === '1') { if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1); } else d = d.replace(/^0+/, '');
+    return d ? Saisie.toE164('+' + code + d) : '';
+  }
   function onbIsCompany() { return (profile.profileType === 'affaires' && profile.profileDetail === 'entreprise'); }
   function onbDetailMode(code) { // code : true = les 6 cases ; false = le formulaire
     var needPhone = onbNeedsPhone();
@@ -2095,16 +2130,16 @@
     if (co) $('onbDetailSecResp').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailSecResp')); else $('onbDetailNext').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailNext'));
     $('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
     $('onbDetailDomain').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
-    $('onbDetailPhone').classList.toggle('hidden', code || !needPhone);
+    $('onbDetailPhone').classList.toggle('hidden', code || !needPhone); $('onbDetailPhoneRow').classList.toggle('hidden', code || !needPhone);
     $('onbDetailNext').classList.toggle('hidden', code);
     if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
   }
   function onbDetailSync() {
     var okName = onbPhoneOnly || (!!$('onbDetailName').value.trim() && !!$('onbDetailLast').value.trim() && (!onbIsCompany() || (!!$('onbDetailCompany').value.trim() && !!$('onbDetailDomain').value)));
-    var okPhone = !onbNeedsPhone() || !!(window.Saisie && Saisie.toE164($('onbDetailPhone').value));
+    var okPhone = !onbNeedsPhone() || !!onbPhoneE164();
     $('onbDetailNext').disabled = !(okName && okPhone);
-    var phoneTyped = $('onbDetailPhone').value.trim(), phoneHint = t("Indiquez le numéro avec l'indicatif du pays, par exemple +33 6 56 69 94 65.");
-    if (onbNeedsPhone() && phoneTyped && !(window.Saisie && Saisie.toE164(phoneTyped))) showMsg($('onbMsg'), phoneHint, false); else if ($('onbMsg').textContent === phoneHint) $('onbMsg').textContent = '';
+    var phoneTyped = $('onbDetailPhone').value.trim(), phoneHint = t("Ce numéro ne semble pas valide pour le pays choisi.");
+    if (onbNeedsPhone() && phoneTyped && !onbPhoneE164()) showMsg($('onbMsg'), phoneHint, false); else if ($('onbMsg').textContent === phoneHint) $('onbMsg').textContent = '';
   }
   function onbOtpPaint() { var v = $('onbPhoneCode').value, bx = $('onbPhoneOtp').children; for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i); }
   function onbResendTick() {
@@ -2126,11 +2161,13 @@
   $('onbDetailCompany').addEventListener('input', function () { onbDraft.company = $('onbDetailCompany').value; onbDetailSync(); });
   $('onbDetailDomain').addEventListener('change', function () { onbDraft.domain = $('onbDetailDomain').value; onbDetailSync(); });
   $('onbDetailPhone').addEventListener('input', function () { onbDraft.phone = $('onbDetailPhone').value; onbDetailSync(); });
+  $('onbDetailCcLabel').addEventListener('click', function () { onbSheetOpen('onbSheetCc'); });
+  $('onbSheetCcClose').addEventListener('click', onbSheetClose);
   $('onbDetailNext').addEventListener('click', function () {
     if (!onbPhoneOnly && $('onbDetailNext').disabled) return;
     $('onbDetailNext').disabled = true;
     if (onbNeedsPhone()) {
-      onbPhoneTyped = Saisie.toE164($('onbDetailPhone').value);
+      onbPhoneTyped = onbPhoneE164();
       api('POST', '/api/profile/phone-code', { phone: onbPhoneTyped })
         .then(function () { $('onbMsg').textContent = ''; onbPhoneCodeOpen(); })
         .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
@@ -2162,7 +2199,7 @@
     $('onbSteps').classList.add('onbSheetLow'); // feuille basse sans ✕ ni flèche, montée avec le N qui descend (index.html : bsPhoneOnlyOpen)
     if (window.bsPhoneOnlyOpen) window.bsPhoneOnlyOpen();
     onbDetailMode(false);
-    $('onbDetailPhone').value = '';
+    onbCcInit(); $('onbDetailPhone').value = '';
     onbDetailSync();
   }
   $('onbAiSkip').addEventListener('click', function () {

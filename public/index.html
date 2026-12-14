@@ -1063,7 +1063,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <p class="spHint hidden" id="onbDetailSecResp">Information sur le responsable</p>
         <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
         <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailLast" placeholder="Nom" maxlength="60" autocomplete="family-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
-        <span class="spReqWrap"><input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <!-- Téléphone (14 déc. 2026, Émilien) : pays à gauche (drapeau + indicatif ; un toucher ouvre la liste, fenêtre qui monte du bas), numéro à droite. -->
+        <div class="spPhoneRow" id="onbDetailPhoneRow">
+          <span class="spCcWrap"><button type="button" class="spIn spCcLabel" id="onbDetailCcLabel" aria-label="Pays"></button></span>
+          <span class="spReqWrap"><input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel-national" inputmode="tel" aria-label="Numéro de téléphone"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        </div>
         <input type="text" class="spIn" id="onbDetailAddress" placeholder="Adresse (facultatif)" maxlength="200" autocomplete="street-address">
         <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
       </div>
@@ -1086,6 +1090,12 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <h2>Entrez le code</h2>
         <div class="bsOtp" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
         <button type="button" class="spLk" id="onbPhoneResend">Renvoyer le code</button>
+      </div>
+      <!-- Liste des pays du téléphone (14 déc. 2026, Émilien) : même fenêtre montante que les autres (.cmpSheetUp), une ligne par pays (drapeau, nom, indicatif), séparées d'un bord à l'autre (R22). -->
+      <div class="cmpSheetUp spCcSheet" id="onbSheetCc" role="dialog" aria-label="Pays" inert>
+        <button type="button" class="cmpClose" id="onbSheetCcClose" aria-label="Fermer"></button>
+        <h2>Pays</h2>
+        <div class="spCcList" id="onbCcList"></div>
       </div>
       <!-- Face ID (13 déc. 2026) : entre Détails et Mon IA ; un toucher = étape suivante, comme les choix du Profil. Sauté quand l'appareil n'a pas de biométrie (ordinateur). -->
       <div id="onbFaceStep" class="hidden">
