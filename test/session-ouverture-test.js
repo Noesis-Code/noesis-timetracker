@@ -31,6 +31,10 @@ app.use('/api', require('../server/routes/session'));
   assert(r.json.userId === null && r.set.length === 0, 'ouverture sans session : aucun témoin posé');
   r = await get('/session/me', 'noesis_session=falsifie.abc');
   assert(r.json.userId === null && r.set.length === 0, 'témoin falsifié : aucun renouvellement');
+  const appJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  const lost = appJs.slice(appJs.indexOf('function handleSessionLost()'), appJs.indexOf('Fuseau horaire IANA'));
+  const iOpen = lost.indexOf('window.bsCodeOpen(profile.email)');
+  assert(iOpen > 0 && iOpen < lost.lastIndexOf('location.reload()'), 'session perdue au démarrage : la feuille souvre sans rechargement (un seul code)');
   srv.close();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('Session à l\'ouverture : OK');

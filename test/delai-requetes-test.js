@@ -59,7 +59,7 @@ const hang = (url, o) => new Promise((res, rej) => { const fail = () => { const 
 
   // 5. Branchement dans le vrai code : un délai se comporte comme une coupure (rejeu existant), message existant
   assert(/fetchWithTimeout\(url, opts, \(extra && extra\.timeoutMs !== undefined\)/.test(src), 'apiNetwork passe par fetchWithTimeout');
-  assert(/netErr\.offline = true;[\s\S]{0,200}Connexion impossible\. Réessaie\./.test(src), 'abandon = erreur « offline » avec le message clair existant (aucun nouveau texte)');
+  assert(/netErr\.offline = true;[\s\S]{0,200}Connexion impossible\. Réessayez\./.test(src), 'abandon = erreur « offline » avec le message clair existant (aucun nouveau texte)');
   assert(/queueOfflineWrite\(method, url, body, write, !!err\.timedOut\)/.test(src) && /op\.knownKeys = known\.map/.test(src), 'écriture en file après délai : clés connues notées (le rejeu adopte l\'élément déjà créé)');
   assert(/startOfflineChrono\(activity, err\.timedOut \? startSentAt : 0\)/.test(src), 'démarrage abandonné : heure du toucher gardée (rejeu = même chrono)');
   assert(/FLUSH_TIMEOUT_MS = 60000/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'offline-queue.js'), 'utf8')), 'file de capture : l\'envoi a aussi un délai (clé d\'idempotence conservée)');

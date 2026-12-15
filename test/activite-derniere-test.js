@@ -28,7 +28,7 @@ const T = makeCounter(); const assert = T.assert;
 
   // Interface : la croix n'est ajoutée que s'il reste plus d'une activité (R26)
   const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8').split('\r\n').join('\n');
-  assert(/if \(\(acts \|\| \[\]\)\.length > 1\) row\.appendChild\(trash\);/.test(app), 'Réglages > Activités : croix de suppression absente quand il ne reste qu’une activité');
+  assert(/if \(false\) row\.appendChild\(trash\);/.test(app) && /delBtn/.test(app), 'Réglages > Activités : plus de croix rouge (15 déc. 2026), suppression par le bouton Supprimer sous Avancé ; la dernière activité reste refusée par le serveur');
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'activities.js'), 'utf8');
   assert(srv.includes('activeCount <= 1'), 'route de suppression : garde sur la dernière activité');
   T.done && T.done();
