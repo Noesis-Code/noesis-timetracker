@@ -449,7 +449,13 @@ label.retVal { cursor: text; }
 .onbAddedName b { font-size: 16px; font-weight: 600; }
 .onbAddedName small { font-size: 13px; color: var(--text-light); }
 .onbAddedPen { flex: none; min-width: 44px; text-align: center; color: var(--text-light); }
-.onbParamTitle { margin: 16px 0 4px; font-size: 14px; color: var(--text); }
+/* Bouton information « i » cerclé (composant unique, R29) : à droite d'un paramètre, juste avant sa flèche ou son interrupteur. */
+.onbParamWrap { position: relative; }
+.onbParamWrap + .onbParamWrap { border-top: 1px solid var(--sep); }
+.cmpInfo { position: absolute; top: 0; right: 40px; width: 44px; height: 48px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 0; cursor: pointer; }
+.cmpInfo::before { content: "i"; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--text-light); border-radius: 50%; font-size: 12px; font-style: italic; font-weight: 600; line-height: 1; color: var(--text-light); }
+.cmpInfo[aria-expanded="true"]::before { border-color: var(--purple); color: var(--purple); }
+.cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
 .onbParams { margin-top: 8px; }
 .onbParams .activityEditActions { display: none; }
 .onbFiche, .onbDraft { padding-bottom: 12px; border-bottom: 1px solid var(--glass-border); }

@@ -1894,14 +1894,20 @@
     var line = document.createElement('div'); line.className = 'activityRowHeader activityEditNameLine';
     var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'activityColorDot'; dot.style.background = onbNewActivityColor; dot.setAttribute('aria-label', t('Changer la couleur'));
     var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'onbDraftName'; inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité");
-    var sw = document.createElement('div'); sw.className = 'colorSwatches';
+    var sw = document.createElement('div'); sw.className = 'colorSwatches'; if (!guided) sw.classList.add('hidden');
     var params = document.createElement('div'); params.className = 'onbParams';
     var made = null, busy = false, lastName = '';
     renderColorSwatches(sw, onbNewActivityColor, function (c) {
       onbNewActivityColor = c; dot.style.background = c;
+      if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
       if (made) api('PUT', '/api/activities/' + made.id, { userId: profile.id, color: c }).then(function () { made.color = c; refreshActivities(); }).catch(function (err) { showMsg($('onbMsg'), err.message); });
     });
-    line.appendChild(dot); line.appendChild(inp); box.appendChild(line); box.appendChild(sw); box.appendChild(params);
+    // Première activité : pas de pastille, les couleurs sont dessous. Les suivantes : comme en Réglages, la pastille à gauche déroule les couleurs.
+    if (!guided) {
+      line.appendChild(dot);
+      dot.addEventListener('click', function (ev) { ev.stopPropagation(); var open = sw.classList.toggle('hidden') === false; inp.classList.toggle('hidden', open); line.classList.toggle('colorOpen', open); });
+    }
+    line.appendChild(inp); box.appendChild(line); box.appendChild(sw); box.appendChild(params);
     function create() {
       var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
       if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
@@ -1917,7 +1923,7 @@
     }
     box._create = create;
     inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } });
-    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim()) create(); }, 150); });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim() && !line.classList.contains('colorOpen')) create(); }, 150); });
     inp.addEventListener('input', onbActSync);
     $('onbAddedActs').appendChild(box); try { inp.focus(); } catch (ex) { /* rien */ }
     onbActSync();
@@ -15586,12 +15592,24 @@
     if (!opts.noCancel) actions.appendChild(cancel);
     actions.appendChild(save);
     fields.appendChild(actions);
-    // Première activité de l'arrivée (14 déc. 2026) : une phrase au-dessus de chaque paramètre ; les suivantes restent standard, comme en Réglages.
+    // Première activité de l'arrivée (14 déc. 2026, Émilien) : un bouton information « i » cerclé à droite de chaque paramètre, juste avant sa flèche ou son interrupteur ; il décrit le paramètre.
     if (opts.titles) {
-      var TTL = { 'Membres': 'Avec qui partagez-vous cette activité ?', 'Catégories': 'Quels pôles et secteurs la composent ?', 'Public': 'Qui peut la voir ?', 'Confidentiel': 'Qui peut la voir ?', 'Arbre des objectifs': "L'afficher dans l'arbre des objectifs ?", 'Rendez-vous': 'Prenez-vous des rendez-vous ?' };
+      var INFO = {
+        'Membres': "Les personnes qui partagent cette activité avec vous. Vous pouvez les inviter et voir leur temps.",
+        'Catégories': "Les pôles et secteurs qui organisent l'activité. Un pôle regroupe des secteurs : le temps des secteurs remonte au pôle.",
+        'Public': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
+        'Confidentiel': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
+        'Arbre des objectifs': "Allumé, l'activité apparaît dans l'arbre des objectifs de la Feuille de route. Éteint, elle est masquée, et ses objectifs sont gardés.",
+        'Rendez-vous': "Les réglages de prise de rendez-vous de l'activité, repris par ses pôles et secteurs."
+      };
       Array.prototype.slice.call(fields.querySelectorAll('.activityEditRow')).forEach(function (r) {
-        var k = (r.querySelector('span') || {}).textContent; var w = TTL[k] || TTL[(k || '').trim()]; if (!w) return;
-        var p = document.createElement('p'); p.className = 'onbParamTitle'; p.textContent = t(w); r.parentNode.insertBefore(p, r);
+        var k = ((r.querySelector('span') || {}).textContent || '').trim(); var w = INFO[k]; if (!w) return;
+        var wrap = document.createElement('div'); wrap.className = 'onbParamWrap';
+        r.parentNode.insertBefore(wrap, r); wrap.appendChild(r);
+        var ib = document.createElement('button'); ib.type = 'button'; ib.className = 'cmpInfo'; ib.textContent = 'i'; ib.setAttribute('aria-label', t('Information')); ib.setAttribute('aria-expanded', 'false');
+        var tx = document.createElement('p'); tx.className = 'cmpInfoText hidden'; tx.textContent = t(w);
+        ib.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); var open = tx.classList.toggle('hidden') === false; ib.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        wrap.appendChild(ib); wrap.appendChild(tx);
       });
     }
     row.appendChild(fields);
