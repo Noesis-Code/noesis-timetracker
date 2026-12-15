@@ -42,6 +42,7 @@
   --good: #6FC9A0;                          /* R12 : semaine atteinte */
   /* Verre (R14/R17, S1 étape 2) : UNE seule recette de verre calme pour toute l'app, TimeTracker, Expansion et Trade Tracker. */
   --glass-bg: rgba(243, 238, 232, .05);
+  --glass-sheet-bg: rgba(21, 17, 28, .82);  /* feuilles vitrées pleine page de l'arrivée (.cmpSheetFull) : plus opaque que le verre standard, voulu par Émilien (12 déc. 2026) */
   --glass-border: var(--sep);
   --glass-shadow: inset 0 0 0 1px rgba(243, 238, 232, .12);
   --glass-blur: blur(12px) saturate(1.1);
@@ -270,13 +271,16 @@
 .cmpSend::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, var(--cmp-hit)); height: max(100%, var(--cmp-hit)); transform: translate(-50%, -50%); }
 .cmpSend:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
+/* Phrase des règles du mot de passe (11 déc. 2026) : cachée tant qu'on n'écrit pas dans le champ désigné par data-rule-for (comportement unique : js/saisie.js) ; jamais sur un écran de connexion. */
+.pwdRuleHint[hidden] { display: none; }
+
 /* Œil « voir / masquer le mot de passe » (26 oct. 2026) : défini une seule fois (R29), posé par app.js sur chaque champ mot de passe ; zone de toucher de 44 px. */
 .cmpPwdWrap { position: relative; display: block; }
 .cmpEye { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--text-light); display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.cmpEye::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat; }
+.cmpEye::before { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .cmpPwdWrap > input.hidden + .cmpEye { display: none; }
 .cmpEye[aria-pressed="true"] { color: var(--purple); }
-.cmpEye[aria-pressed="true"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
+.cmpEye[aria-pressed="true"]::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E"); }
 
 
 /* État vide commun (Répartition du Chrono et des Statistiques de la Feuille de route) : même message sans donnée, centré, au rendu de .hint. */
@@ -313,6 +317,7 @@
 .cmpDockSlot { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .cmpDockSave { position: fixed; left: 0; right: 0; margin: 0 auto; width: min(896px, calc(100% - 32px)); box-sizing: border-box; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1; }
 .cmpDockSave.hidden { display: none; }
+.cmpDockSave { pointer-events: none; } .cmpDockSave > * { pointer-events: auto; } /* seul le bouton capte le toucher : le conteneur ne bloque jamais un Retour, une croix ou la barre du bas */
 .cmpDockSave .tasksSaveBtn { display: flex; height: 52px; }
 .cmpDockHost:has(> .cmpDockSave:not(.hidden)) > :not(.cmpDockSave):not(.cmpDockSlot) { margin-bottom: 84px; } /* le contenu de la fenêtre s'arrête au-dessus du bouton */
 :root.dockSaveOn .tabbar { visibility: hidden; } /* le bouton REMPLACE la barre des volets ; elle revient à la fermeture */
@@ -340,3 +345,103 @@ label.retVal { cursor: text; }
 
 /* Point de pagination (zone tactile 44 px ; le point visuel reste à 7 px). */
 .goalsDotBtn { width: 17px; height: 44px; /* pas de 17 px = écartement d'origine (7 px + 10 px) */ padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* Feuille vitrée pleine page (11 déc. 2026, demande d'Émilien) : composant unique des étapes d'arrivée (Profil, Détails, Mon IA, Activités et suivantes). Se pose avec .cmpGlass (même verre que la feuille de connexion, R31) sur le fond coloré de l'accueil et prend toute la page ; titre (.lead) à gauche à la hauteur de la ✕ (.cmpClose officiel, en haut à droite), contenu dessous. */
+.cmpSheetFull { position: fixed; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+.cmpSheetFull { background: var(--glass-sheet-bg); }
+/* Bouton de validation de la feuille (Continuer, Ajouter, Passer) : toujours au même endroit, tout en bas, comme « Commencer » de l'accueil (marges 22 px, bas max(30px, zone de sécurité), 52 px de haut, 420 px au plus). */
+.cmpSheetFull .cmpSheetCta { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 44px)); z-index: 2; }
+.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; color: var(--purple); }
+.cmpSheetFull .lead { margin: 0; padding-right: 44px; min-height: 44px; display: flex; align-items: center; }
+/* Case de choix large et rectangulaire (format de la liste de choix de Finary, 11 déc. 2026) : une grande ligne par choix, pleine largeur, coins peu arrondis ; sélectionnée = contour violet. Composant unique de tous les choix de l'arrivée. */
+.cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: inset 0 0 0 1px var(--glass-calm-line); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
+.cmpChoice.on { box-shadow: inset 0 0 0 2px var(--purple); }
+.cmpChoice.cmpChoiceMain { background: var(--purple); box-shadow: none; color: var(--on-action); } /* choix principal d'une paire (« Oui » de l'écran Face ID) */
+/* Feuille montante .cmpSheetUp (12 déc. 2026) : composant unique, même format que la feuille « Mon courriel » de l'accueil (titre à gauche, ✕ officiel en haut à droite, champ et bouton pleine largeur). Monte du bas sur la MÊME page (aucune translation de page), voile derrière. Ouverte = classe .open (voile et feuille). */
+.cmpSheetUpOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.cmpSheetUpOv.open { opacity: 1; pointer-events: auto; }
+.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid var(--glass-border); border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
+.cmpSheetUp.open { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1), bottom .25s ease; }
+.cmpSheetUp.bsKbOn { padding-bottom: 18px; }
+.cmpSheetUp > .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; }
+.cmpSheetUp > h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+/* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
+.cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cmpRule { position: relative; display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; line-height: 1.3; color: var(--text-light); }
+.cmpRule::before { content: ''; flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--sep); }
+.cmpRule.ok { color: var(--text); }
+.cmpRule.ok::before { background: var(--good); border-color: var(--good); }
+.cmpRule.ok::after { content: ''; position: absolute; left: 4px; top: 50%; width: 3px; height: 6px; margin-top: -5px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+
+/* Champ obligatoire (13 déc. 2026, Émilien) : composant unique R29. Un habillage .spReqWrap autour d'un .spIn (input ou select) ; le span .spReq répète l'invite en invisible puis une astérisque du rouge officiel, collée à sa fin ; il disparaît dès qu'il y a une saisie. Le texte du span est rempli par spReqPaint() (app.js). */
+.spReqWrap { position: relative; display: block; }
+.spReqWrap:has(> .hidden) { display: none; }
+.spReq { position: absolute; left: 20px; top: 0; bottom: 0; display: none; align-items: center; pointer-events: none; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; white-space: pre; }
+.spReq i { font-style: normal; visibility: hidden; }
+.spReq b { font-weight: 400; color: var(--danger); margin-left: 2px; }
+.spReqWrap:has(> input:placeholder-shown) > .spReq, .spReqWrap:has(> select option[value=""]:checked) > .spReq { display: flex; }
+/* Téléphone avec pays (14 déc. 2026, Émilien) : composant unique ; pays à gauche (drapeau + indicatif dans un bouton .spIn qui ouvre la liste), numéro à droite. Liste = menu déroulant commun .statsPeriodMenu (verre). */
+.spPhoneRow { display: flex; gap: 8px; align-items: stretch; }
+.spPhoneRow.hidden { display: none; }
+.spPhoneRow > .spReqWrap { flex: 1 1 auto; min-width: 0; }
+.spCcWrap { position: relative; flex: 0 0 112px; display: block; }
+.spCcLabel { display: flex; align-items: center; justify-content: space-between; gap: 6px; box-sizing: border-box; width: 100%; height: 100%; white-space: nowrap; padding-left: 14px; padding-right: 12px; text-align: left; cursor: pointer; }
+.spCcMenu { left: 0; right: auto; width: 270px; max-height: 288px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.spCcMenu .statsPeriodMenuItem { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.spCcMenu .spCcName { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spCcMenu .spCcCode { color: var(--violet-soft); }
+
+/* Page « Connecter votre IA » de l'arrivée (14 déc. 2026, Émilien) : deux sections en verre calme ; une case, un bouton violet ; la seconde section (Noèsis utilise mon IA) est repliée. */
+.aiArrCard { display: flex; flex-direction: column; gap: 12px; margin: 0 0 12px; padding: 16px; border-radius: 16px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); }
+.aiArrAdv { flex-direction: row; align-items: center; justify-content: space-between; min-height: 56px; padding-top: 0; padding-bottom: 0; }
+.aiArrTitle { font-size: 16px; color: var(--text); }
+.aiArrCard .spChk { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 13px; line-height: 1.4; color: var(--text-light); cursor: pointer; }
+.aiArrCard .spChk input { position: relative; flex: none; width: 20px; height: 20px; margin: 2px 0 0; appearance: none; -webkit-appearance: none; border-radius: 6px; border: 1px solid rgba(243, 238, 232, .12); background: transparent; cursor: pointer; }
+.aiArrCard .spChk input:checked { background: var(--purple); border-color: var(--purple); }
+.aiArrCard .spChk input:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.aiArrCard .spChk a { color: var(--violet-soft); }
+.aiArrCard .spO { height: 48px; border-radius: 24px; border: 1px solid var(--purple); background: var(--purple); color: var(--on-action); font: 500 16px inherit; font-family: inherit; cursor: pointer; }
+.aiArrCard .spO:disabled { opacity: .5; cursor: default; }
+.aiArrCard .spHint { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-light); }
+.aiArrSteps { list-style: none; counter-reset: aiStep; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.aiArrSteps li { counter-increment: aiStep; display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.4; color: var(--text); }
+.aiArrSteps li::before { content: counter(aiStep); flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--purple); color: var(--on-action); font-size: 13px; font-weight: 500; }
+.aiArrHead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.aiArrKeyRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.aiArrCard .aiConnectField { flex: none; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
+.onbAddedActs { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; }
+.onbAddedRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; }
+.onbAddedRow .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.onbAddedName { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.onbAddedName b { font-size: 16px; font-weight: 600; }
+.onbAddedName small { font-size: 13px; color: var(--text-light); }
+.onbAddedPen { flex: none; min-width: 44px; text-align: center; color: var(--text-light); }
+/* Bouton information « i » cerclé (composant unique, R29) : à droite d'un paramètre, juste avant sa flèche ou son interrupteur. */
+.onbParamWrap { position: relative; }
+.onbParamWrap + .onbParamWrap { border-top: 1px solid var(--sep); }
+.cmpInfo { position: absolute; top: 0; right: 40px; width: 44px; height: 48px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 0; cursor: pointer; }
+.cmpInfo::before { content: "i"; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--text-light); border-radius: 50%; font-size: 12px; font-style: italic; font-weight: 600; line-height: 1; color: var(--text-light); }
+.cmpInfo[aria-expanded="true"]::before { border-color: var(--purple); color: var(--purple); }
+.cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
+.onbParams { margin-top: 0; }
+.onbDraft .activityEditNameLine .onbDraftName, :root .onbDraft .activityEditNameLine input.onbDraftName { margin: 0; }
+#onbActivities .activityEditNameLine { margin-bottom: 0; align-items: center; }
+#onbActivities .activityEditNameLine > * { margin-top: 0; margin-bottom: 0; }
+.onbParams .msg:empty { display: none; }
+.onbParams .activityEditRows { margin-top: 0; }
+.onbDraftGuided .colorSwatches { margin-top: 24px; }
+.onbParams .activityEditActions { display: none; }
+.onbFiche { padding-bottom: 12px; }
+.onbDraft { padding-bottom: 12px; }
+.onbDraftFramed { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+.onbDraftSave { width: 100%; margin-top: 12px; }
+.onbFicheRolled { border-bottom: 1px solid var(--sep); padding-bottom: 0; }
+.onbAddedActs > .onbFicheRolled:last-child { border-bottom: 0; } /* pas de trait avant « Ajouter une activité » */
+.aiArrPickWrap { width: 100%; }
+.aiArrPick { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.aiArrPickMenu { position: static; width: 100%; box-sizing: border-box; margin-top: 8px; }
+.aiArrPickMenu .statsPeriodMenuItem { min-height: 44px; font-size: 16px; }
+
+.onbStub { opacity: .5; pointer-events: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+.onbStub + .onbStub { border-top: 1px solid var(--sep); }

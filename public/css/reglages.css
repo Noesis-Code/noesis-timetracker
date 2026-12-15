@@ -126,6 +126,7 @@
 .activityEditRows, .activityEditAdv { display: flex; flex-direction: column; margin-top: 4px; }
 .activityEditRow { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 4px; box-sizing: border-box; background: none; border: 0; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .activityEditRows > .activityEditRow + .activityEditRow, .activityEditAdv > .activityEditRow + .activityEditRow { border-top: 1px solid var(--sep); }
+.activityEditRows + .activityEditAdv { border-top: 1px solid var(--sep); }
 .activityEditAdvToggle { align-self: stretch; min-height: 48px; padding: 0 4px; background: none; border: 0; border-top: 1px solid var(--sep); color: var(--violet-soft); font: inherit; font-size: 14px; cursor: pointer; } /* flèche commune .cmpChev à droite (R21) via TMT.ui.toggleLabel */
 .activityEditActions { align-items: center; gap: 12px; }
 .activityEditCancel { flex: 0 0 auto; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-light); font: inherit; font-size: 15px; cursor: pointer; }
@@ -149,8 +150,8 @@
 .forcePwdCard .hint { margin: 0; }
 .forcePwdCard .msg { margin: 0; min-height: 0; }
 .forcePwdCard .activityEditCancel { align-self: center; }
-.forcePwdCard input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.forcePwdCard input:focus { outline: none; border-color: var(--purple); box-shadow: var(--focus-halo); }
+.forcePwdCard input:not(.spIn) { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.forcePwdCard input:not(.spIn):focus { outline: none; border-color: var(--purple); box-shadow: var(--focus-halo); }
 /* Face ID (clés d'accès) : liste des appareils dans Sécurité. */
 .passkeyBlock { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .passkeyBlock .sectionTitle, .passkeyBlock .hint { margin: 0; }
@@ -161,12 +162,43 @@
 .passkeyRow + .passkeyRow { border-top: 1px solid var(--sep); }
 .passkeyName { flex: 1; font-size: 15px; }
 
-/* Première page de création de compte (26 oct. 2026) : « J'ai déjà un compte » puis le choix individu / entreprise, espacés sur la grille 8/16. */
-#onbTypeStep .btnBrique { margin-bottom: 8px; }
-#onbTypeStep .lead { margin: 0 0 8px; }
-#onbTypeStep .onbTypeAsk { margin: 0 0 8px; text-align: left; }
-#onbTypeStep .onbTypeExisting { margin: 24px 0 8px; text-align: left; }
-#onbTypeStep #onbSwitchToExisting { width: 100%; }
+/* Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA, activités.
+   11 déc. 2026 (Émilien) : PAGES plein écran sur le fond de l'app (--bg), sans carte ni pop-up ni image ; contenu écrit directement sur la page, mêmes titre, champs et boutons que la feuille de connexion de l'accueil (.spIn, .spO, .spMain, .spHint : valeurs de index.html, reprises ici car cette feuille est limitée à #bootSplash, bloc qu'on ne touche pas) ;
+   flèche ‹ (.cmpNavArrow) en haut à droite = retour au début sans enregistrer (exception à R13, docs/regles/regles-rangement.md). Espacements 12/24. */
+/* 11 déc. 2026 (Émilien) : chaque étape = UNE feuille vitrée pleine page (.cmpGlass .cmpSheetFull, composants.css) posée sur le fond coloré de l'accueil (#bootSplash.bsArrival) ; l'écran #onboarding devient transparent. ✕ = étape précédente (R13). */
+#onboarding:has(#onbSteps:not(.hidden)), #onboarding:has(#onbActivities:not(.hidden)) { background: none; padding: 0; }
+#onboarding:has(#onbSteps:not(.hidden))::after, #onboarding:has(#onbActivities:not(.hidden))::after { background: none; }
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)), #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+#onboarding .onboarding-card:has(#onbSteps:not(.hidden)) > h1, #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) > h1 { display: none; }
+/* Numéro de cellulaire (12 déc. 2026) : même format que la feuille « Continuer avec » (basse, coins hauts arrondis, monte en .55 s), sans ✕ ni flèche. */
+#onbSteps.onbSheetLow { inset: auto 0 var(--bsKb, 0px) 0; max-height: 90vh; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; animation: onbRise .55s cubic-bezier(.22, .61, .36, 1) both; }
+#onbSteps.onbSheetLow > .cmpClose { display: none; }
+#onbSteps.onbSheetLow .cmpSheetCta { position: static; transform: none; width: 100%; } /* Continuer dans le flux, sous le champ (le .cmpSheetCta fixe en bas de page recouvrait la ligne du téléphone) */
+#onbSteps.onbSheetLow .lead { padding-right: 0; }
+@keyframes onbRise { from { transform: translateY(105%); } to { transform: none; } }
+#onbSteps > div:not(.hidden), #onbActivities { display: flex; flex-direction: column; gap: 12px; }
+#onbSteps .lead, #onbActivities .lead { font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+#onbSteps .spHint, #onbActivities .spHint { margin: 0; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+#onboarding #onbSteps .spIn, #onboarding #onbActivities .spIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 20px; border-radius: 26px; border: 0; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+/* Champ identique au courriel de l'accueil (15 déc. 2026) : même liseré (--glass-shadow) au repos ET au focus (jamais d'anneau violet) ; la saisie automatique d'iOS/Chrome ne teinte pas le fond. */
+#onboarding #onbSteps .spIn:focus, #onboarding #onbActivities .spIn:focus, #onboarding #onbSteps .spIn:focus-visible, #onboarding #onbActivities .spIn:focus-visible { border: 0; box-shadow: var(--glass-shadow); outline: 0; }
+#onboarding #onbSteps .spIn:-webkit-autofill, #onboarding #onbSteps .spIn:-webkit-autofill:focus, #onboarding #onbActivities .spIn:-webkit-autofill, #onboarding #onbActivities .spIn:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 600000s 0s, color 600000s 0s; }
+#onbSteps .spIn::placeholder, #onbActivities .spIn::placeholder { color: var(--text-light); }
+/* Domaine (Détails, entreprise) : liste déroulante native au même gabarit que les champs ; petit chevron en dégradés (aucune couleur en dur). */
+#onboarding #onbSteps select.spIn { border: 0; box-shadow: var(--glass-shadow); background-color: var(--glass-bg); appearance: none; -webkit-appearance: none; padding-right: 44px; background-image: linear-gradient(45deg, transparent 50%, var(--text-light) 50%), linear-gradient(135deg, var(--text-light) 50%, transparent 50%); background-position: calc(100% - 26px) 50%, calc(100% - 20px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+#onbSteps select.spIn:invalid, #onbSteps select.spIn:has(option[value=""]:checked), #onboarding #onbSteps select.spIn:has(option[value=""]:checked) { color: var(--text-light); }
+#onbSteps select.spIn option { color: var(--text); background: var(--bg); }
+#onbSteps .spO, #onbActivities .spO { height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+#onbSteps .spO.spMain, #onbActivities .spO.spMain { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+#onbSteps .spO:disabled, #onbActivities .spO:disabled { opacity: .5; cursor: default; }
+#onbActivities .colorSwatches { margin: 0; }
+#onbActivities .colorPickLabel { margin: 0; }
+#onbAiHost { text-align: left; margin-bottom: 0; display: flex; flex-direction: column; gap: 12px; }
+#onbAiHost #aiConnectBox > .btn, #onbAiHost #aiConnectBox > .iconBtn { width: 100%; height: 52px; min-height: 52px; margin: 0; padding: 0; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: none; }
+#onbAiHost #aiConnectBox > .btn.btn-primary { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+#onbAiHost #aiConnectBox { display: flex; flex-direction: column; gap: 12px; }
+#onbAiHost .aiConnectWrite { margin: 0; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); align-items: flex-start; }
+#onbProfileStep .pollFormRow { align-items: flex-start; margin: 16px 0; text-align: left; } /* case des conditions (Loi 25, 10 déc. 2026) : composant .pollFormRow existant, calée à gauche entre les choix et Continuer */
 
 /* Réglages retriés (27 oct. 2026) : trois cartes ; une ligne = titre à gauche, valeur grise à droite, chevron (R21). Mon IA : titre plus grand. */
 .settingsParamsWrap { display: flex; flex-direction: column; }
@@ -199,3 +231,30 @@
 .activityEditAdvToggle.cmpToggle .cmpChev { margin-left: 2px; }
 .activityRowHeader .cmpDots, .objTimeRow .cmpDots { margin-left: auto; }
 .cmpDots .statsPeriodMenu { min-width: 200px; white-space: nowrap; }
+
+#forcePwd .spIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 20px; border-radius: 26px; border: 0; background: var(--glass-bg); color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+#forcePwd .spIn::placeholder { color: var(--text-light); }
+#forcePwd .spO { width: 100%; height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+/* Œil de la feuille de l'accueil et du verrou : plus petit (16 px), centré dans le champ de 52 px, zone de toucher de 44 px conservée */
+#bootSplash .cmpEye { top: 4px; right: 8px; }
+#bootSplash .cmpEye::before { width: 16px; height: 16px; }
+#bootSplash .cmpEye { color: var(--text-light); }
+#forcePwd .spO.spMain { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
+.autofillUser { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; } /* identifiant lié au champ mot de passe (autocomplete=username), hors écran */
+
+/* Migration de l'ancien code (11 déc. 2026) : feuille qui monte du bas, même fond et même format que la feuille d'accès de l'accueil (verre calme, ✕ officiel, champs .spIn, bouton .spO.spMain). */
+#forcePwd.forcePwd { align-items: flex-end; padding: 0; }
+#forcePwd .forcePwdCard { position: relative; max-width: none; width: 100%; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: rgba(243, 238, 232, .05); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgba(243, 238, 232, .12); border-bottom: 0; max-height: 100%; overflow-y: auto; animation: forcePwdUp .55s cubic-bezier(.22, .61, .36, 1); }
+@keyframes forcePwdUp { from { transform: translateY(105%); } to { transform: translateY(0); } }
+#forcePwd h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+#forcePwd .spHint { margin: 0; text-align: left; font-size: 14px; line-height: 1.4; color: var(--text-light); }
+#forcePwd .spIn.hidden { display: none; }
+#forcePwd .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: var(--purple); }
+#forcePwd .spLk { min-height: 44px; border: 0; background: none; color: var(--purple); font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
+#forcePwd .spLk.hidden { display: none; }
+#forcePwd .cmpEye { top: 4px; right: 8px; }
+#forcePwd .cmpEye::before { width: 16px; height: 16px; }
+#forcePwd .cmpPwdWrap:has(> input.hidden) { display: none; }
+
+/* Croix des étapes d'arrivée et de leurs feuilles montantes : même couleur que le titre (13 déc. 2026, demande d'Émilien). */
+#onbSteps > .cmpClose, .cmpSheetUp > .cmpClose { color: var(--violet-soft); }
