@@ -93,7 +93,7 @@
   }
 
   // « Noèsis utilise mon IA » (14 déc. 2026) : ligne repliée « Avancé » (chevron à droite, R21) ; dépliée, la clé API de l'utilisateur (chiffrée côté serveur, jamais réaffichée).
-  var cleOpen = false, cleAccepte = false, cleInfo = null, cleMsg = '', cleProv = null, cleMenu = false;
+  var cleOpen = true, cleLoading = false, cleAccepte = false, cleInfo = null, cleMsg = '', cleProv = null, cleMenu = false;
   // IA au choix (14 déc. 2026) : on choisit d'abord l'IA, puis ses étapes pour obtenir une clé API, puis la clé (un seul fournisseur actif par compte).
   var CLE_IA = [
     { id: 'anthropic', name: 'Claude', steps: ["Ouvrez console.anthropic.com et connectez-vous.", "Allez dans API Keys, puis touchez Create Key.", "Ajoutez du crédit (facturation) : l'API est facturée à part de votre abonnement Claude.", "Copiez la clé et collez-la ci-dessous."] },
@@ -112,17 +112,11 @@
     function render() {
       wrap.innerHTML = '';
       var card = el('div', 'aiArrCard');
-      var head = el('button', 'aiArrHead'); head.type = 'button'; head.setAttribute('aria-expanded', cleOpen ? 'true' : 'false');
-      head.appendChild(el('span', 'aiArrTitle', cleOpen ? tr('Noèsis utilise mon IA') : tr('Avancé')));
-      if (window.TMT && TMT.ui && TMT.ui.chev) head.appendChild(TMT.ui.chev(cleOpen));
-      head.addEventListener('click', function () {
-        cleOpen = !cleOpen;
-        if (cleOpen && !cleInfo) call('GET', '/api/ai-key').then(function (d) { cleInfo = d; render(); }, function () { cleInfo = { configured: false }; render(); });
-        render();
-      });
+      // 14 déc. 2026 (Émilien) : plus rangé sous « Avancé » — la section est toujours visible, avec son titre.
+      var head = el('div', 'aiArrHead'); head.appendChild(el('span', 'aiArrTitle', tr('Noèsis utilise mon IA')));
       card.appendChild(head);
       wrap.appendChild(card);
-      if (!cleOpen || !cleInfo) return;
+      if (!cleInfo) { if (!cleLoading) { cleLoading = true; call('GET', '/api/ai-key').then(function (d) { cleInfo = d; render(); }, function () { cleInfo = { configured: false }; render(); }); } return; }
       if (cleInfo.configured) {
         var row = el('div', 'aiArrKeyRow'); var savedIa = cleIa(cleInfo.provider); row.appendChild(el('span', 'spHint', tr('Clé enregistrée') + ' (' + (savedIa ? savedIa.name + ', ' : '') + tr('se termine par') + ' ' + cleInfo.last4 + ')'));
         var rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.title = tr('Retirer'); rm.setAttribute('aria-label', tr('Retirer'));
