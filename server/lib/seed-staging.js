@@ -595,7 +595,7 @@ function seedCompteBOnStaging(db) {
   } catch (e) { console.error('[compte-b]', e && e.message); return null; }
 }
 
-// Staging seulement : le compte « Emilien Staging » a été créé avec l'adresse factice seed@exemple.test (aucune boîte), donc la connexion par courriel + code est impossible. Si la variable STAGING_EMILIEN_EMAIL (Railway, jamais dans le dépôt) contient une vraie adresse, elle est posée sur ce compte, une seule fois, seulement tant qu'il porte encore l'adresse factice et qu'aucun autre compte n'a déjà cette adresse.
+// Staging seulement : le compte « Emilien Staging » a été créé avec l'adresse factice seed@exemple.test (aucune boîte), donc la connexion par courriel + code est impossible. Si la variable STAGING_EMILIEN_EMAIL (Railway, jamais dans le dépôt) contient une vraie adresse, elle est posée sur ce compte (la variable fait foi) ; un compte neuf récent qui la porterait est supprimé.
 function attachEmilienEmailOnStaging() {
   if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return null;
   const mail = String(process.env.STAGING_EMILIEN_EMAIL || '').trim().toLowerCase();
@@ -604,14 +604,14 @@ function attachEmilienEmailOnStaging() {
   const u = db.prepare('SELECT id, email, phone, phoneVerifiedAt, onboardingStep FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
   if (!u) { console.log('[emilien-staging] aucun compte Emilien Staging dans la base.'); return null; }
   const state = !u.email ? 'vide' : (u.email === 'seed@exemple.test' ? 'factice' : 'réelle');
-  if (u.email && u.email !== 'seed@exemple.test') { console.log('[emilien-staging] compte trouvé (' + u.id + '), adresse déjà ' + state + ', rien changé.'); return null; }
+  if (String(u.email || '').toLowerCase() === mail) { console.log('[emilien-staging] compte trouvé (' + u.id + '), il porte déjà l'adresse de la variable.'); return null; }
   const other = db.prepare('SELECT * FROM users WHERE lower(email) = ? AND id <> ?').get(mail, u.id);
   // Décision d'Émilien (15 déc. 2026) : le compte NEUF créé par erreur avec cette adresse est supprimé (seulement s'il date de moins de 48 h et n'est pas Emilien Staging), pour libérer l'adresse.
   if (other && other.createdAt && Date.now() - Date.parse(other.createdAt) < 48 * 3600 * 1000 && !(other.name === EMILIEN_SEED_ACCOUNT.name && other.lastName === EMILIEN_SEED_ACCOUNT.lastName)) {
     try { require('./accountdeletion').deleteAccountData(other); console.log('[emilien-staging] compte neuf ' + other.id + ' (créé par erreur avec cette adresse) supprimé.'); } catch (e) { console.log('[emilien-staging] suppression du compte neuf impossible : ' + e.message); return null; }
   } else if (other) { console.log('[emilien-staging] compte trouvé (' + u.id + ', adresse ' + state + ') mais cette adresse est déjà prise par le compte ' + other.id + ' (étape ' + (other.onboardingStep || 'terminée') + '), rien changé.'); return null; }
   db.prepare('UPDATE users SET email = ? WHERE id = ?').run(mail, u.id);
-  console.log('[emilien-staging] adresse courriel posée sur le compte Emilien Staging (' + u.id + ').');
+  console.log('[emilien-staging] adresse de la variable posée sur le compte Emilien Staging (' + u.id + '), ancienne adresse ' + state + '.');
   return u.id;
 }
 
