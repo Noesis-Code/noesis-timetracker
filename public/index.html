@@ -182,7 +182,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
   border: 1px solid rgba(243, 238, 232, .12); border-bottom: 0;
   transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease;
 }
-#bootSplash .spSh.bsKbOn { padding-bottom: 18px; } /* clavier ouvert : la zone de sécurité du bas est déjà couverte */
+#bootSplash .spSh.bsKbOn { bottom: 0; padding-bottom: calc(var(--bsKb, 0px) + 18px); transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, padding-bottom .25s ease; } /* clavier ouvert : la feuille floutée descend derrière le clavier (ses coins arrondis ne laissent plus d'espace non flouté) ; le contenu reste à la même hauteur */
 #bootSplash .spSh h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #C4B9E6; }
 #bootSplash .spSh .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: #9C8CC8; }   /* ✕ officiel (R13/R29), zone de toucher de 44 px */
 #bootSplash .bsView { display: flex; flex-direction: column; gap: 12px; }
