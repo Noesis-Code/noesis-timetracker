@@ -102,7 +102,7 @@
     setCls(pill, 'barScroll', nShown > 5); // plus de 5 volets : la pilule défile
     var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
     Array.prototype.forEach.call(slots, function (s) { if (!kind) s.removeAttribute('aria-pressed'); else { s.setAttribute('aria-label', tr(LABELS[kind])); s.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); } });
-    if (kind === 'tree') modifyBtn.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); else modifyBtn.removeAttribute('aria-pressed');
+    if (kind === 'tree') { var pr = pressed(kind); modifyBtn.setAttribute('aria-pressed', pr ? 'true' : 'false'); modifyBtn.textContent = tr(pr ? 'Terminé' : 'Modifier'); } else { modifyBtn.removeAttribute('aria-pressed'); modifyBtn.textContent = tr('Modifier'); } // enfoncé : « Terminé » (15 déc. 2026, Émilien)
   }
   // Publie la place de l'emplacement (--slot-l, --slot-r) : la barre « Nouvelle tâche » (corps de page, aujourdhui.css) s'y aligne exactement, sur téléphone comme sur ordinateur.
   var pubL = null, pubR = null;

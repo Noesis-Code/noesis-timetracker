@@ -145,3 +145,4 @@ html.noCommunityBar #whoami { display: none; }
   border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 #statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+.tabbarModify[aria-pressed="true"]::before { content: none; } /* « Terminé » : aucun symbole */
