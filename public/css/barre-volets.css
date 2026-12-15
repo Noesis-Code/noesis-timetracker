@@ -30,7 +30,7 @@ html.barOpen .tabbarPill .tabBtn:nth-child(5) { animation-delay: 180ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(6) { animation-delay: 225ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 /* « Modifier » (Feuille de route) : mêmes hauteur, largeur et arrondi que la pilule ; bouton de modification = cadre POINTILLÉ gris (--cmp-dashed, R23/R33) et texte violet cendré. */
-.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: var(--cmp-dashed); background: none; color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
+.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
 .tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
 /* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
@@ -116,27 +116,32 @@ html.noCommunityBar #whoami { display: none; }
   html.barOpen .tabbarPill .tabBtn, .tabbarSlot[data-mode="edit"] > .tabbarModify { animation: none; opacity: 1; transform: none; }
 }
 
-/* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou en dégradé (fort en haut, nul en bas) et une teinte très légère. Aucun trait, aucune bande pleine. */
-.topbar::before {
-  inset: 0 0 -18px; background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 14%, transparent), transparent);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent);
-}
-/* Réglages : l'opacité (verre de la barre des volets) seulement à l'INTÉRIEUR de l'engrenage, rond, sans trait extérieur. Le profil à gauche ne change pas. */
-:root .topbarDefault #profileSettingsBtn.topIconBtn {
-  border-radius: 50%; background: var(--glass-bg) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important; border: 0 !important; box-shadow: none !important;
-}
 
-/* Bouton « Tous ▾ » (Tâches, Chrono page 2) : une pilule de verre entoure le profil (qui ne bouge pas) et s'étend à sa droite avec « Tous ▾ », un trait fin les sépare (15 déc. 2026, Émilien, modèle Louis Vuitton). Le profil de la barre du haut est au-dessus du bouton et garde son toucher. */
-.tasksFilterRow > .tasksFilter > .tasksFilterBtn, #statsPage1 .caSubProjectFilter > #statsVisBtn {
-  position: fixed; z-index: 30; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
-  height: 42px; box-sizing: border-box; margin: 0; padding: 0 14px 0 51px; max-width: calc(100vw - 150px); border-radius: 999px; gap: 8px; font-size: 14px; color: var(--text);
+/* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou léger en dégradé collé au bord du téléphone (zone de sécurité + un peu), teinte très légère. */
+.topbar::before {
+  inset: 0 0 auto 0; height: calc(max(14px, env(safe-area-inset-top)) + 14px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 14%, transparent), transparent);
+  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent); mask-image: linear-gradient(to bottom, #000 30%, transparent);
+}
+/* Profil plein (jamais transparent) ; réglages : l'opacité est DANS l'engrenage (son remplissage), sans rond ni contour autour. */
+.topbarDefault .whoamiAvatar:not(:has(img:not(.hidden))) { background: linear-gradient(var(--avatar-moi-bg), var(--avatar-moi-bg)), var(--black) !important; }
+:root .topbarDefault #profileSettingsBtn.topIconBtn svg { fill: rgba(243, 238, 232, .16); }
+
+/* « Tous ▾ » et « Rendez-vous » (Tâches) : UNE pilule de verre sur la ligne du profil et des réglages. Le profil ne bouge pas et reste par-dessus (la pilule passe sous la barre du haut) ; un trait fin sépare les éléments. */
+:root .tasksFilterRow {
+  position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
+  height: 42px; box-sizing: border-box; padding: 0 6px 0 47px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 0; align-items: center;
   border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-.tasksFilterRow > .tasksFilter > .tasksFilterBtn > span:first-child, #statsVisBtnLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tasksFilterRow > .tasksFilter > .tasksFilterBtn::before, #statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
-/* Le profil reste visible et cliquable : un trou rond dans la pilule à sa place ; seul « Tous ▾ » capte le toucher. */
-.tasksFilterRow > .tasksFilter > .tasksFilterBtn, #statsPage1 .caSubProjectFilter > #statsVisBtn {
-  pointer-events: none; -webkit-mask-image: radial-gradient(circle at 21px 21px, transparent 19.5px, #000 20.5px); mask-image: radial-gradient(circle at 21px 21px, transparent 19.5px, #000 20.5px);
+:root .tasksFilterRow .tasksFilterBtn, :root .tasksFilterRow .tasksRdvBtn { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 999px; height: 36px; padding: 0 12px; font-size: 14px; color: var(--text); }
+.tasksFilterRow .tasksRdvBtn { margin-left: 0; position: relative; }
+.tasksFilterRow .tasksRdvBtn:not(.hidden)::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--glass-border); }
+.tasksFilterRow > .tasksFilter::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+.tasksFilterRow .tasksFilterPanel { position: absolute; left: 3px; top: calc(100% + 6px); width: calc(100vw - 36px); margin: 0; z-index: 2; }
+/* Chrono page 2 (statistiques) : « Tous ▾ » seul, même pilule. */
+#statsPage1 .caSubProjectFilter > #statsVisBtn {
+  position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
+  height: 42px; box-sizing: border-box; margin: 0; padding: 0 14px 0 51px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 8px; font-size: 14px; color: var(--text);
+  border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-.tasksFilterRow > .tasksFilter > .tasksFilterBtn > span:first-child, #statsVisBtnLabel { pointer-events: auto; padding: 10px 30px 10px 8px; margin: -10px -30px -10px -8px; }
+#statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
