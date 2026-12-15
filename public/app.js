@@ -15492,7 +15492,7 @@
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
-    if (!opts.noCancel && !opts.arrival && a.isOwner && (acts || []).length > 1) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
+    if (!opts.noCancel && !opts.arrival && a.isOwner && (acts || []).length > 1) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDangerLine'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
     fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.

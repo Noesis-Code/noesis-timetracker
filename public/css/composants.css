@@ -480,4 +480,4 @@ label.retVal { cursor: text; }
 #activitiesList .activityRow + .activityRow { border-top: 1px solid var(--sep); }
 #newActivityCard { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
 #newActivityCard > .activityRowHeader { display: none; }
-.cmpBtnDanger, .cmpBtn.cmpBtnDanger { background: none; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); margin-top: 12px; } /* Supprimer : cadre et texte rouges, fond transparent, même format qu'Enregistrer */
+.cmpBtn.cmpBtnDangerLine { background: none; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); margin-top: 12px; } /* Supprimer d'une fiche : cadre et texte rouges officiels (R12, --danger), fond transparent, même format qu'Enregistrer ; .cmpBtnDanger (plein) reste celui des confirmations */
