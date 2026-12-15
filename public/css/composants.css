@@ -382,7 +382,7 @@ label.retVal { cursor: text; }
 .cmpSheetFull { background: var(--glass-sheet-bg); }
 /* Bouton de validation de la feuille (Continuer, Ajouter, Passer) : toujours au même endroit, tout en bas, comme « Commencer » de l'accueil (marges 22 px, bas max(30px, zone de sécurité), 52 px de haut, 420 px au plus). */
 .cmpSheetFull .cmpSheetCta { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 44px)); z-index: 2; }
-.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; }
+.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; color: var(--purple); }
 .cmpSheetFull .lead { margin: 0; padding-right: 44px; min-height: 44px; display: flex; align-items: center; }
 /* Case de choix large et rectangulaire (format de la liste de choix de Finary, 11 déc. 2026) : une grande ligne par choix, pleine largeur, coins peu arrondis ; sélectionnée = contour violet. Composant unique de tous les choix de l'arrivée. */
 .cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
