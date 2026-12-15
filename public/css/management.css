@@ -93,6 +93,11 @@
 #tab-management .mgPlanD { margin: 0; text-align: center; }
 #tab-management .mgPlanD.now { color: var(--purple); font-weight: 700; }
 #tab-management .mgCell { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 8px; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#tab-management .mgCell.cM { background: #4B75A0; }
+#tab-management .mgCell.cS { background: #A0864B; }
+#tab-management .mgCell.cC { background: #914BA0; }
+#tab-management .mgCell.cR { background: rgba(255, 255, 255, .08); }
+#tab-management .mgCell.abs { background: var(--danger); }
 #tab-management .mgCell.now { box-shadow: 0 0 0 1px var(--purple); }
 #tab-management .mgBilan { margin-top: 12px; }
 #tab-management .mgQty { margin-bottom: 12px; gap: 8px; }
