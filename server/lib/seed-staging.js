@@ -595,4 +595,18 @@ function seedCompteBOnStaging(db) {
   } catch (e) { console.error('[compte-b]', e && e.message); return null; }
 }
 
-module.exports = { seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
+// Staging seulement : le compte « Emilien Staging » a été créé avec l'adresse factice seed@exemple.test (aucune boîte), donc la connexion par courriel + code est impossible. Si la variable STAGING_EMILIEN_EMAIL (Railway, jamais dans le dépôt) contient une vraie adresse, elle est posée sur ce compte, une seule fois, seulement tant qu'il porte encore l'adresse factice et qu'aucun autre compte n'a déjà cette adresse.
+function attachEmilienEmailOnStaging() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return null;
+  const mail = String(process.env.STAGING_EMILIEN_EMAIL || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return null;
+  const db = require('../db');
+  const u = db.prepare('SELECT id, email FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
+  if (!u || (u.email && u.email !== 'seed@exemple.test')) return null;
+  if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ? AND id <> ?').get(mail, u.id)) { console.log('[emilien-staging] adresse déjà prise par un autre compte, rien changé.'); return null; }
+  db.prepare('UPDATE users SET email = ? WHERE id = ?').run(mail, u.id);
+  console.log('[emilien-staging] adresse courriel posée sur le compte Emilien Staging.');
+  return u.id;
+}
+
+module.exports = { attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
