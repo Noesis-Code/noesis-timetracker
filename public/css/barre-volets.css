@@ -126,3 +126,12 @@ html.noCommunityBar #whoami { display: none; }
 :root .topbarDefault #profileSettingsBtn.topIconBtn {
   border-radius: 50%; background: var(--glass-bg) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important; border: 0 !important; box-shadow: none !important;
 }
+
+/* Bouton « Tous ▾ » (Tâches, Chrono page 2) : une pilule de verre entoure le profil (qui ne bouge pas) et s'étend à sa droite avec « Tous ▾ », un trait fin les sépare (15 déc. 2026, Émilien, modèle Louis Vuitton). Le profil de la barre du haut est au-dessus du bouton et garde son toucher. */
+.tasksFilterRow > .tasksFilter > .tasksFilterBtn, #statsPage1 .caSubProjectFilter > #statsVisBtn {
+  position: fixed; z-index: 30; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
+  height: 42px; box-sizing: border-box; margin: 0; padding: 0 14px 0 51px; max-width: calc(100vw - 150px); border-radius: 999px; gap: 8px; font-size: 14px; color: var(--text);
+  border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.tasksFilterRow > .tasksFilter > .tasksFilterBtn > span:first-child, #statsVisBtnLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasksFilterRow > .tasksFilter > .tasksFilterBtn::before, #statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
