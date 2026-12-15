@@ -2053,6 +2053,7 @@
     $('onbSteps').classList.remove('hidden');
     ['onbProfileStep', 'onbDetailStep', 'onbFaceStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     $('onbMsg').textContent = '';
+    spReqPaint(); window.requestAnimationFrame(spReqPaint); setTimeout(spReqPaint, 300); // astérisque toujours collé à la fin de l'invite, jamais au début
     if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
   }
   // Face ID (13 déc. 2026) : étape sautée (enregistrée côté serveur sans rien afficher) quand l'appareil n'a pas de biométrie (ordinateur) ; résultat gardé pour tout le parcours.
