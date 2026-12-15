@@ -1132,7 +1132,10 @@
   // Algorithme de connexion (11 déc. 2026) : le code courriel, Apple et Google ne donnent qu'une PREUVE d'identification (jeton court, un seul usage) ; aucune session n'existe avant le mot de passe.
   // authPending : la preuve en attente du choix du premier mot de passe (compte neuf ou sans mot de passe) ; la session naît de set-pin.
   var authPending = null;
-  // Activation silencieuse de Face ID juste après la création du compte : échec, annulation ou délai de 20 s = aucun bruit, activable dans Réglages > Sécurité.
+  // Activation silencieuse de Face ID AU CLIC SUR « Terminé » (dernière page de l'arrivée) : iOS exige un geste de l'utilisateur. Échec, annulation ou délai de 20 s = aucun bruit, activable dans Réglages > Sécurité.
+  // Le choix (écran Face ID de la feuille) vit dans window.bsFaceWanted et son double sessionStorage, qui survit au rechargement/à la reprise.
+  function faceWanted() { var v = window.bsFaceWanted === true; try { v = v || sessionStorage.getItem('noesis_face_wanted') === '1'; } catch (e) { /* rien */ } return v; }
+  function faceWantedClear() { window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } }
   function faceIdAfterArrival() {
     var run = (TMT.lock && TMT.lock.faceIdAccept) ? TMT.lock.faceIdAccept(true) : Promise.resolve(false);
     Promise.race([run, new Promise(function (res) { setTimeout(res, 20000); })]).catch(function () {});
@@ -1149,7 +1152,6 @@
       if (r && 'onboardingStep' in r) profile.onboardingStep = r.onboardingStep; // étape décidée par le serveur (arrivée jamais faite = Profil), pas celle gardée en local
       profile.hasPassword = true; profile.needsPassword = false; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré ici, seul endroit où la case existe
       saveProfile(profile);
-      if (window.bsFaceWanted) { window.bsFaceWanted = false; faceIdAfterArrival(); } // choix fait à l'écran Face ID de la feuille : activé maintenant que la session existe
       // « Activer Face ID ? » n'est plus proposé ici : une seule proposition, à l'étape Détails de la création (onbResume).
       setTimeout(function () { if (profile.onboardingStep) onbResume(profile.onboardingStep); else proceedAfterProfile(); }, 0);
     });
@@ -1947,6 +1949,7 @@
     });
   }
   $('onbNewActivitySave').addEventListener('click', function () {
+    if (faceWanted()) { faceWantedClear(); faceIdAfterArrival(); } // dans la pile du geste (aucun await avant) ; ne bloque pas la sortie de l'arrivée
     $('onbNewActivitySave').disabled = true;
     var d = document.querySelector('.onbDraft');
     onbRollAll().then(function () {

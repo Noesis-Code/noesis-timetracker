@@ -615,10 +615,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     }
     function afterFace() { if (bsNoTerms) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
     // « Continuer » = enregistrer le CHOIX en mémoire seulement (aucune session n'existe encore : rien d'écrit, aucun appel serveur) ; la vraie activation part après la création du compte (app.js : bsPwdSave).
-    function faceGo() { window.bsFaceWanted = true; say(''); afterFace(); }
+    function faceGo() { window.bsFaceWanted = true; try { sessionStorage.setItem('noesis_face_wanted', '1'); } catch (e) { /* rien */ } say(''); afterFace(); }
     // Réinitialisation complète de la feuille d'accueil (13 déc. 2026, demande d'Émilien) : la croix efface tout ce qui a été saisi ; il faut tout reprendre du début.
     function bsResetAll() {
-      window.bsFaceWanted = false; bsBusy = false; bsMail = ''; bsProof = ''; bsReset = false; bsResetFromLock = false; bsResetToken = ''; bsResetProof = ''; bsResetPhone = ''; bsCodeVal = '';
+      window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } bsBusy = false; bsMail = ''; bsProof = ''; bsReset = false; bsResetFromLock = false; bsResetToken = ''; bsResetProof = ''; bsResetPhone = ''; bsCodeVal = '';
       if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
       ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm'].forEach(function (i) { var el = $b(i); if (el) el.value = ''; });
       var tc = $b('bsTerms'); if (tc) tc.checked = false;
@@ -730,7 +730,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       else if (t.closest('#bsPwdConfGo')) pwdNext('conf');
       else if (t.closest('#bsLegalGo')) pwdNext('legal');
       else if (t.closest('#bsFaceGo')) faceGo();
-      else if (t.closest('#bsFaceSkip')) { window.bsFaceWanted = false; afterFace(); }
+      else if (t.closest('#bsFaceSkip')) { window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } afterFace(); }
       else if (t.closest('#bsPassGo')) verifyCode();
       else if (t.closest('#bsTermsLink')) { e.preventDefault(); $b('onbLegalTermsLink').click(); }
       else if (t.closest('#bsPrivacyLink')) { e.preventDefault(); $b('onbPrivacyPolicyLink').click(); }
