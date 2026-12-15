@@ -1901,7 +1901,7 @@
       onbNewActivityColor = c; dot.style.background = c;
       if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
       if (made) api('PUT', '/api/activities/' + made.id, { userId: profile.id, color: c }).then(function () { made.color = c; refreshActivities(); }).catch(function (err) { showMsg($('onbMsg'), err.message); });
-    });
+    }, true); // même format de couleurs (compact, comme Réglages) pour toutes les activités de l'arrivée
     // Première activité : pas de pastille, les couleurs sont dessous. Les suivantes : comme en Réglages, la pastille à gauche déroule les couleurs.
     if (!guided) {
       line.appendChild(dot);
