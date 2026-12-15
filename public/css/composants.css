@@ -113,7 +113,7 @@
   border-radius: var(--radius-lg); font: inherit; font-size: 13.5px; color: var(--text); background: none; border: var(--cmp-dashed); cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.cmpAdd b { color: var(--purple); font-size: 20px; font-weight: 700; line-height: 1; }
+.cmpAdd b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--purple); font-size: 20px; font-weight: 700; line-height: 1; padding-bottom: 2px; box-sizing: border-box; }
 .cmpAdd:disabled { opacity: .4; cursor: not-allowed; }
 /* Variante carrée (R33, 25 oct. 2026) : petit carré pointillé gris, « + » seul, au même niveau que les éléments qu'il ajoute (ex. projets du Profil). */
 .cmpAddSquare { flex: 0 0 32px; width: 32px; min-height: 0; height: 32px; padding: 0; border-radius: var(--radius-md); position: relative; }
