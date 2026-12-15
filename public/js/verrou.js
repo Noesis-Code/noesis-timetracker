@@ -136,9 +136,9 @@
     return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) { return !!ok; }, function () { return false; });
   }
   // « Oui » : vraie configuration (coque native : biométrie locale ; navigateur / PWA : clé d'accès). Annulé ou échec = rien d'enregistré, activable plus tard dans Réglages.
-  function faceIdAccept() {
+  function faceIdAccept(quiet) {
     if (nativeShell()) return nativeAuth().then(function () { ls(BIO_KEY, '1'); ls(BIO_DECLINED, null); return true; }, function () { return false; });
-    return (TMT.passkeyActivate ? TMT.passkeyActivate() : Promise.resolve(null)).then(function (list) { return !!list; }, function () { return false; });
+    return (TMT.passkeyActivate ? TMT.passkeyActivate(quiet === true) : Promise.resolve(null)).then(function (list) { return !!list; }, function () { return false; });
   }
   // Réglages > Sécurité, coque native : le bloc Face ID sert à activer / désactiver la biométrie locale (les clés d'accès n'y existent pas).
   var settings = null;
