@@ -75,7 +75,7 @@ async function send(phone, purpose, ip, now = Date.now(), account = '') {
   } else {
     let r;
     try { r = await twilio('/Verifications', { To: phone, Channel: 'sms', Locale: 'fr' }); } catch (e) { r = { ok: false }; }
-    if (!r.ok) { console.error('[sms] envoi refusé par le fournisseur (statut ' + (r.status || 'réseau') + ')'); throw new SmsError(503, UNAVAILABLE); } // jamais le numéro ni le code dans les journaux
+    if (!r.ok) { console.error('[sms] envoi refusé par le fournisseur (statut ' + (r.status || 'réseau') + (r.json && r.json.code ? ', code Twilio ' + r.json.code : '') + (r.json && r.json.message ? ' : ' + String(r.json.message).replace(/\+?\d[\d\s().-]{6,}\d/g, '[numéro]').slice(0, 160) : '') + ')'); throw new SmsError(503, UNAVAILABLE); } // jamais le numéro ni le code dans les journaux
   }
   // Un seul code vivant par (usage, numéro) ; le nouveau remet les essais à zéro.
   db.prepare('DELETE FROM sms_codes WHERE expiresAt < ?').run(iso(now));
