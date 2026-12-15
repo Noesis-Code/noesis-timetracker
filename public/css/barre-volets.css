@@ -30,10 +30,11 @@ html.barOpen .tabbarPill .tabBtn:nth-child(5) { animation-delay: 180ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(6) { animation-delay: 225ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 /* « Modifier » (Feuille de route) : mêmes hauteur, largeur et arrondi que la pilule ; bouton de modification = cadre POINTILLÉ gris (--cmp-dashed, R23/R33) et texte violet cendré. */
-.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: var(--cmp-dashed); background: none; color: var(--purple, #9C8CC8); font: inherit; font-size: 16px; cursor: pointer; }
+.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: var(--cmp-dashed); background: none; color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
+.tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
-/* Mode modification actif : « vert liquide » = verre liquide fort (R17 : même recette que le « + », flou fort) teinté du vert sémantique existant --good-text (R12), texte clair lisible. */
-.tabbarModify[aria-pressed="true"] { border: 1px solid color-mix(in srgb, var(--good-text) 60%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--good-text) 38%, transparent), color-mix(in srgb, var(--good-text) 16%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--good-text) 40%, transparent); -webkit-backdrop-filter: var(--glass-strong-blur); backdrop-filter: var(--glass-strong-blur); color: var(--text, #F3EEE8); }
+/* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
+.tabbarModify[aria-pressed="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); } /* enfoncé : verre liquide (jetons --glass-*), aucune couleur verte */
 /* Plus de 5 volets (18 nov. 2026, F1) : 5 visibles, le reste défile à l'horizontale, sans barre de défilement ; l'actif est ramené en vue avec la même marge que la bulle. */
 .tabbarPill.barScroll { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-padding-inline: var(--bar-gap); touch-action: pan-x; }
 .tabbarPill.barScroll::-webkit-scrollbar { display: none; }
@@ -85,15 +86,17 @@ html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 /* Profil : seulement avec le volet Communauté dans la barre. */
 html.noCommunityBar #whoami { display: none; }
 /* Variante « extension payée » (« + » d'Expansion de la page d'une activité) : même composant, verre fort de l'icône sélectionnée (exception assumée à R17, voir docs/regles/regles-rangement.md). */
-.barAddBtn.barPaid, .tabFab {
+.barAddBtn.barPaid {
   border: 1px solid rgba(243, 238, 232, .2); color: var(--text, #F3EEE8);
   background: linear-gradient(180deg, rgba(243, 238, 232, .16), rgba(243, 238, 232, .07));
   box-shadow: inset 0 1px 0 rgba(243, 238, 232, .25);
   -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
 }
+/* « + » des volets : replié = pointillé violet comme tout bouton d'ajout (R19/R23, 15 déc. 2026, Émilien) ; déplié = verre (règle suivante). */
+.tabbar .tabFab { border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tabbar .tabFab { display: flex; pointer-events: auto; cursor: pointer; flex: none; width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%; box-sizing: border-box; align-items: center; justify-content: center; }
 .tabFab svg, .barAddBtn svg, .arAddSlot svg { width: 22px; height: 22px; }
-.tabFab[aria-expanded="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
+.tabbar .tabFab[aria-expanded="true"] { color: var(--text, #F3EEE8); border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
 /* Bouton d'action enfoncé (zone d'écriture ouverte, mode édition de l'arbre actif) : EXACTEMENT le verre de la barre des volets (.cmpGlass : fond, liseré de 1 px, filet intérieur de 1 px = contour apparent de 2 px, flou), mêmes jetons --glass-*, sans nouvelle couleur. */
 .arAddSlot[aria-pressed="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); }
 
@@ -111,4 +114,15 @@ html.noCommunityBar #whoami { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .tabbarPill, html.barOpen .tabbarPill, :root[data-theme] .tabbar .tabBtn, :root[data-theme] .tabbar .tabBtn.active::before { transition: none; }
   html.barOpen .tabbarPill .tabBtn, .tabbarSlot[data-mode="edit"] > .tabbarModify { animation: none; opacity: 1; transform: none; }
+}
+
+/* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou en dégradé (fort en haut, nul en bas) et une teinte très légère. Aucun trait, aucune bande pleine. */
+.topbar::before {
+  inset: 0 0 -18px; background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 14%, transparent), transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+/* Réglages : l'opacité (verre de la barre des volets) seulement à l'INTÉRIEUR de l'engrenage, rond, sans trait extérieur. Le profil à gauche ne change pas. */
+:root .topbarDefault #profileSettingsBtn.topIconBtn {
+  border-radius: 50%; background: var(--glass-bg) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important; border: 0 !important; box-shadow: none !important;
 }
