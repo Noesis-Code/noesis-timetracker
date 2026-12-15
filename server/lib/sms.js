@@ -19,6 +19,8 @@ class SmsError extends Error { constructor(status, message) { super(message); th
 const UNAVAILABLE = 'Service indisponible.';
 
 const testMode = () => process.env.NOESIS_SMS_TEST === '1' || process.env.NODE_ENV === 'test';
+// Staging seulement (jamais en production) : un code fixe de 6 chiffres, posé par Émilien dans la variable STAGING_SMS_CODE de Railway (jamais dans le dépôt), remplace l'envoi réel pour tester l'arrivée tant que Twilio refuse.
+const stagingCode = () => (process.env.RAILWAY_ENVIRONMENT_NAME === 'staging' && /^[0-9]{6}$/.test(String(process.env.STAGING_SMS_CODE || ''))) ? String(process.env.STAGING_SMS_CODE) : '';
 const configured = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_VERIFY_SERVICE_SID);
 
 // Fenêtres glissantes en mémoire (une seule instance).
@@ -53,7 +55,7 @@ async function twilio(path, params) {
 // Même contrôle pour un envoi réel et pour un envoi « à blanc » (numéro qui ne correspond pas au compte) : la réponse ne doit rien divulguer.
 // account : identifiant du compte pour lequel le code est demandé (5 par heure et par compte en plus du numéro et de l'IP).
 function throttle(phone, ip, account, now = Date.now()) {
-  if (!testMode() && !configured()) throw new SmsError(503, UNAVAILABLE);
+  if (!testMode() && !stagingCode() && !configured()) throw new SmsError(503, UNAVAILABLE);
   const ipLim = slide('i:' + (ip || 'inconnu'), PER_IP, HOUR, now), phoneLim = slide('p:' + phone, PER_PHONE, HOUR, now), accLim = account ? (slide('a:' + account, PER_PHONE, HOUR, now) | slide('ad:' + account, PER_ACCOUNT_DAY, 24 * HOUR, now)) : false;
   if (ipLim || phoneLim || accLim) throw new SmsError(429, 'Trop de codes demandés, réessayez plus tard.');
 }
@@ -69,8 +71,8 @@ async function send(phone, purpose, ip, now = Date.now(), account = '') {
   throttle(phone, ip, account, now);
   const key = keyOf(purpose, phone);
   let salt = '', codeHash = '', code = '';
-  if (testMode()) {
-    code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  if (testMode() || stagingCode()) {
+    code = stagingCode() || String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     salt = crypto.randomBytes(16).toString('hex'); codeHash = hash(salt, key, code);
   } else {
     let r;
@@ -80,7 +82,7 @@ async function send(phone, purpose, ip, now = Date.now(), account = '') {
   // Un seul code vivant par (usage, numéro) ; le nouveau remet les essais à zéro.
   db.prepare('DELETE FROM sms_codes WHERE expiresAt < ?').run(iso(now));
   db.prepare('INSERT OR REPLACE INTO sms_codes (key, salt, codeHash, attempts, createdAt, expiresAt) VALUES (?,?,?,?,?,?)').run(key, salt, codeHash, 0, iso(now), iso(now + TTL_MS));
-  if (testMode()) {
+  if (testMode() && !stagingCode()) {
     outbox.set(phone, code);
     if (process.env.NODE_ENV !== 'test') console.log('[sms test] code pour ' + phone + ' : ' + code);
   }
@@ -95,7 +97,7 @@ async function verify(phone, purpose, code, now = Date.now()) {
   if (row.expiresAt <= iso(now) || row.attempts >= MAX_ATTEMPTS) { db.prepare('DELETE FROM sms_codes WHERE key = ?').run(key); return false; }
   db.prepare('UPDATE sms_codes SET attempts = attempts + 1 WHERE key = ?').run(key);
   let good;
-  if (testMode()) {
+  if (testMode() || stagingCode()) {
     const a = Buffer.from(hash(row.salt, key, String(code)), 'hex'), b = Buffer.from(row.codeHash, 'hex');
     good = a.length === b.length && crypto.timingSafeEqual(a, b);
   } else {
