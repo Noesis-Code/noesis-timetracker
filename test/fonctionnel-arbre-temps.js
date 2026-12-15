@@ -131,13 +131,14 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   // Arrivée : le tracé SVG puis UNE rangée sous l'axe (pastille de paramètre + une puce par activité) ; plus de bouton « Paramètre » ni de bulles
   // Arrivée (maquette v32) : le cadre (pastille Analyse | Prévision, tracé, légende), puis la rangée du bas (bulle [activité | temps] et bulle de la mesure, séparée), puis la barre de puces ; rien d'autre
   assert(wrap.children.length === 3 && wrap.children[0].classList.contains('otFrame') && wrap.children[1].classList.contains('otBub') && wrap.children[2].classList.contains('otBand') && !band.classList.contains('on'), 'arrivée : cadre, rangée du bas, barre de puces fermée');
-  assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[1].classList.contains('on') && !modeBox.children[0].classList.contains('on') && modeBox.children[0].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Prévision par défaut');
+  assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[0].classList.contains('on') && !modeBox.children[1].classList.contains('on') && modeBox.children[1].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Analyse par défaut');
   assert(wrap.children[1].children.length === 2 && wrap.children[1].children[0].classList.contains('otBub1') && wrap.children[1].children[0].classList.contains('cmpGlass') && wrap.children[1].children[0].children[0] === bubAct && wrap.children[1].children[0].children[1] === timeBtn && wrap.children[1].children[1] === pill && pill.classList.contains('cmpGlass'), 'rangée du bas : bulle 1 = activité et temps collés, bulle 2 séparée = la mesure (verre calme)');
-  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && st.mode === 'P' && st.ptw === 1 && timeBtn._text === '40 h/sem', 'mesure par défaut : Devise seule d’indication (Devise, Personnes, Volume, Taux), Prévision, 40 h/sem');
+  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && st.mode === 'A' && st.ptw === 1 && timeBtn._text === 'Période', 'mesure par défaut : Devise seule d’indication (Devise, Personnes, Volume, Taux), Analyse, échelle Période');
   assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id] && legend.classList.contains('hidden'), 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
   c.flush();
-  assert(st.pw === 1 && st.ana === 0, 'arrivée : mesure Devise affichée (transition jusqu’au bout), Prévision');
+  assert(st.pw === 1 && st.ana === 1, 'arrivée : mesure Devise affichée (transition jusqu’au bout), Analyse (aucune prévision)');
+  c.T.setMode('P'); c.flush(); st.ana = 0; // la suite du parcours se joue en Prévision
   st.acts.forEach((a) => c.T.toggleActivity(a.id)); c.T.setParam(null); c.flush(); // la suite de ce test éprouve le tracé : toutes les activités, sans mesure
   assert(st.pw === 0 && st.param === null && st.acts.every((a) => !st.off[a.id]), 'toutes les activités affichées, sans mesure');
   // Modèle : deux niveaux par activité
@@ -349,7 +350,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const tag = () => { const m = d.T.svg().match(/class="otTagBg"[^>]*\/><text[^>]*>([\d ]+) \$<\/text>/); return m ? Number(m[1].replace(/ /g, '')) : null; };
     const first = S.acts[0], mine = live.filter((o) => o.activity.id === first.id && lec.valeurs.benefice[o.id] != null);
     // Analyse | Prévision
-    S.ls = Math.log(900); S.tr = 300; d.T.redraw();
+    d.T.setMode('P'); d.flush(); S.ana = 0; S.ls = Math.log(900); S.tr = 300; d.T.redraw();
     assert(/feColorMatrix type="saturate" values="0.08"/.test(d.T.svg()) && /<g clip-path="url\(#otCR\)" filter="url\(#otGryF\)" opacity="1">/.test(d.T.svg()), 'Prévision : le passé est grisé (saturate 0.08), le futur reste en couleurs');
     d.T.setMode('A'); d.flush(); S.ls = Math.log(900); S.tr = 300; d.T.redraw();
     assert(S.mode === 'A' && S.ana === 1 && q(W, 'otMode').children[0].classList.contains('on') && !q(W, 'otMode').children[1].classList.contains('on'), 'Analyse : la pastille de gauche s’allume');
@@ -359,12 +360,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const tag0 = tag(); assert(tag0 > 0 && S.tm === 1, 'temps de référence (40 h, 45 min, 5 jours, 4 semaines) : facteur 1');
     q(W, 'otTime').click();
     assert(S.sheet === 'time' && q(d.body, 'otSheet').classList.contains('on') && q(d.body, 'otDim').classList.contains('on') && q(d.body, 'otSheetTitle')._text === 'Temps' && !/otHdl|handle|poignee/i.test(rd('public/js/objectifs-temps.js').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), 'toucher le temps : feuille du bas « Temps » (titre centré, fond sombre, aucune poignée)');
-    const tsl = qa(body(), 'cmpSlider'), inp = (s) => s.children.find((x) => x.tag === 'input');
-    assert(tsl.length === 3 && tsl.every((s) => inp(s) && s.children[0].classList.contains('cmpSliderHead')) && qa(body(), 'otDay').length === 7 && !/Date|plage/i.test(body().children.map((x) => x._text).join('')), 'Temps : heures par semaine, pauses et vacances au curseur commun (.cmpSlider), 7 jours, aucune plage de dates');
-    inp(tsl[0]).value = 20; inp(tsl[0]).fire('input', {}); d.flush(); S.ls = Math.log(3650); S.tr = 3590; d.T.redraw();
-    assert(Math.abs(S.tm - (20 - 45 * 5 / 60) / (40 - 45 * 5 / 60)) < 1e-9 && q(W, 'otTime')._text === '20 h/sem' && Math.abs(tag() - tag0 * S.tm) <= 1, 'heures par semaine : le facteur du temps suit, le bouton du temps et les valeurs affichées aussi');
-    qa(body(), 'otDay')[5].click(); assert(S.time.days[5] === 1 && S.time.days.reduce((a, b) => a + b, 0) === 6 && S.sheet === 'time', 'un jour de plus travaillé : pris en compte, la feuille reste ouverte');
-    q(d.body, 'otSheetFoot').children[0].click(); assert(S.sheet === '' && !q(d.body, 'otSheet').classList.contains('on'), 'Appliquer ferme la feuille');
+    const opts = qa(body(), 'otOpt'), inp = (s) => s.children.find((x) => x.tag === 'input');
+    assert(opts.length === 4 && opts.map((x) => x._text).join() === 'Jour,Semaine,Période,Année' && opts.filter((x) => x.classList.contains('on')).length === 1 && qa(body(), 'cmpSlider').length === 0 && !/Date|plage/i.test(body().children.map((x) => x._text).join('')), 'Temps : un seul choix d’échelle (Jour, Semaine, Période, Année), Période actif, plus aucun curseur');
+    d.T.setMode('A'); d.flush(); qa(body(), 'otOpt')[1].click(); d.flush();
+    assert(S.scale === 'S' && q(W, 'otTime')._text === 'Semaine' && Math.abs(S.tls - Math.log(120)) < 1e-9 && qa(body(), 'otOpt').filter((x) => x.classList.contains('on')).length === 1 && S.sheet === 'time', 'choisir Semaine : le palier de zoom et le bouton Temps suivent, un seul choix actif');
+    q(d.body, 'otSheetFoot').children[0].click(); d.T.setMode('P'); d.flush(); S.ana = 0; assert(S.sheet === '' && !q(d.body, 'otSheet').classList.contains('on'), 'Appliquer ferme la feuille');
     // Paramètres : tableau des valeurs de l'activité, curseurs en Prévision, lecture seule en Analyse
     const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });
     let rows = qa(body(), 'otPr');

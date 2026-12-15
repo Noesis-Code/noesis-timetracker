@@ -23,7 +23,7 @@
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'P', ana: 0, tana: 0, acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
+    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
   var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
@@ -98,7 +98,9 @@
   }
 
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
-  function resetView() { st.ls = st.tls = Math.log(SPAN0); st.tr = Math.exp(st.ls) - 60; } // le maintenant reste à gauche, légèrement décalé
+  var SCALES = [['J', 'Jour', MINS], ['S', 'Semaine', 120], ['P', 'Période', 365], ['A', 'Année', 1460]]; // échelle de l'Analyse : largeur de la fenêtre en jours
+  function scaleSpan() { for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0] === st.scale) return SCALES[i][2]; return SPAN0; }
+  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.tr = st.mode === 'A' ? 30 : sp - 60; if (now) st.ls = st.tls; } // Analyse : aujourd'hui près du bord droit ; Prévision : à gauche
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
     return [lo, hi]; // la limite gauche est la date d'installation (clampTr)
@@ -349,7 +351,7 @@
   }
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
   function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
-  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
+  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; applyView(); renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
   function renderLegend() {
     if (!legend) return;
     legend.textContent = '';
@@ -364,7 +366,7 @@
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
     st.acts.forEach(function (a) { if (st.off[a.id]) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
-    timeBtn.textContent = st.time.hpw + ' ' + tr('h/sem');
+    timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
     renderLegend();
   }
   function applySel() { // après un changement d'activités affichées
@@ -472,18 +474,11 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function nbDays() { return st.time.days.reduce(function (a, b) { return a + b; }, 0); }
-  function setTime() { var t = st.time; st.tm = Math.max(0, t.hpw - t.pau * nbDays() / 60) / TM0 * (52 - t.vac) / 48; renderBubble(); schedule(); }
+  function setScale(k) { st.scale = k; renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
   function timeSheet() {
-    var t = st.time, nodes = [el('div', 'otSec', tr('Heures'))];
-    nodes.push(slider(tr('Heures par semaine'), 0, 80, 1, function () { return t.hpw; }, function (v) { t.hpw = v; setTime(); }, ' h'));
-    nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSub', tr('Jours travaillés')));
-    var days = el('div', 'otDays'), L = [['L', 'Lundi'], ['M', 'Mardi'], ['M', 'Mercredi'], ['J', 'Jeudi'], ['V', 'Vendredi'], ['S', 'Samedi'], ['D', 'Dimanche']];
-    L.forEach(function (d, i) { var b = el('button', 'otOpt otDay' + (t.days[i] ? ' on' : ''), d[0]); b.type = 'button'; b.setAttribute('aria-label', tr(d[1])); b.setAttribute('aria-pressed', t.days[i] ? 'true' : 'false'); b.addEventListener('click', function () { t.days[i] = t.days[i] ? 0 : 1; setTime(); timeSheet(); }); days.appendChild(b); });
-    nodes.push(days); nodes.push(el('div', 'otDv')); nodes.push(el('div', 'otSec', tr('Pauses / vacances')));
-    nodes.push(slider(tr('Pauses par jour'), 0, 120, 1, function () { return t.pau; }, function (v) { t.pau = v; setTime(); }, ' min'));
-    nodes.push(slider(tr('Vacances par an'), 0, 12, 1, function () { return t.vac; }, function (v) { t.vac = v; setTime(); }, ' ' + tr('sem.')));
-    showSheet('time', tr('Temps'), nodes, [cta(tr('Appliquer'), '', closeSheet)]);
+    var row = el('div', 'otChips');
+    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); timeSheet(); }); row.appendChild(b); });
+    showSheet('time', tr('Temps'), [el('div', 'otSub', tr('Échelle')), row], [cta(tr('Appliquer'), '', closeSheet)]);
   }
 
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
@@ -584,9 +579,9 @@
   }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'P'; st.cmp = false; st.ana = st.tana = 0; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden');
-    resetView(); prepare(); renderPill(); renderMode(); renderBubble(); draw();
+    applyView(true); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();
   }
   function hide() {
