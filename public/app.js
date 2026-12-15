@@ -2299,6 +2299,11 @@
       .catch(function (err) { showMsg($('onbMsg'), err.message); onbResendTick(); });
   });
   function onbPhoneOnlyStart() {
+    // Feuille vitrée de l'accueil (numéro, puis 6 cases) : même présentation que le texto du mot de passe oublié ; le clavier y est déjà géré.
+    if (window.bsPhoneVerifyStart && window.bsPhoneVerifyStart(function (r) {
+      profile.phoneVerified = true; profile.phone = r.phone; saveProfile(profile);
+      proceedAfterProfile();
+    })) return;
     showOnboarding();
     onbPhoneOnly = true; onbCurStep = 'phone';
     onbShowStepPanel('onbDetailStep');

@@ -211,6 +211,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash .bsRowGo { color: #C4B9E6; font-size: 14px; }
 body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
 #bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
+#bootSplash .spO[hidden] { display: none; } /* le bouton « Changer de courriel » reste caché pendant un code reçu par texto (le sélecteur .spO plus haut annulait l'attribut hidden) */
 #bootSplash .spO.spMain { background: #9C8CC8; border-color: #9C8CC8; color: #15111C; font-weight: 500; }
 #bootSplash .spMsg { margin: 0; min-height: 20px; text-align: center; font-size: 14px; color: #9C8CC8; }
 html.bsNew #bootSplash.bsSheet .spPhr, html.bsNew #bootSplash.bsSheet .spCta { animation: bsOutX .35s ease-out forwards; pointer-events: none; }
@@ -450,6 +451,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (!t || done) return;
       if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
       if (t.closest('#bsClose') || t.closest('#bsOv')) {
+        if (bsVerify) return; // numéro à vérifier (compte ancien) : ni ✕ ni fond, aucun contournement
         if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
         // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
         if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsFaceView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
@@ -481,7 +483,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
       say('');
       if (!view.tr) { view.tr = 1; ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm', 'bsLockPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
-      $b('bsBack').hidden = bsReset; // code reçu par texto (mot de passe oublié) : un seul lien, « Renvoyer le code »
+      $b('bsBack').hidden = bsReset || bsVerify; $b('bsClose').hidden = bsVerify; // code reçu par texto (mot de passe oublié) : un seul lien, « Renvoyer le code »
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPhoneView' ? $b('bsPhone') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
       if (f && !noFocus && name !== 'bsEmailView') setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 60);
@@ -503,7 +505,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       });
     }
     var bsPwdName = '';
-    var bsResetPhone = '';
+    var bsResetPhone = '', bsVerify = false, bsVerifyDone = null; // bsVerify : compte ancien sans numéro vérifié (feuille « Vérifiez votre numéro »)
     var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetToken = '', bsResetProof = ''; // mot de passe oublié : preuve d'identification (ou session du verrou) et jeton remis après le bon code reçu par texto
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
     function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
@@ -647,9 +649,9 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     }
     function resendStart() { resendAt = Date.now() + 30000; if (resendTimer) clearInterval(resendTimer); resendTimer = setInterval(resendTick, 500); resendTick(); }
     function resendCode() {
-      if (bsBusy || $b('bsResend').disabled || (!bsMail && !bsReset)) return;
+      if (bsBusy || $b('bsResend').disabled || (!bsMail && !bsReset && !bsVerify)) return;
       bsBusy = true; $b('bsResend').disabled = true; say('');
-      post(bsReset ? '/api/password/forgot-sms' : '/api/email-code', bsReset ? { proof: bsResetProof, phone: bsResetPhone } : { email: bsMail }).then(function () {
+      post(bsVerify ? '/api/profile/phone-code' : bsReset ? '/api/password/forgot-sms' : '/api/email-code', bsVerify ? { phone: bsResetPhone } : bsReset ? { proof: bsResetProof, phone: bsResetPhone } : { email: bsMail }).then(function () {
         bsBusy = false; $b('bsCode').value = ''; otpPaint(); bsCodeVal = ''; resendStart();
         say(T('Un nouveau code a été envoyé.')); try { $b('bsCode').focus(); } catch (er) { /* rien */ }
       }).catch(function (e) { bsBusy = false; $b('bsResend').disabled = false; resendTick(); say(T(e.message)); });
@@ -684,13 +686,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       bsBusy = true; say('');
       var done = function (p) {
         bsBusy = false;
+        if (bsVerify) { var cb = bsVerifyDone; bsVerify = false; bsVerifyDone = null; if (cb) cb(p); return; } // numéro vérifié : l'app reprend (le fond s'efface à la fin de l'arrivée)
         if (bsReset) { bsResetToken = p.resetToken; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
         if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode); return; }
         if (p.state === 'resume') { hold = false; removeSplash(true); if (typeof window.bsResumeDone === 'function') window.bsResumeDone(p); return; } // arrivée inachevée : session posée par le serveur, reprise à l'étape sauvegardée, aucun mot de passe
         bsHold();
         if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p); // compte neuf ou sans mot de passe : « Créez / Choisissez un mot de passe »
       };
-      var req = bsReset ? post('/api/password/reset-sms-verify', { proof: bsResetProof, code: code }, true) : post('/api/email-verify', { email: bsMail, code: code, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }, true);
+      var req = bsVerify ? post('/api/profile/phone-verify', { phone: bsResetPhone, code: code }, true) : bsReset ? post('/api/password/reset-sms-verify', { proof: bsResetProof, code: code }, true) : post('/api/email-verify', { email: bsMail, code: code, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }, true);
       req.then(done).catch(function (e) {
         bsBusy = false;
         $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } // code refusé : on repart à zéro
@@ -710,12 +713,21 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (bsBusy || !phoneOk()) return;
       bsBusy = true; $b('bsPhoneGo').disabled = true; say('');
       var phone = Saisie.toE164($b('bsPhone').value);
-      post('/api/password/forgot-sms', { proof: bsResetProof, phone: phone }).then(function () {
+      (bsVerify ? post('/api/profile/phone-code', { phone: phone }) : post('/api/password/forgot-sms', { proof: bsResetProof, phone: phone })).then(function () {
         bsBusy = false; bsResetPhone = phone;
         $b('bsCode').value = ''; otpPaint(); view('bsCodeView', T('Entrez le code')); resendStart();
       }).catch(function (e) { bsBusy = false; $b('bsPhoneGo').disabled = !phoneOk(); if (e && e.status === 401 && !bsResetFromLock) { bsReset = false; view('bsChoices'); } say(T(e.message)); });
     }
     window.bsForgotStart = resetStart;
+    // Compte ancien sans numéro vérifié : même feuille vitrée que le texto du mot de passe oublié (numéro, puis 6 cases), routes /api/profile/phone-code et /phone-verify (session déjà posée).
+    window.bsPhoneVerifyStart = function (onDone) {
+      var el = $b('bootSplash'); if (done || !el) return false;
+      bsVerify = true; bsVerifyDone = onDone; bsReset = false; bsResetPhone = '';
+      bsHold(); arrivalKept = true; // le fond reste sous la feuille ; bsArrivalEnd l'efface quand l'app s'affiche
+      el.classList.remove('bsArrival', 'bsUnsheet'); el.classList.add('bsLock', 'bsPlain', 'bsSheet'); $b('bsSheet').removeAttribute('inert');
+      $b('bsPhone').value = ''; $b('bsPhoneGo').disabled = true; view('bsPhoneView', T('Vérifiez votre numéro'));
+      return true;
+    };
     function otpPaint() {
       var v = $b('bsCode').value, bx = $b('bsOtp').children;
       for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i);
