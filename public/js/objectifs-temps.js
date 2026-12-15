@@ -361,9 +361,9 @@
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
     if (n === 1 && one) { nm = one.name; if (st.scope && st.scope.label) nm += ' › ' + st.scope.label; } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
-    actName.textContent = nm;
-    if (n === 1 && one) { badgeEl.className = 'otBadge'; badgeEl.style.background = one.color || ''; badgeEl.textContent = String(one.name || '').charAt(0); }
-    else { badgeEl.className = 'otBadge otBadgeAll'; badgeEl.style.background = ''; badgeEl.textContent = tot ? String(n) : ''; }
+    bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
+    badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
+    st.acts.forEach(function (a) { if (st.off[a.id]) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
     timeBtn.textContent = st.time.hpw + ' ' + tr('h/sem');
     renderLegend();
   }
@@ -376,7 +376,7 @@
   function bandHtml() {
     band.textContent = '';
     st.acts.forEach(function (a) {
-      var b = el('button', 'otBandItem' + (st.off[a.id] ? '' : ' on')), bd = el('span', 'otBadge', String(a.name || '').charAt(0)); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true');
+      var b = el('button', 'otBandItem' + (st.off[a.id] ? '' : ' on')), bd = el('i', 'dot'); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true');
       bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
     });
   }
@@ -552,7 +552,7 @@
     frame.appendChild(top); frame.appendChild(plot); frame.appendChild(legend);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
-    badgeEl = el('span', 'otBadge'); actName = el('span', 'otActName'); bubAct.appendChild(badgeEl); bubAct.appendChild(actName);
+    badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);
     timeBtn = el('button', 'otTime'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Temps')); timeBtn.addEventListener('click', timeSheet);
     b1.appendChild(bubAct); b1.appendChild(timeBtn);
     pill = el('button', 'otMeasure cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
@@ -560,7 +560,9 @@
     bub.appendChild(b1); bub.appendChild(pill);
     band = el('div', 'otBand');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    wrap.appendChild(frame); wrap.appendChild(bub); wrap.appendChild(band);
+    var slotEl = document.getElementById('tabbarSlot'); // la rangée remplace la barre des volets repliée : elle vit dans son emplacement (js/barre-volets.js, mode « graph »), le « + » la déploie en volets
+    if (slotEl) { bub.classList.add('tabbarGraph'); bub.id = 'tabbarGraph'; slotEl.appendChild(bub); } else wrap.appendChild(bub);
+    wrap.appendChild(frame); wrap.appendChild(band);
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderMode(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);

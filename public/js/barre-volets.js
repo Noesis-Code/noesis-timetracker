@@ -94,7 +94,8 @@
   function syncAction() {
     var kind = actionKind(), nShown = visibleOrder().length;
     publishSlot();
-    var mode = barOpen ? 'pill' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
+    var bl = btnOf('bilan'), graph = !barOpen && !!bl && bl.classList.contains('active') && !!byId('tabbarGraph'); // volet Graphique : ses réglages (activité, temps, mesure) prennent la place de la pilule repliée
+    var mode = barOpen ? 'pill' : graph ? 'graph' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) fab.setAttribute('aria-expanded', String(barOpen));
