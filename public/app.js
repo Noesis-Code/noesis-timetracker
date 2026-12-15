@@ -1858,57 +1858,74 @@
     var pal = PALETTES[currentTheme], used = (activitiesCache || []).map(function (x) { return x.color; });
     onbNewActivityColor = pal.filter(function (c) { return used.indexOf(c) < 0; })[0] || pal[onbActIds.length % pal.length];
   }
-  // Une activité créée = une ligne comme dans la liste de Réglages ; touchée, elle déroule la même fiche (open = déjà déroulée, à la création).
-  function onbItem(box, act, list, open) {
-    box.innerHTML = ''; box.className = 'onbFiche';
+  // Une activité enroulée = la ligne de la liste de Réglages (pastille, nom, « N membres · Publique », crayon) ; touchée, elle déroule la même fiche sur place.
+  function onbSubtitle(act) { return (act.membersCount > 1 ? act.membersCount + ' ' + t('membres') + ' · ' : '') + (act.confidential ? t('Confidentielle') : t('Publique')); }
+  function onbItem(box, act, list) {
+    box.innerHTML = ''; box.className = 'onbFiche onbFicheRolled'; box._create = null; box._actId = act.id;
     var row = document.createElement('button'); row.type = 'button'; row.className = 'onbAddedRow';
     var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = act.color;
-    var nm = document.createElement('span'); nm.className = 'onbAddedName'; nm.textContent = act.name;
-    var chev = document.createElement('span'); chev.className = 'cmpChev'; chev.setAttribute('aria-hidden', 'true');
-    row.appendChild(dot); row.appendChild(nm); row.appendChild(chev);
-    var fiche = document.createElement('div'); fiche.className = 'onbAddedFiche hidden';
-    box.appendChild(row); box.appendChild(fiche); box._act = act;
-    function close() { fiche.classList.add('hidden'); fiche.innerHTML = ''; row.setAttribute('aria-expanded', 'false'); }
-    function show() { fiche.innerHTML = ''; fiche.classList.remove('hidden'); row.setAttribute('aria-expanded', 'true'); buildActivityEditBubble(fiche, act, list, { noCancel: true }); }
-    box._close = close;
-    row.addEventListener('click', function () { if (fiche.classList.contains('hidden')) show(); else close(); });
-    if (open) show();
+    var tx = document.createElement('span'); tx.className = 'onbAddedName';
+    var nm = document.createElement('b'); nm.textContent = act.name; var sub = document.createElement('small'); sub.textContent = onbSubtitle(act); tx.appendChild(nm); tx.appendChild(sub);
+    var pen = document.createElement('span'); pen.className = 'onbAddedPen'; pen.setAttribute('aria-hidden', 'true'); pen.textContent = '✎';
+    row.appendChild(dot); row.appendChild(tx); row.appendChild(pen); box.appendChild(row);
+    row.addEventListener('click', function () {
+      onbRollAll();
+      refreshActivities().then(function (l2) {
+        var fresh = (l2 || []).filter(function (z) { return z.id === act.id; })[0] || act;
+        box.innerHTML = ''; box.className = 'onbFiche'; box._actId = act.id;
+        var roll = function (u) { onbItem(box, u || fresh, l2); };
+        buildActivityEditBubble(box, fresh, l2, { onCancel: function () { roll(); }, onSaved: function (u) { roll(u); } });
+      });
+    });
   }
-  function onbCollapseAll() { Array.prototype.forEach.call(document.querySelectorAll('.onbFiche'), function (b) { if (b._close) b._close(); }); }
-  // Un brouillon : pastille de couleur à gauche du nom, comme la ligne d'une activité en Réglages.
-  function onbAddDraft() {
+  function onbRollAll() { // « Ajouter une activité » enregistre et enroule celle qui est ouverte
+    var drafts = Array.prototype.slice.call(document.querySelectorAll('.onbDraft'));
+    return Promise.all(drafts.map(function (b) { return b._create ? b._create() : Promise.resolve(true); })).then(function () {
+      return Promise.all(Array.prototype.map.call(document.querySelectorAll('.onbDraft .onbParams, .onbFiche:not(.onbFicheRolled)'), function (p) { var h = p.querySelector('.activityEditBubble') || p; return h._flush ? h._flush().catch(function (err) { showMsg($('onbMsg'), err.message); }) : Promise.resolve(); }));
+    }).then(function () {
+      var open = Array.prototype.slice.call(document.querySelectorAll('.onbDraft, .onbFiche:not(.onbFicheRolled)')).filter(function (b) { return b._actId; });
+      return refreshActivities().then(function (l) { open.forEach(function (b) { var act = (l || []).filter(function (z) { return z.id === b._actId; })[0]; if (act) onbItem(b, act, l); }); });
+    });
+  }
+  // La première activité (guidée) : le nom avec sa pastille, les couleurs dessous, puis les paramètres sous une phrase ; les suivantes : mêmes champs, sans les phrases.
+  function onbAddDraft(guided) {
     if (document.querySelector('.onbDraftName')) { document.querySelector('.onbDraftName').focus(); return; }
-    onbCollapseAll();
     var box = document.createElement('div'); box.className = 'onbDraft';
     var line = document.createElement('div'); line.className = 'activityRowHeader activityEditNameLine';
     var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'activityColorDot'; dot.style.background = onbNewActivityColor; dot.setAttribute('aria-label', t('Changer la couleur'));
     var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'onbDraftName'; inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité");
     var sw = document.createElement('div'); sw.className = 'colorSwatches';
-    renderColorSwatches(sw, onbNewActivityColor, function (c) { onbNewActivityColor = c; dot.style.background = c; });
-    line.appendChild(dot); line.appendChild(inp); box.appendChild(line); box.appendChild(sw);
-    var busy = false;
+    var params = document.createElement('div'); params.className = 'onbParams';
+    var made = null, busy = false, lastName = '';
+    renderColorSwatches(sw, onbNewActivityColor, function (c) {
+      onbNewActivityColor = c; dot.style.background = c;
+      if (made) api('PUT', '/api/activities/' + made.id, { userId: profile.id, color: c }).then(function () { made.color = c; refreshActivities(); }).catch(function (err) { showMsg($('onbMsg'), err.message); });
+    });
+    line.appendChild(dot); line.appendChild(inp); box.appendChild(line); box.appendChild(sw); box.appendChild(params);
     function create() {
-      var name = inp.value.trim(); if (!name || busy) return Promise.resolve(false); busy = true;
-      return api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function (made) {
-        onbActIds.push(made.id);
+      var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
+      if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
+      if (!name) return Promise.resolve(false); busy = true;
+      return api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function (m) {
+        made = m; lastName = name; onbActIds.push(m.id); box._actId = m.id; busy = false;
         return refreshActivities().then(function (list) {
-          var act = (list || []).filter(function (z) { return z.id === made.id; })[0] || made;
-          box._create = null; onbItem(box, act, list, true);
+          var act = (list || []).filter(function (z) { return z.id === m.id; })[0] || m; made = act;
+          buildActivityEditBubble(params, act, list, { noCancel: true, noName: true, titles: !!guided });
           onbNextColor(); onbActSync(); return true;
         });
       }).catch(function (err) { busy = false; showMsg($('onbMsg'), err.message); return false; });
     }
     box._create = create;
-    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); create(); } });
-    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim() && !(document.activeElement && box.contains(document.activeElement))) create(); }, 150); });
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim()) create(); }, 150); });
     inp.addEventListener('input', onbActSync);
     $('onbAddedActs').appendChild(box); try { inp.focus(); } catch (ex) { /* rien */ }
     onbActSync();
   }
   $('onbAddActivity').addEventListener('click', function () {
     var d = document.querySelector('.onbDraft');
-    if (d && d._create) { d._create().then(function (ok) { if (ok) onbAddDraft(); }); return; }
-    onbAddDraft();
+    if (d && d._create && !d.querySelector('.onbDraftName').value.trim()) { d.querySelector('.onbDraftName').focus(); return; }
+    onbRollAll().then(function () { onbAddDraft(false); });
   });
   function showOnboardingActivitiesStep() {
     $('onbActQuestion').textContent = onbActQuestionText();
@@ -1918,14 +1935,14 @@
     $('onbMsg').textContent = '';
     $('onbAddedActs').innerHTML = ''; onbActIds = [];
     refreshActivities().then(function (list) { // reprise : les activités déjà créées gardent leur fiche
-      (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list, false); });
-      onbNextColor(); if (!onbActIds.length) onbAddDraft(); onbActSync();
+      (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list); });
+      onbNextColor(); if (!onbActIds.length) onbAddDraft(true); onbActSync();
     });
   }
   $('onbNewActivitySave').addEventListener('click', function () {
     $('onbNewActivitySave').disabled = true;
     var d = document.querySelector('.onbDraft');
-    (d && d._create ? d._create() : Promise.resolve(true)).then(function () {
+    onbRollAll().then(function () {
       if (!onbActIds.length) { $('onbNewActivitySave').disabled = false; return; }
       onbFinish(); showApp();
     });
@@ -15421,7 +15438,7 @@
     nameLine.appendChild(colorBtn);
     nameLine.appendChild(nameIn);
     nameLine.appendChild(swatches);
-    fields.appendChild(nameLine);
+    if (!opts.noName) fields.appendChild(nameLine);
 
     // Maquette d'Émilien (25 oct. 2026) : lignes sans cadre séparées par des traits (Stratégie, Catégories), puis « Avancé » replié.
     function plainRow(label, onClick, mod) {
@@ -15541,8 +15558,7 @@
     }
     nameIn.addEventListener('input', markDirty);
     cb.addEventListener('change', function () { conf = !cb.checked; visWord.textContent = conf ? t('Confidentiel') : t('Public'); markDirty(); });
-    save.addEventListener('click', function () {
-      save.disabled = true;
+    function saveChain() {
       var newName = nameIn.value.trim();
       var chain = Promise.resolve();
       if (a.isOwner && newName && newName !== a.name) {
@@ -15554,7 +15570,13 @@
       if (Object.keys(cmpPending).length) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, Object.assign({ userId: profile.id }, cmpPending)); });
       }
-      chain.then(function () {
+      return chain;
+    }
+    // Arrivée : « Ajouter une activité » / « Continuer » enregistrent la fiche ouverte comme le bouton Enregistrer.
+    row._flush = function () { if (save.disabled) return Promise.resolve(); save.disabled = true; return saveChain(); };
+    save.addEventListener('click', function () {
+      save.disabled = true;
+      saveChain().then(function () {
         if (opts.onSaved) return refreshActivities().then(function (l) { opts.onSaved((l || []).filter(function (x) { return x.id === a.id; })[0]); });
         activityEditId = null;
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
@@ -15564,6 +15586,14 @@
     if (!opts.noCancel) actions.appendChild(cancel);
     actions.appendChild(save);
     fields.appendChild(actions);
+    // Première activité de l'arrivée (14 déc. 2026) : une phrase au-dessus de chaque paramètre ; les suivantes restent standard, comme en Réglages.
+    if (opts.titles) {
+      var TTL = { 'Membres': 'Avec qui partagez-vous cette activité ?', 'Catégories': 'Quels pôles et secteurs la composent ?', 'Public': 'Qui peut la voir ?', 'Confidentiel': 'Qui peut la voir ?', 'Arbre des objectifs': "L'afficher dans l'arbre des objectifs ?", 'Rendez-vous': 'Prenez-vous des rendez-vous ?' };
+      Array.prototype.slice.call(fields.querySelectorAll('.activityEditRow')).forEach(function (r) {
+        var k = (r.querySelector('span') || {}).textContent; var w = TTL[k] || TTL[(k || '').trim()]; if (!w) return;
+        var p = document.createElement('p'); p.className = 'onbParamTitle'; p.textContent = t(w); r.parentNode.insertBefore(p, r);
+      });
+    }
     row.appendChild(fields);
   }
 
