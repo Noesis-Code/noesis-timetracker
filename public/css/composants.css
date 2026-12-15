@@ -463,7 +463,9 @@ label.retVal { cursor: text; }
 .onbParams .activityEditRows { margin-top: 0; }
 .onbDraftGuided .colorSwatches { margin-top: 24px; }
 .onbParams .activityEditActions { display: none; }
-.onbFiche, .onbDraft { padding-bottom: 12px; }
+.onbFiche { padding-bottom: 12px; }
+.onbDraft { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+.onbDraftSave { width: 100%; margin-top: 12px; }
 .onbFicheRolled { border-bottom: 1px solid var(--sep); }
 .aiArrPickWrap { width: 100%; }
 .aiArrPick { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }

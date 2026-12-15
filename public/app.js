@@ -1868,14 +1868,16 @@
     });
   }
   function onbRollAll() { // « Ajouter une activité » enregistre et enroule celle qui est ouverte
+    Array.prototype.slice.call(document.querySelectorAll('.onbDraft')).forEach(function (b) { var n = b.querySelector('.onbDraftName'); if (!b._actId && n && !n.value.trim()) b.remove(); }); // un brouillon vide disparaît
     var drafts = Array.prototype.slice.call(document.querySelectorAll('.onbDraft'));
     return Promise.all(drafts.map(function (b) { return b._create ? b._create() : Promise.resolve(true); })).then(function () {
       return Promise.all(Array.prototype.map.call(document.querySelectorAll('.onbDraft .onbParams, .onbFiche:not(.onbFicheRolled)'), function (p) { var h = p.querySelector('.activityEditBubble') || p; return h._flush ? h._flush().catch(function (err) { showMsg($('onbMsg'), err.message); }) : Promise.resolve(); }));
     }).then(function () {
       var open = Array.prototype.slice.call(document.querySelectorAll('.onbDraft, .onbFiche:not(.onbFicheRolled)')).filter(function (b) { return b._actId; });
-      return refreshActivities().then(function (l) { open.forEach(function (b) { var act = (l || []).filter(function (z) { return z.id === b._actId; })[0]; if (act) onbItem(b, act, l); }); });
+      return refreshActivities().then(function (l) { open.forEach(function (b) { var act = (l || []).filter(function (z) { return z.id === b._actId; })[0]; if (act) onbItem(b, act, l); }); onbSyncAdd(); });
     });
   }
+  function onbSyncAdd() { $('onbAddActivity').classList.toggle('hidden', !!document.querySelector('.onbDraft')); } // le bouton « Ajouter » devient le cadre de la nouvelle activité, et revient à l'enregistrement
   // La première activité (guidée) : le nom avec sa pastille, les couleurs dessous, puis les paramètres sous une phrase ; les suivantes : mêmes champs, sans les phrases.
   function onbAddDraft(guided) {
     if (document.querySelector('.onbDraftName')) { document.querySelector('.onbDraftName').focus(); return; }
@@ -1902,6 +1904,8 @@
       dot.addEventListener('click', function (ev) { ev.stopPropagation(); var open = sw.classList.toggle('hidden') === false; inp.classList.toggle('hidden', open); line.classList.toggle('colorOpen', open); });
     }
     if (guided) { box.classList.add('onbDraftGuided'); box.appendChild(inp); box.appendChild(sw); box.appendChild(params); } else { line.appendChild(inp); line.appendChild(sw); box.appendChild(line); box.appendChild(params); } // comme la ligne d'une activité en Réglages : les couleurs prennent la place du nom, dans la même ligne
+    var saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'cmpBtn onbDraftSave'; saveBtn.textContent = t('Enregistrer'); box.appendChild(saveBtn);
+    saveBtn.addEventListener('click', function () { if (!inp.value.trim()) { inp.focus(); return; } onbRollAll(); });
     function create() {
       var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
       if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
@@ -1921,11 +1925,11 @@
     inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim() && !line.classList.contains('colorOpen')) create(); }, 150); });
     inp.addEventListener('input', onbActSync);
     $('onbAddedActs').appendChild(box); try { inp.focus(); } catch (ex) { /* rien */ }
-    onbActSync();
+    onbActSync(); onbSyncAdd();
   }
   $('onbAddActivity').addEventListener('click', function () {
     var d = document.querySelector('.onbDraft');
-    if (d && d._create && !d.querySelector('.onbDraftName').value.trim()) { d.querySelector('.onbDraftName').focus(); return; }
+    if (d) { d.querySelector('.onbDraftName').focus(); return; }
     onbRollAll().then(function () { onbAddDraft(false); });
   });
   function showOnboardingActivitiesStep() {
@@ -1935,7 +1939,7 @@
     $('onbAddedActs').innerHTML = ''; onbActIds = [];
     refreshActivities().then(function (list) { // reprise : les activités déjà créées gardent leur fiche
       (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list); });
-      onbNextColor(); if (!onbActIds.length) onbAddDraft(false); onbActSync();
+      onbNextColor(); if (!onbActIds.length) onbAddDraft(false); onbActSync(); onbSyncAdd();
     });
   }
   $('onbNewActivitySave').addEventListener('click', function () {
