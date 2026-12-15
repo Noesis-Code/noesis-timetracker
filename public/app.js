@@ -1902,6 +1902,7 @@
       if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
       if (made) api('PUT', '/api/activities/' + made.id, { userId: profile.id, color: c }).then(function () { made.color = c; refreshActivities(); }).catch(function (err) { showMsg($('onbMsg'), err.message); });
     }, true); // même format de couleurs (compact, comme Réglages) pour toutes les activités de l'arrivée
+    sw.classList.add('hidden'); // renderColorSwatches écrase className : « hidden » après l'appel, comme en Réglages
     // Première activité : pas de pastille, les couleurs sont dessous. Les suivantes : comme en Réglages, la pastille à gauche déroule les couleurs.
     if (!guided) {
       line.appendChild(dot);
@@ -1942,7 +1943,7 @@
     $('onbAddedActs').innerHTML = ''; onbActIds = [];
     refreshActivities().then(function (list) { // reprise : les activités déjà créées gardent leur fiche
       (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list); });
-      onbNextColor(); if (!onbActIds.length) onbAddDraft(true); onbActSync();
+      onbNextColor(); if (!onbActIds.length) onbAddDraft(false); onbActSync();
     });
   }
   $('onbNewActivitySave').addEventListener('click', function () {
