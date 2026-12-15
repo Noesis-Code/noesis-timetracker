@@ -11708,8 +11708,13 @@
     var blk = $('passkeyBlock');
     if (!blk) return;
     var ok = !!(TMT.passkey && TMT.passkey.supported());
-    blk.classList.toggle('hidden', !ok);
-    if (!ok) { if (TMT.lock) TMT.lock.bindSettings(blk, $('passkeyList'), $('passkeyAddBtn'), $('passkeyMsg')); return; } // coque native : biométrie locale à la place des clés d'accès
+    blk.classList.remove('hidden'); // toujours visible sous le mot de passe (15 déc. 2026, Émilien) ; indisponible = bouton grisé et message
+    if (!ok) {
+      $('passkeyAddBtn').disabled = true; $('passkeyMsg').textContent = t('Face ID n’est pas disponible dans ce navigateur. Utilisez l’application sur votre téléphone.');
+      if (TMT.lock) TMT.lock.bindSettings(blk, $('passkeyList'), $('passkeyAddBtn'), $('passkeyMsg')).then(function (nat) { if (nat) { $('passkeyAddBtn').disabled = false; $('passkeyMsg').textContent = ''; } });
+      return;
+    } // coque native : biométrie locale à la place des clés d'accès
+    $('passkeyAddBtn').disabled = false;
     $('passkeyMsg').textContent = '';
     api('GET', '/api/passkey/list').then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function () {});
   };
