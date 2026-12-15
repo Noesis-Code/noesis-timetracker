@@ -1877,11 +1877,11 @@
       return refreshActivities().then(function (l) { open.forEach(function (b) { var act = (l || []).filter(function (z) { return z.id === b._actId; })[0]; if (act) onbItem(b, act, l); }); onbSyncAdd(); });
     });
   }
-  function onbSyncAdd() { $('onbAddActivity').classList.toggle('hidden', !!document.querySelector('.onbDraft')); } // le bouton « Ajouter » devient le cadre de la nouvelle activité, et revient à l'enregistrement
+  function onbSyncAdd() { $('onbAddActivity').classList.toggle('hidden', !!document.querySelector('.onbDraftFramed')); } // le bouton « Ajouter » devient le cadre de la nouvelle activité, et revient à l'enregistrement
   // La première activité (guidée) : le nom avec sa pastille, les couleurs dessous, puis les paramètres sous une phrase ; les suivantes : mêmes champs, sans les phrases.
-  function onbAddDraft(guided) {
+  function onbAddDraft(guided, first) {
     if (document.querySelector('.onbDraftName')) { document.querySelector('.onbDraftName').focus(); return; }
-    var box = document.createElement('div'); box.className = 'onbDraft';
+    var box = document.createElement('div'); box.className = 'onbDraft' + (first ? '' : ' onbDraftFramed'); // première activité : sans cadre ni Enregistrer (elle s'enregistre seule) ; les suivantes : cadre pointillé + Enregistrer
     var line = document.createElement('div'); line.className = 'activityRowHeader activityEditNameLine';
     var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'activityColorDot'; dot.style.background = onbNewActivityColor; dot.setAttribute('aria-label', t('Changer la couleur'));
     var inp = document.createElement('input'); inp.type = 'text'; inp.className = guided ? 'spIn onbDraftName' : 'onbDraftName'; // première activité : même champ d'écriture que tout le parcours (.spIn) inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité") || "Nom de l'activité";
@@ -1901,7 +1901,7 @@
       dot.addEventListener('click', function (ev) { ev.stopPropagation(); var open = sw.classList.toggle('hidden') === false; inp.classList.toggle('hidden', open); line.classList.toggle('colorOpen', open); });
     }
     if (guided) { box.classList.add('onbDraftGuided'); box.appendChild(inp); box.appendChild(sw); box.appendChild(params); } else { line.appendChild(inp); line.appendChild(sw); box.appendChild(line); box.appendChild(params); } // comme la ligne d'une activité en Réglages : les couleurs prennent la place du nom, dans la même ligne
-    var saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'cmpBtn onbDraftSave'; saveBtn.textContent = t('Enregistrer'); box.appendChild(saveBtn);
+    var saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'cmpBtn onbDraftSave'; saveBtn.textContent = t('Enregistrer'); if (!first) box.appendChild(saveBtn);
     saveBtn.addEventListener('click', function () { if (!inp.value.trim()) { inp.focus(); return; } onbRollAll(); });
     function create() {
       var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
@@ -1927,7 +1927,7 @@
   }
   $('onbAddActivity').addEventListener('click', function () {
     var d = document.querySelector('.onbDraft');
-    if (d) { d.querySelector('.onbDraftName').focus(); return; }
+    if (d && d.classList.contains('onbDraftFramed')) { d.querySelector('.onbDraftName').focus(); return; }
     onbRollAll().then(function () { onbAddDraft(false); });
   });
   function showOnboardingActivitiesStep() {
@@ -1937,7 +1937,7 @@
     $('onbAddedActs').innerHTML = ''; onbActIds = [];
     refreshActivities().then(function (list) { // reprise : les activités déjà créées gardent leur fiche
       (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list); });
-      onbNextColor(); if (!onbActIds.length) onbAddDraft(false); onbActSync(); onbSyncAdd();
+      onbNextColor(); if (!onbActIds.length) onbAddDraft(false, true); onbActSync(); onbSyncAdd();
     });
   }
   $('onbNewActivitySave').addEventListener('click', function () {
@@ -15492,7 +15492,7 @@
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
-    if (!opts.noCancel && !opts.arrival && a.isOwner && (acts || []).length > 1) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
+    if (!opts.noCancel && a.isOwner) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
     fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
@@ -17243,6 +17243,7 @@
         closeDeleteActivityModal();
         refreshActivities().then(renderActivityGrid);
         loadSettingsActivities();
+        if ($('onbActivities') && !$('onbActivities').classList.contains('hidden')) showOnboardingActivitiesStep(); // arrivée : la liste se remet à jour
       })
       .catch(function (err) {
         // Cas courant : un chrono tourne encore sur cette activité (409). On

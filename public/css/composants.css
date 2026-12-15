@@ -464,7 +464,8 @@ label.retVal { cursor: text; }
 .onbDraftGuided .colorSwatches { margin-top: 24px; }
 .onbParams .activityEditActions { display: none; }
 .onbFiche { padding-bottom: 12px; }
-.onbDraft { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+.onbDraft { padding-bottom: 12px; }
+.onbDraftFramed { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
 .onbDraftSave { width: 100%; margin-top: 12px; }
 .onbFicheRolled { border-bottom: 1px solid var(--sep); padding-bottom: 0; }
 .onbAddedActs > .onbFicheRolled:last-child { border-bottom: 0; } /* pas de trait avant « Ajouter une activité » */
