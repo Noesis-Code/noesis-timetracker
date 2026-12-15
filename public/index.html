@@ -67,188 +67,174 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Noèsis">
 
-<link rel="stylesheet" href="/styles.css">
-<link rel="stylesheet" href="/css/composants.css">
-<link rel="stylesheet" href="/css/objectifs-page1.css">
-<link rel="stylesheet" href="/css/fenetre-activite.css">
-<link rel="stylesheet" href="/css/taches-ligne.css">
-<link rel="stylesheet" href="/css/taches-ligne.css">
-<link rel="stylesheet" href="/css/objectifs-page2-objectif.css">
-<link rel="stylesheet" href="/css/objectifs-offre1-code.css">
-<link rel="stylesheet" href="/css/objectifs-document-taches.css">
-<link rel="stylesheet" href="/css/objectifs-page3.css">
-<link rel="stylesheet" href="/css/stats-avance.css">
-<link rel="stylesheet" href="/css/activite-stats-taches.css">
-<link rel="stylesheet" href="/css/connexion-ia.css">
-<link rel="stylesheet" href="/css/trade.css">
-<link rel="stylesheet" href="/css/horaire.css">
-<link rel="stylesheet" href="/css/verre-calme.css">
-<link rel="stylesheet" href="/css/barre-volets.css">
-<link rel="stylesheet" href="/css/bureau.css">
-<link rel="stylesheet" href="/css/aujourdhui.css">
-<link rel="stylesheet" href="/css/objectifs-creer.css">
-<link rel="stylesheet" href="/css/objectifs-arbre.css">
-<link rel="stylesheet" href="/css/objectifs-retard.css">
-<link rel="stylesheet" href="/css/reglages.css">
 
 <style>
-/* ===================== ÉCRAN DE CHARGEMENT ANIMÉ (4 septembre 2026, Design) ===
-   Volontairement INLINE ici, et non dans styles.css : cet écran doit être
-   peint au tout premier rendu du navigateur, avant même que /app.js (plus de
-   400 Ko) ne soit téléchargé et exécuté. Injecté par app.js, il n'apparaîtrait
-   qu'APRÈS l'attente qu'il est censé masquer — sur un premier lancement sans
-   cache de service worker, on verrait un écran vide puis l'animation, ce qui
-   raterait complètement l'objectif.
-
-   Ce n'est PAS le splash natif du manifest (icône + background_color, statique,
-   piloté par l'OS, non modifiable) : celui-ci prend le relais visuellement dès
-   que l'OS efface le sien, et jusqu'à ce que l'app soit réellement utilisable.
-
-   Aucune durée minimale, aucune temporisation : l'écran disparaît dès que
-   #onboarding ou #app est prêt à être montré (voir hideBootSplash() plus bas
-   et ses deux points d'appel dans app.js), quitte à couper l'ident en plein
-   milieu — demande explicite d'Emilien : ne jamais faire attendre pour le
-   principe de l'animation.
-
-   Le tracé reprend l'ident fourni par Emilien (noesis_ident_1.mp4) : le "N"
-   à facettes se construit dans l'ordre où on le dessinerait à la main —
-   jambage gauche de bas en haut, diagonale du haut-gauche vers le bas-droit,
-   jambage droit de bas en haut — puis l'éclat apparaît dans un flash, et
-   "NOÈSIS" se révèle en dessous.
-
-   Technique du dévoilement : chaque facette est peinte en entier dès le
-   départ, et c'est un cache NOIR de la forme exacte du bloc (donc invisible
-   sur le fond noir) qui glisse pour la découvrir. Pas de clip-path animé,
-   pas de stroke-dasharray : uniquement des translations, ce qui reste fiable
-   sur les vieilles versions de WebKit. Chaque cache est placé dans l'ordre du
-   document JUSTE APRÈS le bloc qu'il masque et AVANT le suivant : il ne peut
-   donc jamais recouvrir un bloc déjà révélé, où qu'il se trouve en fin de
-   course.
-
-   État par défaut = état FINAL (caches déjà écartés, opacités à 1) et les
-   @keyframes partent de l'état masqué. C'est indispensable : styles.css coupe
-   toutes les animations sous "réduire les animations"
-   (prefers-reduced-motion) — avec l'état par défaut inverse, le logo serait
-   alors resté invisible. Ici, il s'affiche simplement d'un coup. */
+/* ===================== ÉCRAN DE CHARGEMENT ANIMÉ =====================
+   Maquette v21 validée (8 déc. 2026). INLINE ici (et non dans styles.css) : il doit être peint au
+   tout premier rendu, avant app.js. Le N est déjà à sa taille finale ; un plan de construction se
+   dessine (repères pointillés, croix blanches, cercle autour du triangle), puis le triangle se colorie
+   et « NOÈSIS » apparaît en fondu en même temps. Aucune phrase.
+   État par défaut = état FINAL (reduced-motion sûr) ; les @keyframes partent de l'état de départ.
+   Fin de l'ident = animationend de bsWord (voir le script plus bas). Les couleurs en dur sont tolérées ici.
+   Police : Jost 300, sous-ensemble N O È S I embarqué (data: URI), pas de Google Fonts (hors ligne). */
+@font-face { font-family: "BsJost"; font-weight: 300; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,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) format("woff2"); }
+@font-face { font-family: "BsJost"; font-weight: 400; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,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) format("woff2"); }
+@font-face { font-family: "BsJost"; font-weight: 500; font-style: normal; font-display: block;
+  src: url(data:font/woff2;base64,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) format("woff2"); }
 #bootSplash {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;              /* au-dessus de .topbar (10) et de .tabbar */
-  background: #000000;        /* même noir que html{} et .topbar */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  touch-action: none;         /* rien ne défile derrière pendant l'attente */
-  opacity: 1;
-  transition: opacity .26s ease;
+  --h: min(34vh, 250px);
+  position: fixed; inset: 0; z-index: 9999;
+  background: #15111C;        /* même noir que html{} et .topbar */
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; touch-action: none;
+  opacity: 1; transition: opacity .26s ease;
 }
-/* Disparition : on laisse #app/#onboarding, déjà en place dessous, se
-   découvrir par fondu. Le retrait du DOM suit 300 ms plus tard (setTimeout,
-   pas transitionend — voir le script). Aucun sursaut de mise en page
-   possible : #bootSplash est en position:fixed, il ne participe ni au flux ni
-   à la hauteur du document (donc ni à #app{min-height:100dvh} ni à
-   refreshScrollLock()). */
 #bootSplash.bootSplashDone { opacity: 0; pointer-events: none; }
-
-/* 11 septembre 2026 (soir), retour ciblé du correctif du dix-neuvième passage
-   (voir noesis-timetracker-journal-design.md) : sur certains iPhone (signalé
-   à l'origine sur iPhone 16), un élément position:fixed ancré aux bords du
-   viewport — ici #bootSplash, inset:0 — peut s'arrêter quelques pixels
-   AU-DESSUS du bord physique réel de l'écran en PWA installée, ce qui
-   découvre le fond de <body> (var(--bg), plus clair que le noir de cet
-   écran de chargement) sur la hauteur de la zone de sécurité du bas.
-   Retiré À TORT au vingt-troisième passage en même temps que .tabbar::after
-   (qui, lui, causait réellement une bande EN TROP, visible même là où il
-   n'y avait aucun manque à combler) : le signalement de ce vingt-troisième
-   passage ne portait QUE sur la barre d'onglets, jamais sur cet écran de
-   chargement — le retrait collatéral a simplement rouvert le manque
-   d'origine ici. Prolongement volontairement généreux et indépendant de la
-   fiabilité de env() (même renforcement qu'au dix-neuvième passage,
-   suite) : s'il n'y a pas de bande à combler sur un appareil donné, ce
-   prolongement tombe simplement hors de l'écran visible, sans aucun effet.
-   position:fixed (pas absolute) : sort du flux indépendamment du fait que
-   #bootSplash ait ou non un contexte de positionnement propre, et échappe à
-   son overflow:hidden (aucun `transform`/`filter` sur #bootSplash pour
-   piéger un enfant fixed dans son propre cadre). */
+/* Prolongement sous la zone de sécurité du bas (iPhone, PWA installée). */
 #bootSplash::after {
-  content: '';
-  position: fixed;
-  left: 0;
-  right: 0;
+  content: ''; position: fixed; left: 0; right: 0;
   bottom: calc(-1 * (env(safe-area-inset-bottom, 0px) + 24px));
   height: calc(env(safe-area-inset-bottom, 0px) + 24px);
-  background: #000000;
-  pointer-events: none;
+  background: #15111C; pointer-events: none;
 }
+/* Accueil, premier pas (10 déc. 2026, Émilien) : UNE image fixe, qui apparaît en fondu à 6,4 s (le N commence à rapetisser), très lent, départ imperceptible puis courbe douce (sinus), complet à 11 s (avant le bouton à 12 s) (Church, Twilight in the Wilderness, domaine public, non retouchée) derrière l'accueil tel quel ; rien d'autre ne change. */
+#bootSplash .bsFx { display: none; }
+html.bsNew #bootSplash .bsFx { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: -1; pointer-events: none; bottom: 0; background: var(--fond, url(/img/accueil/church-twilight.webp)) var(--fx, 34%) var(--fy, 79%) / cover no-repeat; animation: bsFxIn 4.6s cubic-bezier(.37, 0, .63, 1) 6.4s both; }
+/* Lisibilité du texte, propre à chaque fond (réglages d'Émilien) : voile en dégradé + filtre noir général (--f) + zone sombre derrière le texte (--z) + ombre des phrases (--ts ; le N, lui, reste identique sur tous les fonds). Noir neutre, sans teinte ; ces calques font partie de .bsFx et arrivent avec l'image. */
+#bootSplash .bsVoile, #bootSplash .bsFlt, #bootSplash .bsZone { position: absolute; pointer-events: none; }
+#bootSplash .bsVoile { inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .15) 40%, rgba(0, 0, 0, .2) 65%, rgba(0, 0, 0, .75)); }
+#bootSplash .bsFlt { inset: 0; background: #000; opacity: var(--f, 0); }
+#bootSplash .bsZone { left: 0; right: 0; top: 150px; height: 330px; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(0, 0, 0, var(--z, 0)), rgba(0, 0, 0, 0) 100%); }
+html.bsNew #bootSplash .spPhr { filter: drop-shadow(0 1px calc(var(--ts, 0) * 14px) rgba(0, 0, 0, var(--ts, 0))); }
+@keyframes bsFxIn { from { opacity: 0; } to { opacity: 1; } }
+/* Bas du N en verre le moins opaque du design (verre calme, encore plus léger que le .05 du DESIGN §2.3 (blanc .025, demande d'Émilien) ; 10 déc. 2026, Émilien) : un remplissage clair très discret dans les trois contours du bas, qui apparaît en même temps que l'image (mêmes secondes, sans courbe particulière). Le liseré existant ne change pas. */
+html.bsNew #bootSplash .spN g.spO polygon { fill: rgba(255, 255, 255, .025); animation: bsGlassIn 4.6s ease-out 6.4s both; }
+@keyframes bsGlassIn { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spN g.spO polygon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .bsFx { animation: none; } }
 
-#bootSplash svg {
-  display: block;
-  width: auto;
-  height: min(50vh, 360px);
-  max-width: 72vw;
-  /* Respiration lente une fois l'ident jouée : si le chargement dure, rien
-     ne doit sembler figé. Volontairement sur l'opacité seule (pas d'échelle
-     ni de rotation) : ni spinner générique, ni logo qui tourne. */
-  animation: bsBreathe 2.8s ease-in-out 1.55s infinite;
+#bootSplash .spN { display: block; height: var(--h); width: auto; max-width: 72vw; }
+#bootSplash .spGd { fill: none; stroke: #C4B9E6; stroke-opacity: .32; stroke-width: 1; stroke-dasharray: 2 6; }
+#bootSplash .spMk { fill: none; stroke: #fff; stroke-width: 8; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw .8s ease-out both; }
+#bootSplash .spR2 { fill: none; stroke: #C4B9E6; stroke-opacity: .4; stroke-width: 1.2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: bsDraw 1s ease-in-out both; }
+#bootSplash .spCx { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; animation: bsFade .3s ease-out both; }
+#bootSplash .spEcl { transform-box: fill-box; transform-origin: center; animation: bsEcl 1.4s ease-in-out 4.4s both; }
+#bootSplash .spW { fill: #F3EEE8; font: 300 21px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 15px; animation: bsWord 1.4s ease-in-out 4.4s both; }
+@keyframes bsDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes bsFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsEcl  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bsWord { from { opacity: 0; } to { opacity: 1; } }
+/* ----- Accueil, personne non connectée seulement (html.bsNew, posé par le script plus bas) — maquette v34 -----
+   Après le coloriage (6,4 s) : le plan et NOÈSIS s'effacent, le N rapetisse et monte ; à 7,4 s la phrase et les boutons
+   apparaissent par le MÊME fondu. L'état par défaut est l'état final (reduced-motion). Connecté : rien de tout cela. */
+#bootSplash .spPhr, #bootSplash .spCta { display: none; }
+html.bsNew #bootSplash .spN { transform: translate(0, -10vh) scale(.24); transform-origin: 50% 45%; animation: bsSettle 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
+html.bsNew #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
+html.bsNew #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
+@media (prefers-reduced-motion: reduce) { html.bsNew #bootSplash .spPlan { opacity: 0; } }
+html.bsNew #bootSplash .spPhr {
+  display: block; position: absolute; left: 0; right: 0; top: 44vh; margin: 0 auto; text-align: center;
+  font: 300 clamp(22px, 6vw, 26px)/1.4 "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: .015em; pointer-events: none;
 }
-
-#bootSplash .bsL { fill: #8772C7; }   /* facettes claires de l'ident */
-#bootSplash .bsD { fill: #46397D; }   /* facettes sombres */
-#bootSplash .bsS { fill: #674EA9; }   /* l'éclat — la teinte de --purple */
-/* Caches de dévoilement. Le stroke noir de 7 unités (3,5 de débord de chaque
-   côté) n'est pas décoratif : sans lui, l'anti-aliasing du bord du cache
-   laisse passer une frange d'un pixel tout autour de la facette qu'il
-   masque, et on devine le tracé complet en fantôme avant qu'il ne soit
-   dessiné. Ce débord reste très en deçà du plus étroit des interstices noirs
-   de l'ident (≈ 20 unités entre la diagonale et le jambage droit) : il ne
-   peut donc jamais mordre sur un bloc voisin. */
-#bootSplash .bsC { fill: #000000; stroke: #000000; stroke-width: 7; }
-
-/* Les trois caches. Chaque translation vaut exactement la longueur du bloc
-   dans le sens du tracé, en unités du viewBox. will-change: transform est
-   une simple indication au navigateur : sur un tout premier chargement lent,
-   le fil principal est occupé à analyser un index.html de 140 Ko pendant que
-   l'ident se joue, et sans elle le dévoilement peut saccader. */
-#bootSplash .bsC { will-change: transform; }
-#bootSplash .bsCL {
-  transform: translateY(-572px);
-  animation: bsWipeL .24s cubic-bezier(.22,.61,.36,1) .02s both;
+/* Maquette v41 : les deux lignes arrivent ensemble (fondu violet doux), puis un reflet lilas les traverse une fois. */
+html.bsNew #bootSplash .spL {
+  display: block; white-space: nowrap; color: transparent; -webkit-text-fill-color: transparent;
+  background: linear-gradient(100deg, #C4B9E6 0%, #C4B9E6 44%, #9C8CC8 50%, #C4B9E6 56%, #C4B9E6 100%) 0% 0 / 250% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  animation: bsLFin 1.6s ease-out 7.4s both, bsSheen 3.2s linear 8.8s both;
 }
-#bootSplash .bsCD {
-  transform: translate(346px, 578px);
-  animation: bsWipeD .26s cubic-bezier(.22,.61,.36,1) .22s both;
+@keyframes bsLFin { from { opacity: 0; } }
+@keyframes bsSheen { from { background-position: 100% 0; } }
+html.bsNew #bootSplash .spCta {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 0 22px max(30px, env(safe-area-inset-bottom)); animation: bsIn 1.8s ease-out 12s both; pointer-events: none; z-index: 1;
 }
-#bootSplash .bsCR {
-  transform: translateY(-604px);
-  animation: bsWipeR .30s cubic-bezier(.22,.61,.36,1) .44s both;
+html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
+#bootSplash .spCta button { -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; font-family: "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; touch-action: manipulation; }
+#bootSplash .spGo { width: 100%; max-width: 420px; height: 52px; border-radius: 26px; background: #9C8CC8; color: #15111C; font-size: 16px; font-weight: 500; }
+#bootSplash .spCta button:focus-visible { outline: 2px solid #9C8CC8; outline-offset: 3px; }
+/* Feuille « Se connecter » (maquette v35) : monte du bas (exception validée par Émilien à « pop-up centré »), verre calme. */
+@keyframes bsOutX { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bsNBig { from { transform: translate(0, -10vh) scale(.24); } to { transform: translate(0, -9vh) scale(.46); } }
+@keyframes bsNSmall { from { transform: translate(0, -9vh) scale(.46); } to { transform: translate(0, -10vh) scale(.24); } }
+#bootSplash .spOv { position: fixed; inset: 0; background: rgba(11, 10, 10, .45); opacity: 0; pointer-events: none; transition: opacity .4s ease; z-index: 2; }
+#bootSplash .spSh {
+  position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 3; display: flex; flex-direction: column; gap: 12px; align-items: stretch;
+  padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0;
+  background: rgba(243, 238, 232, .05); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid rgba(243, 238, 232, .12); border-bottom: 0;
+  transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease;
 }
-@keyframes bsWipeL { from { transform: translateY(0); }            to { transform: translateY(-572px); } }
-@keyframes bsWipeD { from { transform: translate(0, 0); }          to { transform: translate(346px, 578px); } }
-@keyframes bsWipeR { from { transform: translateY(0); }            to { transform: translateY(-604px); } }
-
-/* "NOÈSIS" est dans le SVG plutôt qu'en HTML à côté : il suit ainsi
-   exactement la même échelle que le logo, quelle que soit la taille
-   d'écran, sans aucun calcul de taille de police à maintenir en parallèle.
-   font-size/letter-spacing sont en unités du viewBox. Le x de 423 (plutôt
-   que le centre exact du N, 422,5) compense la demi-lettre d'interlettrage
-   que text-anchor="middle" ajoute après le dernier S. */
-#bootSplash .bsW {
-  fill: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 12px;
-}
-
-#bootSplash .bsS { animation: bsPop .18s ease-out .74s both; }
-#bootSplash .bsF { opacity: 0; animation: bsFlash .62s ease-out .70s both; }
-#bootSplash .bsW { opacity: 1; animation: bsWord .5s ease-out 1.02s both; }
-
-@keyframes bsPop   { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bsFlash { 0% { opacity: 0; } 22% { opacity: .9; } 100% { opacity: 0; } }
-@keyframes bsWord  { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bsBreathe { 0%, 100% { opacity: 1; } 50% { opacity: .74; } }
+#bootSplash .spSh.bsKbStill, #bootSplash .spSh.bsKbStill.bsKbOn { transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s; }
+#bootSplash .spSh.bsKbOn { bottom: 0; padding-bottom: calc(var(--bsKb, 0px) + 18px); transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, padding-bottom .25s ease; } /* clavier ouvert : la feuille floutée descend derrière le clavier (ses coins arrondis ne laissent plus d'espace non flouté) ; le contenu reste à la même hauteur */
+#bootSplash .spSh h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #C4B9E6; }
+#bootSplash .spSh .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; color: #9C8CC8; }   /* ✕ officiel (R13/R29), zone de toucher de 44 px */
+#bootSplash .bsView { display: flex; flex-direction: column; gap: 12px; }
+#bootSplash [hidden] { display: none; }
+#bootSplash .spIn { box-sizing: border-box; width: 100%; height: 52px; padding: 0 20px; border-radius: 26px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
+#bootSplash .spIn::placeholder { color: #A59E96; }
+.bsOtp { position: relative; display: flex; gap: 8px; }
+.bsOtpB { flex: 1 1 0; min-width: 0; height: 64px; border-radius: 16px; border: 0; background: rgba(243, 238, 232, .05); color: #F3EEE8; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; }
+.bsOtpIn { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 16px; background: none; outline: 0; }
+#bootSplash .spO:disabled { opacity: .5; cursor: default; }
+.spLk { min-height: 44px; border: 0; background: none; color: #9C8CC8; font: 400 14px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; cursor: pointer; }
+.spLk:disabled { opacity: .5; cursor: default; }
+#bootSplash .spHint { margin: 0; text-align: center; font-size: 14px; line-height: 1.4; color: #A59E96; }
+#bootSplash .spLegal { margin: 0; text-align: center; font-size: 13px; line-height: 1.4; color: #A59E96; }
+#bootSplash .spLegal a { color: #C4B9E6; }
+#bootSplash .spChk { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 13px; line-height: 1.4; color: #A59E96; cursor: pointer; }
+#bootSplash .spChk input { position: relative; flex: none; width: 20px; height: 20px; margin: 2px 0 0; appearance: none; -webkit-appearance: none; border-radius: 6px; border: 1px solid rgba(243, 238, 232, .12); background: transparent; cursor: pointer; }
+#bootSplash .spChk input:checked { background: var(--purple); border-color: var(--purple); }   /* cochée = carré violet de l'app (même violet que Continuer) avec coche sombre ; décochée = verre */
+#bootSplash .spChk input:checked::after { content: ""; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid var(--on-action); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#bootSplash .spChk a { color: #C4B9E6; }
+#bootSplash .bsFaceIco { display: block; margin: 8px auto 4px; }
+#bootSplash .bsRows { display: flex; flex-direction: column; margin: 0; }
+#bootSplash .bsRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0; margin: 0; background: none; border: 0; border-bottom: 1px solid rgba(243, 238, 232, .12); border-radius: 0; font: inherit; font-size: 15px; line-height: 1.4; color: #F3EEE8; text-align: left; }
+#bootSplash button.bsRow { cursor: pointer; width: 100%; }
+#bootSplash .bsRowGo { color: #C4B9E6; font-size: 14px; }
+body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
+#bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
+#bootSplash .spO.spMain { background: #9C8CC8; border-color: #9C8CC8; color: #15111C; font-weight: 500; }
+#bootSplash .spMsg { margin: 0; min-height: 20px; text-align: center; font-size: 14px; color: #9C8CC8; }
+html.bsNew #bootSplash.bsSheet .spPhr, html.bsNew #bootSplash.bsSheet .spCta { animation: bsOutX .35s ease-out forwards; pointer-events: none; }
+html.bsNew #bootSplash.bsSheet .spN { animation: bsNBig .6s cubic-bezier(.22, .61, .36, 1) forwards; }
+html.bsNew #bootSplash.bsUnsheet .spPhr, html.bsNew #bootSplash.bsUnsheet .spCta { animation: bsIn .6s ease-out .25s both; }
+html.bsNew #bootSplash.bsUnsheet .spN { animation: bsNSmall .5s cubic-bezier(.22, .61, .36, 1) forwards; }
+/* Collage et appui long (11 déc. 2026) : les champs de la feuille acceptent explicitement la sélection et le menu Coller ; le touch-action:none de l'accueil ne s'applique plus tant que la feuille est ouverte. */
+#bootSplash.bsSheet { touch-action: manipulation; }
+#bootSplash .spSh input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: manipulation; }
+/* Arrivée (11 déc. 2026) : la feuille de connexion et son voile s'effacent, le fond et le N restent, sous #onboarding (les feuilles vitrées pleine page). */
+#bootSplash.bsArrival { z-index: 0; }
+#bootSplash.bsArrival .spOv, #bootSplash.bsArrival .spSh { display: none; }
+/* 12 déc. 2026 (Émilien) : sous les feuilles de l'arrivée, SEULE l'image de fond reste (ni N, ni phrases, ni « Commencer »). */
+html #bootSplash.bsArrival .spN, html #bootSplash.bsArrival .spPhr, html #bootSplash.bsArrival .spCta { display: none; }
+/* Numéro de cellulaire (12 déc. 2026) : même fond que le verrou, sans image (la feuille #onbSteps.onbSheetLow monte sur le N qui descend en partie, comme « Commencer »). */
+html.bsNew #bootSplash.bsPlain .bsFx, html.bsNew #bootSplash.bsPlain .spPhr, html.bsNew #bootSplash.bsPlain .spCta { display: none; }
+html.bsNew #bootSplash.bsPlain .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; animation: bsSettleLock .6s cubic-bezier(.22, .61, .36, 1) both; }
+#bootSplash.bsSheet .spOv { opacity: 1; pointer-events: auto; }
+#bootSplash.bsSheet .spSh { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
+/* Verrou (11 déc. 2026) : la feuille se pose sur le N (même taille que l'accueil), plan et mot effacés, fond uni #15111C (aucune image : .bsFx n'existe que pour html.bsNew). */
+#bootSplash.bsLock .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; transition: transform .6s cubic-bezier(.22, .61, .36, 1); }
+#bootSplash.bsLock .spPlan, #bootSplash.bsLock .spW { opacity: 0; transition: opacity .4s ease; animation: none; }
+@keyframes bsSettle { from { transform: none; } to { transform: translate(0, -10vh) scale(.24); } }
+/* Verrou (html.bsLockMode, 11 déc. 2026) : même N de chargement (6,4 s) puis dézoom qui s'arrête à la taille de la feuille ouverte (.46), fond #15111C uni, ni image ni phrases ni « Commencer » ; la feuille monte au début du dézoom (animationstart). */
+html.bsLockMode #bootSplash .spN { transform: translate(0, -9vh) scale(.46); transform-origin: 50% 45%; animation: bsSettleLock 1.5s cubic-bezier(.5, 0, .2, 1) 6.4s both; }
+html.bsLockMode #bootSplash .spPlan { animation: bsOut .9s ease-in-out 6.4s forwards; }
+html.bsLockMode #bootSplash .spW { opacity: 0; animation: bsWord 1.4s ease-in-out 4.4s both, bsOut .9s ease-in-out 6.4s forwards; }
+@media (prefers-reduced-motion: reduce) { html.bsLockMode #bootSplash .spPlan { opacity: 0; } }
+@keyframes bsSettleLock { from { transform: none; } to { transform: translate(0, -9vh) scale(.46); } }
+/* ✕ du verrou (11 déc. 2026) : accueil normal posé EN PLACE (html.bsInPlace), sans rejouer le chargement : plan/mot effacés, phrases et « Commencer » par la fermeture « Continuer avec » (bsUnsheet), image en fondu court. */
+html.bsInPlace #bootSplash .spPlan, html.bsInPlace #bootSplash .spW { animation: none; opacity: 0; }
+html.bsInPlace #bootSplash .spL { animation: none; }
+html.bsInPlace #bootSplash .bsFx { animation: bsFxIn 1.2s ease-out both; }
+html.bsInPlace #bootSplash .spN g.spO polygon { animation: bsGlassIn 1.2s ease-out both; }
+html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezier(.22, .61, .36, 1) forwards; }
+@keyframes bsSettleQ { from { transform: none; } to { transform: translate(0, -10vh) scale(.24); } }
+@keyframes bsOut { to { opacity: 0; } }
+@keyframes bsIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
 
 <script>
@@ -268,23 +254,61 @@
   // est donc annulée et remplacée par celle-ci.
   (function () {
     var FAILSAFE = 12000;  // filet de sécurité si app.js ne se charge pas du tout
-    var IDENT_MAX = 6000;  // filet si `animationend` ne vient jamais
+    var IDENT_MAX = 8000;  // filet si `animationend` ne vient jamais
     var done = false;
     var identDone = false;   // l'ident a fini de se jouer
     var appReady = false;    // app.js a signalé que l'app est prête
     var failsafeTimer = null;
+    // Accueil (maquette v34) : seulement si aucun profil n'est mémorisé sur cet appareil (premier lancement).
+    // Décidé ICI, avant le premier rendu, pour que la séquence CSS (html.bsNew) démarre avec la page.
+    var isNew = false;
+    // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée (onboardingStep non nul) ne se reprend pas. Au chargement, le profil local est effacé et la session coupée : retour à « Commencer », jamais « Bienvenue ». Le compte serveur n'est pas touché : au prochain code valide, le serveur pose la session et l'arrivée reprend à l'étape sauvegardée.
+    try {
+      var prA = JSON.parse(localStorage.getItem('noesis_profile') || 'null');
+      if (prA && prA.onboardingStep && prA.arrivalFresh !== false) { // seulement un compte NEUF en arrivée (indicateur serveur) ; un ancien compte reprend son étape comme avant
+        localStorage.removeItem('noesis_profile'); sessionStorage.setItem('noesis_arrival_wiped', '1');
+        try { fetch('/api/session/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}', keepalive: true }).catch(function () {}); } catch (e2) { /* rien */ }
+      }
+    } catch (e) { /* profil illisible : traité comme absent plus bas */ }
+    try { isNew = !localStorage.getItem('noesis_profile'); } catch (e) { isNew = false; }
+    function bsPickFond() {
+      // Fond de l'accueil : un des 5 tableaux, au hasard à chaque ouverture, jamais deux fois de suite le même, fixe pendant toute la visite. [fichier, x %, y %, filtre général, zone du texte, ombre du texte] (valeurs d'Émilien, 10 déc. 2026)
+      var FONDS = [['blue-cliff', 49, 50, .32, 0, 0], ['navire-qui-passe', 47, 50, .07, .19, .31], ['sierra-nevada', 29, 50, .37, .08, 1], ['hodler', 50, 50, .45, .20, 0], ['church-twilight', 34, 79, .12, 0, 1]];
+      var fond = Math.floor(Math.random() * FONDS.length);
+      try {
+        var dernier = parseInt(localStorage.getItem('noesis_accueil_fond'), 10);
+        if (fond === dernier) fond = (fond + 1 + Math.floor(Math.random() * (FONDS.length - 1))) % FONDS.length;
+        localStorage.setItem('noesis_accueil_fond', String(fond));
+      } catch (e) { /* stockage indisponible : le fond tiré reste */ }
+      var st = document.documentElement.style;
+      st.setProperty('--fond', 'url(/img/accueil/' + FONDS[fond][0] + '.webp)');
+      st.setProperty('--fx', FONDS[fond][1] + '%'); st.setProperty('--fy', FONDS[fond][2] + '%');
+      st.setProperty('--f', FONDS[fond][3]); st.setProperty('--z', FONDS[fond][4]); st.setProperty('--ts', FONDS[fond][5]);
+    }
+    if (isNew) { document.documentElement.classList.add('bsNew'); FAILSAFE = 15500; bsPickFond(); }  // l'accueil dure jusqu’à ~13,8 s (boutons à 12 s + fondu)
+    // MODE VERROU : classe unique `bsLockMode` posée sur <html> dès le démarrage (avant le premier rendu) quand la personne devra se déverrouiller :
+    //   - verrou : profil mémorisé avec mot de passe, parcours d'arrivée terminé (lancement à froid) ; la feuille s'ouvre sur #bsLockView (window.bsLockOpen, après le N de chargement) et #bootSplash reçoit alors `bsLock` ;
+    // Aucun style n'y est attaché ici : la séquence (zoom/dézoom du N) appartient à la session de l'accueil, qui peut s'y brancher.
+    try {
+      var pr0 = JSON.parse(localStorage.getItem('noesis_profile') || 'null'), skip0 = sessionStorage.getItem('noesis_no_lock_once') === '1';
+      if ((!isNew && pr0 && pr0.hasPassword === true && !pr0.needsPassword && !pr0.onboardingStep && !skip0)) document.documentElement.classList.add('bsLockMode');
+    } catch (e) { /* rien */ }
+    // La feuille de verrou monte au DÉBUT du dézoom du N (animationstart de bsSettleLock, 6,4 s), jamais avant.
+    var settleStarted = !document.documentElement.classList.contains('bsLockMode');
+    var welcome = false;     // app.js a branché les boutons (hideBootSplash('welcome'))
+    var ctaShown = false;    // la phrase et les boutons ont fini d'apparaître
 
     // Sous "réduire les animations", styles.css coupe toutes les animations :
     // l'ident s'affiche d'un bloc, elle est donc "entièrement visible" tout de
     // suite, et aucun `animationend` ne viendra jamais. Rien à attendre.
     try {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        identDone = true;
+        identDone = true; ctaShown = true; settleStarted = true;
       }
     } catch (e) { /* pas de matchMedia : le filet IDENT_MAX ci-dessous suffit */ }
 
     // Fin de l'ident = fin de la DERNIÈRE animation de la séquence (`bsWord`,
-    // le wordmark). Détectée par événement plutôt que par un délai fixe : sur
+    // le fondu de NOÈSIS). Détectée par événement plutôt que par un délai fixe : sur
     // un premier chargement lent, l'animation ne démarre qu'au premier rendu,
     // largement après l'exécution de ce script — un `setTimeout` compté d'ici
     // couperait l'ident au lieu de l'attendre. L'écouteur est posé avant même
@@ -292,12 +316,459 @@
     // risque de manquer l'événement.
     document.addEventListener('animationend', function (e) {
       if (e.animationName === 'bsWord') { identDone = true; maybeHide(); }
+      if (e.animationName === 'bsSettleLock') { settleStarted = true; maybeHide(); }
+      if (e.animationName === 'bsIn' && e.target && e.target.className === 'spCta') { ctaShown = true; activate(); }
     }, true);
-    setTimeout(function () { identDone = true; maybeHide(); }, IDENT_MAX);
+    setTimeout(function () { identDone = true; settleStarted = true; maybeHide(); }, IDENT_MAX);
 
     // L'écran s'efface au PLUS TARD des deux conditions, jamais à la première.
     function maybeHide() {
       if (done || !identDone || !appReady) return;
+      if (lockWanted && !settleStarted) return; // verrou : attendre le début du dézoom
+      if (lockWanted) { showLock(); return; } // verrou : la feuille s'ouvre sur le N, l'app reste cachée derrière
+      if (hold) return;
+      removeSplash();
+    }
+
+    // Boutons actifs seulement quand ils sont visibles ET branchés par app.js.
+    function activate() {
+      if (done || !isNew || !welcome || !ctaShown) return;
+      var el = document.getElementById('bootSplash');
+      if (!el) return;
+      var cta = el.querySelector('.spCta');
+      if (cta) cta.removeAttribute('inert');
+      el.classList.add('bsReady');
+      if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
+    }
+    setTimeout(function () { ctaShown = true; activate(); }, 14000);
+    function press(kind) {
+      var fn = window.bsWelcomeAction;
+      removeSplash();
+      if (typeof fn === 'function') { try { fn(kind); } catch (e) { /* l'onboarding reste affiché dessous */ } }
+    }
+    // Feuille « Continuer avec » : ouverte par « Commencer », fermée par ✕ ou le fond assombri. Titre au choix.
+    function sheet(open, title) {
+      var el = document.getElementById('bootSplash');
+      if (!el || done) return;
+      var sh = document.getElementById('bsSheet'), cta = el.querySelector('.spCta');
+      if (open) view('bsChoices'); // la feuille s'ouvre toujours sur les trois choix
+      el.classList.toggle('bsSheet', open);
+      el.classList.toggle('bsUnsheet', !open);
+      if (open) { sh.removeAttribute('inert'); cta.setAttribute('inert', ''); document.getElementById('bsMsg').textContent = ''; }
+      else { sh.setAttribute('inert', ''); cta.removeAttribute('inert'); }
+    }
+    var oauthCfg = null, oauthBusy = false;
+    try { fetch('/api/auth/config', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { oauthCfg = c; }).catch(function () {}); } catch (e) { /* hors ligne : « Bientôt disponible » */ }
+    function say(m) { var p = document.getElementById('bsMsg'); if (p) p.textContent = m; }
+    function loadScript(src) {
+      return new Promise(function (ok, ko) {
+        var s = document.createElement('script'); s.src = src; s.async = true;
+        s.onload = ok; s.onerror = function () { ko(new Error('script')); };
+        document.head.appendChild(s);
+      });
+    }
+    function plugins() { return (window.Capacitor && window.Capacitor.Plugins) || {}; }
+    // Renvoie { idToken, name } ; rejette avec { cancelled: true } si la personne abandonne.
+    function getAppleToken(clientId) {
+      var P = plugins().SignInWithApple;
+      if (P) {
+        return P.authorize({ clientId: clientId, redirectURI: location.origin, scopes: 'email name' }).then(function (r) {
+          var x = (r && r.response) || {};
+          return { idToken: x.identityToken, name: [x.givenName, x.familyName].filter(Boolean).join(' ') };
+        });
+      }
+      return loadScript('https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/fr_FR/appleid.auth.js').then(function () {
+        window.AppleID.auth.init({ clientId: clientId, scope: 'name email', redirectURI: location.origin, usePopup: true });
+        return window.AppleID.auth.signIn();
+      }).then(function (r) {
+        var n = r && r.user && r.user.name; // Apple ne donne le nom qu'à la première connexion
+        return { idToken: r && r.authorization && r.authorization.id_token, name: n ? [n.firstName, n.lastName].filter(Boolean).join(' ') : '' };
+      });
+    }
+    function getGoogleToken(clientId) {
+      var P = plugins().GoogleAuth;
+      if (P) {
+        return Promise.resolve(P.initialize ? P.initialize({ clientId: clientId, scopes: ['profile', 'email'], grantOfflineAccess: false }) : null).then(function () { return P.signIn(); }).then(function (r) {
+          return { idToken: r && r.authentication && r.authentication.idToken, name: r && r.name || '' };
+        });
+      }
+      // Web : bouton Google officiel rendu hors écran puis cliqué par programme (s'ouvre toujours, contrairement à One Tap).
+      return loadScript('https://accounts.google.com/gsi/client').then(function () {
+        return new Promise(function (ok, ko) {
+          var g = window.google.accounts.id, box = document.createElement('div');
+          box.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none';
+          document.body.appendChild(box);
+          g.initialize({ client_id: clientId, callback: function (r) { box.remove(); r && r.credential ? ok({ idToken: r.credential, name: '' }) : ko({ cancelled: true }); } });
+          g.renderButton(box, { type: 'standard' });
+          var tries = 0, t = setInterval(function () {
+            var b = box.querySelector('div[role=button]');
+            if (b) { clearInterval(t); try { b.click(); } catch (e) { box.remove(); ko({ blocked: true }); } }
+            else if (++tries > 30) { clearInterval(t); box.remove(); ko({ blocked: true }); }
+          }, 100);
+        });
+      });
+    }
+    function oauthStart(provider) {
+      if (oauthBusy) return;
+      var on = oauthCfg && oauthCfg[provider];
+      if (!on) { say('Bientôt disponible'); return; }
+      oauthBusy = true; say('');
+      var get = provider === 'apple' ? getAppleToken : getGoogleToken;
+      get(oauthCfg[provider + 'ClientId']).then(function (t) {
+        if (!t || !t.idToken) throw { cancelled: true };
+        return fetch('/api/auth/' + provider, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: t.idToken, name: t.name || undefined, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }) });
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { message: j && j.error }; return j; });
+      }).then(function (j) {
+        oauthBusy = false;
+        bsHold(); // jamais d'entrée directe (11 déc. 2026) : la feuille reste ouverte jusqu'au mot de passe (Bienvenue {nom}. / Créez ou Choisissez un mot de passe)
+        if (j.state === 'login') { bsMail = j.email || ''; bsProof = j.proof; showPass(j.name, false); return; }
+        var fn = window.bsOAuthDone;
+        if (typeof fn === 'function') fn(j);
+      }).catch(function (err) {
+        oauthBusy = false;
+        var cancelled = err && (err.cancelled || err.error === 'popup_closed_by_user' || err.error === 'user_cancelled_authorize' || err.code === 1001 || err.code === '12501');
+        say(err && err.blocked ? 'Connexion Google bloquée par le navigateur' : cancelled ? 'Connexion annulée' : (err && typeof err.message === 'string' && err.message.length < 80 && err.message !== 'script' ? err.message : 'Réessayez'));
+      });
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target : null;
+      if (!t || done) return;
+      if (t.closest('#bsStart')) { sheet(true, 'Continuer avec'); return; }
+      if (t.closest('#bsClose') || t.closest('#bsOv')) {
+        if (!$b('bsLockView').hidden) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // verrou : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
+        // Vue « Créez votre mot de passe » : une session existe déjà sans mot de passe (compte neuf, Apple/Google, reprise). Sortie = déconnexion locale (aucune donnée supprimée) puis retour au bouton « Commencer » ; recharger seul rouvrirait la même vue (boucle).
+        if (!$b('bsPwdNewView').hidden || !$b('bsPwdConfView').hidden || !$b('bsFaceView').hidden || !$b('bsLegalView').hidden) { bsExitToWelcome(); return; }
+        if (bsReset && bsResetFromLock) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // code du « Mot de passe oublié » lancé depuis le verrou : ✕ = déconnexion locale
+        if (bsRelogin) { if (t.closest('#bsClose')) bsExitToWelcome(); return; } // session perdue : ✕ = déconnexion locale, retour à « Commencer » ; le fond ne ferme rien
+        bsResetAll(); sheet(false); return; // ✕ = tout repart de zéro (courriel, code, mots de passe, case des conditions) : rien ne reste en mémoire
+      }
+      var o = t.closest('[data-bs]');
+      if (!o) return;
+      // Courriel = connexion existante (ou création si la feuille est ouverte en mode 'start') (recherche du profil). Apple/Google : vrai flux si le serveur est configuré, sinon « Bientôt disponible ».
+      var k = o.getAttribute('data-bs');
+      if (k === 'email') view('bsEmailView');
+      else oauthStart(k);
+    });
+
+    // Courriel + code dans la même feuille (10 déc. 2026). Les routes serveur sont celles de toujours (/api/email-code, /api/email-verify) ;
+    // la suite (mot de passe obligatoire pour un nouveau compte, vue de la feuille ; puis profil, détails, IA, activités) est le parcours d'arrivée d'app.js (window.bsEmailDone).
+    function T(s, v) {
+      var r = s;
+      try { if (window.NoesisI18n && NoesisI18n.t) r = NoesisI18n.t(s); } catch (e) { /* français */ }
+      if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
+      return r;
+    }
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsFaceView: 'Connexion rapide avec Face ID', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
+    function $b(id) { return document.getElementById(id); }
+    function view(name, title, noFocus) {
+      for (var id in VIEWS) $b(id).hidden = id !== name;
+      var ttl = title || T(VIEWS[name]);
+      $b('bsTitle').textContent = ttl; $b('bsSheet').setAttribute('aria-label', ttl);
+      say('');
+      if (!view.tr) { view.tr = 1; ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm', 'bsLockPwd'].forEach(function (i) { var el = $b(i); el.placeholder = T(el.placeholder); el.setAttribute('aria-label', T(el.getAttribute('aria-label'))); }); }
+      $b('bsBack').hidden = bsReset; // code reçu par texto (mot de passe oublié) : un seul lien, « Renvoyer le code »
+      if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
+      var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPhoneView' ? $b('bsPhone') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
+      if (f && !noFocus && name !== 'bsEmailView') setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 60);
+    }
+    // Serveur en redéploiement (502/503/504, même en JSON sans champ error) ou coupure : message clair, jamais « Erreur serveur ». retry : un seul réessai après 3 s (vérification du code seulement, jamais l'envoi d'un code).
+    var MSG_UNAV = 'Connexion momentanément indisponible. Réessayez dans un instant.';
+    function post(url, body, retry) {
+      var once = function () {
+        return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) { var gw = (r.status === 502 || r.status === 503 || r.status === 504) && !(j && j.error); throw { message: gw ? MSG_UNAV : (j && j.error) || 'Réessayez', status: r.status, gateway: gw }; }
+            return j;
+          });
+        }, function () { throw { message: MSG_UNAV, gateway: true }; });
+      };
+      return once().catch(function (e) {
+        if (retry && e && e.gateway) return new Promise(function (ok) { setTimeout(ok, 3000); }).then(once);
+        throw e;
+      });
+    }
+    var bsPwdName = '';
+    var bsResetPhone = '';
+    var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetToken = '', bsResetProof = ''; // mot de passe oublié : preuve d'identification (ou session du verrou) et jeton remis après le bon code reçu par texto
+    function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
+    function mailState() { $b('bsEmailGo').disabled = !$b('bsEmail').value.trim() || bsBusy; }
+    // Vue « Créez votre mot de passe » : la feuille reste ouverte (l'écran d'accueil n'est ni effacé par le filet de sécurité ni par app.js) jusqu'à l'enregistrement.
+    var hold = false;
+    function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
+    // Verrou (lancement à froid avec session + mot de passe) : verrou.js appelle bsLockOpen au démarrage ; la feuille ne s'ouvre qu'à la fin du N de chargement et du chargement de l'app (maybeHide).
+    var lockWanted = false, lockShown = false, lockInfo = null;
+    window.bsLockOpen = function (info) { if (done) return false; lockWanted = true; lockInfo = info || {}; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } failsafeTimer = setTimeout(function () { identDone = true; appReady = true; maybeHide(); }, FAILSAFE); return true; };
+    function showLock() {
+      var el = $b('bootSplash'); if (done || lockShown || !el) return;
+      lockShown = true; hold = true;
+      if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
+      el.classList.add('bsSheet', 'bsLock'); el.classList.remove('bsUnsheet');
+      $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      $b('bsLockUser').value = lockInfo.email || ''; $b('bsLockPwd').value = ''; $b('bsLockGo').disabled = true;
+      view('bsLockView', T('Bienvenue {name}.', { name: lockInfo.name || '' }));
+      try { window.dispatchEvent(new Event('bsLockShown')); } catch (e) { /* rien */ }
+    }
+    // Session perdue (ou profil mémorisé sans session valide) : la même feuille, vue « Mon courriel » préremplie, code envoyé aussitôt, puis les 6 cases (11 déc. 2026). Faux si l'accueil est déjà effacé.
+    var bsRelogin = false;
+    window.bsCodeOpen = function (email) {
+      var el = $b('bootSplash'); if (done || !el) return false;
+      if (bsRelogin) return true; // déjà ouverte (plusieurs appels refusés en rafale) : un seul code envoyé
+      bsHold(); bsRelogin = true;
+      el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
+      $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      $b('bsEmail').value = email || ''; view('bsEmailView');
+      if (validMail($b('bsEmail').value.trim())) sendCode();
+      return true;
+    };
+    window.bsLockClose = function () { lockWanted = false; hold = false; removeSplash(); };
+    // ✕ du verrou : déconnexion locale (app.js, sans rechargement) puis accueil normal en place : feuille fermée, N à sa taille d'accueil, image, phrases et « Commencer » ; le N de chargement n'est PAS rejoué.
+    // UNE seule sortie pour les trois ✕ de la feuille de connexion (verrou, session perdue, « Créez votre mot de passe ») : R13, une technique par fonction.
+    function bsExitToWelcome() { if (typeof window.bsLockLogout === 'function') window.bsLockExit(); else if (typeof window.bsPwdExit === 'function') window.bsPwdExit(); else location.reload(); }
+    window.bsLockExit = function () {
+      var el = $b('bootSplash'); if (done || !el) return;
+      window.bsLockLogout(function () {
+        if (done) return;
+        var h = document.documentElement;
+        if (!h.classList.contains('bsLockMode')) h.classList.add('bsFromBig'); // pas en mode verrou : le N est encore en grand, il descend à sa taille d'accueil
+        bsPickFond(); bsRelogin = false; bsReset = false; bsProof = ''; isNew = true; welcome = true; ctaShown = true; lockWanted = false; hold = false;
+        h.classList.remove('bsLockMode'); h.classList.add('bsNew', 'bsInPlace');
+        el.classList.remove('bsSheet', 'bsLock', 'bsArrival'); el.classList.add('bsUnsheet'); arrivalKept = false;
+        $b('bsSheet').setAttribute('inert', ''); activate();
+      });
+    };
+    var bsNoTerms = false; // compte déjà consenti explicitement : la vue ne redemande pas la case
+    window.bsPwdOpen = function (noTerms, knownName, title, displayName) { // knownName : compte reconnu sans mot de passe, titre « Bienvenue {nom}. » (jamais « Créez ») // aussi à la reprise d'un compte dont le mot de passe n'a jamais été créé
+      var el = $b('bootSplash'); if (done || !el) return false;
+      bsHold();
+      el.classList.add('bsSheet'); el.classList.remove('bsUnsheet');
+      $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
+      try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
+      bsNoTerms = noTerms === true; bsPwdName = knownName || displayName || '';
+      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; paintRules(''); $b('bsPwdNewGo').disabled = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenue {name}.', { name: knownName }) : title); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
+      return true;
+    };
+    // Écran 3 (ou 2 si déjà accepté / mot de passe oublié) : enregistrement. Les erreurs s'affichent sous le champ de l'écran courant.
+    function savePwd() {
+      var pw = $b('bsPwdNew').value.trim();
+      if (!pw || pw !== $b('bsPwdConfirm').value.trim() || !(bsNoTerms || $b('bsTerms').checked) || bsBusy || typeof window.bsPwdSave !== 'function') return;
+      bsBusy = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; say('');
+      var fail = function (e) { bsBusy = false; pwdState(); say(T(e && e.message || 'Réessayez')); };
+      if (bsReset) { // mot de passe oublié : code reçu par texto déjà vérifié, nouveau mot de passe, session posée par le serveur
+        post('/api/password/reset-sms', { resetToken: bsResetToken, password: pw }).then(function (p) {
+          bsBusy = false; bsReset = false; hold = false; removeSplash(); lockWanted = false;
+          if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pw);
+        }, fail);
+        return;
+      }
+      window.bsPwdSave(pw, bsNoTerms ? undefined : true).then(function () { hold = false; removeSplash(true); }, fail);
+    }
+    // Une ligne par règle (composant .cmpRules) : la pastille devient verte avec ✓ dès que la règle est respectée ; Continuer s'active quand les cinq le sont.
+    var RULE_TESTS = { len: function (p) { return p.length >= 10; }, upper: function (p) { return /[A-Z]/.test(p); }, lower: function (p) { return /[a-z]/.test(p); }, digit: function (p) { return /[0-9]/.test(p); }, symbol: function (p) { return /[^A-Za-z0-9]/.test(p); } };
+    function paintRules(pw) {
+      var items = $b('bsRules').children;
+      for (var i = 0; i < items.length; i++) items[i].classList.toggle('ok', !!pw && RULE_TESTS[items[i].getAttribute('data-rule')](pw));
+    }
+    function pwdState() {
+      paintRules($b('bsPwdNew').value.trim());
+      var pw = $b('bsPwdNew').value.trim(), cf = $b('bsPwdConfirm').value.trim();
+      var weak = !pw || !!(window.Saisie && Saisie.passwordProblem && Saisie.passwordProblem(pw));
+      var diff = !!cf && pw !== cf;
+      if (!$b('bsPwdConfView').hidden) say(diff && cf.length >= pw.length ? T('Les mots de passe diffèrent.') : '');
+      $b('bsPwdNewGo').disabled = weak || bsBusy;
+      $b('bsPwdConfGo').disabled = weak || !cf || pw !== cf || bsBusy;
+      $b('bsLegalGo').disabled = !$b('bsTerms').checked || bsBusy;
+    }
+    // Continuer d'un écran à l'autre (le champ de l'écran suivant se vide pour la confirmation).
+    function pwdNext(from) {
+      if (from === 'new') { if ($b('bsPwdNewGo').disabled) return; $b('bsPwdConfirm').value = ''; view('bsPwdConfView', T('Confirmez votre mot de passe')); pwdState(); }
+      else if (from === 'conf') {
+        if ($b('bsPwdConfGo').disabled) return;
+        if (bsReset) { savePwd(); return; } // mot de passe oublié : compte déjà configuré, pas de Face ID ici
+        // Face ID (14 déc. 2026, Émilien) : juste après les mots de passe, avant les politiques ; sauté quand l'appareil n'a pas de biométrie (ordinateur).
+        var probe = (window.TMT && TMT.lock && TMT.lock.faceIdProbe) ? TMT.lock.faceIdProbe().then(function (ok) { return !!ok; }, function () { return false; }) : Promise.resolve(false);
+        $b('bsPwdConfGo').disabled = true;
+        probe.then(function (ok) { if (ok) faceShow(); else afterFace(); });
+      }
+      else if (from === 'legal') { if (!$b('bsLegalGo').disabled) savePwd(); }
+    }
+    // Écran Face ID dans la feuille d'accueil : dessin du visage, « Passer » en texte au-dessus de « Continuer » ; « Continuer » vérifie vraiment la biométrie (échec ou annulation = on reste ici, rien d'enregistré).
+    function faceShow() {
+      var droid = /Android/.test(navigator.userAgent || '');
+      var ttl = T(droid ? 'Connexion rapide avec la biométrie' : 'Connexion rapide avec Face ID');
+      $b('bsFaceTxt').textContent = T(droid ? 'Ouvrez Noèsis avec votre empreinte ou votre visage, sans retaper votre mot de passe.' : 'Ouvrez Noèsis d’un regard, sans retaper votre mot de passe.');
+      view('bsFaceView', ttl); $b('bsFaceGo').disabled = false; $b('bsFaceSkip').disabled = false;
+    }
+    function afterFace() { if (bsNoTerms) savePwd(); else { $b('bsTerms').checked = false; view('bsLegalView'); pwdState(); } }
+    // « Continuer » = enregistrer le CHOIX en mémoire seulement (aucune session n'existe encore : rien d'écrit, aucun appel serveur) ; la vraie activation part après la création du compte (app.js : bsPwdSave).
+    function faceGo() { window.bsFaceWanted = true; try { sessionStorage.setItem('noesis_face_wanted', '1'); } catch (e) { /* rien */ } say(''); afterFace(); }
+    // Réinitialisation complète de la feuille d'accueil (13 déc. 2026, demande d'Émilien) : la croix efface tout ce qui a été saisi ; il faut tout reprendre du début.
+    function bsResetAll() {
+      window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } bsBusy = false; bsMail = ''; bsProof = ''; bsReset = false; bsResetFromLock = false; bsResetToken = ''; bsResetProof = ''; bsResetPhone = ''; bsCodeVal = '';
+      if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+      ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm'].forEach(function (i) { var el = $b(i); if (el) el.value = ''; });
+      var tc = $b('bsTerms'); if (tc) tc.checked = false;
+      try { otpPaint(); } catch (e) { /* rien */ }
+      ['bsEmailGo', 'bsPhoneGo', 'bsPassGo', 'bsPwdNewGo', 'bsPwdConfGo', 'bsLegalGo'].forEach(function (i) { var el = $b(i); if (el) el.disabled = true; });
+      say('');
+    }
+    function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
+    function sendCode() {
+      var email = $b('bsEmail').value.trim();
+      if (!validMail(email)) { say(T('Indiquez une adresse courriel valide (ex. nom@domaine.com).')); return; }
+      bsBusy = true; mailState(); say('');
+      post('/api/email-code', { email: email }).then(function () {
+        bsBusy = false; bsMail = email;
+        $b('bsCode').value = ''; otpPaint(); $b('bsPwd').value = ''; bsCodeVal = '';
+        view('bsCodeView'); codeState(); resendStart();
+      }).catch(function (e) { bsBusy = false; mailState(); say(T(e.message)); });
+    }
+    // « Renvoyer le code » : même route et même courriel ; 30 s d'attente (compte à rebours dans le libellé). Le serveur invalide l'ancien code (un seul code vivant) et limite les envois (5 par heure et par adresse).
+    var resendTimer = null, resendAt = 0;
+    function resendTick() {
+      var b = $b('bsResend'), n = Math.ceil((resendAt - Date.now()) / 1000);
+      if (!b) { if (resendTimer) { clearInterval(resendTimer); resendTimer = null; } return; } // feuille de l'accueil déjà retirée (arrivée commencée) : plus rien à mettre à jour
+      if (n > 0) { b.disabled = true; b.textContent = T('Renvoyer le code ({s} s)', { s: n }); }
+      else { b.disabled = false; b.textContent = T('Renvoyer le code'); if (resendTimer) { clearInterval(resendTimer); resendTimer = null; } }
+    }
+    function resendStart() { resendAt = Date.now() + 30000; if (resendTimer) clearInterval(resendTimer); resendTimer = setInterval(resendTick, 500); resendTick(); }
+    function resendCode() {
+      if (bsBusy || $b('bsResend').disabled || (!bsMail && !bsReset)) return;
+      bsBusy = true; $b('bsResend').disabled = true; say('');
+      post(bsReset ? '/api/password/forgot-sms' : '/api/email-code', bsReset ? { proof: bsResetProof, phone: bsResetPhone } : { email: bsMail }).then(function () {
+        bsBusy = false; $b('bsCode').value = ''; otpPaint(); bsCodeVal = ''; resendStart();
+        say(T('Un nouveau code a été envoyé.')); try { $b('bsCode').focus(); } catch (er) { /* rien */ }
+      }).catch(function (e) { bsBusy = false; $b('bsResend').disabled = false; resendTick(); say(T(e.message)); });
+    }
+    var bsCodeVal = '';
+    function passState() { $b('bsPassGo').disabled = !$b('bsPwd').value.trim() || bsBusy; }
+    // « Bienvenue {nom}. » : mot de passe, ou Face ID lancé seul s'il est configuré (une seule tentative par affichage ; échec, annulation ou indisponible : le champ prend le focus). Jamais de bouton Face ID, jamais de phrase au-dessus du champ.
+    function showPass(name, legacy) {
+      $b('bsPwd').value = ''; $b('bsUserP').value = bsMail; $b('bsPwd').placeholder = T(legacy ? 'Ancien code' : 'Mot de passe');
+      var fid = !legacy && typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable();
+      view('bsPassView', T('Bienvenue {name}.', { name: name || '' }), fid); passState();
+      if (!fid) return;
+      var focusPwd = function () { try { $b('bsPwd').focus(); } catch (er) { /* rien */ } };
+      setTimeout(function () { window.bsFaceId(removeSplash, say, focusPwd); }, 350);
+    }
+    function loginWithPassword() {
+      var pin = $b('bsPwd').value.trim();
+      if (!pin || bsBusy) return;
+      bsBusy = true; passState(); say('');
+      post('/api/session/login-password', { proof: bsProof, password: pin }).then(function (p) {
+        bsBusy = false; removeSplash(p && p.phoneVerified === false ? 'phone' : undefined); // numéro non vérifié : le fond reste sous la feuille « Cellulaire »
+        if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pin);
+      }).catch(function (e) {
+        bsBusy = false; $b('bsPwd').value = ''; passState();
+        if (e && e.status === 401 && /expir/.test(e.message || '')) { view('bsChoices'); say(T(e.message)); return; } // preuve expirée : on repart du début
+        say(T(e && e.message || 'Réessayez'));
+      });
+    }
+    function verifyCode() {
+      if (!$b('bsPassView').hidden) { loginWithPassword(); return; }
+      var code = $b('bsCode').value.trim();
+      bsBusy = true; say('');
+      var done = function (p) {
+        bsBusy = false;
+        if (bsReset) { bsResetToken = p.resetToken; bsHold(); window.bsPwdOpen(true, '', T('Choisissez un mot de passe')); return; } // code juste : nouveau mot de passe (aucune session avant)
+        if (p.state === 'login') { bsHold(); bsProof = p.proof; showPass(p.name, p.legacyCode); return; }
+        if (p.state === 'resume') { hold = false; removeSplash(true); if (typeof window.bsResumeDone === 'function') window.bsResumeDone(p); return; } // arrivée inachevée : session posée par le serveur, reprise à l'étape sauvegardée, aucun mot de passe
+        bsHold();
+        if (typeof window.bsEmailDone === 'function') window.bsEmailDone(p); // compte neuf ou sans mot de passe : « Créez / Choisissez un mot de passe »
+      };
+      var req = bsReset ? post('/api/password/reset-sms-verify', { proof: bsResetProof, code: code }, true) : post('/api/email-verify', { email: bsMail, code: code, v: 2, lang: document.documentElement.getAttribute('lang') === 'en' ? 'en' : 'fr' }, true);
+      req.then(done).catch(function (e) {
+        bsBusy = false;
+        $b('bsCode').value = ''; otpPaint(); try { $b('bsCode').focus(); } catch (er) { /* rien */ } // code refusé : on repart à zéro
+        say(T(e.status && e.status < 500 && e.status !== 429 ? 'Code incorrect, veuillez réessayer.' : e.message));
+      });
+    }
+    // Mot de passe oublié : code par TEXTO au numéro vérifié du compte (6 cases, comme le code courriel), nouveau mot de passe, puis l'app. Le compte est déjà identifié (preuve, ou session du verrou : fromLock, ✕ = déconnexion locale).
+    // Étape 1 : « Entrez votre numéro de téléphone » (un seul champ). Étape 2 : « Entrez le code ». Le serveur répond pareil que le numéro soit le bon ou non.
+    function resetStart(email, fromLock) {
+      if (bsBusy) return;
+      bsReset = true; bsResetFromLock = !!fromLock; bsResetProof = fromLock ? '' : bsProof; bsResetPhone = '';
+      var el = $b('bootSplash'); bsHold(); el.classList.add('bsSheet'); el.classList.remove('bsUnsheet'); $b('bsSheet').removeAttribute('inert');
+      $b('bsPhone').value = ''; $b('bsPhoneGo').disabled = true; view('bsPhoneView');
+    }
+    function phoneOk() { return !!(window.Saisie && Saisie.toE164 && Saisie.toE164($b('bsPhone').value)); }
+    function phoneSend() {
+      if (bsBusy || !phoneOk()) return;
+      bsBusy = true; $b('bsPhoneGo').disabled = true; say('');
+      var phone = Saisie.toE164($b('bsPhone').value);
+      post('/api/password/forgot-sms', { proof: bsResetProof, phone: phone }).then(function () {
+        bsBusy = false; bsResetPhone = phone;
+        $b('bsCode').value = ''; otpPaint(); view('bsCodeView', T('Entrez le code')); resendStart();
+      }).catch(function (e) { bsBusy = false; $b('bsPhoneGo').disabled = !phoneOk(); if (e && e.status === 401 && !bsResetFromLock) { bsReset = false; view('bsChoices'); } say(T(e.message)); });
+    }
+    window.bsForgotStart = resetStart;
+    function otpPaint() {
+      var v = $b('bsCode').value, bx = $b('bsOtp').children;
+      for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i);
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target : null;
+      if (!t || done) return;
+      if (t.closest('#bsEmailGo')) sendCode();
+      else if (t.closest('#bsResend')) resendCode();
+      else if (t.closest('#bsPhoneGo')) phoneSend();
+      else if (t.closest('#bsPwdNewGo')) pwdNext('new');
+      else if (t.closest('#bsPwdConfGo')) pwdNext('conf');
+      else if (t.closest('#bsLegalGo')) pwdNext('legal');
+      else if (t.closest('#bsFaceGo')) faceGo();
+      else if (t.closest('#bsFaceSkip')) { window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } afterFace(); }
+      else if (t.closest('#bsPassGo')) verifyCode();
+      else if (t.closest('#bsTermsLink')) { e.preventDefault(); $b('onbLegalTermsLink').click(); }
+      else if (t.closest('#bsPrivacyLink')) { e.preventDefault(); $b('onbPrivacyPolicyLink').click(); }
+      else if (t.closest('#bsBack')) { bsReset = false; view('bsEmailView'); }
+      else if (t.closest('#bsForgot')) resetStart(bsMail, false);
+    });
+    document.addEventListener('input', function (e) {
+      var id = e.target && e.target.id;
+      if (id === 'bsEmail') mailState();
+      else if (id === 'bsPhone') $b('bsPhoneGo').disabled = !phoneOk() || bsBusy;
+      else if (id === 'bsCode') {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); otpPaint(); codeState();
+        if (e.target.value.length === 6 && !bsBusy) verifyCode(); // 6 chiffres : on valide tout de suite, sans bouton
+      } else if (id === 'bsPwd') passState();
+      else if (id === 'bsPwdNew' || id === 'bsPwdConfirm') pwdState();
+    });
+    document.addEventListener('change', function (e) { var i = e.target && e.target.id; if (i === 'bsEmail') mailState(); else if (i === 'bsTerms') pwdState(); }); // remplissage automatique du courriel
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || done) return;
+      var id = e.target && e.target.id;
+      if (id === 'bsEmail' && !$b('bsEmailGo').disabled) sendCode();
+      else if (id === 'bsPwd' && $b('bsPwd').value.trim() && !bsBusy) verifyCode();
+      else if (id === 'bsPhone') phoneSend();
+      else if (id === 'bsPwdNew') pwdNext('new');
+      else if (id === 'bsPwdConfirm') pwdNext('conf');
+    });
+
+    // Clavier (app native : la page ne se déplace pas) : la feuille se pose juste au-dessus. Événements du plugin Keyboard, puis visualViewport en secours.
+    var bsKbLast = -1;
+    function bsKb(h) {
+      var sh = $b('bsSheet'); if (!sh) return;
+      var v = h > 0 ? Math.round(h) : 0;
+      if (v === bsKbLast) return; // même hauteur (Will puis Did) : rien ne bouge
+      sh.classList.toggle('bsKbStill', v > 0 && bsKbLast > 0); // clavier déjà ouvert (barre de suggestions, collage) : ajustement sans glissement
+      bsKbLast = v;
+      sh.style.setProperty('--bsKb', v + 'px'); sh.classList.toggle('bsKbOn', v > 0);
+      var ob = document.getElementById('onbSteps'); if (ob) ob.style.setProperty('--bsKb', v + 'px'); // feuille basse du cellulaire : se pose au-dessus du clavier
+    }
+    window.addEventListener('keyboardWillShow', function (e) { bsKb(e && e.keyboardHeight); });
+    window.addEventListener('keyboardDidShow', function (e) { bsKb(e && e.keyboardHeight); });
+    window.addEventListener('keyboardWillHide', function () { bsKb(0); });
+
+    // Arrivée d'un nouveau compte (11 déc. 2026) : après le mot de passe, le fond de l'accueil (image + N) RESTE sous les feuilles vitrées pleine page (class bsArrival) ; il s'efface à la fin de l'arrivée (bsArrivalEnd) ou revient à « Commencer » (bsLockExit).
+    var arrivalKept = false;
+    window.bsPhoneOnlyOpen = function () { var el = $b('bootSplash'); if (done || !el) return false; hold = true; arrivalKept = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } el.classList.remove('bsSheet', 'bsUnsheet'); el.classList.add('bsArrival', 'bsLock', 'bsPlain'); return true; };
+    window.bsArrivalEnd = function () { if (!arrivalKept) return; arrivalKept = false; hold = false; removeSplash(); };
+    function removeSplash(keepForArrival) {
+      if (done) return;
+      if ((keepForArrival === true && typeof window.bsArrivalWanted === 'function' && window.bsArrivalWanted()) || keepForArrival === 'phone') {
+        var ek = document.getElementById('bootSplash');
+        if (ek) { arrivalKept = true; hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } ek.classList.add('bsArrival'); return; }
+      }
       done = true;
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
       var el = document.getElementById('bootSplash');
@@ -312,12 +783,17 @@
       }, 300);
     }
 
-    window.hideBootSplash = function () { appReady = true; maybeHide(); };
+    // mode 'welcome' : personne non connectée, l'écran devient l'accueil et ne s'efface que par un appui.
+    window.hideBootSplash = function (mode) {
+      if (mode === 'welcome' && isNew) { welcome = true; activate(); return; }
+      appReady = true; maybeHide();
+    };
 
     // Filet de sécurité : au bout de 12 s, l'écran s'efface quoi qu'il arrive,
     // y compris si app.js n'est jamais arrivé.
+    // (accueil : si les boutons ne sont pas actifs à ce moment — app.js absent —, l'écran est retiré aussi.)
     failsafeTimer = setTimeout(function () {
-      identDone = true; appReady = true; maybeHide();
+      identDone = true; appReady = true; removeSplash();
     }, FAILSAFE);
   })();
 </script>
@@ -455,136 +931,209 @@
      Le CSS qui le porte est inliné dans <head> (voir le commentaire détaillé
      à cet endroit) ; app.js ne fait que l'effacer, jamais l'afficher. -->
 <div id="bootSplash" role="status" aria-label="Chargement de Noèsis">
-  <svg viewBox="170 138 578 912" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="bootSplashFlash">
-        <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
-        <stop offset="35%" stop-color="#b9a6ee" stop-opacity=".5"/>
-        <stop offset="100%" stop-color="#674ea9" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <!-- Jambage gauche, puis son cache (qui remonte pour le découvrir de bas
-         en haut). Le cache est déclaré avant la diagonale : il ne peut donc
-         pas la masquer en fin de course. -->
-    <polygon class="bsL" points="183,293 287,461 287,616 183,675"/>
-    <polygon class="bsD" points="287,628 287,863 184,863 184,687"/>
-    <polygon class="bsC bsCL" points="183,293 287,461 287,863 184,863"/>
-    <!-- Diagonale, puis son cache (qui glisse le long du tracé, vers le bas
-         à droite, pour la découvrir depuis le haut à gauche). -->
-    <polygon class="bsL" points="192,262 293,262 468,557 367,555"/>
-    <polygon class="bsD" points="374,565 475,568 536,670 536,835"/>
-    <polygon class="bsC bsCD" points="192,262 293,262 536,670 536,835"/>
-    <!-- Jambage droit, biseauté en haut à droite là où l'éclat vient se
-         loger, puis son cache. -->
-    <polygon class="bsL" points="556,262 616,262 659,286 661,616 556,673"/>
-    <polygon class="bsD" points="661,629 662,863 557,863 556,686"/>
-    <polygon class="bsC bsCR" points="556,262 616,262 659,286 662,863 557,863"/>
-    <!-- L'éclat et son flash. Déclarés après tous les caches : rien ne peut
-         les recouvrir. -->
-    <circle class="bsF" cx="671" cy="219" r="135" fill="url(#bootSplashFlash)"/>
-    <polygon class="bsS" points="729,151 612,186 635,253 708,287"/>
-    <text class="bsW" x="423" y="1029" text-anchor="middle">NOÈSIS</text>
-  </svg>
+  <div class="bsFx" aria-hidden="true"><div class="bsVoile"></div><div class="bsFlt"></div><div class="bsZone"></div></div>
+  <svg class="spN" aria-hidden="true" focusable="false" style="overflow:visible" viewBox="270 170 560 710" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sp-fondu-LU" gradientUnits="userSpaceOnUse" x1="306" y1="318" x2="400" y2="642"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.011"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.040"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.090"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.154"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.222"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.303"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.385"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.475"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.571"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.673"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.778"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.886"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient><linearGradient id="sp-fondu-DU" gradientUnits="userSpaceOnUse" x1="318" y1="290" x2="318" y2="520.6"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.000"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.018"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.057"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.108"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.172"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.246"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.330"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.422"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.523"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.629"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.747"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.870"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient><linearGradient id="sp-fondu-RU" gradientUnits="userSpaceOnUse" x1="630" y1="290" x2="703.6" y2="571.6"><stop offset="0" stop-color="#C4B9E6" stop-opacity="0.000"/><stop offset="0.0833" stop-color="#C4B9E6" stop-opacity="0.029"/><stop offset="0.1667" stop-color="#C4B9E6" stop-opacity="0.081"/><stop offset="0.25" stop-color="#C4B9E6" stop-opacity="0.143"/><stop offset="0.3333" stop-color="#C4B9E6" stop-opacity="0.215"/><stop offset="0.4167" stop-color="#C4B9E6" stop-opacity="0.292"/><stop offset="0.5" stop-color="#C4B9E6" stop-opacity="0.380"/><stop offset="0.5833" stop-color="#C4B9E6" stop-opacity="0.470"/><stop offset="0.6667" stop-color="#C4B9E6" stop-opacity="0.567"/><stop offset="0.75" stop-color="#C4B9E6" stop-opacity="0.668"/><stop offset="0.8333" stop-color="#C4B9E6" stop-opacity="0.774"/><stop offset="0.9167" stop-color="#C4B9E6" stop-opacity="0.886"/><stop offset="1" stop-color="#C4B9E6" stop-opacity="1.000"/></linearGradient></defs>
+<polygon class="spP" id="sp-piece-LU" points="308,318 400,462 400,598 306,642" fill="url(#sp-fondu-LU)"/>
+<polygon class="spP" id="sp-piece-DU" points="318,290 406,290 556,544 470,552" fill="url(#sp-fondu-DU)"/>
+<polygon class="spP" id="sp-piece-RU" points="630,290 690,290 722,318 722,598 630,642" fill="url(#sp-fondu-RU)"/>
+<g class="spO" fill="none" stroke="#C4B9E6" stroke-opacity=".3" stroke-width="2.5" stroke-linejoin="miter"><polygon points="306,656 400,611 400,810 306,810"/><polygon points="478,562 560,558 616,652 616,790"/><polygon points="630,656 722,611 722,810 630,810"/></g>
+<g class="spPlan"><path class="spCx" d="M299 656H313M306 649V663" style="animation-delay:1.01s"/>
+<path class="spCx" d="M393 611H407M400 604V618" style="animation-delay:2.48s"/>
+<path class="spCx" d="M393 810H407M400 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M299 810H313M306 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M471 562H485M478 555V569" style="animation-delay:2.56s"/>
+<path class="spCx" d="M553 558H567M560 551V565" style="animation-delay:2.56s"/>
+<path class="spCx" d="M609 652H623M616 645V659" style="animation-delay:2.55s"/>
+<path class="spCx" d="M609 790H623M616 783V797" style="animation-delay:2.55s"/>
+<path class="spCx" d="M623 656H637M630 649V663" style="animation-delay:2.03s"/>
+<path class="spCx" d="M715 611H729M722 604V618" style="animation-delay:2.35s"/>
+<path class="spCx" d="M715 810H729M722 803V817" style="animation-delay:2.71s"/>
+<path class="spCx" d="M623 810H637M630 803V817" style="animation-delay:2.71s"/>
+<circle class="spR2" pathLength="1" cx="744.2" cy="251.1" r="68.2" style="animation-delay:3.11s"/><path class="spCx" d="M673 228H687M680 221V235" style="animation-delay:2.86s"/>
+<path class="spCx" d="M776 195H790M783 188V202" style="animation-delay:3.84s"/>
+<path class="spCx" d="M758 316H772M765 309V323" style="animation-delay:1.57s"/>
+<path class="spCx" d="M683 262H697M690 255V269" style="animation-delay:2.86s"/>
+<mask id="sp-gb0" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M306 -1400V1400" style="animation-delay:0.40s;animation-duration:0.7s"/></mask><path class="spGd" d="M306 -1400V1400" mask="url(#sp-gb0)"/><mask id="sp-gb1" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M400 -1400V1400" style="animation-delay:1.87s;animation-duration:0.7s"/></mask><path class="spGd" d="M400 -1400V1400" mask="url(#sp-gb1)"/><mask id="sp-gb2" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M630 -1400V1400" style="animation-delay:1.43s;animation-duration:0.7s"/></mask><path class="spGd" d="M630 -1400V1400" mask="url(#sp-gb2)"/><mask id="sp-gb3" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M722 -1400V1400" style="animation-delay:0.55s;animation-duration:0.7s"/></mask><path class="spGd" d="M722 -1400V1400" mask="url(#sp-gb3)"/><mask id="sp-gb4" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M783 -1400V1400" style="animation-delay:3.24s;animation-duration:0.7s"/></mask><path class="spGd" d="M783 -1400V1400" mask="url(#sp-gb4)"/><mask id="sp-gb5" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 611H1400" style="animation-delay:1.75s;animation-duration:0.7s"/></mask><path class="spGd" d="M-1400 611H1400" mask="url(#sp-gb5)"/><mask id="sp-gb6" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-1400 810H1400" style="animation-delay:2.11s;animation-duration:0.7s"/></mask><path class="spGd" d="M-1400 810H1400" mask="url(#sp-gb6)"/><mask id="sp-gb7" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M616 -1400V1400" style="animation-delay:1.94s;animation-duration:0.7s"/></mask><path class="spGd" d="M616 -1400V1400" mask="url(#sp-gb7)"/><mask id="sp-gb8" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-879 628L1917 492" style="animation-delay:1.96s;animation-duration:0.7s"/></mask><path class="spGd" d="M-879 628L1917 492" mask="url(#sp-gb8)"/><mask id="sp-gb9" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-602 639L2065 -216" style="animation-delay:1.13s;animation-duration:0.7s"/></mask><path class="spGd" d="M-602 639L2065 -216" mask="url(#sp-gb9)"/><mask id="sp-gb10" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M-409 -529L1864 1107" style="animation-delay:0.97s;animation-duration:0.7s"/></mask><path class="spGd" d="M-409 -529L1864 1107" mask="url(#sp-gb10)"/><mask id="sp-gb11" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="4000" height="4000"><path class="spMk" pathLength="1" d="M290 -1098L1080 1588" style="animation-delay:2.26s;animation-duration:0.7s"/></mask><path class="spGd" d="M290 -1098L1080 1588" mask="url(#sp-gb11)"/></g><polygon points="680,228 783,195 765,316 690,262" fill="none" stroke="#C4B9E6" stroke-opacity=".3" stroke-width="2.5" stroke-linejoin="miter"/>
+<polygon class="spEcl" points="680,228 783,195 765,316 690,262" fill="#C4B9E6"/>
+<text class="spW" x="520" y="868" text-anchor="middle">NOÈSIS</text></svg>
+  <!-- Accueil (personne non connectée seulement : html.bsNew) : phrase + 2 boutons, révélés après la séquence (maquette v34). -->
+  <p class="spPhr"><span class="spL">Viser haut. Planifier juste.</span><span class="spL">Converger ici.</span></p>
+  <div class="spCta" inert>
+    <button type="button" class="spGo" id="bsStart" aria-haspopup="dialog">Commencer</button>
+  </div>
+  <div class="spOv" id="bsOv"></div>
+  <div class="spSh" id="bsSheet" role="dialog" aria-label="Continuer avec" inert>
+    <button type="button" class="cmpClose" id="bsClose" aria-label="Fermer"></button>
+    <h2 id="bsTitle">Continuer avec</h2>
+    <!-- Feuille à trois vues (10 déc. 2026) : #bsChoices (Apple / Google / courriel), #bsEmailView (#bsEmail), #bsCodeView (#bsCode, #bsPwd si double vérification). Une seule vue visible (attribut hidden) ; #bsMsg et #bsLegal sont communs. -->
+    <div class="bsView" id="bsChoices">
+    <button type="button" class="spO spMain" data-bs="apple"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Continuer avec Apple</button>
+    <button type="button" class="spO" data-bs="google"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>Continuer avec Google</button>
+    <button type="button" class="spO" data-bs="email"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></svg>Continuer avec mon courriel</button>
+    </div>
+    <div class="bsView" id="bsEmailView" hidden>
+      <input type="email" class="spIn" id="bsEmail" placeholder="Adresse email" maxlength="254" autocomplete="email" aria-label="Mon courriel">
+      <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
+    </div>
+    <!-- Mot de passe oublié, étape 1 (11 déc. 2026) : un seul champ, le numéro du compte ; le code part par texto seulement s'il correspond au numéro vérifié (réponse identique sinon). -->
+    <div class="bsView" id="bsPhoneView" hidden>
+      <input type="tel" class="spIn" id="bsPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel" inputmode="tel" aria-label="Numéro de téléphone">
+      <button type="button" class="spO spMain" id="bsPhoneGo" disabled>Continuer</button>
+    </div>
+    <div class="bsView" id="bsCodeView" hidden>
+      <div class="bsOtp" id="bsOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="bsCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+      <button type="button" class="spLk" id="bsResend">Renvoyer le code</button>
+      <button type="button" class="spO" id="bsBack">Changer de courriel</button>
+    </div>
+    <!-- Compte existant avec mot de passe (11 déc. 2026) : après un code valide, vue « Bienvenue {prénom} » ; la session n'existe qu'une fois le mot de passe vérifié par le serveur. -->
+    <!-- Titre « Bienvenue {nom}. » seul au-dessus du champ ; Face ID se lance seul à l'arrivée s'il est configuré (jamais un bouton). Formulaire + identifiant réel (non readonly) : le trousseau du système peut proposer le mot de passe. -->
+    <form class="bsView" id="bsPassView" hidden onsubmit="return false">
+      <input type="text" id="bsUserP" name="username" class="autofillUser" autocomplete="username" tabindex="-1">
+      <input type="password" class="spIn" id="bsPwd" name="password" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe">
+      <button type="button" class="spO spMain" id="bsPassGo" disabled>Continuer</button>
+      <button type="button" class="spLk" id="bsForgot">Mot de passe oublié</button>
+    </form>
+    <!-- Création / choix du mot de passe (11 déc. 2026) : TROIS écrans, une seule chose chacun. 1) le mot de passe (la règle n'apparaît qu'en tapant), 2) sa confirmation, 3) l'acceptation (deux liens, une case, Confirmer) ; l'écran 3 est sauté pour qui a déjà accepté et pour « Mot de passe oublié ». ✕ en haut à droite, aucun bouton Retour. -->
+    <form class="bsView" id="bsPwdNewView" hidden onsubmit="return false">
+      <input type="text" id="bsUser" name="username" class="autofillUser" autocomplete="username" tabindex="-1">
+      <input type="password" class="spIn" id="bsPwdNew" name="new-password" placeholder="Mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Mot de passe">
+      <ul class="cmpRules" id="bsRules" aria-live="polite">
+        <li class="cmpRule" data-rule="len">10 caractères ou plus</li>
+        <li class="cmpRule" data-rule="upper">Une majuscule</li>
+        <li class="cmpRule" data-rule="lower">Une minuscule</li>
+        <li class="cmpRule" data-rule="digit">Un chiffre</li>
+        <li class="cmpRule" data-rule="symbol">Un symbole</li>
+      </ul>
+      <button type="button" class="spO spMain" id="bsPwdNewGo" disabled>Continuer</button>
+    </form>
+    <form class="bsView" id="bsPwdConfView" hidden onsubmit="return false">
+      <input type="password" class="spIn" id="bsPwdConfirm" name="new-password-confirm" placeholder="Confirmer le mot de passe" maxlength="128" autocomplete="new-password" passwordrules="minlength: 10; maxlength: 128; required: lower; required: upper; required: digit; required: special;" enterkeyhint="go" aria-label="Confirmer le mot de passe">
+      <button type="button" class="spO spMain" id="bsPwdConfGo" disabled>Continuer</button>
+    </form>
+    <!-- Face ID (14 déc. 2026, Émilien) : juste après les mots de passe, avant les politiques ; même fenêtre montante que les autres vues, dessin du visage, « Passer » en simple texte au-dessus de « Continuer ». -->
+    <div class="bsView" id="bsFaceView" hidden>
+      <svg class="bsFaceIco" viewBox="0 0 96 96" width="96" height="96" fill="none" stroke="#9C8CC8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M30 10H20a10 10 0 0 0-10 10v10M66 10h10a10 10 0 0 1 10 10v10M30 86H20a10 10 0 0 1-10-10V66M66 86h10a10 10 0 0 0 10-10V66"/>
+        <path d="M35 35v8M61 35v8M48 36v14c0 2-1 3-3 3M34 63c8 8 20 8 28 0"/>
+      </svg>
+      <p class="spHint" id="bsFaceTxt"></p>
+      <button type="button" class="spLk" id="bsFaceSkip">Passer</button>
+      <button type="button" class="spO spMain" id="bsFaceGo">Continuer</button>
+    </div>
+    <!-- Écran légal (maquette A, décision d'Émilien 11 déc. 2026) : titre « Conditions et politiques », trois lignes séparées d'un bord à l'autre (R22), une case « Accepter », Confirmer. -->
+    <div class="bsView" id="bsLegalView" hidden>
+      <div class="bsRows">
+        <button type="button" class="bsRow" id="bsTermsLink"><span>Conditions d'utilisation</span><span class="bsRowGo">Lire ›</span></button>
+        <button type="button" class="bsRow" id="bsPrivacyLink"><span>Politique de confidentialité</span><span class="bsRowGo">Lire ›</span></button>
+        <div class="bsRow"><span>Vous avez 16 ans ou plus</span></div>
+      </div>
+      <label class="spChk"><input type="checkbox" id="bsTerms"> <span>Accepter</span></label>
+      <button type="button" class="spO spMain" id="bsLegalGo" disabled>Confirmer</button>
+    </div>
+    <!-- Verrou (11 déc. 2026) : lancement à froid, session + mot de passe. Posé sur le N, fond uni (aucune image : seul l'accueil des nouveaux en a une). Mot de passe ou Face ID, jamais de courriel ni de code. -->
+    <form class="bsView" id="bsLockView" hidden onsubmit="return false">
+      <input type="text" id="bsLockUser" name="username" class="autofillUser" autocomplete="username" tabindex="-1">
+      <input type="password" class="spIn" id="bsLockPwd" name="password" placeholder="Mot de passe" maxlength="128" autocomplete="current-password" enterkeyhint="go" aria-label="Mot de passe">
+      <button type="button" class="spO spMain" id="bsLockGo" disabled>Continuer</button>
+      <button type="button" class="spLk" id="bsLockForgot">Mot de passe oublié</button>
+    </form>
+    <p class="spMsg" id="bsMsg" role="status"></p>
+    <!-- Plus de phrase « En continuant… » (11 déc. 2026, Émilien) : le consentement se coche une seule fois, à la création du mot de passe (et à l'étape Profil pour Apple/Google). Ces deux liens cachés restent les ouvreurs des pages légales utilisés par les cases de consentement (app.js). -->
+    <p id="onbLegalTermsText" hidden><a href="#" id="onbLegalTermsLink">conditions</a> <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a></p>
+  </div>
 </div>
+<!-- Feuilles de style placées APRÈS l'écran de chargement : elles ne bloquent plus son premier rendu (le N est déjà là à l'arrivée, sans flash blanc). L'écran les recouvre jusqu'à ce que l'app soit prête. -->
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/css/composants.css">
+<link rel="stylesheet" href="/css/objectifs-page1.css">
+<link rel="stylesheet" href="/css/fenetre-activite.css">
+<link rel="stylesheet" href="/css/taches-ligne.css">
+<link rel="stylesheet" href="/css/objectifs-page2-objectif.css">
+<link rel="stylesheet" href="/css/objectifs-offre1-code.css">
+<link rel="stylesheet" href="/css/objectifs-document-taches.css">
+<link rel="stylesheet" href="/css/objectifs-page3.css">
+<link rel="stylesheet" href="/css/stats-avance.css">
+<link rel="stylesheet" href="/css/activite-stats-taches.css">
+<link rel="stylesheet" href="/css/connexion-ia.css">
+<link rel="stylesheet" href="/css/trade.css">
+<link rel="stylesheet" href="/css/horaire.css">
+<link rel="stylesheet" href="/css/verre-calme.css">
+<link rel="stylesheet" href="/css/barre-volets.css">
+<link rel="stylesheet" href="/css/bureau.css">
+<link rel="stylesheet" href="/css/aujourdhui.css">
+<link rel="stylesheet" href="/css/rdv-agenda.css">
+<link rel="stylesheet" href="/css/objectifs-creer.css">
+<link rel="stylesheet" href="/css/objectifs-arbre.css">
+<link rel="stylesheet" href="/css/objectifs-temps.css">
+<link rel="stylesheet" href="/css/objectifs-retard.css">
+<link rel="stylesheet" href="/css/reglages.css">
 
 <!-- ===================== ONBOARDING (première ouverture) ===================== -->
+
 <div id="onboarding" class="screen cmpHalo hidden">
   <div class="onboarding-card">
     <h1>Noèsis</h1>
 
-    <div id="onbCreate">
-      <!-- 26 oct. 2026 (Émilien) : création en trois pages — 1) entreprise ou individu, 2) identité + mot de passe + consentements, 3) modules (au moins un) puis Enregistrer. -->
-      <div id="onbTypeStep">
-        <p class="lead">Création de compte</p>
-        <p class="hint onbTypeAsk">Qui êtes-vous ?</p>
-        <button type="button" class="btn btn-primary btnBrique" id="onbTypeIndividu">Individu</button>
-        <button type="button" class="btn btn-primary btnBrique" id="onbTypeEntreprise">Entreprise</button>
-        <p class="hint onbTypeExisting">J'ai déjà un compte.</p>
-        <button type="button" class="cmpBtn" id="onbSwitchToExisting">Me connecter</button>
+    <!-- Parcours d'arrivée d'un nouveau compte (9 déc. 2026) : profil, détails, connexion d'IA. 11 déc. 2026 (Émilien, exception à R13) : pages plein écran sans carte, flèche ‹ en haut à droite = retour au début sans enregistrer (le parcours reprend à la même étape), balayage horizontal = étape précédente. -->
+    <div id="onbSteps" class="cmpGlass cmpSheetFull hidden">
+      <button type="button" class="cmpClose" id="onbStepsClose" aria-label="Retour"></button>
+      <div id="onbProfileStep" class="hidden">
+        <p class="lead">Dans quel domaine souhaitez-vous exceller ?</p>
+        <div class="cmpChoices" id="onbProfileChoices"></div>
       </div>
-      <div id="onbIdStep" class="hidden">
-      <p class="lead" id="onbIdLead">Comment t'appelles-tu ?</p>
-      <input type="text" id="onbName" placeholder="Prénom" maxlength="40" autocomplete="off">
-      <!-- Identité complète demandée dès la création du profil (29 août
-           2026, demande d'Emilien) : nom de famille, téléphone, email —
-           voir server/routes/profile.js pour la validation de format. -->
-      <input type="text" id="onbLastName" placeholder="Nom de famille" maxlength="60" autocomplete="off">
-      <input type="tel" id="onbPhone" placeholder="Numéro de téléphone" maxlength="30" autocomplete="off">
-      <input type="email" id="onbEmail" placeholder="Adresse email" maxlength="120" autocomplete="off">
-      <input type="password" id="onbPin" placeholder="Choisis un mot de passe (10 caractères ou plus)" maxlength="128" autocomplete="new-password">
-      <input type="password" id="onbPinConfirm" placeholder="Confirme le mot de passe" maxlength="128" autocomplete="new-password">
-      <p class="hint pwdRules hidden" id="onbPwdRules">10 caractères ou plus.</p>
-      <!-- 11 septembre 2026, demande directe d'Emilien : le simple lien de
-           lecture des CGU (7 septembre 2026, voir plus bas dans ce fichier)
-           ne suffisait pas à formaliser un consentement — n'importe qui
-           pouvait créer un compte sans jamais cocher ni ouvrir quoi que ce
-           soit. Ajout d'une case à cocher OBLIGATOIRE : le bouton "Créer mon
-           profil" reste désactivé (attribut `disabled` posé ici, retiré par
-           app.js au clic sur la case) tant qu'elle n'est pas cochée, et le
-           clic est de toute façon re-vérifié côté client dans le
-           gestionnaire de #onbCreateBtn (voir app.js) avant tout appel à
-           POST /api/profile.
-           **Mise à jour du 11 septembre 2026 (nuit, suite), même demande
-           d'Emilien** : le consentement couvre désormais aussi la politique
-           de confidentialité, pas seulement les CGU — un second lien,
-           #onbPrivacyPolicyLink, est ajouté dans le texte de la case, sur le
-           même modèle exact que #onbLegalTermsLink. Les deux liens ouvrent
-           leur modale respective (#legalTermsModal / #privacyPolicyModal)
-           sans cocher automatiquement la case : cliquer sur un lien imbriqué
-           dans un <label> ne déclenche pas nativement la case associée
-           (comportement standard du navigateur), donc app.js n'a besoin que
-           d'un simple preventDefault sur chacun des deux liens, sans
-           stopPropagation. -->
-      <p class="onbLegalCheck">
-        <label class="toggleSwitch">
-          <input type="checkbox" id="onbLegalTermsCheckbox" role="switch">
-          <span class="toggleSwitchTrack"></span>
-        </label>
-        <label for="onbLegalTermsCheckbox" id="onbLegalTermsText" class="onbLegalText">J'ai lu et j'accepte les <a href="#" id="onbLegalTermsLink">conditions d'utilisation</a> et la <a href="#" id="onbPrivacyPolicyLink">politique de confidentialité</a>, et j'ai 16 ans ou plus.</label>
-      </p>
-      <!-- 10 oct. 2026 (conformité, trames 2 et 4) : deux cases FACULTATIVES, non cochées, séparées de la case CGU ; seule la case CGU bloque « Créer mon profil ». -->
-      <div class="onbOptionalConsents">
-        <div class="onbLegalCheck onbConsentRow">
-          <label class="toggleSwitch">
-            <input type="checkbox" id="onbMarketingCheckbox" role="switch">
-            <span class="toggleSwitchTrack"></span>
-          </label>
-          <div class="onbConsentBody">
-            <label for="onbMarketingCheckbox" id="onbMarketingTitle" class="onbConsentTitle">Utilisation commerciale de mes données</label>
-            <details class="onbConsentMore">
-              <summary>En savoir plus</summary>
-              <p class="onbLegalText" id="onbMarketingText">J'accepte que Noesis utilise les données que je saisis pour analyser l'usage, produire des statistiques, m'envoyer des communications commerciales et cibler ses propres campagnes publicitaires. Mon mot de passe et mes messages privés ne sont jamais utilisés. Je peux retirer mon accord à tout moment dans Réglages, section Sécurité. (Politique de confidentialité, <a href="#" class="policy24Link">§2.4</a>)</p>
-            </details>
-          </div>
+      <div id="onbDetailStep" class="hidden">
+        <p class="lead" id="onbDetailLead">Identité</p>
+        <p class="spHint hidden" id="onbDetailSecCo">Information sur l'entreprise</p>
+        <span class="spReqWrap"><input type="text" class="spIn hidden" id="onbDetailCompany" placeholder="Nom légal de l'entreprise" maxlength="60" autocomplete="organization"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <span class="spReqWrap"><select class="spIn hidden" id="onbDetailDomain" aria-label="Domaine"><option value="" disabled selected>Domaine</option><option value="agriculture">Agriculture</option><option value="commerce">Commerce</option><option value="construction">Construction</option><option value="culture">Culture</option><option value="education">Éducation</option><option value="finance">Finance</option><option value="immobilier">Immobilier</option><option value="industrie">Industrie</option><option value="minier">Minier</option><option value="restauration">Restauration</option><option value="sante">Santé</option><option value="services">Services</option><option value="technologie">Technologie</option><option value="transport">Transport</option><option value="autre">Autre</option></select><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <p class="spHint hidden" id="onbDetailSecResp">Information sur le responsable</p>
+        <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailName" placeholder="Prénom" maxlength="60" autocomplete="given-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <span class="spReqWrap"><input type="text" class="spIn" id="onbDetailLast" placeholder="Nom" maxlength="60" autocomplete="family-name"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
+        <!-- Téléphone (14 déc. 2026, Émilien) : pays à gauche (drapeau + indicatif ; un toucher ouvre le menu déroulant du design (.statsPeriodMenu)), numéro à droite. -->
+        <div class="spPhoneRow" id="onbDetailPhoneRow">
+          <span class="spCcWrap statsPeriodMenuWrap"><button type="button" class="spIn spCcLabel" id="onbDetailCcLabel" aria-haspopup="true" aria-expanded="false" aria-label="Pays"></button><div class="statsPeriodMenu spCcMenu hidden" id="onbCcList"></div></span>
+          <span class="spReqWrap"><input type="tel" class="spIn" id="onbDetailPhone" placeholder="Numéro de téléphone" maxlength="40" autocomplete="tel-national" inputmode="tel" aria-label="Numéro de téléphone"><span class="spReq" aria-hidden="true"><i></i><b>*</b></span></span>
         </div>
-        <div class="onbLegalCheck onbConsentRow">
-          <label class="toggleSwitch">
-            <input type="checkbox" id="onbDirectoryCheckbox" role="switch">
-            <span class="toggleSwitchTrack"></span>
-          </label>
-          <div class="onbConsentBody">
-            <label for="onbDirectoryCheckbox" class="onbConsentTitle">Être trouvable à la connexion</label>
-            <details class="onbConsentMore">
-              <summary>En savoir plus</summary>
-              <p class="onbLegalText" id="onbDirectoryText">J'accepte que mon prénom et mon nom puissent être trouvés dans la recherche de membres de l'écran de connexion. (Politique de confidentialité, section 4.1)</p>
-            </details>
-          </div>
+        <input type="text" class="spIn" id="onbDetailAddress" placeholder="Adresse (facultatif)" maxlength="200" autocomplete="street-address">
+        <button class="spO spMain cmpSheetCta" id="onbDetailNext" disabled>Continuer</button>
+      </div>
+      <!-- Feuilles montantes de Profil (12 déc. 2026) : « Autre » (domaine en quelques mots) et « Affaires » (statut). Même format que la feuille « Mon courriel » de l'accueil (.cmpSheetUp), ouvertes sur la même page sans translation. -->
+      <div class="cmpSheetUpOv" id="onbSheetOv"></div>
+      <div class="cmpSheetUp" id="onbSheetOther" role="dialog" aria-label="Votre domaine" inert>
+        <button type="button" class="cmpClose" id="onbSheetOtherClose" aria-label="Fermer"></button>
+        <h2>Votre domaine</h2>
+        <input type="text" class="spIn" id="onbOtherText" placeholder="Saisissez votre domaine" maxlength="80" autocomplete="off" aria-label="Votre domaine">
+        <button type="button" class="spO spMain" id="onbOtherGo" disabled>Continuer</button>
+      </div>
+      <div class="cmpSheetUp" id="onbSheetBiz" role="dialog" aria-label="Quel est votre statut ?" inert>
+        <button type="button" class="cmpClose" id="onbSheetBizClose" aria-label="Fermer"></button>
+        <h2>Quel est votre statut ?</h2>
+        <div class="cmpChoices" id="onbBizChoices"></div>
+      </div>
+      <!-- Code reçu par texto (14 déc. 2026, Émilien) : feuille montante sur la même page, comme le code courriel de l'accueil (6 cases, un seul lien « Renvoyer le code » après 30 s). -->
+      <div class="cmpSheetUp" id="onbSheetPhone" role="dialog" aria-label="Entrez le code" inert>
+        <button type="button" class="cmpClose" id="onbSheetPhoneClose" aria-label="Fermer"></button>
+        <h2>Entrez le code</h2>
+        <div class="bsOtp" id="onbPhoneOtp"><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><span class="bsOtpB"></span><input type="text" class="bsOtpIn" id="onbPhoneCode" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Code à 6 chiffres"></div>
+        <button type="button" class="spLk" id="onbPhoneResend">Renvoyer le code</button>
+      </div>
+      <!-- Face ID (13 déc. 2026) : entre Détails et Mon IA ; un toucher = étape suivante, comme les choix du Profil. Sauté quand l'appareil n'a pas de biométrie (ordinateur). -->
+      <div id="onbFaceStep" class="hidden">
+        <p class="lead" id="onbFaceLead">Voulez-vous configurer votre Face ID pour les prochaines utilisations ?</p>
+        <div class="cmpChoices">
+          <button type="button" class="cmpChoice cmpChoiceMain" id="onbFaceYes">Oui</button>
+          <button type="button" class="spO cmpSheetCta" id="onbFaceLater">Passer</button>
         </div>
       </div>
-      <p class="switchLink onbGovRow"><a href="#" class="governanceLink" id="onbGovLink">Gouvernance des renseignements personnels</a></p>
-      <button class="btn btn-primary btnBrique" id="onbNextBtn" disabled>Continuer</button>
-      <p class="switchLink"><a href="#" id="onbBackToType">Retour</a></p>
-      </div>
-      <div id="onbModStep" class="hidden">
-        <p class="lead">Choisis tes modules</p>
-        <div id="onbModulesList"></div>
-        <button class="btn btn-primary btnBrique" id="onbCreateBtn" disabled>Enregistrer</button>
-        <p class="switchLink"><a href="#" id="onbBackToId">Retour</a></p>
+      <div id="onbAiStep" class="hidden">
+        <p class="lead">Connecter votre IA</p>
+        <div id="onbAiHost"></div>
+        <button type="button" class="spLk cmpSheetCta" id="onbAiSkip">Passer</button>
       </div>
     </div>
 
     <div id="onbExisting" class="hidden">
-      <p class="lead">Retrouve ton profil</p>
+      <p class="lead">Retrouvez votre profil</p>
       <!-- 10 septembre 2026 (chantier "Connexion / Création de compte",
            demande directe d'Emilien) : un seul champ "nom complet" remplace
            les deux champs séparés prénom/nom de famille du 8 septembre 2026
@@ -594,47 +1143,30 @@
            dans server/routes/profile.js pour le compromis vie privée
            retenu avec Emilien (résultats plafonnés, seule l'initiale du nom
            de famille est renvoyée par le serveur). -->
-      <input type="text" id="onbSearch" placeholder="Tape ton nom complet..." autocomplete="off">
+      <input type="text" id="onbSearch" placeholder="Tapez votre nom complet..." autocomplete="off">
       <div id="onbUserList" class="userList"></div>
       <!-- Continuer : allumé seulement quand un nom valide est choisi ; il ouvre l'écran du mot de passe, où Face ID se lance seul s'il est activé sur l'appareil. -->
       <button type="button" class="btn btn-primary btnBrique" id="onbContinueBtn" disabled>Continuer</button>
       <p class="switchLink"><a href="#" id="onbSwitchToCreate">Créer un nouveau profil</a></p>
       <!-- Nom d'utilisateur oublié : sous Face ID et « Créer un nouveau profil » ; « Mot de passe oublié » n'apparaît qu'une fois le nom choisi (écran suivant). -->
-      <p class="switchLink"><a href="#" id="onbEmailLoginLink">Nom d'utilisateur oublié ?</a></p>
-      <div id="onbEmailLogin" class="hidden">
-        <p class="hint">Connecte-toi avec le courriel de ton compte et ton mot de passe.</p>
-        <input type="email" id="onbEmailLoginEmail" placeholder="Courriel du compte" maxlength="254" autocomplete="email">
-        <input type="password" id="onbEmailLoginPwd" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
-        <button type="button" class="btn btn-primary btnBrique" id="onbEmailLoginBtn">Se connecter</button>
-      </div>
     </div>
 
     <!-- 26 oct. 2026 (Émilien) : un individu crée au moins une activité après le choix des modules (une entreprise : l'activité porte son nom, créée seule). -->
-    <div id="onbActivities" class="hidden">
-      <p class="lead">Crée tes activités</p>
-      <p class="hint">Choisis ta première activité et une couleur. Tu pourras en ajouter ou en modifier plus tard dans Réglages.</p>
-      <div class="entryCard">
-        <input type="text" id="onbNewActivityName" placeholder="Nom de l'activité" maxlength="60">
-        <p class="colorPickLabel">Couleur</p>
-        <div id="onbNewActivitySwatches" class="colorSwatches"></div>
-      </div>
-      <button id="onbNewActivitySave" class="btn btn-primary btnBrique" disabled>Ajouter</button>
+    <div id="onbActivities" class="cmpGlass cmpSheetFull hidden">
+      <button type="button" class="cmpClose" id="onbActivitiesBack" aria-label="Retour"></button>
+      <p class="lead">Créez vos activités</p>
+      <div id="onbAddedActs" class="onbAddedActs"></div>
+      <button type="button" class="cmpAdd" id="onbAddActivity"><b>+</b>Ajouter une activité</button>
+      <button id="onbNewActivitySave" class="spO spMain cmpSheetCta" disabled>Continuer</button>
     </div>
 
     <div id="onbPinStep" class="hidden">
       <p class="lead" id="onbPinStepTitle"></p>
       <p id="onbPinStepHint" class="hint hidden"></p>
       <input type="password" id="onbPinInput" placeholder="Mot de passe" maxlength="128" autocomplete="current-password">
-      <input type="password" id="onbPinConfirmInput" placeholder="Confirme le mot de passe" maxlength="128" autocomplete="new-password" class="hidden">
+      <input type="password" id="onbPinConfirmInput" placeholder="Confirmez le mot de passe" maxlength="128" autocomplete="new-password" class="hidden">
       <button class="btn btn-primary btnBrique" id="onbPinSubmit">Valider</button>
       <p class="switchLink hidden" id="onbFaceIdRow"><a href="#" id="onbFaceIdLink">Se connecter avec Face ID</a></p>
-      <p class="switchLink"><a href="#" id="onbForgotLink">Mot de passe oublié ?</a></p>
-      <div id="onbForgot" class="hidden">
-        <p class="hint">Entre le courriel de ton compte : on t'envoie un lien pour choisir un nouveau mot de passe.</p>
-        <input type="email" id="onbForgotEmail" placeholder="Courriel du compte" maxlength="254" autocomplete="email">
-        <button type="button" class="btn btn-primary btnBrique" id="onbForgotSend">Envoyer le lien</button>
-        <p id="onbForgotMsg" class="msg"></p>
-      </div>
     </div>
 
     
@@ -2703,20 +3235,31 @@
                   <span class="cmpChev" aria-hidden="true"></span>
                 </button>
                 <div class="settingsSectionBody hidden">
+              <!-- Double vérification (10 déc. 2026) : la connexion se fait par code reçu par courriel ; le mot de passe est une option, demandée en plus du code. Activer = en définir un ; désactiver = l'effacer. -->
+              <div class="settingsCard">
+                <div class="notifRow">
+                  <span class="notifRowLabel">Double vérification : mot de passe en plus du code</span>
+                  <label class="toggleSwitch">
+                    <input type="checkbox" id="settingsDoubleVerif" role="switch" aria-label="Double vérification : mot de passe en plus du code">
+                    <span class="toggleSwitchTrack"></span>
+                  </label>
+                </div>
+              </div>
+              <div id="settingsPwdBlock" class="hidden">
               <div class="settingsCard settingsFieldList">
                 <input type="password" id="settingsCurrentPin" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password">
                 <input type="password" id="settingsNewPin" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-                <input type="password" id="settingsNewPinConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-                <p class="hint pwdRules">10 caractères ou plus.</p>
+                <input type="password" id="settingsNewPinConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+                <p class="hint pwdRules pwdRuleHint" data-rule-for="settingsNewPin" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
               </div>
               <button id="settingsPinSaveBtn" class="btn btn-primary btn-small">Changer mon mot de passe</button>
+              </div>
               <p id="settingsPinMsg" class="msg"></p>
-              <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer exige le mot de passe actuel. -->
+              <!-- Face ID (clés d'accès WebAuthn, 26 oct. 2026) : se connecter sans taper son mot de passe. Activer et retirer exigent une revérification récente (code courriel ou mot de passe), demandée au besoin. -->
               <div id="passkeyBlock" class="passkeyBlock hidden">
                 <p class="sectionTitle">Face ID</p>
-                <p class="hint">Connecte-toi sans taper ton mot de passe, avec Face ID, Touch ID ou le code de ton appareil. Ton mot de passe reste nécessaire pour activer Face ID.</p>
+                <p class="hint">Connectez-vous avec Face ID, Touch ID ou le code de votre appareil. Le code reçu par courriel reste toujours possible.</p>
                 <div id="passkeyList" class="passkeyList"></div>
-                <div class="settingsCard settingsFieldList"><input type="password" id="passkeyPassword" placeholder="Mot de passe actuel" maxlength="128" autocomplete="current-password"></div>
                 <button id="passkeyAddBtn" class="btn btn-primary btn-small" type="button">Activer Face ID sur cet appareil</button>
                 <p id="passkeyMsg" class="msg"></p>
               </div>
@@ -3474,6 +4017,8 @@
       <p>Autres usages de l'assistant. Pour classer et organiser vos tâches, l'assistant intervient aussi dans les cas suivants : (1) chaque titre de tâche que vous saisissez lui est envoyé pour corriger l'orthographe et la grammaire, et cette correction s'applique sans validation ; (2) il peut proposer un autre secteur ou un autre pôle pour une tâche, la rattacher à un objectif hebdomadaire, reformuler un objectif ou suggérer une récurrence ; (3) pour cela, il reçoit les descriptions de vos pôles et de vos secteurs et, au plus, vos 5 corrections de classement les plus récentes. Le mode Absent arrête toute transmission à l'assistant : aucune proposition de classement et aucune correction d'orthographe, et rien n'est envoyé à Anthropic. Quand l'assistant ne parvient pas à choisir, la tâche est rangée dans le secteur que vous utilisez le plus et vous pouvez la déplacer ensuite.</p>
       <p>Dans l'Expansion (payante), qui n'existe pas encore dans l'application, si vous choisissez de remplir les formulaires prévus à cet effet, les données que vous y indiquerez — temps consacré à vos activités par semaine, jours les plus productifs, tâches déjà notées — seront transmises à Anthropic pour générer automatiquement une feuille de route quotidienne, qui s'adaptera chaque semaine à votre disponibilité de la semaine précédente. Une notification, accompagnée d'une fenêtre présentant les tâches proposées pour la journée, vous sera envoyée chaque jour.</p>
       <p>Ce qui peut être transmis à Anthropic : ce que vous saisissez dans l'application pour l'organiser, à savoir vos activités, vos pôles et sections, vos sessions chronométrées, vos tâches, vos notes, vos pièces jointes, vos préférences et, le jour où l'Expansion existera, vos réponses aux formulaires utilisés pour la feuille de route. Ne sont jamais transmis : votre prénom, votre nom de famille, votre numéro de téléphone, votre adresse courriel, votre photo, votre mot de passe (nous n'en conservons qu'une version chiffrée), vos conversations (messages privés et discussions d'activité) et vos publications dans la Communauté. Dans le classement actuel des tâches, l'assistant reçoit le texte de la tâche et les noms des pôles et secteurs de l'activité. Ces renseignements peuvent être utilisés par l'assistant dès maintenant ou dans de nouvelles fonctions ; avant qu'une nouvelle fonction n'utilise vos renseignements à une fin nouvelle, nous vous en informons par courriel et dans l'application (section 9). Anthropic peut traiter ces renseignements partout dans le monde, dans le cadre du contrat de traitement des données conclu avec nous (conditions commerciales et addenda de traitement des données d'Anthropic). Anthropic fait appel à des sous-traitants dont la liste à jour est publique : anthropic.com/subprocessors. Selon les conditions commerciales d'Anthropic, celle-ci ne peut pas utiliser le contenu transmis par l'intermédiaire de l'API pour entraîner ses modèles. À la fin du contrat avec Anthropic, ces renseignements sont supprimés de ses systèmes dans un délai de 30 jours, sauf obligation légale, litige entre les parties ou nécessité de lutter contre un usage nuisible du service. Pendant le contrat, Anthropic supprime automatiquement de ses serveurs les renseignements transmis et les réponses de l'assistant dans les 30 jours suivant leur réception ou leur génération ; un contenu signalé par ses systèmes comme contraire à sa politique d'utilisation peut être conservé jusqu'à 2 ans. Les propositions de l'assistant peuvent être inexactes, incomplètes ou trompeuses : vérifiez-les avant de les accepter.</p>
+      <p><strong>Connexion de votre propre IA.</strong> Si vous connectez votre propre intelligence artificielle (Claude, ChatGPT ou autre) par « Connecter mon IA », vous acceptez les conditions de connexion affichées à ce moment. Votre IA peut lire et modifier, avec votre accès, vos tâches, objectifs, sessions de temps, stratégie et calendrier, sans accès à la Communauté, aux messages, aux autres membres, au mot de passe ni à la sécurité du compte. Noèsis lit ce qui passe par les outils de connexion (catégorie, objectif, nature, raison, confiance et corrections) pour, de façon anonyme et regroupée, améliorer son classement et son service ; il ne voit jamais les instructions ni le modèle de votre IA et ne revend rien. Ce que votre IA lit est traité par votre fournisseur selon ses propres conditions, hors de Noèsis. Vous pouvez révoquer l'accès à tout moment dans Réglages.</p>
+      <p><strong>Votre clé API personnelle, si vous en enregistrez une.</strong> Dans Avancé, sur la page « Connecter votre IA », vous pouvez enregistrer votre propre clé d'accès chez l'un de ces fournisseurs d'intelligence artificielle, au choix : Anthropic (Claude), OpenAI (ChatGPT) ou Google (Gemini). Un seul fournisseur est actif à la fois. Elle est conservée chiffrée, n'est jamais affichée de nouveau et ne sert qu'aux appels d'IA faits pour votre compte : Noèsis la transmet au fournisseur que vous avez choisi, avec les données nécessaires pour organiser vos tâches, et les coûts sont à votre charge, selon les conditions de ce fournisseur. Vous pouvez la retirer à tout moment : elle est alors effacée. Noèsis n'en conserve aucune autre trace.</p>
       <p><strong>4.7 Notre support de stockage chiffré, si vous avez consenti à l'usage de la section 2.4.</strong> Les renseignements concernés peuvent être copiés, pour être analysés, sur un support de stockage chiffré détenu par Noèsis (ordinateur ou support amovible), sans passer par un service tiers. Seuls les dirigeants de Noèsis Inc. y ont accès. Nous n'y plaçons ni votre mot de passe ni vos messages privés. Si vous retirez votre consentement ou supprimez votre compte, nous supprimons de ce support la copie qui vous concerne.</p>
       <p><strong>4.8 Module Horaire, si vous l’utilisez.</strong> Le module Horaire s’adresse à la personne qui gère l’horaire d’un établissement (le « gestionnaire »). Il n’existe qu’un seul compte gestionnaire par établissement ; il n’y a pas de compte employé, et les employés n’ont aucun accès à l’application. Les renseignements traités sont ceux que le gestionnaire saisit : les noms des employés, leurs heures souhaitées (minimum, cible et maximum), leurs postes, leurs disponibilités, leurs congés (seul le jour est retenu, jamais le motif), les horaires, les événements et, facultativement, des codes de correspondance Dayforce (matricule, code de poste). Le motif d'un congé (par exemple « maladie ») n'est pas conservé.</p>
       <p><strong>Ce qui est conservé et ce qui ne l'est pas.</strong> Les disponibilités et les congés que le gestionnaire colle ou importe, les horaires générés (les quarts), la rotation et les couverts d'une semaine ne sont conservés <strong>qu'en mémoire du serveur</strong>, pour le compte du gestionnaire seul : ils ne sont jamais écrits dans la base de données, ni dans les copies de sauvegarde, ni dans l'export, ni dans les journaux. Ils sont effacés au retour dans le volet Horaire, à la déconnexion, après 2 heures sans activité dans le module, après 1 heure sans appel (expiration de la session d'un compte entreprise) et à chaque redémarrage du serveur. Ce qui est conservé dans la base de données, jusqu'à ce que le gestionnaire le retire ou supprime son compte : ses employés (noms, postes, heures souhaitées, règles et notes qu'il saisit, codes Dayforce facultatifs), ses besoins de personnel, ses planchers, ses types d'événements et ses réglages. Les événements sont supprimés dès le lendemain de leur date.</p>
@@ -3653,38 +4198,28 @@
      Design) : pose window.NOESIS_THEME_PALETTES, lu par app.js juste après.
      Doit être chargé avant app.js, comme i18n.js. Voir public/theme-palette.js
      et server/lib/theme.js (même source, consommée côté serveur via require). -->
-<!-- Mot de passe oublié : écran du lien reçu par courriel (?reset=…), et courriel obligatoire pour les comptes qui n'en ont pas encore. Hors de toute zone cachée. -->
-<div id="resetPwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="resetPwdTitle">
-  <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="resetPwdTitle">Choisis un nouveau mot de passe</p>
-    <p class="hint" id="resetPwdHint">10 caractères ou plus.</p>
-    <input type="password" id="resetPwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="resetPwdConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <button type="button" class="cmpBtn" id="resetPwdSave">Enregistrer</button>
-    <p id="resetPwdMsg" class="msg"></p>
-    <button type="button" class="activityEditCancel" id="resetPwdCancel">Annuler</button>
-  </div>
-</div>
 <div id="forceEmail" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forceEmailTitle">
   <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="forceEmailTitle">Ajoute ton courriel</p>
-    <p class="hint">Ton courriel sert à retrouver ton compte si tu oublies ton mot de passe. Il est obligatoire pour tout le monde.</p>
-    <input type="email" id="forceEmailInput" placeholder="Ton courriel" maxlength="254" autocomplete="email">
+    <p class="sectionTitle" id="forceEmailTitle">Ajoutez votre courriel</p>
+    <p class="hint">Votre courriel sert à retrouver votre compte si vous oubliez votre mot de passe. Il est obligatoire pour tout le monde.</p>
+    <input type="email" id="forceEmailInput" placeholder="Votre courriel" maxlength="254" autocomplete="email">
     <button type="button" class="cmpBtn" id="forceEmailSave">Enregistrer</button>
     <p id="forceEmailMsg" class="msg"></p>
   </div>
 </div>
 <!-- Mot de passe fort : écran bloquant (hors de toute zone cachée) pour les comptes qui ont encore l'ancien code à 4 chiffres. -->
+<!-- Migration de l'ancien code à 4 chiffres (11 déc. 2026) : même format que la feuille d'accès (feuille du bas, .spIn, .spO.spMain, ✕ en haut à droite). ✕ = retour au début en déconnectant la session locale (remplace « Se déconnecter »). « Mot de passe oublié ? » (ancien code introuvable) = le lien courriel existant. -->
 <div id="forcePwd" class="forcePwd hidden" role="dialog" aria-modal="true" aria-labelledby="forcePwdTitle">
-  <div class="forcePwdCard cmpGlass">
-    <p class="sectionTitle" id="forcePwdTitle">Choisis un nouveau mot de passe</p>
-    <p class="hint">Pour protéger ton compte et tes données, ton ancien code à 4 chiffres est remplacé par un mot de passe solide : 10 caractères ou plus.</p>
-    <input type="password" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password" class="hidden">
-    <input type="password" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <input type="password" id="forcePwdConfirm" placeholder="Confirme le nouveau mot de passe" maxlength="128" autocomplete="new-password">
-    <button type="button" class="cmpBtn" id="forcePwdSave">Enregistrer</button>
-    <p id="forcePwdMsg" class="msg"></p>
-    <button type="button" class="activityEditCancel" id="forcePwdLogout">Se déconnecter</button>
+  <div class="forcePwdCard">
+    <button type="button" class="cmpClose" id="forcePwdLogout" aria-label="Fermer"></button>
+    <h2 id="forcePwdTitle">Choisissez un nouveau mot de passe</h2>
+    <p class="spHint">Votre ancien code à 4 chiffres est remplacé par un mot de passe solide.</p>
+    <input type="password" class="spIn hidden" id="forcePwdCurrent" placeholder="Ancien code" maxlength="128" autocomplete="current-password">
+    <input type="password" class="spIn" id="forcePwdNew" placeholder="Nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <input type="password" class="spIn" id="forcePwdConfirm" placeholder="Confirmez le nouveau mot de passe" maxlength="128" autocomplete="new-password">
+    <p class="spHint pwdRuleHint" data-rule-for="forcePwdNew" hidden>10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.</p>
+    <button type="button" class="spO spMain" id="forcePwdSave">Enregistrer</button>
+    <p id="forcePwdMsg" class="spHint lockMsg" role="status"></p>
   </div>
 </div>
 <script src="/theme-palette.js"></script>
@@ -3696,8 +4231,8 @@
       <p class="sectionTitle">Supprimer mon compte</p>
       <button type="button" class="cmpClose" id="deleteAccountClose" aria-label="Fermer">✕</button>
     </div>
-    <p class="hint">Cette action est définitive : ton profil, ton historique, tes notes, tes invitations et tes abonnements sont supprimés. Les activités que tu partages avec d'autres personnes continuent d'exister pour elles.</p>
-    <input type="password" id="deleteAccountPin" placeholder="Saisis ton mot de passe pour confirmer" maxlength="128" autocomplete="current-password">
+    <p class="hint">Cette action est définitive : votre profil, votre historique, vos notes, vos invitations et vos abonnements sont supprimés. Les activités que vous partagez avec d'autres personnes continuent d'exister pour elles.</p>
+    <input type="password" id="deleteAccountPin" placeholder="Saisissez votre mot de passe pour confirmer" maxlength="128" autocomplete="current-password">
     <button id="deleteAccountBtn" class="iconBtn danger">Supprimer définitivement mon compte</button>
     <p id="deleteAccountMsg" class="msg"></p>
     <button type="button" id="deleteAccountCancel" class="settingsCancelLink">Annuler</button>
@@ -3783,6 +4318,7 @@
 <script src="/js/saisie.js"></script>
 <script src="/js/composants.js"></script>
 <script src="/js/passkey.js"></script>
+<script src="/js/verrou.js"></script>
 <script src="/js/modules.js"></script>
 <script src="/app.js"></script>
 <script src="/js/trade.js"></script>

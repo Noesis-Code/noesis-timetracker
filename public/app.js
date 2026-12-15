@@ -174,6 +174,7 @@
     renderIdentityHeader();
   }
   function clearProfile() {
+    if (window.TMT && TMT.lock) TMT.lock.clear(); // déconnexion explicite : plus de verrou ni de biométrie locale
     // 25 septembre 2026 : aucune donnée hors ligne ne survit à la déconnexion.
     clearOfflineData();
     profile = null;
@@ -217,12 +218,14 @@
       var last = Number(sessionStorage.getItem('noesisSessionLostAt') || 0);
       if (Date.now() - last < 15000) {
         // Déjà rechargé à l'instant et toujours sans session : redemande le code ici plutôt que d'afficher une app vide.
-        if (profile) { showOnboarding(); showOnbPinStep({ id: profile.id, name: profile.name, lastName: profile.lastName || '', color: profile.color, hasPin: true }); }
+        if (profile) { if (profile.email) askEmailCode(profile.email); else { showOnboarding(); showOnbPinStep({ id: profile.id, name: profile.name, lastName: profile.lastName || '', color: profile.color, hasPin: true }); } }
         return;
       }
       sessionStorage.setItem('noesisSessionLostAt', String(Date.now()));
     } catch (e) {}
     if (!profile) return; // pas connecté : rien à recharger, l'écran de connexion s'affiche
+    // Feuille d'accueil encore là (démarrage sans session) : on l'ouvre ici, sans recharger. Un rechargement relançait le démarrage, qui redemandait un code : deux codes en 150 ms, le premier invalidé (11 déc. 2026).
+    if (profile.email && window.bsCodeOpen && window.bsCodeOpen(profile.email)) { showOnboarding(); return; }
     location.reload();
   }
 
@@ -718,7 +721,19 @@
     });
   }
 
+  // 11 déc. 2026 : serveur en redéploiement (502/503/504, y compris la réponse JSON de la passerelle) ou coupure : jamais « Erreur serveur ».
+  // Un seul réessai après ~3 s, seulement pour une lecture (GET) ou pour la vérification du code / la connexion ; jamais pour l'envoi d'un code courriel (/email-code) ni une autre écriture.
+  var MSG_UNAVAILABLE = 'Connexion momentanément indisponible. Réessayez dans un instant.';
+  function apiRetryable(method, url) { return method === 'GET' || /\/(email-verify|login-email)(\?|$)/.test(String(url)); }
   function apiNetwork(method, url, body, extra) {
+    return apiNetworkOnce(method, url, body, extra).catch(function (err) {
+      var gateway = err && (err.status === 502 || err.status === 503 || err.status === 504) && !err.offline;
+      var cut = err && err.offline && !err.timedOut && navigator.onLine !== false && method !== 'GET'; // coupure réseau : réessai pour la connexion seulement (un GET hors ligne se replie sur la copie locale sans attendre)
+      if (!(gateway || cut) || !apiRetryable(method, url) || (extra && extra.noRetry)) throw err;
+      return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return apiNetworkOnce(method, url, body, extra); });
+    });
+  }
+  function apiNetworkOnce(method, url, body, extra) {
     var opts = { method: method, headers: {} };
     if (extra && extra.signal) opts.signal = extra.signal;
     // `extra.tz` : fuseau noté à la saisie (chrono hors ligne rejoué plus tard) ; sinon celui du téléphone maintenant.
@@ -736,15 +751,18 @@
       // 16 oct. 2026 : une réponse non JSON (redémarrage, route absente) faisait afficher le message
       // BRUT du navigateur (anglais : « The string did not match the expected pattern »). Message maison.
       // 502/503/504 sans JSON = serveur en redémarrage ou injoignable : même message qu'une coupure réseau.
-      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? 'Connexion impossible. Réessaie.' : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
+      return r.json().catch(function () { var badErr = new Error(t(r.status === 502 || r.status === 503 || r.status === 504 ? MSG_UNAVAILABLE : 'Erreur serveur')); badErr.status = r.status; throw badErr; }).then(function (data) {
         if (!r.ok) {
           if (data.needsLogin) handleSessionLost();
           if (data.mustChangePassword) showForcePassword();
           if (data.mustAddEmail) showForceEmail();
           // Code technique (« offer1_required ») renvoyé par une route réservée : jamais montré tel quel.
-          var apiErr = new Error(t(!data.error ? 'Erreur serveur' : /^[a-z0-9_]+$/.test(data.error) ? 'Accès refusé.' : data.error));
+          var gatewayDown = (r.status === 502 || r.status === 503 || r.status === 504) && !data.offline && !data.error; // la passerelle répond en JSON sans champ `error` pendant un redéploiement
+          var apiErr = new Error(t(gatewayDown ? MSG_UNAVAILABLE : !data.error ? 'Erreur serveur' : /^[a-z0-9_]+$/.test(data.error) ? 'Accès refusé.' : data.error));
           apiErr.status = r.status;
           if (data.code) apiErr.code = data.code;
+          if (data.needsCode) apiErr.needsCode = true;
+          if (data.needsReauth) apiErr.needsReauth = true;
           if (data.offline) apiErr.offline = true;
           throw apiErr;
         }
@@ -753,7 +771,7 @@
     }, function (netErr) {
       netErr.offline = true;
       // Message brut du navigateur (« Load failed », « Failed to fetch ») = anglais : remplacé par le texte de l'app.
-      try { netErr.message = t('Connexion impossible. Réessaie.'); } catch (e2) {}
+      try { netErr.message = t('Connexion impossible. Réessayez.'); } catch (e2) {}
       throw netErr;
     });
   }
@@ -1102,9 +1120,81 @@
   // indéfiniment (voir le filet de sécurité à cet endroit). Ici on ne fait
   // que dire QUAND : dès que l'un des deux écrans de l'app est prêt à être
   // montré. Idempotent, donc sans risque à appeler plusieurs fois.
-  function dismissBootSplash() {
-    if (typeof window.hideBootSplash === 'function') window.hideBootSplash();
+  // mode 'welcome' (premier lancement, aucun profil) : l'écran devient l'accueil (N, phrase, 2 boutons) et ne
+  // s'efface que par un appui (voir window.bsWelcomeAction juste dessous).
+  function dismissBootSplash(mode) {
+    if (typeof window.hideBootSplash === 'function') window.hideBootSplash(mode === 'welcome' ? 'welcome' : undefined);
   }
+  // « Commencer » ouvre la feuille de l'accueil (index.html) : plus d'écran de création derrière.
+
+  // Connexion Apple/Google réussie (script de l'accueil, index.html) : même enregistrement du profil qu'après /api/login-email.
+  // Courriel + code réussi dans la feuille de l'accueil (index.html, #bsSheet) : même suite que l'ancien écran (mot de passe facultatif, profil, détails, IA, activités).
+  // Mot de passe à créer : compte neuf, ou parcours d'arrivée à l'étape « profil » sans mot de passe (reprise). Strictement `false` : Apple/Google et anciens profils locaux n'en ont pas.
+  function onbNeedsPwd(p) { return !!p && p.hasPassword === false && (p.isNew === true || p.onboardingStep === 'profil' || p.needsPassword === true); } // needsPassword : compte Apple/Google existant sans mot de passe (11 déc. 2026)
+  // Algorithme de connexion (11 déc. 2026) : le code courriel, Apple et Google ne donnent qu'une PREUVE d'identification (jeton court, un seul usage) ; aucune session n'existe avant le mot de passe.
+  // authPending : la preuve en attente du choix du premier mot de passe (compte neuf ou sans mot de passe) ; la session naît de set-pin.
+  var authPending = null;
+  // Activation silencieuse de Face ID AU CLIC SUR « Terminé » (dernière page de l'arrivée) : iOS exige un geste de l'utilisateur. Échec, annulation ou délai de 20 s = aucun bruit, activable dans Réglages > Sécurité.
+  // Le choix (écran Face ID de la feuille) vit dans window.bsFaceWanted et son double sessionStorage, qui survit au rechargement/à la reprise.
+  function faceWanted() { var v = window.bsFaceWanted === true; try { v = v || sessionStorage.getItem('noesis_face_wanted') === '1'; } catch (e) { /* rien */ } return v; }
+  function faceWantedClear() { window.bsFaceWanted = false; try { sessionStorage.removeItem('noesis_face_wanted'); } catch (e) { /* rien */ } }
+  function faceIdAfterArrival() {
+    var run = (TMT.lock && TMT.lock.faceIdAccept) ? TMT.lock.faceIdAccept(true) : Promise.resolve(false);
+    Promise.race([run, new Promise(function (res) { setTimeout(res, 20000); })]).catch(function () {});
+  }
+  // Enregistrement depuis la vue de la feuille (index.html : bsPwdSave) ; la promesse refusée porte le message affiché sous le champ.
+  window.bsPwdSave = function (pw, termsAccepted) {
+    var problem = passwordProblem(pw);
+    if (problem) return Promise.reject({ message: problem });
+    var ap = authPending;
+    var body = { pin: pw, termsAccepted: termsAccepted === true };
+    if (ap) body.proof = ap.proof;
+    return api('POST', '/api/profile/' + (ap ? ap.id : profile.id) + '/set-pin', body).then(function (r) {
+      if (ap) { authPending = null; var np = Object.assign({}, r); delete np.ok; if (ap.isNew) np.isNew = true; saveProfile(np); } // la session vient d'être posée par le serveur
+      if (r && 'onboardingStep' in r) profile.onboardingStep = r.onboardingStep; // étape décidée par le serveur (arrivée jamais faite = Profil), pas celle gardée en local
+      profile.hasPassword = true; profile.needsPassword = false; if (termsAccepted === true) profile.termsExplicit = true; // consentement explicite enregistré ici, seul endroit où la case existe
+      saveProfile(profile);
+      // « Activer Face ID ? » n'est plus proposé ici : une seule proposition, à l'étape Détails de la création (onbResume).
+      setTimeout(function () { if (profile.onboardingStep) onbResume(profile.onboardingStep); else proceedAfterProfile(); }, 0);
+    });
+  };
+  // Choix du premier mot de passe : compte neuf (« Créez ») ou compte reconnu sans mot de passe (« Bienvenue {nom}. / Choisissez un mot de passe »). p : réponse de /email-verify ou /auth/apple|google (state create | choose, proof).
+  window.bsEmailDone = function (p) {
+    authPending = { proof: p.proof, id: p.id, isNew: p.isNew === true };
+    var known = p.isNew !== true && !p.onboardingStep;
+    if (window.bsPwdOpen && window.bsPwdOpen(p.termsExplicit === true, known ? p.name : undefined, undefined, p.name)) return;
+    authPending = null; clearProfile(); location.reload(); // feuille déjà effacée : retour à « Commencer », aucune session n'a été posée
+  };
+  // Arrivée inachevée reprise par code courriel (state 'resume') : session posée par le serveur, reprise à l'étape sauvegardée, sans mot de passe.
+  window.bsResumeDone = function (p) {
+    authPending = null;
+    var np = Object.assign({}, p); delete np.state;
+    saveProfile(np);
+    setTimeout(function () { if (np.onboardingStep) onbResume(np.onboardingStep); else proceedAfterProfile(); }, 0);
+  };
+  window.bsOAuthDone = window.bsEmailDone; // Apple/Google : mêmes vues que le courriel
+  // Connexion réussie par mot de passe (ou code oublié + nouveau mot de passe) : la session existe, p est le profil.
+  window.bsLoginDone = function (p, pin) {
+    authPending = null;
+    if (TMT.lock && TMT.lock.release) TMT.lock.release(); // sortie d'un verrou par « Mot de passe oublié »
+    saveProfile(p);
+    if (p.mustChangePassword) showForcePassword(pin, function () { onbAfterAuth(p); }); else onbAfterAuth(p);
+  };
+  // Face ID à l'arrivée sur « Bienvenue {nom}. » (navigateur / PWA : clé d'accès existante sur cet appareil). Une seule tentative par affichage, lancée par la feuille ; onFail : annulé, échoué ou indisponible -> le champ mot de passe prend le focus.
+  window.bsFaceIdAvailable = function () { return passkeyOnDevice(); };
+  window.bsFaceId = function (closeSheet, say, onFail) {
+    if (!passkeyOnDevice()) { if (onFail) onFail(); return; }
+    api('POST', '/api/passkey/login/options', {})
+      .then(function (r) { return TMT.passkey.get(r.options); })
+      .then(function (assertion) { return api('POST', '/api/passkey/login/verify', { response: assertion }); })
+      .then(function (r) { return api('GET', '/api/profile/' + r.id); })
+      .then(function (p) { try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} closeSheet(); saveProfile(p); onbAfterAuth(p); })
+      .catch(function (err) {
+        if (onFail) onFail();
+        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // annulé : aucun message
+        if (say) say((err && err.message) || t('Face ID n’a pas pu vous connecter.'));
+      });
+  };
 
   // ⚠️ 11 septembre 2026 (demande d'Emilien) : tant que Noèsis tourne dans
   // un onglet de navigateur "classique" (pas encore ajoutée à l'écran
@@ -1125,13 +1215,13 @@
       window.navigator.standalone === true;
   }
 
-  function showOnboarding() {
+  function showOnboarding(welcome) {
     $('onboarding').classList.remove('hidden');
     $('app').classList.add('hidden');
     // Premier lancement (aucun profil connu) : c'est l'affichage de
     // l'onboarding, et non showApp(), qui marque la fin du "chargement" —
     // il n'y a rien d'autre à attendre à ce stade.
-    dismissBootSplash();
+    dismissBootSplash(welcome ? 'welcome' : undefined);
   }
 
   // Mesure la hauteur réelle de .topbar (marge de sécurité iOS/Android
@@ -1560,6 +1650,7 @@
       document.addEventListener('focusin', function (e) {
         var el = e.target;
         if (!_isTextInputEl(el) || !el.closest || !el.closest('#onboarding')) return;
+        if (el.closest('.cmpSheetUp')) return; // champ d'une fenêtre montante : la page derrière ne bouge jamais (sinon elle défile et cache l'Identité, 14 déc. 2026)
         setTimeout(function () {
           if (document.activeElement === el) { try { el.scrollIntoView({ block: 'center' }); } catch (err) {} }
         }, 350);
@@ -1664,6 +1755,7 @@
   }, { passive: false });
 
   function showApp() {
+    if (window.bsArrivalEnd) window.bsArrivalEnd(); // fin de l'arrivée : le fond de l'accueil s'efface
     $('onboarding').classList.add('hidden');
     $('app').classList.remove('hidden');
     syncTopbarHeightVar();
@@ -1736,7 +1828,7 @@
     // directement dans la bonne langue. Si le serveur ne renvoie PAS de langue
     // du tout (pas encore redémarré depuis la mise à jour), on ne recharge
     // pas : on garde la langue courante et on continue l'onboarding
-    // normalement, plutôt que de sauter l'étape "Crée tes activités".
+    // normalement, plutôt que de sauter l'étape "Créez vos activités".
     if (profile.lang && profile.lang !== currentLang) { location.reload(); return; }
     // Abonnement automatique aux notifications push sur CET appareil (10
     // septembre 2026, demande d'Emilien — voir le commentaire complet sur
@@ -1747,8 +1839,8 @@
     // appareil, les deux chemins passant par ici.
     autoSubscribePushOnLogin();
     // Premier lancement simplifié (décision d'Émilien, 22 oct. 2026) : plus d'étape « Choix des modules » (le serveur pose les modules par
-    // défaut, réglables dans Réglages) ni d'étape « Crée tes activités » (une activité par défaut est créée, nommée d'après le prénom).
-    // Création d'un compte individu : il crée lui-même au moins une activité (étape « Crée tes activités ») ; entreprise ou connexion : activité au nom du profil.
+    // défaut, réglables dans Réglages) ni d'étape « Créez vos activités » (une activité par défaut est créée, nommée d'après le prénom).
+    // Création d'un compte individu : il crée lui-même au moins une activité (étape « Créez vos activités ») ; entreprise ou connexion : activité au nom du profil.
     if (askActivities === true) { showOnboardingActivitiesStep(); return; }
     api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
       if (acts.length > 0) return;
@@ -1756,44 +1848,118 @@
     }).then(function () { showApp(); }).catch(function () { showApp(); });
   }
 
-  // ----- Étape « Crée tes activités » (compte individu) : une première activité obligatoire ; le bouton Ajouter la crée puis ouvre l'app -----
+  // ----- Étape « Créez vos activités » (14 déc. 2026, Émilien) : même fiche qu'en Réglages dès l'arrivée. On tape le nom (couleur à gauche du nom) : l'activité est créée, puis sa fiche complète (membres, catégories, réglages) se déroule. « Ajouter une activité » en ouvre une autre. -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
+  var onbActIds = []; // activités créées pendant l'arrivée
+  function onbActSync() { var dn = document.querySelector('.onbDraftName'), provisional = dn && !dn.value.trim() && document.querySelector('.onbDraft') && document.querySelector('.onbDraft')._actId ? 1 : 0; $('onbNewActivitySave').disabled = (onbActIds.length - provisional) <= 0 && !(dn && dn.value.trim()); }
+  function onbNextColor() {
+    var pal = PALETTES[currentTheme], used = (activitiesCache || []).map(function (x) { return x.color; });
+    onbNewActivityColor = pal.filter(function (c) { return used.indexOf(c) < 0; })[0] || pal[onbActIds.length % pal.length];
+  }
+  // Une activité enroulée = la ligne de la liste de Réglages (pastille, nom, « N membres · Publique », crayon) ; touchée, elle déroule la même fiche sur place.
+  function onbSubtitle(act) { return ''; } // plus de « Publique / Confidentielle » sous le nom
+  function onbItem(box, act, list) {
+    box.innerHTML = ''; box.className = 'onbFiche onbFicheRolled'; box._create = null; box._actId = act.id;
+    var row = document.createElement('button'); row.type = 'button'; row.className = 'onbAddedRow';
+    var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = act.color;
+    var tx = document.createElement('span'); tx.className = 'onbAddedName';
+    var nm = document.createElement('b'); nm.textContent = act.name; var sub = document.createElement('small'); sub.textContent = onbSubtitle(act); tx.appendChild(nm); if (sub.textContent) tx.appendChild(sub);
+    var pen = document.createElement('span'); pen.className = 'historyRowIconBtn activityEditPen onbAddedPen'; pen.setAttribute('aria-hidden', 'true'); pen.innerHTML = TMT.ui.editIcon(); // même icône et même classes que la ligne de Réglages
+    row.appendChild(dot); row.appendChild(tx); row.appendChild(pen); box.appendChild(row);
+    row.addEventListener('click', function () {
+      onbRollAll();
+      refreshActivities().then(function (l2) {
+        var fresh = (l2 || []).filter(function (z) { return z.id === act.id; })[0] || act;
+        box.innerHTML = ''; box.className = 'onbFiche'; box._actId = act.id;
+        var roll = function (u) { onbItem(box, u || fresh, l2); };
+        buildActivityEditBubble(box, fresh, l2, { arrival: true, onCancel: function () { roll(); }, onSaved: function (u) { roll(u); } });
+      });
+    });
+  }
+  function onbRollAll() { // « Ajouter une activité » enregistre et enroule celle qui est ouverte
+    Array.prototype.slice.call(document.querySelectorAll('.onbDraft')).forEach(function (b) { var n = b.querySelector('.onbDraftName'); if (n && !n.value.trim()) { if (b._actId) { var rid = b._actId; onbActIds = onbActIds.filter(function (x) { return x !== rid; }); api('DELETE', '/api/activities/' + rid, { userId: profile.id }).catch(function () { /* dernière activité : gardée */ }); } b.remove(); } }); // un brouillon sans nom disparaît (et son activité provisoire)
+    var drafts = Array.prototype.slice.call(document.querySelectorAll('.onbDraft'));
+    return Promise.all(drafts.map(function (b) { return b._create ? b._create() : Promise.resolve(true); })).then(function () {
+      return Promise.all(Array.prototype.map.call(document.querySelectorAll('.onbDraft .onbParams, .onbFiche:not(.onbFicheRolled)'), function (p) { var h = p.querySelector('.activityEditBubble') || p; return h._flush ? h._flush().catch(function (err) { showMsg($('onbMsg'), err.message); }) : Promise.resolve(); }));
+    }).then(function () {
+      var open = Array.prototype.slice.call(document.querySelectorAll('.onbDraft, .onbFiche:not(.onbFicheRolled)')).filter(function (b) { return b._actId; });
+      return refreshActivities().then(function (l) { open.forEach(function (b) { var act = (l || []).filter(function (z) { return z.id === b._actId; })[0]; if (act) onbItem(b, act, l); }); onbSyncAdd(); });
+    });
+  }
+  function onbSyncAdd() { $('onbAddActivity').classList.toggle('hidden', !!document.querySelector('.onbDraftFramed')); } // le bouton « Ajouter » devient le cadre de la nouvelle activité, et revient à l'enregistrement
+  // La première activité (guidée) : le nom avec sa pastille, les couleurs dessous, puis les paramètres sous une phrase ; les suivantes : mêmes champs, sans les phrases.
+  function onbAddDraft(guided, first) {
+    if (document.querySelector('.onbDraftName')) { document.querySelector('.onbDraftName').focus(); return; }
+    var box = document.createElement('div'); box.className = 'onbDraft' + (first ? '' : ' onbDraftFramed'); // première activité : sans cadre ni Enregistrer (elle s'enregistre seule) ; les suivantes : cadre pointillé + Enregistrer
+    var line = document.createElement('div'); line.className = 'activityRowHeader activityEditNameLine';
+    var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'activityColorDot'; dot.style.background = onbNewActivityColor; dot.setAttribute('aria-label', t('Changer la couleur'));
+    var inp = document.createElement('input'); inp.type = 'text'; inp.className = guided ? 'spIn onbDraftName' : 'onbDraftName'; // première activité : même champ d'écriture que tout le parcours (.spIn) inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité") || "Nom de l'activité";
+    var sw = document.createElement('div'); sw.className = 'colorSwatches'; if (!guided) sw.classList.add('hidden');
+    var params = document.createElement('div'); params.className = 'onbParams';
+    var made = null, busy = false, lastName = '';
+    inp.placeholder = t("Nom de l'activité");
+    renderColorSwatches(sw, onbNewActivityColor, function (c) {
+      onbNewActivityColor = c; dot.style.background = c;
+      if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
+      if (made) api('PUT', '/api/activities/' + made.id, { userId: profile.id, color: c }).then(function () { made.color = c; refreshActivities(); }).catch(function (err) { showMsg($('onbMsg'), err.message); });
+    }, true); // même format de couleurs (compact, comme Réglages) pour toutes les activités de l'arrivée
+    sw.classList.add('hidden'); // renderColorSwatches écrase className : « hidden » après l'appel, comme en Réglages
+    // Première activité : pas de pastille, les couleurs sont dessous. Les suivantes : comme en Réglages, la pastille à gauche déroule les couleurs.
+    if (!guided) {
+      line.appendChild(dot);
+      dot.addEventListener('click', function (ev) { ev.stopPropagation(); var open = sw.classList.toggle('hidden') === false; inp.classList.toggle('hidden', open); line.classList.toggle('colorOpen', open); });
+    }
+    if (guided) { box.classList.add('onbDraftGuided'); box.appendChild(inp); box.appendChild(sw); box.appendChild(params); } else { line.appendChild(inp); line.appendChild(sw); box.appendChild(line); box.appendChild(params); } // comme la ligne d'une activité en Réglages : les couleurs prennent la place du nom, dans la même ligne
+    var saveBtn = document.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'cmpBtn onbDraftSave'; saveBtn.textContent = t('Enregistrer'); if (!first) box.appendChild(saveBtn);
+    saveBtn.addEventListener('click', function () { if (!inp.value.trim()) { inp.focus(); return; } onbRollAll(); });
+    function create() {
+      var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
+      if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
+      busy = true; // créée tout de suite sous un nom provisoire : les paramètres sont cliquables avant d'avoir écrit le titre
+      return api('POST', '/api/activities', { name: name || t('Nouvelle activité'), color: onbNewActivityColor, userId: profile.id }).then(function (m) {
+        made = m; lastName = name; onbActIds.push(m.id); box._actId = m.id; busy = false;
+        return refreshActivities().then(function (list) {
+          var act = (list || []).filter(function (z) { return z.id === m.id; })[0] || m; made = act;
+          params.innerHTML = '';
+          buildActivityEditBubble(params, act, list, { noCancel: true, noName: true, titles: !!guided });
+          onbNextColor(); onbActSync(); return true;
+        });
+      }).catch(function (err) { busy = false; showMsg($('onbMsg'), err.message); return false; });
+    }
+    box._create = create;
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); } });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (inp.isConnected && inp.value.trim() && !line.classList.contains('colorOpen')) create(); }, 150); });
+    inp.addEventListener('input', onbActSync);
+    $('onbAddedActs').appendChild(box); try { inp.focus(); } catch (ex) { /* rien */ }
+    onbActSync(); onbSyncAdd();
+    create();
+  }
+  $('onbAddActivity').addEventListener('click', function () {
+    var d = document.querySelector('.onbDraft');
+    if (d && d.classList.contains('onbDraftFramed')) { d.querySelector('.onbDraftName').focus(); return; }
+    onbRollAll().then(function () { onbAddDraft(false); });
+  });
   function showOnboardingActivitiesStep() {
-    ['onbCreate', 'onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
+    ['onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('onbActivities').classList.remove('hidden');
     $('onbMsg').textContent = '';
-    $('onbNewActivitySave').disabled = !$('onbNewActivityName').value.trim();
-    renderColorSwatches($('onbNewActivitySwatches'), onbNewActivityColor, function (c) { onbNewActivityColor = c; });
+    $('onbAddedActs').innerHTML = ''; onbActIds = [];
+    refreshActivities().then(function (list) { // reprise : les activités déjà créées gardent leur fiche
+      (list || []).filter(function (z) { return z.isOwner; }).forEach(function (act) { var box = document.createElement('div'); $('onbAddedActs').appendChild(box); onbActIds.push(act.id); onbItem(box, act, list); });
+      onbNextColor(); if (!onbActIds.length) onbAddDraft(false, true); onbActSync(); onbSyncAdd();
+    });
   }
-  $('onbNewActivityName').addEventListener('input', function () { $('onbNewActivitySave').disabled = !$('onbNewActivityName').value.trim(); });
   $('onbNewActivitySave').addEventListener('click', function () {
-    var name = $('onbNewActivityName').value.trim();
-    if (!name) return;
+    if (faceWanted()) { faceWantedClear(); faceIdAfterArrival(); } // dans la pile du geste (aucun await avant) ; ne bloque pas la sortie de l'arrivée
     $('onbNewActivitySave').disabled = true;
-    api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id })
-      .then(function () { showApp(); })
-      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbNewActivitySave').disabled = false; });
+    var d = document.querySelector('.onbDraft');
+    onbRollAll().then(function () {
+      if (!onbActIds.length) { $('onbNewActivitySave').disabled = false; return; }
+      onbFinish(); showApp();
+    });
   });
 
-  // Règles du mot de passe (création individu ou entreprise) : visibles seulement pendant la saisie d'un des deux champs.
-  ['onbPin', 'onbPinConfirm'].forEach(function (id) {
-    $(id).addEventListener('focus', function () { $('onbPwdRules').classList.remove('hidden'); });
-    $(id).addEventListener('blur', function () { $('onbPwdRules').classList.add('hidden'); });
-  });
-  $('onbSwitchToExisting').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbCreate').classList.add('hidden');
-    $('onbExisting').classList.remove('hidden');
-    $('onbMsg').textContent = '';
-    $('onbSearch').value = '';
-    loadUserListForOnboarding();
-  });
-  $('onbSwitchToCreate').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbExisting').classList.add('hidden');
-    $('onbCreate').classList.remove('hidden');
-    onbShowStep('onbTypeStep');
-  });
+  // Liens « J'ai déjà un profil » et « Créer un nouveau profil » retirés (10 déc. 2026) : un seul chemin, le courriel + code de la feuille de l'accueil.
 
   // Identité complète (nom de famille, téléphone, email) demandée dès la
   // création du profil, en plus du prénom/pseudo (29 août 2026, demande
@@ -1801,8 +1967,8 @@
   // EMAIL_RE/PHONE_RE dans server/routes/profile.js), le serveur revalide de
   // toute façon en dernier recours.
   // Contrôles de saisie : règle unique dans public/js/saisie.js (objet Saisie), partagée avec le serveur.
-  var MSG_EMAIL = 'Indique une adresse courriel valide (ex. nom@domaine.com).';
-  var MSG_PHONE = 'Indique un numéro de téléphone avec au moins 7 chiffres.';
+  var MSG_EMAIL = 'Indiquez une adresse courriel valide (ex. nom@domaine.com).';
+  var MSG_PHONE = 'Indiquez un numéro de téléphone avec au moins 7 chiffres.';
   // Message d'erreur sous le champ : rouge du système, amené à l'écran (jamais caché sous la barre Enregistrer fixe).
   function showMsg(el, text, isError) {
     if (isError === undefined) isError = true;
@@ -1810,117 +1976,400 @@
     if (text && isError && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  // 11 septembre 2026, demande directe d'Emilien : le simple lien de lecture
-  // des CGU (#onbLegalTermsLink, 7 septembre 2026) ne formalisait aucun
-  // consentement — rien n'empêchait de créer un compte sans jamais l'ouvrir
-  // ni le lire. Ajout d'une case à cocher OBLIGATOIRE (#onbLegalTermsCheckbox,
-  // voir public/index.html) : le bouton reste désactivé tant qu'elle n'est
-  // pas cochée (`onbUpdateCreateBtnState` ci-dessous), ET la vérification est
-  // refaite ici, dans le gestionnaire de clic lui-même, en défense en
-  // profondeur — au cas où l'attribut `disabled` aurait été retiré par un
-  // autre moyen (ex. un profil restauré depuis un ancien état de page).
-  // Mise à jour du 11 septembre 2026 (nuit, suite), même demande d'Emilien :
-  // une seule case couvre désormais À LA FOIS les CGU ET la politique de
-  // confidentialité (#onbPrivacyPolicyLink, ajouté dans le texte de la case
-  // — voir public/index.html) ; aucune case distincte par document, la
-  // décision d'Emilien étant un consentement unique aux deux.
-  function onbUpdateCreateBtnState() {
-    $('onbNextBtn').disabled = !$('onbLegalTermsCheckbox').checked;
-    $('onbCreateBtn').disabled = !!(onbModules && !onbModules.valid());
+  // Courriel + code : UNE seule interface, la feuille de l'accueil (index.html, #bsSheet : 6 cases, puis « Bienvenue {nom}. » avec le mot de passe si la double vérification est active).
+  // Tout chemin qui demandait le courriel ou le code (session perdue, profil mémorisé sans session) l'ouvre par window.bsCodeOpen.
+  function askEmailCode(email) {
+    if (window.bsCodeOpen && window.bsCodeOpen(email)) { showOnboarding(); return; }
+    clearProfile(); location.reload(); // accueil déjà effacé (utilisation en cours) : retour à « Commencer », aucune donnée supprimée
   }
-  // 26 oct. 2026 (Émilien) : choix des modules à la création du compte (Chrono, Feuille de route, Horaire), au moins un (js/modules.js).
-  var onbModules = window.TMT.modules && window.TMT.modules.mountChoice ? window.TMT.modules.mountChoice($('onbModulesList'), onbUpdateCreateBtnState) : null;
-  $('onbLegalTermsCheckbox').addEventListener('change', onbUpdateCreateBtnState);
+  function onbAfterAuth(p) {
+    if (p.onboardingStep) onbResume(p.onboardingStep);
+    else if (p.phoneVerified === false) onbPhoneOnlyStart(); // compte ancien sans numéro vérifié : une étape unique « Vérifiez votre numéro », sans contournement
+    else proceedAfterProfile();
+  }
 
-  // Pages de création (26 oct. 2026) : 1) type de compte, 2) identité, 3) modules. Le type est envoyé au serveur avec le profil.
-  var onbAccountType = 'individu';
-  function onbShowStep(id) {
-    ['onbTypeStep', 'onbIdStep', 'onbModStep'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
-    // Changer de page remet les mots de passe masqués (œil désactivé par défaut).
-    document.querySelectorAll('#onboarding .cmpEye[aria-pressed="true"]').forEach(function (b) { b.click(); });
-    $('onbMsg').textContent = '';
+  // ----- Parcours d'arrivée d'un nouveau compte : profil -> détails -> connexion d'IA -> activités (étape gardée côté serveur : reprise après une sortie) -----
+  var ONB_PROFILE_TYPES = [['affaires', 'Affaires'], ['art', 'Art'], ['carriere', 'Carrière'], ['etudes', 'Études'], ['famille', 'Famille'], ['sante', 'Santé'], ['autre', 'Autre']]; // un mot chacun, ordre alphabétique, « Autre » en dernier (12 déc. 2026)
+  var ONB_BIZ_TYPES = [['entreprise', 'Entreprise'], ['independant', 'Indépendant'], ['autre', 'Autre']]; // statut d'« Affaires »
+  var onbProfileType = '';
+  var onbAiHome = null;
+  function onbStepSave(body) {
+    return api('PUT', '/api/profile/onboarding', body).then(function (r) {
+      profile.onboardingStep = r.onboardingStep; profile.accountType = r.accountType; profile.profileType = r.profileType; profile.profileDetail = r.profileDetail;
+      if (r.name) { profile.name = r.name; profile.lastName = r.lastName; }
+      saveProfile(profile);
+      return r;
+    });
   }
-  function onbChooseType(type) {
-    onbAccountType = type;
-    var company = type === 'entreprise';
-    $('onbIdLead').textContent = t(company ? "Informations sur l'entreprise" : "Comment t'appelles-tu ?");
-    $('onbName').placeholder = t(company ? "Nom de l'entreprise" : 'Prénom');
-    $('onbLastName').placeholder = t(company ? 'Nom du responsable' : 'Nom de famille');
-    // Textes de consentement adaptés aux entreprises (26 oct. 2026) ; les nœuds d'origine (liens et leurs écouteurs) sont gardés puis remis tels quels.
-    onbSwapText('onbLegalTermsText', company ? t(", et j'utilise ce compte pour l'entreprise.") : null, true);
-    onbSwapText('onbMarketingTitle', company ? t("Utilisation commerciale des données de l'entreprise") : null);
-    onbSwapText('onbMarketingText', company ? t("J'accepte que Noesis utilise les données saisies pour l'entreprise afin d'analyser l'usage, produire des statistiques, envoyer des communications commerciales à l'entreprise et cibler ses propres campagnes publicitaires. Les mots de passe et les messages privés ne sont jamais utilisés. L'entreprise peut retirer cet accord à tout moment dans Réglages, section Sécurité.") : null);
-    onbSwapText('onbDirectoryText', company ? t("J'accepte que le nom de l'entreprise et celui de son responsable puissent être trouvés dans la recherche de membres de l'écran de connexion.") : null);
-    onbSwapText('onbGovLink', company ? t("Gouvernance des renseignements de l'entreprise") : null);
-    if (onbModules && onbModules.setCompany) onbModules.setCompany(company); // Horaire : proposé (coché) pour une entreprise, masqué et décoché pour un individu
-    onbShowStep('onbIdStep');
+  var onbDraft = { type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; // réponses déjà saisies de l'arrivée : restaurées quand on revient en arrière par la ✕ (11 déc. 2026)
+  window.bsArrivalWanted = function () { return !!(profile && (profile.onboardingStep || profile.phoneVerified === false)); }; // le fond de l'accueil reste sous les feuilles de l'arrivée (index.html, removeSplash)
+  var onbCurStep = null; // étape affichée du parcours d'arrivée (pour le balayage « étape précédente »)
+  // Transition entre les écrans d'arrivée (13 déc. 2026, remplace la page qui glissait par-dessus) : la coquille et le fond ne bougent pas ; seul le contenu change.
+  // Avant : boutons et champs sortent vers la gauche (retour : vers la droite) pendant que ceux du nouvel écran entrent depuis la droite (retour : depuis la gauche), léger fondu ; le titre « roule » (l'ancien monte et sort, le nouveau arrive du bas). ~320 ms. Sans animation si prefers-reduced-motion.
+  function onbSheetVisible() { return ['onbSteps', 'onbActivities'].map($).filter(function (e) { return e && !e.classList.contains('hidden'); })[0] || null; }
+  function onbParts(sheet, steps) { // éléments animés d'une feuille : enfants visibles du panneau actif (ou de la feuille Activités), sans la ✕
+    var host = sheet;
+    if (steps) { host = [].filter.call(sheet.children, function (c) { return /Step$/.test(c.id || '') && !c.classList.contains('hidden'); })[0]; if (!host) return []; }
+    return [].filter.call(host.children, function (c) { return !c.classList.contains('hidden') && !c.classList.contains('cmpClose') && !c.classList.contains('cmpSheetUp') && !c.classList.contains('cmpSheetUpOv'); });
   }
-  var onbSwapOrig = {};
-  // text = nouveau texte (null = remettre l'original) ; keepLinks = garde les liens du début et ne remplace que le texte final.
-  function onbSwapText(id, text, keepLinks) {
-    var el = $(id);
-    if (!onbSwapOrig[id]) onbSwapOrig[id] = Array.prototype.slice.call(el.childNodes);
-    var orig = onbSwapOrig[id];
-    el.textContent = '';
-    if (text === null) { orig.forEach(function (n) { el.appendChild(n); }); return; }
-    if (keepLinks) { orig.slice(0, -1).forEach(function (n) { el.appendChild(n); }); el.appendChild(document.createTextNode(text)); return; }
-    el.textContent = text;
+  function onbSlide(dir, change) {
+    var sheet = onbSheetVisible(), reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!sheet || !sheet.animate || reduce) { change(); return; }
+    var fwd = dir !== 'back', ease = 'cubic-bezier(.22, .61, .36, 1)', dx = fwd ? 36 : -36;
+    var ghost = sheet.cloneNode(true); // copie de l'écran quitté : seul son contenu s'anime, par-dessus le nouveau
+    var isSteps = sheet.id === 'onbSteps', outs = onbParts(ghost, isSteps); // AVANT de retirer les identifiants : onbParts repère l'étape visible par son id (sinon la page quittée ne glisse pas et reste figée sous la nouvelle)
+    ghost.setAttribute('inert', ''); ghost.setAttribute('aria-hidden', 'true'); // les identifiants de la copie restent : les règles CSS en #onbSteps (titre violet, police) s'y appliquent encore, sinon le titre devient blanc et change de format ; l'original est avant dans la page, donc c'est lui que $() trouve
+    ghost.style.cssText = 'background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;pointer-events:none;z-index:3;animation:none;overflow:hidden';
+    [].forEach.call(ghost.querySelectorAll('.cmpClose'), function (n) { n.style.display = 'none'; });
+    var top = sheet.scrollTop;
+    sheet.parentNode.insertBefore(ghost, sheet.nextSibling);
+    ghost.scrollTop = top;
+    change();
+    var cur = onbSheetVisible(), ins = cur ? onbParts(cur, cur.id === 'onbSteps') : [];
+    function roll(el, from, to, delay, dur) { try { return el.animate([{ translate: from[0], opacity: from[1] }, { translate: to[0], opacity: to[1] }], { duration: dur, delay: delay, easing: ease, fill: 'backwards' }); } catch (e) { return null; } }
+    // 13 déc. 2026 (Émilien) : défilement continu comme un balayage — la page quittée glisse vers la gauche (retour : vers la droite) pendant que la nouvelle entre de l'autre côté, les deux ensemble, même durée. Le titre ne bouge pas : l'ancien reste jusqu'à la fin du glissement, le nouveau apparaît dès que la page est en place.
+    var W = Math.round(sheet.clientWidth || window.innerWidth || 390), D = 380, sx = sheet.style.overflowX;
+    sheet.style.overflowX = 'hidden'; ghost.style.overflowX = 'hidden';
+    var sgn = fwd ? 1 : -1;
+    outs.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 1], ['0 0', 1], 0, D); else roll(el, ['0 0', 1], [(-sgn * W) + 'px 0', 1], 0, D); el.style.opacity = lead ? '1' : '0'; if (lead) setTimeout(function () { el.style.opacity = '0'; }, D); });
+    ins.forEach(function (el) { var lead = el.classList.contains('lead'); if (lead) roll(el, ['0 0', 0], ['0 0', 1], D, 1); else roll(el, [(sgn * W) + 'px 0', 1], ['0 0', 1], 0, D); });
+    setTimeout(function () { sheet.style.overflowX = sx; }, D + 160);
+    setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, D + 60);
   }
-  $('onbTypeIndividu').addEventListener('click', function () { onbChooseType('individu'); });
-  $('onbTypeEntreprise').addEventListener('click', function () { onbChooseType('entreprise'); });
-  $('onbBackToType').addEventListener('click', function (e) { e.preventDefault(); onbShowStep('onbTypeStep'); });
-  $('onbBackToId').addEventListener('click', function (e) { e.preventDefault(); onbShowStep('onbIdStep'); });
-  $('onbNextBtn').addEventListener('click', function () {
-    if (!onbValidateIdentity()) return;
-    onbShowStep('onbModStep');
-  });
-
-  function onbValidateIdentity() {
-    if (!$('onbLegalTermsCheckbox').checked) {
-      $('onbMsg').textContent = t('Tu dois accepter les conditions d\'utilisation et la politique de confidentialité avant de créer ton profil.');
-      return false;
+  // Feuilles montantes de Profil : « Autre » (texte) et « Affaires » (statut). Aucune translation de la page.
+  function onbSheetOpen(id) {
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.toggle('open', x === id); if (x === id) e.removeAttribute('inert'); else e.setAttribute('inert', ''); });
+    var st = $('onbSteps'); st.scrollTop = 0; st.style.overflowY = 'hidden'; // la page derrière ne bouge pas tant qu'une fenêtre est ouverte (sinon elle défile et cache les champs)
+    $('onbSheetOv').classList.add('open');
+    if (id === 'onbSheetOther') {
+      $('onbOtherText').value = onbDraft.detail && onbDraft.type === 'autre' ? onbDraft.detail : '';
+      $('onbOtherGo').disabled = !$('onbOtherText').value.trim();
+      setTimeout(function () { try { $('onbOtherText').focus(); } catch (e) { /* rien */ } }, 350);
     }
-    var name = $('onbName').value.trim();
-    if (!name) { $('onbMsg').textContent = t(onbAccountType === 'entreprise' ? "Indique le nom de l'entreprise." : 'Indique un prénom ou un pseudo.'); return false; }
-    if (!$('onbLastName').value.trim()) { $('onbMsg').textContent = t(onbAccountType === 'entreprise' ? 'Indique le nom du responsable.' : 'Indique ton nom de famille.'); return false; }
-    if (!Saisie.isValidPhone($('onbPhone').value.trim())) { showMsg($('onbMsg'), t(MSG_PHONE)); return false; }
-    if (!Saisie.isValidEmail($('onbEmail').value.trim())) { showMsg($('onbMsg'), t(MSG_EMAIL)); return false; }
-    var pinProblem = passwordProblem($('onbPin').value.trim());
-    if (pinProblem) { showMsg($('onbMsg'), pinProblem); return false; }
-    if ($('onbPin').value.trim() !== $('onbPinConfirm').value.trim()) { showMsg($('onbMsg'), t('Les deux mots de passe ne correspondent pas.')); return false; }
-    return true;
+    if (id === 'onbSheetPhone') setTimeout(function () { try { $('onbPhoneCode').focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 350); // sans défilement : sinon la page derrière glisse et la feuille monte trop haut
   }
-
-  $('onbCreateBtn').addEventListener('click', function () {
-    if (!$('onbLegalTermsCheckbox').checked) {
-      $('onbMsg').textContent = t('Tu dois accepter les conditions d\'utilisation et la politique de confidentialité avant de créer ton profil.');
+  function onbSheetClose() {
+    if ($('onbSheetPhone').classList.contains('open')) onbDetailSync(); // fenêtre du code fermée : le bouton Continuer redevient actif
+    ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.classList.remove('open', 'bsKbOn'); e.style.removeProperty('--bsKb'); e.setAttribute('inert', ''); });
+    $('onbSheetOv').classList.remove('open'); $('onbSteps').style.overflowY = '';
+    try { if (document.activeElement) document.activeElement.blur(); } catch (e) { /* rien */ }
+  }
+  $('onbSteps').addEventListener('scroll', function () { if (this.scrollTop && $('onbSheetOv').classList.contains('open')) this.scrollTop = 0; }); // filet : fenêtre ouverte = page derrière immobile
+  function onbKb(h) { ['onbSheetOther', 'onbSheetBiz', 'onbSheetPhone'].forEach(function (x) { var e = $(x); e.style.setProperty('--bsKb', (h > 0 ? Math.round(h) : 0) + 'px'); e.classList.toggle('bsKbOn', h > 0); }); }
+  window.addEventListener('keyboardWillShow', function (e) { onbKb(e && e.keyboardHeight); });
+  window.addEventListener('keyboardWillHide', function () { onbKb(0); });
+  function onbShowStepPanel(id) {
+    ['onbExisting', 'onbPinStep', 'onbActivities'].forEach(function (x) { $(x).classList.add('hidden'); });
+    $('onbSteps').classList.remove('hidden');
+    ['onbProfileStep', 'onbDetailStep', 'onbFaceStep', 'onbAiStep'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    $('onbMsg').textContent = '';
+    spReqPaint(); window.requestAnimationFrame(spReqPaint); setTimeout(spReqPaint, 300); // astérisque toujours collé à la fin de l'invite, jamais au début
+    if (id !== 'onbAiStep' && onbAiHome) { onbAiHome.appendChild($('aiConnectBox')); }
+  }
+  // Face ID (13 déc. 2026) : étape sautée (enregistrée côté serveur sans rien afficher) quand l'appareil n'a pas de biométrie (ordinateur) ; résultat gardé pour tout le parcours.
+  var onbFaceOk = null;
+  function onbFaceProbe() {
+    return Promise.resolve(false); // 14 déc. 2026 (Émilien) : Face ID n'est plus une étape de ce parcours ; il vient juste après la création du mot de passe (feuille d'accueil, vue bsFaceView)
+    if (onbFaceOk !== null) return Promise.resolve(onbFaceOk);
+    if (!(window.TMT && TMT.lock && TMT.lock.faceIdProbe)) return Promise.resolve(false);
+    return TMT.lock.faceIdProbe().then(function (ok) { onbFaceOk = !!ok; return onbFaceOk; }, function () { return false; });
+  }
+  // Astérisque des champs obligatoires (css/composants.css, .spReqWrap) : le span reprend le texte de l'invite (ou de l'option vide) pour se coller à sa fin.
+  function spReqPaint() {
+    [].forEach.call(document.querySelectorAll('.spReqWrap'), function (w) {
+      var f = w.querySelector('.spIn'), i = w.querySelector('.spReq i');
+      if (f && i) i.textContent = f.tagName === 'SELECT' ? ((f.options[0] && f.options[0].textContent) || '') : (f.placeholder || '');
+    });
+  }
+  function onbResume(step, dir) {
+    if (step !== 'faceid') { onbResumeInner(step, dir); return; }
+    onbFaceProbe().then(function (ok) {
+      if (ok) { onbResumeInner('faceid', dir); return; }
+      onbStepSave({ step: 'faceid' }).catch(function () {}).then(function () { onbResumeInner('ia', dir); });
+    });
+  }
+  function onbResumeInner(step, dir) {
+    if (step === 'profil' && onbNeedsPwd(profile) && window.bsPwdOpen && window.bsPwdOpen()) return; // reprise : le mot de passe d'abord (feuille de l'ouverture)
+    showOnboarding();
+    if (onbDraft.id !== profile.id) onbDraft = { id: profile.id, type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; // autre compte : aucune réponse reprise
+    onbCurStep = step === 'profil' || step === 'details' || step === 'faceid' || step === 'ia' ? step : 'activites';
+    if (dir) onbSlide(dir, function () { onbResumeShow(step); }); else onbResumeShow(step);
+  }
+  function onbResumeShow(step) {
+    onbSheetClose();
+    if (step === 'profil') {
+      onbShowStepPanel('onbProfileStep');
+      var box = $('onbProfileChoices'); box.textContent = '';
+      onbProfileType = onbDraft.type; // le consentement est donné à l'étape du mot de passe (courriel, Apple et Google) ; le serveur le vérifie
+      ONB_PROFILE_TYPES.forEach(function (o) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpChoice' + (onbProfileType === o[0] ? ' on' : ''); b.setAttribute('data-type', o[0]); b.textContent = t(o[1]);
+        // Toucher un choix : page suivante tout de suite ; « Affaires » et « Autre » ouvrent d'abord une feuille sur la même page.
+        b.addEventListener('click', function () {
+          onbProfileType = o[0]; onbDraft.type = o[0];
+          box.querySelectorAll('.cmpChoice').forEach(function (x) { x.classList.toggle('on', x === b); });
+          if (o[0] === 'affaires') { onbSheetOpen('onbSheetBiz'); return; }
+          if (o[0] === 'autre') { onbSheetOpen('onbSheetOther'); return; }
+          onbProfileGo(o[0], '');
+        });
+        box.appendChild(b);
+      });
+    } else if (step === 'details') {
+      var company = onbIsCompany(); // « Affaires » > « Entreprise » : le compte reste individuel ; entreprise = nom de l'entreprise + domaine en plus (12 déc. 2026)
+      onbShowStepPanel('onbDetailStep');
+      onbPhoneOnly = false; onbDetailMode(false);
+      $('onbDetailLead').textContent = t('Identité'); // titre de la page Détails (individu et entreprise, 13 déc. 2026)
+      $('onbDetailName').placeholder = t('Prénom'); $('onbDetailLast').placeholder = t('Nom'); $('onbDetailAddress').placeholder = t('Adresse (facultatif)'); $('onbDetailAddress').value = onbDraft.address;
+      $('onbDetailCompany').placeholder = t("Nom légal de l'entreprise");
+      var dom = $('onbDetailDomain'); dom.setAttribute('aria-label', t('Domaine'));
+      Array.prototype.forEach.call(dom.options, function (o) { if (!o.hasAttribute('data-fr')) o.setAttribute('data-fr', o.textContent); o.textContent = t(o.getAttribute('data-fr')); });
+      $('onbDetailName').value = onbDraft.name; $('onbDetailLast').value = onbDraft.last; $('onbDetailCompany').value = onbDraft.company; dom.value = onbDraft.domain;
+      onbCcInit(); $('onbDetailPhone').value = onbDraft.phone;
+      onbDetailSync(); spReqPaint();
+    } else if (step === 'faceid') {
+      onbShowStepPanel('onbFaceStep');
+      var ua = navigator.userAgent || '', android = window.TMT_NATIVE_SHELL === 'android' || /Android/.test(ua);
+      $('onbFaceLead').textContent = t(android ? 'Voulez-vous configurer le verrouillage de votre appareil pour les prochaines utilisations ?' : 'Voulez-vous configurer votre Face ID pour les prochaines utilisations ?');
+      $('onbFaceYes').disabled = false; $('onbFaceLater').disabled = false;
+    } else if (step === 'ia') {
+      onbShowStepPanel('onbAiStep');
+      var ai = $('aiConnectBox');
+      if (!onbAiHome) onbAiHome = ai.parentNode;
+      $('onbAiHost').appendChild(ai);
+      ai.dispatchEvent(new Event('tmt:show')); // « Connecter mon IA » (js/connexion-ia.js) se dessine et lit son état
+    } else {
+      onbGoActivities();
+    }
+  }
+  // Écran Face ID : un toucher = écran suivant. « Oui » lance la vraie configuration (annulée ou échouée : rien d'enregistré, activable dans Réglages) ; « Passer » n'a aucun effet (même bouton que Mon IA).
+  function onbFaceNext() {
+    $('onbFaceYes').disabled = true; $('onbFaceLater').disabled = true;
+    onbStepSave({ step: 'faceid' }).then(function () { onbResume('ia', 'fwd'); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbFaceYes').disabled = false; $('onbFaceLater').disabled = false; });
+  }
+  $('onbFaceYes').addEventListener('click', function () {
+    $('onbFaceYes').disabled = true; $('onbFaceLater').disabled = true;
+    (TMT.lock && TMT.lock.faceIdAccept ? TMT.lock.faceIdAccept() : Promise.resolve(false)).catch(function () {}).then(onbFaceNext);
+  });
+  $('onbFaceLater').addEventListener('click', onbFaceNext);
+  function onbGoActivities() {
+    onbCurStep = 'activites';
+    if (onbAiHome) onbAiHome.appendChild($('aiConnectBox'));
+    $('onbSteps').classList.add('hidden');
+    proceedAfterProfile(true);
+  }
+  function onbFinish() {
+    if (!profile || !profile.onboardingStep) return;
+    onbStepSave({ step: 'activites' }).catch(function () {});
+  }
+  var onbProfileBusy = false;
+  function onbProfileGo(type, detail) {
+    if (onbProfileBusy) return; onbProfileBusy = true;
+    onbDraft.detail = detail || '';
+    onbStepSave({ step: 'profil', profileType: type, profileDetail: detail || undefined })
+      .then(function () { onbSheetClose(); onbResume('details', 'fwd'); })
+      .catch(function (err) { onbSheetClose(); showMsg($('onbMsg'), err.message); })
+      .then(function () { onbProfileBusy = false; });
+  }
+  $('onbOtherText').addEventListener('input', function () { $('onbOtherGo').disabled = !$('onbOtherText').value.trim(); });
+  $('onbOtherText').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('onbOtherGo').click(); } });
+  $('onbOtherGo').addEventListener('click', function () { var v = $('onbOtherText').value.trim(); if (v) onbProfileGo('autre', v); });
+  $('onbSheetOtherClose').addEventListener('click', onbSheetClose);
+  $('onbSheetBizClose').addEventListener('click', onbSheetClose);
+  $('onbSheetPhoneClose').addEventListener('click', onbSheetClose);
+  $('onbSheetOv').addEventListener('click', onbSheetClose);
+  ONB_BIZ_TYPES.forEach(function (o) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpChoice'; b.setAttribute('data-biz', o[0]); b.textContent = t(o[1]);
+    b.addEventListener('click', function () { onbProfileGo('affaires', o[0]); });
+    $('onbBizChoices').appendChild(b);
+  });
+  // Détails : prénom (ou entreprise) + numéro de téléphone OBLIGATOIRE, confirmé par un code reçu par texto (11 déc. 2026). Le numéro vérifié sert à refaire un mot de passe oublié.
+  // onbPhoneOnly : compte ancien sans numéro vérifié, étape unique « Vérifiez votre numéro » (ni prénom ni suite du parcours).
+  var onbPhoneOnly = false, onbPhoneTyped = '', onbResendTimer = null, onbResendAt = 0;
+  function onbNeedsPhone() { return !profile.phoneVerified; }
+  // Pays du téléphone (14 déc. 2026, Émilien) : drapeau + indicatif à gauche du numéro. Noms par Intl.DisplayNames, drapeaux par les lettres du pays ; défaut = région de la langue de l'appareil, sinon Canada.
+  var ONB_CC = 'AF93,AL355,DZ213,AS1,AD376,AO244,AI1,AG1,AR54,AM374,AW297,AU61,AT43,AZ994,BS1,BH973,BD880,BB1,BY375,BE32,BZ501,BJ229,BM1,BT975,BO591,BA387,BW267,BR55,VG1,BN673,BG359,BF226,BI257,KH855,CM237,CA1,CV238,KY1,CF236,TD235,CL56,CN86,CO57,KM269,CG242,CD243,CK682,CR506,CI225,HR385,CU53,CW599,CY357,CZ420,DK45,DJ253,DM1,DO1,EC593,EG20,SV503,GQ240,ER291,EE372,SZ268,ET251,FK500,FO298,FJ679,FI358,FR33,GF594,PF689,GA241,GM220,GE995,DE49,GH233,GI350,GR30,GL299,GD1,GP590,GU1,GT502,GN224,GW245,GY592,HT509,HN504,HK852,HU36,IS354,IN91,ID62,IR98,IQ964,IE353,IL972,IT39,JM1,JP81,JO962,KZ7,KE254,KI686,XK383,KW965,KG996,LA856,LV371,LB961,LS266,LR231,LY218,LI423,LT370,LU352,MO853,MG261,MW265,MY60,MV960,ML223,MT356,MH692,MQ596,MR222,MU230,YT262,MX52,FM691,MD373,MC377,MN976,ME382,MS1,MA212,MZ258,MM95,NA264,NR674,NP977,NL31,NC687,NZ64,NI505,NE227,NG234,NU683,KP850,MK389,MP1,NO47,OM968,PK92,PW680,PS970,PA507,PG675,PY595,PE51,PH63,PL48,PT351,PR1,QA974,RE262,RO40,RU7,RW250,WS685,SM378,ST239,SA966,SN221,RS381,SC248,SL232,SG65,SX1,SK421,SI386,SB677,SO252,ZA27,KR82,SS211,ES34,LK94,BL590,SH290,KN1,LC1,MF590,PM508,VC1,SD249,SR597,SE46,CH41,SY963,TW886,TJ992,TZ255,TH66,TL670,TG228,TK690,TO676,TT1,TN216,TR90,TM993,TC1,TV688,UG256,UA380,AE971,GB44,US1,UY598,VI1,UZ998,VU678,VA39,VE58,VN84,WF681,YE967,ZM260,ZW263';
+  function onbCcFlag(iso) { return String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65); }
+  var onbCc = null; // pays choisi : { iso, code }
+  function onbCcPaint() { if (onbCc) $('onbDetailCcLabel').innerHTML = '<span>' + escapeHtml(onbCcFlag(onbCc.iso)) + ' +' + escapeHtml(String(onbCc.code)) + '</span><span aria-hidden="true">▾</span>'; }
+  function onbCcPick(iso) {
+    var rows = $('onbCcList').children, hit = null;
+    Array.prototype.forEach.call(rows, function (r) { var on = r.getAttribute('data-iso') === iso; r.classList.toggle('active', on); if (on) hit = r; });
+    if (hit) onbCc = { iso: iso, code: hit.getAttribute('data-code') };
+    onbDraft.cc = iso; onbCcPaint();
+  }
+  function onbCcMenu(open) { // menu déroulant du pays : un toucher sur l'étiquette l'ouvre/le ferme ; il s'ouvre sur le pays choisi
+    var m = $('onbCcList'); if (open === undefined) open = m.classList.contains('hidden');
+    m.classList.toggle('hidden', !open); $('onbDetailCcLabel').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var cur = m.querySelector('.active'); if (cur) m.scrollTop = Math.max(0, cur.offsetTop - 96); }
+  }
+  function onbCcInit() {
+    var box = $('onbCcList'); if (box.children.length) return;
+    var nm; try { nm = new Intl.DisplayNames([document.documentElement.lang || 'fr'], { type: 'region' }); } catch (e) { nm = null; }
+    var list = ONB_CC.split(',').map(function (x) { var iso = x.slice(0, 2); return { iso: iso, code: x.slice(2), name: (nm && nm.of(iso)) || iso }; });
+    list.sort(function (p, q) { return p.name.localeCompare(q.name, 'fr'); });
+    list.forEach(function (c) {
+      var r = document.createElement('button'); r.type = 'button'; r.className = 'statsPeriodMenuItem spCcRow'; r.setAttribute('data-iso', c.iso); r.setAttribute('data-code', c.code);
+      r.innerHTML = '<span aria-hidden="true">' + escapeHtml(onbCcFlag(c.iso)) + '</span><span class="spCcName"></span><span class="spCcCode">+' + escapeHtml(String(c.code)) + '</span>';
+      r.querySelector('.spCcName').textContent = c.name;
+      r.addEventListener('click', function () { onbCcPick(c.iso); onbCcMenu(false); onbDetailSync(); });
+      box.appendChild(r);
+    });
+    var reg = ((navigator.language || '').split('-')[1] || '').toUpperCase(); if (!box.querySelector('[data-iso="' + reg + '"]')) reg = 'CA';
+    onbCcPick(onbDraft.cc || reg);
+  }
+  // Numéro complet au format international : « + » ou « 00 » tapé = tel quel ; sinon indicatif du pays choisi + numéro (0 d'appel retiré hors Amérique du Nord).
+  function onbPhoneE164() {
+    var raw = $('onbDetailPhone').value.trim(); if (!raw || !window.Saisie) return '';
+    if (/^(\+|00)/.test(raw)) return Saisie.toE164(raw);
+    var code = onbCc ? onbCc.code : '1', d = raw.replace(/\D/g, '');
+    if (code === '1') { if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1); } else d = d.replace(/^0+/, '');
+    return d ? Saisie.toE164('+' + code + d) : '';
+  }
+  function onbIsCompany() { return (profile.profileType === 'affaires' && profile.profileDetail === 'entreprise'); }
+  function onbDetailMode(code) { // code : true = les 6 cases ; false = le formulaire
+    var needPhone = onbNeedsPhone();
+    $('onbDetailName').classList.toggle('hidden', code || onbPhoneOnly);
+    $('onbDetailLast').classList.toggle('hidden', code || onbPhoneOnly);
+    $('onbDetailAddress').classList.toggle('hidden', code || onbPhoneOnly);
+    var co = onbIsCompany() && !onbPhoneOnly; // entreprise : deux sections (entreprise + adresse, puis responsable sans adresse) ; individu : liste simple, adresse en dernier
+    $('onbDetailSecCo').classList.toggle('hidden', code || !co);
+    $('onbDetailSecResp').classList.toggle('hidden', code || !co);
+    if (co) $('onbDetailSecResp').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailSecResp')); else $('onbDetailNext').parentNode.insertBefore($('onbDetailAddress'), $('onbDetailNext'));
+    $('onbDetailCompany').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
+    $('onbDetailDomain').classList.toggle('hidden', code || onbPhoneOnly || !onbIsCompany());
+    $('onbDetailPhone').classList.toggle('hidden', code || !needPhone); $('onbDetailPhoneRow').classList.toggle('hidden', code || !needPhone);
+    $('onbDetailNext').classList.toggle('hidden', code);
+    if (onbPhoneOnly) $('onbDetailLead').textContent = t('Cellulaire');
+  }
+  function onbDetailSync() {
+    var okName = onbPhoneOnly || (!!$('onbDetailName').value.trim() && !!$('onbDetailLast').value.trim() && (!onbIsCompany() || (!!$('onbDetailCompany').value.trim() && !!$('onbDetailDomain').value)));
+    var okPhone = !onbNeedsPhone() || !!onbPhoneE164();
+    $('onbDetailNext').disabled = !(okName && okPhone);
+    var phoneTyped = $('onbDetailPhone').value.trim(), phoneHint = t("Ce numéro ne semble pas valide pour le pays choisi.");
+    if (onbNeedsPhone() && phoneTyped && !onbPhoneE164()) showMsg($('onbMsg'), phoneHint, false); else if ($('onbMsg').textContent === phoneHint) $('onbMsg').textContent = '';
+  }
+  function onbOtpPaint() { var v = $('onbPhoneCode').value, bx = $('onbPhoneOtp').children; for (var i = 0; i < 6; i++) bx[i].textContent = v.charAt(i); }
+  function onbResendTick() {
+    var b = $('onbPhoneResend'), n = Math.ceil((onbResendAt - Date.now()) / 1000);
+    if (n > 0) { b.disabled = true; b.textContent = t('Renvoyer le code ({s} s)').replace('{s}', n); }
+    else { b.disabled = false; b.textContent = t('Renvoyer le code'); if (onbResendTimer) { clearInterval(onbResendTimer); onbResendTimer = null; } }
+  }
+  function onbResendStart() { onbResendAt = Date.now() + 30000; if (onbResendTimer) clearInterval(onbResendTimer); onbResendTimer = setInterval(onbResendTick, 500); onbResendTick(); }
+  function onbPhoneCodeOpen() {
+    $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart(); onbSheetOpen('onbSheetPhone'); // feuille montante sur la même page (14 déc. 2026)
+  }
+  function onbDetailAfterPhone() {
+    if (onbPhoneOnly) { onbPhoneOnly = false; $('onbSteps').classList.add('hidden'); $('onbSteps').classList.remove('onbSheetLow'); proceedAfterProfile(); return Promise.resolve(); }
+    return onbStepSave({ step: 'details', name: $('onbDetailName').value.trim(), lastName: $('onbDetailLast').value.trim(), address: $('onbDetailAddress').value.trim(), companyName: onbIsCompany() ? $('onbDetailCompany').value.trim() : undefined, companyDomain: onbIsCompany() ? $('onbDetailDomain').value : undefined }).then(function () { onbResume('faceid', 'fwd'); });
+  }
+  $('onbDetailName').addEventListener('input', function () { onbDraft.name = $('onbDetailName').value; onbDetailSync(); });
+  $('onbDetailLast').addEventListener('input', function () { onbDraft.last = $('onbDetailLast').value; onbDetailSync(); });
+  $('onbDetailAddress').addEventListener('input', function () { onbDraft.address = $('onbDetailAddress').value; });
+  $('onbDetailCompany').addEventListener('input', function () { onbDraft.company = $('onbDetailCompany').value; onbDetailSync(); });
+  $('onbDetailDomain').addEventListener('change', function () { onbDraft.domain = $('onbDetailDomain').value; onbDetailSync(); });
+  $('onbDetailPhone').addEventListener('input', function () { onbDraft.phone = $('onbDetailPhone').value; onbDetailSync(); });
+  $('onbDetailCcLabel').addEventListener('click', function (e) { e.stopPropagation(); onbCcMenu(); });
+  document.addEventListener('click', function (e) { var m = $('onbCcList'); if (m && !m.classList.contains('hidden') && !e.target.closest('#onbCcList')) onbCcMenu(false); });
+  $('onbDetailNext').addEventListener('click', function () {
+    if (!onbPhoneOnly && $('onbDetailNext').disabled) return;
+    $('onbDetailNext').disabled = true;
+    if (onbNeedsPhone()) {
+      onbPhoneTyped = onbPhoneE164();
+      api('POST', '/api/profile/phone-code', { phone: onbPhoneTyped })
+        .then(function () { $('onbMsg').textContent = ''; onbPhoneCodeOpen(); })
+        .catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
       return;
     }
-    var name = $('onbName').value.trim();
-    if (!name) { showMsg($('onbMsg'), t('Indique un prénom ou un pseudo.')); return; }
-    var lastName = $('onbLastName').value.trim();
-    if (!lastName) { showMsg($('onbMsg'), t('Indique ton nom de famille.')); return; }
-    var phone = $('onbPhone').value.trim();
-    if (!Saisie.isValidPhone(phone)) { showMsg($('onbMsg'), t(MSG_PHONE)); return; }
-    var email = $('onbEmail').value.trim();
-    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    var pin = $('onbPin').value.trim();
-    var pinProblem = passwordProblem(pin);
-    if (pinProblem) { showMsg($('onbMsg'), pinProblem); return; }
-    if (pin !== $('onbPinConfirm').value.trim()) { showMsg($('onbMsg'), t('Les deux mots de passe ne correspondent pas.')); return; }
-    if (onbModules && !onbModules.valid()) { $('onbMsg').textContent = t('Choisis au moins un module.'); return; }
-    $('onbCreateBtn').disabled = true;
-    api('POST', '/api/profile', { name: name, lastName: lastName, phone: phone, email: email, pin: pin, accountType: onbAccountType, termsAccepted: true, marketingConsent: $('onbMarketingCheckbox').checked, directoryConsent: $('onbDirectoryCheckbox').checked })
-      .then(function (p) {
-        saveProfile(p);
-        // Modules choisis enregistrés avant la suite ; un échec garde les modules par défaut (réglables dans Réglages).
-        (onbModules ? onbModules.save().catch(function () {}) : Promise.resolve()).then(function () { proceedAfterProfile(onbAccountType !== 'entreprise'); });
-      })
-      .catch(function (err) {
-        $('onbMsg').textContent = err.message;
-        $('onbCreateBtn').disabled = false;
-      });
+    onbDetailAfterPhone().catch(function (err) { showMsg($('onbMsg'), err.message); $('onbDetailNext').disabled = false; });
   });
+  var onbPhoneBusy = false;
+  $('onbPhoneCode').addEventListener('input', function () {
+    var el = $('onbPhoneCode'); el.value = el.value.replace(/\D/g, '').slice(0, 6); onbOtpPaint();
+    if (el.value.length !== 6 || onbPhoneBusy) return; // 6 chiffres : validé tout de suite, sans bouton
+    onbPhoneBusy = true;
+    api('POST', '/api/profile/phone-verify', { phone: onbPhoneTyped, code: el.value })
+      .then(function (r) { profile.phoneVerified = true; profile.phone = r.phone; saveProfile(profile); $('onbMsg').textContent = ''; onbSheetClose(); return onbDetailAfterPhone(); })
+      .catch(function (err) { el.value = ''; onbOtpPaint(); showMsg($('onbMsg'), err.message); try { el.focus(); } catch (e) { /* rien */ } if (err && err.status === 409) { onbSheetClose(); $('onbDetailNext').disabled = false; } })
+      .then(function () { onbPhoneBusy = false; });
+  });
+  $('onbPhoneResend').addEventListener('click', function () {
+    var b = $('onbPhoneResend'); if (b.disabled) return;
+    b.disabled = true;
+    api('POST', '/api/profile/phone-code', { phone: onbPhoneTyped })
+      .then(function () { $('onbPhoneCode').value = ''; onbOtpPaint(); onbResendStart(); showMsg($('onbMsg'), t('Un nouveau code a été envoyé.')); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); onbResendTick(); });
+  });
+  function onbPhoneOnlyStart() {
+    showOnboarding();
+    onbPhoneOnly = true; onbCurStep = 'phone';
+    onbShowStepPanel('onbDetailStep');
+    $('onbSteps').classList.add('onbSheetLow'); // feuille basse sans ✕ ni flèche, montée avec le N qui descend (index.html : bsPhoneOnlyOpen)
+    if (window.bsPhoneOnlyOpen) window.bsPhoneOnlyOpen();
+    onbDetailMode(false);
+    onbCcInit(); $('onbDetailPhone').value = '';
+    onbDetailSync();
+  }
+  $('onbAiSkip').addEventListener('click', function () {
+    $('onbAiSkip').disabled = true;
+    onbStepSave({ step: 'ia' })
+      .then(function () { onbSlide('fwd', onbGoActivities); })
+      .catch(function (err) { showMsg($('onbMsg'), err.message); })
+      .then(function () { $('onbAiSkip').disabled = false; });
+  });
+  // Flèche ‹ en haut à droite (exception à R13, décision d'Émilien 11 déc. 2026) : retour au début sans rien enregistrer ; en se reconnectant, le parcours reprend à la même étape.
+  function onbExit() {
+    var done = function () { clearProfile(); location.reload(); }; // ✕ : retour au bouton « Commencer »
+    api('POST', '/api/session/logout').then(done, done);
+  }
+  // ✕ de l'arrivée (11 déc. 2026, R13) : UNE étape en arrière (Activités > Mon IA > Détails > Profil), sans se déconnecter, réponses conservées (onbDraft), serveur inchangé (étape monotone : une étape déjà passée ne se refait pas). Sur Profil : retour à « Commencer » en place (déconnexion locale, comme les ✕ de connexion) ; le compte existe déjà, il se reconnecte et le serveur reprend l'arrivée à l'étape non terminée.
+  // Recul : le serveur redescend l'étape de reprise (quitter l'app ici = reprise à CETTE étape) ; s'il refuse, l'affichage recule quand même (aucune régression).
+  var onbBackBusy = false;
+  function onbGoBack(prev) {
+    if (onbBackBusy) return; onbBackBusy = true;
+    var go = function (target, twice) { // twice : Face ID sauté en reculant (deux étapes serveur d'un coup)
+      var p = onbStepSave({ step: prev, back: true }).catch(function () {});
+      if (twice) p = p.then(function () { return onbStepSave({ step: target, back: true }).catch(function () {}); });
+      p.then(function () { onbBackBusy = false; onbResume(target, 'back'); });
+    };
+    if (prev === 'faceid') onbFaceProbe().then(function (ok) { if (ok) go('faceid'); else go('details', true); });
+    else go(prev);
+  }
+  function onbClose() {
+    // 13 déc. 2026 (Émilien) : ✕ à partir de la 2e page = retour à la page précédente (comme le balayage) ; seule la 1re page (profil) quitte vers « Commencer ».
+    var ONB_PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
+    if (ONB_PREV[onbCurStep]) { onbGoBack(ONB_PREV[onbCurStep]); return; }
+    // 13 déc. 2026 (décision d'Émilien) : ✕ dans une étape d'arrivée = tout repart de zéro (déconnexion locale, retour à « Commencer ») ; le serveur remet le compte inachevé à zéro au prochain code courriel.
+    var sp = document.getElementById('bootSplash');
+    if (sp && sp.classList.contains('bsArrival') && window.bsLockExit) { $('onbSteps').classList.add('hidden'); $('onboarding').classList.add('hidden'); onbDraft = { id: '', type: '', detail: '', name: '', last: '', company: '', domain: '', address: '', phone: '' }; window.bsLockExit(); return; }
+    onbExit();
+  }
+  $('onbStepsClose').addEventListener('click', onbClose);
+  // Sortie de la feuille « Créez votre mot de passe » (✕) et du verrou (✕) : même déconnexion locale, retour au bouton « Commencer » ; aucune donnée supprimée.
+  window.bsPwdExit = onbExit;
+  // ✕ du verrou : même déconnexion locale, SANS rechargement (l'accueil est posé en place par index.html, le N de chargement n'est pas rejoué).
+  window.bsLockLogout = function (cb) { authPending = null; var d = function () { clearProfile(); if (cb) cb(); }; api('POST', '/api/session/logout').then(d, d); };
+  $('onbActivitiesBack').addEventListener('click', onbClose);
+  // Balayage horizontal (≥ 60 px, plus horizontal que vertical, hors champ de saisie) = étape précédente, sans enregistrer. Première étape (profil) : sans effet.
+  (function () {
+    var PREV = { details: 'profil', faceid: 'details', ia: 'faceid', activites: 'ia' };
+    var sx = null, sy = null;
+    function start(e) {
+      sx = null;
+      if (e.touches.length !== 1 || (e.target.closest && e.target.closest('input, textarea, select, button, a, label, [contenteditable]'))) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    }
+    function end(e) {
+      if (sx == null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      var prev = PREV[onbCurStep];
+      if (prev) onbGoBack(prev);
+    }
+    ['onbSteps', 'onbActivities'].forEach(function (id) {
+      $(id).addEventListener('touchstart', start, { passive: true });
+      $(id).addEventListener('touchend', end, { passive: true });
+    });
+  })();
 
   // ⚠️ 7 septembre 2026 (incident 2026-001) : cet écran chargeait TOUT
   // l'annuaire (`GET /api/users` sans paramètre) puis filtrait côté client —
@@ -1967,18 +2416,18 @@
     box.innerHTML = '';
     onbSelectUser(null);
     if (q.length < ONB_SEARCH_MIN_LENGTH) {
-      box.innerHTML = '<p class="hint">' + t('Tape au moins 3 caractères de ton nom complet pour retrouver ton profil.') + '</p>';
+      box.innerHTML = '<p class="hint">' + t('Tapez au moins 3 caractères de votre nom complet pour retrouver votre profil.') + '</p>';
       return;
     }
     if (users.length === 0) {
       // Un profil qui n'a pas coché « Être trouvable à la connexion » n'apparaît jamais dans cette recherche (voir GET /api/users) : on indique la voie qui marche, la connexion par courriel (29 oct. 2026).
       var none = document.createElement('p');
       none.className = 'hint switchLink'; // switchLink : le lien prend la couleur des autres liens de l'écran
-      none.appendChild(document.createTextNode(t('Aucun profil trouvé.') + ' ' + t('Tu as choisi de ne pas être trouvable ?') + ' '));
+      none.appendChild(document.createTextNode(t('Aucun profil trouvé.') + ' ' + t('Vous avez choisi de ne pas être trouvable ?') + ' '));
       var viaMail = document.createElement('a');
       viaMail.href = '#';
-      viaMail.textContent = t('Connecte-toi avec ton courriel.');
-      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); var l = $('onbEmailLoginLink'); if (l) l.click(); });
+      viaMail.textContent = t('Connectez-vous avec votre courriel.');
+      viaMail.addEventListener('click', function (ev) { ev.preventDefault(); clearProfile(); location.reload(); }); // retour à l'accueil : feuille courriel + code
       none.appendChild(viaMail);
       box.appendChild(none);
       return;
@@ -2043,7 +2492,7 @@
     api('POST', '/api/profile/' + p.id + '/set-pin', { pin: pw, currentPin: cur })
       .then(function () {
         $('forcePwd').classList.add('hidden');
-        if (forceAfter) forceAfter(); else window.location.reload();
+        if (forceAfter) forceAfter(); else { try { sessionStorage.setItem('noesis_no_lock_once', '1'); } catch (e) {} window.location.reload(); } // vient de se connecter : pas de verrou au rechargement
       })
       .catch(function (err) { showMsg($('forcePwdMsg'), err.message); })
       .finally(function () { $('forcePwdSave').disabled = false; });
@@ -2083,93 +2532,12 @@
       .finally(function () { $('forceEmailSave').disabled = false; });
   });
 
-  // ----- Mot de passe oublié : demander le lien (écran de connexion) -----
-  // ----- Connexion par courriel + mot de passe (« nom d'utilisateur oublié ») -----
-  $('onbEmailLoginLink').addEventListener('click', function (e) {
-    e.preventDefault();
-    $('onbEmailLogin').classList.toggle('hidden');
-    $('onbMsg').textContent = '';
-  });
-  $('onbEmailLoginBtn').addEventListener('click', function () {
-    var email = $('onbEmailLoginEmail').value.trim();
-    var pw = $('onbEmailLoginPwd').value.trim();
-    if (!Saisie.isValidEmail(email)) { showMsg($('onbMsg'), t(MSG_EMAIL)); return; }
-    if (!pw) { showMsg($('onbMsg'), t('Indique ton mot de passe.')); return; }
-    $('onbMsg').textContent = '';
-    $('onbEmailLoginBtn').disabled = true;
-    api('POST', '/api/login-email', { email: email, password: pw })
-      .then(function (p) {
-        saveProfile(p);
-        if (p.mustChangePassword) showForcePassword(pw, proceedAfterProfile);
-        else proceedAfterProfile();
-      })
-      .catch(function (err) { $('onbMsg').textContent = err.message; })
-      .finally(function () { $('onbEmailLoginBtn').disabled = false; });
-  });
-
-  // « Mot de passe oublié ? » : le bloc courriel REMPLACE le bloc du mot de passe (champ, Valider, Face ID, lien) ; Retour ramène à l'écran du mot de passe, remis à zéro.
-  function setForgotMode(on) {
-    ['onbPinInput', 'onbPinConfirmInput', 'onbPinSubmit', 'onbFaceIdRow', 'onbForgotLink'].forEach(function (id) {
-      var el = $(id); if (!el) return;
-      var box = (id === 'onbForgotLink' || el.parentNode.classList.contains('cmpPwdWrap')) ? el.parentNode : el; // l'œil est dans le même habillage que le champ
-      box.style.display = on ? 'none' : '';
-    });
-    $('onbForgot').classList.toggle('hidden', !on);
-    $('onbForgotMsg').textContent = '';
-    $('onbForgotEmail').value = '';
-    $('onbMsg').textContent = '';
-    $('onbPinInput').value = '';
-    $('onbPinConfirmInput').value = '';
-    pendingForgot = on;
-  }
-  var pendingForgot = false;
-
-  // Même bloc sur l'écran du mot de passe (suffixe vide) et sur la recherche de profil (suffixe « S »).
-  ['', 'S'].filter(function (sfx) { return $('onbForgotLink' + sfx); }).forEach(function (sfx) {
-    $('onbForgotLink' + sfx).addEventListener('click', function (e) {
-      e.preventDefault();
-      setForgotMode(true);
-    });
-    $('onbForgotSend' + sfx).addEventListener('click', function () {
-      var email = $('onbForgotEmail' + sfx).value.trim();
-      if (!Saisie.isValidEmail(email)) { showMsg($('onbForgotMsg' + sfx), t(MSG_EMAIL)); return; }
-      $('onbForgotSend' + sfx).disabled = true;
-      api('POST', '/api/password/forgot', { email: email })
-        .then(function (r) { $('onbForgotMsg' + sfx).textContent = t((r && r.message) || 'Un lien vient d’être envoyé.'); })
-        .catch(function (err) { $('onbForgotMsg' + sfx).textContent = err.message; })
-        .finally(function () { $('onbForgotSend' + sfx).disabled = false; });
-    });
-  });
-
-  // ----- Mot de passe oublié : le lien reçu par courriel ouvre l'app avec ?reset=… -----
-  (function () {
-    var tok = '';
-    try { tok = new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { tok = ''; }
-    if (!tok) return;
-    $('resetPwd').classList.remove('hidden');
-    function leave() { try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {} window.location.reload(); }
-    $('resetPwdCancel').addEventListener('click', leave);
-    $('resetPwdSave').addEventListener('click', function () {
-      var pw = $('resetPwdNew').value.trim();
-      var problem = passwordProblem(pw);
-      if (problem) { $('resetPwdMsg').textContent = problem; return; }
-      if (pw !== $('resetPwdConfirm').value.trim()) { $('resetPwdMsg').textContent = t('Les deux mots de passe ne correspondent pas.'); return; }
-      $('resetPwdSave').disabled = true;
-      api('POST', '/api/password/reset', { token: tok, password: pw })
-        .then(function (r) {
-          // Tous les autres appareils sont déconnectés ; celui-ci est connecté.
-          return api('GET', '/api/profile/' + r.id).then(function (p) { saveProfile(p); leave(); });
-        })
-        .catch(function (err) { $('resetPwdMsg').textContent = err.message; })
-        .finally(function () { $('resetPwdSave').disabled = false; });
-    });
-  })();
-
+  // ✕ : déconnexion locale puis retour au bouton « Commencer » (aucune donnée supprimée).
   $('forcePwdLogout').addEventListener('click', function () {
-    api('POST', '/api/session/logout').catch(function () {}).then(function () { $('forcePwd').classList.add('hidden'); handleSessionLost(); });
+    api('POST', '/api/session/logout').catch(function () {}).then(function () { $('forcePwd').classList.add('hidden'); clearProfile(); location.reload(); });
   });
-
   function showOnbPinStep(user, fromSearch) {
+    // Connexion par code (10 déc. 2026) : session perdue = nouveau code envoyé au courriel du profil (puis mot de passe si la double vérification est active).
     // Garde-fou : cette fonction est aussi appelée directement (hors clic
     // sur une carte de résultat de recherche) par le flux de
     // revérification de session au démarrage — voir plus bas,
@@ -2177,11 +2545,9 @@
     // encore en mode autonome (raccourci), l'écran d'installation doit
     // rester affiché plutôt que de laisser passer l'étape code PIN.
     pendingPinUser = user;
-    $('onbCreate').classList.add('hidden');
     $('onbExisting').classList.add('hidden');
     $('onbPinStep').classList.remove('hidden');
     $('onbMsg').textContent = '';
-    setForgotMode(false);
     $('onbPinInput').value = '';
     $('onbPinConfirmInput').value = '';
     // 8 septembre 2026, puis 10 septembre 2026 (Connexion / Création de
@@ -2197,8 +2563,8 @@
       $('onbPinStepHint').classList.add('hidden');
       $('onbPinConfirmInput').classList.add('hidden');
     } else {
-      $('onbPinStepTitle').textContent = t('Définis un mot de passe pour {name}', { name: displayName });
-      $('onbPinStepHint').textContent = t('Ce profil n\'a pas encore de mot de passe (créé avant l\'ajout de cette protection). Définis-en un maintenant.');
+      $('onbPinStepTitle').textContent = t('Définissez un mot de passe pour {name}', { name: displayName });
+      $('onbPinStepHint').textContent = t('Ce profil n\'a pas encore de mot de passe (créé avant l\'ajout de cette protection). Définissez-en un maintenant.');
       $('onbPinStepHint').classList.remove('hidden');
       $('onbPinConfirmInput').classList.remove('hidden');
     }
@@ -2229,14 +2595,13 @@
       .catch(function (err) {
         // Annulé par la personne (NotAllowedError) : aucun message.
         if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
-        msgEl.textContent = (err && err.message) || t('Face ID n’a pas pu te connecter.');
+        msgEl.textContent = (err && err.message) || t('Face ID n’a pas pu vous connecter.');
       })
       .finally(function () { btn.disabled = false; });
   }
 
   $('onbPinCancel').addEventListener('click', function (e) {
     e.preventDefault();
-    if (pendingForgot) { setForgotMode(false); return; }
     pendingPinUser = null;
     $('onbPinStep').classList.add('hidden');
     $('onbExisting').classList.remove('hidden');
@@ -2270,7 +2635,10 @@
           if (p.mustChangePassword) showForcePassword(pin, proceedAfterProfile); // ancien code à 4 chiffres : mot de passe fort exigé
           else proceedAfterProfile();
         })
-        .catch(function (err) { $('onbMsg').textContent = err.message; })
+        .catch(function (err) {
+          if (err && err.needsCode) { pendingPinUser = null; $('onbPinStep').classList.add('hidden'); $('onbExisting').classList.add('hidden'); askEmailCode(profile && profile.email); return; }
+          $('onbMsg').textContent = err.message;
+        })
         .finally(function () { $('onbPinSubmit').disabled = false; });
     }
   });
@@ -9995,6 +10363,7 @@
         : container.querySelector('.settingsSectionBody');
       if (body) body.classList.remove('hidden');
       if (body && body.querySelector('#passkeyBlock') && TMT.loadPasskeys) TMT.loadPasskeys(); // liste des appareils Face ID
+      if (body && body.querySelector('#settingsDoubleVerif') && TMT.syncDoubleVerif) TMT.syncDoubleVerif(); // état de la double vérification
       head.setAttribute('aria-expanded', 'true');
       // Maquette Réglages (25 oct. 2026) : une section ouverte est un sous-écran (« ‹ Retour » + titre), pas un accordéon.
       if (!isNested) {
@@ -11285,38 +11654,70 @@
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'cmpRemove'; del.setAttribute('aria-label', t('Retirer'));
       del.addEventListener('click', function () {
-        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Tu pourras toujours te connecter avec ton mot de passe.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
+        TMT.ui.confirm(t('Retirer Face ID de cet appareil ?') + '\n' + t('Vous pourrez toujours vous connecter avec le code reçu par courriel.'), { ok: t('Retirer'), danger: true, closeLabel: t('Fermer') }).then(function (yes) {
           if (!yes) return;
-          api('DELETE', '/api/passkey/' + k.id).then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
+          withReauth(function () { return api('DELETE', '/api/passkey/' + k.id); }, t('Confirmez votre identité pour retirer Face ID.'), t('Retirer')).then(function (r) { if (!r) return; renderPasskeys(r.passkeys || []); try { localStorage.removeItem('noesis_passkey_device'); } catch (e) {} }).catch(function (err) { $('passkeyMsg').textContent = err.message; });
         });
       });
       row.appendChild(name); row.appendChild(meta); row.appendChild(del);
       box.appendChild(row);
     });
   }
+  // Revérification récente (moins de 5 min) exigée pour activer ou retirer Face ID : si le serveur la réclame, même fenêtre que l'export (mot de passe ou code courriel), puis nouvel essai.
+  function withReauth(call, msg, okLabel) {
+    return call().catch(function (err) {
+      if (!(err && err.needsReauth)) throw err;
+      return askReauth(msg, okLabel).then(function (body) {
+        if (body === false) return null;
+        return api('POST', '/api/session/reauth', body).then(call);
+      });
+    });
+  }
+  // Active Face ID sur cet appareil : options, création de la clé par l'appareil, vérification. Rend la liste des appareils (null si annulé).
+  // quiet : activation silencieuse (fin de l'arrivée) ; si une revérification est réclamée, on saute sans ouvrir de fenêtre.
+  TMT.passkeyActivate = function (quiet) {
+    var opts = function () { return api('POST', '/api/passkey/register/options', {}); };
+    return (quiet ? opts().catch(function (err) { if (err && err.needsReauth) return null; throw err; }) : withReauth(opts, t('Confirmez votre identité pour activer Face ID.'), t('Activer')))
+      .then(function (r) { return r ? TMT.passkey.create(r.options) : null; })
+      .then(function (cred) { return cred ? api('POST', '/api/passkey/register/verify', { response: cred, label: TMT.passkey.deviceName() }) : null; })
+      .then(function (r) {
+        if (!r) return null;
+        try { localStorage.setItem('noesis_passkey_device', '1'); localStorage.removeItem('noesis_passkey_declined'); } catch (e) {} // cet appareil a Face ID : « Mon courriel » le lancera seul
+        return r.passkeys || [];
+      });
+  };
+  // Proposition unique après une connexion par code : appareil avec Face ID/Touch ID, aucune clé, jamais refusée. « Plus tard » ou ✕ = on ne redemande plus (Réglages > Sécurité reste).
+  TMT.passkeyOffer = function () {
+    var none = Promise.resolve();
+    try { if (localStorage.getItem('noesis_passkey_declined') === '1' || localStorage.getItem('noesis_passkey_device') === '1') return none; } catch (e) { return none; } // refusé ou déjà activé sur cet appareil : aucune proposition
+    if (!(TMT.passkey && TMT.passkey.supported() && window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)) return none;
+    return window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (ok) {
+      if (!ok) return;
+      return TMT.ui.confirm(t('Activer Face ID ?') + '\n' + t('Connectez-vous plus vite la prochaine fois.'), { closeLabel: t('Fermer'), choices: [{ value: true, label: t('Activer') }, { value: false, label: t('Plus tard'), quiet: true }] }).then(function (yes) {
+        if (yes !== true) { try { localStorage.setItem('noesis_passkey_declined', '1'); } catch (e) {} return; }
+        return TMT.passkeyActivate().catch(function () {});
+      });
+    }).catch(function () {});
+  };
   TMT.loadPasskeys = function () {
     var blk = $('passkeyBlock');
     if (!blk) return;
     var ok = !!(TMT.passkey && TMT.passkey.supported());
     blk.classList.toggle('hidden', !ok);
-    if (!ok) return;
+    if (!ok) { if (TMT.lock) TMT.lock.bindSettings(blk, $('passkeyList'), $('passkeyAddBtn'), $('passkeyMsg')); return; } // coque native : biométrie locale à la place des clés d'accès
     $('passkeyMsg').textContent = '';
     api('GET', '/api/passkey/list').then(function (r) { renderPasskeys(r.passkeys || []); }).catch(function () {});
   };
   if ($('passkeyAddBtn')) $('passkeyAddBtn').addEventListener('click', function () {
-    var pw = $('passkeyPassword').value.trim();
     var msg = $('passkeyMsg');
     msg.textContent = '';
-    if (!pw) { msg.textContent = t('Entre ton mot de passe actuel pour activer Face ID.'); return; }
+    if (TMT.lock && TMT.lock.settingsActive()) { TMT.lock.settingsClick(); return; }
     var btn = $('passkeyAddBtn');
     btn.disabled = true;
-    api('POST', '/api/passkey/register/options', { password: pw })
-      .then(function (r) { return TMT.passkey.create(r.options); })
-      .then(function (cred) { return api('POST', '/api/passkey/register/verify', { response: cred, label: TMT.passkey.deviceName() }); })
-      .then(function (r) {
-        $('passkeyPassword').value = '';
-        try { localStorage.setItem('noesis_passkey_device', '1'); } catch (e) {} // cet appareil a Face ID : la connexion le lancera seule après le choix du nom
-        renderPasskeys(r.passkeys || []);
+    TMT.passkeyActivate()
+      .then(function (list) {
+        if (!list) return;
+        renderPasskeys(list);
         msg.textContent = t('Face ID activé.');
       })
       .catch(function (err) {
@@ -11326,6 +11727,34 @@
       .finally(function () { btn.disabled = false; });
   });
 
+  // Double vérification (10 déc. 2026) : le mot de passe est une option en plus du code reçu par courriel.
+  // Interrupteur actif = un mot de passe existe (changer : actuel + nouveau) ; en l'allumant sans mot de passe, seuls les champs « nouveau » apparaissent ; l'éteindre l'efface (mot de passe actuel exigé).
+  var hasPasswordNow = false;
+  function renderDoubleVerif() {
+    $('settingsDoubleVerif').checked = hasPasswordNow || !$('settingsPwdBlock').classList.contains('hidden');
+    $('settingsPwdBlock').classList.toggle('hidden', !$('settingsDoubleVerif').checked);
+    $('settingsCurrentPin').classList.toggle('hidden', !hasPasswordNow);
+    $('settingsPinSaveBtn').textContent = t(hasPasswordNow ? 'Changer mon mot de passe' : 'Activer');
+  }
+  TMT.syncDoubleVerif = function () {
+    api('GET', '/api/profile/' + profile.id).then(function (p) {
+      hasPasswordNow = !!p.hasPassword;
+      $('settingsPwdBlock').classList.toggle('hidden', !hasPasswordNow);
+      renderDoubleVerif();
+    }).catch(function () {});
+  };
+  $('settingsDoubleVerif').addEventListener('change', function () {
+    var on = this.checked;
+    $('settingsPinMsg').textContent = '';
+    if (on) { $('settingsPwdBlock').classList.remove('hidden'); renderDoubleVerif(); return; }
+    if (!hasPasswordNow) { $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); return; }
+    TMT.ui.confirm(t('Saisissez votre mot de passe pour désactiver la double vérification.'), { ok: t('Désactiver'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
+      if (pwd === false) { renderDoubleVerif(); return; }
+      api('POST', '/api/profile/' + profile.id + '/remove-pin', { pin: String(pwd || '').trim() })
+        .then(function () { hasPasswordNow = false; $('settingsPwdBlock').classList.add('hidden'); renderDoubleVerif(); showMsg($('settingsPinMsg'), t('Double vérification désactivée.'), false); })
+        .catch(function (err) { showMsg($('settingsPinMsg'), err.message); renderDoubleVerif(); });
+    });
+  });
   $('settingsPinSaveBtn').addEventListener('click', function () {
     var currentPin = $('settingsCurrentPin').value.trim();
     var newPin = $('settingsNewPin').value.trim();
@@ -11336,7 +11765,9 @@
     $('settingsPinSaveBtn').disabled = true;
     api('POST', '/api/profile/' + profile.id + '/set-pin', { pin: newPin, currentPin: currentPin })
       .then(function () {
-        showMsg($('settingsPinMsg'), t('Mot de passe mis à jour.'), false);
+        var activated = !hasPasswordNow;
+        hasPasswordNow = true; renderDoubleVerif();
+        showMsg($('settingsPinMsg'), t(activated ? 'Double vérification activée.' : 'Mot de passe mis à jour.'), false);
         $('settingsCurrentPin').value = '';
         $('settingsNewPin').value = '';
         $('settingsNewPinConfirm').value = '';
@@ -11355,7 +11786,7 @@
   // témoin valide et redemande le code, exactement comme sur un nouvel
   // appareil (voir plus haut, section "DÉMARRAGE").
   $('settingsLogoutAllBtn').addEventListener('click', function () {
-    TMT.ui.confirm(t('Se déconnecter de TOUS les appareils, y compris celui-ci ? Chacun redemandera ton code à la prochaine ouverture.'), { ok: t('Se déconnecter') }).then(function (ok) { if (!ok) return;
+    TMT.ui.confirm(t('Se déconnecter de TOUS les appareils, y compris celui-ci ? Chacun redemandera votre code à la prochaine ouverture.'), { ok: t('Se déconnecter') }).then(function (ok) { if (!ok) return;
     $('settingsLogoutAllBtn').disabled = true;
     api('POST', '/api/session/logout-all')
       .then(function () {
@@ -11376,12 +11807,21 @@
   // plutôt qu'un fetch dédié, puis on reconstruit un fichier téléchargeable
   // à partir de l'objet reçu — pas besoin d'un second aller-retour réseau.
   // 30 oct. 2026 (confidentialité) : l'export contient des noms de tiers ; il redemande d'abord le mot de passe (fenêtre commune).
+  // Revérification (export, suppression) : mot de passe si le compte en a un, sinon code à 6 chiffres envoyé à son courriel (même fenêtre commune, aucun nouveau bouton).
+  function askReauth(msg, okLabel) {
+    return api('GET', '/api/profile/' + profile.id).then(function (p) {
+      if (p.hasPassword) return TMT.ui.confirm(msg, { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) { return pwd === false ? false : { password: pwd }; });
+      return api('POST', '/api/email-code', { purpose: 'reauth' }).then(function () {
+        return TMT.ui.confirm(t('Un code a été envoyé à {email}. Il est valable 10 minutes.', { email: p.email }), { ok: okLabel, closeLabel: t('Fermer'), input: { type: 'text', maxLength: 6, label: t('Code à 6 chiffres'), placeholder: t('Code à 6 chiffres') } });
+      }).then(function (code) { return code === false ? false : { code: code }; });
+    });
+  }
   $('exportDataBtn').addEventListener('click', function () {
     $('exportDataMsg').textContent = '';
-    TMT.ui.confirm(t('Saisis ton mot de passe pour exporter tes données.'), { ok: t('Exporter mes données'), closeLabel: t('Fermer'), input: { type: 'password', maxLength: 128, label: t('Mot de passe'), placeholder: t('Mot de passe') } }).then(function (pwd) {
-    if (pwd === false) return;
+    askReauth(t('Saisissez votre mot de passe pour exporter vos données.'), t('Exporter mes données')).then(function (body) {
+    if (body === false) return;
     $('exportDataBtn').disabled = true;
-    api('POST', '/api/session/reauth', { password: pwd })
+    api('POST', '/api/session/reauth', body)
       .then(function () { return api('GET', '/api/profile/export'); })
       .then(function (data) {
         var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -14488,18 +14928,28 @@
     $('deleteAccountPin').value = '';
     $('deleteAccountMsg').textContent = '';
   }
-  $('deleteAccountOpenBtn').addEventListener('click', function () { $('deleteAccountModal').classList.remove('hidden'); });
+  var deleteByCode = false;
+  $('deleteAccountOpenBtn').addEventListener('click', function () {
+    $('deleteAccountModal').classList.remove('hidden');
+    api('GET', '/api/profile/' + profile.id).then(function (p) {
+      deleteByCode = !p.hasPassword;
+      $('deleteAccountPin').type = deleteByCode ? 'text' : 'password';
+      $('deleteAccountPin').maxLength = deleteByCode ? 6 : 128;
+      $('deleteAccountPin').placeholder = deleteByCode ? t('Code reçu par courriel') : t('Saisissez votre mot de passe pour confirmer');
+      if (deleteByCode) api('POST', '/api/email-code', { purpose: 'reauth' }).catch(function () {});
+    }).catch(function () {});
+  });
   $('deleteAccountClose').addEventListener('click', closeDeleteAccountModal);
   $('deleteAccountCancel').addEventListener('click', closeDeleteAccountModal);
   $('settingsBackBtn').addEventListener('click', closeAllSettingsSections);
   $('deleteAccountBtn').addEventListener('click', function () {
     var pin = $('deleteAccountPin').value.trim();
     $('deleteAccountMsg').textContent = '';
-    if (!pin) { $('deleteAccountMsg').textContent = t('Saisis ton mot de passe pour confirmer la suppression.'); return; }
-    TMT.ui.confirm(t('Supprimer définitivement ton compte ? Cette action est irréversible.'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
-    TMT.ui.confirm(t('Dernière confirmation : tout ton historique et tes notes seront perdus. Continuer ?'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
+    if (!pin) { $('deleteAccountMsg').textContent = deleteByCode ? t('Saisissez le code reçu par courriel.') : t('Saisissez votre mot de passe pour confirmer la suppression.'); return; }
+    TMT.ui.confirm(t('Supprimer définitivement votre compte ? Cette action est irréversible.'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
+    TMT.ui.confirm(t('Dernière confirmation : tout votre historique et vos notes seront perdus. Continuer ?'), { ok: t('Supprimer'), danger: true }).then(function (ok) { if (!ok) return;
     $('deleteAccountBtn').disabled = true;
-    api('DELETE', '/api/profile/' + profile.id, { pin: pin })
+    (deleteByCode ? api('POST', '/api/session/reauth', { code: pin }) : Promise.resolve()).then(function () { return api('DELETE', '/api/profile/' + profile.id, { pin: pin }); })
       .then(function () {
         clearProfile();
         location.reload();
@@ -14667,7 +15117,7 @@
       var emptyMsg = document.createElement('p');
       emptyMsg.className = 'hint';
       emptyMsg.id = 'activitiesEmptyState';
-      emptyMsg.textContent = t("Aucune activité pour l'instant. Touche « + » pour ajouter ta première activité.");
+      emptyMsg.textContent = t("Aucune activité pour l'instant. Touchez « + » pour ajouter votre première activité.");
       box.appendChild(emptyMsg);
     }
     acts.forEach(function (a) {
@@ -14941,7 +15391,8 @@
   // 6 oct. 2026 (Emilien, variante 1 « édition en place ») : bulle d'édition d'une activité — nom,
   // visibilité (Publique/Confidentielle, propre à chaque membre), Fusionner avec… (ouvre la feuille du
   // bas existante), corbeille à gauche, Annuler / Enregistrer.
-  function buildActivityEditBubble(row, a, acts) {
+  function buildActivityEditBubble(row, a, acts, opts) {
+    opts = opts || {}; // opts.onDone : à l'arrivée (14 déc. 2026), même fiche qu'en Réglages ; opts.onSaved(act) après Enregistrer, opts.onCancel() pour replier
     var profile = TMT.getProfile();
     // Mêmes classes que le formulaire de modification des pôles/secteurs (catBuildEditForm).
     row.classList.add('catEditForm', 'catNewPole', 'activityEditBubble');
@@ -14986,7 +15437,7 @@
     nameLine.appendChild(colorBtn);
     nameLine.appendChild(nameIn);
     nameLine.appendChild(swatches);
-    fields.appendChild(nameLine);
+    if (!opts.noName) fields.appendChild(nameLine);
 
     // Maquette d'Émilien (25 oct. 2026) : lignes sans cadre séparées par des traits (Stratégie, Catégories), puis « Avancé » replié.
     function plainRow(label, onClick, mod) {
@@ -15007,16 +15458,14 @@
     var rows = document.createElement('div');
     rows.className = 'activityEditRows';
     // 8 nov. 2026 (demande d'Émilien) : « Membres » prend la place de « Stratégie » (retirée de l'interface ; les données de stratégie restent, jamais supprimées) et n'est plus sous « Avancé ».
-    rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
+    // 14 déc. 2026 (Émilien) : Catégories puis Membres en haut ; tout le reste sous « Avancé » (replié) ; Fusionner seulement en Réglages.
     rows.appendChild(plainRow(t('Catégories'), function () { openCategoriesPopup(a); }));
-    fields.appendChild(rows);
-
-    // « Avancé » : replié par défaut ; ouvert, il montre la visibilité et la fusion.
-    var advToggle = document.createElement('button');
-    advToggle.type = 'button';
-    advToggle.className = 'activityEditAdvToggle';
-    advToggle.setAttribute('aria-expanded', 'false');
-    TMT.ui.toggleLabel(advToggle, t('Avancé'), false);
+    rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
+    var advRow = document.createElement('button'); advRow.type = 'button'; advRow.className = 'activityEditAdvToggle cmpToggle'; // même composant qu'avant (violet, à droite)
+    var advTxt = document.createElement('span'); advTxt.textContent = t('Avancé'); var advChev = document.createElement('span'); advChev.className = 'cmpChev'; advChev.setAttribute('aria-hidden', 'true'); advRow.appendChild(advTxt); advRow.appendChild(advChev);
+    advRow.addEventListener('click', function () { var o = adv.classList.toggle('hidden'); advChev.classList.toggle('open', !o); });
+    rows.appendChild(advRow);
+    // 14 déc. 2026 (Émilien) : tout à plat, sans « Avancé » ; le tri final viendra plus tard (même fiche à l'arrivée et en Réglages).
     var adv = document.createElement('div');
     adv.className = 'activityEditAdv hidden';
     var visRow = document.createElement('label');
@@ -15048,13 +15497,9 @@
       tSw.appendChild(tIn); tSw.appendChild(tTrack); tRow.appendChild(tWord); tRow.appendChild(tSw); adv.appendChild(tRow);
       tIn.addEventListener('change', function () { if (!tIn.checked !== !!a.treeHidden) cmpPending.treeHidden = !tIn.checked; else delete cmpPending.treeHidden; markDirty(); });
     })();
-    if ((acts || []).length > 1) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
-    advToggle.addEventListener('click', function () {
-      var open = adv.classList.toggle('hidden') === false;
-      advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      TMT.ui.toggleLabel(advToggle, t('Avancé'), open);
-    });
-    fields.appendChild(advToggle);
+    if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
+    if (!opts.noCancel && a.isOwner) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
+    fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
     // Extension Trade Tracker : « + » connecte (l'onglet Trade apparaît dans la barre du bas) ; connectée, l'interrupteur la retire. Comptes autorisés seulement.
@@ -15102,7 +15547,7 @@
     cancel.type = 'button';
     cancel.className = 'activityEditCancel';
     cancel.textContent = t('Annuler');
-    cancel.addEventListener('click', function () { activityEditId = null; loadSettingsActivities(); });
+    cancel.addEventListener('click', function () { if (opts.onCancel) { opts.onCancel(); return; } activityEditId = null; loadSettingsActivities(); });
     var save = document.createElement('button');
     save.type = 'button';
     save.className = 'cmpBtn cmpBtnInactif';
@@ -15116,8 +15561,7 @@
     }
     nameIn.addEventListener('input', markDirty);
     cb.addEventListener('change', function () { conf = !cb.checked; visWord.textContent = conf ? t('Confidentiel') : t('Public'); markDirty(); });
-    save.addEventListener('click', function () {
-      save.disabled = true;
+    function saveChain() {
       var newName = nameIn.value.trim();
       var chain = Promise.resolve();
       if (a.isOwner && newName && newName !== a.name) {
@@ -15129,15 +15573,43 @@
       if (Object.keys(cmpPending).length) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, Object.assign({ userId: profile.id }, cmpPending)); });
       }
-      chain.then(function () {
+      return chain;
+    }
+    // Arrivée : « Ajouter une activité » / « Continuer » enregistrent la fiche ouverte comme le bouton Enregistrer.
+    row._flush = function () { if (save.disabled) return Promise.resolve(); save.disabled = true; return saveChain(); };
+    save.addEventListener('click', function () {
+      save.disabled = true;
+      saveChain().then(function () {
+        if (opts.onSaved) return refreshActivities().then(function (l) { opts.onSaved((l || []).filter(function (x) { return x.id === a.id; })[0]); });
         activityEditId = null;
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
       }).catch(function (err) { msg.textContent = err.message; save.disabled = false; });
     });
-    if ((acts || []).length > 1) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
-    actions.appendChild(cancel);
+    // (croix rouge retirée le 15 déc. 2026 : la suppression est le bouton « Supprimer » sous « Avancé »)
+    if (false) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
+    if (!opts.noCancel && !opts.arrival) actions.appendChild(cancel); // à l'arrivée : pas d'Annuler, on touche à côté
     actions.appendChild(save);
     fields.appendChild(actions);
+    // Première activité de l'arrivée (14 déc. 2026, Émilien) : un bouton information « i » cerclé à droite de chaque paramètre, juste avant sa flèche ou son interrupteur ; il décrit le paramètre.
+    if (opts.titles) {
+      var INFO = {
+        'Membres': "Les personnes qui partagent cette activité avec vous. Vous pouvez les inviter et voir leur temps.",
+        'Catégories': "Les pôles et secteurs qui organisent l'activité. Un pôle regroupe des secteurs : le temps des secteurs remonte au pôle.",
+        'Public': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
+        'Confidentiel': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
+        'Arbre des objectifs': "Allumé, l'activité apparaît dans l'arbre des objectifs de la Feuille de route. Éteint, elle est masquée, et ses objectifs sont gardés.",
+        'Rendez-vous': "Les réglages de prise de rendez-vous de l'activité, repris par ses pôles et secteurs."
+      };
+      Array.prototype.slice.call(fields.querySelectorAll('.activityEditRow')).forEach(function (r) {
+        var k = ((r.querySelector('span') || {}).textContent || '').trim(); var w = INFO[k]; if (!w) return;
+        var wrap = document.createElement('div'); wrap.className = 'onbParamWrap';
+        r.parentNode.insertBefore(wrap, r); wrap.appendChild(r);
+        var ib = document.createElement('button'); ib.type = 'button'; ib.className = 'cmpInfo'; ib.textContent = 'i'; ib.setAttribute('aria-label', t('Voir le détail')); ib.setAttribute('aria-expanded', 'false');
+        var tx = document.createElement('p'); tx.className = 'cmpInfoText hidden'; tx.textContent = t(w);
+        ib.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); var open = tx.classList.toggle('hidden') === false; ib.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        wrap.appendChild(ib); wrap.appendChild(tx);
+      });
+    }
     row.appendChild(fields);
   }
 
@@ -15656,6 +16128,7 @@
         closeDeleteActivityModal();
         refreshActivities().then(renderActivityGrid);
         loadSettingsActivities();
+        if ($('onbActivities') && !$('onbActivities').classList.contains('hidden')) showOnboardingActivitiesStep(); // arrivée : la liste se remet à jour
       })
       .catch(function (err) {
         // Cas courant : un chrono tourne encore sur cette activité (409). On
@@ -15791,6 +16264,7 @@
   // du bouton « Ajouter une activité » (Réglages > Activités).
   $('addActivityBtn').addEventListener('click', function () {
     $('newActivityCard').classList.toggle('hidden');
+    $('addActivityBtn').classList.toggle('hidden', !$('newActivityCard').classList.contains('hidden')); // le bouton devient le cadre
   });
 
   $('newActivitySave').addEventListener('click', function () {
@@ -15801,7 +16275,7 @@
       name: name, color: newActivityColor, userId: profile.id,
     }).then(function () {
       $('newActivityName').value = '';
-      $('newActivityCard').classList.add('hidden');
+      $('newActivityCard').classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
       refreshActivities().then(renderActivityGrid);
       loadSettingsActivities();
     }).catch(function (err) { TMT.ui.confirm(err.message, { ok: "OK" }); })
@@ -15812,16 +16286,23 @@
   // — code partagé entre le démarrage normal (session déjà valide) et la
   // redemande de code ci-dessous (une fois le témoin de session posé).
   function refreshProfileAndEnter() {
+    var resumed = !!profile.onboardingStep, knewNeeds = profile.needsPassword === true;
     api('GET', '/api/profile/' + profile.id).then(function (fresh) {
       var langChanged = !!fresh.lang && fresh.lang !== currentLang;
       saveProfile(fresh);
+      if (fresh.needsPassword === true && !knewNeeds) { location.reload(); return; } // compte Apple/Google sans mot de passe découvert à l'instant : au rechargement, la vue de création s'ouvre
+      if (TMT.lock) TMT.lock.engage(fresh, true); // profil local ancien (hasPassword inconnu) : le verrou de démarrage joue quand même
       if (langChanged) location.reload();
+      else if (fresh.onboardingStep && !resumed) onbResume(fresh.onboardingStep); // parcours commencé ailleurs
+      else if (!fresh.onboardingStep && resumed) showApp(); // terminé entre-temps
     }).catch(function () { /* hors-ligne ou profil supprimé : on garde la version locale */ });
+    if (resumed) { onbResume(profile.onboardingStep); return; }
     showApp();
     handleOffer1ReturnParams();
   }
 
   // ===================== DÉMARRAGE =====================
+  try { if (sessionStorage.getItem('noesis_arrival_wiped') === '1') { sessionStorage.removeItem('noesis_arrival_wiped'); if (window.TMT && TMT.lock) TMT.lock.clear(); clearOfflineData(); } } catch (e) { /* rien */ } // arrivée inachevée effacée par index.html : plus de verrou ni de donnée locale
   profile = loadProfile();
   if (profile) {
     applyTheme('dark');
@@ -15844,6 +16325,9 @@
     // Réseau direct (jamais la copie hors ligne de api()) : une ancienne réponse « c'est bien toi » ferait entrer sans session.
     apiNetwork('GET', '/api/session/me').then(function (session) {
       if (session.userId && session.userId === profile.id) {
+        // Compte Apple/Google existant sans mot de passe : la vue « Créez votre mot de passe » avant tout (reprise).
+        if (profile.needsPassword === true && profile.hasPassword === false && window.bsPwdOpen && window.bsPwdOpen(profile.termsExplicit === true, profile.onboardingStep ? undefined : profile.name)) return;
+        if (TMT.lock) TMT.lock.engage(profile, true); // écran de verrouillage : session valide + mot de passe
         refreshProfileAndEnter();
       } else {
         // ⚠️ 7 septembre 2026 (incident 2026-001) : cet appel demandait
@@ -15871,9 +16355,10 @@
             clearProfile();
             applyTheme('dark');
             applyLang('fr');
-            showOnboarding();
+            try { if (!localStorage.getItem(STORAGE_KEY)) location.reload(); } catch (e) { /* jamais de boucle : sans profil local effacé, on ne recharge pas */ } // l'accueil (feuille « Continuer avec ») s'affiche
             return;
           }
+          if (profile.email) { askEmailCode(profile.email); return; } // session absente : la feuille de l'accueil (code à 6 cases), jamais un ancien écran
           showOnboarding();
           showOnbPinStep(match);
         }).catch(function () {
@@ -15888,7 +16373,7 @@
   } else {
     applyTheme('dark');
     applyLang('fr'); // français par défaut depuis le 9 sept. 2026 (chantier « Français par défaut », Charte de la langue française) pour un tout nouveau compte
-    showOnboarding();
+    showOnboarding(true);
   }
 
   // ===================== window.TMT — export des utilitaires généraux =====================
