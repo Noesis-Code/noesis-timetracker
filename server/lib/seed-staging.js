@@ -615,4 +615,20 @@ function attachEmilienEmailOnStaging() {
   return u.id;
 }
 
-module.exports = { attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
+// Staging seulement, une fois : supprime le compte neuf créé par erreur le 15 déc. 2026 (demande d'Émilien). Gardes : staging, compte de moins de 48 h, jamais Emilien Staging. Sans effet une fois le compte disparu.
+const STAGING_TEST_ACCOUNTS_TO_DELETE = ['93899c4d-a6c9-4ad1-a825-dbf73be32933'];
+function deleteStagingTestAccounts() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return 0;
+  const db = require('../db');
+  let n = 0;
+  STAGING_TEST_ACCOUNTS_TO_DELETE.forEach((id) => {
+    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    if (!u) return;
+    if (u.name === EMILIEN_SEED_ACCOUNT.name && u.lastName === EMILIEN_SEED_ACCOUNT.lastName) return;
+    if (!u.createdAt || Date.now() - Date.parse(u.createdAt) > 48 * 3600 * 1000) { console.log('[staging-nettoyage] compte ' + id + ' trop ancien, conservé.'); return; }
+    try { require('./accountdeletion').deleteAccountData(u); n++; console.log('[staging-nettoyage] compte neuf ' + id + ' supprimé.'); } catch (e) { console.log('[staging-nettoyage] suppression impossible : ' + e.message); }
+  });
+  return n;
+}
+
+module.exports = { deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
