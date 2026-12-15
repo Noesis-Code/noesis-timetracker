@@ -1848,13 +1848,13 @@
     onbNewActivityColor = pal.filter(function (c) { return used.indexOf(c) < 0; })[0] || pal[onbActIds.length % pal.length];
   }
   // Une activité enroulée = la ligne de la liste de Réglages (pastille, nom, « N membres · Publique », crayon) ; touchée, elle déroule la même fiche sur place.
-  function onbSubtitle(act) { return (act.membersCount > 1 ? act.membersCount + ' ' + t('membres') + ' · ' : '') + (act.confidential ? t('Confidentielle') : t('Publique')); }
+  function onbSubtitle(act) { return act.membersCount > 1 ? act.membersCount + ' ' + t('membres') : ''; } // plus de « Publique / Confidentielle » sous le nom
   function onbItem(box, act, list) {
     box.innerHTML = ''; box.className = 'onbFiche onbFicheRolled'; box._create = null; box._actId = act.id;
     var row = document.createElement('button'); row.type = 'button'; row.className = 'onbAddedRow';
     var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = act.color;
     var tx = document.createElement('span'); tx.className = 'onbAddedName';
-    var nm = document.createElement('b'); nm.textContent = act.name; var sub = document.createElement('small'); sub.textContent = onbSubtitle(act); tx.appendChild(nm); tx.appendChild(sub);
+    var nm = document.createElement('b'); nm.textContent = act.name; var sub = document.createElement('small'); sub.textContent = onbSubtitle(act); tx.appendChild(nm); if (sub.textContent) tx.appendChild(sub);
     var pen = document.createElement('span'); pen.className = 'historyRowIconBtn activityEditPen onbAddedPen'; pen.setAttribute('aria-hidden', 'true'); pen.innerHTML = TMT.ui.editIcon(); // même icône et même classes que la ligne de Réglages
     row.appendChild(dot); row.appendChild(tx); row.appendChild(pen); box.appendChild(row);
     row.addEventListener('click', function () {
