@@ -15456,7 +15456,9 @@
     // 14 déc. 2026 (Émilien) : Catégories puis Membres en haut ; tout le reste sous « Avancé » (replié) ; Fusionner seulement en Réglages.
     rows.appendChild(plainRow(t('Catégories'), function () { openCategoriesPopup(a); }));
     rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
-    var advRow = plainRow(t('Avancé'), function () { var o = adv.classList.toggle('hidden'); advRow.lastChild.classList.toggle('open', !o); });
+    var advRow = document.createElement('button'); advRow.type = 'button'; advRow.className = 'activityEditAdvToggle cmpToggle'; // même composant qu'avant (violet, à droite)
+    var advTxt = document.createElement('span'); advTxt.textContent = t('Avancé'); var advChev = document.createElement('span'); advChev.className = 'cmpChev'; advChev.setAttribute('aria-hidden', 'true'); advRow.appendChild(advTxt); advRow.appendChild(advChev);
+    advRow.addEventListener('click', function () { var o = adv.classList.toggle('hidden'); advChev.classList.toggle('open', !o); });
     rows.appendChild(advRow);
     // 14 déc. 2026 (Émilien) : tout à plat, sans « Avancé » ; le tri final viendra plus tard (même fiche à l'arrivée et en Réglages).
     var adv = document.createElement('div');
