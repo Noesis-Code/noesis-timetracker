@@ -135,3 +135,8 @@ html.noCommunityBar #whoami { display: none; }
 }
 .tasksFilterRow > .tasksFilter > .tasksFilterBtn > span:first-child, #statsVisBtnLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tasksFilterRow > .tasksFilter > .tasksFilterBtn::before, #statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+/* Le profil reste visible et cliquable : un trou rond dans la pilule à sa place ; seul « Tous ▾ » capte le toucher. */
+.tasksFilterRow > .tasksFilter > .tasksFilterBtn, #statsPage1 .caSubProjectFilter > #statsVisBtn {
+  pointer-events: none; -webkit-mask-image: radial-gradient(circle at 21px 21px, transparent 19.5px, #000 20.5px); mask-image: radial-gradient(circle at 21px 21px, transparent 19.5px, #000 20.5px);
+}
+.tasksFilterRow > .tasksFilter > .tasksFilterBtn > span:first-child, #statsVisBtnLabel { pointer-events: auto; padding: 10px 30px 10px 8px; margin: -10px -30px -10px -8px; }
