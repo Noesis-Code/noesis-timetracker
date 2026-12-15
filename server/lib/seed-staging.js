@@ -604,7 +604,7 @@ function attachEmilienEmailOnStaging() {
   const u = db.prepare('SELECT id, email, phone, phoneVerifiedAt, onboardingStep FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
   if (!u) { console.log('[emilien-staging] aucun compte Emilien Staging dans la base.'); return null; }
   const state = !u.email ? 'vide' : (u.email === 'seed@exemple.test' ? 'factice' : 'réelle');
-  if (String(u.email || '').toLowerCase() === mail) { console.log('[emilien-staging] compte trouvé (' + u.id + '), il porte déjà l'adresse de la variable.'); return null; }
+  if (String(u.email || '').toLowerCase() === mail) { console.log('[emilien-staging] compte trouvé (' + u.id + '), il porte déjà l\'adresse de la variable.'); return null; }
   const other = db.prepare('SELECT * FROM users WHERE lower(email) = ? AND id <> ?').get(mail, u.id);
   // Décision d'Émilien (15 déc. 2026) : le compte NEUF créé par erreur avec cette adresse est supprimé (seulement s'il date de moins de 48 h et n'est pas Emilien Staging), pour libérer l'adresse.
   if (other && other.createdAt && Date.now() - Date.parse(other.createdAt) < 48 * 3600 * 1000 && !(other.name === EMILIEN_SEED_ACCOUNT.name && other.lastName === EMILIEN_SEED_ACCOUNT.lastName)) {
