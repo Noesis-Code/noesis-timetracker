@@ -718,6 +718,7 @@
     'Invitations reçues': 'Invitations received',
     'Demandes de suivi reçues': 'Follow requests received',
     'Activités': 'Activities',
+    'Vos activités': 'Your activities',
     'Ajouter une activité': 'Add an activity',
     'Nouvelle activité': 'New activity',
     "Ajouter l'activité": 'Add activity',

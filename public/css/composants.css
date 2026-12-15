@@ -475,3 +475,9 @@ label.retVal { cursor: text; }
 
 .onbStub { opacity: .5; pointer-events: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
 .onbStub + .onbStub { border-top: 1px solid var(--sep); }
+
+/* Réglages > Vos activités (14 déc. 2026) : même format que l'arrivée — lignes enroulées séparées par un trait (sauf la dernière), nouvelle activité dans un cadre pointillé. */
+#activitiesList .activityRow + .activityRow { border-top: 1px solid var(--sep); }
+#newActivityCard { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+#newActivityCard > .activityRowHeader { display: none; }
+.cmpBtnDanger, .cmpBtn.cmpBtnDanger { background: none; color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); margin-top: 12px; } /* Supprimer : cadre et texte rouges, fond transparent, même format qu'Enregistrer */

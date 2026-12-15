@@ -1842,13 +1842,13 @@
   // ----- Étape « Créez vos activités » (14 déc. 2026, Émilien) : même fiche qu'en Réglages dès l'arrivée. On tape le nom (couleur à gauche du nom) : l'activité est créée, puis sa fiche complète (membres, catégories, réglages) se déroule. « Ajouter une activité » en ouvre une autre. -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
   var onbActIds = []; // activités créées pendant l'arrivée
-  function onbActSync() { $('onbNewActivitySave').disabled = !onbActIds.length && !(document.querySelector('.onbDraftName') && document.querySelector('.onbDraftName').value.trim()); }
+  function onbActSync() { var dn = document.querySelector('.onbDraftName'), provisional = dn && !dn.value.trim() && document.querySelector('.onbDraft') && document.querySelector('.onbDraft')._actId ? 1 : 0; $('onbNewActivitySave').disabled = (onbActIds.length - provisional) <= 0 && !(dn && dn.value.trim()); }
   function onbNextColor() {
     var pal = PALETTES[currentTheme], used = (activitiesCache || []).map(function (x) { return x.color; });
     onbNewActivityColor = pal.filter(function (c) { return used.indexOf(c) < 0; })[0] || pal[onbActIds.length % pal.length];
   }
   // Une activité enroulée = la ligne de la liste de Réglages (pastille, nom, « N membres · Publique », crayon) ; touchée, elle déroule la même fiche sur place.
-  function onbSubtitle(act) { return act.membersCount > 1 ? act.membersCount + ' ' + t('membres') : ''; } // plus de « Publique / Confidentielle » sous le nom
+  function onbSubtitle(act) { return ''; } // plus de « Publique / Confidentielle » sous le nom
   function onbItem(box, act, list) {
     box.innerHTML = ''; box.className = 'onbFiche onbFicheRolled'; box._create = null; box._actId = act.id;
     var row = document.createElement('button'); row.type = 'button'; row.className = 'onbAddedRow';
@@ -1863,12 +1863,12 @@
         var fresh = (l2 || []).filter(function (z) { return z.id === act.id; })[0] || act;
         box.innerHTML = ''; box.className = 'onbFiche'; box._actId = act.id;
         var roll = function (u) { onbItem(box, u || fresh, l2); };
-        buildActivityEditBubble(box, fresh, l2, { onCancel: function () { roll(); }, onSaved: function (u) { roll(u); } });
+        buildActivityEditBubble(box, fresh, l2, { arrival: true, onCancel: function () { roll(); }, onSaved: function (u) { roll(u); } });
       });
     });
   }
   function onbRollAll() { // « Ajouter une activité » enregistre et enroule celle qui est ouverte
-    Array.prototype.slice.call(document.querySelectorAll('.onbDraft')).forEach(function (b) { var n = b.querySelector('.onbDraftName'); if (!b._actId && n && !n.value.trim()) b.remove(); }); // un brouillon vide disparaît
+    Array.prototype.slice.call(document.querySelectorAll('.onbDraft')).forEach(function (b) { var n = b.querySelector('.onbDraftName'); if (n && !n.value.trim()) { if (b._actId) { var rid = b._actId; onbActIds = onbActIds.filter(function (x) { return x !== rid; }); api('DELETE', '/api/activities/' + rid, { userId: profile.id }).catch(function () { /* dernière activité : gardée */ }); } b.remove(); } }); // un brouillon sans nom disparaît (et son activité provisoire)
     var drafts = Array.prototype.slice.call(document.querySelectorAll('.onbDraft'));
     return Promise.all(drafts.map(function (b) { return b._create ? b._create() : Promise.resolve(true); })).then(function () {
       return Promise.all(Array.prototype.map.call(document.querySelectorAll('.onbDraft .onbParams, .onbFiche:not(.onbFicheRolled)'), function (p) { var h = p.querySelector('.activityEditBubble') || p; return h._flush ? h._flush().catch(function (err) { showMsg($('onbMsg'), err.message); }) : Promise.resolve(); }));
@@ -1889,9 +1889,6 @@
     var params = document.createElement('div'); params.className = 'onbParams';
     var made = null, busy = false, lastName = '';
     inp.placeholder = t("Nom de l'activité");
-    // Aperçu des paramètres (inactif) tant que l'activité n'est pas créée : mêmes lignes que la fiche, remplacées à la création.
-    ['Catégories', 'Membres'].forEach(function (k) { var r = document.createElement('div'); r.className = 'activityEditRow onbStub'; var l = document.createElement('span'); l.textContent = t(k); var c = document.createElement('span'); c.className = 'cmpChev'; c.setAttribute('aria-hidden', 'true'); r.appendChild(l); r.appendChild(c); params.appendChild(r); });
-    var stubAdv = document.createElement('div'); stubAdv.className = 'activityEditAdvToggle cmpToggle onbStub'; var sa = document.createElement('span'); sa.textContent = t('Avancé'); var sc = document.createElement('span'); sc.className = 'cmpChev'; stubAdv.appendChild(sa); stubAdv.appendChild(sc); params.appendChild(stubAdv);
     renderColorSwatches(sw, onbNewActivityColor, function (c) {
       onbNewActivityColor = c; dot.style.background = c;
       if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
@@ -1909,8 +1906,8 @@
     function create() {
       var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
       if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
-      if (!name) return Promise.resolve(false); busy = true;
-      return api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function (m) {
+      busy = true; // créée tout de suite sous un nom provisoire : les paramètres sont cliquables avant d'avoir écrit le titre
+      return api('POST', '/api/activities', { name: name || t('Nouvelle activité'), color: onbNewActivityColor, userId: profile.id }).then(function (m) {
         made = m; lastName = name; onbActIds.push(m.id); box._actId = m.id; busy = false;
         return refreshActivities().then(function (list) {
           var act = (list || []).filter(function (z) { return z.id === m.id; })[0] || m; made = act;
@@ -1926,6 +1923,7 @@
     inp.addEventListener('input', onbActSync);
     $('onbAddedActs').appendChild(box); try { inp.focus(); } catch (ex) { /* rien */ }
     onbActSync(); onbSyncAdd();
+    create();
   }
   $('onbAddActivity').addEventListener('click', function () {
     var d = document.querySelector('.onbDraft');
@@ -15283,17 +15281,7 @@
       // explicatives qui suivaient (« tu peux choisir ta couleur... »,
       // « clique sur la ligne pour les voir ») sont retirées ; ne reste que
       // l'essentiel (qui la partage / combien de membres).
-      var metaLine = document.createElement('p');
-      metaLine.className = 'meta activityMetaLine';
-      var metaText = !a.isOwner
-        ? t('Partagée par {owner}', { owner: a.ownerName || '?' })
-        : (a.membersCount > 1 ? t('{count} membres', { count: a.membersCount }) : '');
-      if (metaText) metaLine.appendChild(document.createTextNode(metaText + ' · '));
-      var visChip = document.createElement('span');
-      visChip.className = 'activityVisChip ' + (a.confidential ? 'conf' : 'pub');
-      visChip.textContent = a.confidential ? t('Confidentielle') : t('Publique');
-      metaLine.appendChild(visChip);
-      row.appendChild(metaLine);
+      // 14 déc. 2026 (Émilien) : une activité repliée n'affiche que sa couleur et son nom (ni public, ni membres).
 
       // Clic sur la ligne : ouvre la PAGE de l'activité — voir le commentaire
       // au long de openActivityPage() pour l'historique de ce geste et les
@@ -15503,7 +15491,8 @@
     })();
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
-    if ((acts || []).length > 1 && !opts.noCancel) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
+    if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
+    if (!opts.noCancel && !opts.arrival && a.isOwner && (acts || []).length > 1) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
     fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
@@ -15590,7 +15579,8 @@
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
       }).catch(function (err) { msg.textContent = err.message; save.disabled = false; });
     });
-    if ((acts || []).length > 1) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
+    // (croix rouge retirée le 15 déc. 2026 : la suppression est le bouton « Supprimer » sous « Avancé »)
+    if (false) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
     if (!opts.noCancel) actions.appendChild(cancel);
     actions.appendChild(save);
     fields.appendChild(actions);
@@ -17388,6 +17378,7 @@
   // du bouton « Ajouter une activité » (Réglages > Activités).
   $('addActivityBtn').addEventListener('click', function () {
     $('newActivityCard').classList.toggle('hidden');
+    $('addActivityBtn').classList.toggle('hidden', !$('newActivityCard').classList.contains('hidden')); // le bouton devient le cadre
   });
 
   $('newActivitySave').addEventListener('click', function () {
@@ -17398,7 +17389,7 @@
       name: name, color: newActivityColor, userId: profile.id,
     }).then(function () {
       $('newActivityName').value = '';
-      $('newActivityCard').classList.add('hidden');
+      $('newActivityCard').classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
       refreshActivities().then(renderActivityGrid);
       loadSettingsActivities();
     }).catch(function (err) { TMT.ui.confirm(err.message, { ok: "OK" }); })
