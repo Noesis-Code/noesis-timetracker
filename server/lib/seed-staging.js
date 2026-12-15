@@ -599,13 +599,16 @@ function seedCompteBOnStaging(db) {
 function attachEmilienEmailOnStaging() {
   if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return null;
   const mail = String(process.env.STAGING_EMILIEN_EMAIL || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return null;
+  if (!/^[^@s]+@[^@s]+.[^@s]+$/.test(mail)) { console.log('[emilien-staging] variable STAGING_EMILIEN_EMAIL absente ou invalide, rien changé.'); return null; }
   const db = require('../db');
-  const u = db.prepare('SELECT id, email FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
-  if (!u || (u.email && u.email !== 'seed@exemple.test')) return null;
-  if (db.prepare('SELECT 1 FROM users WHERE lower(email) = ? AND id <> ?').get(mail, u.id)) { console.log('[emilien-staging] adresse déjà prise par un autre compte, rien changé.'); return null; }
+  const u = db.prepare('SELECT id, email, phone, phoneVerifiedAt, onboardingStep FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
+  if (!u) { console.log('[emilien-staging] aucun compte Emilien Staging dans la base.'); return null; }
+  const state = !u.email ? 'vide' : (u.email === 'seed@exemple.test' ? 'factice' : 'réelle');
+  if (u.email && u.email !== 'seed@exemple.test') { console.log('[emilien-staging] compte trouvé (' + u.id + '), adresse déjà ' + state + ', rien changé.'); return null; }
+  const other = db.prepare('SELECT id, onboardingStep FROM users WHERE lower(email) = ? AND id <> ?').get(mail, u.id);
+  if (other) { console.log('[emilien-staging] compte trouvé (' + u.id + ', adresse ' + state + ') mais cette adresse est déjà prise par le compte ' + other.id + ' (étape ' + (other.onboardingStep || 'terminée') + '), rien changé.'); return null; }
   db.prepare('UPDATE users SET email = ? WHERE id = ?').run(mail, u.id);
-  console.log('[emilien-staging] adresse courriel posée sur le compte Emilien Staging.');
+  console.log('[emilien-staging] adresse courriel posée sur le compte Emilien Staging (' + u.id + ').');
   return u.id;
 }
 
