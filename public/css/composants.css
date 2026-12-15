@@ -457,8 +457,8 @@ label.retVal { cursor: text; }
 .cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
 .onbParams { margin-top: 0; }
 .onbDraft .activityEditNameLine .onbDraftName, :root .onbDraft .activityEditNameLine input.onbDraftName { margin: 0; }
-.onbDraft .activityEditNameLine { margin-bottom: 0; align-items: center; }
-.onbDraft .activityEditNameLine > * { margin-top: 0; margin-bottom: 0 !important; }
+#onbActivities .activityEditNameLine { margin-bottom: 0; align-items: center; }
+#onbActivities .activityEditNameLine > * { margin-top: 0; margin-bottom: 0 !important; }
 .onbParams .msg:empty { display: none; }
 .onbParams .activityEditRows { margin-top: 0; }
 .onbDraftGuided .colorSwatches { margin-top: 24px; }
