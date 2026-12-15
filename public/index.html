@@ -484,7 +484,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       $b('bsBack').hidden = bsReset; // code reçu par texto (mot de passe oublié) : un seul lien, « Renvoyer le code »
       if (name === 'bsEmailView') mailState(); // revenir au courriel (« Changer de courriel ») : le bouton Continuer se réactive tout de suite
       var f = name === 'bsEmailView' ? $b('bsEmail') : name === 'bsCodeView' ? $b('bsCode') : name === 'bsPhoneView' ? $b('bsPhone') : name === 'bsPwdNewView' ? $b('bsPwdNew') : name === 'bsPwdConfView' ? $b('bsPwdConfirm') : name === 'bsPassView' ? $b('bsPwd') : null;
-      if (f && !noFocus) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 60);
+      if (f && !noFocus && name !== 'bsEmailView') setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* rien */ } }, 60);
     }
     // Serveur en redéploiement (502/503/504, même en JSON sans champ error) ou coupure : message clair, jamais « Erreur serveur ». retry : un seul réessai après 3 s (vérification du code seulement, jamais l'envoi d'un code).
     var MSG_UNAV = 'Connexion momentanément indisponible. Réessayez dans un instant.';
