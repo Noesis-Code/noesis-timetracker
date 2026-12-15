@@ -1092,7 +1092,7 @@ router.post('/password/reset-sms', (req, res) => {
   if (!strength.ok) return res.status(400).json({ error: strength.error }); // le jeton reste valable : on peut réessayer
   if (!loginProof.consume(token, Date.now(), 'smsreset')) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(password), user.id);
-  bumpSessionEpoch(user.id); // tous les autres appareils sont déconnectés
+  bumpSessionEpoch(user.id); console.log('[session] autres appareils déconnectés : mot de passe oublié réinitialisé (compte ' + user.id + ').'); // tous les autres appareils sont déconnectés
   const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   setSessionCookie(req, res, user.id, { passkeyGrant: true });
   res.json(Object.assign(loginBody(fresh), { passkeyCount: require('../lib/passkeys').count(user.id) }));
@@ -1154,7 +1154,8 @@ router.post('/profile/:id/set-pin', (req, res) => {
   if (firstPassword) db.prepare("UPDATE users SET onboardingStartedAt = ? WHERE id = ? AND onboardingStep = 'profil'").run(new Date().toISOString(), user.id); // début de l'arrivée : seul ce qui est créé après sera effacé par « Commencer » depuis Profil
   if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
-  bumpSessionEpoch(user.id);
+  // Choisir un PREMIER mot de passe ne déconnecte personne (rien n'existait à protéger) : se connecter sur le téléphone et l'ordinateur en même temps doit rester possible (demande d'Émilien, 15 déc. 2026).
+  if (!firstPassword) { bumpSessionEpoch(user.id); console.log('[session] autres appareils déconnectés : mot de passe changé (compte ' + user.id + ').'); }
   if (viaProof) loginProof.consume(req.body.proof);
   if (req.userId === user.id || viaProof) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
   const after = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
