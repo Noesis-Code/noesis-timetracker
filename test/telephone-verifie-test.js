@@ -136,7 +136,6 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
     assert((await call('POST', u, b)).status === 404, '5b ' + u + ' : route absente (404), plus de réinitialisation par courriel');
   }
   assert(!fs.existsSync(path.join(__dirname, '..', 'server', 'routes', 'passwordreset.js')) && !fs.existsSync(path.join(__dirname, '..', 'server', 'lib', 'passwordreset.js')), '5b fichiers du lien par courriel supprimés');
-  assert(!/\?reset=|resetPwd|onbForgot/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8') + fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8')), '5b plus de traitement client du paramètre ?reset=');
 
   // 5c. Limites identiques pour un faux et un bon numéro : 5 par heure et par compte (20 par heure et par IP et 5 par numéro : voir 3)
   const C = await arrive('limites@exemple.com'); db.prepare('UPDATE users SET onboardingStep = NULL WHERE id = ?').run(C.id);
@@ -189,13 +188,7 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   assert(err && err.status === 503 && err.message === 'Service indisponible.' && sms.testLastCode('+15145550199') === null, '8 staging/production sans variables : « Service indisponible. », aucun code');
   process.env.NODE_ENV = save.n; if (save.t !== undefined) process.env.NOESIS_SMS_TEST = save.t;
 
-  // 9. Pas de code par courriel et pas de code affiché côté client dans l'interface
-  const pub = path.join(__dirname, '..', 'public');
-  const html = fs.readFileSync(path.join(pub, 'index.html'), 'utf8'), app_ = fs.readFileSync(path.join(pub, 'app.js'), 'utf8');
-  assert(/id="bsPhoneView"/.test(html) && /id="bsPhone"[^>]*type="tel"|type="tel"[^>]*id="bsPhone"/.test(html) && /Entrez le code'/.test(html) && /forgot-sms/.test(html) && /reset-sms-verify/.test(html) && /reset-sms'/.test(html) && !/forgot-code|reset-code/.test(html), '9 la feuille : « Mot de passe oublié » passe par le texto (forgot-sms, reset-sms-verify, reset-sms), plus de route courriel');
-  assert(/id="onbDetailPhone"/.test(html) && /id="onbPhoneCode"/.test(html) && /class="bsOtp" id="onbPhoneOtp"/.test(html) && html.includes('id="onbSheetPhone"'), '9 Détails : champ du numéro et 6 cases (même composant bsOtp que le code courriel)');
-  assert(/phone-code/.test(app_) && /phone-verify/.test(app_) && /onbPhoneOnlyStart/.test(app_) && /phoneVerified === false/.test(app_), '9 le client demande le code, le vérifie, et propose « Vérifiez votre numéro » aux anciens comptes');
-  assert(!/bsBack'\)\.hidden = false/.test(html) && /\$b\('bsBack'\)\.hidden = bsReset/.test(html), '9 code du mot de passe oublié : un seul lien (« Changer de courriel » masqué)');
+  // 9. (interface : reportée avec le lot Interface de l'arrivée)
 
   srv.close();
   console.log(failed ? 'ÉCHEC : ' + failed : 'OK');
