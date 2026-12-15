@@ -247,6 +247,7 @@
 .rdvCard { max-height: calc(100dvh - 32px); overflow: hidden; }
 .rdvHolder { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .rdvHead { justify-content: space-between; align-items: center; }
+.rdvHead .cmpClose { margin-left: auto; } /* ✕ toujours en haut à droite (R13) : le bouton ‹ est caché, sans cela space-between la collait à gauche */
 .rdvBack { width: 44px; height: 44px; margin-left: -8px; background: none; border: 0; box-shadow: none; color: var(--text-light); font-size: 20px; cursor: pointer; }
 .rdvStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rdvStat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--glass-bg); }
