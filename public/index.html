@@ -767,6 +767,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       sh.classList.toggle('bsKbStill', v > 0 && bsKbLast > 0); // clavier déjà ouvert (barre de suggestions, collage) : ajustement sans glissement
       bsKbLast = v;
       sh.style.setProperty('--bsKb', v + 'px'); sh.classList.toggle('bsKbOn', v > 0);
+      var ob = document.getElementById('onbSteps'); if (ob) ob.style.setProperty('--bsKb', v + 'px'); // feuille basse du cellulaire : se pose au-dessus du clavier
     }
     window.addEventListener('keyboardWillShow', function (e) { bsKb(e && e.keyboardHeight); });
     window.addEventListener('keyboardDidShow', function (e) { bsKb(e && e.keyboardHeight); });

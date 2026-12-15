@@ -171,8 +171,9 @@
 #onboarding .onboarding-card:has(#onbSteps:not(.hidden)), #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
 #onboarding .onboarding-card:has(#onbSteps:not(.hidden)) > h1, #onboarding .onboarding-card:has(#onbActivities:not(.hidden)) > h1 { display: none; }
 /* Numéro de cellulaire (12 déc. 2026) : même format que la feuille « Continuer avec » (basse, coins hauts arrondis, monte en .55 s), sans ✕ ni flèche. */
-#onbSteps.onbSheetLow { inset: auto 0 0 0; max-height: 90vh; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; animation: onbRise .55s cubic-bezier(.22, .61, .36, 1) both; }
+#onbSteps.onbSheetLow { inset: auto 0 var(--bsKb, 0px) 0; max-height: 90vh; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; animation: onbRise .55s cubic-bezier(.22, .61, .36, 1) both; }
 #onbSteps.onbSheetLow > .cmpClose { display: none; }
+#onbSteps.onbSheetLow .cmpSheetCta { position: static; transform: none; width: 100%; } /* Continuer dans le flux, sous le champ (le .cmpSheetCta fixe en bas de page recouvrait la ligne du téléphone) */
 #onbSteps.onbSheetLow .lead { padding-right: 0; }
 @keyframes onbRise { from { transform: translateY(105%); } to { transform: none; } }
 #onbSteps > div:not(.hidden), #onbActivities { display: flex; flex-direction: column; gap: 12px; }
