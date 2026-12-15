@@ -1083,6 +1083,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/connexion-ia.css">
 <link rel="stylesheet" href="/css/trade.css">
 <link rel="stylesheet" href="/css/horaire.css">
+<link rel="stylesheet" href="/css/compta.css">
 <link rel="stylesheet" href="/css/verre-calme.css">
 <link rel="stylesheet" href="/css/barre-volets.css">
 <link rel="stylesheet" href="/css/bureau.css">
@@ -2114,6 +2115,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
     <!-- ---------- ONGLET HORAIRE (26 oct. 2026) : contenu construit par public/js/horaire.js (css/horaire.css) ---------- -->
     <section id="tab-horaire" class="tab hidden">
+    </section>
+
+    <!-- ---------- ONGLET COMPTABILITÉ (15 déc. 2026) : contenu construit par public/js/compta.js (css/compta.css) ; visible si une activité l'a allumée ---------- -->
+    <section id="tab-compta" class="tab hidden">
     </section>
 
     <!-- ---------- ONGLET PROFIL ---------- -->
@@ -3956,6 +3961,18 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       </span>
       <span class="tabLabel">Horaire</span>
     </button>
+    <!-- 15 déc. 2026 : volet Comptabilité (interrupteur « Comptabilité » de chaque activité), écran public/js/compta.js. -->
+    <button class="tabBtn" data-tab="compta" aria-label="Comptabilité">
+      <span class="tabIcon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3" width="16" height="18" rx="2"/>
+          <line x1="8" y1="8" x2="16" y2="8"/>
+          <line x1="8" y1="12" x2="16" y2="12"/>
+          <line x1="8" y1="16" x2="12" y2="16"/>
+        </svg>
+      </span>
+      <span class="tabLabel">Comptabilité</span>
+    </button>
     <!-- Remplace l'ancien onglet "Profil" (déplacé le 30 août 2026 vers un
          accès par clic sur le prénom, #whoami — voir openProfile dans
          app.js). Pas de point rouge ici : les invitations en attente sont
@@ -4483,6 +4500,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/app.js"></script>
 <script src="/js/trade.js"></script>
 <script src="/js/horaire.js"></script>
+<script src="/js/compta.js"></script>
 <script src="/js/barre-volets.js"></script>
 <script src="/js/axis-lock.js"></script>
 <script src="/js/taches-ligne.js"></script>

@@ -224,7 +224,7 @@ function summary(userId, aid, month) {
   const sales = net(m, '4000', 'c');
   const expenses = Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
   const taxesDue = net(m, '2200', 'c') + net(m, '2210', 'c') - net(m, '1300', 'd') - net(m, '1310', 'd'); // négatif = à recouvrer
-  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ?').get(userId, aid, month + '-01', month + '-31', 'saisie').n;
+  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, month + '-01', month + '-31', 'saisie', 'pay').n;
   return { month, sales, expenses, result: sales - expenses, taxesDue, entries, lock: isLocked(userId, aid, month) };
 }
 
