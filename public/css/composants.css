@@ -457,6 +457,7 @@ label.retVal { cursor: text; }
 .cmpInfo[aria-expanded="true"]::before { border-color: var(--purple); color: var(--purple); }
 .cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
 .onbParams { margin-top: 8px; }
+.onbDraftGuided .colorSwatches { margin-top: 24px; }
 .onbParams .activityEditActions { display: none; }
 .onbFiche, .onbDraft { padding-bottom: 12px; border-bottom: 1px solid var(--glass-border); }
 .aiArrPickWrap { width: 100%; }

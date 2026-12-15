@@ -1893,7 +1893,7 @@
     var box = document.createElement('div'); box.className = 'onbDraft';
     var line = document.createElement('div'); line.className = 'activityRowHeader activityEditNameLine';
     var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'activityColorDot'; dot.style.background = onbNewActivityColor; dot.setAttribute('aria-label', t('Changer la couleur'));
-    var inp = document.createElement('input'); inp.type = 'text'; inp.className = 'onbDraftName'; inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité");
+    var inp = document.createElement('input'); inp.type = 'text'; inp.className = guided ? 'spIn onbDraftName' : 'onbDraftName'; // première activité : même champ d'écriture que tout le parcours (.spIn) inp.maxLength = 60; inp.autocomplete = 'off'; inp.placeholder = t("Nom de l'activité") || "Nom de l'activité";
     var sw = document.createElement('div'); sw.className = 'colorSwatches'; if (!guided) sw.classList.add('hidden');
     var params = document.createElement('div'); params.className = 'onbParams';
     var made = null, busy = false, lastName = '';
@@ -1907,7 +1907,7 @@
       line.appendChild(dot);
       dot.addEventListener('click', function (ev) { ev.stopPropagation(); var open = sw.classList.toggle('hidden') === false; inp.classList.toggle('hidden', open); line.classList.toggle('colorOpen', open); });
     }
-    line.appendChild(inp); box.appendChild(line); box.appendChild(sw); box.appendChild(params);
+    if (guided) { box.classList.add('onbDraftGuided'); box.appendChild(inp); box.appendChild(sw); box.appendChild(params); } else { line.appendChild(inp); line.appendChild(sw); box.appendChild(line); box.appendChild(params); } // comme la ligne d'une activité en Réglages : les couleurs prennent la place du nom, dans la même ligne
     function create() {
       var name = inp.value.trim(); if (busy) return Promise.resolve(!!made);
       if (made) { if (name && name !== lastName) { lastName = name; return api('PUT', '/api/activities/' + made.id, { userId: profile.id, name: name }).then(function () { made.name = name; return true; }).catch(function (err) { showMsg($('onbMsg'), err.message); return true; }); } return Promise.resolve(true); }
