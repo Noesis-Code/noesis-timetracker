@@ -128,7 +128,7 @@ for (const t of ['horaire_employees', 'horaire_positions', 'horaire_qualificatio
 // Horaire éphémère (30 oct. 2026) : tables toujours vides, données de la semaine en mémoire seule (server/lib/horaire-ephemere.js).
 for (const t of ['horaire_availabilities', 'horaire_rotation', 'horaire_schedules', 'horaire_assignments', 'horaire_covers', 'horaire_timeoff']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'NON: horaire éphémère, table toujours vide (mémoire seule, jamais stockée)' };
 // Module « Comptabilité » (lot 1) : journal en partie double saisi par la directrice, exporté sous la clé « compta ».
-P.compta_entries = { cols: ['createdBy', 'userId'], erase: 'cascade', exp: 'compta' };
+P.compta_entries = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };

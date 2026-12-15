@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS compta_entries (
   revBy TEXT,
   revEntryId INTEGER,
   createdAt TEXT NOT NULL,
-  createdBy TEXT NOT NULL
+  author TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_compta_entries_user_date ON compta_entries(userId, activityId, date);
 CREATE TABLE IF NOT EXISTS compta_lines (
@@ -99,7 +99,7 @@ function insertEntry(userId, aid, e, lines) {
     d += l.debit; c += l.credit;
   }
   if (ls.length < 2 || d !== c || d <= 0) fail(400, 'Écriture déséquilibrée : débits et crédits doivent être égaux.', 'desequilibre');
-  const r = db.prepare(`INSERT INTO compta_entries (userId, activityId, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, createdAt, createdBy)
+  const r = db.prepare(`INSERT INTO compta_entries (userId, activityId, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, createdAt, author)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, aid, e.date, e.label, e.source, e.type, e.supplier || null, e.category || null, e.taxMode || null,
     e.tpsNo || null, e.tvqNo || null, e.taxNoMissing ? 1 : 0, e.receipt ? 1 : 0, e.linkId || null, new Date().toISOString(), userId);
   const id = Number(r.lastInsertRowid);

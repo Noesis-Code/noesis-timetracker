@@ -351,7 +351,7 @@ function buildUserExport(userId) {
   ) : [];
   // Module « Comptabilité » (entreprise, lot 1) : journal en partie double, verrouillages de mois ; aucune donnée de tiers hors nom de fournisseur saisi.
   const compta = has('compta_entries') ? {
-    entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, revDate, revBy, revEntryId, createdAt, createdBy FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
+    entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, revDate, revBy, revEntryId, createdAt, author FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
     lines: rows('SELECT l.entryId, l.account, l.debit, l.credit FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? ORDER BY l.entryId, l.id', userId),
     locks: rows('SELECT month, locked, at, by FROM compta_lock_log WHERE userId = ? ORDER BY id', userId),
   } : null;
