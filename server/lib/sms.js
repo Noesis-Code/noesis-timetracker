@@ -109,4 +109,4 @@ async function verify(phone, purpose, code, now = Date.now()) {
   return Number(db.prepare('DELETE FROM sms_codes WHERE key = ? AND expiresAt > ?').run(key, iso(now)).changes) === 1; // usage unique, atomique
 }
 
-module.exports = { sendBlank, TTL_MS, MAX_ATTEMPTS, PER_PHONE, PER_IP, PER_ACCOUNT_DAY, SmsError, UNAVAILABLE, testMode, configured, send, verify, testLastCode };
+module.exports = { sendBlank, TTL_MS, MAX_ATTEMPTS, PER_PHONE, PER_IP, PER_ACCOUNT_DAY, SmsError, UNAVAILABLE, testMode, configured, send, verify, testLastCode, stagingCodeActive: () => !!stagingCode() };

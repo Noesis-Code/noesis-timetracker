@@ -1047,8 +1047,8 @@ router.post('/profile/phone-verify', async (req, res) => {
   const phone = toE164(req.body && req.body.phone);
   if (!phone) return res.status(400).json({ error: PHONE_BAD });
   if (!(await sms.verify(phone, 'verify', String((req.body && req.body.code) || '').trim()))) return res.status(401).json({ error: SMS_BAD });
-  // Un numéro déjà vérifié sur un AUTRE compte n'est pas repris (dit seulement à qui vient de prouver qu'il le possède).
-  if (db.prepare('SELECT 1 FROM users WHERE phone = ? AND phoneVerifiedAt IS NOT NULL AND id != ?').get(phone, req.userId)) return res.status(409).json({ error: 'Ce numéro est déjà associé à un compte.' });
+  // Un numéro déjà vérifié sur un AUTRE compte n'est pas repris (dit seulement à qui vient de prouver qu'il le possède). Staging avec STAGING_SMS_CODE : le même numéro peut servir à plusieurs comptes de test.
+  if (!sms.stagingCodeActive() && db.prepare('SELECT 1 FROM users WHERE phone = ? AND phoneVerifiedAt IS NOT NULL AND id != ?').get(phone, req.userId)) return res.status(409).json({ error: 'Ce numéro est déjà associé à un compte.' });
   db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run(phone, new Date().toISOString(), req.userId);
   res.json({ ok: true, phone, phoneVerified: true });
 });
