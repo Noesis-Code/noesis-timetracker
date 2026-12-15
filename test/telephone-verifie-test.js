@@ -92,10 +92,10 @@ const PWD = 'Zq7-vitrail-lumen-83', NEW = 'Xk9-fenetre-clair-42';
   for (let i = 0; i < 11; i++) { try { await sms.send('+15145554' + String(100 + i), 'verify', '10.55.0.1', t0 + i * 20 * 60 * 1000, 'compte-jour'); dayRes.push(200); } catch (e) { dayRes.push(e.status); } }
   assert(dayRes.slice(0, 10).every((x) => x === 200) && dayRes[10] === 429, '3b par compte : 10 envois par jour (5 par heure respectés), le 11e refusé');
 
-  // 4. Un numéro déjà vérifié sur un autre compte n'est pas repris
+  // 4. Décision d'Émilien (15 déc. 2026) : un numéro déjà vérifié sur un autre compte peut servir aussi à celui-ci
   await call('POST', '/profile/phone-code', { phone: '+15145550101' }, B.cookie);
   r = await call('POST', '/profile/phone-verify', { phone: '+15145550101', code: sms.testLastCode('+15145550101') }, B.cookie);
-  assert(r.status === 409, '4 numéro déjà vérifié ailleurs : refusé après preuve de possession');
+  assert(r.status === 200 && r.json.phoneVerified === true, '4 numéro déjà vérifié ailleurs : accepté (un numéro peut servir à plusieurs comptes)');
 
   // 5. Mot de passe oublié par texto : seul chemin, aucun courriel
   const idP = A.id;
