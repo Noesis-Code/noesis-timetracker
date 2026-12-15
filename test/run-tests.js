@@ -178,6 +178,7 @@ const SUITE_FILES = [
   'reseau-perso-test.js',
   'fonctionnel-taches.js',
   'fonctionnel-modules.js',
+  'fonctionnel-compta.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
   'fonctionnel-exactitude.js',

@@ -2399,6 +2399,8 @@ if (!columnExists('activity_members', 'compareChrono')) db.exec('ALTER TABLE act
 if (!columnExists('activity_members', 'compareTasks')) db.exec('ALTER TABLE activity_members ADD COLUMN compareTasks INTEGER NOT NULL DEFAULT 0');
 // 18 nov. 2026 (Émilien) : « Arbre des objectifs » — chaque activité est dans l'arbre par défaut (0) ; 1 = MASQUÉE de l'arbre (PERSONNEL à chaque membre ; les objectifs restent en base, rétablissable).
 if (!columnExists('activity_members', 'treeHidden')) db.exec('ALTER TABLE activity_members ADD COLUMN treeHidden INTEGER NOT NULL DEFAULT 0');
+// 15 déc. 2026 (Gaspard) : module « Comptabilité » activable PAR ACTIVITÉ, comme l'arbre des objectifs ; défaut 0 (éteint). PERSONNEL à chaque membre (sa propre comptabilité par activité) ; éteindre ne supprime aucune écriture (server/lib/compta.js).
+if (!columnExists('activity_members', 'comptaOn')) db.exec('ALTER TABLE activity_members ADD COLUMN comptaOn INTEGER NOT NULL DEFAULT 0');
 // 5 oct. 2026 (Emilien) : mode « gestion de l'IA » par utilisateur — NULL tant que non choisi (pop-up obligatoire
 // à la première capture), puis 'autonome' | 'partiel' | 'absence'.
 // 6 oct. 2026 (Emilien) : activité Publique (défaut) ou Confidentielle — PERSONNEL à chaque membre.

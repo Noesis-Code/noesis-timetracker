@@ -20,7 +20,7 @@ function membershipCount(activityId) {
 }
 
 function serializeActivity(a, userId) {
-  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
+  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden, comptaOn FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
   var owner = a.ownerId ? db.prepare('SELECT name FROM users WHERE id = ?').get(a.ownerId) : null;
   return {
     id: a.id,
@@ -42,6 +42,7 @@ function serializeActivity(a, userId) {
     // Publique (false, défaut) / Confidentielle (true) — personnel à chaque membre.
     confidential: membership ? !!membership.confidential : false,
     treeHidden: membership ? !!membership.treeHidden : false, // masquée de l'arbre des objectifs (personnel ; les objectifs restent)
+    comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut éteint ; les écritures restent si éteint)
   };
 }
 
@@ -201,6 +202,9 @@ router.put('/activities/:id', (req, res) => {
 
   // Arbre des objectifs : personnel, uniquement pour MOI et pour CETTE activité (la ligne est celle de l'appelant, vérifiée par appartenance ci-dessus).
   if (req.body.treeHidden !== undefined) db.prepare('UPDATE activity_members SET treeHidden = ? WHERE activityId = ? AND userId = ?').run(req.body.treeHidden ? 1 : 0, activity.id, userId);
+
+  // Comptabilité : même chemin que l'arbre (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
+  if (req.body.comptaOn !== undefined) db.prepare('UPDATE activity_members SET comptaOn = ? WHERE activityId = ? AND userId = ?').run(req.body.comptaOn ? 1 : 0, activity.id, userId);
 
   // Confidentialité — chaque membre règle sa propre part.
   if (req.body.confidential !== undefined) {

@@ -349,6 +349,12 @@ function buildUserExport(userId) {
      FROM activity_subscriptions s LEFT JOIN activities a ON a.id = s.activityId WHERE s.userId = ?`,
     userId
   ) : [];
+  // Module « Comptabilité » (entreprise, lot 1) : journal en partie double, verrouillages de mois ; aucune donnée de tiers hors nom de fournisseur saisi.
+  const compta = has('compta_entries') ? {
+    entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, revDate, revBy, revEntryId, createdAt, createdBy FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
+    lines: rows('SELECT l.entryId, l.account, l.debit, l.credit FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? ORDER BY l.entryId, l.id', userId),
+    locks: rows('SELECT month, locked, at, by FROM compta_lock_log WHERE userId = ? ORDER BY id', userId),
+  } : null;
   // Module « Horaire » (données du personnel saisies par le gestionnaire, Loi 25) : réglages durables seulement. Horaire généré, quarts,
   // rotation, disponibilités, congés et couverts ne sont jamais stockés (mémoire seule, server/lib/horaire-ephemere.js) ni exportés.
   const horaire = has('horaire_employees') ? {
@@ -494,6 +500,7 @@ function buildUserExport(userId) {
     dailySuggestionSettings,
     subscriptions,
     horaire,
+    compta,
   };
 }
 
