@@ -15581,7 +15581,7 @@
     });
     // (croix rouge retirée le 15 déc. 2026 : la suppression est le bouton « Supprimer » sous « Avancé »)
     if (false) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
-    if (!opts.noCancel) actions.appendChild(cancel);
+    if (!opts.noCancel && !opts.arrival) actions.appendChild(cancel); // à l'arrivée : pas d'Annuler, on touche à côté
     actions.appendChild(save);
     fields.appendChild(actions);
     // Première activité de l'arrivée (14 déc. 2026, Émilien) : un bouton information « i » cerclé à droite de chaque paramètre, juste avant sa flèche ou son interrupteur ; il décrit le paramètre.
