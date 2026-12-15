@@ -1886,6 +1886,10 @@
     var sw = document.createElement('div'); sw.className = 'colorSwatches'; if (!guided) sw.classList.add('hidden');
     var params = document.createElement('div'); params.className = 'onbParams';
     var made = null, busy = false, lastName = '';
+    inp.placeholder = t('Entrez votre activité');
+    // Aperçu des paramètres (inactif) tant que l'activité n'est pas créée : mêmes lignes que la fiche, remplacées à la création.
+    ['Catégories', 'Membres'].forEach(function (k) { var r = document.createElement('div'); r.className = 'activityEditRow onbStub'; var l = document.createElement('span'); l.textContent = t(k); var c = document.createElement('span'); c.className = 'cmpChev'; c.setAttribute('aria-hidden', 'true'); r.appendChild(l); r.appendChild(c); params.appendChild(r); });
+    var stubAdv = document.createElement('div'); stubAdv.className = 'activityEditAdvToggle cmpToggle onbStub'; var sa = document.createElement('span'); sa.textContent = t('Avancé'); var sc = document.createElement('span'); sc.className = 'cmpChev'; stubAdv.appendChild(sa); stubAdv.appendChild(sc); params.appendChild(stubAdv);
     renderColorSwatches(sw, onbNewActivityColor, function (c) {
       onbNewActivityColor = c; dot.style.background = c;
       if (!guided) { sw.classList.add('hidden'); inp.classList.remove('hidden'); line.classList.remove('colorOpen'); }
@@ -1906,6 +1910,7 @@
         made = m; lastName = name; onbActIds.push(m.id); box._actId = m.id; busy = false;
         return refreshActivities().then(function (list) {
           var act = (list || []).filter(function (z) { return z.id === m.id; })[0] || m; made = act;
+          params.innerHTML = '';
           buildActivityEditBubble(params, act, list, { noCancel: true, noName: true, titles: !!guided });
           onbNextColor(); onbActSync(); return true;
         });

@@ -469,3 +469,6 @@ label.retVal { cursor: text; }
 .aiArrPick { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .aiArrPickMenu { position: static; width: 100%; box-sizing: border-box; margin-top: 8px; }
 .aiArrPickMenu .statsPeriodMenuItem { min-height: 44px; font-size: 16px; }
+
+.onbStub { opacity: .5; pointer-events: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+.onbStub + .onbStub { border-top: 1px solid var(--sep); }
