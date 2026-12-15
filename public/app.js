@@ -2819,6 +2819,7 @@
     return api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
       activitiesCache = acts;
       offlineStoreSet('activities', acts);
+      try { document.dispatchEvent(new CustomEvent('tmt:activites')); } catch (e) { /* vieux navigateur */ } // volet Comptabilité (js/compta.js) : activités qui l'ont allumée
       return acts;
     }, function (err) {
       // 23 septembre 2026 (chrono hors ligne) : sans réseau, on reprend la
@@ -15511,6 +15512,16 @@
       tSw.appendChild(tIn); tSw.appendChild(tTrack); tRow.appendChild(tWord); tRow.appendChild(tSw); adv.appendChild(tRow);
       tIn.addEventListener('change', function () { if (!tIn.checked !== !!a.treeHidden) cmpPending.treeHidden = !tIn.checked; else delete cmpPending.treeHidden; markDirty(); });
     })();
+    // « Comptabilité » (15 déc. 2026, Gaspard) : même composant et même chemin que « Arbre des objectifs » ; éteint par défaut, une comptabilité PAR activité (js/compta.js) ; éteindre la masque sans effacer d'écriture.
+    (function () {
+      var cRow = document.createElement('label'); cRow.className = 'activityEditRow activityEditVis';
+      var cWord = document.createElement('span'); cWord.textContent = t('Comptabilité');
+      var cSw = document.createElement('span'); cSw.className = 'toggleSwitch';
+      var cIn = document.createElement('input'); cIn.type = 'checkbox'; cIn.checked = !!a.comptaOn; cIn.setAttribute('role', 'switch');
+      var cTrack = document.createElement('span'); cTrack.className = 'toggleSwitchTrack';
+      cSw.appendChild(cIn); cSw.appendChild(cTrack); cRow.appendChild(cWord); cRow.appendChild(cSw); adv.appendChild(cRow);
+      cIn.addEventListener('change', function () { if (cIn.checked !== !!a.comptaOn) cmpPending.comptaOn = cIn.checked; else delete cmpPending.comptaOn; markDirty(); });
+    })();
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
@@ -15614,6 +15625,7 @@
         'Public': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
         'Confidentiel': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
         'Arbre des objectifs': "Allumé, l'activité apparaît dans l'arbre des objectifs de la Feuille de route. Éteint, elle est masquée, et ses objectifs sont gardés.",
+        'Comptabilité': "Allumé, l'activité a sa propre comptabilité (journal, saisies, résultats) dans le volet Comptabilité. Éteint, elle est masquée, et ses écritures sont gardées.",
         'Rendez-vous': "Les réglages de prise de rendez-vous de l'activité, repris par ses pôles et secteurs."
       };
       Array.prototype.slice.call(fields.querySelectorAll('.activityEditRow')).forEach(function (r) {

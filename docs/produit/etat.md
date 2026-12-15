@@ -21,11 +21,11 @@ Règle : avant de dire « à faire », vérifier ici ; si FAIT, le dire à Émil
 - Demande OpenAI « Sign in with ChatGPT » · ENVOYÉE 8 déc., relancer vers le 29 déc.
 
 ## Bugs signalés
-- Pas de défilement vers le bas dans les onglets (marche dans les pop-up) · À FAIRE
-- Bugs App Store · à lister petit à petit
+- Pas de défilement vers le bas dans les onglets (marche dans les pop-up) · À FAIRE ; bugs App Store · à lister petit à petit
 
 ## Qui travaille sur quoi (un propriétaire par zone)
 - Calendrier agrandi lié aux tâches (tâches sous chaque jour, y compris vue « Tous ») · période de 4 semaines toujours ouverte (‹ › par période), événements créés dans l'app (détection tâche/événement : verbe d'action = tâche), noms d'événements, journée heure par heure arrivée sur le jour en cours, événements du jour puis tâches sous le calendrier, événements rattachés à une activité/un pôle/un secteur avec barre de couleur (n°27 et n°28 sur staging ; ce lot en relecture 9 déc.) · `docs/maquettes/calendrier-agrandi.html`; jour choisi : événements « Occupé » (heures seulement) puis liste complète des tâches ; titres des événements affichés (données de test) = à valider par Émilien + texte de consentement Loi 25 avant `main` · bouton « Rendez-vous » dans l'agenda, rendez-vous clients affichés comme événements (9 déc., à fusionner) · serveur rendez-vous : événement seul, tâches facultatives (autoTasks), fiche/modifier/annuler par identifiant, résumé (branche claude/rdv-serveur, interface à brancher)
+- Comptabilité (module entreprise, lot 1 socle/saisies/journal/résultats ; interrupteur PAR activité, branche claude/compta-lot1) · Gaspard · 15 déc. · `docs/fonctionnalites/comptabilite.md` · À FAIRE (lots suivants) : OCR de factures, multi-points de vente et rôles, paie, stocks, immobilisations, exports, taxes détaillées
 - Gaspard : volet Tâches (amélioration), calendrier (à agrandir, lié aux tâches), rendez-vous · depuis le 9 déc. Travaille dans son propre Claude Code. Maquette fidèle au code, sans attendre le Oui d'Émilien (R30 modifiée le 9 déc.).
 - Émilien (avec Claude) : connexion, onboarding « Commencer », IA, le reste.
 - Zone prise = on n'y touche pas ; une zone se libère ici, en une ligne.

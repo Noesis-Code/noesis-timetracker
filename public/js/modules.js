@@ -37,6 +37,7 @@
     if (tab === 'community') return on('community');
     if (tab === 'trade') return !!state && state.trade === true;
     if (tab === 'horaire') return !!state && state.horaire === true;
+    if (tab === 'compta') return !!(TMT.compta && TMT.compta.hasAny()); // Comptabilité : visible seulement si au moins une activité l'a allumée (js/compta.js) ; aucun interrupteur ici
     return true;
   }
   function apply() {

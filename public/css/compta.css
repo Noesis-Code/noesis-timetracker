@@ -1,0 +1,67 @@
+/* Module « Comptabilité » (15 déc. 2026) : écran du volet, public/js/compta.js. Composants partagés de css/composants.css (.cmpNav, .cmpSubTabs, .cmpSeg, .cmpBtn, .cmpAdd,
+   .cmpGlass, .cmpBlockTitle, .cmpSepRow, .cmpConfirmVeil/.cmpConfirmCard) ; ici seulement la mise en page. Jetons seulement, aucune couleur en dur. Espacements 8/12/16/24. */
+#tab-compta { display: flex; flex-direction: column; gap: 16px; padding-bottom: 96px; font-size: 14px; color: var(--text); }
+#tab-compta.hidden { display: none; }
+.comptaHead { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.comptaHead > .comptaNav { width: 100%; }
+.comptaScope { align-self: center; }
+.comptaScopePanel { margin-top: 8px; }
+#tab-compta .comptaTabs { justify-content: space-between; gap: 12px; margin: 0; }
+.comptaPage { display: flex; flex-direction: column; gap: 16px; }
+.comptaMsg { margin: 0; }
+.comptaEmpty { margin: 0; padding: 24px 0; text-align: center; color: var(--text-light); }
+
+/* Accueil : quatre grands chiffres (Oura), puis « Vue d'ensemble » */
+.comptaFigures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.comptaFacts { display: flex; flex-direction: column; }
+.comptaFigure { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; border-radius: var(--radius-lg); }
+.comptaFigure b { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.comptaFigure span, .comptaFigure small { font-size: 13px; color: var(--text-light); }
+.comptaOverview, .comptaList, .comptaStatement { border-radius: var(--radius-lg); overflow: hidden; }
+.comptaRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; }
+.comptaRow.strong { font-weight: 600; }
+.comptaNum { text-align: right; font-variant-numeric: tabular-nums; }
+.comptaSecTitle { margin: 0; padding: 12px 16px 0; font-size: 13px; font-weight: 600; color: var(--text-light); }
+.comptaLockRow { margin-top: 8px; }
+
+/* Saisies : filtres (défilent à l'horizontale si l'écran est étroit), liste groupée par jour */
+.comptaFiltersScroll { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.comptaFiltersScroll::-webkit-scrollbar { display: none; }
+:root:root:root .comptaFiltersScroll > .cmpSeg { width: max-content; min-width: 100%; margin: 0; }
+:root:root:root .comptaFiltersScroll > .cmpSeg > * { flex: 0 0 auto; white-space: nowrap; overflow: visible; text-overflow: clip; padding: 0 12px; }
+.comptaDay { display: flex; flex-direction: column; }
+.comptaLine { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.comptaLine.cancelled { opacity: .55; text-decoration: line-through; }
+.comptaLineMain { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.comptaLineMain b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comptaLineSub { font-size: 13px; color: var(--text-light); }
+.comptaAmount { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Journal et détail : lignes Compte | Débit | Crédit */
+.comptaEntry { margin-bottom: 12px; padding: 12px 16px; border-radius: var(--radius-lg); }
+.comptaEntryTitle { margin: 0 0 8px; font-weight: 600; }
+.comptaLines { display: flex; flex-direction: column; }
+.comptaLn { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 8px; align-items: center; min-height: 32px; font-size: 13px; }
+.comptaLn > :first-child { overflow-wrap: anywhere; }
+.comptaLnHead { color: var(--text-light); }
+.comptaLnHead > :not(:first-child) { text-align: right; }
+
+/* Fenêtres (détail d'une saisie, nouvelle saisie) : pop-up centré à ✕ (R13, R18) */
+.comptaCard { max-height: calc(100dvh - 32px - 84px); overflow: hidden; } /* 84 px : le bouton Enregistrer décollé (R50, .cmpDockHost) prend la place de la barre */
+.comptaCardHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.comptaCardHead > .cmpBlockTitle { padding: 0; font-size: 15px; }
+.comptaCardHead > .cmpClose { margin-left: auto; }
+.comptaCardBody { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; }
+.comptaFormFields { display: flex; flex-direction: column; gap: 16px; }
+.comptaDetailSub { margin: 0; font-size: 13px; color: var(--text-light); }
+.comptaField { display: flex; flex-direction: column; gap: 4px; }
+.comptaFieldLabel { font-size: 13px; color: var(--text-light); }
+.comptaField input, .comptaField select, .comptaDate input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); }
+.comptaDate { display: flex; flex-direction: column; gap: 8px; }
+:root:root:root :is(.comptaDate, .comptaFormFields) > .cmpSeg { margin: 0; }
+.comptaRecap { padding: 8px 0; border-radius: var(--radius-lg); }
+.comptaWarn { margin: 0; font-size: 13px; color: var(--violet-soft); }
+.comptaAttach .chatAttachBtn { position: static; flex: none; }
+.comptaAttach { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-light); }
+.comptaFacts .comptaRow { padding: 0; min-height: 36px; align-items: flex-start; }
+.comptaFacts .comptaRow b { font-size: 13px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }

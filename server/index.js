@@ -269,6 +269,7 @@ app.use('/api', require('./routes/documenttasks'));
 app.use('/api', require('./routes/changeproposals'));
 app.use('/api', require('./routes/drive'));
 app.use('/api', require('./routes/horaire')); // module « Horaire » (gestionnaire seul, refusé si le module est inactif : modulegate.js)
+app.use('/api', require('./routes/compta')); // module « Comptabilité » (entreprise, lot 1 : journal, saisies, résultats ; refusé si le module est inactif : modulegate.js)
 
 // Le service worker ne doit JAMAIS être servi depuis le cache du navigateur :
 // c'est lui qui pilote la mise à jour de l'app sur les téléphones installés.
