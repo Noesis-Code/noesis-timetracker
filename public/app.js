@@ -1857,9 +1857,24 @@
   function onbAddedPaint() {
     var box = $('onbAddedActs'); box.innerHTML = '';
     onbAdded.forEach(function (x) {
-      var row = document.createElement('div'); row.className = 'onbAddedRow';
+      var item = document.createElement('div'); item.className = 'onbAddedItem';
+      var row = document.createElement('button'); row.type = 'button'; row.className = 'onbAddedRow'; row.setAttribute('aria-expanded', 'false');
       var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = x.color;
-      var nm = document.createElement('span'); nm.textContent = x.name; row.appendChild(dot); row.appendChild(nm); box.appendChild(row);
+      var nm = document.createElement('span'); nm.className = 'onbAddedName'; nm.textContent = x.name;
+      var chev = document.createElement('span'); chev.className = 'cmpChev'; chev.setAttribute('aria-hidden', 'true');
+      row.appendChild(dot); row.appendChild(nm); row.appendChild(chev); item.appendChild(row);
+      var fiche = document.createElement('div'); fiche.className = 'onbAddedFiche hidden'; item.appendChild(fiche);
+      function close() { fiche.classList.add('hidden'); fiche.innerHTML = ''; row.setAttribute('aria-expanded', 'false'); }
+      // Même fiche complète qu'en Réglages (nom, couleur, public/confidentiel, catégories, membres, arbre…) : le composant est partagé, jamais recopié (R29).
+      row.addEventListener('click', function () {
+        if (!fiche.classList.contains('hidden')) { close(); return; }
+        refreshActivities().then(function (list) {
+          var act = (list || []).filter(function (z) { return z.id === x.id; })[0]; if (!act) return;
+          fiche.innerHTML = ''; fiche.classList.remove('hidden'); row.setAttribute('aria-expanded', 'true');
+          buildActivityEditBubble(fiche, act, list, { onCancel: close, onSaved: function (u) { if (u) { x.name = u.name; x.color = u.color; } onbAddedPaint(); } });
+        });
+      });
+      box.appendChild(item);
     });
     onbActSync();
   }
@@ -1877,8 +1892,8 @@
     var name = $('onbNewActivityName').value.trim();
     if (!name) { try { $('onbNewActivityName').focus(); } catch (e) { /* rien */ } return; }
     $('onbAddActivity').disabled = true;
-    api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function () {
-      onbAdded.push({ name: name, color: onbNewActivityColor }); $('onbMsg').textContent = ''; $('onbNewActivityName').value = ''; onbNextColor(); onbAddedPaint();
+    api('POST', '/api/activities', { name: name, color: onbNewActivityColor, userId: profile.id }).then(function (created) {
+      onbAdded.push({ id: created && created.id, name: name, color: onbNewActivityColor }); $('onbMsg').textContent = ''; $('onbNewActivityName').value = ''; onbNextColor(); onbAddedPaint();
     }).catch(function (err) { showMsg($('onbMsg'), err.message); }).then(function () { $('onbAddActivity').disabled = false; });
   });
   function showOnboardingActivitiesStep() {
@@ -15344,7 +15359,8 @@
   // 6 oct. 2026 (Emilien, variante 1 « édition en place ») : bulle d'édition d'une activité — nom,
   // visibilité (Publique/Confidentielle, propre à chaque membre), Fusionner avec… (ouvre la feuille du
   // bas existante), corbeille à gauche, Annuler / Enregistrer.
-  function buildActivityEditBubble(row, a, acts) {
+  function buildActivityEditBubble(row, a, acts, opts) {
+    opts = opts || {}; // opts.onDone : à l'arrivée (14 déc. 2026), même fiche qu'en Réglages ; opts.onSaved(act) après Enregistrer, opts.onCancel() pour replier
     var profile = TMT.getProfile();
     // Mêmes classes que le formulaire de modification des pôles/secteurs (catBuildEditForm).
     row.classList.add('catEditForm', 'catNewPole', 'activityEditBubble');
@@ -15412,16 +15428,9 @@
     // 8 nov. 2026 (demande d'Émilien) : « Membres » prend la place de « Stratégie » (retirée de l'interface ; les données de stratégie restent, jamais supprimées) et n'est plus sous « Avancé ».
     rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
     rows.appendChild(plainRow(t('Catégories'), function () { openCategoriesPopup(a); }));
-    fields.appendChild(rows);
-
-    // « Avancé » : replié par défaut ; ouvert, il montre la visibilité et la fusion.
-    var advToggle = document.createElement('button');
-    advToggle.type = 'button';
-    advToggle.className = 'activityEditAdvToggle';
-    advToggle.setAttribute('aria-expanded', 'false');
-    TMT.ui.toggleLabel(advToggle, t('Avancé'), false);
+    // 14 déc. 2026 (Émilien) : tout à plat, sans « Avancé » ; le tri final viendra plus tard (même fiche à l'arrivée et en Réglages).
     var adv = document.createElement('div');
-    adv.className = 'activityEditAdv hidden';
+    adv.className = 'activityEditAdv';
     var visRow = document.createElement('label');
     visRow.className = 'activityEditRow activityEditVis';
     var visWord = document.createElement('span');
@@ -15454,12 +15463,7 @@
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
-    advToggle.addEventListener('click', function () {
-      var open = adv.classList.toggle('hidden') === false;
-      advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      TMT.ui.toggleLabel(advToggle, t('Avancé'), open);
-    });
-    fields.appendChild(advToggle);
+    fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
     // Extension Trade Tracker : « + » connecte (l'onglet Trade apparaît dans la barre du bas) ; connectée, l'interrupteur la retire. Comptes autorisés seulement.
@@ -15507,7 +15511,7 @@
     cancel.type = 'button';
     cancel.className = 'activityEditCancel';
     cancel.textContent = t('Annuler');
-    cancel.addEventListener('click', function () { activityEditId = null; loadSettingsActivities(); });
+    cancel.addEventListener('click', function () { if (opts.onCancel) { opts.onCancel(); return; } activityEditId = null; loadSettingsActivities(); });
     var save = document.createElement('button');
     save.type = 'button';
     save.className = 'cmpBtn cmpBtnInactif';
@@ -15535,6 +15539,7 @@
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, Object.assign({ userId: profile.id }, cmpPending)); });
       }
       chain.then(function () {
+        if (opts.onSaved) return refreshActivities().then(function (l) { opts.onSaved((l || []).filter(function (x) { return x.id === a.id; })[0]); });
         activityEditId = null;
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
       }).catch(function (err) { msg.textContent = err.message; save.disabled = false; });

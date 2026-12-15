@@ -126,6 +126,7 @@
 .activityEditRows, .activityEditAdv { display: flex; flex-direction: column; margin-top: 4px; }
 .activityEditRow { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 4px; box-sizing: border-box; background: none; border: 0; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .activityEditRows > .activityEditRow + .activityEditRow, .activityEditAdv > .activityEditRow + .activityEditRow { border-top: 1px solid var(--sep); }
+.activityEditRows + .activityEditAdv { border-top: 1px solid var(--glass-border); }
 .activityEditAdvToggle { align-self: stretch; min-height: 48px; padding: 0 4px; background: none; border: 0; border-top: 1px solid var(--sep); color: var(--violet-soft); font: inherit; font-size: 14px; cursor: pointer; } /* flèche commune .cmpChev à droite (R21) via TMT.ui.toggleLabel */
 .activityEditActions { align-items: center; gap: 12px; }
 .activityEditCancel { flex: 0 0 auto; min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--text-light); font: inherit; font-size: 15px; cursor: pointer; }
