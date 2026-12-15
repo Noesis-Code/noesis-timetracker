@@ -1,6 +1,6 @@
 # Comptabilité (module entreprise) — lot 1
 
-Décision de Gaspard, 15 déc. 2026. Direction visuelle : maquette interactive claude.ai (artifact FEByWPxPLdpQUa4hQqL2wV). Sa copie HTML n'a PAS pu être archivée dans `docs/maquettes/` (fichier absent à la livraison) : l'écran du lot 1 est construit avec les composants communs de l'app, à comparer à la maquette.
+Décision de Gaspard, 15 déc. 2026. Direction visuelle : maquette interactive claude.ai (artifact FEByWPxPLdpQUa4hQqL2wV). Copie archivée : `docs/maquettes/comptabilite.html` (maquette complète : Management, paie, stocks, OCR, 3 rôles ; seul le lot 1 est codé). Comparaisons : `docs/img/compta-lot1-compare-*.png`. Écarts assumés : navigation par sous-pages et ‹ › de mois (le menu à tuiles de la maquette n'est pas repris) ; filtres et choix en `.cmpSeg` (R42) au lieu des pastilles ; Ventes et Résultat attendent le Bilan de fin de journée (carte Résultat à « — »).
 
 ## Activation : par activité (comme « Arbre des objectifs »)
 - Interrupteur « Comptabilité » dans la fiche de l'activité (Réglages > Vos activités > modifier, juste après « Arbre des objectifs »), éteint par défaut, enregistré avec le bouton Enregistrer (`PUT /api/activities/:id { comptaOn }`).

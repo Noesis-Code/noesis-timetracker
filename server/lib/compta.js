@@ -131,7 +131,7 @@ function view(e) {
     taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: e.receipt === 1, linkId: e.linkId,
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
-  if (e.type === 'ach' || e.type === 'chg') out.paid = !!activePayment(e.userId, e.activityId, e.id);
+  if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; }
   return out;
 }
 

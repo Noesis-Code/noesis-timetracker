@@ -13,7 +13,7 @@
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  var CAT = { '1200': 'Stocks de matières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
+  var CAT = { '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
   var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
   var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats']];
@@ -26,7 +26,7 @@
   function todayIso() { return isoOf(new Date()); }
   function addDays(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); }
   function addMonths(m, n) { var y = +m.slice(0, 4), k = +m.slice(5, 7) - 1 + n; y += Math.floor(k / 12); k = ((k % 12) + 12) % 12; return y + '-' + pad(k + 1); }
-  function monthLabel(m) { var s = MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function monthLabel(m) { var s = MONTHS_SHORT[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); return s.charAt(0).toUpperCase() + s.slice(1); } // « Déc. 2026 » comme la puce de la maquette
   function dayLabel(iso) { var d = new Date(iso + 'T12:00:00'); var s = tr(DAYS[d.getDay()]) + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + tr(MONTHS_SHORT[d.getMonth()]); return s.charAt(0).toUpperCase() + s.slice(1); }
   // Montants : cents entiers -> « 1 234,56 $ » (format fr-CA, un seul partout).
   function money(c) { var neg = c < 0, v = Math.abs(c) / 100; var s = v.toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $'; return neg ? '−' + s : s; }
@@ -128,8 +128,11 @@
   // ----- Accueil : 4 chiffres + Vue d'ensemble -----
   function pageHome(box) {
     var s = S.summary, grid = el('div', 'comptaFigures');
-    [['Ventes', s.sales], ['Charges', s.expenses], ['Résultat', s.result], [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', Math.abs(s.taxesDue)]].forEach(function (f) {
-      var c = el('div', 'comptaFigure'); c.appendChild(el('b', null, money(f[1]))); c.appendChild(el('span', null, tr(f[0]))); grid.appendChild(c);
+    // Ventes et Résultat attendent le Bilan de fin de journée (à venir) : tant que les ventes sont à 0, le résultat n'est pas affiché (un résultat négatif serait trompeur).
+    var noSales = !s.sales, later = tr('alimentées par le Bilan de fin de journée (à venir)');
+    [['Ventes', money(s.sales), noSales ? later : ''], ['Charges', money(s.expenses), tr('Achats de fournitures et charges')], ['Résultat', noSales ? '—' : money(s.result), noSales ? tr('après les ventes du Bilan (à venir)') : ''],
+      [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', money(Math.abs(s.taxesDue)), tr('TPS + TVQ, net')]].forEach(function (f) {
+      var c = el('div', 'comptaFigure cmpGlass'); c.appendChild(el('span', null, tr(f[0]))); c.appendChild(el('b', null, f[1])); if (f[2]) c.appendChild(el('small', null, f[2])); grid.appendChild(c);
     });
     box.appendChild(grid);
     box.appendChild(el('p', 'cmpBlockTitle', tr('Vue d’ensemble')));
@@ -152,11 +155,12 @@
   }
 
   // ----- Saisies -----
-  function badges(e) {
-    var b = [];
-    if (e.cancelled) b.push('Annulée'); else if (e.source === 'annulation') b.push('Annulation');
-    else if (e.type === 'ach' || e.type === 'chg') b.push(e.paid ? 'Payée' : 'À payer');
-    if (!e.cancelled && e.source === 'saisie' && (e.type === 'ach' || e.type === 'chg')) { if (e.taxNoMissing) b.push('N° de taxe absent'); if (!e.receipt) b.push('Sans justificatif'); }
+  function shortDay(iso) { var d = new Date(iso + 'T12:00:00'); return (d.getDate() === 1 ? '1' : d.getDate()) + ' ' + tr(MONTHS_SHORT[d.getMonth()]); }
+  function badges(e) { // mots de la maquette : « à payer », « payée le 1 déc. », « facture jointe », « sans facture »
+    var b = [], inv = e.type === 'ach' || e.type === 'chg';
+    if (e.cancelled) b.push(tr('annulée')); else if (e.source === 'annulation') b.push(tr('annulation'));
+    else if (inv) b.push(e.paid ? tr('payée le') + ' ' + shortDay(e.paidOn) : tr('à payer'));
+    if (!e.cancelled && e.source === 'saisie' && inv) { b.push(tr(e.receipt ? 'facture jointe' : 'sans facture')); if (e.taxNoMissing) b.push(tr('n° de taxe absent')); }
     return b;
   }
   function visible(e) {
@@ -164,6 +168,8 @@
     return S.filter === 'all' || S.filter === e.type || (S.filter === 'nodoc' && (e.type === 'ach' || e.type === 'chg') && !e.receipt && !e.cancelled);
   }
   function pageSaisies(box) {
+    var vis = S.journal.entries.filter(visible), tot = vis.filter(function (e) { return !e.cancelled; }).reduce(function (a, e) { return a + e.total; }, 0);
+    box.appendChild(el('p', 'comptaDetailSub', vis.length + ' ' + tr(vis.length > 1 ? 'saisies' : 'saisie') + ' · ' + money(tot)));
     var add = TMT.ui.addBtn(tr('Saisir'), function () { openForm(); }); box.appendChild(add);
     var seg = el('div', 'cmpSeg comptaFilters'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Filtre'));
     FILTERS.forEach(function (f) {
@@ -180,7 +186,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : tr(CAT[e.category] || '')].concat(badges(e).map(tr)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -219,6 +225,7 @@
     sec('Charges d’exploitation', r.opex); line(tr('Charges'), r.charges, true);
     line(tr('Résultat'), r.result, true);
     box.appendChild(card);
+    if (!r.sales) box.appendChild(el('p', 'comptaDetailSub', tr('Les ventes sont alimentées par le Bilan de fin de journée (à venir).')));
   }
 
   // ----- Détail d'une saisie : écriture D/C, paiement, annulation -----
@@ -233,8 +240,13 @@
   }
   function openDetail(e) {
     var m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
-    var bs = badges(e); if (bs.length) m.body.appendChild(el('p', 'comptaDetailSub', bs.map(tr).join(' · ')));
+    if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
+    if (e.type === 'ach' || e.type === 'chg') {
+      var inv = el('div', 'comptaFacts');
+      [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : tr('À payer')], ['Facture', tr(e.receipt ? 'Jointe' : 'Absente')]].concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
+      m.body.appendChild(inv);
+    }
     var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg);
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
     if ((e.type === 'ach' || e.type === 'chg') && !e.cancelled && !e.paid) {
@@ -244,11 +256,11 @@
     if (!e.cancelled && e.source === 'saisie') {
       var cx = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
-        TMT.ui.confirm(tr('Annuler cette saisie ? Une écriture inverse sera ajoutée au journal ; rien n’est effacé.'), { danger: true, ok: tr('Annuler la saisie') }).then(function (ok) {
+        TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr('Annuler la saisie') }).then(function (ok) {
           if (ok) done(call('POST', '/api/compta/entries/' + e.id + '/cancel', { activityId: S.act }));
         });
       });
-      m.body.appendChild(cx);
+      m.body.appendChild(cx); m.body.appendChild(el('p', 'comptaDetailSub', tr('Une saisie enregistrée ne se supprime pas : l’annulation passe une écriture inverse, datée et signée.')));
     }
   }
 
@@ -265,17 +277,17 @@
     }
     function field(label, input) { var w = el('label', 'comptaField'); w.appendChild(el('span', 'comptaFieldLabel', tr(label))); w.appendChild(input); return w; }
     function text(key, ph, mode) { var i = el('input'); i.type = 'text'; i.value = F[key]; i.placeholder = ph ? tr(ph) : ''; if (mode) i.inputMode = mode; i.maxLength = 80; i.autocomplete = 'off'; i.addEventListener('input', function () { F[key] = i.value; refresh(); }); return i; }
-    function missing() {
-      if (F.type === 'enc') return (toCents(F.card || '0') == null || toCents(F.cash || '0') == null) ? 'Indiquez des montants valides' : ((toCents(F.card || '0') + toCents(F.cash || '0')) > 0 ? '' : 'Indiquez le montant encaissé');
-      if (!F.supplier.trim()) return 'Indiquez le fournisseur';
-      var c = toCents(F.amount); if (!c || c <= 0) return 'Indiquez le montant';
-      return '';
+    function missing() { // « Il manque : fournisseur, montant » (libellé de la maquette)
+      var m = [];
+      if (F.type === 'enc') { var k = toCents(F.card || '0'), h = toCents(F.cash || '0'); if (k == null || h == null || k + h <= 0) m.push('montant'); }
+      else { if (!F.supplier.trim()) m.push('fournisseur'); var c = toCents(F.amount); if (!c || c <= 0) m.push('montant'); }
+      return m.length ? tr('Il manque') + ' : ' + m.map(tr).join(', ') : '';
     }
     var recap = null;
-    function refresh() { var w = missing(); save.textContent = w ? tr(w) : tr('Enregistrer'); save.disabled = !!w; save.classList.toggle('cmpBtnInactif', !!w); if (recap) paintRecap(); }
+    function refresh() { var w = missing(); save.textContent = w || tr('Enregistrer'); save.disabled = !!w; save.classList.toggle('cmpBtnInactif', !!w); if (recap) paintRecap(); }
     function paintRecap() {
       recap.textContent = ''; var c = toCents(F.amount) || 0, t = taxes(c, F.taxMode);
-      [['TPS', t.tps], ['TVQ', t.tvq], ['Total', t.total]].forEach(function (r) { var row = el('div', 'comptaRow' + (r[0] === 'Total' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', money(r[1]))); recap.appendChild(row); });
+      [['TPS', t.tps], ['TVQ', t.tvq], ['Total payé', t.total]].forEach(function (r) { var row = el('div', 'comptaRow' + (r[0] === 'Total payé' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', money(r[1]))); recap.appendChild(row); });
     }
     function paint() {
       b.textContent = ''; recap = null;
@@ -290,7 +302,7 @@
         var sel = el('select'); CATS[F.type].forEach(function (k) { var o = el('option', null, tr(CAT[k])); o.value = k; if (F.category === k) o.selected = true; sel.appendChild(o); }); sel.addEventListener('change', function () { F.category = sel.value; });
         b.appendChild(field('Catégorie', sel));
         b.appendChild(field('Montant avant taxes', text('amount', '0,00', 'decimal')));
-        var tx = seg('Taxes', TAXES, function () { return F.taxMode; }, function (v) { F.taxMode = v; }); tx.classList.add('comptaTaxSeg'); b.appendChild(tx);
+        var tsel = el('select'); TAXES.forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.taxMode === k[0]) o.selected = true; tsel.appendChild(o); }); tsel.addEventListener('change', function () { F.taxMode = tsel.value; paint(); }); b.appendChild(field('Taxes', tsel));
         recap = el('div', 'comptaRecap cmpGlass'); b.appendChild(recap);
         if (F.taxMode === 'tps' || F.taxMode === 'tpstvq') {
           b.appendChild(field('N° de TPS', text('tpsNo', '123456789 RT0001')));

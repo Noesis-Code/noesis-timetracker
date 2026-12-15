@@ -40,7 +40,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `simplifications/` : `propositions.md`, liste vivante unique des propositions de simplification (S1 à S15 et suivantes).
 - `fonctionnalites/` : `comptabilite.md` (module Comptabilité, lot 1 : interrupteur par activité, journal, saisies, résultats), `rendez-vous.md` (prise de rendez-vous, phase 1), `chantiers-planifies.md`, les 5 tâches planifiées qui font avancer les chantiers (rythme, exécution, rapports, rotation), `captures-chantiers.md` (une capture 390 px par chantier), `tiroir-taches.md` (tiroir des tâches mis de côté le 6 nov. 2026, code au repos dans `repos-tiroir/`).
 - [ia/strategie-modele.md](ia/strategie-modele.md) : stratégie d'une catégorie en modèle modulable (six familles, règles signal/seuil/action, défauts Noèsis, héritage, ce qui est actif).
-- `img/`, `maquettes/` : images et maquettes.
+- `img/`, `maquettes/` : images et maquettes (dont `maquettes/comptabilite.html`, module Comptabilité, maquette complète de Gaspard dont seul le lot 1 est codé ; captures `img/compta-lot1-compare-*.png` = maquette contre app).
 - [legal/propositions-comptes-entreprise-2026-10-30.md](legal/propositions-comptes-entreprise-2026-10-30.md) : propositions de mise à jour des CGU et de la politique pour les comptes entreprise (à faire relire par un juriste)
 - [legal/adresses-publiques.md](legal/adresses-publiques.md) : adresses web publiques de la politique, des CGU et des mentions légales (App Store, Google Play), générées sans dupliquer le texte
 - [legal/renommage-noesis-2026-11-01.md](legal/renommage-noesis-2026-11-01.md) : le nom du produit est « Noèsis » seul depuis le 1er novembre 2026, sans changement de fond
