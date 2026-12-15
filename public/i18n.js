@@ -781,7 +781,6 @@
     'Déplacer cette activité': 'Move this activity',
     'Déplacer ce projet': 'Move this project',
     'Changer la couleur': 'Change the colour',
-    'Entrez votre activité': 'Enter your activity',
     'Supprimer cette activité': 'Delete this activity',
     'Partager': 'Share',
     'Séparer': 'Split off',

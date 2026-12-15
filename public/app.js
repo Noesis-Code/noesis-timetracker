@@ -1855,7 +1855,7 @@
     var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = act.color;
     var tx = document.createElement('span'); tx.className = 'onbAddedName';
     var nm = document.createElement('b'); nm.textContent = act.name; var sub = document.createElement('small'); sub.textContent = onbSubtitle(act); tx.appendChild(nm); tx.appendChild(sub);
-    var pen = document.createElement('span'); pen.className = 'onbAddedPen'; pen.setAttribute('aria-hidden', 'true'); pen.textContent = '✎';
+    var pen = document.createElement('span'); pen.className = 'historyRowIconBtn activityEditPen onbAddedPen'; pen.setAttribute('aria-hidden', 'true'); pen.innerHTML = TMT.ui.editIcon(); // même icône et même classes que la ligne de Réglages
     row.appendChild(dot); row.appendChild(tx); row.appendChild(pen); box.appendChild(row);
     row.addEventListener('click', function () {
       onbRollAll();
@@ -1886,7 +1886,7 @@
     var sw = document.createElement('div'); sw.className = 'colorSwatches'; if (!guided) sw.classList.add('hidden');
     var params = document.createElement('div'); params.className = 'onbParams';
     var made = null, busy = false, lastName = '';
-    inp.placeholder = t('Entrez votre activité');
+    inp.placeholder = t("Nom de l'activité");
     // Aperçu des paramètres (inactif) tant que l'activité n'est pas créée : mêmes lignes que la fiche, remplacées à la création.
     ['Catégories', 'Membres'].forEach(function (k) { var r = document.createElement('div'); r.className = 'activityEditRow onbStub'; var l = document.createElement('span'); l.textContent = t(k); var c = document.createElement('span'); c.className = 'cmpChev'; c.setAttribute('aria-hidden', 'true'); r.appendChild(l); r.appendChild(c); params.appendChild(r); });
     var stubAdv = document.createElement('div'); stubAdv.className = 'activityEditAdvToggle cmpToggle onbStub'; var sa = document.createElement('span'); sa.textContent = t('Avancé'); var sc = document.createElement('span'); sc.className = 'cmpChev'; stubAdv.appendChild(sa); stubAdv.appendChild(sc); params.appendChild(stubAdv);
