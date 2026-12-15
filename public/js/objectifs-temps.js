@@ -555,9 +555,10 @@
     bub.appendChild(b1); bub.appendChild(pill);
     band = el('div', 'otBand');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    wrap.appendChild(frame);
     var slotEl = document.getElementById('tabbarSlot'); // la rangée remplace la barre des volets repliée : elle vit dans son emplacement (js/barre-volets.js, mode « graph »), le « + » la déploie en volets
     if (slotEl) { bub.classList.add('tabbarGraph'); bub.id = 'tabbarGraph'; slotEl.appendChild(bub); } else wrap.appendChild(bub);
-    wrap.appendChild(frame); wrap.appendChild(band);
+    wrap.appendChild(band);
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderMode(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);

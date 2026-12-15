@@ -396,10 +396,10 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     wsel.value = d.ctl.cats.categories[0].key; wsel.fire('change', {});
     const poleN = live.filter((o) => o.activity.id === first.id && o.poleKey === d.ctl.cats.categories[0].key).length;
     assert(!!S.scope && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
-    assert(/›/.test(q(W, 'otActName')._text), 'la bulle d’activité indique « activité › pôle »');
+    assert(/›/.test(q(W, 'otAct').getAttribute('aria-label') || ''), 'la bulle d’activité (pastille seule) nomme « activité › pôle » pour les lecteurs d’écran');
     wsel.value = '__all'; wsel.fire('change', {}); assert(S.scope === null, '« Toute l’activité » retire le filtre');
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
-    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /^\d+ activités$|^Toutes$/.test(q(W, 'otActName')._text) && qa(body(), 'goalsPlacementWhere').length === 1, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom « n activités » ou « Toutes », plus de pôle/secteur');
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /(d+ activitS{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'goalsPlacementWhere').length === 1, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
     assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();
