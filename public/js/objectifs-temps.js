@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'P', ana: 0, tana: 0, acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
-  var wrap = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var wrap = null, modeEl = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -545,7 +545,7 @@
     var frame = el('div', 'otFrame'), top = el('div', 'otTop'), mode = el('div', 'otMode cmpGlass');
     segA = el('button', null, tr('Analyse')); segP = el('button', null, tr('Prévision'));
     [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].type = 'button'; a[0].addEventListener('click', function () { setMode(a[1]); }); mode.appendChild(a[0]); });
-    top.appendChild(mode);
+    modeEl = mode; mode.classList.add('otModeTop', 'hidden'); var tb = document.getElementById('topbar'); if (tb) tb.appendChild(mode); else top.appendChild(mode); // pilule au centre de la barre du haut, entre le profil et les réglages (15 déc. 2026, Émilien)
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     legend = el('div', 'otLegend hidden');
@@ -583,13 +583,13 @@
   function show(container) {
     build(container); if (!wrap) return;
     st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'P'; st.cmp = false; st.ana = st.tana = 0; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
-    wrap.classList.remove('hidden');
+    wrap.classList.remove('hidden'); modeEl.classList.remove('hidden');
     resetView(); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();
   }
   function hide() {
     st.shown = false; st.seq += 1; closeSheet(); closeBand();
-    if (wrap) wrap.classList.add('hidden');
+    if (wrap) { wrap.classList.add('hidden'); if (modeEl) modeEl.classList.add('hidden'); }
   }
   TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
