@@ -115,3 +115,14 @@ html.noCommunityBar #whoami { display: none; }
   .tabbarPill, html.barOpen .tabbarPill, :root[data-theme] .tabbar .tabBtn, :root[data-theme] .tabbar .tabBtn.active::before { transition: none; }
   html.barOpen .tabbarPill .tabBtn, .tabbarSlot[data-mode="edit"] > .tabbarModify { animation: none; opacity: 1; transform: none; }
 }
+
+/* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou en dégradé (fort en haut, nul en bas) et une teinte très légère. Aucun trait, aucune bande pleine. */
+.topbar::before {
+  inset: 0 0 -18px; background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 14%, transparent), transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+/* Réglages : l'opacité (verre de la barre des volets) seulement à l'INTÉRIEUR de l'engrenage, rond, sans trait extérieur. Le profil à gauche ne change pas. */
+:root .topbarDefault #profileSettingsBtn.topIconBtn {
+  border-radius: 50%; background: var(--glass-bg) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important; border: 0 !important; box-shadow: none !important;
+}
