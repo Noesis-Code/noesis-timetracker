@@ -12,11 +12,12 @@ assert(S.normalizeEmail('  A+B@Exemple.COM ') === 'a+b@exemple.com', 'courriel :
 ['', 'abc', '12345', '123-45'].forEach((p) => assert(!S.isValidPhone(p), 'téléphone refusé : ' + p));
 assert(S.normalizePhone('  514   555 1234 ') === '514 555 1234', 'téléphone : espaces normalisés');
 
-assert(S.passwordProblem('a'.repeat(9)) === 'Le mot de passe doit avoir 10 caractères ou plus.', 'mot de passe 9 caractères : message exact');
-assert(S.passwordProblem('a'.repeat(10)) === '', 'mot de passe 10 caractères accepté (aucune autre exigence)');
-assert(auth.checkPasswordStrength('a'.repeat(9)).error === 'Le mot de passe doit avoir 10 caractères ou plus.', 'serveur : même message');
-assert(auth.checkPasswordStrength('toutenminuscule').ok, 'serveur : pas d\'exigence de majuscule/chiffre/symbole');
-assert(/trop courant/.test(auth.checkPasswordStrength('azerty-qwerty-x').error), 'mot de passe courant : le message dit « trop courant »');
+assert(S.passwordProblem('a'.repeat(9)) === '10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.', 'mot de passe 9 caractères : message exact');
+assert(S.passwordProblem('a'.repeat(10)) !== '', 'mot de passe sans majuscule/chiffre/symbole refusé');
+assert(S.passwordProblem('Aa1!aaaaaa') === '', 'mot de passe 10 caractères avec les quatre classes accepté');
+assert(auth.checkPasswordStrength('a'.repeat(9)).error === '10 caractères ou plus, avec majuscule, minuscule, chiffre et symbole.', 'serveur : même message');
+assert(!auth.checkPasswordStrength('toutenminuscule').ok, 'serveur : mêmes classes exigées');
+assert(auth.checkPasswordStrength('Azerty-123456-Ok!').ok, 'plus de liste de mots courants');
 
 // Collage : rien dans l'app ne doit empêcher de coller dans un champ (aucun écouteur paste/beforeinput, sélection de texte permise, gestes globaux sans effet sur les champs).
 const fsx = require('fs'), pathx = require('path');

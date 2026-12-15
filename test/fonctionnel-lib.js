@@ -10,13 +10,17 @@ function makeCounter() {
   return c;
 }
 
+const MAIL_DIRS = new Map();
 async function startServer() {
   const dir = require('./lib/tmpdir').mkTmp('tmt-fonc-');
   const port = require('./lib/freeport')();
   const env = Object.assign({}, process.env, {
     NOESIS_DATA_DIR: dir, PORT: String(port), NOESIS_HOST: '127.0.0.1',
     ANTHROPIC_API_KEY: '', RAILWAY_ENVIRONMENT_NAME: '', NODE_ENV: 'test', NOESIS_BACKDATE_LIMIT_OFF: '1',
+    NOESIS_MAIL_DIR: process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail'), // les courriels (codes de connexion) sont écrits ici au lieu d'être envoyés
   });
+  const mailDir = process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail');
+  fs.mkdirSync(mailDir, { recursive: true });
   const child = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
@@ -28,6 +32,7 @@ async function startServer() {
     if (i === 99) { child.kill(); throw new Error('serveur non démarré : ' + out); }
   }
   const stop = () => { child.kill(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignoré */ } };
+  MAIL_DIRS.set(base, mailDir);
   return { base, dir, stop, child };
 }
 
@@ -44,7 +49,36 @@ function client(base, tz) {
     try { json = await res.json(); } catch (e) { /* corps non JSON */ }
     return { status: res.status, body: json, headers: res.headers };
   }
-  return { setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post: (u, b) => call('POST', u, b || {}), put: (u, b) => call('PUT', u, b || {}), del: (u, b) => call('DELETE', u, b) };
+  // Connexion par code (10 déc. 2026) : demande le code, le lit dans le dossier des courriels de test, puis le soumet (avec le mot de passe si le compte en a un).
+  async function codeLogin(email, password) {
+    await call('POST', '/api/email-code', { email });
+    const dir = MAIL_DIRS.get(base);
+    const mails = fs.readdirSync(dir).sort().map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8'))).filter((m) => m.to === String(email).toLowerCase());
+    const code = mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
+    const v = await call('POST', '/api/email-verify', { email, code, lang: 'fr', v: 2 });
+    if (v.status !== 200 || !v.body || v.body.state !== 'login') return v; // compte neuf ou sans mot de passe : preuve seulement, aucune session
+    if (password === undefined) return { status: 200, body: Object.assign({ needsPassword: true }, v.body), headers: v.headers };
+    return call('POST', '/api/session/login-password', { proof: v.body.proof, password });
+  }
+  // Compte neuf ou sans mot de passe (client actuel) : code -> preuve -> premier mot de passe avec consentement = session.
+  async function codeCreate(email, password) {
+    const v = await codeLogin(email);
+    if (!v.body || !v.body.proof) return v;
+    const r = await call('POST', '/api/profile/' + v.body.id + '/set-pin', { pin: password, termsAccepted: true, proof: v.body.proof });
+    return { status: v.status, body: Object.assign({ isNew: v.body.isNew }, r.body), headers: r.headers, setPinStatus: r.status };
+  }
+  // Création de profil (POST /api/profile) : le courriel doit être prouvé par un code. Sauf si le test fournit lui-même emailCode (même vide, pour tester le refus), on le demande et on le lit ici.
+  async function proveEmail(email) {
+    await call('POST', '/api/email-code', { email });
+    const mails = fs.readdirSync(MAIL_DIRS.get(base)).sort().map((n) => JSON.parse(fs.readFileSync(path.join(MAIL_DIRS.get(base), n), 'utf8'))).filter((m) => m.to === String(email).trim().toLowerCase());
+    return mails.length ? (mails[mails.length - 1].text.match(/[0-9]{6}/) || [])[0] : '';
+  }
+  async function post(u, b) {
+    b = b || {};
+    if (u === '/api/profile' && !('emailCode' in b) && b.email) b = Object.assign({}, b, { emailCode: await proveEmail(b.email) });
+    return call('POST', u, b);
+  }
+  return { codeLogin, codeCreate, proveEmail, setTz: (z) => { tz = z; }, get: (u) => call('GET', u), post, put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b || {}), del: (u, b) => call('DELETE', u, b) };
 }
 
 // Crée un profil (connecte le client) puis une activité personnelle.

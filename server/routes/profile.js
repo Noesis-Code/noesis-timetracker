@@ -5,8 +5,9 @@ const { makePinRecord, verifyPinRecord, isValidPinFormat, checkPasswordStrength,
 const { isInPalette, pairedColor } = require('../lib/theme');
 const { MAX_ATTACHMENTS_PER_NOTE, validateAttachmentPayload } = require('../lib/attachments');
 const { notifyCommunityPost } = require('../lib/push');
-const { bumpSessionEpoch, setSessionCookie, requireAuth } = require('../lib/session');
+const { bumpSessionEpoch, setSessionCookie, requireAuth, hasRecentReauth } = require('../lib/session');
 const { deleteAccountData } = require('../lib/accountdeletion');
+const { createUser } = require('../lib/usercreate');
 const { PRIVACY_VERSION, TERMS_VERSION, MARKETING_CONSENT_VERSION, AI_NOTICE_VERSION } = require('../lib/legalversions');
 // Export de mes données personnelles (7 septembre 2026) — voir GET
 // /profile/export plus bas et l'en-tête de server/lib/dataexport.js pour le
@@ -37,7 +38,9 @@ const MAX_POST_LENGTH = 2000;
 // Validation volontairement légère (format uniquement) : pas de vérification
 // réelle (aucun SMS/email de confirmation envoyé) — juste de quoi filtrer
 // une saisie manifestement incomplète ou invalide.
-const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone } = require('../../public/js/saisie'); // règles uniques de saisie
+const { isValidEmail, normalizeEmail, isValidPhone, normalizePhone, toE164 } = require('../../public/js/saisie'); // règles uniques de saisie
+const emailCode = require('../lib/emailcode');
+const loginProof = require('../lib/loginproof');
 
 // Langues proposées par l'interface (voir public/i18n.js). Le français est
 // la langue par défaut de tout nouveau compte depuis le 9 septembre 2026
@@ -350,7 +353,7 @@ function loginIpLimited(ip) {
   return e.n > LOGIN_IP_LIMIT;
 }
 router.get('/users', (req, res) => {
-  if (usersRateLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de recherches. Réessaie dans une minute.' });
+  if (usersRateLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de recherches. Réessayez dans une minute.' });
   const q = (req.query.q || '').trim();
   if (q) {
     if (q.length < USERS_SEARCH_MIN_LENGTH) return res.json([]);
@@ -412,13 +415,18 @@ router.post('/profile', (req, res) => {
   if (!lastName) return res.status(400).json({ error: 'Le nom de famille est requis.' });
 
   const phone = normalizePhone(req.body.phone);
-  if (!isValidPhone(phone)) return res.status(400).json({ error: 'Indique un numéro de téléphone avec au moins 7 chiffres.' });
+  if (!isValidPhone(phone)) return res.status(400).json({ error: 'Indiquez un numéro de téléphone avec au moins 7 chiffres.' });
 
   const email = normalizeEmail(req.body.email);
-  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
+
+  // Preuve de possession du courriel (10 déc. 2026) : sans le code à 6 chiffres reçu à cette adresse (/email-code), aucun compte n'est créé.
+  // Vérifiée avant les contrôles d'unicité (aucune énumération des courriels existants) ; le code n'est consommé qu'à la création.
+  const proof = String(req.body.emailCode || '').trim();
+  if (!/^[0-9]{6}$/.test(proof) || !emailCode.check(email.toLowerCase(), proof, 'login', req.ip || 'inconnu')) return res.status(403).json({ error: 'Confirmez votre courriel avec le code reçu.', needsCode: true });
 
   const pin = (req.body.pin || '').trim();
-  const strength = checkPasswordStrength(pin, { name, lastName, email });
+  const strength = checkPasswordStrength(pin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
 
   // Unicité : la PAIRE prénom + nom de famille (8 septembre 2026, décision
@@ -430,18 +438,17 @@ router.post('/profile', (req, res) => {
   const existing = db.prepare(
     'SELECT id FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE'
   ).get(name, lastName);
-  if (existing) return res.status(409).json({ error: `"${name} ${lastName}" existe déjà. Choisis un autre prénom ou nom, ou récupère ton profil si c'est toi.` });
+  if (existing) return res.status(409).json({ error: `"${name} ${lastName}" existe déjà. Choisissez un autre prénom ou nom, ou récupérez votre profil si c'est vous.` });
 
   // 10 oct. 2026 : adresse déjà utilisée = message clair (avant, erreur 500 HTML illisible côté appli).
   const emailTaken = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE').get(email);
-  if (emailTaken) return res.status(409).json({ error: 'Cette adresse courriel est déjà associée à un profil. Récupère ton profil (« J\'ai déjà un profil sur cette app ») ou utilise une autre adresse.' });
+  if (emailTaken) return res.status(409).json({ error: 'Cette adresse courriel est déjà associée à un profil. Récupérez votre profil (« J\'ai déjà un profil sur cette app ») ou utilisez une autre adresse.' });
 
   // Trame 5 : preuve d'acceptation — refus côté serveur si la case CGU/Politique n'est pas cochée.
-  if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'Tu dois accepter les conditions d\'utilisation et la politique de confidentialité.' });
+  if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
 
-  const id = randomUUID();
   // Sécurité : la couleur doit faire partie de la palette du thème de
   // création ('dark') — une valeur libre serait stockée telle quelle puis
   // réinjectée sans échappement (style="background:<color>") dans de
@@ -451,23 +458,18 @@ router.post('/profile', (req, res) => {
     return res.status(400).json({ error: 'Couleur invalide.' });
   }
   const color = (req.body.color || pickColor());
-  const createdAt = new Date().toISOString();
+  if (!emailCode.consume(email.toLowerCase(), 'login')) return res.status(403).json({ error: 'Confirmez votre courriel avec le code reçu.', needsCode: true }); // usage unique
   // shareProfile démarre toujours à 1 : le partage de profil avec ses
   // abonnés n'est plus un choix (voir le commentaire sur PUT ci-dessous et
   // la migration correspondante dans server/db.js pour les profils déjà
   // existants créés avant ce changement).
   // Trames 2/4/5 : consentement commercial (absent = faux), annuaire de connexion (valeur de la case), preuve d'acceptation.
-  const marketingConsent = req.body.marketingConsent === true ? 1 : 0;
-  const directoryConsent = req.body.directoryConsent === true ? 1 : 0;
-  db.prepare('INSERT INTO users (id, name, lastName, phone, email, color, createdAt, pin, theme, shareProfile, lang, marketingConsent, marketingConsentAt, marketingConsentVersion, directoryConsent, termsAcceptedAt, termsVersion, privacyVersion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, name, lastName, phone, email, color, createdAt, makePinRecord(pin), 'dark', lang, marketingConsent, createdAt, MARKETING_CONSENT_VERSION, directoryConsent, createdAt, TERMS_VERSION, PRIVACY_VERSION);
-  db.prepare('UPDATE users SET passwordStrong = 1 WHERE id = ?').run(id); // mot de passe fort dès la création
-  if (req.body.accountType === 'entreprise') db.prepare("UPDATE users SET accountType = 'entreprise' WHERE id = ?").run(id); // entreprise ou individu (défaut)
-  db.prepare('UPDATE users SET modules = ?, modulesChosen = 0 WHERE id = ?').run(JSON.stringify(require('../lib/modules').defaults()), id); // défaut nouveau compte : NEW_ACCOUNT_DEFAULT_MODULES
+  const { id, createdAt, marketingConsent, directoryConsent } = createUser({ name, lastName, phone, email, color, pin, lang, marketingConsent: req.body.marketingConsent === true, directoryConsent: req.body.directoryConsent === true, accountType: req.body.accountType });
   // Système de session (chantier 1) : la création d'un profil vaut
   // connexion — le témoin posé ici est ce qui authentifiera ensuite chaque
   // appel de ce profil, plutôt que l'id renvoyé ci-dessous (gardé pour
   // l'affichage côté client, plus jamais comme preuve d'identité serveur).
+  db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), id); // courriel prouvé par le code consommé plus haut
   setSessionCookie(req, res, id);
   res.status(201).json({ id, name, lastName, phone, email, color, createdAt, theme: 'dark', lang, shareProfile: true, avatar: null, contactShareEmail: false, contactSharePhone: false, communityNotifyEnabled: true, marketingConsent: !!marketingConsent, marketingConsentAt: createdAt, marketingConsentAsked: true, directoryConsent: !!directoryConsent });
 });
@@ -493,7 +495,7 @@ function postAttachmentsFor(postId) {
 router.get('/profile/posts', (req, res) => {
   // Sécurité (chantier 1) : c'est le fil du profil COURANT (celui de
   // l'appelant), plus jamais un userId annoncé par le client.
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -520,10 +522,10 @@ router.get('/profile/posts', (req, res) => {
 // périmètre exact (ce qui est inclus, ce qui est strictement exclu parce
 // qu'appartenant à un tiers) est documenté dans server/lib/dataexport.js.
 router.get('/profile/export', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   // Confidentialité (30 oct. 2026) : l'export contient des noms de tiers (employés du module Horaire) ; servi seulement
   // après une revérification du mot de passe sur cette session (POST /api/session/reauth, moins de 5 min).
-  if (!require('../lib/session').hasRecentReauth(req)) return res.status(403).json({ error: 'Confirme ton mot de passe pour exporter tes données.', needsReauth: true });
+  if (!require('../lib/session').hasRecentReauth(req)) return res.status(403).json({ error: 'Confirmez votre mot de passe pour exporter vos données.', needsReauth: true });
   const data = buildUserExport(req.userId);
   if (!data) return res.status(404).json({ error: 'Profil introuvable.' });
   const fileDate = new Date().toISOString().slice(0, 10);
@@ -542,17 +544,109 @@ router.get('/profile/export', (req, res) => {
 // (comme /public) : elle sert aussi à afficher l'identité publique d'un
 // tiers, seuls les trois champs sensibles sont gated.
 router.get('/profile/:id', (req, res) => {
-  const user = db.prepare('SELECT id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown FROM users WHERE id = ?').get(req.params.id);
+  const user = db.prepare('SELECT onboardingStartedAt, id, name, lastName, phone, email, color, createdAt, theme, lang, shareProfile, avatar, contactShareEmail, contactSharePhone, communityNotifyEnabled, marketingConsent, marketingConsentAt, directoryConsent, aiNoticeVersion, accountType, hideCompany, companyName, managerName, scoreShared, communitiesShown, profileType, profileDetail, onboardingStep, phoneVerifiedAt FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   const isOwner = req.userId === user.id;
   if (isOwner && user.hideCompany) { user.name = user.companyName || user.name; user.lastName = user.managerName || user.lastName; } // le titulaire voit le vrai nom de son entreprise ; les autres, seulement le responsable
-  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+  res.json({ id: user.id, name: user.name, lastName: isOwner ? (user.lastName || null) : null, phone: isOwner ? (user.phone || null) : null, email: isOwner ? (user.email || null) : null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled, ...(isOwner ? { phoneVerified: !!user.phoneVerifiedAt, hasPassword: !!db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin, needsPassword: !db.prepare('SELECT pin FROM users WHERE id = ?').get(user.id).pin && (!user.onboardingStep || !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id)), scoreShared: !!user.scoreShared, communitiesShown: !!user.communitiesShown, accountType: user.accountType, profileType: profileTypeOut(user.profileType), profileDetail: profileDetailOut(user), onboardingStep: user.onboardingStep || null, arrivalFresh: isOwner && isFreshArrival(user), hideCompany: !!user.hideCompany, marketingConsent: !!user.marketingConsent, marketingConsentAt: user.marketingConsentAt || null, marketingConsentAsked: !!user.marketingConsentAt, directoryConsent: !!user.directoryConsent, aiNoticeVersion: user.aiNoticeVersion || null, aiNoticeCurrentVersion: AI_NOTICE_VERSION } : {}) });
+});
+
+// Parcours d'arrivée d'un nouveau compte : profil -> détails -> IA -> activités. Le serveur garde l'étape en cours (reprise après une sortie) ; NULL = terminé.
+const ONB_STEPS = ['profil', 'details', 'faceid', 'ia', 'activites']; // 'faceid' ajoutée le 13 déc. 2026 (Face ID, sans validation serveur) ; les comptes restés à 'ia' ou plus loin ne sont pas touchés
+const PROFILE_TYPES = ['affaires', 'art', 'carriere', 'etudes', 'famille', 'sante', 'autre', 'entreprise', 'etudiant', 'independant', 'parent']; // 12 déc. 2026 : domaines ; les 4 dernières = anciennes valeurs, toujours acceptées
+const LEGACY_PROFILE = { entreprise: 'affaires', independant: 'affaires', etudiant: 'etudes', parent: 'famille' }; // converties à la lecture (rien n'est réécrit en base)
+// Domaine d'une entreprise (Détails) : liste fermée, clés sans accent ; les libellés sont traduits côté client.
+const COMPANY_DOMAINS = ['agriculture', 'commerce', 'construction', 'culture', 'education', 'finance', 'immobilier', 'industrie', 'minier', 'restauration', 'sante', 'services', 'technologie', 'transport', 'autre'];
+const profileTypeOut =(v) => (v ? (LEGACY_PROFILE[v] || v) : null);
+const profileDetailOut = (u) => u.profileDetail || (u.profileType === 'entreprise' || u.profileType === 'independant' ? u.profileType : null);
+// La paire prénom + nom de famille est unique (base). Nom de famille laissé vide si le prénom est libre ; sinon un repère court « #a3f9 », jamais un refus.
+function freeLastName(name, selfId) {
+  const taken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, selfId || '');
+  let out = '';
+  for (let n = 0; taken(out) && n < 50; n++) out = '#' + randomUUID().slice(0, 4 + (n >> 3));
+  return out;
+}
+router.put('/profile/onboarding', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  const user = db.prepare('SELECT id, name, lastName, accountType, profileType, profileDetail, onboardingStep, termsAcceptMethod, pin, phoneVerifiedAt FROM users WHERE id = ?').get(req.userId);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  const body = req.body || {};
+  const step = ONB_STEPS.indexOf(body.step);
+  if (step === -1) return res.status(400).json({ error: 'Étape invalide.' });
+  const cur = ONB_STEPS.indexOf(user.onboardingStep);
+  const out = (u) => res.json({ ok: true, onboardingStep: u.onboardingStep || null, name: u.name, lastName: u.lastName || null, accountType: u.accountType, profileType: profileTypeOut(u.profileType), profileDetail: profileDetailOut(u) });
+  // ✕ de l'arrivée (11 déc. 2026) : recul d'UNE étape (jamais en avant, jamais sans parcours en cours). L'étape de reprise redescend ; aucune réponse n'est effacée ici.
+  if (body.back === true) {
+    if (!user.onboardingStep || step !== cur - 1) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep || null });
+    db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(ONB_STEPS[step], user.id);
+    return out(db.prepare('SELECT name, lastName, accountType, profileType, profileDetail, onboardingStep FROM users WHERE id = ?').get(user.id));
+  }
+  if (!user.onboardingStep || step < cur) return out(user); // déjà passée : rien à refaire
+  if (step > cur) return res.status(400).json({ error: 'Étape invalide.', onboardingStep: user.onboardingStep });
+  if (body.step === 'profil') {
+    if (PROFILE_TYPES.indexOf(body.profileType) === -1) return res.status(400).json({ error: 'Choisissez un profil.' });
+    if (!user.pin) return res.status(400).json({ error: 'Créez votre mot de passe pour continuer.', needsPassword: true }); // obligatoire pour tout nouveau compte, quel que soit le fournisseur
+    const alreadyExplicit = user.termsAcceptMethod === 'explicite'; // donné à l'étape du mot de passe (set-pin), seul endroit où la case existe
+    if (!alreadyExplicit && body.termsAccepted !== true) return res.status(400).json({ error: 'Acceptez les conditions et la politique de confidentialité pour continuer.', needsPassword: true }); // Loi 25 : consentement explicite (case cochée)
+    // « Affaires » : statut (entreprise | independant | autre) ; « Autre » : domaine en quelques mots. Le compte reste individuel (le nom d'entreprise est seulement le nom saisi à Détails).
+    let detail = String(body.profileDetail || '').replace(/[ -]/g, '').trim().slice(0, 80) || null;
+    if (body.profileType === 'affaires' && ['entreprise', 'independant', 'autre'].indexOf(detail) === -1) detail = null;
+    if (['affaires', 'autre'].indexOf(body.profileType) === -1) detail = null;
+    db.prepare('UPDATE users SET profileDetail = ? WHERE id = ?').run(detail, user.id);
+    db.prepare('UPDATE users SET profileType = ?, accountType = ?, termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(body.profileType, body.profileType === 'entreprise' ? 'entreprise' : 'individu', new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
+  } else if (body.step === 'details') {
+    if (!user.phoneVerifiedAt) return res.status(400).json({ error: 'Vérifiez votre numéro de téléphone pour continuer.', needsPhone: true }); // numéro obligatoire et confirmé par texto (11 déc. 2026)
+    const clean = (v) => String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 60);
+    const name = clean(body.name);
+    if (!name) return res.status(400).json({ error: 'Indiquez votre prénom.' });
+    // Entreprise (Affaires > Entreprise ; le compte reste individuel, 12 déc. 2026) : nom de l'entreprise + domaine en plus (liste fermée).
+    const isCompany = (profileTypeOut(user.profileType) === 'affaires' && user.profileDetail === 'entreprise');
+    let companyName = null, companyDomain = null;
+    if (isCompany) {
+      companyName = clean(body.companyName);
+      if (!companyName) return res.status(400).json({ error: "Indiquez le nom de l'entreprise." });
+      companyDomain = String(body.companyDomain || '');
+      if (COMPANY_DOMAINS.indexOf(companyDomain) === -1) return res.status(400).json({ error: 'Choisissez un domaine.' });
+    }
+    // Nom de famille facultatif côté serveur (anciens comptes) ; la paire prénom + nom est unique : en cas de doublon, repère court « #a3f9 ».
+    let lastName = clean(body.lastName);
+    const pairTaken = (l) => db.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE AND lastName = ? COLLATE NOCASE AND id != ?').get(name, l, user.id);
+    if (!lastName) lastName = freeLastName(name, user.id);
+    else { const base = lastName.slice(0, 50); for (let n = 0; pairTaken(lastName) && n < 50; n++) lastName = base + ' #' + randomUUID().slice(0, 4 + (n >> 3)); }
+    db.prepare('UPDATE users SET name = ?, lastName = ?, companyName = ?, companyDomain = ?, address = ?, shareProfile = 1 WHERE id = ?').run(name, lastName, companyName, companyDomain, String(body.address || '').replace(/[ -]/g, '').trim().slice(0, 200) || null, user.id); // shareProfile : valeur par défaut des comptes, rétablie ici (0 pendant le début du parcours)
+  }
+  const next = ONB_STEPS[step + 1] || null;
+  db.prepare('UPDATE users SET onboardingStep = ? WHERE id = ?').run(next, user.id);
+  out(db.prepare('SELECT name, lastName, accountType, profileType, profileDetail, onboardingStep FROM users WHERE id = ?').get(user.id));
+});
+
+// ✕ depuis Profil (12 déc. 2026) : retour à « Commencer ». Efface UNIQUEMENT ce que l'arrivée du compte courant a créé (type de profil, nom/prénom, passkeys, jetons IA, activités créés depuis onboardingStartedAt) et remet l'arrivée à Profil. Jamais : courriel, mot de passe, consentements, téléphone vérifié, user_oauth, sessions. Idempotent ; sans effet si l'arrivée est terminée.
+router.post('/profile/onboarding/restart', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  const user = db.prepare('SELECT id, email, onboardingStep, onboardingStartedAt FROM users WHERE id = ?').get(req.userId);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  if (!user.onboardingStep) return res.json({ ok: true, onboardingStep: null }); // arrivée terminée : rien n'est touché
+  const since = user.onboardingStartedAt || '';
+  const origName = ((user.email || '').split('@')[0] || 'Moi').slice(0, 40); // nom d'origine du compte : le préfixe du courriel
+  db.exec('BEGIN');
+  try {
+    db.prepare("UPDATE users SET profileType = NULL, profileDetail = NULL, accountType = 'individu', onboardingStep = 'profil', name = ?, lastName = ?, shareProfile = 0, onboardingStartedAt = ? WHERE id = ?").run(origName, freeLastName(origName, user.id), since || new Date().toISOString(), user.id);
+    if (since) {
+      db.prepare('DELETE FROM user_passkeys WHERE userId = ? AND createdAt >= ?').run(user.id, since);
+      db.prepare('DELETE FROM ai_tokens WHERE userId = ? AND createdAt >= ?').run(user.id, since);
+      for (const a of db.prepare('SELECT id FROM activities WHERE ownerId = ? AND createdAt >= ?').all(user.id, since)) {
+        try { db.prepare('DELETE FROM activities WHERE id = ?').run(a.id); } catch (e) { /* activité déjà utilisée (entrées de temps) : conservée */ }
+      }
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); return res.status(500).json({ error: 'Réessayez.' }); }
+  res.json({ ok: true, onboardingStep: 'profil' });
 });
 
 // 10 oct. 2026 (trames 2 et 4) : consentement commercial et annuaire de connexion, utilisateur connecté seulement.
 // Déclarées AVANT PUT /profile/:id (sinon « marketing-consent » serait pris pour un :id).
 router.put('/profile/marketing-consent', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.consent !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const at = new Date().toISOString();
   const r = db.prepare('UPDATE users SET marketingConsent = ?, marketingConsentAt = ?, marketingConsentVersion = ? WHERE id = ?')
@@ -562,7 +656,7 @@ router.put('/profile/marketing-consent', (req, res) => {
 });
 // Trame 13 : confirmation de l'info IA (date serveur + version). N'autorise ni ne refuse rien : l'IA fonctionne dans tous les cas.
 router.put('/profile/ai-notice-ack', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const at = new Date().toISOString();
   const r = db.prepare('UPDATE users SET aiNoticeAckAt = ?, aiNoticeVersion = ? WHERE id = ?').run(at, AI_NOTICE_VERSION, req.userId);
   if (!r.changes) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -571,20 +665,20 @@ router.put('/profile/ai-notice-ack', (req, res) => {
 // Compte entreprise : n'afficher que le nom du responsable (30 oct. 2026, Émilien). Principe de confidentialité : hors de son compte, personne ne voit le nom de l'entreprise.
 // Afficher mon score d'exécution sur mon profil (1er nov. 2026) : privé tant que le membre ne l'active pas.
 router.put('/profile/communities-sharing', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.shared !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   db.prepare('UPDATE users SET communitiesShown = ? WHERE id = ?').run(req.body.shared ? 1 : 0, req.userId);
   res.json({ ok: true, communitiesShown: req.body.shared });
 });
 router.put('/profile/score-sharing', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.shared !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   db.prepare('UPDATE users SET scoreShared = ? WHERE id = ?').run(req.body.shared ? 1 : 0, req.userId);
   res.json({ ok: true, scoreShared: req.body.shared });
 });
 
 router.put('/profile/hide-company', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.hidden !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const u = db.prepare('SELECT id, name, lastName, accountType, hideCompany, companyName, managerName FROM users WHERE id = ?').get(req.userId);
   if (!u) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -597,7 +691,7 @@ router.put('/profile/hide-company', (req, res) => {
   res.json({ ok: true, hideCompany: req.body.hidden });
 });
 router.put('/profile/directory-consent', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   if (typeof req.body.consent !== 'boolean') return res.status(400).json({ error: 'Valeur invalide.' });
   const r = db.prepare('UPDATE users SET directoryConsent = ? WHERE id = ?').run(req.body.consent ? 1 : 0, req.userId);
   if (!r.changes) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -631,8 +725,8 @@ const AVATAR_DATA_URL_RE = /^data:image\/(png|jpe?g|webp);base64,/;
 // (résolu depuis le témoin de session, jamais depuis :id) doit désormais
 // correspondre au profil visé.
 router.put('/profile/:id', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -667,10 +761,10 @@ router.put('/profile/:id', (req, res) => {
 
   const phone = normalizePhone(req.body.phone !== undefined ? req.body.phone : (user.phone || ''));
   // Revalidé seulement s'il a changé par rapport au profil enregistré (un ancien format ne bloque jamais l'enregistrement du reste).
-  if (req.body.phone !== undefined && phone !== normalizePhone(user.phone) && !isValidPhone(phone)) return res.status(400).json({ error: 'Indique un numéro de téléphone avec au moins 7 chiffres.' });
+  if (req.body.phone !== undefined && phone !== normalizePhone(user.phone) && !isValidPhone(phone)) return res.status(400).json({ error: 'Indiquez un numéro de téléphone avec au moins 7 chiffres.' });
 
   const email = normalizeEmail(req.body.email !== undefined ? req.body.email : (user.email || ''));
-  if (req.body.email !== undefined && email !== normalizeEmail(user.email) && !isValidEmail(email)) return res.status(400).json({ error: 'Indique une adresse courriel valide (ex. nom@domaine.com).' });
+  if (req.body.email !== undefined && email !== normalizeEmail(user.email) && !isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
 
   // contactShareEmail / contactSharePhone (7 septembre 2026) : deux cases à
   // cocher indépendantes dans Réglages > Identité, toujours envoyées par le
@@ -707,6 +801,8 @@ router.put('/profile/:id', (req, res) => {
   if (clash) return res.status(409).json({ error: `"${shownName}" est déjà pris par un autre profil.` });
   if (user.hideCompany) db.prepare('UPDATE users SET companyName = ?, managerName = ? WHERE id = ?').run(name, lastName, user.id);
 
+  if (email !== normalizeEmail(user.email)) db.prepare('UPDATE users SET emailProvenAt = NULL WHERE id = ?').run(user.id); // courriel changé : plus prouvé
+  if (toE164(phone) !== toE164(user.phone)) db.prepare('UPDATE users SET phoneVerifiedAt = NULL WHERE id = ?').run(user.id); // un autre numéro doit être revérifié par texto
   db.prepare('UPDATE users SET name = ?, lastName = ?, phone = ?, email = ?, color = ?, theme = ?, lang = ?, shareProfile = ?, avatar = ?, contactShareEmail = ?, contactSharePhone = ?, communityNotifyEnabled = ? WHERE id = ?')
     .run(shownName, user.hideCompany ? null : (lastName || null), phone || null, email || null, color, theme, lang, shareProfile, avatar, contactShareEmail ? 1 : 0, contactSharePhone ? 1 : 0, communityNotifyEnabled ? 1 : 0, user.id);
 
@@ -731,8 +827,8 @@ router.put('/profile/:id', (req, res) => {
 // effet au clic, pas attendre le bouton "Enregistrer" du reste du formulaire
 // d'Identité.
 router.put('/profile/:id/notify-community', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
 
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -745,15 +841,15 @@ router.put('/profile/:id/notify-community', (req, res) => {
 // 5 oct. 2026 (Emilien) : « Gestion de l'IA » — mode choisi par l'utilisateur (null tant que non choisi).
 const AI_MODES = ['partiel', 'absence']; // le mode « autonome » est supprimé (30 oct. 2026, Émilien) ; les comptes qui l'avaient sont passés à « partiel » (db.js)
 router.get('/profile/:id/ai-mode', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux lire que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez lire que votre propre profil.' });
   const user = db.prepare('SELECT aiMode FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
   res.json({ mode: user.aiMode || null });
 });
 router.put('/profile/:id/ai-mode', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux modifier que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
   const mode = String(req.body.mode || '');
   if (AI_MODES.indexOf(mode) === -1) return res.status(400).json({ error: 'Mode invalide.' });
   const r = db.prepare('UPDATE users SET aiMode = ? WHERE id = ?').run(mode, req.params.id);
@@ -763,7 +859,7 @@ router.put('/profile/:id/ai-mode', (req, res) => {
 
 // Modules activables (socle, 19 oct. 2026) : lecture/écriture de l'état ; ne masque rien encore, ne supprime aucune donnée.
 router.get('/profile/:id/modules', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   // Les modules sont toujours ceux du compte connecté (session) : un id de profil périmé côté client ne bloque plus.
   const modules = require('../lib/modules');
   const state = modules.getModules(req.userId);
@@ -772,7 +868,7 @@ router.get('/profile/:id/modules', (req, res) => {
   res.json({ modules: state, list: modules.list(req.userId), tradeAllowed: modules.isTradeAllowed(req.userId), horaireAllowed: modules.isHoraireAllowed(req.userId), modulesChosen: !mc || mc.modulesChosen !== 0 });
 });
 router.put('/profile/:id/modules', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const r = require('../lib/modules').setModules(req.userId, req.body && req.body.modules);
   if (!r.ok) return res.status(r.status).json({ error: r.error });
   db.prepare('UPDATE users SET modulesChosen = 1 WHERE id = ?').run(req.userId);
@@ -783,11 +879,13 @@ router.put('/profile/:id/modules', (req, res) => {
 // profil" (typiquement depuis un autre appareil/navigateur). Ne renvoie le
 // profil qu'en cas de succès, et protège contre le bourrinage.
 function verifyPin(req, res) {
-  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
   if (!user.pin) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true });
+  // Double vérification : un compte avec courriel passe par le code reçu par courriel (puis le mot de passe). Le mot de passe seul reste pour un ancien compte SANS courriel (sinon verrouillé dehors).
+  if (String(user.email || '').trim()) return res.status(409).json({ error: 'Connectez-vous avec votre courriel : un code vous sera envoyé.', needsCode: true });
 
   const pin = (req.body.pin || '').trim();
   if (pin.length > 128) return res.status(401).json({ error: 'Mot de passe incorrect.' });
@@ -799,20 +897,223 @@ function verifyPin(req, res) {
   // (bon PIN) vaut connexion sur CET appareil, exactement comme la création
   // ci-dessus — c'est le seul autre point d'entrée qui doit poser le témoin.
   setSessionCookie(req, res, user.id);
-  res.json({ mustChangePassword: !user.passwordStrong, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled });
+  res.json(loginBody(user));
+}
+// Arrivée jamais faite : aucune étape en cours, aucun type de profil répondu, aucune activité créée (un compte réellement utilisé n'est pas renvoyé dans le parcours).
+function arrivalNeverDone(user) {
+  if (user.onboardingStep) return true;
+  if (user.profileType) return false;
+  return !db.prepare('SELECT 1 FROM activities WHERE ownerId = ? LIMIT 1').get(user.id);
+}
+function loginBody(user) {
+  return { mustChangePassword: !user.passwordStrong, hasPassword: !!user.pin, noPassword: !user.pin, // noPassword : compte reconnu sans aucun mot de passe ni code (reprise : « Choisissez un mot de passe », jamais « Créez »)
+ termsExplicit: user.termsAcceptMethod === 'explicite', onboardingStep: user.onboardingStep || null, arrivalFresh: isFreshArrival(user), accountType: user.accountType, id: user.id, name: user.name, lastName: user.lastName || null, phone: user.phone || null, phoneVerified: !!user.phoneVerifiedAt, email: user.email || null, color: user.color, createdAt: user.createdAt, theme: user.theme, lang: user.lang || DEFAULT_LANG, shareProfile: !!user.shareProfile, avatar: user.avatar || null, contactShareEmail: !!user.contactShareEmail, contactSharePhone: !!user.contactSharePhone, communityNotifyEnabled: !!user.communityNotifyEnabled };
 }
 router.post('/profile/:id/verify-pin', verifyPin);
 
 // Connexion par courriel + mot de passe (26 oct. 2026, demande d'Émilien) : « nom d'utilisateur oublié », pour les comptes individu comme entreprise.
 // Même vérification, mêmes limites et même verrou que verify-pin ; la réponse ne dit jamais si le courriel existe.
 router.post('/login-email', (req, res) => {
-  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessaie dans une minute.' });
-  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-  const user = isValidEmail(email) ? db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email) : null;
-  if (!user) return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
-  req.params = { id: user.id };
-  req.body = { pin: req.body.password };
-  return verifyPin(req, res);
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  // Le mot de passe seul ne suffit plus (double vérification, 10 déc. 2026) : même réponse pour tout courriel, connu ou non.
+  return res.status(409).json({ error: 'Connectez-vous avec votre courriel : un code vous sera envoyé.', needsCode: true });
+});
+
+// Connexion par courriel + code (10 déc. 2026, Émilien) : le courriel seul ; un code à 6 chiffres envoyé par courriel prouve l'adresse.
+// Courriel inconnu = création du compte (le nom vient du courriel, le profil se précise ensuite) ; courriel connu = connexion ;
+// si le compte a un mot de passe (double vérification, Réglages > Sécurité), il est demandé en plus du code.
+// L'envoi du code répond pareil pour un courriel connu ou inconnu (aucune énumération de comptes) ; l'envoi lui-même se fait après la réponse.
+const { sendMail, configured: mailConfigured } = require('../lib/mail');
+const CODE_SENT = { ok: true, message: 'Si l’adresse est valide, un code vient d’être envoyé.' };
+const CODE_BAD = 'Code incorrect ou expiré.';
+router.post('/email-code', async (req, res) => {
+  if (emailCode.ipLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans quelques minutes.' });
+  // Usage « revérification » (export, suppression) : session obligatoire, le code part toujours au courriel du compte connecté.
+  const reauth = !!(req.body && req.body.purpose === 'reauth');
+  let email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  if (reauth) {
+    const me = req.userId && db.prepare('SELECT email FROM users WHERE id = ?').get(req.userId);
+    if (!me || !me.email) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+    email = String(me.email).trim().toLowerCase();
+  }
+  if (!isValidEmail(email)) return res.status(400).json({ error: 'Indiquez une adresse courriel valide (ex. nom@domaine.com).' });
+  const purpose = reauth ? 'reauth' : 'login';
+  if (emailCode.mailLimited(email, purpose)) return res.status(429).json({ error: 'Trop de codes demandés, réessayez plus tard.' }); // au plus 5 codes par heure pour une même adresse (même réponse que l'adresse soit connue ou non)
+  const code = emailCode.issue(email, purpose);
+  if (!mailConfigured() && process.env.NODE_ENV !== 'production' && !process.env.RAILWAY_ENVIRONMENT_NAME && process.env.NODE_ENV !== 'test') console.log('[email-code] (local) code pour ' + email + ' : ' + code); // jamais en production ni sur Railway
+  try {
+    await sendMail({
+    to: email,
+    subject: 'Noèsis : votre code ' + code,
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;color:#222;max-width:480px">'
+      + '<p>Votre code Noèsis :</p>'
+      + '<p style="font-size:32px;font-weight:bold;letter-spacing:6px;margin:16px 0">' + code + '</p>'
+      + '<p style="font-size:14px;color:#555">Il est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.</p>'
+      + '<p style="font-size:14px;color:#555">L’équipe Noèsis</p></div>',
+    text: 'Votre code Noèsis : ' + code + '\n\nIl est valable 10 minutes. Si vous n’avez pas fait cette demande, ignorez ce courriel.\n\nL’équipe Noèsis',
+    });
+  } catch (e) {
+    console.error('[email-code] échec de l’envoi : ' + (e && e.message ? e.message : e)); // jamais le code dans les journaux
+    // Hors production sans service de courriel (poste local) : le code est dans la console, on continue ; sinon message clair, identique pour une adresse connue ou inconnue.
+    if (mailConfigured() || process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT_NAME) return res.status(502).json({ error: 'Courriel non envoyé, réessayez.' });
+  }
+  res.json(CODE_SENT);
+});
+// Critère « compte NEUF en arrivée » : onboardingStartedAt non nul ET créé pendant cette arrivée (onboardingStartedAt - createdAt < 24 h). Un ancien compte (createdAt très antérieur, ou arrivée démarrée par set-pin bien après la création) n'est jamais remis à zéro.
+function isFreshArrival(u) {
+  if (!u || !u.onboardingStep || !u.onboardingStartedAt) return false;
+  const a = Date.parse(u.onboardingStartedAt), c = Date.parse(u.createdAt);
+  return Number.isFinite(a) && Number.isFinite(c) && a - c < 24 * 3600 * 1000;
+}
+router.post('/email-verify', (req, res) => {
+  if (loginIpLimited(req.ip || 'inconnu')) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const email = normalizeEmail(req.body && req.body.email).toLowerCase();
+  const code = String((req.body && req.body.code) || '').trim();
+  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(code) || !emailCode.check(email, code, 'login', req.ip || 'inconnu')) return res.status(401).json({ error: CODE_BAD });
+  let known = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+  // Algorithme de connexion (11 déc. 2026) : le code prouve l'adresse mais n'ouvre JAMAIS la session. Client v2 : on consomme le code et on remet une preuve d'identification
+  // (server/lib/loginproof.js) ; la session n'est posée qu'après le mot de passe (POST /api/session/login-password) ou le choix du premier mot de passe (set-pin + preuve).
+  const v2 = !!(req.body && req.body.v === 2);
+  if (v2) {
+    if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD }); // usage unique
+    // 13 déc. 2026 (décision d'Émilien) : une arrivée jamais terminée ne laisse rien derrière elle. Critère « arrivée inachevée » = users.onboardingStep non nul
+    // (profil, details, ia, activites ; remis à NULL seulement à la fin du dernier écran « Terminé »). Un compte complet (étape NULL, y compris les anciens) n'est JAMAIS touché.
+    // Révisé le 13 déc. 2026 : plus de remise à zéro, l'arrivée inachevée est reprise telle quelle (ci-dessous), seulement après un code valide.
+    // Reprise : compte inachevé + code valide => session posée (le code prouve l'adresse), aucun mot de passe demandé, le client reprend à onboardingStep.
+    if (known && isFreshArrival(known) && known.pin && known.termsAcceptMethod === 'explicite') { // reprise seulement si mot de passe créé ET conditions acceptées ; sinon, retour au choix du mot de passe (aucun compte sans mot de passe ne se termine)
+      db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
+      setSessionCookie(req, res, known.id);
+      return res.json(Object.assign(loginBody(known), { state: 'resume', name: '' }));
+    }
+    if (known) {
+      db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id); // code valide pour ce courriel : prouvé
+      return res.json({ state: known.pin ? 'login' : 'choose', proof: loginProof.issue(known.id), id: known.id, name: known.onboardingStep ? "" : known.name, legacyCode: !!known.pin && !known.passwordStrong, termsExplicit: known.termsAcceptMethod === 'explicite', onboardingStep: known.onboardingStep || null });
+    }
+    const name = (email.split('@')[0] || 'Moi').slice(0, 40);
+    const lang = LANGS.indexOf(req.body.lang) !== -1 ? req.body.lang : DEFAULT_LANG;
+    const lastName = freeLastName(name); // vide si le prénom est libre, sinon un repère court (« #a3f9 »)
+    const color = PALETTE[db.prepare('SELECT COUNT(*) AS n FROM users').get().n % PALETTE.length];
+    const { id } = createUser({ name, lastName, phone: '', email, color, pin: null, lang, marketingConsent: false, directoryConsent: false, onboarding: true, termsMethod: 'implicite' }); // « en continuant » : acceptation implicite
+    db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), id);
+    return res.status(201).json({ state: 'create', isNew: true, proof: loginProof.issue(id), id, name, lastName, termsExplicit: false, onboardingStep: 'profil' });
+  }
+  // Ancien client (page en cache) : seul le chemin « compte avec mot de passe, code + mot de passe dans la même demande » reste ; tout le reste (compte neuf, compte sans mot de passe) exigerait une session sans mot de passe : message clair.
+  if (!known || !known.pin) return res.status(409).json({ error: 'Mise à jour requise : fermez puis rouvrez l’application.', needsUpdate: true });
+  const pin = String((req.body && req.body.password) || '').trim();
+  if (!pin) return res.json({ needsPassword: true, legacyCode: !known.passwordStrong, name: known.onboardingStep ? "" : known.name }); // legacyCode : ancien code à chiffres // seul le prénom, et seulement après un code valide : aucune session avant le mot de passe
+  const pinState = pin.length > 128 ? 'bad' : checkPin(known, pin);
+  if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (pinState === 'bad') { emailCode.fail(email, 'login'); return res.status(401).json({ error: 'Mot de passe incorrect.' }); }
+  if (!emailCode.consume(email, 'login')) return res.status(401).json({ error: CODE_BAD });
+  db.prepare('UPDATE users SET emailProvenAt = ? WHERE id = ?').run(new Date().toISOString(), known.id);
+  setSessionCookie(req, res, known.id, { passkeyGrant: true }); // code ET mot de passe viennent d'être prouvés
+  return res.json(Object.assign(loginBody(known), { passkeyCount: require('../lib/passkeys').count(known.id) }));
+});
+
+// Échange d'une preuve d'identification (Apple, Google ou code courriel) + mot de passe contre la session. Seule porte de connexion d'un compte qui a un mot de passe (avec set-pin pour le premier).
+// Même verrou que partout (checkPin : 3 échecs = 30 min), même limite par IP. La preuve reste valable après un mot de passe faux (10 min), jamais après un succès.
+router.post('/session/login-password', (req, res) => {
+  if (loginIpLimited('mdp:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const pr = loginProof.read(req.body && req.body.proof);
+  if (!pr) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(pr.userId);
+  if (!user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  if (!user.pin) return res.status(409).json({ error: 'Choisissez un mot de passe.', needsPassword: true });
+  const pin = String((req.body && req.body.password) || '').trim();
+  const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
+  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  if (!loginProof.consume(req.body.proof)) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  setSessionCookie(req, res, user.id, { passkeyGrant: true });
+  res.json(Object.assign(loginBody(user), { passkeyCount: require('../lib/passkeys').count(user.id) }));
+});
+
+// Téléphone vérifié (11 déc. 2026, Émilien) : à l'étape Détails de l'arrivée (et à la prochaine connexion d'un compte ancien sans numéro vérifié), le numéro est confirmé par un code reçu par texto.
+// Le numéro vérifié (format international) sert, seul, à refaire un mot de passe oublié : pour pirater un compte il faut ET le courriel (ou Apple/Google) ET le téléphone.
+const sms = require('../lib/sms');
+const smsFail = (res, e) => (e && e.status ? res.status(e.status).json({ error: e.message }) : res.status(503).json({ error: sms.UNAVAILABLE }));
+const PHONE_BAD = 'Indiquez un numéro de téléphone valide.';
+const SMS_BAD = 'Code incorrect, veuillez réessayer.';
+router.post('/profile/phone-code', async (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  const phone = toE164(req.body && req.body.phone);
+  if (!phone) return res.status(400).json({ error: PHONE_BAD });
+  try { await sms.send(phone, 'verify', req.ip || 'inconnu', Date.now(), req.userId); } catch (e) { return smsFail(res, e); }
+  res.json({ ok: true });
+});
+router.post('/profile/phone-verify', async (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (loginIpLimited('tel:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const phone = toE164(req.body && req.body.phone);
+  if (!phone) return res.status(400).json({ error: PHONE_BAD });
+  if (!(await sms.verify(phone, 'verify', String((req.body && req.body.code) || '').trim()))) return res.status(401).json({ error: SMS_BAD });
+  // Un numéro déjà vérifié sur un AUTRE compte n'est pas repris (dit seulement à qui vient de prouver qu'il le possède).
+  if (db.prepare('SELECT 1 FROM users WHERE phone = ? AND phoneVerifiedAt IS NOT NULL AND id != ?').get(phone, req.userId)) return res.status(409).json({ error: 'Ce numéro est déjà associé à un compte.' });
+  db.prepare('UPDATE users SET phone = ?, phoneVerifiedAt = ? WHERE id = ?').run(phone, new Date().toISOString(), req.userId);
+  res.json({ ok: true, phone, phoneVerified: true });
+});
+
+// Mot de passe oublié (11 déc. 2026) : le compte est déjà identifié (preuve d'identification, ou session du verrou) ; le code part UNIQUEMENT par texto vers son numéro vérifié.
+// Étapes : forgot-sms (envoi), reset-sms-verify (code juste -> jeton d'un seul nouveau mot de passe), reset-sms (nouveau mot de passe -> session). Plus aucun code par courriel pour cette fonction.
+function resetTarget(req) {
+  const pr = loginProof.read(req.body && req.body.proof);
+  const id = pr ? pr.userId : req.userId;
+  const u = id ? db.prepare('SELECT id, phone, phoneVerifiedAt FROM users WHERE id = ?').get(id) : null;
+  return u && u.phone && u.phoneVerifiedAt && toE164(u.phone) ? { user: u, phone: toE164(u.phone) } : { user: u || null, phone: null };
+}
+router.post('/password/forgot-sms', async (req, res) => {
+  const t = resetTarget(req);
+  if (!t.user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  if (!t.phone) return res.status(409).json({ error: 'Contactez l’assistance.', noPhone: true }); // compte sans numéro vérifié : pas de contournement par courriel
+  // Le numéro saisi doit être celui du compte (comparaison en E.164). Réponse, limites et délai identiques qu'il corresponde ou non : aucun texto n'est envoyé s'il ne correspond pas, rien n'est divulgué.
+  const typed = toE164(req.body && req.body.phone);
+  if (!typed) return res.status(400).json({ error: PHONE_BAD });
+  try {
+    if (typed === t.phone) await sms.send(t.phone, 'reset', req.ip || 'inconnu', Date.now(), t.user.id);
+    else await sms.sendBlank(typed, req.ip || 'inconnu', t.user.id);
+  } catch (e) { return smsFail(res, e); }
+  res.json({ ok: true });
+});
+router.post('/password/reset-sms-verify', async (req, res) => {
+  if (loginIpLimited('rs:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const t = resetTarget(req);
+  const code = String((req.body && req.body.code) || '').trim();
+  if (!t.user || !t.phone || !(await sms.verify(t.phone, 'reset', code))) return res.status(401).json({ error: SMS_BAD });
+  res.json({ ok: true, resetToken: loginProof.issue(t.user.id, Date.now(), 'smsreset') });
+});
+router.post('/password/reset-sms', (req, res) => {
+  if (loginIpLimited('rp:' + (req.ip || 'inconnu'))) return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans une minute.' });
+  const token = String((req.body && req.body.resetToken) || '');
+  const password = String((req.body && req.body.password) || '').trim();
+  const g = loginProof.read(token, Date.now(), 'smsreset');
+  if (!g) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(g.userId);
+  if (!user) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  const strength = checkPasswordStrength(password);
+  if (!strength.ok) return res.status(400).json({ error: strength.error }); // le jeton reste valable : on peut réessayer
+  if (!loginProof.consume(token, Date.now(), 'smsreset')) return res.status(401).json({ error: 'Connexion expirée. Reprenez depuis le début.', needsLogin: true });
+  db.prepare('UPDATE users SET pin = ?, passwordStrong = 1, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(makePinRecord(password), user.id);
+  bumpSessionEpoch(user.id); // tous les autres appareils sont déconnectés
+  const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  setSessionCookie(req, res, user.id, { passkeyGrant: true });
+  res.json(Object.assign(loginBody(fresh), { passkeyCount: require('../lib/passkeys').count(user.id) }));
+});
+
+// Double vérification désactivée (Réglages > Sécurité) : le mot de passe est effacé ; le code par courriel reste la connexion. Exige le mot de passe actuel.
+router.post('/profile/:id/remove-pin', (req, res) => {
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez modifier que votre propre profil.' });
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
+  if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
+  if (!user.pin) return res.json({ ok: true });
+  const pin = String((req.body && req.body.pin) || '').trim();
+  const state = pin.length > 128 ? 'bad' : checkPin(user, pin);
+  if (state === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+  if (state === 'bad') return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+  db.prepare('UPDATE users SET pin = NULL, pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(user.id);
+  bumpSessionEpoch(user.id);
+  setSessionCookie(req, res, user.id);
+  res.json({ ok: true });
 });
 
 // Définit le code d'un profil qui n'en a pas encore (comptes créés avant
@@ -823,8 +1124,11 @@ router.post('/profile/:id/set-pin', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
   const newPin = (req.body.pin || '').trim();
-  const strength = checkPasswordStrength(newPin, user);
+  const strength = checkPasswordStrength(newPin);
   if (!strength.ok) return res.status(400).json({ error: strength.error });
+  // Compte créé par courriel : le mot de passe est l'étape où le consentement explicite (Loi 25) est donné ; sans lui, refus côté serveur (10 déc. 2026).
+  const consentHere = !user.pin && user.termsAcceptMethod !== 'explicite' && (user.onboardingStep === 'profil' || req.body.termsAccepted === true); // compte reconnu sans mot de passe : la case, si elle a été cochée, enregistre le consentement explicite // courriel, Apple ou Google : même vue, même garde (11 déc. 2026)
+  if (consentHere && user.onboardingStep === 'profil' && req.body.termsAccepted !== true) return res.status(400).json({ error: 'Vous devez accepter les conditions d\'utilisation et la politique de confidentialité.' });
 
   // Sécurité (chantier 1) : quand ce profil n'a PAS ENCORE de code (comptes
   // créés avant l'ajout de cette protection), rien d'autre que :id ne
@@ -832,8 +1136,9 @@ router.post('/profile/:id/set-pin', (req, res) => {
   // pouvait poser un PIN sur le compte de quelqu'un d'autre et se
   // l'approprier. Le cas "code déjà existant" reste protégé comme avant par
   // currentPin (un vrai second facteur), sans exiger de session en plus.
-  if (!user.pin && req.userId !== user.id) {
-    return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  const viaProof = !user.pin && req.userId !== user.id && loginProof.valid(req.body.proof, user.id); // premier mot de passe choisi avec la preuve d'identification (Apple, Google, code) : la session naît ici
+  if (!user.pin && req.userId !== user.id && !viaProof) {
+    return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   }
 
   if (user.pin) {
@@ -843,11 +1148,18 @@ router.post('/profile/:id/set-pin', (req, res) => {
     if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
   }
 
+  const firstPassword = !user.pin;
   db.prepare('UPDATE users SET pin = ?, passwordStrong = 1 WHERE id = ?').run(makePinRecord(newPin), user.id);
+  // Créer son premier mot de passe mène TOUJOURS à l'arrivée (Profil, Détails + Face ID, Mon IA, Activités) tant qu'elle n'a pas été faite. Un compte ancien dont l'étape est vide n'est « terminé » que s'il porte une trace de l'arrivée (type de profil ou une activité) ; sinon elle est reprise à Profil. Cause du bug de Gaspard : l'étape vide valait « terminé » pour le client (11 déc. 2026).
+  if (firstPassword && !user.onboardingStep && arrivalNeverDone(user)) db.prepare("UPDATE users SET onboardingStep = 'profil' WHERE id = ?").run(user.id);
+  if (firstPassword) db.prepare("UPDATE users SET onboardingStartedAt = ? WHERE id = ? AND onboardingStep = 'profil'").run(new Date().toISOString(), user.id); // début de l'arrivée : seul ce qui est créé après sera effacé par « Commencer » depuis Profil
+  if (consentHere) db.prepare('UPDATE users SET termsAcceptedAt = ?, termsAcceptMethod = ?, termsVersion = ?, privacyVersion = ? WHERE id = ?').run(new Date().toISOString(), 'explicite', TERMS_VERSION, PRIVACY_VERSION, user.id);
   // Changer de mot de passe déconnecte tous les autres appareils (demande d'Émilien, 26 oct. 2026) ; celui qui vient de le changer reste connecté.
   bumpSessionEpoch(user.id);
-  if (req.userId === user.id) setSessionCookie(req, res, user.id);
-  res.json({ ok: true });
+  if (viaProof) loginProof.consume(req.body.proof);
+  if (req.userId === user.id || viaProof) setSessionCookie(req, res, user.id, firstPassword ? { passkeyGrant: true } : undefined); // premier mot de passe : « Activer Face ID ? » peut suivre tout de suite, sans nouvelle vérification
+  const after = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  res.json(viaProof ? Object.assign(loginBody(after), { ok: true }) : { ok: true, onboardingStep: after.onboardingStep || null }); // le client reprend l'arrivée d'après CETTE valeur, jamais d'après son profil gardé en local
 });
 
 // Suppression définitive d'un compte (29 août 2026, demande d'Emilien).
@@ -883,8 +1195,8 @@ router.post('/profile/:id/set-pin', (req, res) => {
 //    le contenu et les votes/messages des autres survivent dans les deux cas.
 // Remise à zéro de l'apprentissage du classement IA (exemples tirés des corrections du compte). Sans écran : appelable par l'API.
 router.delete('/profile/:id/ai-examples', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux effacer que ton propre apprentissage.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez effacer que votre propre apprentissage.' });
   res.json({ deleted: require('../lib/goalsclassifyexamples').resetForUser(req.userId) });
 });
 
@@ -893,18 +1205,23 @@ router.delete('/profile/:id', (req, res) => {
   // cette route n'était protégée que par le PIN, jamais par la session.
   // Défense en profondeur, même principe que PUT /profile/:id ci-dessus —
   // le PIN reste exigé en plus, il n'est pas remplacé.
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
-  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Tu ne peux supprimer que ton propre profil.' });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
+  if (req.userId !== req.params.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que votre propre profil.' });
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
-  if (!user.pin) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true });
+  // Compte Apple/Google sans mot de passe : une revérification récente (POST /api/auth/reauth) remplace le mot de passe.
+  const linked = !!db.prepare('SELECT 1 FROM user_oauth WHERE userId = ?').get(user.id);
+  const oauthOnly = !user.pin && hasRecentReauth(req); // sans mot de passe : revérification récente (Apple/Google ou code par courriel)
+  if (!user.pin && !oauthOnly) return res.status(409).json({ error: 'Ce profil n\'a pas encore de code.', needsPin: true, needsOAuth: linked });
 
-  const pin = ((req.body && req.body.pin) || '').trim();
-  const pinState = checkPin(user, pin);
-  if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
-  if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  if (!oauthOnly) {
+    const pin = ((req.body && req.body.pin) || '').trim();
+    const pinState = checkPin(user, pin);
+    if (pinState === 'locked') return res.status(429).json({ error: LOCK_MESSAGE });
+    if (pinState === 'bad') return res.status(401).json({ error: 'Mot de passe incorrect.' });
+  }
 
   deleteAccountData(user);
 
@@ -915,7 +1232,7 @@ router.delete('/profile/:id', (req, res) => {
 // déclarée avant GET /profile/:id pour ne pas être masquée par elle) ----------
 
 router.post('/profile/posts', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -944,7 +1261,7 @@ router.post('/profile/posts', (req, res) => {
 router.delete('/profile/posts/:id', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Tu ne peux supprimer que tes propres messages.' });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos propres messages.' });
 
   db.prepare('DELETE FROM profile_posts WHERE id = ?').run(post.id);
   res.json({ ok: true });
@@ -955,7 +1272,7 @@ router.delete('/profile/posts/:id', (req, res) => {
 router.post('/profile/posts/:id/attachments', (req, res) => {
   const post = db.prepare('SELECT * FROM profile_posts WHERE id = ?').get(req.params.id);
   if (!post) return res.status(404).json({ error: 'Message introuvable.' });
-  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton message." });
+  if (!req.userId || post.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre message." });
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM profile_post_attachments WHERE postId = ?').get(post.id).n;
   if (count >= MAX_ATTACHMENTS_PER_NOTE) {
@@ -986,7 +1303,7 @@ router.delete('/profile/post-attachments/:id', (req, res) => {
     WHERE a.id = ?
   `).get(req.params.id);
   if (!attachment) return res.status(404).json({ error: 'Pièce jointe introuvable.' });
-  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ta pièce jointe." });
+  if (!req.userId || attachment.postUserId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre pièce jointe." });
 
   db.prepare('DELETE FROM profile_post_attachments WHERE id = ?').run(attachment.id);
   res.json({ message: 'Pièce jointe supprimée.' });
@@ -1028,7 +1345,7 @@ router.get('/profile/:userId/projects', (req, res) => {
   // sinon n'importe qui pouvait se prétendre abonné accepté de n'importe
   // qui d'autre simplement en changeant ce paramètre.
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses projets." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses projets." });
   }
 
   const rows = db.prepare('SELECT * FROM profile_projects WHERE userId = ? ORDER BY position ASC, id ASC').all(owner.id);
@@ -1062,7 +1379,7 @@ router.get('/profile/:userId/public', (req, res) => {
   // requête cliente — voir le commentaire équivalent sur /projects ci-dessus.
   const viewerId = req.userId;
   if (!canViewProjects(viewerId, owner.id)) {
-    return res.status(403).json({ error: "Connecte-toi pour voir ce profil." });
+    return res.status(403).json({ error: "Connectez-vous pour voir ce profil." });
   }
 
   const canSeePosts = canViewPosts(viewerId, owner.id);
@@ -1154,7 +1471,7 @@ router.get('/profile/:userId/stats', (req, res) => {
   // confidentialité (section 4.1) annonce comme privé par défaut. Elle passe
   // donc de « tout membre identifié » à « abonné accepté ».
   if (!canViewTrackedContent(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses statistiques." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses statistiques." });
   }
 
   const period = PROFILE_STATS_PERIODS.indexOf(req.query.period) !== -1 ? req.query.period : 'week';
@@ -1183,7 +1500,7 @@ router.get('/profile/:userId/posts', (req, res) => {
   if (!owner) return res.status(404).json({ error: 'Profil introuvable.' });
 
   if (!canViewPosts(req.userId, owner.id)) {
-    return res.status(403).json({ error: "Tu dois suivre ce profil pour voir ses messages." });
+    return res.status(403).json({ error: "Vous devez suivre ce profil pour voir ses messages." });
   }
 
   const rows = db.prepare('SELECT id, body, createdAt FROM profile_posts WHERE userId = ? ORDER BY createdAt DESC, id DESC LIMIT 100').all(owner.id);
@@ -1193,7 +1510,7 @@ router.get('/profile/:userId/posts', (req, res) => {
 });
 
 router.post('/profile/projects', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1228,7 +1545,7 @@ router.post('/profile/projects', (req, res) => {
 // appareil, par exemple) est silencieusement ignoré par la clause
 // "AND userId = ?" plutôt que de faire échouer toute la requête.
 router.put('/profile/projects/reorder', (req, res) => {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   const userId = req.userId;
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
@@ -1252,7 +1569,7 @@ router.put('/profile/projects/reorder', (req, res) => {
 router.put('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Le nom du projet est requis.' });
@@ -1276,7 +1593,7 @@ router.put('/profile/projects/:id', (req, res) => {
 router.delete('/profile/projects/:id', (req, res) => {
   const project = db.prepare('SELECT * FROM profile_projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Projet introuvable.' });
-  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas ton projet." });
+  if (!req.userId || project.userId !== req.userId) return res.status(403).json({ error: "Ce n'est pas votre projet." });
 
   db.prepare('DELETE FROM profile_projects WHERE id = ?').run(project.id);
   res.json({ ok: true });
@@ -1299,6 +1616,7 @@ router.delete('/profile/projects/:id', (req, res) => {
 // dans server/index.js continue de recevoir exactement le même routeur, et
 // aucune autre ligne du projet n'a besoin de changer.
 module.exports = router;
+module.exports.loginIpLimited = loginIpLimited;
 module.exports.canViewProjects = canViewProjects;
 module.exports.canViewPosts = canViewPosts;
 module.exports.canViewTrackedContent = canViewTrackedContent;

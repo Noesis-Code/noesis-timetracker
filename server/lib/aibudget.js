@@ -503,14 +503,37 @@ function lightBody(init) {
   return init;
 }
 
+// Sonnet 5.x : temperature/top_p/top_k refusés (400) et réflexion active par défaut (elle consommerait max_tokens) => retirés / réflexion limitée.
+function compatSonnet5(init) {
+  if (!init || typeof init.body !== 'string') return init;
+  try {
+    const b = JSON.parse(init.body);
+    if (!b || typeof b.model !== 'string' || !/sonnet-5/i.test(b.model)) return init;
+    delete b.temperature; delete b.top_p; delete b.top_k;
+    if (!b.thinking) { b.thinking = { type: 'between_tools' }; if (!b.output_config) b.output_config = { effort: 'low' }; }
+    return { ...init, body: JSON.stringify(b) };
+  } catch (e) { return init; }
+}
 // Remplace fetch(ANTHROPIC_URL, init) : vérifie le budget, appelle l'API, enregistre le coût.
 // Bloqué : lève une Error { aiBlocked: true, resumesOn } SANS appeler l'API (les appelants
 // l'attrapent déjà comme n'importe quelle panne IA). Renvoie la Response d'origine, intacte.
-async function fetchAnthropic(feature, url, init, userId) {
+async function fetchAnthropic(feature, url, init, userId, opts) {
   const uid = userId || currentUser() || SYSTEM_USER;
-  if (isAbsent(uid)) throw absentError(); // aucun appel réseau en mode Absent
+  const forced = !!(opts && opts.apiKey); // validation d'une clé proposée
+  if (!forced && isAbsent(uid)) throw absentError(); // aucun appel réseau en mode Absent
+  // Clé API personnelle (« Noèsis utilise mon IA ») : l'appel part avec la clé de l'utilisateur, à ses frais ; aucun budget ni plafond Noèsis, rien au journal de coût.
+  const own = forced ? { key: opts.apiKey } : (uid !== SYSTEM_USER ? require('./aikey').getKey(uid) : null);
+  if (own) {
+    if (own.provider && own.provider !== 'anthropic') { // OpenAI / Google : requête traduite, réponse au format Anthropic (aiproviders.js)
+      return require('./aiproviders').call(own.provider, own.key, init && typeof init.body === 'string' ? { ...init, body: aiscrub.scrubBody(init.body) } : init, fetchWithRetry);
+    }
+    init = compatSonnet5(init);
+    const headers = { ...((init && init.headers) || {}), 'x-api-key': own.key };
+    return fetchWithRetry(url || ANTHROPIC_URL, { ...init, headers, body: init && typeof init.body === 'string' ? aiscrub.scrubBody(init.body) : (init && init.body) });
+  }
   const free = isFreeUser(uid);
   if (free) { init = lightBody(init); const fc = freeCheck(uid, undefined, estimateMaxCost(init && init.body)); if (!fc.ok) throw Object.assign(new Error(fc.message), { aiBlocked: true, freeCap: true, resumesOn: fc.resumesOn, period: fc.period || 'mois' }); }
+  init = compatSonnet5(init);
   const est = estimateMaxCost(init && init.body);
   const c = check(uid, undefined, est);
   if (!c.ok) throw Object.assign(new Error(c.message), { aiBlocked: true, resumesOn: c.resumesOn, period: c.period });

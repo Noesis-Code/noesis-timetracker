@@ -114,7 +114,7 @@ function base64url(input) {
 // `act` = dernière activité (inactivité des comptes entreprise) ; `ra` = dernière revérification du mot de passe (export), 30 oct. 2026.
 function sign(userId, epoch, extra) {
   const now = Date.now();
-  const payload = JSON.stringify({ userId, epoch: epoch || 0, exp: now + MAX_AGE_MS, act: now, ...(extra && extra.ra ? { ra: extra.ra } : {}) });
+  const payload = JSON.stringify({ userId, epoch: epoch || 0, exp: now + MAX_AGE_MS, act: now, ...(extra && extra.ra ? { ra: extra.ra } : {}), ...(extra && extra.pk ? { pk: extra.pk } : {}) });
   const b64 = base64url(payload);
   const sig = crypto.createHmac('sha256', getSecret()).update(b64).digest('base64url');
   return b64 + '.' + sig;
@@ -145,7 +145,7 @@ function verify(token) {
   // personne au moment de ce déploiement (la colonne sessionEpoch démarre
   // elle aussi à 0 pour tout le monde, voir server/db.js).
   const epoch = typeof payload.epoch === 'number' ? payload.epoch : 0;
-  return { userId: payload.userId, epoch, act: Number(payload.act) || 0, ra: Number(payload.ra) || 0 };
+  return { userId: payload.userId, epoch, act: Number(payload.act) || 0, ra: Number(payload.ra) || 0, pk: Number(payload.pk) || 0 };
 }
 
 // Parseur minimal, suffisant pour un seul cookie de valeur : pas besoin
@@ -199,6 +199,12 @@ function markReauth(req, res) {
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
 }
 
+// Activer/retirer Face ID : revérification récente (« ra ») OU connexion toute fraîche par code ou Face ID (« pk »).
+function hasPasskeyGrant(req) {
+  const pk = req.sessionClaims && req.sessionClaims.pk;
+  return hasRecentReauth(req) || (!!pk && Date.now() - pk < REAUTH_MS);
+}
+
 function hasRecentReauth(req) {
   const ra = req.sessionClaims && req.sessionClaims.ra;
   return !!ra && Date.now() - ra < REAUTH_MS;
@@ -221,11 +227,21 @@ function cookieAttributes(req, maxAgeSeconds) {
   return parts;
 }
 
-function setSessionCookie(req, res, userId) {
+// opts.passkeyGrant : la connexion vient de prouver la personne (code courriel ou Face ID) ; le témoin porte une autorisation de 5 min limitée à activer/retirer Face ID (jamais l'export ni la suppression du compte, qui gardent la revérification « ra »).
+function setSessionCookie(req, res, userId, opts) {
   const row = db.prepare('SELECT sessionEpoch FROM users WHERE id = ?').get(userId);
-  const token = sign(userId, row ? row.sessionEpoch || 0 : 0);
+  const token = sign(userId, row ? row.sessionEpoch || 0 : 0, opts && opts.passkeyGrant ? { pk: Date.now() } : undefined);
   const attrs = cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000));
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${attrs.join('; ')}`);
+}
+
+// Renouvelle le témoin de CETTE session (même personne, mêmes droits « ra » et « pk », échéance repoussée de 180 jours). Appelé à chaque ouverture de l'app (GET /session/me) :
+// la coque iOS (WKWebView) n'écrit pas toujours un témoin sur disque tout de suite ; l'ouvrir de nouveau le reposte et empêche qu'une session de plusieurs semaines expire (11 déc. 2026).
+function renewSessionCookie(req, res) {
+  const sc = req.sessionClaims;
+  if (!sc) return;
+  const token = sign(sc.userId, sc.epoch, { ra: sc.ra, pk: sc.pk });
+  res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
 }
 
 function clearSessionCookie(req, res) {
@@ -284,6 +300,7 @@ function touchLastSeen(userId) {
 }
 
 // Mot de passe fort (26 oct. 2026) : un compte encore protégé par l'ancien code à 4-6 chiffres (users.passwordStrong = 0) n'a accès qu'à la connexion, à la session et au changement de mot de passe, tant qu'il n'en a pas choisi un fort.
+const ONBOARDING_FREE = /^\/api\/(session\/|version$|password\/|passkey\/|auth\/|email-|profile(\/|$))/;
 const PASSWORD_FREE = /^\/api\/(session\/|version$|password\/|profile\/[^/]+\/(set-pin|verify-pin)$)/;
 // Courriel obligatoire pour tous (26 oct. 2026) : il sert à retrouver son compte (mot de passe oublié). Un compte plus ancien sans courriel valable n'a accès
 // qu'à l'ajout de son courriel (PUT /api/profile/:id) tant qu'il n'est pas renseigné.
@@ -299,12 +316,14 @@ function middleware(req, res, next) {
   // Mémoire Horaire éphémère : effacée quand cette session expire (1 heure sans appel, server/lib/horaire-ephemere.js).
   if (sc && sc.entreprise) require('./horaire-ephemere').sessionSeen(sc.userId);
   if (sc && sc.entreprise && Date.now() - sc.act > 60 * 1000) {
-    res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(sign(sc.userId, sc.epoch, { ra: sc.ra }))}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
+    res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(sign(sc.userId, sc.epoch, { ra: sc.ra, pk: sc.pk }))}; ${cookieAttributes(req, Math.floor(MAX_AGE_MS / 1000)).join('; ')}`);
   }
   if (req.userId && req.path.indexOf('/api/') === 0 && !PASSWORD_FREE.test(req.path)) {
-    const row = db.prepare('SELECT passwordStrong, email FROM users WHERE id = ?').get(req.userId);
-    if (row && !row.passwordStrong) return res.status(403).json({ error: 'Choisis un nouveau mot de passe pour continuer.', mustChangePassword: true });
-    if (row && !EMAIL_VALID.test(String(row.email || '').trim()) && !EMAIL_FREE(req)) return res.status(403).json({ error: 'Ajoute ton courriel pour continuer.', mustAddEmail: true });
+    const row = db.prepare('SELECT passwordStrong, email, onboardingStep FROM users WHERE id = ?').get(req.userId);
+    // Arrivée à Profil ou Détails : tant qu'elle n'est pas passée, la session n'ouvre que le profil, la connexion et les clés d'accès (jamais les données de l'app). IA et Activités ont besoin des routes de l'app : elles restent ouvertes.
+    if (row && (row.onboardingStep === 'profil' || row.onboardingStep === 'details') && !ONBOARDING_FREE.test(req.path)) return res.status(403).json({ error: 'Terminez votre arrivée pour continuer.', needsOnboarding: true, onboardingStep: row.onboardingStep });
+    if (row && !row.passwordStrong) return res.status(403).json({ error: 'Choisissez un nouveau mot de passe pour continuer.', mustChangePassword: true });
+    if (row && !EMAIL_VALID.test(String(row.email || '').trim()) && !EMAIL_FREE(req)) return res.status(403).json({ error: 'Ajoutez votre courriel pour continuer.', mustAddEmail: true });
   }
   // Sans session valide, une route qui répond « userId requis. » (400) doit dire « reconnecte-toi » (401 needsLogin) :
   // le client redemande alors le code au lieu d'afficher un écran vide (Feuille de route, Stats) sans explication.
@@ -313,7 +332,7 @@ function middleware(req, res, next) {
     res.json = (body) => {
       if (res.statusCode === 400 && body && body.error === 'userId requis.') {
         res.status(401);
-        return json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+        return json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
       }
       return json(body);
     };
@@ -324,7 +343,7 @@ function middleware(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
-  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnecte-toi.', needsLogin: true });
+  if (!req.userId) return res.status(401).json({ error: 'Non authentifié. Reconnectez-vous.', needsLogin: true });
   next();
 }
 
@@ -332,9 +351,12 @@ module.exports = {  middleware,
   requireAuth,
   setSessionCookie,
   clearSessionCookie,
+  renewSessionCookie,
   bumpSessionEpoch,
   markReauth,
   hasRecentReauth,
+  hasPasskeyGrant,
+  getSecret,
   IDLE_ENTREPRISE_MS,
   REAUTH_MS,
 };

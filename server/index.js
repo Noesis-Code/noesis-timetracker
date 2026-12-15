@@ -66,8 +66,6 @@ const SITE_HOSTS = ['compagnienoesis.com', 'www.compagnienoesis.com'];
 app.use((req, res, next) => {
   if (require('./lib/legalpages').serve(req, res)) return; // pages légales publiques (tous les hôtes, GET seulement)
   if (!SITE_HOSTS.includes(req.hostname)) return next();
-  // Le lien de récupération de mot de passe (?reset=…) mène à l'application, pas à la page de présentation.
-  if (req.path === '/' && req.query && req.query.reset) return res.redirect(302, 'https://web-production-15a4a.up.railway.app/?reset=' + encodeURIComponent(String(req.query.reset)));
   if ((req.path !== '/' && req.path !== '/index.html') || (req.method !== 'GET' && req.method !== 'HEAD')) return res.status(404).type('text/plain').send('Introuvable');
   res.set('Cache-Control', 'public, max-age=300');
   res.sendFile(require('path').join(__dirname, '..', 'site', 'index.html'));
@@ -132,6 +130,7 @@ app.use(require('./lib/ratelimit').middleware()); // limitation de débit des é
 app.use((req, res, next) => require('./lib/aibudget').runAs(req.userId, next)); // utilisateur courant pour le budget IA
 app.use(require('./lib/modulegate').moduleGate); // modules désactivés : 403 « module_off » (données conservées), voir server/lib/modulegate.js
 app.use(require('./routes/mcp')); // « Connecter mon IA » : POST /mcp (lecture seule) + /api/ai-tokens
+app.use(require('./routes/aikey')); // « Noèsis utilise mon IA » : clé API personnelle chiffrée, /api/ai-key
 
 // Sauvegarde chiffrée hors site (Cloudflare R2, compte de Gaspard — après un
 // aller-retour via OVHcloud le 7 septembre 2026, voir GUIDE-SAUVEGARDE-R2.md
@@ -184,8 +183,8 @@ app.get('/api/version', (req, res) => {
 
 app.use('/api', require('./routes/session'));
 app.use('/api', require('./routes/profile'));
+app.use('/api', require('./routes/oauth')); // connexion Apple / Google (8 déc. 2026)
 app.use('/api', require('./routes/passkeys')); // Face ID / clés d'accès (26 oct. 2026)
-app.use('/api', require('./routes/passwordreset')); // mot de passe oublié (26 oct. 2026)
 app.use('/api', require('./routes/activities'));
 app.use('/api', require('./routes/invites'));
 app.use('/api', require('./routes/follows'));
@@ -381,6 +380,8 @@ app.listen(PORT, HOST, () => {
   require('./lib/stagingprompts').resetStagingPromptsOnce();
   // Fermeture des comptes inactifs (Loi 25, 10 oct. 2026) : 24 mois sans connexion, avis puis rappel puis suppression. Voir server/lib/inactiveaccounts.js.
   require('./lib/inactiveaccounts').startInactiveAccountsCron();
+  // Comptes dont l'arrivée n'est jamais terminée : supprimés après 7 jours (13 déc. 2026). Voir server/lib/unfinishedaccounts.js.
+  require('./lib/unfinishedaccounts').startUnfinishedAccountsCron();
   // Annonce programmée (variables NOESIS_ANNOUNCE_*), sans effet si absentes.
   require('./lib/announcementschedule').startAnnouncementSchedule();
 });

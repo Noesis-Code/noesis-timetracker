@@ -3061,4 +3061,51 @@ CREATE TABLE IF NOT EXISTS horaire_refused_threads (
 );
 `);
 
+// ===== Arrivée (création de compte et connexion), reportée de staging : migrations additives et idempotentes, jamais de suppression. =====
+// Parcours d'arrivée : type de profil, étape en cours ('profil' | 'details' | 'faceid' | 'ia' | 'activites') ; NULL = terminé (tous les comptes existants).
+for (const [col, type] of [
+  ['profileType', 'TEXT'], ['onboardingStep', 'TEXT'], ['onboardingStartedAt', 'TEXT'], ['profileDetail', 'TEXT'],
+  ['address', 'TEXT'], ['companyDomain', 'TEXT'],
+  ['phoneVerifiedAt', 'TEXT'],   // téléphone confirmé par texto (11 déc. 2026)
+  ['termsAcceptMethod', 'TEXT'], // 'explicite' | 'implicite' ; NULL = comptes antérieurs (Loi 25)
+  ['emailProvenAt', 'TEXT'],     // courriel prouvé par un code reçu ; NULL = non prouvé
+]) {
+  if (!columnExists('users', col)) db.exec('ALTER TABLE users ADD COLUMN ' + col + ' ' + type);
+}
+// Connexion par code (10 déc. 2026) : un code à 6 chiffres envoyé au courriel, jamais gardé en clair (empreinte salée), 10 min, 5 essais.
+db.exec(`
+CREATE TABLE IF NOT EXISTS email_codes (
+  email TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'login',
+  salt TEXT NOT NULL,
+  codeHash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  expiresAt TEXT NOT NULL,
+  PRIMARY KEY (email, purpose)
+);
+`);
+// Codes reçus par texto (clé = usage:numéro) : empreinte salée (vide quand Twilio Verify garde le code), 5 essais, 10 min, usage unique.
+db.exec(`
+CREATE TABLE IF NOT EXISTS sms_codes (
+  key TEXT PRIMARY KEY,
+  salt TEXT NOT NULL DEFAULT '',
+  codeHash TEXT NOT NULL DEFAULT '',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  expiresAt TEXT NOT NULL
+);
+`);
+// Connexion Apple / Google (8 déc. 2026) : un compte peut être relié à un fournisseur (sub = identifiant stable donné par le fournisseur).
+db.exec(`
+CREATE TABLE IF NOT EXISTS user_oauth (
+  provider TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  createdAt TEXT NOT NULL,
+  PRIMARY KEY (provider, sub)
+);
+CREATE INDEX IF NOT EXISTS idx_user_oauth_user ON user_oauth(userId);
+`);
+
 module.exports = db;
