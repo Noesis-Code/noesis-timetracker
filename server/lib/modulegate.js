@@ -26,6 +26,8 @@ const RULES = [
   // module « Horaire » (personnel d'un restaurant), voir server/routes/horaire.js ; un compte non entreprise passe : la route répond elle-même
   // « Réservé aux comptes entreprise. » (403).
   ['horaire', /^\/api\/horaire(\/|$)/, (p, m, u) => !modules.isHoraireAllowed(u)],
+  // module « Management » (maquette v9) : compte non entreprise = la route répond elle-même 403 « Réservé aux comptes entreprise. ».
+  ['management', /^\/api\/management(\/|$)/, (p, m, u) => !modules.isManagementAllowed(u)],
   ['profile', /^\/api\/profile\/(posts|post-attachments|projects)(\/|$)/],
   ['profile', /^\/api\/profile\/[^/]+\/(public|projects|posts)$/],
 ];

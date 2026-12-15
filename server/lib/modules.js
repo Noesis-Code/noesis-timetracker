@@ -40,6 +40,7 @@ const MODULES = {
   notifications: { label: 'Notifications', requires: [] },
   trade: { label: 'Trade Tracker', requires: [] },
   horaire: { label: 'Horaire', requires: [] },
+  management: { label: 'Management', requires: [] },
   offer1: { label: 'Offre payante', requires: ['roadmap', 'ai'] },
 };
 const ALWAYS_ON = ['core'];
@@ -66,6 +67,19 @@ function isHoraireAllowed(userId) {
   return !!r && r.accountType === 'entreprise';
 }
 
+// Management (module entreprise, maquette v9) : même règle qu'Horaire (comptes ENTREPRISE) ; exception hors production :
+// MANAGEMENT_ALLOW_USER_IDS. Ce n'est PAS un ensemble (BUNDLES) : il ne compte pas dans « au moins un ensemble actif ».
+function managementAllowIds() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME === 'production') return [];
+  return String(process.env.MANAGEMENT_ALLOW_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+function isManagementAllowed(userId) {
+  if (!userId) return false;
+  if (managementAllowIds().includes(String(userId))) return true;
+  const r = db.prepare('SELECT accountType FROM users WHERE id = ?').get(userId);
+  return !!r && r.accountType === 'entreprise';
+}
+
 function defaults() {
   const out = {};
   for (const id of Object.keys(MODULES)) out[id] = ALWAYS_ON.includes(id) || NEW_ACCOUNT_DEFAULT_MODULES.includes(id);
@@ -76,7 +90,7 @@ function defaults() {
 // Comptes existants (colonne NULL) : tout actif, comme avant ce socle (sauf Horaire, ajouté le 26 oct. 2026 : il se choisit).
 function legacyDefaults() {
   const out = {};
-  for (const id of Object.keys(MODULES)) out[id] = id !== 'offer1' && id !== 'trade' && id !== 'horaire';
+  for (const id of Object.keys(MODULES)) out[id] = id !== 'offer1' && id !== 'trade' && id !== 'horaire' && id !== 'management';
   return out;
 }
 
@@ -95,6 +109,7 @@ function normalize(raw, userId) {
     if (!Object.keys(BUNDLES).some((b) => base[BUNDLES[b].anchor])) BUNDLES.time.all.forEach((id) => { base[id] = true; });
   }
   if (!Object.keys(BUNDLES).some((b) => base[BUNDLES[b].anchor])) FALLBACK_BUNDLES.forEach((b) => BUNDLES[b].all.forEach((id) => { base[id] = true; }));
+  if (base.management && !isManagementAllowed(userId)) base.management = false; // jamais actif pour un compte non entreprise
   if (!isTradeAllowed(userId)) base.trade = false; // jamais actif pour un id non autorisé (même si la colonne dit vrai)
   return linkPair(base);
 }
@@ -141,6 +156,7 @@ function setModules(userId, patch) {
     if (typeof patch[id] !== 'boolean') return { ok: false, status: 400, error: 'Modules invalides.' };
     if (id === 'trade' && patch[id] && !isTradeAllowed(userId)) return { ok: false, status: 403, error: "Trade Tracker n'est pas disponible pour ce compte." };
     if (id === 'horaire' && patch[id] && !isHoraireAllowed(userId)) return { ok: false, status: 403, error: 'Réservé aux comptes entreprise.' };
+    if (id === 'management' && patch[id] && !isManagementAllowed(userId)) return { ok: false, status: 403, error: 'Réservé aux comptes entreprise.' };
     if (NOT_TOGGLEABLE.includes(id)) {
       if (patch[id] !== current[id] && !(id === 'core' && patch[id] === true)) {
         return { ok: false, status: 400, error: id === 'core' ? 'Le noyau ne peut pas être désactivé.' : "L'offre payante ne s'active pas ici." };
@@ -170,7 +186,7 @@ function setModules(userId, patch) {
 
 // `trade` n'est listé que pour les ids autorisés (userId requis).
 function list(userId) {
-  return Object.keys(MODULES).filter((id) => (id !== 'trade' || isTradeAllowed(userId)) && (id !== 'horaire' || isHoraireAllowed(userId))).map((id) => ({ id, bundle: Object.keys(BUNDLES).find((b) => BUNDLES[b].modules.includes(id)) || (OPTIONAL.includes(id) ? 'optional' : null), label: MODULES[id].label, requires: MODULES[id].requires, toggleable: !NOT_TOGGLEABLE.includes(id) }));
+  return Object.keys(MODULES).filter((id) => (id !== 'trade' || isTradeAllowed(userId)) && (id !== 'horaire' || isHoraireAllowed(userId)) && (id !== 'management' || isManagementAllowed(userId))).map((id) => ({ id, bundle: Object.keys(BUNDLES).find((b) => BUNDLES[b].modules.includes(id)) || (OPTIONAL.includes(id) ? 'optional' : null), label: MODULES[id].label, requires: MODULES[id].requires, toggleable: !NOT_TOGGLEABLE.includes(id) }));
 }
 
-module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isHoraireAllowed, getModules, isEnabled, setModules, validate, list };
+module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isHoraireAllowed, isManagementAllowed, getModules, isEnabled, setModules, validate, list };
