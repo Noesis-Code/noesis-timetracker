@@ -615,6 +615,22 @@ function attachEmilienEmailOnStaging() {
   return u.id;
 }
 
+// Staging seulement : déverrouille Emilien Staging à chaque démarrage et, si la variable STAGING_EMILIEN_PASSWORD (Railway, jamais dans le dépôt) existe, la pose comme mot de passe de ce compte.
+function unlockEmilienOnStaging() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return null;
+  const db = require('../db');
+  const u = db.prepare('SELECT id, pin FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
+  if (!u) return null;
+  const password = String(process.env.STAGING_EMILIEN_PASSWORD || '');
+  if (password) {
+    let ok = false; try { ok = verifyPinRecord(password, u.pin); } catch (e) { ok = false; }
+    if (!ok) { db.prepare('UPDATE users SET pin = ? WHERE id = ?').run(makePinRecord(password), u.id); console.log('[emilien-staging] mot de passe posé depuis STAGING_EMILIEN_PASSWORD.'); }
+  } else console.log('[emilien-staging] STAGING_EMILIEN_PASSWORD absente : mot de passe inchangé.');
+  db.prepare('UPDATE users SET pinFailCount = 0, pinLockedUntil = NULL WHERE id = ?').run(u.id);
+  console.log('[emilien-staging] compte déverrouillé.');
+  return u.id;
+}
+
 // Staging seulement, une fois : supprime le compte neuf créé par erreur le 15 déc. 2026 (demande d'Émilien). Gardes : staging, compte de moins de 48 h, jamais Emilien Staging. Sans effet une fois le compte disparu.
 const STAGING_TEST_ACCOUNTS_TO_DELETE = ['93899c4d-a6c9-4ad1-a825-dbf73be32933'];
 function deleteStagingTestAccounts() {
@@ -631,4 +647,4 @@ function deleteStagingTestAccounts() {
   return n;
 }
 
-module.exports = { deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
+module.exports = { unlockEmilienOnStaging, deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
