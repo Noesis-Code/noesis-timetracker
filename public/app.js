@@ -15453,11 +15453,14 @@
     var rows = document.createElement('div');
     rows.className = 'activityEditRows';
     // 8 nov. 2026 (demande d'Émilien) : « Membres » prend la place de « Stratégie » (retirée de l'interface ; les données de stratégie restent, jamais supprimées) et n'est plus sous « Avancé ».
-    rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
+    // 14 déc. 2026 (Émilien) : Catégories puis Membres en haut ; tout le reste sous « Avancé » (replié) ; Fusionner seulement en Réglages.
     rows.appendChild(plainRow(t('Catégories'), function () { openCategoriesPopup(a); }));
+    rows.appendChild(plainRow(t('Membres'), function () { openCommunityMembersModal(a.id, a.name, { activity: a, solo: !(a.membersCount > 1) }); }));
+    var advRow = plainRow(t('Avancé'), function () { var o = adv.classList.toggle('hidden'); advRow.lastChild.classList.toggle('open', !o); });
+    rows.appendChild(advRow);
     // 14 déc. 2026 (Émilien) : tout à plat, sans « Avancé » ; le tri final viendra plus tard (même fiche à l'arrivée et en Réglages).
     var adv = document.createElement('div');
-    adv.className = 'activityEditAdv';
+    adv.className = 'activityEditAdv hidden';
     var visRow = document.createElement('label');
     visRow.className = 'activityEditRow activityEditVis';
     var visWord = document.createElement('span');
@@ -15489,7 +15492,7 @@
     })();
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
-    if ((acts || []).length > 1) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
+    if ((acts || []).length > 1 && !opts.noCancel) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
     fields.appendChild(rows);
     fields.appendChild(adv);
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
