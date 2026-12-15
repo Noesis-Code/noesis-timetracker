@@ -437,40 +437,37 @@
     return w;
   }
 
-  // Feuille Activité : les activités (on en surligne 2, 3 ou toutes pour les comparer), puis le pôle / secteur avec le composant de la création de tâche (TMT.floatingWhereMenu : menu flottant groupé par pôle)
-  function whereField(act) {
-    var field = el('div', 'goalsPlacementField'), wr = el('div', 'goalsPlacementWhere'), sel = document.createElement('select'), idx = {};
-    var all = el('option', null, tr('Toute l’activité')); all.value = '__all'; sel.appendChild(all);
-    wr.appendChild(sel); field.appendChild(wr);
-    if (TMT.floatingWhereMenu) TMT.floatingWhereMenu(sel);
-    function cur() { return st.scope && st.scope.actId === act.id ? String(st.scope.categoryKey || st.scope.poleKey) : '__all'; }
+  // Feuille Activité (15 déc. 2026, Émilien) : la liste des activités, pastille de couleur à gauche ; on en choisit autant qu'on veut (1, 2 … toutes), chaque activité choisie est surlignée de SA couleur (R16).
+  // Quand UNE seule est choisie, son pôle / secteur se règle juste dessous, en puces (aucune place prise sinon).
+  function whereChips(act) {
+    var box = el('div', 'otChips otWhere'), cur = function () { return st.scope && st.scope.actId === act.id ? String(st.scope.categoryKey || st.scope.poleKey) : '__all'; }, idx = {};
+    function chip(label, v, sub) { var b = el('button', 'otOpt' + (cur() === v ? ' on' : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', cur() === v ? 'true' : 'false'); if (sub) b.classList.add('otSubChip'); b.addEventListener('click', function () { var x = idx[v]; st.scope = v === '__all' || !x ? null : { actId: act.id, poleKey: x.poleKey, categoryKey: x.categoryKey, label: x.label }; prepare(); renderBubble(); draw(); actSheet(); }); box.appendChild(b); }
+    chip(tr('Toute l’activité'), '__all');
     TMT.api('GET', '/api/activities/' + act.id + '/goals/categories').then(function (d) {
-      ((d && d.categories) || []).forEach(function (c) { // même construction que fillCategorySelect : le pôle, puis ses secteurs groupés
-        var o = el('option', null, c.label); o.value = String(c.key); sel.appendChild(o); idx[String(c.key)] = { poleKey: c.key, categoryKey: null, label: c.label };
-        if (c.secteurs && c.secteurs.length) { var g = document.createElement('optgroup'); g.label = c.label; c.secteurs.forEach(function (s) { var so = el('option', null, s.label); so.value = String(s.key); g.appendChild(so); idx[String(s.key)] = { poleKey: c.key, categoryKey: s.key, label: c.label + ' › ' + s.label }; }); sel.appendChild(g); }
+      ((d && d.categories) || []).forEach(function (c) {
+        idx[String(c.key)] = { poleKey: c.key, categoryKey: null, label: c.label }; chip(c.label, String(c.key));
+        (c.secteurs || []).forEach(function (s) { idx[String(s.key)] = { poleKey: c.key, categoryKey: s.key, label: s.label }; chip(s.label, String(s.key), true); });
       });
-      sel.value = cur();
     }).catch(function () { /* hors ligne : « Toute l'activité » reste le choix */ });
-    sel.addEventListener('change', function () { var v = sel.value, x = idx[v]; st.scope = v === '__all' || !x ? null : { actId: act.id, poleKey: x.poleKey, categoryKey: x.categoryKey, label: x.label }; prepare(); renderBubble(); draw(); });
-    return field;
+    return box;
   }
-  function actField() { // choix de l'activité : même modèle que « Où » de la création de tâche (select masqué + menu flottant TMT.floatingWhereMenu)
-    var field = el('div', 'goalsPlacementField'), wr = el('div', 'goalsPlacementWhere'), sel = document.createElement('select'), one = oneShown();
-    if (nShown() !== 1) { var mix = el('option', null, nShown() + ' ' + tr('activités')); mix.value = '__multi'; sel.appendChild(mix); }
-    st.acts.forEach(function (a) { var o = el('option', null, a.name); o.value = String(a.id); sel.appendChild(o); });
-    sel.value = one && nShown() === 1 ? String(one.id) : '__multi';
-    wr.appendChild(sel); field.appendChild(wr);
-    if (TMT.floatingWhereMenu) TMT.floatingWhereMenu(sel);
-    sel.addEventListener('change', function () { if (sel.value !== '__multi') setAct(Number(sel.value)); });
-    return field;
+  function actRow(a) {
+    var on = !st.off[a.id], b = el('button', 'otActRow' + (on ? ' on' : '')), d = el('i', 'dot');
+    b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); d.style.background = a.color || '';
+    b.appendChild(d); b.appendChild(el('span', 'otActRowName', a.name));
+    if (on && a.color) { b.style.background = 'color-mix(in srgb, ' + a.color + ' 30%, transparent)'; b.style.borderColor = a.color; }
+    b.addEventListener('click', function () { togAct(a.id); }); // togAct garde toujours au moins une activité ; applySel rouvre la feuille à jour
+    return b;
   }
   function actSheet() {
-    var n = nShown(), one = oneShown(), nodes = [el('div', 'otSub', tr('Activité')), actField()];
-    if (n === 1 && one) { nodes.push(el('div', 'otSub', tr('Où'))); nodes.push(whereField(one)); }
-    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false'); // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucune table de scénarios côté serveur)
+    var n = nShown(), one = oneShown(), list = el('div', 'otActList'), all = el('button', 'otActRow' + (n === st.acts.length ? ' on' : ''));
+    all.type = 'button'; all.setAttribute('aria-pressed', n === st.acts.length ? 'true' : 'false'); all.appendChild(el('span', 'otActRowName', tr('Toutes')));
+    all.addEventListener('click', function () { var every = n === st.acts.length; st.acts.forEach(function (a, i) { st.off[a.id] = every ? i > 0 : false; }); applySel(); });
+    list.appendChild(all);
+    st.acts.forEach(function (a) { list.appendChild(actRow(a)); if (n === 1 && one && one.id === a.id) list.appendChild(whereChips(a)); });
+    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false'); // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucun enregistrement)
     cmp.addEventListener('click', function () { st.cmp = !st.cmp; prepare(); draw(); actSheet(); });
-    nodes.push(el('div', 'otDv')); nodes.push(cmp);
-    showSheet('act', tr('Activités'), nodes, [cta(tr('Appliquer'), '', closeSheet)]);
+    showSheet('act', tr('Activités'), [list, el('div', 'otDv'), cmp], [cta(tr('Appliquer'), '', closeSheet)]);
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)

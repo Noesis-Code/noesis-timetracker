@@ -69,3 +69,12 @@
 .otHi { fill: var(--text); opacity: .07; } /* zone éclaircie pendant un glissement (dates en bas, valeurs à droite) */
 .otToday { stroke: var(--text); opacity: .5; } /* pointillé « aujourd'hui » */
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
+
+/* Feuille Activité : liste à pastille à gauche, chaque activité choisie surlignée de sa couleur (posée en ligne par le script, R16) ; puces du pôle / secteur sous l'activité seule. */
+.otActList { display: flex; flex-direction: column; gap: 8px; }
+.otActRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--glass-border); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otActRow.on { background: var(--hover-bg); }
+.otActRowName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otWhere { padding: 0 4px 8px 24px; }
+.otWhere .otOpt { min-height: 44px; font-size: 14px; }
+.otSubChip { opacity: .85; }

@@ -390,16 +390,17 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     assert(d.puts.length === 2 && d.puts[1][0] === '/api/objectifs/valeurs' && JSON.stringify(d.puts[1][1]) === JSON.stringify({ lignes: [{ objectifId: target.id, parametre: 'benefice', valeur: v1 }] }) && lec.valeurs.benefice[target.id] === v1 && !S.draft.benefice[target.id] && S.sheet === '', 'Valider : PUT /api/objectifs/valeurs avec la ligne validée seulement, la simulation devient la valeur de l’objectif');
     // Activité : feuille du bas, pôle/secteur par le composant de la création de tâche
     const bA = q(W, 'otAct'); bA.fire('pointerdown', { pointerId: 3, clientX: 100 }); d.ctl.lp = null; d.docL.pointerup.forEach((fn) => fn({ clientX: 100 }));
-    assert(S.sheet === 'act' && qa(body(), 'otOpt').length === 1 && qa(body(), 'goalsPlacementWhere').length === 2 && d.calls.some((x) => x[0] === 'where' && x[1].tag === 'select'), 'toucher l’activité : feuille « Activités » (puces) puis « Où » = le composant de la création de tâche (TMT.floatingWhereMenu sur un <select> pôle/secteur)');
-    await tick(); const wsel = qa(body(), 'goalsPlacementWhere')[1].children[0];
-    assert(wsel.children[0].value === '__all' && wsel.children.length === 2, 'le <select> liste « Toute l’activité » puis les pôles de l’activité');
-    wsel.value = d.ctl.cats.categories[0].key; wsel.fire('change', {});
+    assert(S.sheet === 'act' && qa(body(), 'otActRow').length === S.acts.length + 1 && qa(body(), 'otActRow').filter((r) => r.classList.contains('on')).length === 1, 'toucher l’activité : feuille « Activités » = une ligne par activité (pastille à gauche) plus « Toutes », la choisie surlignée');
+    await tick(); const chips = () => qa(body(), 'otWhere')[0].children;
+    assert(qa(body(), 'otWhere').length === 1 && chips()[0]._text === 'Toute l’activité' && chips().length >= 2, 'une seule activité choisie : ses puces pôle / secteur apparaissent dessous');
+    chips()[1].fire('click', {}); await tick();
     const poleN = live.filter((o) => o.activity.id === first.id && o.poleKey === d.ctl.cats.categories[0].key).length;
     assert(!!S.scope && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
     assert(/›/.test(q(W, 'otAct').getAttribute('aria-label') || ''), 'la bulle d’activité (pastille seule) nomme « activité › pôle » pour les lecteurs d’écran');
-    wsel.value = '__all'; wsel.fire('change', {}); assert(S.scope === null, '« Toute l’activité » retire le filtre');
+    chips()[0].fire('click', {}); await tick(); assert(S.scope === null, '« Toute l’activité » retire le filtre');
+    qa(body(), 'otActRow')[2].fire('click', {}); assert(S.acts.filter((a) => !S.off[a.id]).length === 2 && qa(body(), 'otWhere').length === 0, 'toucher une 2e activité : elle s’ajoute (plusieurs choisies), les puces pôle / secteur disparaissent');
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
-    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /(d+ activitS{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'goalsPlacementWhere').length === 1, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'otWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
     assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();
