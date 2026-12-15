@@ -125,6 +125,7 @@
   // Écran « Face ID » de l'arrivée (13 déc. 2026) : mêmes mécanismes que offer(), sans fenêtre de confirmation (l'écran EST la question).
   // faceIdProbe() : vrai seulement sur téléphone ou tablette dont la biométrie est disponible, jamais déjà activée ni refusée ; ordinateur = faux (l'écran est sauté).
   function faceIdProbe() {
+    if (/^(localhost|127.0.0.1)$|staging/.test(location.hostname)) return Promise.resolve(true); // staging et poste de développement : l'écran s'affiche toujours pour pouvoir le tester (jamais en production) ; « Oui » lance la vraie biométrie ou clé d'accès
     if (nativeShell()) {
       if (ls(BIO_DECLINED) === '1' || ls(BIO_KEY) === '1' || !nativePossible()) return Promise.resolve(false);
       return nativeAvailable().then(function (ok) { return !!ok; }, function () { return false; });
