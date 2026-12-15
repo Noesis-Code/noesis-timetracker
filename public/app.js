@@ -1842,17 +1842,6 @@
   // ----- Étape « Créez vos activités » (14 déc. 2026, Émilien) : même fiche qu'en Réglages dès l'arrivée. On tape le nom (couleur à gauche du nom) : l'activité est créée, puis sa fiche complète (membres, catégories, réglages) se déroule. « Ajouter une activité » en ouvre une autre. -----
   var onbNewActivityColor = PALETTES[currentTheme][0];
   var onbActIds = []; // activités créées pendant l'arrivée
-  // Question personnalisée selon le profil choisi (14 déc. 2026, Émilien) : une phrase au-dessus du champ de la première activité.
-  function onbActQuestionText() {
-    var ty = profile.profileType, de = profile.profileDetail;
-    if (ty === 'art') return t('En quoi consiste votre art, quel est votre style ?');
-    if (ty === 'affaires') return de === 'independant' ? t('Quel service ou quel métier exercez-vous ?') : t('Quelle est votre activité principale ?');
-    if (ty === 'carriere') return t('Dans quel domaine bâtissez-vous votre carrière ?');
-    if (ty === 'etudes') return t('Qu’étudiez-vous ?');
-    if (ty === 'famille') return t('Quel projet familial voulez-vous faire avancer ?');
-    if (ty === 'sante') return t('Quel objectif de santé voulez-vous suivre ?');
-    return t('Quelle est votre première activité ?');
-  }
   function onbActSync() { $('onbNewActivitySave').disabled = !onbActIds.length && !(document.querySelector('.onbDraftName') && document.querySelector('.onbDraftName').value.trim()); }
   function onbNextColor() {
     var pal = PALETTES[currentTheme], used = (activitiesCache || []).map(function (x) { return x.color; });
@@ -1935,8 +1924,6 @@
     onbRollAll().then(function () { onbAddDraft(false); });
   });
   function showOnboardingActivitiesStep() {
-    $('onbActQuestion').textContent = onbActQuestionText();
-    if (profile.profileType === undefined) api('GET', '/api/profile/' + profile.id).then(function (p) { profile.profileType = p.profileType || null; profile.profileDetail = p.profileDetail || null; $('onbActQuestion').textContent = onbActQuestionText(); }).catch(function () {}); // reprise : le profil choisi n'est pas encore connu du client
     ['onbExisting', 'onbPinStep'].forEach(function (id) { $(id).classList.add('hidden'); });
     $('onbActivities').classList.remove('hidden');
     $('onbMsg').textContent = '';

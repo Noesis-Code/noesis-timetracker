@@ -441,7 +441,6 @@ label.retVal { cursor: text; }
 .aiArrHead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .aiArrKeyRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .aiArrCard .aiConnectField { flex: none; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
-.onbActQ { margin: 0 0 12px; font-size: 16px; line-height: 1.4; color: var(--text); }
 .onbAddedActs { display: flex; flex-direction: column; gap: 16px; margin: 0 0 12px; }
 .onbAddedRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; }
 .onbAddedRow .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
@@ -456,10 +455,15 @@ label.retVal { cursor: text; }
 .cmpInfo::before { content: "i"; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--text-light); border-radius: 50%; font-size: 12px; font-style: italic; font-weight: 600; line-height: 1; color: var(--text-light); }
 .cmpInfo[aria-expanded="true"]::before { border-color: var(--purple); color: var(--purple); }
 .cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
-.onbParams { margin-top: 8px; }
+.onbParams { margin-top: 0; }
+.onbDraft .activityEditNameLine .onbDraftName, :root .onbDraft .activityEditNameLine input.onbDraftName { margin: 0; }
+.onbDraft .activityEditNameLine { margin-bottom: 0; }
+.onbParams .msg:empty { display: none; }
+.onbParams .activityEditRows { margin-top: 0; }
 .onbDraftGuided .colorSwatches { margin-top: 24px; }
 .onbParams .activityEditActions { display: none; }
-.onbFiche, .onbDraft { padding-bottom: 12px; border-bottom: 1px solid var(--glass-border); }
+.onbFiche, .onbDraft { padding-bottom: 12px; }
+.onbFicheRolled { border-bottom: 1px solid var(--sep); }
 .aiArrPickWrap { width: 100%; }
 .aiArrPick { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .aiArrPickMenu { position: static; width: 100%; box-sizing: border-box; margin-top: 8px; }
