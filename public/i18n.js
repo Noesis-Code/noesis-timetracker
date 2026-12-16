@@ -2295,6 +2295,7 @@
     "Semaine en cours": "Current week",
     "En savoir plus": "Learn more",
     "Temps": "Time",
+    "Fréquence": "Frequency",
     "Images ou PDF seulement.": "Images or PDF only.",
     "Inviter": "Invite",
     "Nom du secteur": "Sector name",

@@ -527,7 +527,7 @@
   function timeSheet() {
     var row = el('div', 'otChips');
     SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); timeSheet(); }); row.appendChild(b); });
-    showSheet('time', tr('Temps'), [el('div', 'otSub', tr('Échelle')), row], [cta(tr('Appliquer'), '', closeSheet)]);
+    showSheet('time', tr('Fréquence'), [row], [cta(tr('Appliquer'), '', closeSheet)]);
   }
 
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
@@ -593,13 +593,13 @@
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     frame.appendChild(top); frame.appendChild(plot);
-    var bub = el('div', 'otBub');
-    bubAct = el('button', 'otAct cmpGlass'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
+    var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
+    bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
     badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);
-    timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Temps')); timeBtn.addEventListener('click', timeSheet);
-    pill = el('button', 'otMeasure cmpGlass'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
+    timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Fréquence')); timeBtn.addEventListener('click', timeSheet);
+    pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
     nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
-    bub.appendChild(bubAct); bub.appendChild(timeBtn); bub.appendChild(pill); // trois cellules séparées, plus d'espace entre elles (16 déc. 2026)
+    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
     band = el('div', 'otBand');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     wrap.appendChild(frame);
