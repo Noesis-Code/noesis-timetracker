@@ -170,3 +170,5 @@ html.noCommunityBar #whoami { display: none; }
 /* « Rendez-vous » à la même opacité que la barre des volets : le verre de la pilule passe dans un pseudo-élément pour que le bouton voisin floute bien la page (un parent avec flou masque la page à ses enfants). */
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+/* Chrono : la page 2 (statistiques) commence à la même hauteur que la page 1 (plus de saut en passant de l'une à l'autre) ; le bouton « Tous » qui occupait cette place est retiré. */
+#tab-stats #statsPages { padding-top: 20px; box-sizing: border-box; }
