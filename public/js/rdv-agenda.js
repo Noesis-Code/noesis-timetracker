@@ -178,7 +178,7 @@
     if (window.MutationObserver) new MutationObserver(refresh).observe(tab, { attributes: true, attributeFilter: ['class'] });
     refresh();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bilan); else bilan();
+  // 16 déc. 2026 (Émilien) : bloc « Rendez-vous » retiré de la page Statistiques du Chrono (les statistiques sont dans la feuille Rendez-vous).
 
   TMT.rdvAgenda = { mount: mount, targets: targets, panel: panel, openRdv: openRdv, openOwn: openOwn };
 })();
