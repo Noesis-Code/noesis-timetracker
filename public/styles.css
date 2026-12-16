@@ -173,6 +173,7 @@ input[type=time]:focus, select:focus, textarea:focus {
   box-shadow: var(--shadow-elevated);
   text-align: center;
 }
+.onboarding-card:not(:has(> :is(#onbSteps, #onbActivities, #onbExisting, #onbPinStep):not(.hidden))) { visibility: hidden; } /* 16 déc. 2026 : jamais une carte « Noèsis » vide entre deux écrans (attente du réseau) */
 .onboarding-card h1 { margin: 0; font-size: 32px; color: var(--purple); letter-spacing: -0.3px; }
 .onboarding-card .lead { font-weight: bold; margin-bottom: 10px; text-align: left; }
 .onboarding-card input[type=text], .onboarding-card input[type=password],

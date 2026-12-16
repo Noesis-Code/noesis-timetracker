@@ -584,7 +584,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       var fail = function (e) { bsBusy = false; pwdState(); say(T(e && e.message || 'Réessayez')); };
       if (bsReset) { // mot de passe oublié : code reçu par texto déjà vérifié, nouveau mot de passe, session posée par le serveur
         post('/api/password/reset-sms', { resetToken: bsResetToken, password: pw }).then(function (p) {
-          bsBusy = false; bsReset = false; hold = false; removeSplash(); lockWanted = false;
+          bsBusy = false; bsReset = false; hold = false; removeSplashWhenReady(); lockWanted = false;
           if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pw);
         }, fail);
         return;
@@ -677,14 +677,14 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       view('bsPassView', T('Bienvenu {name}.', { name: name || '' }), fid); passState();
       if (!fid) return;
       var focusPwd = function () { try { $b('bsPwd').focus(); } catch (er) { /* rien */ } };
-      setTimeout(function () { window.bsFaceId(removeSplash, say, focusPwd); }, 350);
+      setTimeout(function () { window.bsFaceId(function () { removeSplashWhenReady(); }, say, focusPwd); }, 350);
     }
     function loginWithPassword() {
       var pin = $b('bsPwd').value.trim();
       if (!pin || bsBusy) return;
       bsBusy = true; passState(); say('');
       post('/api/session/login-password', { proof: bsProof, password: pin }).then(function (p) {
-        bsBusy = false; removeSplash(p && p.phoneVerified === false ? 'phone' : undefined); // numéro non vérifié : le fond reste sous la feuille « Cellulaire »
+        removeSplashWhenReady(p && p.phoneVerified === false ? 'phone' : undefined); // numéro non vérifié : le fond reste sous la feuille « Cellulaire »
         if (typeof window.bsLoginDone === 'function') window.bsLoginDone(p, pin);
       }).catch(function (e) {
         bsBusy = false; $b('bsPwd').value = ''; passState();
@@ -801,6 +801,16 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var arrivalKept = false;
     window.bsPhoneOnlyOpen = function () { var el = $b('bootSplash'); if (done || !el) return false; hold = true; arrivalKept = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } el.classList.remove('bsSheet', 'bsUnsheet'); el.classList.add('bsArrival', 'bsLock', 'bsPlain'); return true; };
     window.bsArrivalEnd = function () { if (!arrivalKept) return; arrivalKept = false; hold = false; removeSplash(); };
+    // 16 déc. 2026 : après une connexion réussie, l'écran n'est retiré qu'une fois la SUITE affichée (app ou page d'arrivée). Avant : retrait immédiat, puis attente du réseau sous une carte « Noèsis » vide, clavier resté ouvert.
+    function destReady() {
+      var a = $b('app'); if (a && !a.classList.contains('hidden')) return true;
+      var o = $b('onboarding'); if (!o || o.classList.contains('hidden')) return false;
+      return !!o.querySelector('#onbSteps:not(.hidden), #onbActivities:not(.hidden), #onbExisting:not(.hidden), #onbPinStep:not(.hidden)');
+    }
+    function removeSplashWhenReady(arg) {
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) { /* rien */ }
+      var t0 = Date.now(), iv = setInterval(function () { if (done || destReady() || Date.now() - t0 > 8000) { clearInterval(iv); removeSplash(arg); } }, 80);
+    }
     function removeSplash(keepForArrival) {
       if (done) return;
       if ((keepForArrival === true && typeof window.bsArrivalWanted === 'function' && window.bsArrivalWanted()) || keepForArrival === 'phone') {
@@ -811,6 +821,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; }
       var el = document.getElementById('bootSplash');
       if (!el) return;
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) { /* rien */ } // le clavier ne reste pas ouvert sous un écran sans champ
       el.classList.add('bootSplashDone');
       // setTimeout plutôt que transitionend : sous "réduire les animations",
       // styles.css coupe toutes les transitions (transition: none !important),
