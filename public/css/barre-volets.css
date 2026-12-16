@@ -134,6 +134,13 @@ html.noCommunityBar #whoami { display: none; }
   border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 :root .tasksFilterRow .tasksFilterBtn, :root .tasksFilterRow .tasksRdvBtn { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 999px; height: 36px; padding: 0 12px; font-size: 14px; color: var(--text); }
+/* Pilule à largeur FIXE (jamais de saut selon le nom ou la présence de « Rendez-vous ») ; « Tous / activité » et « Rendez-vous » ont la même largeur ; un nom trop long est coupé par « … », le ▾ reste visible. */
+:root .tasksFilterRow:not(.comptaPill) { width: 255px; max-width: calc(100vw - 120px); }
+:root .tasksFilterRow:not(.comptaPill) > .tasksFilter, :root .tasksFilterRow:not(.comptaPill) > .tasksRdvBtn { flex: 1 1 0; min-width: 0; }
+:root .tasksFilterRow:not(.comptaPill) > .tasksPeriodHost { flex: none; }
+:root .tasksFilterRow:not(.comptaPill) .tasksFilterBtn { width: 100%; min-width: 0; max-width: 100%; justify-content: space-between; padding: 0 8px; }
+:root .tasksFilterRow:not(.comptaPill) .tasksFilterBtn > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+:root .tasksFilterRow:not(.comptaPill) .tasksRdvBtn { justify-content: center; white-space: nowrap; padding: 0; }
 .tasksFilterRow .tasksRdvBtn { margin-left: 0; position: relative; }
 .tasksFilterRow .tasksRdvBtn:not(.hidden)::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--glass-border); }
 .tasksFilterRow > .tasksFilter::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }

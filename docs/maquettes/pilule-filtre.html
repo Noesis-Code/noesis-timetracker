@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Maquette — Pilule du filtre : largeur fixe, nom tronqué</title><style>
+:root{--bg:#0B0A0A;--bd:rgba(255,255,255,.14);--tx:#F2EFF8;--lt:#9A94A8;--glass:rgba(255,255,255,.06)}
+*{box-sizing:border-box}body{margin:0;background:#050505;color:var(--tx);font:14px/1.2 Inter,system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:24px;padding:24px;justify-content:center}
+figure{margin:0;width:390px}figcaption{color:var(--lt);font-size:13px;margin-top:8px}
+.ph{position:relative;width:390px;height:140px;background:var(--bg);overflow:hidden;border-radius:18px}
+.av{position:absolute;left:18px;top:14px;width:36px;height:36px;border-radius:50%;background:#2A2733;display:grid;place-items:center;font-weight:600;z-index:2}
+.gear{position:absolute;right:18px;top:14px;width:36px;height:36px;display:grid;place-items:center;z-index:2}
+/* pilule : de l'avatar à 8 px de l'engrenage ; largeur FIXE (390 − 15 − 54 = 321 px) */
+.pill{position:absolute;left:15px;top:11px;width:255px;height:42px;padding:0 6px 0 47px;border-radius:999px;border:1px solid var(--bd);background:var(--glass);display:flex;align-items:center}
+.sel{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;position:relative}
+.sel:before{content:"";position:absolute;left:-4px;top:6px;bottom:6px;width:1px;background:var(--bd)}
+.sel span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel i{font-style:normal;font-size:9px;flex:none;color:var(--lt)}
+.rdv{flex:1 1 0;min-width:0;height:36px;padding:0;display:flex;align-items:center;justify-content:center;position:relative}
+.rdv:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--bd)}
+.old .pill{width:auto;max-width:calc(100% - 120px)}.old .sel span{flex:none}
+.tag{position:absolute;left:18px;bottom:14px;color:var(--lt);font-size:12px}
+</style></head><body>
+<figure><div class="ph old"><div class="av">G</div><div class="pill"><div class="sel"><span>GMO Vins &amp; Spiritueux</span><i>▼</i></div><div class="rdv">Rendez-vous</div></div><div class="gear">⚙</div><div class="tag">Aujourd’hui : la pilule gonfle et touche l’engrenage</div></div><figcaption>Avant (nom long)</figcaption></figure>
+<figure><div class="ph"><div class="av">G</div><div class="pill"><div class="sel"><span>Tous</span><i>▼</i></div><div class="rdv">Rendez-vous</div></div><div class="gear">⚙</div></div><figcaption>① Nom court + « Rendez-vous » : pilule fixe de 255 px (240 px à 360 px), activité et « Rendez-vous » de même largeur (100 px).</figcaption></figure>
+<figure><div class="ph"><div class="av">G</div><div class="pill"><div class="sel"><span>GMO Vins &amp; Spiritueux – Distribution Québec</span><i>▼</i></div><div class="rdv">Rendez-vous</div></div><div class="gear">⚙</div></div><figcaption>② Nom très long : coupé par « … », ▼ et « Rendez-vous » restent en place, largeur inchangée.</figcaption></figure>
+<figure><div class="ph"><div class="av">G</div><div class="pill"><div class="sel"><span>GMO Vins &amp; Spiritueux – Distribution Québec</span><i>▼</i></div></div><div class="gear">⚙</div></div><figcaption>③ « Rendez-vous » caché (non activé) : même largeur, le nom reprend la place.</figcaption></figure>
+<p style="width:390px;color:var(--lt);font-size:13px;margin:0">Le nom complet reste lisible dans la liste qui s’ouvre au toucher. Rien d’autre ne change (couleurs, verre, séparateurs, avatar, engrenage).</p>
+</body></html>
