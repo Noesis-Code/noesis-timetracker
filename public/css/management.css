@@ -1,0 +1,121 @@
+/* Module « Management » (déc. 2026) : écrans du pilotage d'entreprise, public/js/management.js. Composants partagés de css/composants.css et styles.css (.cmpClose, .cmpSeg, .cmpSubTabs,
+   .cmpAdd, .cmpGlass, .btn, .entryCard, .tasksPopRow…) ; ici seulement la mise en page propre au module, sous #tab-management. Jetons seulement ; couleurs d'état R12 (vert / jaune / rouge) posées par le script. */
+#tab-management { display: block; padding-bottom: 120px; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+#tab-management.hidden { display: none; }
+#tab-management .hidden { display: none; }
+#tab-management .hint { font-size: 13px; }
+#tab-management .grow { flex: 1; min-width: 0; }
+#tab-management .row2 { display: flex; align-items: center; gap: 12px; }
+
+/* En-tête de page : titre + ✕ officiel (R13) */
+#tab-management .wh { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+#tab-management .pageT { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 6px 0 2px; }
+#tab-management .pageS { font-size: 13px; color: var(--text-light); margin-bottom: 8px; }
+#tab-management .mgPad { margin-bottom: 16px; }
+#tab-management .mgTop { display: flex; justify-content: flex-end; margin: -8px 0 8px; }
+#tab-management .mgLink, #tab-management .crumb { min-height: 44px; padding: 0; border: 0; background: none; color: var(--violet-soft); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#tab-management .crumb { display: block; }
+#tab-management .mgBanner { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0 16px; min-height: 44px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); font-size: 13px; }
+#tab-management .mgNote { margin: 0 0 16px; color: var(--partial); }
+#tab-management .mgState { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
+
+/* Titres de bloc et listes de verre */
+#tab-management .mgBt { padding-top: 8px; letter-spacing: .02em; }
+#tab-management .mgBtHint { margin: -4px 0 8px; }
+#tab-management .mgSec { margin: 16px 0 8px; }
+#tab-management .mgBig { font-size: 17px; }
+#tab-management .gl { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+#tab-management .gr { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; }
+#tab-management .gr[data-a] { cursor: pointer; }
+#tab-management .gr + .gr::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--sep); }
+#tab-management .gr b { font-size: 15px; font-weight: 600; }
+#tab-management .gr small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-light); }
+#tab-management .chev { flex: none; font-size: 20px; color: var(--text-light); }
+#tab-management .mgMore { text-align: center; color: var(--violet-soft); }
+
+/* Chiffres clés */
+#tab-management .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 24px; }
+#tab-management .stats > div { padding: 12px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+#tab-management .big { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+#tab-management .lbl { margin-top: 4px; font-size: 13px; color: var(--text-light); }
+#tab-management .pbar { height: 4px; margin: -8px 0 16px; border-radius: 2px; background: var(--track-bg); }
+#tab-management .pbar i { display: block; height: 4px; border-radius: 2px; background: var(--purple); }
+#tab-management .entryCard .pbar { margin: 8px 0 0; }
+#tab-management .sbar { display: inline-block; flex: none; width: 4px; height: 32px; border-radius: 2px; }
+#tab-management .dotc { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; }
+
+/* Cartes, personnes, pastilles */
+#tab-management .mgLk { cursor: pointer; }
+#tab-management .mgAv { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--glass-bg); border: 1px solid var(--glass-border); font-weight: 600; color: var(--text); }
+#tab-management .mgPerson { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; cursor: pointer; }
+#tab-management .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+#tab-management .grid2 .entryCard { margin: 0; text-align: center; cursor: pointer; }
+#tab-management .mgName { margin-top: 8px; }
+#tab-management .mgCenter { justify-content: center; margin-top: 8px; gap: 8px; }
+#tab-management .mgCenter .sbar { width: 8px; height: 8px; border-radius: 50%; }
+#tab-management .mgKpis { gap: 8px; margin-bottom: 12px; }
+#tab-management .mgKpis .entryCard { margin: 0; text-align: center; }
+#tab-management .mgCtl { margin-top: 8px; gap: 8px; }
+#tab-management .mgChips { flex-wrap: wrap; margin: 8px 0 12px; gap: 8px; }
+#tab-management .mini, #tab-management .brq { flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-light); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#tab-management .mini.on { background: var(--purple); border-color: var(--purple); color: var(--on-action); }
+#tab-management .brq { color: var(--partial); border-color: var(--partial); }
+#tab-management .btnx { width: auto; margin: 0; padding: 0 16px; min-height: 44px; font-size: 14px; }
+#tab-management .btn.ghost { background: none; border: 1px solid var(--border); color: var(--text); }
+#tab-management .mgDanger { margin-top: 24px; }
+#tab-management .tasksPopList { margin-bottom: 8px; }
+#tab-management .tasksPopRow { cursor: default; align-items: center; }
+#tab-management .tasksPopCheck { cursor: pointer; }
+#tab-management .tasksPopRow .mini { padding: 0 10px; }
+#tab-management .cmpAdd { margin: 0 0 24px; }
+#tab-management .cmpSubTabs { border-bottom: 1px solid var(--sep); }
+#tab-management .segScroll { overflow-x: auto; margin-bottom: 8px; }
+#tab-management .segScroll .cmpSeg { width: max-content; min-width: 100%; margin-bottom: 8px; }
+#tab-management .segScroll .cmpSeg > * { flex: none; white-space: nowrap; }
+#tab-management .entryCard input[type="text"] { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 8px 0 16px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
+
+/* Comparaison du groupe */
+#tab-management .mgBlock { padding: 16px; margin-bottom: 24px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+#tab-management .mgGap { height: 16px; }
+#tab-management .mgCmp { margin-bottom: 16px; }
+#tab-management .mgCmp .hint { margin: 4px 0 8px; }
+#tab-management .mgSpark { display: flex; gap: 4px; align-items: flex-end; height: 34px; }
+#tab-management .mgSpark i { flex: 1; border-radius: 2px; background: color-mix(in srgb, var(--text) 35%, transparent); }
+#tab-management .mgDays { gap: 4px; }
+#tab-management .mgDays .hint { margin: 0; text-align: center; }
+#tab-management .mgRank { margin-bottom: 12px; }
+#tab-management .mgRk { width: 20px; }
+
+/* Planning, bilan, notifications */
+#tab-management .mgPlanH, #tab-management .mgPlanR { gap: 4px; margin-bottom: 4px; }
+#tab-management .mgPlanN { flex: none; width: 56px; }
+#tab-management .mgPlanT { flex: none; width: 28px; margin: 0; text-align: right; }
+#tab-management .mgPlanD { margin: 0; text-align: center; }
+#tab-management .mgPlanD.now { color: var(--purple); font-weight: 700; }
+#tab-management .mgCell { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 8px; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#tab-management .mgCell.cM { background: #4B75A0; }
+#tab-management .mgCell.cS { background: #A0864B; }
+#tab-management .mgCell.cC { background: #914BA0; }
+#tab-management .mgCell.cR { background: rgba(255, 255, 255, .08); }
+#tab-management .mgCell.abs { background: var(--danger); }
+#tab-management .mgCell.now { box-shadow: 0 0 0 1px var(--purple); }
+#tab-management .mgBilan { margin-top: 12px; }
+#tab-management .mgQty { margin-bottom: 12px; gap: 8px; }
+#tab-management .mgNum { min-width: 28px; text-align: center; }
+#tab-management .mgTotal { font-size: 18px; }
+#tab-management .mgNH, #tab-management .mgNR { gap: 4px; margin-bottom: 8px; }
+#tab-management .mgNC { flex: none; width: 76px; margin: 0; text-align: center; }
+#tab-management .mgNC .mini { min-width: 56px; }
+
+/* Messages et fenêtres */
+#tab-management .mgToast { position: fixed; left: 16px; right: 16px; bottom: calc(var(--tabbar-h, 76px) + 24px); z-index: 120; max-width: 448px; margin: 0 auto; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--card); border: 1px solid var(--purple); box-shadow: var(--shadow-card); font-size: 13px; pointer-events: none; }
+#tab-management .mgModalBg { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--veil); }
+#tab-management .mgModal { width: 100%; max-width: 440px; max-height: 80dvh; display: flex; flex-direction: column; padding: 16px; border-radius: var(--radius-xl); box-sizing: border-box; overflow: hidden; }
+#tab-management .mgMT { font-size: 16px; overflow-wrap: anywhere; }
+#tab-management .mgModalBody { margin-top: 12px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+#tab-management .mgModalBody .gl { margin-bottom: 0; }
+@media (max-width: 360px) {
+  #tab-management .mgNC { width: 64px; }
+  #tab-management .big { font-size: 22px; }
+}
+@media (min-width: 1024px) { #tab-management { max-width: 640px; margin: 0 auto; } }

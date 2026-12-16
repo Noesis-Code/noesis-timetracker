@@ -20,7 +20,7 @@
   if (!nav || !pill || !fab || !slot || !modifyBtn) return;
   modifyBtn.textContent = tr('Modifier');
   var barOpen = false; // pilule dépliée par le « + »
-  var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
+  var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'management', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
   var treeEdit = false; // mode édition de l'arbre (événement « tmt:arbre-edit »)
 
@@ -31,7 +31,7 @@
   function tradeOn() { var m = mods(); return !!(m && m.tradeOn && m.tradeOn()); }
   function btnOf(tab) { return pill.querySelector('.tabBtn[data-tab="' + tab + '"]'); }
 
-  function defaults() { var d = ['chrono', 'tasks', 'objectives', 'community', 'bilan', 'horaire']; if (tradeOn()) d.push('trade'); return d; }
+  function defaults() { var d = ['chrono', 'tasks', 'objectives', 'community', 'bilan', 'horaire', 'management']; if (tradeOn()) d.push('trade'); return d; }
   function load() {
     var list = null;
     try { list = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) { /* illisible : défaut */ }
@@ -150,6 +150,7 @@
     return ALL.filter(function (tab) {
       if (shownTabs.indexOf(tab) !== -1) return false;
       if (tab === 'horaire') { var m = mods(); return !(m && m.horaireAllowed) || m.horaireAllowed(); } // Horaire : comptes entreprise seulement (28 oct. 2026)
+      if (tab === 'management') { var mm = mods(); return !!(mm && mm.managementAllowed && mm.managementAllowed()); } // Management : comptes entreprise seulement (déc. 2026)
       if (tab === 'trade') return tradeOn(); // Trade Tracker est en pause (26 oct. 2026) : proposé seulement une fois connecté
       return true;
     });

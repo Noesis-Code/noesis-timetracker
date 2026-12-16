@@ -3120,4 +3120,15 @@ CREATE TABLE IF NOT EXISTS user_oauth (
 CREATE INDEX IF NOT EXISTS idx_user_oauth_user ON user_oauth(userId);
 `);
 
+// Module « Management » (maquette v9) : un document JSON versionné par compte entreprise (données du personnel : Loi 25,
+// supprimé avec le compte et inclus dans l'export). Logique : server/lib/management.js. Additif, idempotent.
+db.exec(`
+CREATE TABLE IF NOT EXISTS management_docs (
+  userId TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  doc TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  updatedAt TEXT NOT NULL
+);
+`);
+
 module.exports = db;

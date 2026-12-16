@@ -152,6 +152,7 @@ function deleteAccountData(user) {
       'horaire_qualifications', 'horaire_positions', 'horaire_employees'].forEach((t) => {
       if (tableExists(t)) db.prepare('DELETE FROM ' + t + ' WHERE userId = ?').run(user.id);
     });
+    if (tableExists('management_docs')) db.prepare('DELETE FROM management_docs WHERE userId = ?').run(user.id); // module « Management » (personnel, Loi 25) : cascade + effacement explicite
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     db.exec('COMMIT');
   } catch (e) {

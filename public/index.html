@@ -1084,6 +1084,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/trade.css">
 <link rel="stylesheet" href="/css/horaire.css">
 <link rel="stylesheet" href="/css/compta.css">
+<link rel="stylesheet" href="/css/management.css">
 <link rel="stylesheet" href="/css/verre-calme.css">
 <link rel="stylesheet" href="/css/barre-volets.css">
 <link rel="stylesheet" href="/css/bureau.css">
@@ -2119,6 +2120,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
     <!-- ---------- ONGLET COMPTABILITÉ (15 déc. 2026) : contenu construit par public/js/compta.js (css/compta.css) ; visible si une activité l'a allumée ---------- -->
     <section id="tab-compta" class="tab hidden">
+    </section>
+
+    <!-- ---------- ONGLET MANAGEMENT (déc. 2026) : contenu construit par public/js/management.js (css/management.css) ---------- -->
+    <section id="tab-management" class="tab hidden">
     </section>
 
     <!-- ---------- ONGLET PROFIL ---------- -->
@@ -3961,6 +3966,13 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       </span>
       <span class="tabLabel">Horaire</span>
     </button>
+    <!-- Déc. 2026 : volet Management (comptes entreprise), écran public/js/management.js. -->
+    <button class="tabBtn" data-tab="management" aria-label="Management">
+      <span class="tabIcon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>
+      </span>
+      <span class="tabLabel">Management</span>
+    </button>
     <!-- Remplace l'ancien onglet "Profil" (déplacé le 30 août 2026 vers un
          accès par clic sur le prénom, #whoami — voir openProfile dans
          app.js). Pas de point rouge ici : les invitations en attente sont
@@ -4489,6 +4501,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/js/trade.js"></script>
 <script src="/js/horaire.js"></script>
 <script src="/js/compta.js"></script>
+<script src="/js/management.js"></script>
 <script src="/js/barre-volets.js"></script>
 <script src="/js/axis-lock.js"></script>
 <script src="/js/taches-ligne.js"></script>
