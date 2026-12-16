@@ -68,4 +68,5 @@
 
 /* Pilule d'accès (15 déc. 2026) : .tasksFilterRow réduit à l'avatar + un bouton (onglet Objectifs, js/compta.js) ; seul le trait fin après l'avatar est propre à ce cas (même position que celui de « Tous »). */
 .comptaPill::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+.comptaPillBtn { width: 124px; justify-content: center; text-align: center; } /* même largeur pour « Comptabilité » et « Objectifs » */
 .comptaPillBtn::after { content: none; } /* pas de flèche : un seul bouton, aucun panneau (comme « Rendez-vous ») */
