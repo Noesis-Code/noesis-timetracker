@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
-  var wrap = null, modeEl = null, plot = null, host = null, hint = null, legend = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -353,13 +353,6 @@
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
   function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
   function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; applyView(); renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
-  function renderLegend() {
-    if (!legend) return;
-    legend.textContent = '';
-    var vis = lanes.filter(function (L) { return !st.off[L.id]; });
-    legend.classList.toggle('hidden', vis.length < 2); // une courbe par activité : légende dès 2 activités
-    vis.forEach(function (L) { var s = el('span'), d = el('i'); d.style.background = L.color || ''; s.appendChild(d); s.appendChild(el('span', null, L.name)); legend.appendChild(s); }); // couleur de donnée de l'activité (R16)
-  }
   function renderBubble() {
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
@@ -368,7 +361,6 @@
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
     st.acts.forEach(function (a) { if (st.off[a.id]) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
-    renderLegend();
   }
   function applySel() { // après un changement d'activités affichées
     var one = oneShown(); if (nShown() !== 1 || (st.scope && one && st.scope.actId !== one.id)) st.scope = null;
@@ -404,7 +396,7 @@
   }
   function setParam(v) {
     st.param = v || null; st.pi = Math.max(0, options().indexOf(st.param));
-    if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param && hasData(st.param) ? 1 : 0; renderPill(); renderLegend(); kick(); // une mesure sans valeur : le graphique garde ses traits (aucune courbe inventée)
+    if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param && hasData(st.param) ? 1 : 0; renderPill(); kick(); // une mesure sans valeur : le graphique garde ses traits (aucune courbe inventée)
   }
 
   // ---------- Feuilles du bas (exception décidée par Émilien le 7 déc. 2026 pour les paramètres du graphique) : titre centré, ✕ en haut à droite, gros bouton en bas, aucune poignée ----------
@@ -541,8 +533,7 @@
     modeEl = mode; mode.classList.add('otModeTop', 'hidden'); var tb = document.getElementById('topbar'); if (tb) tb.appendChild(mode); else top.appendChild(mode); // pilule au centre de la barre du haut, entre le profil et les réglages (15 déc. 2026, Émilien)
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
-    legend = el('div', 'otLegend hidden');
-    frame.appendChild(top); frame.appendChild(plot); frame.appendChild(legend);
+    frame.appendChild(top); frame.appendChild(plot);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
     badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);

@@ -125,7 +125,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const st = c.T.state();
   const allC = (n, cls, out = []) => { n.children.forEach((x) => { if (x.classList._s.has(cls)) out.push(x); allC(x, cls, out); }); return out; };
   const q1 = (n, cls) => allC(n, cls)[0];
-  const plot = q1(wrap, 'otPlot'), legend = q1(wrap, 'otLegend'), pill = q1(wrap, 'otMeasure'), bubAct = q1(wrap, 'otAct'), timeBtn = q1(wrap, 'otTime'), band = q1(wrap, 'otBand'), modeBox = q1(wrap, 'otMode');
+  const plot = q1(wrap, 'otPlot'), pill = q1(wrap, 'otMeasure'), bubAct = q1(wrap, 'otAct'), timeBtn = q1(wrap, 'otTime'), band = q1(wrap, 'otBand'), modeBox = q1(wrap, 'otMode');
   const svg = () => c.T.svg();
   const byId = {}; items.forEach((o) => { byId[o.id] = o; });
   // Arrivée : le tracé SVG puis UNE rangée sous l'axe (pastille de paramètre + une puce par activité) ; plus de bouton « Paramètre » ni de bulles
@@ -134,7 +134,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[0].classList.contains('on') && !modeBox.children[1].classList.contains('on') && modeBox.children[1].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Analyse par défaut');
   assert(wrap.children[1].children.length === 2 && wrap.children[1].children[0].classList.contains('otBub1') && wrap.children[1].children[0].classList.contains('cmpGlass') && wrap.children[1].children[0].children[0] === bubAct && wrap.children[1].children[0].children[1] === timeBtn && wrap.children[1].children[1] === pill && pill.classList.contains('cmpGlass'), 'rangée du bas : bulle 1 = activité et temps collés, bulle 2 séparée = la mesure (verre calme)');
   assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && st.mode === 'A' && st.ptw === 1 && timeBtn._text === 'Période', 'mesure par défaut : Devise seule d’indication (Devise, Personnes, Volume, Taux), Analyse, échelle Période');
-  assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id] && legend.classList.contains('hidden'), 'à l’ouverture : une seule activité (la première), pas de légende');
+  assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id], 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
   c.flush();
   assert(st.pw === 1 && st.ana === 1, 'arrivée : mesure Devise affichée (transition jusqu’au bout), Analyse (aucune prévision)');
@@ -146,7 +146,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const M = c.T.model();
   const actIds = [...new Set(live.map((o) => o.activity.id))].sort((a, b) => a - b);
   assert(M.lanes.length === actIds.length && M.lanes.every((L, i) => L.id === actIds[i]), 'une bande par activité (ordre stable)');
-  assert(legend.children.length === M.lanes.length && !legend.classList.contains('hidden') && legend.children.every((s, i) => s.children[1]._text === M.lanes[i].name), 'toutes affichées : légende des activités (une ligne par courbe)');
+  assert(M.lanes.length >= 2 && q1(wrap, 'otLegend') === undefined, 'toutes affichées : une courbe par activité, aucune légende sous les dates (les pastilles de la barre suffisent)');
   assert(M.lanes.every((L) => L.tot === live.filter((o) => o.activity.id === L.id).length), 'chaque objectif compte dans la pastille de son activité');
   assert(M.lanes.every((L) => new Set(L.an.map((a) => a.y)).size === L.an.length), 'UN seul objectif annuel par année et par activité');
   const isAnn = (o) => o.timeLevel === 'annee' || o.timeLevel === 'pluriannuel';
@@ -276,7 +276,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   bchips().slice(1).forEach((b) => b.click());
   assert(st.acts.filter((a) => !st.off[a.id]).length === 1 && st.off[M.lanes[0].id] === true, 'au moins une activité reste affichée');
   bchips().forEach((b) => { if (!b.classList.contains('on')) b.click(); });
-  assert(bchips().every((b) => b.classList.contains('on')) && legend.children.length === M.lanes.length, 'toucher de nouveau : l’activité revient (2, 3 ou toutes : une courbe chacune, légende)');
+  assert(bchips().every((b) => b.classList.contains('on')), 'toucher de nouveau : l’activité revient (2, 3 ou toutes : une courbe chacune)');
   // appui long annulé au-delà de 10 px ; simple toucher = feuille du bas
   band.classList.remove('on'); c.T.closeSheet();
   bubAct.fire('pointerdown', { pointerId: 3, clientX: 100 }); c.docL.pointermove.forEach((fn) => fn({ clientX: 125 }));
@@ -400,7 +400,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     chips()[0].fire('click', {}); await tick(); assert(S.scope === null, '« Toute l’activité » retire le filtre');
     qa(body(), 'otActRow')[2].fire('click', {}); assert(S.acts.filter((a) => !S.off[a.id]).length === 2 && qa(body(), 'otWhere').length === 0, 'toucher une 2e activité : elle s’ajoute (plusieurs choisies), les puces pôle / secteur disparaissent');
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
-    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && !q(W, 'otLegend').classList.contains('hidden') && q(W, 'otLegend').children.length === d.T.model().lanes.filter((L) => !S.off[L.id]).length && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'otWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && q(W, 'otLegend') === undefined && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'otWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
     assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();

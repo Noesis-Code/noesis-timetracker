@@ -7,10 +7,6 @@
 .otMode { display: inline-flex; gap: 4px; padding: 2px; border-radius: var(--radius-lg); }
 .otMode button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otMode button.on { background: var(--purple); color: var(--on-action); }
-.otLegend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 12px 8px; font-size: 13px; }
-.otLegend.hidden { display: none; }
-.otLegend span { display: flex; align-items: center; gap: 8px; min-height: 20px; }
-.otLegend i { width: 12px; height: 12px; border-radius: 50%; }
 /* Rangée du bas : bulle 1 = activité et temps collés ; bulle 2, séparée = la mesure (glisser à gauche/droite = mesure suivante). */
 .otBub { flex: none; display: flex; gap: 8px; height: var(--bar-h, 52px); }
 /* Dans la barre des volets (mode « graph ») : à la place de la pilule repliée, mêmes hauteur et mouvement d'ouverture que les volets. */
