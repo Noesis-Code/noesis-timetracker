@@ -187,7 +187,7 @@ html.barOpen .tabbar .tabFab { display: none; }
 :root #communitySearchBar .communitySearchRow { transition: left .25s ease, right .25s ease; }
 :root #communitySearchBar .communitySearchRow:focus-within { left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); }
 /* Recherche Communauté : alignée sur le centre du profil et de l'engrenage (descendue de 4 px) ; loupe et texte sur la même ligne, bien droits. */
-:root #communitySearchBar .communitySearchRow { top: calc(max(14px, env(safe-area-inset-top)) + 1px); }
+:root #communitySearchBar .communitySearchRow { top: max(14px, env(safe-area-inset-top)); }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { padding: 0 16px 0 44px; line-height: 42px; margin: 0; }
 :root #communitySearchBar .communitySearchRow .communitySearchIcon { left: 16px; top: 0; bottom: 0; margin: auto 0; transform: none; width: 18px; height: 18px; }
 /* Chrono ⇄ Statistiques : pas de flou d'arrière-plan sur les cartes (il laissait des traits colorés des boutons d'activité au passage de page). */
