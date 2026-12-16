@@ -418,11 +418,12 @@
       bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
     });
   }
-  function closeBand() { if (band) band.classList.remove('on'); }
+  function showBand() { band.classList.add('on'); if (wrap) wrap.classList.add('bandOn'); } // la rangée du bas se masque pendant que la barre est déroulée
+  function closeBand() { if (band) band.classList.remove('on'); if (wrap) wrap.classList.remove('bandOn'); }
   function bindAct() { // appui long 500 ms (annulé au-delà de 10 px) = barre de puces : on glisse pour choisir, on touche pour surligner 2, 3 ou toutes ; simple toucher = feuille du bas
     var tm = null, lp = false, dn = false, sx = 0, mv = false;
     function pick(x) { var c = band.children, best = -1, bd = 1e9; for (var i = 0; i < c.length; i++) { var r = c[i].getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = i; } } if (best < 0 || !st.acts[best]) return; if (!(nShown() === 1 && oneShown() === st.acts[best])) setAct(st.acts[best].id); }
-    bubAct.addEventListener('pointerdown', function (e) { dn = true; lp = false; mv = false; sx = e.clientX; window.clearTimeout(tm); tm = window.setTimeout(function () { lp = true; bandHtml(); band.classList.add('on'); }, 500); });
+    bubAct.addEventListener('pointerdown', function (e) { dn = true; lp = false; mv = false; sx = e.clientX; window.clearTimeout(tm); tm = window.setTimeout(function () { lp = true; bandHtml(); showBand(); }, 500); });
     document.addEventListener('pointermove', function (e) { if (!dn) return; if (!lp && Math.abs(e.clientX - sx) > 10) { window.clearTimeout(tm); mv = true; } if (lp) pick(e.clientX); });
     function fin() { if (!dn) return; dn = false; window.clearTimeout(tm); if (lp) lp = false; else if (!mv) actSheet(); }
     document.addEventListener('pointerup', fin); document.addEventListener('pointercancel', function () { dn = false; window.clearTimeout(tm); lp = false; });
@@ -597,7 +598,7 @@
   function setScale(k) { st.scale = k; if (st.param === 'chrono') prepare(); renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
-    closeSheet(); freqHtml(); band.classList.add('on');
+    closeSheet(); freqHtml(); showBand();
   }
   function freqHtml() {
     band.textContent = ''; band.setAttribute('data-k', 'freq');
