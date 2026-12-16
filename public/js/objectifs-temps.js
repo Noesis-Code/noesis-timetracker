@@ -23,7 +23,7 @@
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], scope: null, draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
+    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
   var wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
@@ -51,7 +51,8 @@
 
   // ---------- Données : deux niveaux par activité ----------
   function interp(a, x) { if (!a.length) return 0; if (x <= a[0].m) return a[0].v; for (var i = 1; i < a.length; i++) if (x <= a[i].m) { var f = (x - a[i - 1].m) / ((a[i].m - a[i - 1].m) || 1); return lerp(a[i - 1].v, a[i].v, f); } return a[a.length - 1].v; }
-  function inScope(o) { var s = st.scope; if (!s || !o.activity || o.activity.id !== s.actId) return true; return s.categoryKey ? o.categoryKey === s.categoryKey : o.poleKey === s.poleKey; } // pôle ou secteur choisi (une seule activité affichée)
+  function inScope(o) { var s = st.sc[o.activity && o.activity.id]; if (!s) return true; return !!(s.p[o.poleKey] || (o.categoryKey && s.s[o.categoryKey])); } // pôles et secteurs précis choisis dans une activité (aucun choix = toute l'activité)
+  function scLabels(id) { var s = st.sc[id], r = []; if (s) { Object.keys(s.p).forEach(function (k) { r.push(s.l[k]); }); Object.keys(s.s).forEach(function (k) { r.push(s.l[k]); }); } return r; }
   function draftOf(p) { return st.draft[p] || (st.draft[p] = {}); } // valeurs simulées (en mémoire), par mesure : jamais écrites sans « Appliquer aux objectifs »
   function hasDraft() { var d = st.draft[st.vparam]; return !!d && Object.keys(d).length > 0; }
   function listActs() { var m = {}; st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
@@ -356,18 +357,17 @@
   function renderBubble() {
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
-    if (n === 1 && one) { nm = one.name; if (st.scope && st.scope.label) nm += ' › ' + st.scope.label; } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
+    if (n === 1 && one) { nm = one.name; var sl = scLabels(one.id); if (sl.length) nm += ' › ' + sl.join(', '); } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
     st.acts.forEach(function (a) { if (st.off[a.id]) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
   }
   function applySel() { // après un changement d'activités affichées
-    var one = oneShown(); if (nShown() !== 1 || (st.scope && one && st.scope.actId !== one.id)) st.scope = null;
-    prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actSheet(); if (st.sheet === 'par') parSheet(); draw();
+    prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actRefresh(); if (st.sheet === 'par') parSheet(); draw();
   }
   function setAct(id) { st.acts.forEach(function (a) { st.off[a.id] = a.id !== id; }); applySel(); }
-  function togAct(id) { var sel = !st.off[id]; if (sel && nShown() === 1) return; st.off[id] = sel; applySel(); } // au moins une activité reste affichée
+  function togAct(id) { var sel = !st.off[id]; st.lastAct = id; if (sel && nShown() === 1) { applySel(); return; } st.off[id] = sel; if (sel) delete st.sc[id]; applySel(); } // au moins une activité reste affichée
   function bandHtml() {
     band.textContent = '';
     st.acts.forEach(function (a) {
@@ -430,37 +430,96 @@
     return w;
   }
 
-  // Feuille Activité (15 déc. 2026, Émilien) : la liste des activités, pastille de couleur à gauche ; on en choisit autant qu'on veut (1, 2 … toutes), chaque activité choisie est surlignée de SA couleur (R16).
-  // Quand UNE seule est choisie, son pôle / secteur se règle juste dessous, en puces (aucune place prise sinon).
-  function whereChips(act) {
-    var box = el('div', 'otChips otWhere'), cur = function () { return st.scope && st.scope.actId === act.id ? String(st.scope.categoryKey || st.scope.poleKey) : '__all'; }, idx = {};
-    function chip(label, v, sub) { var b = el('button', 'otOpt' + (cur() === v ? ' on' : ''), label); b.type = 'button'; b.setAttribute('aria-pressed', cur() === v ? 'true' : 'false'); if (sub) b.classList.add('otSubChip'); b.addEventListener('click', function () { var x = idx[v]; st.scope = v === '__all' || !x ? null : { actId: act.id, poleKey: x.poleKey, categoryKey: x.categoryKey, label: x.label }; prepare(); renderBubble(); draw(); actSheet(); }); box.appendChild(b); }
-    chip(tr('Toute l’activité'), '__all');
-    TMT.api('GET', '/api/activities/' + act.id + '/goals/categories').then(function (d) {
-      ((d && d.categories) || []).forEach(function (c) {
-        idx[String(c.key)] = { poleKey: c.key, categoryKey: null, label: c.label }; chip(c.label, String(c.key));
-        (c.secteurs || []).forEach(function (s) { idx[String(s.key)] = { poleKey: c.key, categoryKey: s.key, label: s.label }; chip(s.label, String(s.key), true); });
-      });
-    }).catch(function () { /* hors ligne : « Toute l'activité » reste le choix */ });
-    return box;
+  // Feuille Activités (16 déc. 2026, Émilien) : recherche en haut (activité, pôle ou secteur, par mot-clé) ; en dessous, une case par activité (deux rangées, 6 cases au plus à l'écran, la 7e en glissant) ;
+  // case choisie = pleine de la couleur de l'activité, nom transparent ; puis les pôles de la dernière activité touchée (nuance de leur rang), flèche à droite = secteurs. Tout se choisit à plusieurs.
+  var asx = null; // morceaux de la feuille ouverte, mis à jour sur place (la recherche garde le clavier)
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  function catsOf(id) { return st.cats[id] || []; }
+  function loadCats() {
+    return Promise.all(st.acts.map(function (a) {
+      if (st.cats[a.id]) return null;
+      return TMT.api('GET', '/api/activities/' + a.id + '/goals/categories').then(function (d) { st.cats[a.id] = ((d && d.categories) || []).filter(function (c) { return c.inScope !== false; }); }).catch(function () { st.cats[a.id] = []; });
+    })).then(function () { if (st.sheet === 'act') actRefresh(); });
   }
-  function actRow(a) {
-    var on = !st.off[a.id], b = el('button', 'otActRow' + (on ? ' on' : '')), d = el('i', 'dot');
-    b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); d.style.background = a.color || '';
-    b.appendChild(d); b.appendChild(el('span', 'otActRowName', a.name));
-    if (on && a.color) { b.style.background = 'color-mix(in srgb, ' + a.color + ' 30%, transparent)'; b.style.borderColor = a.color; }
-    b.addEventListener('click', function () { togAct(a.id); }); // togAct garde toujours au moins une activité ; applySel rouvre la feuille à jour
+  function scOf(id) { return st.sc[id] || (st.sc[id] = { p: {}, s: {}, l: {} }); }
+  function scClean(id) { var s = st.sc[id]; if (s && !Object.keys(s.p).length && !Object.keys(s.s).length) delete st.sc[id]; }
+  function selPole(a, c) { // toucher un pôle : le choisir / le retirer (choisit aussi son activité) ; ses secteurs sont alors inclus
+    st.lastAct = a.id; if (st.off[a.id]) st.off[a.id] = false;
+    var s = scOf(a.id); if (s.p[c.key]) { delete s.p[c.key]; } else { s.p[c.key] = 1; s.l[c.key] = c.label; (c.secteurs || []).forEach(function (x) { delete s.s[x.key]; }); }
+    scClean(a.id); applySel();
+  }
+  function selSec(a, c, x) { // toucher un secteur ; si son pôle était choisi, le pôle cède la place à ses autres secteurs
+    st.lastAct = a.id; if (st.off[a.id]) st.off[a.id] = false;
+    var s = scOf(a.id);
+    if (s.p[c.key]) { delete s.p[c.key]; (c.secteurs || []).forEach(function (y) { if (y.key !== x.key) { s.s[y.key] = 1; s.l[y.key] = y.label; } }); }
+    else if (s.s[x.key]) delete s.s[x.key]; else { s.s[x.key] = 1; s.l[x.key] = x.label; }
+    scClean(a.id); applySel();
+  }
+  function svgEl(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
+  function tileEl(a, on, odd) {
+    var b = el('button', 'otTile' + (on ? ' on' : '') + (odd ? ' odd' : '')); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', a.name);
+    if (!on) { b.style.borderColor = a.color || ''; b.appendChild(el('span', 'otTileName', a.name)); }
+    else { b.style.borderColor = a.color || ''; // case pleine de la couleur de l'activité, nom découpé dans la couleur (on voit le fond à travers)
+      var svg = svgEl('svg', { 'class': 'otTileSvg', width: '100%', height: '100%' }), id = 'otm' + a.id, mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' }), tx = svgEl('text', { x: '50%', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' });
+      mk.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: 'white' })); tx.textContent = a.name; mk.appendChild(tx); svg.appendChild(mk);
+      svg.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: a.color || 'white', mask: 'url(#' + id + ')' })); b.appendChild(svg);
+    }
+    b.addEventListener('click', function () { togAct(a.id); });
     return b;
   }
+  function fitTiles(box) { // noms trop longs : coupés par « … » dans les cases pleines (le texte SVG ne se coupe pas seul)
+    if (!box.querySelectorAll) return;
+    Array.prototype.forEach.call(box.querySelectorAll('.otTileSvg text'), function (t) { var w = t.ownerSVGElement.getBoundingClientRect().width - 16, s = t.textContent; if (!w || !t.getComputedTextLength) return; while (s.length > 1 && t.getComputedTextLength() > w) { s = s.slice(0, -1); t.textContent = s + '…'; } });
+  }
+  function renderTiles() {
+    var box = asx.tiles, n = st.acts.length; box.textContent = '';
+    box.className = 'otTiles' + (n === 1 ? ' one' : '') + (n > 6 ? ' big' : '');
+    st.acts.forEach(function (a, i) { box.appendChild(tileEl(a, !st.off[a.id], n > 1 && n <= 6 && n % 2 === 1 && i === n - 1)); });
+    window.requestAnimationFrame(function () { fitTiles(box); });
+  }
+  function renderPoles() {
+    var box = asx.poles, a = null; box.textContent = '';
+    st.acts.forEach(function (x) { if (x.id === st.lastAct) a = x; }); if (!a) return;
+    var cs = catsOf(a.id), s = st.sc[a.id];
+    cs.forEach(function (c, i) {
+      var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || '', on = !!(s && s.p[c.key]), open = !!st.exp[a.id + ':' + c.key], hasS = (c.secteurs || []).length > 0;
+      var row = el('div', 'otPoleRow' + (on ? ' on' : '')), main = el('button', 'otPole'); main.type = 'button'; main.setAttribute('aria-pressed', on ? 'true' : 'false');
+      row.style.setProperty('--pc', col); main.appendChild(el('span', 'otPoleName', c.label)); main.addEventListener('click', function () { selPole(a, c); }); row.appendChild(main);
+      if (hasS) { var ch = el('button', 'otChev' + (open ? ' open' : ''), '▾'); ch.type = 'button'; ch.setAttribute('aria-expanded', open ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Secteurs') + ' : ' + c.label); ch.addEventListener('click', function () { st.exp[a.id + ':' + c.key] = !open; renderPoles(); }); row.appendChild(ch); }
+      box.appendChild(row);
+      if (hasS && open) (c.secteurs || []).forEach(function (x) { var son = !!(s && (s.s[x.key] || s.p[c.key])), sb = el('button', 'otSecRow' + (son ? ' on' : ''), x.label); sb.type = 'button'; sb.setAttribute('aria-pressed', son ? 'true' : 'false'); sb.addEventListener('click', function () { selSec(a, c, x); }); box.appendChild(sb); });
+    });
+  }
+  function renderResults() {
+    var box = asx.results, q = norm(st.q).trim(), n = 0; box.textContent = '';
+    st.acts.forEach(function (a) {
+      var hit = function (label, path, onTap, sel, col) { var r = el('button', 'otResRow' + (sel ? ' on' : '')), d = el('i', 'dot'); r.type = 'button'; d.style.background = col || ''; r.appendChild(d); var t = el('span', 'otResName', label); r.appendChild(t); if (path) r.appendChild(el('span', 'otResPath', path)); r.addEventListener('click', onTap); box.appendChild(r); n++; };
+      if (norm(a.name).indexOf(q) >= 0) hit(a.name, '', function () { togAct(a.id); }, !st.off[a.id], a.color);
+      catsOf(a.id).forEach(function (c, i) {
+        var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || '', s = st.sc[a.id];
+        if (norm(c.label).indexOf(q) >= 0) hit(c.label, a.name, function () { selPole(a, c); }, !!(s && s.p[c.key]), col);
+        (c.secteurs || []).forEach(function (x) { if (norm(x.label).indexOf(q) >= 0) hit(x.label, a.name + ' › ' + c.label, function () { selSec(a, c, x); }, !!(s && (s.s[x.key] || s.p[c.key])), col); });
+      });
+    });
+    if (!n) box.appendChild(el('p', 'otNote', tr('Aucun résultat')));
+  }
+  function actRefresh() { if (!asx) { actSheet(); return; } actPaint(); }
+  function actPaint() {
+    var q = norm(st.q).trim(); asx.results.classList.toggle('hidden', !q); asx.browse.classList.toggle('hidden', !!q);
+    if (q) renderResults(); else { renderTiles(); renderPoles(); }
+    asx.cmp.classList.toggle('on', !!st.cmp); asx.cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false');
+  }
   function actSheet() {
-    var n = nShown(), one = oneShown(), list = el('div', 'otActList'), all = el('button', 'otActRow' + (n === st.acts.length ? ' on' : ''));
-    all.type = 'button'; all.setAttribute('aria-pressed', n === st.acts.length ? 'true' : 'false'); all.appendChild(el('span', 'otActRowName', tr('Toutes')));
-    all.addEventListener('click', function () { var every = n === st.acts.length; st.acts.forEach(function (a, i) { st.off[a.id] = every ? i > 0 : false; }); applySel(); });
-    list.appendChild(all);
-    st.acts.forEach(function (a) { list.appendChild(actRow(a)); if (n === 1 && one && one.id === a.id) list.appendChild(whereChips(a)); });
-    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false'); // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucun enregistrement)
-    cmp.addEventListener('click', function () { st.cmp = !st.cmp; prepare(); draw(); actSheet(); });
-    showSheet('act', tr('Activités'), [list, el('div', 'otDv'), cmp], [cta(tr('Appliquer'), '', closeSheet)]);
+    var root = el('div', 'otAS'), input = el('input', 'otSearch'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
+    input.type = 'search'; input.placeholder = tr('Rechercher'); input.value = st.q; input.setAttribute('aria-label', tr('Rechercher une activité, un pôle ou un secteur')); input.setAttribute('autocomplete', 'off');
+    input.addEventListener('input', function () { st.q = input.value; actRefresh(); });
+    browse.appendChild(tiles); browse.appendChild(poles); root.appendChild(input); root.appendChild(results); root.appendChild(browse);
+    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucun enregistrement)
+    cmp.addEventListener('click', function () { st.cmp = !st.cmp; prepare(); draw(); actPaint(); });
+    asx = { root: root, input: input, results: results, browse: browse, tiles: tiles, poles: poles, cmp: cmp };
+    if (!st.lastAct || !st.acts.some(function (a) { return a.id === st.lastAct; })) { var one = oneShown(); st.lastAct = one ? one.id : (st.acts[0] && st.acts[0].id); }
+    showSheet('act', tr('Activités'), [root, cmp], [cta(tr('Appliquer'), '', closeSheet)]);
+    actPaint(); loadCats();
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
@@ -569,7 +628,7 @@
   }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.scope = null; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden'); modeEl.classList.remove('hidden');
     applyView(true); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();

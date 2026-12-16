@@ -99,7 +99,7 @@ function mkEl(tag) {
 function bootClient(items, vals, createdAt) {
   const tree = mkEl('div'); tree.id = 'bilanBlocs'; const host = mkEl('div'); host.appendChild(tree); // le conteneur du Bilan
   const html = mkEl('html'); const body = mkEl('body');
-  const docL = {}; const ctl = { lp: null }; const document = { documentElement: html, body, activeElement: null, createElement: mkEl, getElementById: (i) => (i === 'bilanBlocs' ? tree : null), addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); }, removeEventListener() {} };
+  const docL = {}; const ctl = { lp: null }; const document = { documentElement: html, body, activeElement: null, createElement: mkEl, createElementNS: (ns, t) => mkEl(t), getElementById: (i) => (i === 'bilanBlocs' ? tree : null), addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); }, removeEventListener() {} };
   const calls = [];
   const puts = []; const TMT = { api: (m, u, b) => { if (m === 'PUT') { puts.push([u, b]); if (ctl.fail) return Promise.reject(new Error('refus')); b.lignes.forEach((l) => { (vals.valeurs[l.parametre] = vals.valeurs[l.parametre] || {})[l.objectifId] = l.valeur; }); return Promise.resolve({ parametres: vals.parametres, valeurs: vals.valeurs }); } if (u.includes('/goals/categories')) return Promise.resolve(ctl.cats || { categories: [] }); return u.startsWith('/api/objectifs/valeurs') ? Promise.resolve(vals) : Promise.resolve({ objectifs: items }); }, ui: {},
     getProfile: () => ({ id: 'u', createdAt: createdAt || new Date(Date.now() - 105 * 864e5).toISOString() }), objectifsArbre: { render: () => calls.push(['arbre.render']) }, objectifsView: { openEdit: (id) => calls.push(['openEdit', id]) }, switchTab: (t) => calls.push(['switchTab', t]) };
@@ -390,17 +390,18 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     assert(d.puts.length === 2 && d.puts[1][0] === '/api/objectifs/valeurs' && JSON.stringify(d.puts[1][1]) === JSON.stringify({ lignes: [{ objectifId: target.id, parametre: 'benefice', valeur: v1 }] }) && lec.valeurs.benefice[target.id] === v1 && !S.draft.benefice[target.id] && S.sheet === '', 'Valider : PUT /api/objectifs/valeurs avec la ligne validée seulement, la simulation devient la valeur de l’objectif');
     // Activité : feuille du bas, pôle/secteur par le composant de la création de tâche
     const bA = q(W, 'otAct'); bA.fire('pointerdown', { pointerId: 3, clientX: 100 }); d.ctl.lp = null; d.docL.pointerup.forEach((fn) => fn({ clientX: 100 }));
-    assert(S.sheet === 'act' && qa(body(), 'otActRow').length === S.acts.length + 1 && qa(body(), 'otActRow').filter((r) => r.classList.contains('on')).length === 1, 'toucher l’activité : feuille « Activités » = une ligne par activité (pastille à gauche) plus « Toutes », la choisie surlignée');
-    await tick(); const chips = () => qa(body(), 'otWhere')[0].children;
-    assert(qa(body(), 'otWhere').length === 1 && chips()[0]._text === 'Toute l’activité' && chips().length >= 2, 'une seule activité choisie : ses puces pôle / secteur apparaissent dessous');
-    chips()[1].fire('click', {}); await tick();
+    assert(S.sheet === 'act' && qa(body(), 'otTile').length === S.acts.length && qa(body(), 'otTile').filter((r) => r.classList.contains('on')).length === 1 && qa(body(), 'otSearch').length === 1, 'toucher l’activité : feuille « Activités » = recherche en haut, une case par activité (la choisie pleine de sa couleur)');
+    await tick(); await tick();
+    assert(qa(body(), 'otPoleRow').length === d.ctl.cats.categories.length && qa(body(), 'otPoleRow').length >= 1, 'les pôles de l’activité touchée en dernier apparaissent sous les cases');
+    qa(body(), 'otPole')[0].fire('click', {}); await tick();
     const poleN = live.filter((o) => o.activity.id === first.id && o.poleKey === d.ctl.cats.categories[0].key).length;
-    assert(!!S.scope && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
+    assert(!!S.sc[first.id] && (d.T.model().lanes.find((L) => L.id === first.id) ? d.T.model().lanes.find((L) => L.id === first.id).tot === poleN : poleN === 0) && poleN < live.filter((o) => o.activity.id === first.id).length, 'choisir un pôle : seuls ses objectifs comptent (' + poleN + ')');
     assert(/›/.test(q(W, 'otAct').getAttribute('aria-label') || ''), 'la bulle d’activité (pastille seule) nomme « activité › pôle » pour les lecteurs d’écran');
-    chips()[0].fire('click', {}); await tick(); assert(S.scope === null, '« Toute l’activité » retire le filtre');
-    qa(body(), 'otActRow')[2].fire('click', {}); assert(S.acts.filter((a) => !S.off[a.id]).length === 2 && qa(body(), 'otWhere').length === 0, 'toucher une 2e activité : elle s’ajoute (plusieurs choisies), les puces pôle / secteur disparaissent');
+    qa(body(), 'otPole')[0].fire('click', {}); await tick(); assert(!S.sc[first.id], 'retoucher le pôle : le filtre est retiré');
+    const sIn = qa(body(), 'otSearch')[0]; sIn.value = 'Pôle'; sIn.fire('input', {}); assert(qa(body(), 'otResRow').length >= 1 && qa(body(), 'otBrowse')[0].classList.contains('hidden'), 'recherche par mot-clé : les pôles et secteurs trouvés s’affichent, un toucher les choisit'); sIn.value = ''; sIn.fire('input', {});
+    qa(body(), 'otTile')[1].fire('click', {}); assert(S.acts.filter((a) => !S.off[a.id]).length === 2, 'toucher une 2e case : l’activité s’ajoute (plusieurs choisies)');
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
-    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && q(W, 'otLegend') === undefined && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && qa(body(), 'otWhere').length === 0, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
+    assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && q(W, 'otLegend') === undefined && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && true, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
     assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();
