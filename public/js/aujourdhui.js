@@ -118,7 +118,9 @@
     label.textContent = (TMT.calNums ? 'P' + TMT.calNums.period(pStart) + ' · ' : '') + dm(pStart) + ' – ' + dm(pEnd);
     prev.addEventListener('click', function () { stepCal(-1); });
     next.addEventListener('click', function () { stepCal(1); });
-    nav.appendChild(label); calBox.appendChild(nav); // libellé du mois seul en haut ; les flèches encadrent le calendrier (centrées sur lui, elles descendent quand le mois se déploie)
+    var mb = el('button', 'calMonthBtn', tr('Mois')); mb.type = 'button'; // mois en plein écran (js/calendrier-mois.js) ; choisir un jour le ferme et ouvre ce jour
+    mb.addEventListener('click', function () { if (TMT.calMonth) TMT.calMonth.open({ iso: dayIso(), act: filt.act, pick: function (d) { calAnchor = d; pickDay(d); } }); });
+    nav.appendChild(label); nav.appendChild(mb); calBox.appendChild(nav); // libellé du mois seul en haut ; les flèches encadrent le calendrier (centrées sur lui, elles descendent quand le mois se déploie)
     var frame = el('div', 'tasksWeekFrame'), grid = el('div', 'tasksWeekGrid');
     var head = el('div', 'goalsCalHead');
     for (var k = 0; k < 7; k++) head.appendChild(el('span', null, cap1(new Date(2024, 0, 1 + k).toLocaleDateString(loc, { weekday: 'narrow' })))); // 1er janv. 2024 = lundi
