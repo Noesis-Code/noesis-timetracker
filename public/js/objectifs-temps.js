@@ -22,7 +22,8 @@
   var DAY = 86400000, MINS = 40, MAXS = 4400, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = .75, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
-  var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
+  var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
+  var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: {}, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
   var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
@@ -59,7 +60,8 @@
   function listActs() { var m = {}; (st.allActs || []).forEach(function (a) { if (a && a.id != null) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); // toutes les activités créées, avec ou sans objectif
     st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
   function firstAct() { for (var i = 0; i < st.acts.length; i++) if (st.items.some(function (o) { return o.activity && o.activity.id === st.acts[i].id; })) return st.acts[i].id; return st.acts[0] ? st.acts[0].id : null; }
-  function resetSel() { var f0 = firstAct(); st.off = {}; st.acts.forEach(function (a) { if (a.id !== f0) st.off[a.id] = true; }); st.sc = {}; st.exp = {}; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
+  function defaultOff() { var o = {}; if (st.param !== 'chrono') { var f0 = firstAct(); st.acts.forEach(function (a) { if (a.id !== f0) o[a.id] = true; }); } return o; } // Chrono : toutes les activités ; une autre mesure : la première seulement
+  function resetSel() { var f0 = firstAct(); st.off = defaultOff(); st.sc = {}; st.exp = {}; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
   function prepare() {
     st.today = Math.round(today0() / DAY);
     st.inst = installOff();
@@ -68,9 +70,26 @@
     if (hasDraft()) { var r0 = buildLanes(false); r.mx = Math.max(r.mx, r0.mx); } // l'échelle ne suit pas la simulation : un curseur déplacé se voit sur la courbe
     lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1;
   }
+  function bucketStart(t) { // début du palier de la fréquence choisie (jour, semaine du lundi, période de la grille, année de la grille)
+    if (st.scale === 'J') return t;
+    if (st.scale === 'S') return t - ((new Date(t).getUTCDay() + 6) % 7) * DAY;
+    if (st.scale === 'P') return anchor(gridYear(t)) + (periodOf(t) - 1) * 28 * DAY;
+    return anchor(gridYear(t));
+  }
+  function chronoInto(by) { // temps chronométré (heures) par activité et par palier ; un point par palier, zéros compris, de la première saisie à aujourd'hui
+    var days = st.chrono || [], acc = {}, mn = Infinity, mx = -Infinity, half = { J: 0, S: 3, P: 14, A: 182 }[st.scale] || 0;
+    days.forEach(function (dd) { var t = ms(dd.isoDate); mn = Math.min(mn, t); mx = Math.max(mx, t); (dd.activities || []).forEach(function (e) { var A = acc[e.activityId] || (acc[e.activityId] = { name: e.name, color: e.color, bk: {} }), b = bucketStart(t); A.bk[b] = (A.bk[b] || 0) + (e.seconds || 0); }); });
+    if (mn === Infinity) return; mx = Math.max(mx, today0());
+    var keys = {}; for (var t = mn; t <= mx; t += DAY) keys[bucketStart(t)] = 1;
+    var ks = Object.keys(keys).map(Number).sort(function (a, b) { return a - b; });
+    Object.keys(acc).forEach(function (id) {
+      var A = acc[id], pr = ks.map(function (b) { return { y: gridYear(b), d: Math.round(b / DAY) + half - st.today, own: (A.bk[b] || 0) / 3600, id: null }; });
+      by[id] = { id: Number(id), name: A.name || '', color: A.color, ann: {}, pr: pr, tot: pr.length };
+    });
+  }
   function buildLanes(withDraft) {
     var vm = (st.vparam && st.valeurs[st.vparam]) || {}, dr = withDraft && st.vparam ? (st.draft[st.vparam] || {}) : {}, by = {};
-    st.items.forEach(function (o) {
+    if (st.param === 'chrono') chronoInto(by); else st.items.forEach(function (o) {
       var a = o.activity; if (!a || a.id == null || !inScope(o)) return;
       var L = by[a.id] || (by[a.id] = { id: a.id, name: a.name || '', color: a.color, ann: {}, pr: [], tot: 0 }), t = when(o), y = gridYear(t), v = dr[o.id] != null ? dr[o.id] : (vm[o.id] != null ? vm[o.id] : null);
       L.tot += 1;
@@ -207,12 +226,12 @@
     // Remplissages (cumulatif) : une bande par activité entre sa courbe et celle du dessous, halo doux vertical de sa couleur (opaque en haut, transparent en bas). Dessinées de la plus haute à la plus basse : chaque bande recouvre le fond de la précédente, aucun mélange de couleurs.
     var defs = '';
     L2.forEach(function (Lk) {
-      var k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(Lk.L.color || ''), lx = Lk.lx, endX = lx + FADE * pw, fx = Math.max(all[0].m, instX + 1);
-      var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
-      var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + endX + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopT"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
-      defs += GR('otHg', null, [[0, pw], [o1, 1], [o2, 1], [1, 0]]) + GR('otSt', col, [[0, pw], [o1, 1], [o2, 1], [o3, 0]]);
+      var k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(Lk.L.color || ''), lx = Lk.lx, endX = lx, fx = Math.max(all[0].m, instX + 1);
+      var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX + FADE - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
+      var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + (endX + FADE) + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopT"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
+      defs += GR('otHg', null, [[0, pw], [o1, 1], [1, 1]]) + GR('otSt', col, [[0, pw], [o1, 1], [1, 1]]);
       defs += '<mask id="otFm' + k + '" maskUnits="userSpaceOnUse" mask-type="alpha" style="mask-type:alpha" x="0" y="0" width="' + W + '" height="' + H + '"><rect x="0" y="0" width="' + W + '" height="' + H + '" style="fill:url(#otHg' + k + ')"/></mask>';
-      defs += '<linearGradient id="otVg' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, .4, pw) + '"/><stop offset="1" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, 0, pw) + '"/></linearGradient>';
+      defs += '<linearGradient id="otVg' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, .4, pw) + '"/><stop offset="1" style="stop-color:' + col + '" stop-opacity="' + lerp(.25, .4, pw) + '"/></linearGradient>';
       var xs = [instX].concat(grid.filter(function (x) { return x > instX && x < endX; })).concat([endX]);
       var pts = xs.map(function (x) { return { x: x, y: lerp(cc - T / 2, yS(cv(Lk, Math.min(x, lx))), pw) }; }), bot = lerp(cc + T / 2, y0, pw);
       Lk.ld = curve(pts, 'M'); defs += '<path id="otAd' + k + '" d="' + Lk.ld + 'L' + endX + ' ' + bot + 'L' + instX + ' ' + bot + 'Z"/>';
@@ -343,12 +362,12 @@
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
     var r = plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }, x = cx - r.left, y = cy - r.top, best = null, bd = 22;
     hits.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d <= bd) { bd = d; best = h; } });
-    if (best) openObjectif(best.id);
+    if (best && best.id != null) openObjectif(best.id);
   }
 
   // ---------- Bulles du bas : [activité | temps] puis la mesure ; pastille Analyse | Prévision ; barre de puces ; feuilles du bas ----------
   function options() { return st.params.map(function (p) { return p.cle; }); }
-  function hasData(k) { var m = st.valeurs[k]; return !!m && Object.keys(m).length > 0; }
+  function hasData(k) { if (k === 'chrono') return (st.chrono || []).some(function (d) { return d.activities && d.activities.length; }); var m = st.valeurs[k]; return !!m && Object.keys(m).length > 0; }
   function nShown() { return st.acts.filter(function (a) { return isOn(a.id); }).length; }
   function oneShown() { for (var i = 0; i < st.acts.length; i++) if (isOn(st.acts[i].id)) return st.acts[i]; return null; }
   function renderPill() {
@@ -556,7 +575,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
+  function setScale(k) { st.scale = k; if (st.param === 'chrono') prepare(); renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); band.classList.add('on');
@@ -640,7 +659,7 @@
     pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
     nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
     b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
-    band = el('div', 'otBand');
+    band = el('div', 'otBand cmpGlass');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     wrap.appendChild(frame);
     var slotEl = document.getElementById('tabbarSlot'); // la rangée remplace la barre des volets repliée : elle vit dans son emplacement (js/barre-volets.js, mode « graph »), le « + » la déploie en volets
@@ -653,30 +672,38 @@
   function load(tries) {
     var n = ++st.seq;
     var pid = null; try { pid = TMT.getProfile && TMT.getProfile() && TMT.getProfile().id; } catch (e) { pid = null; }
-    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([])]).then(function (rs) {
+    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([]), TMT.api('GET', '/api/stats?granularity=day').catch(function () { return { dailyBreakdown: [] }; })]).then(function (rs) {
       if (n !== st.seq) return;
       st.allActs = Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || []);
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
-      st.params = (rs[1] && rs[1].parametres) || []; st.valeurs = (rs[1] && rs[1].valeurs) || {};
+      st.chrono = (rs[3] && rs[3].dailyBreakdown) || [];
+      st.params = [CHRONO].concat((rs[1] && rs[1].parametres) || []); st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
       listActs();
-      if (!st.init) { st.init = true; st.off = {}; var f0 = firstAct(); st.acts.forEach(function (a) { if (a.id !== f0) st.off[a.id] = true; }); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
+      if (!st.init) { st.init = true; st.off = defaultOff(); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
       st.loaded = true;
       if (!st.param && options().length) setParam(options()[0]); else prepare(); // Devise par défaut
-      st.ptw = st.param && hasData(st.param) ? 1 : 0;
+      st.ptw = st.param && hasData(st.param) ? 1 : 0; if (!st.shown) st.pw = st.ptw;
       renderPill(); renderBubble(); draw(); kick();
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
+  function initState() { // au lancement de l'app (et après un verrouillage) : Chrono, Analyse, Semaine, toutes les activités ; ensuite ces choix restent tant que l'app reste ouverte
+    st.born = true; st.param = 'chrono'; st.vparam = 'chrono'; st.pi = 0; st.pw = 1; st.ptw = 1; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = {}; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'S'; st.cmp = false; st.ana = st.tana = 1; st.axHi = st.axHiP = false;
+  }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = {}; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    if (!st.born) initState();
+    st.shown = true; st.sheet = ''; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden'); modeEl.classList.remove('hidden');
     applyView(true); prepare(); renderPill(); renderMode(); renderBubble(); draw();
-    load();
+    load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
   function hide() {
     st.shown = false; st.seq += 1; closeSheet(); closeBand();
     if (wrap) { wrap.classList.add('hidden'); if (modeEl) modeEl.classList.add('hidden'); }
   }
-  TMT.objectifsTemps = { show: show, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
+  function tryPre() { if (st.loaded || pre > 8) return; pre += 1; var p = null; try { p = TMT.getProfile && TMT.getProfile(); } catch (e) { p = null; } if (p && p.id && !st.shown) { if (!st.born) initState(); load(); } window.setTimeout(tryPre, 3000); }
+  window.setTimeout(tryPre, 2000);
+  TMT.objectifsTemps = { show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();

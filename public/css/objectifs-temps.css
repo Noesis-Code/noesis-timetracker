@@ -21,12 +21,13 @@
 .otMeasureName { font-size: 16px; font-weight: 500; transition: transform .15s; }
 .otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otMode button:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 /* Barre de puces (appui long sur l'activité) : par-dessus la rangée du bas, menu uni (--pop-bg, R31). */
-.otBand { position: absolute; left: 12px; right: 12px; bottom: calc(var(--ar-pad, 84px) + 8px); z-index: 3; display: none; align-items: center; gap: 4px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 6px; border-radius: calc(var(--bar-h, 52px) / 2); overflow-x: auto; scrollbar-width: none; background: var(--pop-bg); box-shadow: none; }
+=======
+>>>>>>> b093643e (Graphique : Chrono par défaut (Semaine, Analyse, toutes les activités), état conservé, préchargement, plus de dégradé du halo ; barre de fréquence au format et à la place de la barre des volets, sélection violette)
 .otBand::-webkit-scrollbar { display: none; }
 .otBand.on { display: flex; }
 .otBandItem { flex: 0 0 auto; height: 42px; padding: 0 12px 0 4px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 21px; background: none; color: var(--text-light); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otFreq { flex: 1; justify-content: center; padding: 0 8px; }
-.otBandItem.on { background: var(--track-bg); color: var(--text); }
+.otBandItem.on { background: color-mix(in srgb, var(--purple) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--purple) 45%, transparent); color: var(--text); }
 /* Feuilles du bas (exception décidée par Émilien le 7 déc. 2026, valable pour les paramètres du graphique) : verre commun .cmpGlass, titre centré, ✕ rond en haut à droite, gros bouton en bas, sans poignée. */
 .otDim { position: fixed; inset: 0; z-index: 200; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .otDim.on { opacity: 1; pointer-events: auto; }

@@ -133,7 +133,10 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(wrap.children.length === 3 && wrap.children[0].classList.contains('otFrame') && wrap.children[1].classList.contains('otBub') && wrap.children[2].classList.contains('otBand') && !band.classList.contains('on'), 'arrivée : cadre, rangée du bas, barre de puces fermée');
   assert(modeBox.classList.contains('cmpGlass') && modeBox.children.map((b) => b._text).join() === 'Analyse,Prévision' && modeBox.children[0].classList.contains('on') && !modeBox.children[1].classList.contains('on') && modeBox.children[1].attrs['aria-pressed'] === 'false', 'pastille « Analyse | Prévision » : Analyse à gauche, Analyse par défaut');
   assert(wrap.children[1].children.length === 2 && wrap.children[1].children[0].classList.contains('cmpGlass') && wrap.children[1].children[0].children[0] === bubAct && wrap.children[1].children[0].children[1] === pill && wrap.children[1].children[1] === timeBtn && timeBtn.classList.contains('cmpGlass'), 'rangée du bas : [activités · mesure] collées dans une cellule, la fréquence séparée à droite (verre calme)');
-  assert(st.param === 'benefice' && pill.children[0]._text === 'Devise' && st.mode === 'A' && st.ptw === 1 && timeBtn._text === 'Période', 'mesure par défaut : Devise seule d’indication (Devise, Personnes, Volume, Taux), Analyse, échelle Période');
+  assert(st.param === 'chrono' && pill.children[0]._text === 'Chrono' && st.mode === 'A' && timeBtn._text === 'Semaine' && st.acts.every((a) => !st.off[a.id]), 'défauts à l’arrivée : mesure Chrono, Analyse, fréquence Semaine, toutes les activités, sans animation de chargement (pw = 1)');
+  assert(st.pw === 1, 'aucune montée à l’arrivée : la mesure est déjà affichée');
+  // base des vérifications suivantes (inchangées) : l’ancienne mesure Devise, échelle Période, première activité seule
+  c.T.setParam('benefice'); st.scale = 'P'; st.ls = st.tls = Math.log(365); st.tr = 0; st.ttr = null; st.off = {}; st.acts.forEach((a, i) => { if (i > 0) st.off[a.id] = true; }); timeBtn._text = 'Période'; c.flush();
   assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id], 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
   c.flush();
@@ -217,7 +220,8 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   assert(o0.length === M.lanes.length && o0.every((v, i) => v === i) && o1.every((v, i) => v === i), 'couches : même ordre des lignes avec ou sans paramètre (pôle 1 d’abord)');
   const lastHit = (x) => Math.max(...c.T.model().hits.filter((h) => M.lanes[0].an.some((a) => a.id === h.id)).map((h) => h.x));
   const gx2 = (x) => Number((x.match(/id="otSt0"[^>]*x2="([-\d.]+)"/) || [])[1]);
-  assert(Math.abs(gx2(svg()) - (lastHit() + 36)) < 0.01, 'avec un paramètre : le halo continue 36 px après le dernier point (FADE 36)');
+  const lastStop = (x) => { const g = (x.match(/id="otSt0"[^>]*>([\s\S]*?)<\/linearGradient>/) || [])[1] || ''; const re = /stop-opacity="([\d.e-]+)"/g; let m, last = NaN; while ((m = re.exec(g))) last = Number(m[1]); return last; };
+  assert(lastStop(svg()) === 1, 'avec un paramètre : aucun dégradé à droite (le halo reste plein jusqu’au dernier point)');
   c.T.setParam(null); c.flush(); st.ls = Math.log(4400); st.tr = 4300; c.T.redraw();
   assert(true);
   assert(/class="otToday"/.test(svg()) || st.tr - 4400 > 0, 'trait pointillé « aujourd’hui »');
@@ -257,11 +261,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   c.T.setParam('benefice'); c.flush();
   const pe = (t, x) => { pill.fire(t, { pointerId: 9, clientX: x, clientY: 0 }); c.flush(); };
   pe('pointerdown', 200); pe('pointermove', 150); pe('pointerup', 150);
-  assert(st.param === 'personnes' && st.pi === 1 && pill.children[0]._text === 'Personnes' && st.ptw === 0, 'glisser la bulle vers la gauche : mesure suivante (Personnes, sans valeur : traits, aucune courbe inventée)');
+  assert(st.param === 'personnes' && st.pi === 2 && pill.children[0]._text === 'Personnes' && st.ptw === 0, 'glisser la bulle vers la gauche : mesure suivante (Personnes, sans valeur : traits, aucune courbe inventée)');
   pe('pointerdown', 200); pe('pointermove', 400); pe('pointerup', 400);
-  assert(st.param === 'benefice' && st.pi === 0 && pill.children[0]._text === 'Devise' && st.ptw === 1, 'glisser vers la droite : mesure précédente (Devise)');
+  assert(st.param === 'benefice' && st.pi === 1 && pill.children[0]._text === 'Devise' && st.ptw === 1, 'glisser vers la droite : mesure précédente (Devise)');
   for (let k = 0; k < 6; k++) pe('pointerdown', 200), pe('pointermove', 100), pe('pointerup', 100);
-  assert(st.param === 'taux' && st.pi === 3, 'quatre mesures, jamais plus loin que Taux');
+  assert(st.param === 'taux' && st.pi === 4, 'quatre mesures, jamais plus loin que Taux');
   pe('pointerdown', 200); pe('pointermove', 204); pe('pointerup', 204);
   assert(st.param === 'taux' && st.sheet === 'par', 'un petit mouvement = un toucher : feuille Paramètres, la mesure ne change pas');
   c.T.setParam(null); c.flush(); c.T.closeSheet();
@@ -287,8 +291,8 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   // premier objectif dans la même période que l'installation : début net, sans dégradé ; sinon dégradé depuis l'installation
   const first = M.lanes[0].an[0].d, iso = new Date((today + first) * 864e5).toISOString();
   const offs = (cli) => { const S = cli.T.state(); S.ls = Math.log(600); S.tr = first + 300; cli.T.redraw(); return Number((cli.T.svg().match(/id="otHg0"[\s\S]*?<stop[^>]*offset="[\d.]+"[^>]*\/><stop[^>]*offset="([\d.e-]+)"/) || [])[1]); };
-  const sansMesure = { parametres: [], valeurs: lecture.valeurs }, cA = bootClient(items, sansMesure, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, sansMesure, iso); // sans mesure proposée : le tracé sans paramètre
-  cA.T.show(cA.tree); cB.T.show(cB.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  const sansMesure = lecture, cA = bootClient(items, sansMesure, new Date((today + first - 200) * 864e5).toISOString()), cB = bootClient(items, sansMesure, iso); // sans mesure proposée : le tracé sans paramètre
+  cA.T.show(cA.tree); cB.T.show(cB.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); [cA, cB].forEach((cc) => { cc.T.setParam(null); const S2 = cc.T.state(); S2.pw = S2.ptw = 0;  S2.off = {}; S2.acts.forEach((a, i) => { if (i > 0) S2.off[a.id] = true; }); cc.T.prepare(); }); cA.flush(); cB.flush();
   const oA = offs(cA), oB = offs(cB);
   assert(oA > 0.1 && oB < 0.02, 'dégradé depuis l’installation seulement s’il y a un écart avec le premier objectif (' + oA.toFixed(3) + ' contre ' + oB.toFixed(4) + ')');
   // Toucher un point : ancien arbre + panneau de l'objectif
@@ -316,7 +320,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     [[1, '#7462a6'], [2, '#0b5661']].forEach(([a, col]) => [2027, 2028, 2029].forEach((y, i) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, col) }); vv[n] = vb[a - 1][i]; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
     k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
-    k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
+    { const S0 = k.T.state(); S0.off = {}; S0.acts.forEach((a, i) => { if (i > 0) S0.off[a.id] = true; }); } k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     return k.T.svg();
   };
   // 9. BUG « même prix partout » côté client : une activité sans valeur n'a pas de courbe (jamais la valeur d'une autre) ; une activité ne prolonge pas sa courbe au-delà de SES valeurs
@@ -325,7 +329,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     [[1, [2027, 2028, 2029, 2030, 2031]], [2, [2027, 2028]]].forEach(([a, ys]) => ys.forEach((y) => { its.push({ id: n, title: 't' + n, endDate: y + '-06-01', timeLevel: 'annee', isMacro: false, abandoned: false, activity: act(a, a === 1 ? '#7462a6' : '#0b5661') }); if (a === 1 && y <= 2028) vv[n] = y === 2027 ? 500 : 900; n += 1; }));
     const k = bootClient(its, { parametres: [{ cle: 'benefice', nom: 'Bénéfice', unite: '$' }], valeurs: { benefice: vv } });
     k.T.show(k.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
-    k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
+    { const S0 = k.T.state(); S0.off = {}; S0.acts.forEach((a, i) => { if (i > 0) S0.off[a.id] = true; }); } k.T.state().acts.forEach((a) => k.T.toggleActivity(a.id)); k.T.setParam('benefice'); k.flush(); const S = k.T.state(); S.ls = Math.log(3650); S.tr = 3590; k.T.redraw();
     const ML = k.T.model().lanes, L1 = ML.find((L) => L.id === 1), L2 = ML.find((L) => L.id === 2), x = k.T.svg();
     assert(L1.hasV && !L2.hasV, 'activité avec valeurs : courbe ; activité sans aucune valeur : hasV faux (aucune courbe)');
     assert(L1.an.filter((a) => a.d > L1.hi || a.d < L1.lo).length === 3 && L1.an.length === 5, 'la courbe de l’activité s’arrête à SA dernière valeur réelle (3 années sans valeur hors plage)');
@@ -345,6 +349,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     d.TMT.floatingWhereMenu = (sel) => d.calls.push(['where', sel]);
     d.T.show(d.tree); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)); d.flush();
     const S = d.T.state(), W = d.tree.children.find((x) => x.id === 'goalsObjTemps');
+    d.T.setParam('benefice'); S.scale = 'P'; S.off = {}; S.acts.forEach((a2, i2) => { if (i2 > 0) S.off[a2.id] = true; }); d.T.prepare(); d.flush(); // base de cette section : mesure Devise, première activité seule
     const qa = (n, cls) => allC(n, cls), q = (n, cls) => allC(n, cls)[0];
     const body = () => q(d.body, 'otSheetBody'), foot = () => q(d.body, 'otSheetFoot'), tick = () => new Promise((r) => setImmediate(r));
     const tag = () => { const m = d.T.svg().match(/class="otTagBg"[^>]*\/><text[^>]*>([\d ]+) \$<\/text>/); return m ? Number(m[1].replace(/ /g, '')) : null; };
