@@ -369,7 +369,7 @@
   function setAct(id) { st.acts.forEach(function (a) { st.off[a.id] = a.id !== id; }); applySel(); }
   function togAct(id) { var sel = !st.off[id]; st.lastAct = id; if (sel && nShown() === 1) { applySel(); return; } st.off[id] = sel; if (sel) delete st.sc[id]; applySel(); } // au moins une activité reste affichée
   function bandHtml() {
-    band.textContent = '';
+    band.textContent = ''; band.setAttribute('data-k', 'act');
     st.acts.forEach(function (a) {
       var b = el('button', 'otBandItem' + (st.off[a.id] ? '' : ' on')), bd = el('i', 'dot'); b.type = 'button'; b.setAttribute('aria-pressed', st.off[a.id] ? 'false' : 'true');
       bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
@@ -524,10 +524,13 @@
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
   function setScale(k) { st.scale = k; renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
-  function timeSheet() {
-    var row = el('div', 'otChips');
-    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); timeSheet(); }); row.appendChild(b); });
-    showSheet('time', tr('Fréquence'), [row], [cta(tr('Appliquer'), '', closeSheet)]);
+  function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
+    if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
+    closeSheet(); freqHtml(); band.classList.add('on');
+  }
+  function freqHtml() {
+    band.textContent = ''; band.setAttribute('data-k', 'freq');
+    SCALES.forEach(function (c) { var b = el('button', 'otBandItem otFreq' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); closeBand(); }); band.appendChild(b); });
   }
 
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.

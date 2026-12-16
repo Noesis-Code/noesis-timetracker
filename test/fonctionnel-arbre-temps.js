@@ -359,12 +359,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     // Temps : feuille du bas, réglages provisoires qui règlent les valeurs affichées (résultat = temps × rendement)
     const tag0 = tag(); assert(tag0 > 0 && S.tm === 1, 'temps de référence (40 h, 45 min, 5 jours, 4 semaines) : facteur 1');
     q(W, 'otTime').click();
-    assert(S.sheet === 'time' && q(d.body, 'otSheet').classList.contains('on') && q(d.body, 'otDim').classList.contains('on') && q(d.body, 'otSheetTitle')._text === 'Fréquence' && !/otHdl|handle|poignee/i.test(rd('public/js/objectifs-temps.js').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')), 'toucher le temps : feuille du bas « Temps » (titre centré, fond sombre, aucune poignée)');
-    const opts = qa(body(), 'otOpt'), inp = (s) => s.children.find((x) => x.tag === 'input');
-    assert(opts.length === 4 && opts.map((x) => x._text).join() === 'Jour,Semaine,Période,Année' && opts.filter((x) => x.classList.contains('on')).length === 1 && qa(body(), 'cmpSlider').length === 0 && !/Date|plage/i.test(body().children.map((x) => x._text).join('')), 'Temps : un seul choix d’échelle (Jour, Semaine, Période, Année), Période actif, plus aucun curseur');
-    d.T.setMode('A'); d.flush(); qa(body(), 'otOpt')[1].click(); d.flush();
-    assert(S.scale === 'S' && q(W, 'otTime')._text === 'Semaine' && Math.abs(S.tls - Math.log(120)) < 1e-9 && qa(body(), 'otOpt').filter((x) => x.classList.contains('on')).length === 1 && S.sheet === 'time', 'choisir Semaine : le palier de zoom et le bouton Temps suivent, un seul choix actif');
-    q(d.body, 'otSheetFoot').children[0].click(); d.T.setMode('P'); d.flush(); S.ana = 0; assert(S.sheet === '' && !q(d.body, 'otSheet').classList.contains('on'), 'Appliquer ferme la feuille');
+    const bnd = q(W, 'otBand'); const opts = qa(bnd, 'otBandItem'), inp = (s) => s.children.find((x) => x.tag === 'input');
+    assert(bnd.classList.contains('on') && S.sheet === '' && opts.length === 4 && opts.map((x) => x._text).join() === 'Jour,Semaine,Période,Année' && opts.filter((x) => x.classList.contains('on')).length === 1, 'toucher la fréquence : la barre se déroule (pas de feuille), 4 choix Jour, Semaine, Période, Année, Période actif');
+    d.T.setMode('A'); d.flush(); qa(bnd, 'otBandItem')[1].click(); d.flush();
+    assert(S.scale === 'S' && q(W, 'otTime')._text === 'Semaine' && Math.abs(S.tls - Math.log(120)) < 1e-9 && !bnd.classList.contains('on'), 'choisir Semaine : le palier de zoom et le bouton suivent, la barre se referme');
+    d.T.setMode('P'); d.flush(); S.ana = 0;
     // Paramètres : tableau des valeurs de l'activité, curseurs en Prévision, lecture seule en Analyse
     const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });
     let rows = qa(body(), 'otPr');
