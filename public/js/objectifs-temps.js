@@ -100,10 +100,10 @@
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
   var SCALES = [['J', 'Jour', MINS], ['S', 'Semaine', 120], ['P', 'Période', 365], ['A', 'Année', 1460]]; // échelle de l'Analyse : largeur de la fenêtre en jours
   function scaleSpan() { for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0] === st.scale) return SCALES[i][2]; return SPAN0; }
-  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.tr = st.mode === 'A' ? 30 : sp - 60; if (now) st.ls = st.tls; } // Analyse : aujourd'hui près du bord droit ; Prévision : à gauche
+  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.ttr = st.mode === 'A' ? 0 : sp - 60; if (now) { st.ls = st.tls; st.tr = st.ttr; st.ttr = null; } } // Analyse : aujourd'hui au bord droit, aucun futur ; Prévision : à gauche. La fenêtre glisse vers sa cible (loop).
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
-    return [lo, hi]; // la limite gauche est la date d'installation (clampTr)
+    return [lo, lerp(hi, 0, st.ana)]; // Analyse : pas de futur, la limite droite est aujourd'hui ; elle s'éloigne en douceur vers Prévision // la limite gauche est la date d'installation (clampTr)
   }
   function schedule() { if (raf) return; raf = window.requestAnimationFrame(function () { raf = 0; draw(); }); }
 
@@ -278,6 +278,7 @@
     if (Math.abs(st.tls - st.ls) > .0005) { st.ls += (st.tls - st.ls) * .3; go = true; } else st.ls = st.tls;
     if (Math.abs(st.ptw - st.pw) > .005) { st.pw += (st.ptw - st.pw) * .18; go = true; } else st.pw = st.ptw;
     if (Math.abs(st.tana - st.ana) > .004) { st.ana += (st.tana - st.ana) * .1; go = true; } else st.ana = st.tana; // Analyse ↔ Prévision : le futur grisonne puis disparaît
+    if (st.ttr != null) { if (down > 0 || anc) st.ttr = null; else if (Math.abs(st.ttr - st.tr) > .01 * Math.exp(st.ls)) { st.tr += (st.ttr - st.tr) * .12; go = true; } else { st.tr = st.ttr; st.ttr = null; } } // la barre se rapproche ou s'éloigne de l'abscisse au changement de mode
     if (anc) st.tr = anc.day + (geo.xR - anc.px) * Math.exp(st.ls) / geo.Lm;
     if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) vel = 0;
     draw();
