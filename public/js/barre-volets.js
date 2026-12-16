@@ -31,7 +31,8 @@
   function tradeOn() { var m = mods(); return !!(m && m.tradeOn && m.tradeOn()); }
   function btnOf(tab) { return pill.querySelector('.tabBtn[data-tab="' + tab + '"]'); }
 
-  function defaults() { var d = ['chrono', 'tasks', 'objectives', 'community', 'bilan', 'horaire']; if (tradeOn()) d.push('trade'); return d; }
+  var ORDER = ['chrono', 'bilan', 'objectives', 'tasks', 'community', 'horaire', 'trade']; // ordre voulu par Émilien (16 déc. 2026) : Chrono, Graphique, Feuille de route, Tâches, Communauté
+  function defaults() { var d = ORDER.slice(0, 6); if (tradeOn()) d.push('trade'); return d; }
   function load() {
     var list = null;
     try { list = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (e) { /* illisible : défaut */ }
@@ -44,6 +45,8 @@
     }
     list = list.filter(function (x, i) { return ALL.indexOf(x) !== -1 && list.indexOf(x) === i; });
     try { if (list.length && list.indexOf('bilan') === -1 && !localStorage.getItem(key() + ':bilan')) { var gi = list.indexOf('objectives'); list.splice(gi === -1 ? list.length : gi + 1, 0, 'bilan'); localStorage.setItem(key() + ':bilan', '1'); localStorage.setItem(key(), JSON.stringify(list)); } } catch (e) { /* stockage indisponible : le volet reste ajoutable dans Réglages > Modules */ } /* une seule fois par compte : le volet Bilan apparaît après la Feuille de route ; le retirer ensuite reste possible */
+    // Migration (16 déc. 2026) : nouvel ordre des volets, une seule fois par profil ; les volets retirés le restent.
+    try { if (list.length && !localStorage.getItem(key() + ':ordre2')) { list.sort(function (a, b) { return ORDER.indexOf(a) - ORDER.indexOf(b); }); save(list); localStorage.setItem(key() + ':ordre2', '1'); } } catch (e) { /* stockage indisponible */ }
     return list.length ? list : defaults();
   }
   function save(list) { try { localStorage.setItem(key(), JSON.stringify(list)); } catch (e) { /* stockage plein */ } }
