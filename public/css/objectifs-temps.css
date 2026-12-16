@@ -21,8 +21,7 @@
 .otMeasureName { font-size: 16px; font-weight: 500; transition: transform .15s; }
 .otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otMode button:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 /* Barre de puces (appui long sur l'activité) : par-dessus la rangée du bas, menu uni (--pop-bg, R31). */
-=======
->>>>>>> b093643e (Graphique : Chrono par défaut (Semaine, Analyse, toutes les activités), état conservé, préchargement, plus de dégradé du halo ; barre de fréquence au format et à la place de la barre des volets, sélection violette)
+.otBand { position: fixed; left: 76px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 120; display: none; align-items: center; gap: 4px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 4px; border-radius: 999px; overflow-x: auto; scrollbar-width: none; } /* même place et même format que la pilule des volets (à droite du « + », qui reste) */
 .otBand::-webkit-scrollbar { display: none; }
 .otBand.on { display: flex; }
 .otBandItem { flex: 0 0 auto; height: 42px; padding: 0 12px 0 4px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 21px; background: none; color: var(--text-light); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }

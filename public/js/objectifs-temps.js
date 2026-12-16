@@ -376,7 +376,7 @@
   }
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
   function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
-  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; applyView(); renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
+  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; st.ana = st.tana; applyView(true); renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
   function renderBubble() {
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
