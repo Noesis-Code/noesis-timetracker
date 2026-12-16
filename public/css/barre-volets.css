@@ -176,3 +176,13 @@ html.noCommunityBar #whoami { display: none; }
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
 .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 html.barOpen .tabbar .tabFab { display: none; }
+
+/* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du profil et des réglages, entre les deux (barre raccourcie) ; les filtres restent dessous. */
+:root #communitySearchBar { z-index: 11; }
+:root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) + 46px); right: calc(max(18px, env(safe-area-inset-right)) + 46px); height: 42px; display: flex; align-items: center; }
+:root #communitySearchBar .communitySearchRow #communitySearchInput { height: 42px; box-sizing: border-box; width: 100%; }
+/* « + » des volets : blanc (jamais violet). */
+:root .tabbar .tabFab { color: var(--text, #F3EEE8); }
+/* Au focus (clavier ouvert) la recherche s'élargit et remplace le profil et les réglages ; à la sortie elle se remet entre les deux. */
+:root #communitySearchBar .communitySearchRow { transition: left .25s ease, right .25s ease; }
+:root #communitySearchBar .communitySearchRow:focus-within { left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); }
