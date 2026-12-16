@@ -2701,7 +2701,7 @@
     if (TMT.collapseGoalsHistory) TMT.collapseGoalsHistory();
     document.querySelectorAll('.tab').forEach(function (el) { el.classList.add('hidden'); });
     $('tab-' + tab).classList.remove('hidden');
-    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : tab;
+    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : tab === 'compta' ? 'objectives' : tab; /* Comptabilité (15 déc. 2026) : pas de volet dans la barre, on y entre par la pilule de l'onglet Objectifs (js/compta.js) ; la barre garde Objectifs allumé */
     tabButtons.forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === barTab);
       if (b.dataset.tab === barTab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); // onglet courant annoncé par les lecteurs d'écran

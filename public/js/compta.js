@@ -1,6 +1,8 @@
 /* Module « Comptabilité » (entreprise), lot 1 (15 déc. 2026, Gaspard) : volet #tab-compta. Chaque ACTIVITÉ qui a allumé l'interrupteur « Comptabilité »
  * (fiche de l'activité, app.js ; activities.comptaOn) a SA comptabilité : journal, mois verrouillés et chiffres séparés. Le volet n'existe dans la barre que si au moins
  * une activité l'a allumée (TMT.compta.hasAny, lu par modules.js tabOn) ; avec plusieurs, la puce d'en-tête permet de choisir l'activité, avec une seule rien n'est proposé.
+ * Accès (15 déc. 2026, Gaspard) : AUCUN bouton dans la barre des volets ; une pilule (composant .tasksFilterRow de l'onglet Tâches, réduite à l'avatar + un bouton) en haut de l'onglet Objectifs
+ * affiche « Comptabilité » et ouvre cet écran ; dans l'écran elle affiche « Objectifs » et ramène à la vue Objectifs (voir « Pilule d'accès » plus bas).
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
  * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats. Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.attachBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
@@ -332,5 +334,25 @@
     var was = root.classList.contains('hidden');
     new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
   }
+
+  // ---------- Pilule d'accès (15 déc. 2026) : seule porte d'entrée du module, dans l'onglet Objectifs ----------
+  // Même composant que « profil | Tous | Rendez-vous » (Tâches) : .tasksFilterRow (css/barre-volets.css), réduit à l'avatar et un bouton ; le trait fin est dans css/compta.css.
+  // Visible seulement si hasAny() et si le volet Objectifs est allumé dans la barre (le module garde Objectifs allumé, voir switchTab). Le libellé suit l'écran : « Comptabilité » -> « Objectifs ».
+  var pillRow = el('div', 'tasksFilterRow comptaPill hidden'), pillBtn = el('button', 'caSubProjectBtn tasksFilterBtn comptaPillBtn'); pillBtn.type = 'button';
+  pillRow.appendChild(pillBtn); document.body.appendChild(pillRow);
+  function inModule() { return !root.classList.contains('hidden'); }
+  function paintPill() {
+    var objOn = !!document.querySelector('.tabBtn.active[data-tab="objectives"]');
+    pillRow.classList.toggle('hidden', !(hasAny() && objOn));
+    pillBtn.textContent = tr(inModule() ? 'Objectifs' : 'Comptabilité');
+  }
+  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(inModule() ? 'objectives' : 'compta'); });
+  if (window.MutationObserver) {
+    var po = new MutationObserver(paintPill);
+    po.observe(root, { attributes: true, attributeFilter: ['class'] });
+    document.querySelectorAll('.tabBtn').forEach(function (b) { po.observe(b, { attributes: true, attributeFilter: ['class'] }); });
+  }
+  document.addEventListener('tmt:activites', paintPill); document.addEventListener('tmt:modules', paintPill);
+  paintPill();
   TMT.compta = { hasAny: hasAny };
 })();
