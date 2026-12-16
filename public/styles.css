@@ -559,7 +559,7 @@ textarea {
 #chronoHistoryHeader {
   margin-top: 4px; border: 1px solid transparent; border-radius: 12px;
   /* 29 septembre 2026 (Piste B) : bouton vitreux transparent (jetons --glass-*). */
-  background: var(--hover-bg); box-shadow: none; /* 16 déc. 2026 (Émilien) : le même verre que « Réinitialiser » (.otOpt), sans reflet */
+  background: var(--glass-bg); box-shadow: none; /* 16 déc. 2026 (Émilien) : le même verre que « Réinitialiser » (.otOpt), sans reflet */
   -webkit-backdrop-filter: none; backdrop-filter: none;
   padding: 10px 20px;
   display: flex; justify-content: center; width: fit-content;
