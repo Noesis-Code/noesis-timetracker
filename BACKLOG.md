@@ -3,6 +3,18 @@
 Tenu à jour par le coordinateur. Priorité : 🔴 bloquant · 🟠 à faire · 🟡 quand possible · ❓ à trancher par Émilien.
 Dernière mise à jour : 30 sept. 2026 (construit à partir de `chantiers-en-cours.md` ; tout le code écrit sur le disque d'Émilien au 30 sept. est déjà dans `staging` sauf la Piste B « verre » ci-dessous).
 
+## 0. Chantiers issus de l'audit du 16 déc. 2026 (priorisés ; sources et détail dans l'analyse complète remise à Gaspard)
+- 🔴 Gouvernance : trancher par écrit le statut de Trade Tracker, des comptes entreprise, de Management, de Comptabilité et d'Horaire (actif, en pause, retiré) ; aligner `DECISIONS.md`, `CLAUDE.md`, `etat.md` (contradiction constatée). ❓ Émilien.
+- 🔴 Conformité Loi 25 avant toute ouverture commerciale : poser `BACKUP_RETENTION_APPLY=1` après contrôle, journal des suppressions manuelles, vérifier les contrats (Railway, Anthropic, Resend, Cloudflare), signer l'EFVP de l'Horaire, relecture par un juriste. ❓ Émilien.
+- 🔴 Facturation : test Stripe en réel, Stripe Tax (TPS/TVQ), relecture des CGU (art. 4.2 et 6), règle de remboursement (retrait de l'accès). ❓ Émilien (dépense et décision réservées).
+- 🟠 Entreprise : vrai multi-utilisateur (comptes employés, rôles contrôlés côté serveur) avant de présenter Management, Horaire ou Comptabilité comme des produits d'équipe.
+- 🟠 Exports : CSV/PDF de la feuille de temps et du bilan ; conservation des justificatifs de la Comptabilité ; exports comptables.
+- 🟠 Bugs : défilement vertical des onglets ; file hors ligne pour les tâches de la Feuille de route.
+- 🟠 Dette technique : découper `public/app.js` (17 608 lignes) ; diagnostiquer ou isoler les 45 tests en échec pour retrouver un signal fiable ; automatiser l'incrément de `CACHE_VERSION`.
+- 🟡 Facturation du temps (taux horaires, mode facturable) : à trancher avec Émilien avant de coder (règle « on retire avant d'ajouter »).
+- 🟡 Simplicité : revoir la densité de l'arbre d'objectifs (plus de 20 modules `objectifs-*`) face à la priorité simplicité.
+- 🟡 Positionnement : n'annoncer « Québec / Loi 25 » que lorsque c'est démontrable ; ne comparer qu'avec des prix sourcés (les pages de plusieurs concurrents affichent des rabais d'introduction).
+
 ## 1. En attente de validation d'Émilien (code déjà dans `staging`, confirmation visuelle)
 - Page 3 Objectifs s'ouvre par-dessus la Page 2 (z-index 101), fermeture qui revient sur la Page 2.
 - Page 2 Objectifs en fenêtre plein écran + boutons Tâches/Objectifs façon onglets d'activité.
