@@ -148,13 +148,8 @@ html.noCommunityBar #whoami { display: none; }
 /* La rangée du haut est pleine largeur et recouvrait la pilule (z-index 10 contre 9) : seuls le profil et les réglages captent le toucher, le reste laisse passer vers la pilule (Tâches, Objectifs). */
 .topbarDefault { pointer-events: none; }
 .topbarDefault > * { pointer-events: auto; }
-/* Chrono page 2 (statistiques) : « Tous ▾ » seul, même pilule. */
-#statsPage1 .caSubProjectFilter > #statsVisBtn {
-  position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
-  height: 42px; box-sizing: border-box; margin: 0; padding: 0 14px 0 51px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 8px; font-size: 14px; color: var(--text);
-  border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-#statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+/* Chrono page 2 (statistiques) : plus de bouton « Tous » (16 déc. 2026, Émilien : plus de public/confidentiel, tout se voit au même endroit) ; le filtre reste sur « Tous » en interne. */
+#statsPage1 .caSubProjectFilter { display: none; }
 .tabbarModify[aria-pressed="true"]::before { content: none; } /* « Terminé » : aucun symbole */
 
 /* Tâches (16 déc. 2026, Émilien) : « Rendez-vous » à droite, collé à l'engrenage (pilule de verre propre) ; la pilule « profil | Tous ▾ » se resserre sur son contenu. Panneau ouvert : verre fort de la barre des volets. */
