@@ -125,7 +125,7 @@ html.noCommunityBar #whoami { display: none; }
 }
 /* Profil plein (jamais transparent) ; réglages : l'opacité est DANS l'engrenage (son remplissage), sans rond ni contour autour. */
 .topbarDefault .whoamiAvatar:not(:has(img:not(.hidden))) { background: linear-gradient(var(--avatar-moi-bg), var(--avatar-moi-bg)), var(--black) !important; }
-:root .topbarDefault #profileSettingsBtn.topIconBtn svg { fill: rgba(243, 238, 232, .16); }
+:root .topbarDefault #profileSettingsBtn.topIconBtn svg { fill: var(--glass-bg); }
 
 /* « Tous ▾ » et « Rendez-vous » (Tâches) : UNE pilule de verre sur la ligne du profil et des réglages. Le profil ne bouge pas et reste par-dessus (la pilule passe sous la barre du haut) ; un trait fin sépare les éléments. */
 :root .tasksFilterRow {
