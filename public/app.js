@@ -15430,17 +15430,14 @@
     colorBtn.style.background = a.color;
     colorBtn.setAttribute('aria-label', t('Changer la couleur'));
     var swatches = document.createElement('div');
+    var pendingColor = null; // 16 déc. 2026 (Émilien) : le choix d'une couleur n'enregistre plus tout seul, il allume « Enregistrer »
     renderColorSwatches(swatches, a.color, function (c) {
-      api('PUT', '/api/activities/' + a.id, { userId: profile.id, color: c })
-        .then(function () {
-          a.color = c;
-          colorBtn.style.background = c;
-          swatches.classList.add('hidden');
-          nameIn.classList.remove('hidden');
-          nameLine.classList.remove('colorOpen');
-          refreshActivities().then(renderActivityGrid);
-        })
-        .catch(function (err) { TMT.ui.confirm(err.message, { ok: "OK" }); });
+      pendingColor = c === a.color ? null : c;
+      colorBtn.style.background = c;
+      swatches.classList.add('hidden');
+      nameIn.classList.remove('hidden');
+      nameLine.classList.remove('colorOpen');
+      markDirty();
     }, true);
     swatches.classList.add('hidden');
     colorBtn.addEventListener('click', function (e) {
@@ -15592,7 +15589,7 @@
     save.textContent = t('Enregistrer');
     // Gris et inactif tant que rien n'a changé, violet dès qu'il y a un changement.
     function markDirty() {
-      var dirty = (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || Object.keys(cmpPending).length > 0;
+      var dirty = (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || pendingColor !== null || Object.keys(cmpPending).length > 0;
       save.disabled = !dirty;
       save.classList.toggle('cmpBtnInactif', !dirty);
     }
@@ -15606,6 +15603,9 @@
       }
       if (conf !== !!a.confidential) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, { userId: profile.id, confidential: conf }); });
+      }
+      if (pendingColor !== null) {
+        var pc = pendingColor; chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, { userId: profile.id, color: pc }); }).then(function () { a.color = pc; pendingColor = null; });
       }
       if (Object.keys(cmpPending).length) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, Object.assign({ userId: profile.id }, cmpPending)); });
@@ -15624,7 +15624,17 @@
     });
     // (croix rouge retirée le 15 déc. 2026 : la suppression est le bouton « Supprimer » sous « Avancé »)
     if (false) row.appendChild(trash); // croix rouge en haut à droite de la carte, hors du champ du nom et des couleurs ; absente quand il ne reste qu'une activité (la dernière ne se supprime pas)
-    if (!opts.noCancel && !opts.arrival) actions.appendChild(cancel); // à l'arrivée : pas d'Annuler, on touche à côté
+    // Plus de bouton « Annuler » (16 déc. 2026, Émilien) : un toucher à côté annule, comme à la création.
+    if (!opts.noCancel && !opts.arrival) {
+      var outsideCancel = function (ev) {
+        if (!row.isConnected) { document.removeEventListener('pointerdown', outsideCancel, true); return; }
+        if (row.contains(ev.target)) return;
+        var m = ev.target.closest && ev.target.closest('.communityMembersModal, .cmpSheetHost, [role=dialog], [aria-modal=true], .cmpDialog, .cmpConfirm');
+        if (m && !m.contains(row)) return; // une fenêtre ouverte depuis la fiche (membres, catégories, confirmation) ne l'annule pas
+        document.removeEventListener('pointerdown', outsideCancel, true); cancel.click();
+      };
+      setTimeout(function () { document.addEventListener('pointerdown', outsideCancel, true); }, 0);
+    }
     actions.appendChild(save);
     fields.appendChild(actions);
     // Première activité de l'arrivée (14 déc. 2026, Émilien) : un bouton information « i » cerclé à droite de chaque paramètre, juste avant sa flèche ou son interrupteur ; il décrit le paramètre.
@@ -17416,7 +17426,9 @@
     renderColorSwatches($('newActivitySwatches'), newActivityColor, function (c) {
       newActivityColor = c;
       $('newActivityDot').style.background = c;
+      newActivityColorsOpen(false); // comme à la création : le choix d'une couleur referme les pastilles et ramène le nom
     }, true);
+    $('newActivitySwatches').classList.add('hidden'); // renderColorSwatches écrase className
     $('newActivityDot').style.background = newActivityColor;
   }
   
@@ -17426,6 +17438,19 @@
     $('newActivityCard').classList.toggle('hidden');
     $('addActivityBtn').classList.toggle('hidden', !$('newActivityCard').classList.contains('hidden')); // le bouton devient le cadre
   });
+  // Même format qu'à la création : la pastille déroule les couleurs à la place du nom.
+  function newActivityColorsOpen(open) {
+    $('newActivitySwatches').classList.toggle('hidden', !open); $('newActivityName').classList.toggle('hidden', open);
+  }
+  $('newActivityDot').addEventListener('click', function (ev) { ev.stopPropagation(); newActivityColorsOpen($('newActivitySwatches').classList.contains('hidden')); });
+  // Un toucher ailleurs annule la nouvelle activité (rien n'est enregistré) : le formulaire repart à zéro.
+  document.addEventListener('pointerdown', function (ev) {
+    var card = $('newActivityCard'); if (!card || card.classList.contains('hidden')) return;
+    if (card.contains(ev.target) || ($('addActivityBtn') && $('addActivityBtn').contains(ev.target))) return;
+    if (ev.target.closest && ev.target.closest('.cmpDialog, .cmpConfirm, .communityMembersModal:not(#profileSettingsPanel)')) return;
+    $('newActivityName').value = ''; newActivityColorsOpen(false); renderNewActivitySwatches();
+    card.classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
+  }, true);
 
   $('newActivitySave').addEventListener('click', function () {
     var name = $('newActivityName').value.trim();

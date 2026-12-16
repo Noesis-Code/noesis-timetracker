@@ -3677,14 +3677,12 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
               <p class="settingsBlockLabel">Vos activités</p>
       <div id="activitiesList" class="activitiesList"></div>
       <div class="activityRow hidden" id="newActivityCard">
-        <div class="activityRowHeader">
+        <div class="activityRowHeader activityEditNameLine">
           <span class="dot" id="newActivityDot"></span>
-          <span class="activityRowName">Nouvelle activité</span>
+          <input type="text" id="newActivityName" placeholder="Nom de l'activité">
         </div>
         <div class="activitySettingsPanel">
-          <input type="text" id="newActivityName" placeholder="Nom de l'activité">
-          <div id="newActivitySwatches" class="colorSwatches"></div>
-          <p class="meta"></p>
+          <div id="newActivitySwatches" class="colorSwatches hidden"></div>
           <div class="rowActions">
             <button id="newActivitySave" class="iconBtn btnBrique">Enregistrer</button>
           </div>
