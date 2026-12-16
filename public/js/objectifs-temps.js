@@ -288,6 +288,16 @@
       });
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
+    if (st.cross) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
+      var cd = Math.round(dayAt(cl(st.cross.x, pL, xR))), cxp = pos(cd), cyp = cl(st.cross.y, yTop, Lc), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
+      var dl = new Date((st.today + cd) * DAY).toLocaleDateString(lg, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dw = dl.length * 6 + 14, dx = cl(cxp, pL + dw / 2, W - dw / 2);
+      o += '<line class="otCross" x1="' + cxp + '" y1="4" x2="' + cxp + '" y2="' + Lc + '"/>';
+      if (pw > .5 && pd) {
+        var cv2 = (y0 - yo - cyp) / ppd * tmf, vl = (Math.abs(cv2) >= 100 ? Math.round(cv2) + '' : (Math.round(cv2 * 10) / 10 + '').replace('.', ',')) + (pd.unite ? ' ' + pd.unite : '');
+        o += '<line class="otCross" x1="' + pL + '" y1="' + cyp + '" x2="' + xR + '" y2="' + cyp + '"/><rect class="otCrTag" x="' + (xR + 2) + '" y="' + (cyp - 8) + '" width="' + (W - xR - 2) + '" height="16" rx="4"/><text class="otCrTxt" x="' + (xR + 2 + (W - xR - 2) / 2) + '" y="' + (cyp + 3.5) + '" font-size="10" text-anchor="middle">' + esc(vl) + '</text>';
+      }
+      o += '<rect class="otCrTag" x="' + (dx - dw / 2) + '" y="' + (Lc + 4) + '" width="' + dw + '" height="16" rx="4"/><text class="otCrTxt" x="' + dx + '" y="' + (Lc + 15.5) + '" font-size="10" text-anchor="middle">' + esc(dl) + '</text>';
+    }
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded);
@@ -313,7 +323,7 @@
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
-    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0;
+    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0; // cr : réticule en cours de déplacement
     function n() { return Object.keys(ptr).length; }
     function dist() { var k = Object.keys(ptr); return Math.abs(ptr[k[0]].x - ptr[k[1]].x) + 1; }
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
@@ -322,6 +332,7 @@
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
       closeBand(); // toucher le tracé referme la barre de puces
+      if (st.cross) { st.cross = null; schedule(); } // un nouveau toucher retire le réticule
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
       if (!running) st.tls = st.ls;
       ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = n(); vel = 0; lastT = e.timeStamp || 0;
@@ -333,13 +344,18 @@
         anc = mode === 'dates' ? { day: dayAt(px), px: px } : null;
         pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - py) / geo.ppd } : null;
         light(mode === 'dates', mode === 'valeurs');
-      } else { mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
+        if (!mode) { var t0 = Date.now(), cx0 = px, cy0 = py; window.clearTimeout(crTm); crTm = window.setTimeout(function () { // appui long (500 ms, comme les activités) : le réticule apparaît sous le doigt
+          if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1) return;
+          tap.ok = false; cr = true; st.cross = { x: cx0, y: cy0 }; kick();
+        }, 500); }
+      } else { window.clearTimeout(crTm); mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
       kick();
     });
     plot.addEventListener('pointermove', function (e) {
       if (!ptr[e.pointerId]) return;
       var prev = ptr[e.pointerId]; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) tap.ok = false;
+      if (cr) { var rr = rect(); st.cross = { x: e.clientX - rr.left, y: e.clientY - rr.top }; kick(); return; } // le doigt déplace le réticule, la vue ne bouge pas
+      if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) { tap.ok = false; window.clearTimeout(crTm); }
       if (n() === 1) {
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
@@ -350,8 +366,9 @@
     });
     function up(e, canTap) {
       if (!ptr[e.pointerId]) return;
+      window.clearTimeout(crTm); var wasCr = cr; cr = false; // le réticule reste affiché après le relâchement
       var was = n(), t = tap; delete ptr[e.pointerId]; d0 = 0; down = n();
-      if (was === 1 && t && t.ok && canTap) tapAt(e.clientX, e.clientY);
+      if (!wasCr && was === 1 && t && t.ok && canTap) tapAt(e.clientX, e.clientY);
       if (down === 1) anc = null;
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
       kick();

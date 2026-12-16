@@ -130,3 +130,7 @@
 .otTiles.vol + .otSep { margin: 16px 0; }
 .otBub { transition: none; }
 *:has(> .otBand.on) > .otBub { visibility: hidden; } /* la barre déroulée passe au premier plan : la rangée du bas disparaît entièrement dessous */
+
+.otCross { stroke: var(--cmp-dash); stroke-width: 1; stroke-dasharray: 3 3; fill: none; } /* réticule : même pointillé que les boutons pointillés de l'app (1px dashed = 3 px de trait, 3 px d'espace) */
+.otCrTag { fill: var(--text); }
+.otCrTxt { fill: var(--bg); }
