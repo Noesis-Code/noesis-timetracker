@@ -1104,6 +1104,12 @@
       }
       plan.events.forEach(function (e) { block('ev', e.title || t('Événement'), e.allDay ? t('Journée entière') : hhmm(e.start) + ' – ' + hhmm(e.end), e.start, e.end, e); });
       plan.tasks.forEach(function (p, i) { block('task', (i + 1) + '. ' + p.task.label, hhmm(p.start) + ' – ' + hhmm(p.end), p.start, p.end); });
+      // 16 déc. 2026 (demande de Gaspard) : toucher une plage libre de la journée ouvre le formulaire « Nouvel événement » à cette heure (début arrondi à la demi-heure, durée 1 h) ; un bloc existant ne déclenche rien.
+      grid.addEventListener('click', function (ev) {
+        if (ev.target.closest && ev.target.closest('.dayDetailBlock')) return;
+        var y = ev.clientY - grid.getBoundingClientRect().top, s0 = Math.max(DAY_FROM, Math.min(DAY_TO - 30, DAY_FROM + Math.floor(y / PX / 30) * 30)), e0 = Math.min(s0 + 60, 24 * 60 - 1);
+        TMT.openEventForm(iso, { from: hhmm(s0), to: hhmm(e0) }, function () { TMT.openDayDetail(iso); });
+      });
       body.appendChild(grid);
       if (plan.rest.length) {
         var rest = document.createElement('div'); rest.className = 'dayDetailRest'; var rt = document.createElement('b'); rt.textContent = t('Ne tient pas dans la journée'); rest.appendChild(rt);
