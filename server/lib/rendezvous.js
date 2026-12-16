@@ -317,6 +317,28 @@ function view(userId, activityId, key, tz) {
     settings: { enabled: s.enabled, duration: s.duration, buffer: s.buffer, message: s.message || '', avail: s.avail, slots: s.slots || {}, platforms: s.platforms || [], autoTasks: !!s.autoTasks, tasks: s.tasks || [] }, token: link,
     platformLinks: link ? (s.platforms || []).reduce((o, x) => { o[x.id] = platLinkFor(a.id, k, x.id, true); return o; }, {}) : {}, taken: tk.taken, takenSpans: tk.spans, elsewhere: elsewhereFor(userId, a.id, k, eff.key == null ? k : eff.key, s.tz), canRevert: eff.source === 'self' && k !== '', stats: link ? statsFor(a.id, k) : null };
 }
+
+// Statistiques d'un endroit (16 déc. 2026, Émilien) : nombre de rendez-vous pris par semaine, par période (13 de 4 semaines par année) et par année, sur plusieurs années, pour voir la progression.
+// Même grille que le reste de l'app (semaine 1 = premier lundi de janvier). Le taux (visites) n'est pas daté : il reste dans les trois chiffres de l'étape 3, jamais ici.
+function history(userId, activityId, key, tz) {
+  const k = storeKey(key);
+  const a = exigerDroit(userId, activityId, k);
+  const g = goals();
+  const day = (iso) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86400000;
+  const anchor = (y) => day(g.yearAnchor ? g.yearAnchor(y) : y + '-01-01');
+  const gridOf = (iso) => { let y = Number(iso.slice(0, 4)); const d = day(iso); if (d >= anchor(y + 1)) y += 1; while (d < anchor(y)) y -= 1; const n = Math.floor((d - anchor(y)) / 7); return { y, w: Math.min(52, n + 1), p: Math.min(13, Math.floor(n / 4) + 1) }; };
+  const rows = db.prepare('SELECT startMs, categoryKey FROM rdv_bookings WHERE activityId = ?').all(a.id)
+    .filter((r) => !k || r.categoryKey === k || g.parentKeyFor(a.id, r.categoryKey) === k);
+  const W = {}, P = {}, Y = {};
+  rows.forEach((r) => { const q = gridOf(isoOf(r.startMs, tz)); const kw = q.y + '-' + q.w, kp = q.y + '-' + q.p; W[kw] = (W[kw] || 0) + 1; P[kp] = (P[kp] || 0) + 1; Y[q.y] = (Y[q.y] || 0) + 1; });
+  const now = gridOf(isoOf(Date.now(), tz)), weeks = [], periods = [], years = [];
+  let y = now.y, w = now.w;
+  for (let i = 0; i < 8; i++) { weeks.push({ year: y, n: w, count: W[y + '-' + w] || 0 }); w -= 1; if (w < 1) { y -= 1; w = 52; } }
+  for (let p = now.p; p >= 1; p--) periods.push({ year: now.y, n: p, count: P[now.y + '-' + p] || 0 });
+  const ys = Object.keys(Y).map(Number); const first = ys.length ? Math.min.apply(null, ys.concat([now.y])) : now.y;
+  for (let yy = now.y; yy >= first; yy--) years.push({ year: yy, count: Y[yy] || 0 });
+  return { total: rows.length, weeks, periods, years };
+}
 function save(userId, activityId, key, body, tz) {
   const k = storeKey(key);
   const a = exigerDroit(userId, activityId, k);
@@ -677,4 +699,4 @@ function profileLink(userId) {
   return null;
 }
 
-module.exports = { countVisit, sendConfirmation, move, cancel, moveById, cancelById, bookingView, patchBooking, summary, places, attachOf, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };
+module.exports = { history, countVisit, sendConfirmation, move, cancel, moveById, cancelById, bookingView, patchBooking, summary, places, attachOf, profileLink, whenText, DEFAULT_MESSAGE, details, purgeOldContacts, MIN_DURATION, MAX_DURATION, MAX_BUFFER, HORIZON_DAYS, MIN_NOTICE_MIN, CONSENT_VERSION, cleanSettings, resolve, view, save, revert, publicView, publicContext, book, gridFor, isoWeekday, zonedEpoch, addDays, linkFor };

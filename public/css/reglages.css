@@ -296,3 +296,6 @@
 
 /* Croix des étapes d'arrivée et de leurs feuilles montantes : même couleur que le titre (13 déc. 2026, demande d'Émilien). */
 #onbSteps > .cmpClose, .cmpSheetUp > .cmpClose { color: var(--violet-soft); }
+.rdvHist { overflow-y: auto; min-height: 0; overscroll-behavior: contain; } /* feuille « Statistiques » du pop-up Rendez-vous : le tableau défile dans la carte */
+.rdvPane { display: flex; flex-direction: column; min-height: 0; } .rdvPane.hidden { display: none; }
+.rdvHist .retTable + .cmpBlockTitle { margin-top: 20px; } .rdvHist .retTable { margin-bottom: 4px; }

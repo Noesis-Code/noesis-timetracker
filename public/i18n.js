@@ -139,6 +139,7 @@
     "Déverrouiller": "Unlock",
     "Bienvenu {name}.": "Welcome {name}.",
     "Bienvenu.": "Welcome.",
+    "Feuille": "Sheet", "Par semaine": "By week", "Par période": "By period", "Par année": "By year", "Statistiques indisponibles pour le moment.": "Statistics are unavailable for now.",
     "Face ID n’est pas disponible dans ce navigateur. Utilisez l’application sur votre téléphone.": "Face ID is not available in this browser. Use the app on your phone.",
     "Confirmer le mot de passe": "Confirm password",
     "Les mots de passe diffèrent.": "The passwords differ.",

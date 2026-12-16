@@ -239,7 +239,28 @@
     var head = el('div', 'cmpConfirmHead rdvHead'), x = TMT.ui.closeBtn(null), back = el('button', 'rdvBack hidden', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Précédent')); head.appendChild(back); head.appendChild(x);
     var sel = el('div', 'tasksFilter'); // portée : cascade commune du filtre de Tâches (TMT.scopeFilter, activité fixe) : « Tous les pôles » = l'activité, puis pôle, puis « Tous les secteurs » ou un secteur
     var holder = el('div', 'rdvHolder'), msg = el('p', 'msg'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
-    card.appendChild(head); card.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous'))); card.appendChild(sel); card.appendChild(holder); card.appendChild(msg); card.appendChild(save);
+    // Deux feuilles (16 déc. 2026, Émilien) : Réglages, et à droite Statistiques (tableau simple : rendez-vous par semaine, par période, par année, sur plusieurs années).
+    var setPane = el('div', 'rdvPane'), statPane = el('div', 'rdvPane hidden rdvHist'), seg = el('div', 'cmpSeg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Feuille'));
+    var segS = el('button', null, tr('Réglages')), segT = el('button', null, tr('Statistiques')); segS.type = segT.type = 'button'; segS.setAttribute('aria-pressed', 'true'); segT.setAttribute('aria-pressed', 'false'); segS.className = 'active'; seg.appendChild(segS); seg.appendChild(segT);
+    setPane.appendChild(sel); setPane.appendChild(holder); setPane.appendChild(msg); setPane.appendChild(save);
+    card.appendChild(head); card.appendChild(el('p', 'cmpBlockTitle', tr('Rendez-vous'))); card.appendChild(seg); card.appendChild(setPane); card.appendChild(statPane);
+    function table(title, rows) {
+      statPane.appendChild(el('p', 'cmpBlockTitle', tr(title))); var tb = el('div', 'retTable');
+      rows.forEach(function (r) { var row = el('div', 'retTRow'); row.appendChild(el('span', 'retLabel', r[0])); row.appendChild(el('span', 'retVal', String(r[1]))); tb.appendChild(row); });
+      statPane.appendChild(tb);
+    }
+    function paintStats() {
+      statPane.textContent = ''; statPane.appendChild(el('p', 'hint', tr('Chargement…')));
+      TMT.api('GET', '/api/activities/' + encodeURIComponent(activityId) + '/rendez-vous/' + encodeURIComponent(current) + '/historique').then(function (h) {
+        statPane.textContent = '';
+        table('Par semaine', h.weeks.map(function (w) { return [tr('Semaine') + ' ' + w.n + ' · ' + w.year, w.count]; }));
+        table('Par période', h.periods.map(function (q) { return [tr('Période') + ' ' + q.n + ' · ' + q.year, q.count]; }));
+        table('Par année', h.years.map(function (y) { return [String(y.year), y.count]; }));
+        statPane.appendChild(el('p', 'hint', tr('Total') + ' : ' + h.total));
+      }).catch(function () { statPane.textContent = ''; statPane.appendChild(el('p', 'hint', tr('Statistiques indisponibles pour le moment.'))); });
+    }
+    function showPane(stats) { setPane.classList.toggle('hidden', stats); statPane.classList.toggle('hidden', !stats); segS.setAttribute('aria-pressed', stats ? 'false' : 'true'); segT.setAttribute('aria-pressed', stats ? 'true' : 'false'); segS.classList.toggle('active', !stats); segT.classList.toggle('active', stats); if (stats) paintStats(); }
+    segS.addEventListener('click', function () { showPane(false); }); segT.addEventListener('click', function () { showPane(true); });
     veil.appendChild(card);
     var cur = null, current = '_';
     // Bouton du bas : « Continuer » aux étapes 1 et 2 ; à l'étape 3 « Terminer et activer » (première activation) ou « Enregistrer » ; interrupteur éteint : « Enregistrer » seulement si quelque chose a changé.
