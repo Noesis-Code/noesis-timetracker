@@ -38,7 +38,7 @@
     if (tab === 'trade') return !!state && state.trade === true;
     if (tab === 'horaire') return !!state && state.horaire === true;
     if (tab === 'compta') return !!(TMT.compta && TMT.compta.hasAny()); // Comptabilité : écran atteignable seulement si au moins une activité l'a allumée (js/compta.js) ; aucun volet dans la barre, accès par la pilule de l'onglet Objectifs ; aucun interrupteur ici
-    if (tab === 'management') return managementAllowed; // Management : comptes entreprise seulement (réponse du serveur), sans interrupteur de module
+    if (tab === 'management') return managementAllowed && !!(TMT.management && TMT.management.hasAny()); // Management : comptes entreprise (réponse du serveur) ET au moins une activité l'a allumé (js/management.js) ; aucun volet dans la barre, accès par la pilule de l'onglet Communauté
     return true;
   }
   function apply() {
@@ -93,7 +93,7 @@
   // Réglages > Modules = l'UNIQUE endroit pour ajouter, retirer et ordonner les volets de la barre (18 nov. 2026, Émilien) : l'ordre de haut en bas = l'ordre de gauche à droite.
   // Une ligne par volet de la barre : poignée ≡ (glisser-déposer, TMT.ui.groupDrag) et interrupteur (éteint = le volet quitte la barre ; Chrono, Feuille de route et Horaire
   // coupent leur module, au moins l'un des trois reste, le serveur refuse sinon). « Ajouter un volet » (composant .cmpAdd) en haut déroule les volets absents.
-  var TAB_ROWS = { chrono: ROWS[0], tasks: { label: 'Tâches' }, objectives: { label: 'Objectifs' }, horaire: ROWS[2], management: { label: 'Management' }, community: ROWS[3], bilan: { label: 'Graphique' }, trade: { label: 'Trade Tracker' } };
+  var TAB_ROWS = { chrono: ROWS[0], tasks: { label: 'Tâches' }, objectives: { label: 'Objectifs' }, horaire: ROWS[2], community: ROWS[3], bilan: { label: 'Graphique' }, trade: { label: 'Trade Tracker' } };
   var addOpen = false;
   function addButton(label, onClick) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'cmpAdd';
@@ -208,7 +208,7 @@
     // Active le module d'un volet ajouté par le « + » de la barre (26 oct. 2026, Émilien : chaque volet s'ajoute comme Trade Tracker).
     // Même retour que setTrade : { ok } ou { ok: false, message }.
     setTab: function (tab) {
-      var ids = { chrono: ['stats'], tasks: ['roadmap', 'stats-tasks'], objectives: ['roadmap', 'stats-tasks'], community: ['community', 'profile'], horaire: ['horaire'], management: ['management'] }[tab];
+      var ids = { chrono: ['stats'], tasks: ['roadmap', 'stats-tasks'], objectives: ['roadmap', 'stats-tasks'], community: ['community', 'profile'], horaire: ['horaire'] }[tab];
       if (tab === 'trade') return TMT.modules.setTrade(true);
       if (!ids) return Promise.resolve({ ok: true });
       var patch = {}; ids.forEach(function (id) { patch[id] = true; });

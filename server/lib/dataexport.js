@@ -355,10 +355,11 @@ function buildUserExport(userId) {
     lines: rows('SELECT l.entryId, l.account, l.debit, l.credit FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? ORDER BY l.entryId, l.id', userId),
     locks: rows('SELECT month, locked, at, by FROM compta_lock_log WHERE userId = ? ORDER BY id', userId),
   } : null;
-  // Module « Management » : le document JSON du compte (personnel, tâches, objectifs, journal), tel que stocké.
-  const mgmtRow = has('management_docs') ? rows('SELECT doc, version, updatedAt FROM management_docs WHERE userId = ?', userId)[0] : null;
-  let management = null;
-  if (mgmtRow) { try { management = { version: mgmtRow.version, updatedAt: mgmtRow.updatedAt, doc: JSON.parse(mgmtRow.doc) }; } catch (e) { management = { version: mgmtRow.version, updatedAt: mgmtRow.updatedAt, doc: null }; } }
+  // Module « Management » : un document JSON par activité (personnel, tâches, objectifs, journal), tel que stocké ; l'ancien document du compte (activityId null) tant qu'il n'a pas été repris.
+  const mgmtParse = (r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } return { activityId: r.activityId == null ? null : r.activityId, version: r.version, updatedAt: r.updatedAt, doc }; };
+  const management = has('management_act_docs') || has('management_docs')
+    ? [].concat(has('management_act_docs') ? rows('SELECT activityId, doc, version, updatedAt FROM management_act_docs WHERE userId = ? ORDER BY activityId', userId) : [], has('management_docs') ? rows('SELECT NULL AS activityId, doc, version, updatedAt FROM management_docs WHERE userId = ?', userId) : []).map(mgmtParse)
+    : [];
   // Module « Horaire » (données du personnel saisies par le gestionnaire, Loi 25) : réglages durables seulement. Horaire généré, quarts,
   // rotation, disponibilités, congés et couverts ne sont jamais stockés (mémoire seule, server/lib/horaire-ephemere.js) ni exportés.
   const horaire = has('horaire_employees') ? {

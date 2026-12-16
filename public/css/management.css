@@ -119,3 +119,11 @@
   #tab-management .big { font-size: 22px; }
 }
 @media (min-width: 1024px) { #tab-management { max-width: 640px; margin: 0 auto; } }
+
+/* Activation par activité (16 déc. 2026) : pilule d'accès de l'onglet Communauté, puce « Tous ▾ » du module. Mêmes composants que Comptabilité (.tasksFilterRow, .tasksFilter) ; rien de nouveau hors ces règles. */
+.mgmtPill::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
+.mgmtPillBtn { width: 124px; justify-content: center; text-align: center; } /* même largeur pour « Management » et « Communauté » */
+.mgmtPillBtn::after { content: none; } /* pas de flèche : un seul bouton, aucun panneau */
+#tab-management .mgTopS { justify-content: space-between; align-items: center; margin: 0 0 12px; }
+#tab-management .mgScope { position: relative; }
+#tab-management .mgScopePanel { position: absolute; top: 100%; left: 0; z-index: 50; margin-top: 6px; min-width: 200px; width: max-content; max-width: calc(100vw - 36px); }

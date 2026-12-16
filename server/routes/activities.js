@@ -20,7 +20,7 @@ function membershipCount(activityId) {
 }
 
 function serializeActivity(a, userId) {
-  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden, comptaOn FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
+  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden, comptaOn, managementOn FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
   var owner = a.ownerId ? db.prepare('SELECT name FROM users WHERE id = ?').get(a.ownerId) : null;
   return {
     id: a.id,
@@ -42,6 +42,7 @@ function serializeActivity(a, userId) {
     // Publique (false, défaut) / Confidentielle (true) — personnel à chaque membre.
     confidential: membership ? !!membership.confidential : false,
     treeHidden: membership ? !!membership.treeHidden : false, // masquée de l'arbre des objectifs (personnel ; les objectifs restent)
+    managementOn: membership ? !!membership.managementOn : false, // module Management activé pour cette activité (personnel, défaut éteint ; les données restent si éteint)
     comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut éteint ; les écritures restent si éteint)
   };
 }
@@ -205,6 +206,9 @@ router.put('/activities/:id', (req, res) => {
 
   // Comptabilité : même chemin que l'arbre (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
   if (req.body.comptaOn !== undefined) db.prepare('UPDATE activity_members SET comptaOn = ? WHERE activityId = ? AND userId = ?').run(req.body.comptaOn ? 1 : 0, activity.id, userId);
+
+  // Management : même chemin que Comptabilité (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
+  if (req.body.managementOn !== undefined) db.prepare('UPDATE activity_members SET managementOn = ? WHERE activityId = ? AND userId = ?').run(req.body.managementOn ? 1 : 0, activity.id, userId);
 
   // Confidentialité — chaque membre règle sa propre part.
   if (req.body.confidential !== undefined) {

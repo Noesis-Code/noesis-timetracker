@@ -2701,7 +2701,7 @@
     if (TMT.collapseGoalsHistory) TMT.collapseGoalsHistory();
     document.querySelectorAll('.tab').forEach(function (el) { el.classList.add('hidden'); });
     $('tab-' + tab).classList.remove('hidden');
-    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : tab === 'compta' ? 'objectives' : tab; /* Comptabilité (15 déc. 2026) : pas de volet dans la barre, on y entre par la pilule de l'onglet Objectifs (js/compta.js) ; la barre garde Objectifs allumé */
+    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : tab === 'compta' ? 'objectives' : tab === 'management' ? 'community' : tab; /* Management (16 déc. 2026) : idem, on y entre par la pilule de l'onglet Communauté (js/management.js) ; la barre garde Communauté allumé. */ /* Comptabilité (15 déc. 2026) : pas de volet dans la barre, on y entre par la pilule de l'onglet Objectifs (js/compta.js) ; la barre garde Objectifs allumé */
     tabButtons.forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === barTab);
       if (b.dataset.tab === barTab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); // onglet courant annoncé par les lecteurs d'écran
@@ -15522,6 +15522,16 @@
       cSw.appendChild(cIn); cSw.appendChild(cTrack); cRow.appendChild(cWord); cRow.appendChild(cSw); adv.appendChild(cRow);
       cIn.addEventListener('change', function () { if (cIn.checked !== !!a.comptaOn) cmpPending.comptaOn = cIn.checked; else delete cmpPending.comptaOn; markDirty(); });
     })();
+    // « Management » (16 déc. 2026, Gaspard) : même composant et même chemin que « Comptabilité » ; éteint par défaut, un Management PAR activité (js/management.js) ; compte entreprise seulement ; éteindre le masque sans effacer de donnée.
+    if (TMT.modules && TMT.modules.managementAllowed && TMT.modules.managementAllowed()) (function () {
+      var mRow = document.createElement('label'); mRow.className = 'activityEditRow activityEditVis';
+      var mWord = document.createElement('span'); mWord.textContent = t('Management');
+      var mSw = document.createElement('span'); mSw.className = 'toggleSwitch';
+      var mIn = document.createElement('input'); mIn.type = 'checkbox'; mIn.checked = !!a.managementOn; mIn.setAttribute('role', 'switch');
+      var mTrack = document.createElement('span'); mTrack.className = 'toggleSwitchTrack';
+      mSw.appendChild(mIn); mSw.appendChild(mTrack); mRow.appendChild(mWord); mRow.appendChild(mSw); adv.appendChild(mRow);
+      mIn.addEventListener('change', function () { if (mIn.checked !== !!a.managementOn) cmpPending.managementOn = mIn.checked; else delete cmpPending.managementOn; markDirty(); });
+    })();
     var rdvRow = TMT.rendezVous ? plainRow(t('Rendez-vous'), function () { TMT.rendezVous.open(a.id); }) : null; // prise de rendez-vous (5 déc. 2026), repliée ; réglages de l'activité, repris par ses pôles et secteurs ; enregistrés par le bouton Enregistrer de la fiche
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
@@ -15626,6 +15636,7 @@
         'Confidentiel': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
         'Arbre des objectifs': "Allumé, l'activité apparaît dans l'arbre des objectifs de la Feuille de route. Éteint, elle est masquée, et ses objectifs sont gardés.",
         'Comptabilité': "Allumé, l'activité a sa propre comptabilité (journal, saisies, résultats) dans le volet Comptabilité. Éteint, elle est masquée, et ses écritures sont gardées.",
+        'Management': "Allumé, l'activité a son propre Management (équipe, tâches, validations, planning) : un bouton « Management » apparaît dans l'onglet Communauté. Éteint, il est masqué, et ses données sont gardées.",
         'Rendez-vous': "Les réglages de prise de rendez-vous de l'activité, repris par ses pôles et secteurs."
       };
       Array.prototype.slice.call(fields.querySelectorAll('.activityEditRow')).forEach(function (r) {
