@@ -1,6 +1,8 @@
 /* Module « Management » (déc. 2026, maquette interactive v9 validée) : pilotage d'une entreprise ou d'un groupe d'entreprises (sites, équipes, tâches, validations,
  * objectifs, planning, formation, escalade, journal). Volet #tab-management, réservé aux comptes entreprise (TMT.modules.managementAllowed).
- * Persistance : UN document par compte, GET/PUT /api/management (server/routes/management.js) ; PUT débattu (800 ms), version de base, 409 = « modifié ailleurs ».
+ * Activation (16 déc. 2026, Gaspard) : « Management » s'allume PAR ACTIVITÉ (fiche de l'activité, Avancé ; activities.managementOn), comme Comptabilité. Aucun volet dans la barre : une pilule en haut
+ * de l'onglet Communauté ouvre le module (« Communauté » pour en sortir). Plusieurs activités allumées : puce « Tous ▾ » DANS le module seulement (Tous = résumé par activité ; sinon une activité à la fois).
+ * Persistance : UN document par activité, GET/PUT /api/management?activityId= (server/routes/management.js) ; PUT débattu (800 ms), version de base, 409 = « modifié ailleurs ».
  * Données du personnel confidentielles (Loi 25) : appels fetch directs, aucune copie hors ligne (ni localStorage ni cache), rien en console.
  * Mise en page : css/management.css (jetons seulement) ; composants partagés : .cmpClose, .cmpSeg, .cmpSubTabs, .cmpAdd, .btn, .tasksPopRow, TMT.ui.confirm. */
 (function () {
@@ -71,24 +73,37 @@
   function docOut() { return { v: 1, seed: SEED, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, MOD: MOD, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, 200), ABS: ABS, THR: THR }; }
 
   // ---------- réseau : chargement, enregistrement débattu ----------
-  var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '' };
-  function req(method, body, keep) {
+  var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '', act: null };
+  // Activités qui ont allumé « Management » (cache des activités de app.js) ; ACT.cur = id de l'activité affichée, ou 'all' (« Tous », résumé) quand il y en a plusieurs.
+  var ACT = { cur: null, open: false, sums: {}, sumsBusy: false };
+  function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.managementOn === true; }); }
+  function hasAny() { return !!(TMT.modules && TMT.modules.managementAllowed && TMT.modules.managementAllowed()) && acts().length > 0; }
+  function ensureCur() {
+    var l = acts();
+    if (!l.length) { ACT.cur = null; return; }
+    if (l.length === 1) { ACT.cur = l[0].id; return; }
+    if (ACT.cur !== 'all' && !l.some(function (a) { return a.id === ACT.cur; })) ACT.cur = 'all';
+  }
+  function req(method, body, keep, act) {
     var o = { method: method, credentials: 'same-origin', cache: 'no-store', headers: {} };
     if (keep) o.keepalive = true;
-    if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
-    return fetch('/api/management', o).then(function (r) {
+    if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(Object.assign({ activityId: act }, body)); }
+    return fetch('/api/management' + (method === 'GET' ? '?activityId=' + encodeURIComponent(act) : ''), o).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
     });
   }
   function load() {
-    if (NET.loading) return; NET.loading = true; NET.error = ''; draw();
-    req('GET').then(function (x) {
+    ensureCur();
+    if (ACT.cur === 'all') return loadSums();
+    if (ACT.cur == null) { NET.loaded = false; NET.error = 'Allumez « Management » dans les réglages d’une activité (Avancé).'; return draw(); }
+    if (NET.loading) return; NET.loading = true; NET.error = ''; NET.act = ACT.cur; draw();
+    req('GET', undefined, false, NET.act).then(function (x) {
       NET.loading = false;
-      // Module éteint côté serveur (403 module_off) alors que le compte y a droit : on l’allume une fois, puis on recharge.
-      if (x.status === 403 && x.d && x.d.code === 'module_off' && !NET.woke && TMT.modules && TMT.modules.setTab) { NET.woke = true; return TMT.modules.setTab('management').then(function () { load(); }); }
+      if (x.status === 403 && x.d && x.d.code === 'management_off') { NET.error = 'Management est éteint pour cette activité (réglages de l’activité, Avancé).'; return draw(); }
       if (x.status === 403) { NET.error = 'Le module Management est réservé aux comptes entreprise.'; return draw(); }
       if (!x.ok) { NET.error = x.status >= 500 ? 'Serveur en redémarrage. Réessayez dans un instant.' : (x.d && x.d.error) || 'Erreur serveur.'; return draw(); }
       var doc = x.d.doc && typeof x.d.doc === 'object' && Array.isArray(x.d.doc.P) ? x.d.doc : null;
+      if (NET.act !== ACT.cur) { NET.loaded = false; return load(); } // l'activité a changé pendant le chargement
       setDoc(doc || seed()); NET.version = x.d.version || 0; NET.saved = doc ? JSON.stringify(docOut()) : ''; NET.loaded = true;
       if (!S.stack.length) resetView('grp');
       draw();
@@ -102,7 +117,7 @@
     if (NET.saving) { NET.again = true; return; }
     NET.saving = true; NET.again = false;
     var snap = JSON.stringify(docOut());
-    req('PUT', { doc: JSON.parse(snap), baseVersion: NET.version }, keep === true).then(function (x) {
+    req('PUT', { doc: JSON.parse(snap), baseVersion: NET.version }, keep === true, NET.act).then(function (x) {
       NET.saving = false;
       if (x.ok) { NET.version = x.d.version || NET.version + 1; NET.saved = snap; NET.note = ''; if (NET.again || dirty()) schedule(); return; }
       if (x.status === 409) { // modifié ailleurs : on reprend la version du serveur
@@ -114,6 +129,44 @@
       NET.note = x.status === 403 ? 'Enregistrement refusé : module réservé aux comptes entreprise.' : 'Enregistrement impossible pour le moment. Nouvel essai dans un instant.';
       draw(); if (x.status !== 403) NET.timer = setTimeout(save, 6000);
     }, function () { NET.saving = false; NET.note = 'Connexion impossible : vos changements seront enregistrés dès le retour du réseau.'; draw(); NET.timer = setTimeout(save, 6000); });
+  }
+
+  // ---------- activités : « Tous » (résumé) et puce de choix (seulement s'il y a plusieurs activités allumées) ----------
+  function sumOf(doc) {
+    if (!doc || !Array.isArray(doc.T)) return null;
+    return { d: doc.T.filter(function (t) { return t.st === 'done'; }).length, t: doc.T.length, a: doc.T.filter(function (t) { return t.st === 'pending' || t.st === 'blocked'; }).length };
+  }
+  function loadSums() {
+    if (ACT.sumsBusy) return; ACT.sumsBusy = true; ACT.sums = {}; NET.error = ''; draw();
+    Promise.all(acts().map(function (a) { return req('GET', undefined, false, a.id).then(function (x) { ACT.sums[a.id] = x.ok ? sumOf(x.d.doc) : null; }, function () { ACT.sums[a.id] = null; }); })).then(function () { ACT.sumsBusy = false; if (ACT.cur === 'all') draw(); });
+  }
+  function flush(cb, n) {
+    clearTimeout(NET.timer);
+    if ((!dirty() && !NET.saving) || (n || 0) > 25) return cb();
+    save(); setTimeout(function () { flush(cb, (n || 0) + 1); }, 200);
+  }
+  function pickAct(id) {
+    ACT.open = false;
+    var next = id === 'all' ? 'all' : Number(id);
+    if (next === ACT.cur) return draw();
+    flush(function () {
+      NET.loaded = false; NET.loading = false; NET.error = ''; NET.note = ''; ACT.cur = next; S.stack.length = 0; load();
+    });
+  }
+  function chip() {
+    var l = acts(); if (l.length < 2) return '';
+    var cur = ACT.cur === 'all' ? 'Tous' : ((l.filter(function (a) { return a.id === ACT.cur; })[0] || {}).name || 'Tous');
+    var items = [['all', 'Tous', null]].concat(l.map(function (a) { return [a.id, a.name, a.color]; }));
+    return '<div class="tasksFilter comptaScope mgScope"><button type="button" class="caSubProjectBtn tasksFilterBtn on" data-a="scope" aria-expanded="' + (ACT.open ? 'true' : 'false') + '"><span>' + E(cur) + '</span></button>' +
+      (ACT.open ? '<div class="tasksFilterPanel cmpGlass mgScopePanel">' + items.map(function (x) { return '<button type="button" class="tasksChoice' + (String(x[0]) === String(ACT.cur) ? ' on' : '') + '" data-a="pick:' + x[0] + '">' + (x[2] ? '<span class="tasksDot" style="background:' + C(x[2]) + '"></span>' : '') + E(x[1]) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  function tousPage() {
+    var l = acts(), tot = { d: 0, t: 0, a: 0 };
+    var rows = l.map(function (a) {
+      var m = ACT.sums[a.id]; if (m) { tot.d += m.d; tot.t += m.t; tot.a += m.a; }
+      return gr('<span class="dotc" style="background:' + C(a.color) + '"></span>', E(a.name), m ? m.d + ' / ' + m.t + ' faites' + (m.a ? ' · ' + m.a + ' à traiter' : '') : (ACT.sumsBusy ? 'Chargement…' : 'Aucune donnée pour le moment'), 'pick:' + a.id, m && m.t ? '<b>' + Math.round(100 * m.d / m.t) + ' %</b>' : '');
+    }).join('');
+    return '<div class="mgTop mgTopS">' + chip() + '</div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
   }
 
   // ---------- état d'écran (jamais enregistré) ----------
@@ -187,7 +240,7 @@
     var s = e.sites; return { d: s.reduce(function (a, x) { return a + x.d; }, 0), t: s.reduce(function (a, x) { return a + x.t; }, 0), a: s.reduce(function (a, x) { return a + x.a; }, 0) };
   }
   function spark(v) { return '<div class="mgSpark">' + v.map(function (x, k) { return '<i style="height:' + Math.max(3, Math.round(x * 0.34)) + 'px;' + (k === v.length - 1 ? 'background:var(--purple)' : '') + '"></i>'; }).join('') + '</div>'; }
-  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop"><button class="mgLink" data-a="go:reglages">Réglages du module ›</button></div>' : ''; };
+  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop' + (acts().length > 1 ? ' mgTopS' : '') + '">' + chip() + '<button class="mgLink" data-a="go:reglages">Réglages du module ›</button></div>' : ''; };
   var pctO = function (o) { return Math.min(100, Math.round(100 * o.val / o.cible)); };
 
   // ---------- pages ----------
@@ -399,8 +452,10 @@
   var PV = { grp: 'Direction du groupe', ent: 'Direction d’entreprise', resp: 'Responsable (Marc)', act: 'Acteur (Julie)', vis: 'Visionneur (Samir)' };
   function draw() {
     var h;
-    if (!NET.loaded) {
-      h = '<div class="mgState">' + (NET.error ? '<p class="hint">' + E(NET.error) + '</p>' + (/réservé/.test(NET.error) ? '' : '<button class="btn btn-primary btnx" data-a="reload">Réessayer</button>') : '<p class="hint">Chargement…</p>') + '</div>';
+    if (ACT.cur === 'all') {
+      h = tousPage();
+    } else if (!NET.loaded) {
+      h = '<div class="mgState">' + (NET.error ? '<p class="hint">' + E(NET.error) + '</p>' + (/réservé|Allumez|éteint/.test(NET.error) ? '' : '<button class="btn btn-primary btnx" data-a="reload">Réessayer</button>') : '<p class="hint">Chargement…</p>') + '</div>';
     } else {
       var f = PAGES[cur().p] || group, body = '';
       try { body = f(); } catch (e) { body = '<div class="mgState"><p class="hint">Cet écran n’a pas pu s’afficher.</p><button class="btn btn-primary btnx" data-a="reset">Revenir à l’accueil</button></div>'; }
@@ -417,6 +472,8 @@
   function act(a, x, y, z) {
     var grd = function (t) { if (S.role !== 'dir' && t.lock) { toast('Tâche verrouillée' + (t.lockWhy ? ' : ' + t.lockWhy : ' par la direction')); return true; } return false; };
     var nextId = function () { return T.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1; };
+    if (a === 'pick') { pickAct(x); return; }
+    if (a === 'scope') { ACT.open = !ACT.open; draw(); return; }
     if (a === 'back') { if (S.stack.length > 1) S.stack.pop(); }
     else if (a === 'reload') { NET.loaded = false; load(); return; }
     else if (a === 'reset') { resetView(S.view); }
@@ -520,6 +577,7 @@
   }
 
   root.addEventListener('click', function (e) {
+    if (ACT.open && !(e.target.closest && e.target.closest('.mgScope'))) { ACT.open = false; draw(); } // la liste des activités se referme au toucher ailleurs
     var el = e.target.closest('[data-a]'); if (!el || !root.contains(el)) return;
     var a = el.dataset.a.split(':');
     if (a[0] === 'close' && !e.target.classList.contains('mgModalBg')) return;
@@ -536,6 +594,31 @@
   new MutationObserver(onShow).observe(root, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(true); });
   window.addEventListener('pagehide', function () { save(true); });
-  TMT.management = { refresh: function () { NET.loaded = false; load(); } };
+  // ---------- Pilule d'accès (16 déc. 2026) : seule porte d'entrée du module, en haut de l'onglet Communauté ----------
+  // Même composant que la pilule « Comptabilité » d'Objectifs (.tasksFilterRow réduit à l'avatar + un bouton). Visible seulement si une activité a allumé Management et si Communauté est allumée dans la barre ;
+  // le libellé suit l'écran : « Management » -> « Communauté ». La puce « Tous ▾ » n'existe jamais ici, seulement dans le module.
+  var pillRow = document.createElement('div'), pillBtn = document.createElement('button');
+  pillRow.className = 'tasksFilterRow mgmtPill hidden'; pillBtn.type = 'button'; pillBtn.className = 'caSubProjectBtn tasksFilterBtn mgmtPillBtn';
+  pillRow.appendChild(pillBtn); document.body.appendChild(pillRow);
+  function inModule() { return !root.classList.contains('hidden'); }
+  function paintPill() {
+    var comOn = !!document.querySelector('.tabBtn.active[data-tab="community"]');
+    pillRow.classList.toggle('hidden', !(hasAny() && comOn));
+    var tr = typeof window.t === 'function' ? window.t : function (x) { return x; };
+    pillBtn.textContent = tr(inModule() ? 'Communauté' : 'Management');
+  }
+  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(inModule() ? 'community' : 'management'); });
+  if (window.MutationObserver) {
+    var po = new MutationObserver(paintPill);
+    po.observe(root, { attributes: true, attributeFilter: ['class'] });
+    document.querySelectorAll('.tabBtn').forEach(function (b) { po.observe(b, { attributes: true, attributeFilter: ['class'] }); });
+  }
+  function onActivities() {
+    paintPill();
+    if (inModule()) { var prev = ACT.cur; ensureCur(); if (prev !== ACT.cur) { NET.loaded = false; NET.loading = false; S.stack.length = 0; load(); } else draw(); }
+  }
+  document.addEventListener('tmt:activites', onActivities); document.addEventListener('tmt:modules', paintPill);
+  paintPill();
+  TMT.management = { hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
   onShow();
 })();

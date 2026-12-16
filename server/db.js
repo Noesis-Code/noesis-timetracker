@@ -3130,5 +3130,17 @@ CREATE TABLE IF NOT EXISTS management_docs (
   updatedAt TEXT NOT NULL
 );
 `);
+// 16 déc. 2026 : « Management » s'allume PAR ACTIVITÉ (comme Comptabilité) ; un document par (compte, activité). L'ancienne table management_docs n'est plus lue que pour reprendre un document existant.
+if (!columnExists('activity_members', 'managementOn')) db.exec('ALTER TABLE activity_members ADD COLUMN managementOn INTEGER NOT NULL DEFAULT 0');
+db.exec(`
+CREATE TABLE IF NOT EXISTS management_act_docs (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  doc TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY (userId, activityId)
+);
+`);
 
 module.exports = db;

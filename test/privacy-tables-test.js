@@ -131,7 +131,8 @@ for (const t of ['horaire_availabilities', 'horaire_rotation', 'horaire_schedule
 P.compta_entries = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
-P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : document JSON du compte entreprise
+P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
+P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
 // Tables sans aucune colonne qui désigne un compte (contenu d'activité, journaux globaux, jetons de webhooks...).
 const NON_PERSONAL = new Set(['task_share_pct_migre', 'hour_allocations_migration', 'task_share_minutes','activities_rebuild', 'activity_billing_cycles', 'activity_goal_categories', 'activity_goal_plans', 'activity_offre1',

@@ -1,4 +1,4 @@
-// Test fonctionnel HTTP du module « Management » (document JSON versionné par compte entreprise).
+// Test fonctionnel HTTP du module « Management » : un document JSON versionné PAR ACTIVITÉ, interrupteur « Management » par activité (compte entreprise seulement).
 // Usage : node test/management-test.js (serveur réel, données temporaires, aucun appel réseau).
 const { startServer, makeCounter, newUser, client } = require('./fonctionnel-lib');
 const T = makeCounter(); const assert = T.assert;
@@ -9,68 +9,89 @@ const T = makeCounter(); const assert = T.assert;
     const ind = await newUser(s.base, 'mgi');
     const ent = await newUser(s.base, 'mge', undefined, { accountType: 'entreprise' });
     const other = await newUser(s.base, 'mgo', undefined, { accountType: 'entreprise' });
+    const A = ent.activityId, q = (id) => '/api/management?activityId=' + id;
 
-    // Compte individu : refusé (403), même avec le module activé ; sans session : 401.
-    const g0 = await ind.c.get('/api/management');
+    // Compte individu : refusé (403) ; sans session : 401 ; plus d'interrupteur de module.
+    const g0 = await ind.c.get(q(ind.activityId));
     assert(g0.status === 403 && /entreprise/i.test(g0.body.error || ''), 'compte individu : GET refusé (403)');
-    assert((await ind.c.put('/api/management', { doc: { a: 1 }, baseVersion: 0 })).status === 403, 'compte individu : PUT refusé (403)');
-    assert((await ind.c.put(`/api/profile/${ind.id}/modules`, { modules: { management: true } })).status === 403, 'compte individu : activer le module refusé (403)');
-    assert((await client(s.base).get('/api/management')).status === 401, 'sans session : 401');
-
-    // Compte entreprise : module inactif par défaut -> 403 module_off ; actif -> accès.
+    assert((await ind.c.put('/api/management', { activityId: ind.activityId, doc: { a: 1 }, baseVersion: 0 })).status === 403, 'compte individu : PUT refusé (403)');
+    assert((await client(s.base).get(q(1))).status === 401, 'sans session : 401');
     const me = await ent.c.get(`/api/profile/${ent.id}/modules`);
-    if (me.body.managementAllowed !== true) assert(false, 'GET modules expose managementAllowed pour un compte entreprise (ou accountType non pris : ' + JSON.stringify(me.body.managementAllowed) + ')');
-    else assert(true, 'GET modules expose managementAllowed pour un compte entreprise');
-    assert(me.body.modules.management === false, 'module management inactif par défaut');
-    const off = await ent.c.get('/api/management');
-    assert(off.status === 403 && off.body.code === 'module_off' && off.body.module === 'management', 'module inactif : 403 module_off');
-    const on = await ent.c.put(`/api/profile/${ent.id}/modules`, { modules: { management: true } });
-    assert(on.status === 200 && on.body.modules.management === true, 'activation du module acceptée (compte entreprise)');
-    assert(on.body.modules.stats === true && on.body.modules.roadmap === true, 'les ensembles Chrono / Feuille de route restent inchangés');
-    assert((await ent.c.put(`/api/profile/${ent.id}/modules`, { modules: { stats: false, roadmap: false } })).status >= 400, "règle « au moins un ensemble » inchangée (management ne compte pas)");
+    assert(me.body.managementAllowed === true, 'GET modules expose managementAllowed pour un compte entreprise');
+    assert(!('management' in (me.body.modules || {})), 'Management n’est plus un module à interrupteur');
+    assert((await ent.c.put(`/api/profile/${ent.id}/modules`, { modules: { management: true } })).status !== 500, 'activer « management » comme module ne plante pas');
+
+    // Interrupteur par activité : éteint par défaut -> 403 management_off ; allumé -> accès.
+    const acts0 = await ent.c.get('/api/activities');
+    assert(acts0.status === 200 && acts0.body.find((a) => a.id === A).managementOn === false, 'managementOn éteint par défaut dans GET /api/activities');
+    assert((await ent.c.get('/api/management')).status === 400, 'activityId absent : 400');
+    assert((await ent.c.get(q('abc'))).status === 400, 'activityId invalide : 400');
+    const off = await ent.c.get(q(A));
+    assert(off.status === 403 && off.body.code === 'management_off', 'activité éteinte : 403 management_off');
+    assert((await ent.c.put('/api/management', { activityId: A, doc: { x: 1 }, baseVersion: 0 })).status === 403, 'activité éteinte : PUT refusé');
+    const on = await ent.c.put('/api/activities/' + A, { managementOn: true });
+    assert(on.status === 200, 'PUT activité { managementOn: true } accepté');
+    assert((await ent.c.get('/api/activities')).body.find((a) => a.id === A).managementOn === true, 'managementOn allumé renvoyé par GET /api/activities');
 
     // Lecture vide, écriture, relecture.
-    const g1 = await ent.c.get('/api/management');
+    const g1 = await ent.c.get(q(A));
     assert(g1.status === 200 && g1.body.doc === null && g1.body.version === 0, 'GET vide : doc null, version 0');
     const doc1 = { people: [{ id: 'p1', n: 'Marc' }], tasks: [] };
-    const p1 = await ent.c.put('/api/management', { doc: doc1, baseVersion: 0 });
+    const p1 = await ent.c.put('/api/management', { activityId: A, doc: doc1, baseVersion: 0 });
     assert(p1.status === 200 && p1.body.version === 1, 'PUT initial : version 1');
-    const g2 = await ent.c.get('/api/management');
+    const g2 = await ent.c.get(q(A));
     assert(g2.status === 200 && g2.body.version === 1 && JSON.stringify(g2.body.doc) === JSON.stringify(doc1), 'GET relit le document et la version');
 
     // Conflit de version.
-    const stale = await ent.c.put('/api/management', { doc: { people: [] }, baseVersion: 0 });
+    const stale = await ent.c.put('/api/management', { activityId: A, doc: { people: [] }, baseVersion: 0 });
     assert(stale.status === 409 && stale.body.version === 1 && stale.body.error, 'version périmée : 409 avec la version courante');
-    assert(JSON.stringify((await ent.c.get('/api/management')).body.doc) === JSON.stringify(doc1), 'le 409 ne modifie rien');
-    const p2 = await ent.c.put('/api/management', { doc: { people: [], tasks: [1] }, baseVersion: 1 });
+    assert(JSON.stringify((await ent.c.get(q(A))).body.doc) === JSON.stringify(doc1), 'le 409 ne modifie rien');
+    const p2 = await ent.c.put('/api/management', { activityId: A, doc: { people: [], tasks: [1] }, baseVersion: 1 });
     assert(p2.status === 200 && p2.body.version === 2, 'PUT à jour : version 2');
 
     // Validation d'entrée.
-    assert((await ent.c.put('/api/management', { doc: [1], baseVersion: 2 })).status === 400, 'doc tableau : 400');
-    assert((await ent.c.put('/api/management', { doc: 'x', baseVersion: 2 })).status === 400, 'doc texte : 400');
-    assert((await ent.c.put('/api/management', { baseVersion: 2 })).status === 400, 'doc absent : 400');
-    assert((await ent.c.put('/api/management', { doc: {}, baseVersion: 'a' })).status === 400, 'baseVersion invalide : 400');
-    const big = await ent.c.put('/api/management', { doc: { x: 'a'.repeat(1024 * 1024 + 10) }, baseVersion: 2 });
+    assert((await ent.c.put('/api/management', { activityId: A, doc: [1], baseVersion: 2 })).status === 400, 'doc tableau : 400');
+    assert((await ent.c.put('/api/management', { activityId: A, doc: 'x', baseVersion: 2 })).status === 400, 'doc texte : 400');
+    assert((await ent.c.put('/api/management', { activityId: A, baseVersion: 2 })).status === 400, 'doc absent : 400');
+    assert((await ent.c.put('/api/management', { activityId: A, doc: {}, baseVersion: 'a' })).status === 400, 'baseVersion invalide : 400');
+    assert((await ent.c.put('/api/management', { doc: {}, baseVersion: 2 })).status === 400, 'PUT sans activityId : 400');
+    const big = await ent.c.put('/api/management', { activityId: A, doc: { x: 'a'.repeat(1024 * 1024 + 10) }, baseVersion: 2 });
     assert(big.status === 400 || big.status === 413, 'document de plus de 1 Mo refusé');
 
-    // Isolation entre comptes.
-    await other.c.put(`/api/profile/${other.id}/modules`, { modules: { management: true } });
-    const og = await other.c.get('/api/management');
-    assert(og.status === 200 && og.body.doc === null && og.body.version === 0, "un autre compte ne voit pas le document d'autrui");
+    // Un document par activité : une seconde activité a le sien.
+    const a2 = await ent.c.post('/api/activities', { name: 'Seconde' });
+    await ent.c.put('/api/activities/' + a2.body.id, { managementOn: true });
+    const g3 = await ent.c.get(q(a2.body.id));
+    assert(g3.status === 200 && g3.body.doc === null && g3.body.version === 0, 'la seconde activité a son propre document (vide)');
+    assert((await ent.c.put('/api/management', { activityId: a2.body.id, doc: { b: 2 }, baseVersion: 0 })).status === 200, 'écriture dans la seconde activité');
+    assert(JSON.stringify((await ent.c.get(q(A))).body.doc) === JSON.stringify({ people: [], tasks: [1] }), 'le document de la première activité est intact');
 
-    // Export : le document est inclus.
+    // Éteindre masque sans effacer ; rallumer rend.
+    await ent.c.put('/api/activities/' + A, { managementOn: false });
+    assert((await ent.c.get(q(A))).status === 403, 'éteint : 403');
+    await ent.c.put('/api/activities/' + A, { managementOn: true });
+    assert((await ent.c.get(q(A))).body.version === 2, 'rallumé : le document est resté');
+
+    // Isolation entre comptes (et entre activités d'autrui).
+    await other.c.put('/api/activities/' + other.activityId, { managementOn: true });
+    const og = await other.c.get(q(other.activityId));
+    assert(og.status === 200 && og.body.doc === null && og.body.version === 0, "un autre compte ne voit pas le document d'autrui");
+    assert((await other.c.get(q(A))).status === 403, "l'activité d'un autre compte : 403");
+    assert((await other.c.put('/api/management', { activityId: A, doc: { evil: 1 }, baseVersion: 2 })).status === 403, "écrire dans l'activité d'autrui : 403");
+
+    // Export : les documents sont inclus, par activité.
     const ex = await ent.c.get('/api/profile/export');
-    if (ex.status === 200 && ex.body) assert(ex.body.management && ex.body.management.version === 2, "l'export contient le document Management");
+    if (ex.status === 200 && ex.body) assert(Array.isArray(ex.body.management) && ex.body.management.length === 2 && ex.body.management.some((m) => m.activityId === A && m.version === 2), "l'export contient un document Management par activité");
     else console.log('  (export non vérifié par HTTP : ' + ex.status + ')');
 
     // Cascade : suppression du compte (même base que le serveur, accès direct).
     process.env.NOESIS_DATA_DIR = s.dir;
     const db = require('../server/db');
     const { deleteAccountData } = require('../server/lib/accountdeletion');
-    const has = (id) => db.prepare('SELECT COUNT(*) n FROM management_docs WHERE userId = ?').get(id).n;
-    assert(has(ent.id) === 1 && has(other.id) === 0, 'ligne présente avant suppression');
+    const has = (id) => db.prepare('SELECT COUNT(*) n FROM management_act_docs WHERE userId = ?').get(id).n;
+    assert(has(ent.id) === 2 && has(other.id) === 0, 'lignes présentes avant suppression');
     deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(ent.id));
-    assert(has(ent.id) === 0, 'suppression du compte : le document est effacé');
+    assert(has(ent.id) === 0, 'suppression du compte : les documents sont effacés');
   } catch (e) {
     T.failed++; console.log('  FAIL exception : ' + (e && e.stack || e));
   } finally {
