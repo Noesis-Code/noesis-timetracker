@@ -117,3 +117,4 @@
 .otActSheet .otSheetFoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 16px; background: none; pointer-events: none; align-items: center; }
 .otReset { pointer-events: auto; } /* bulle grise standard .otOpt (comme Jour / Semaine), sans fond sous elle */
 .otReset:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otActSheet .otSheetBody { border-top: 0; } /* plus de trait entre la recherche et « Activités » */
