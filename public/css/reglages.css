@@ -7,7 +7,7 @@
 #settingsActivitiesBlock { gap: 12px; margin-bottom: 16px; }
 
 /* Activités : UNE carte, une ligne par activité, ✎ à droite (R19, R21, R22) */
-#activitiesList { gap: 0; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
+#activitiesList { gap: 0; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
 #activitiesList:empty { display: none; }
 #activitiesList > .activityRow { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; padding: 12px 16px; gap: 2px; }
 #activitiesList > .activityRow + .activityRow { border-top: 1px solid var(--sep); }
@@ -51,7 +51,7 @@
 /* Cartes des sous-écrans : verre (jetons), 12 / 16 px de marge intérieure ; les cartes faites de lignes (interrupteurs, champs, choix) n'ont pas de marge : chaque ligne porte la sienne */
 #profileSettingsScroll #settingsParamsCard .settingsCard,
 #profileSettingsScroll #settingsParamsCard .settingsFlat {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow);
+  background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-lg); box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   padding: 12px 16px; margin: 0 0 12px; overflow: hidden; box-sizing: border-box;
 }
@@ -80,7 +80,7 @@
 
 /* Mon IA : les trois choix forment UNE carte de lignes ; la phrase « Pas encore choisi » est sous la carte */
 #profileSettingsScroll #settingsParamsCard .settingsCard:has(#aiModeOptions) { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; overflow: visible; }
-#settingsParamsCard .aiModeChoices { gap: 0; margin: 0; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
+#settingsParamsCard .aiModeChoices { gap: 0; margin: 0; background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
 #settingsParamsCard .aiModeChoice { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; border-radius: 0; padding: 12px 16px; }
 #settingsParamsCard .aiModeChoice + .aiModeChoice { border-top: 1px solid var(--sep); }
 #settingsParamsCard .aiModeChoice.on .aiModeChoiceTitle { color: var(--violet-soft); }
@@ -150,7 +150,7 @@
 .forcePwdCard .hint { margin: 0; }
 .forcePwdCard .msg { margin: 0; min-height: 0; }
 .forcePwdCard .activityEditCancel { align-self: center; }
-.forcePwdCard input:not(.spIn) { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.forcePwdCard input:not(.spIn) { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px; color: var(--text); background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-lg); }
 .forcePwdCard input:not(.spIn):focus { outline: none; border-color: var(--purple); box-shadow: var(--focus-halo); }
 /* Face ID (clés d'accès) : liste des appareils dans Sécurité. */
 .passkeyBlock { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -188,13 +188,13 @@
 #onboarding #onbSteps select.spIn { border: 0; box-shadow: var(--glass-shadow); background-color: var(--glass-bg); appearance: none; -webkit-appearance: none; padding-right: 44px; background-image: linear-gradient(45deg, transparent 50%, var(--text-light) 50%), linear-gradient(135deg, var(--text-light) 50%, transparent 50%); background-position: calc(100% - 26px) 50%, calc(100% - 20px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
 #onbSteps select.spIn:invalid, #onbSteps select.spIn:has(option[value=""]:checked), #onboarding #onbSteps select.spIn:has(option[value=""]:checked) { color: var(--text-light); }
 #onbSteps select.spIn option { color: var(--text); background: var(--bg); }
-#onbSteps .spO, #onbActivities .spO { height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+#onbSteps .spO, #onbActivities .spO { height: 52px; border-radius: 26px; border: 1px solid transparent; background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
 #onbSteps .spO.spMain, #onbActivities .spO.spMain { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
 #onbSteps .spO:disabled, #onbActivities .spO:disabled { opacity: .5; cursor: default; }
 #onbActivities .colorSwatches { margin: 0; }
 #onbActivities .colorPickLabel { margin: 0; }
 #onbAiHost { text-align: left; margin-bottom: 0; display: flex; flex-direction: column; gap: 12px; }
-#onbAiHost #aiConnectBox > .btn, #onbAiHost #aiConnectBox > .iconBtn { width: 100%; height: 52px; min-height: 52px; margin: 0; padding: 0; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: none; }
+#onbAiHost #aiConnectBox > .btn, #onbAiHost #aiConnectBox > .iconBtn { width: 100%; height: 52px; min-height: 52px; margin: 0; padding: 0; border-radius: 26px; border: 1px solid transparent; background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: none; }
 #onbAiHost #aiConnectBox > .btn.btn-primary { background: var(--purple); border-color: var(--purple); color: var(--on-action); font-weight: 500; }
 #onbAiHost #aiConnectBox { display: flex; flex-direction: column; gap: 12px; }
 #onbAiHost .aiConnectWrite { margin: 0; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); align-items: flex-start; }
@@ -206,7 +206,7 @@
 #profileSettingsPanel .settingsParamsCard .settingsSectionHeader .sectionTitle { flex: 0 0 auto; }
 #profileSettingsPanel .settingsParamsCard .settingsSectionBig > .settingsSectionHeader .sectionTitle { font-size: 17px; font-weight: 700; }
 /* Groupes (Préférences, Compte, Mes données) : UNE seule carte, lignes séparées par un trait pleine largeur (R22), chevron qui déroule la ligne (R21/R36). Rien de plus : pas de carte dans la carte, une seule opacité (R40). */
-#profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
+#profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody { background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); overflow: hidden; }
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsSection + .settingsSection { border-top: 1px solid var(--sep); }
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsSection > .settingsSectionHeader { padding: 14px 16px; }
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsSection > .settingsSectionBody { padding: 0 16px 12px; }
@@ -225,7 +225,7 @@
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat .shareActions { display: flex; flex-wrap: wrap; gap: 8px; }
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat .iconBtn { min-height: 44px; max-width: 100%; white-space: normal; }
 #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat .msg { margin: 8px 0 0; }
-#profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat input[type=text] { border: 1px solid var(--glass-border); border-radius: var(--radius-sm); padding: 10px 12px; min-height: 44px; font-size: 14px; color: var(--text); }
+#profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat input[type=text] { border: 1px solid transparent; border-radius: var(--radius-sm); padding: 10px 12px; min-height: 44px; font-size: 14px; color: var(--text); }
 /* Avancé : flèche collée au mot ; Enregistrer inactif en violet pâle (R52). */
 .activityEditAdvToggle.cmpToggle { justify-content: flex-end; text-align: right; }
 .activityEditAdvToggle.cmpToggle .cmpChev { margin-left: 2px; }
@@ -239,12 +239,12 @@
 .rdvDayHead.on { color: var(--text); }
 .rdvRange { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .rdvRange > span { color: var(--text-light); font-size: 14px; }
-.rdvDay input[type="time"] { min-width: 0; width: 100%; min-height: 44px; padding: 0 8px; box-sizing: border-box; -webkit-appearance: none; appearance: none; background: var(--glass-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--purple); font: inherit; font-size: 15px; text-align: center; color-scheme: dark; } /* R54 : heure modifiable = violet */
+.rdvDay input[type="time"] { min-width: 0; width: 100%; min-height: 44px; padding: 0 8px; box-sizing: border-box; -webkit-appearance: none; appearance: none; background: var(--glass-bg); border: 1px solid transparent; border-radius: 12px; color: var(--purple); font: inherit; font-size: 15px; text-align: center; color-scheme: dark; } /* R54 : heure modifiable = violet */
 .rdvLink { display: flex; align-items: center; gap: 8px; }
 .rdvLink input { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 13px; }
-.rdvMsg { width: 100%; min-height: 88px; padding: 12px; box-sizing: border-box; resize: vertical; background: var(--glass-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font: inherit; font-size: 14px; }
+.rdvMsg { width: 100%; min-height: 88px; padding: 12px; box-sizing: border-box; resize: vertical; background: var(--glass-bg); border: 1px solid transparent; border-radius: 12px; color: var(--text); font: inherit; font-size: 14px; }
 .rdvTask { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; } /* même largeur que les champs du panneau de modification d une tâche */
-.rdvTask .rdvRange input { min-width: 0; width: 100%; min-height: 44px; padding: 0 8px; box-sizing: border-box; -webkit-appearance: none; appearance: none; background: var(--glass-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--purple); font: inherit; font-size: 15px; text-align: center; color-scheme: dark; }
+.rdvTask .rdvRange input { min-width: 0; width: 100%; min-height: 44px; padding: 0 8px; box-sizing: border-box; -webkit-appearance: none; appearance: none; background: var(--glass-bg); border: 1px solid transparent; border-radius: 12px; color: var(--purple); font: inherit; font-size: 15px; text-align: center; color-scheme: dark; }
 .rdvSave { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .rdvDay input[type="time"]::-webkit-calendar-picker-indicator { display: none; } /* pas d'icône d'horloge : l'heure reste entière dans un pop-up étroit (360 px) */
 /* Pop-up « Rendez-vous » (7 déc. 2026) : la carte reste dans l'écran, seul le contenu défile. */
@@ -254,11 +254,11 @@
 .rdvHead .cmpClose { margin-left: auto; } /* ✕ toujours en haut à droite (R13) : le bouton ‹ est caché, sans cela space-between la collait à gauche */
 .rdvBack { width: 44px; height: 44px; margin-left: -8px; background: none; border: 0; box-shadow: none; color: var(--text-light); font-size: 20px; cursor: pointer; }
 .rdvStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.rdvStat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--glass-bg); }
+.rdvStat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 1px solid transparent; border-radius: 12px; background: var(--glass-bg); }
 .rdvStat b { font-size: 20px; font-weight: 600; color: var(--text); }
 .rdvChips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 .rdvChips::-webkit-scrollbar { display: none; }
-.rdvChip { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--glass-bg); color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; }
+.rdvChip { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; }
 .rdvChip[aria-pressed="true"] { border-color: var(--purple); color: var(--purple); }
 .rdvSlots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .rdvSlot { min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: none; color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; }
@@ -272,7 +272,7 @@
 
 #forcePwd .spIn { box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0 20px; border-radius: 26px; border: 0; background: var(--glass-bg); color: var(--text); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; outline: 0; }
 #forcePwd .spIn::placeholder { color: var(--text-light); }
-#forcePwd .spO { width: 100%; height: 52px; border-radius: 26px; border: 1px solid var(--sep); background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
+#forcePwd .spO { width: 100%; height: 52px; border-radius: 26px; border: 1px solid transparent; background: var(--glass-bg); color: var(--purple); font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; cursor: pointer; }
 /* Œil de la feuille de l'accueil et du verrou : plus petit (16 px), centré dans le champ de 52 px, zone de toucher de 44 px conservée */
 #bootSplash .cmpEye { top: 4px; right: 8px; }
 #bootSplash .cmpEye::before { width: 16px; height: 16px; }

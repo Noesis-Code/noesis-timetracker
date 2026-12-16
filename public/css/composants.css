@@ -56,11 +56,11 @@
 /* Verre commun (R14/R29, étape 8) : UNE seule opacité de verre pour toute l'app : barre des volets, pop-ups (fond) et fenêtres. Un en-tête de pop-up
    n'a pas de fond propre (il reste transparent sur le verre de sa fenêtre : le verre posé sur du verre n'ajoute pas d'opacité). */
 .cmpGlass {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 /* Menus ⋮ (.statsPeriodMenu, 8 nov. 2026, demande d'Émilien) : même verre que .cmpGlass ; ouvert, posé sur la page en position fixe (composants.js) pour passer au-dessus des sections. */
-:root .statsPeriodMenu { background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root .statsPeriodMenu { background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 :root .statsPeriodMenu.cmpMenuFloat { position: fixed; right: auto; bottom: auto; z-index: 300; }
 
 /* Halo lumineux unique (R11/R29, 24 oct. 2026) : celui du Chrono (cercle violet flou en bas de la page), le même sur toutes les pages et fenêtres.
@@ -392,7 +392,7 @@ label.retVal { cursor: text; }
 /* Feuille montante .cmpSheetUp (12 déc. 2026) : composant unique, même format que la feuille « Mon courriel » de l'accueil (titre à gauche, ✕ officiel en haut à droite, champ et bouton pleine largeur). Monte du bas sur la MÊME page (aucune translation de page), voile derrière. Ouverte = classe .open (voile et feuille). */
 .cmpSheetUpOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 .cmpSheetUpOv.open { opacity: 1; pointer-events: auto; }
-.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid var(--glass-border); border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
+.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
 .cmpSheetUp.open { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1), bottom .25s ease; }
 .cmpSheetUp.bsKbOn { padding-bottom: 18px; }
 .cmpSheetUp > .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; }

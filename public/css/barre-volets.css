@@ -34,7 +34,7 @@ html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 .tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
 /* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
-.tabbarModify[aria-pressed="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); } /* enfoncé : verre liquide (jetons --glass-*), aucune couleur verte */
+.tabbarModify[aria-pressed="true"] { border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); } /* enfoncé : verre liquide (jetons --glass-*), aucune couleur verte */
 /* Plus de 5 volets (18 nov. 2026, F1) : 5 visibles, le reste défile à l'horizontale, sans barre de défilement ; l'actif est ramené en vue avec la même marge que la bulle. */
 .tabbarPill.barScroll { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-padding-inline: var(--bar-gap); touch-action: pan-x; }
 .tabbarPill.barScroll::-webkit-scrollbar { display: none; }
@@ -65,7 +65,7 @@ html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
   transition: top .4s cubic-bezier(.4, 0, .2, 1), bottom .4s cubic-bezier(.4, 0, .2, 1), background-color .4s ease, border-color .4s ease;
   border-radius: calc(var(--bar-h) / 2 - var(--bar-gap)); /* concentrique à la barre, quel que soit l'onglet */
   background: var(--glass-bg); /* sans couleur : même verre que les pop-up, posé sur le verre de la barre (demande d'Émilien, 25 oct. 2026) */
-  border: 1px solid var(--glass-border);
+  border: 1px solid transparent;
   -webkit-backdrop-filter: blur(.4px) saturate(1.1); backdrop-filter: blur(.4px) saturate(1.1);
 }
 @supports (backdrop-filter: url(#tabLens)) {
@@ -96,9 +96,9 @@ html.noCommunityBar #whoami { display: none; }
 .tabbar .tabFab { border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tabbar .tabFab { display: flex; pointer-events: auto; cursor: pointer; flex: none; width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%; box-sizing: border-box; align-items: center; justify-content: center; }
 .tabFab svg, .barAddBtn svg, .arAddSlot svg { width: 22px; height: 22px; }
-.tabbar .tabFab[aria-expanded="true"] { color: var(--text, #F3EEE8); border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
+.tabbar .tabFab[aria-expanded="true"] { color: var(--text, #F3EEE8); border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
 /* Bouton d'action enfoncé (zone d'écriture ouverte, mode édition de l'arbre actif) : EXACTEMENT le verre de la barre des volets (.cmpGlass : fond, liseré de 1 px, filet intérieur de 1 px = contour apparent de 2 px, flou), mêmes jetons --glass-*, sans nouvelle couleur. */
-.arAddSlot[aria-pressed="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); }
+.arAddSlot[aria-pressed="true"] { border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); }
 
 @keyframes tabJiggle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
 /* Pages de statistiques à gauche de Chrono / de la Feuille de route : le geste de glissement doit marcher aussi dans la zone vide sous le contenu. */
@@ -131,7 +131,7 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow {
   position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
   height: 42px; box-sizing: border-box; padding: 0 6px 0 47px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 0; align-items: center;
-  border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 :root .tasksFilterRow .tasksFilterBtn, :root .tasksFilterRow .tasksRdvBtn { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 999px; height: 36px; padding: 0 12px; font-size: 14px; color: var(--text); }
 /* Pilule à largeur FIXE (jamais de saut selon le nom ou la présence de « Rendez-vous ») ; « Tous / activité » et « Rendez-vous » ont la même largeur ; un nom trop long est coupé par « … », le ▾ reste visible. */
@@ -160,7 +160,7 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn {
   position: absolute; top: -1px; width: 112px; height: 42px; flex: none; box-sizing: border-box; border-radius: 999px; justify-content: center; white-space: nowrap; padding: 0; margin: 0; font-size: 14px; color: var(--text);
   left: calc(100vw - max(18px, env(safe-area-inset-right)) - 40px - 112px - (max(18px, env(safe-area-inset-left)) - 3px));
-  border: 1px solid var(--glass-border) !important; background: var(--glass-bg) !important; box-shadow: var(--glass-shadow) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important;
+  border: 1px solid transparent !important; background: var(--glass-bg) !important; box-shadow: var(--glass-shadow) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important;
 }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn::before { content: none; }
 .tasksFilterRow .tasksFilterPanel {
@@ -169,6 +169,6 @@ html.noCommunityBar #whoami { display: none; }
 }
 /* « Rendez-vous » à la même opacité que la barre des volets : le verre de la pilule passe dans un pseudo-élément pour que le bouton voisin floute bien la page (un parent avec flou masque la page à ses enfants). */
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* Chrono : la page 2 (statistiques) commence à la même hauteur que la page 1 (plus de saut en passant de l'une à l'autre) ; le bouton « Tous » qui occupait cette place est retiré. */
 #tab-stats #statsPages { padding-top: 20px; box-sizing: border-box; }

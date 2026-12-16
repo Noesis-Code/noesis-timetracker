@@ -227,7 +227,7 @@
 .horaireForm { display: flex; flex-direction: column; gap: 12px; padding: 0 0 16px; }
 .horaireField { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1; }
 .horaireFieldLabel { font-size: 13px; color: var(--text-light); }
-#tab-horaire .horaireInput { color-scheme: dark; box-shadow: none; box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--sep); border-radius: var(--radius-sm); font: inherit; font-size: 14px; background: var(--glass-bg); color: var(--text); }
+#tab-horaire .horaireInput { color-scheme: dark; box-shadow: none; box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; font-size: 14px; background: var(--glass-bg); color: var(--text); }
 #tab-horaire .horaireInput:focus { outline: none; border-color: var(--purple); }
 #tab-horaire .horaireInput option { background: var(--pop-bg); color: var(--text); }
 .horairePair { display: flex; gap: 8px; }

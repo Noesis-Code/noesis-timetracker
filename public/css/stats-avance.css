@@ -9,7 +9,7 @@
 #statsAvancePage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }
 .saChips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
 .saChips::-webkit-scrollbar { display: none; }
-.saChip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; color: var(--text); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+.saChip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; color: var(--text); background: var(--glass-bg); border: 1px solid transparent; }
 .saChip.on { border-color: var(--chipEdge, var(--purple)); box-shadow: 0 0 0 1px var(--chipEdge, var(--purple)) inset; font-weight: 600; }
 .saChipDot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; display: inline-block; }
 /* Refonte onglets Tâches | Objectifs, graphique, cartes d'information. */
@@ -19,7 +19,7 @@
 .saBody > .saHalf.saFull { grid-column: 1 / -1; }
 .saHalf .saCard, .saCard.saHalf { padding: 8px 10px; }
 .saHalf h3 { font-size: 12.5px; }
-.saGlass { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: var(--glass-shadow, none); }
+.saGlass { background: var(--glass-bg); border: 1px solid transparent; border-radius: 16px; box-shadow: var(--glass-shadow, none); }
 /* même verre que les sections de l'onglet 1 (.statsSection, verre-calme.css) : fond --glass-calm-bg, liseré intérieur, flou. */
 :root .saGlass { background: var(--glass-calm-bg); border: 0; box-shadow: none; -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); }
 .saCard { padding: 12px; position: relative; }
@@ -64,7 +64,7 @@
 .saGh.sel .saGin { opacity: 1; filter: none; }
 .saActs { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 4px; }
 .saCancel, .saApply { padding: 12px; border-radius: var(--radius-lg); font: inherit; font-size: 14px; color: var(--text); }
-.saCancel { border: 1px solid var(--glass-border); background: rgba(255, 255, 255, .05); }
+.saCancel { border: 1px solid transparent; background: rgba(255, 255, 255, .05); }
 .saApply { border: 1px solid var(--purple); background: transparent; color: var(--text); font-weight: 600; }
 
 /* zone tactile au-dessus de la barre d'onglets (ne la recouvre pas), point visuel au même endroit qu'avant. */

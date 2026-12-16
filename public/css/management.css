@@ -15,7 +15,7 @@
 #tab-management .mgTop { display: flex; justify-content: flex-end; margin: -8px 0 8px; }
 #tab-management .mgLink, #tab-management .crumb { min-height: 44px; padding: 0; border: 0; background: none; color: var(--violet-soft); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #tab-management .crumb { display: block; }
-#tab-management .mgBanner { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0 16px; min-height: 44px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); font-size: 13px; }
+#tab-management .mgBanner { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0 16px; min-height: 44px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; font-size: 13px; }
 #tab-management .mgNote { margin: 0 0 16px; color: var(--partial); }
 #tab-management .mgState { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
 
@@ -24,7 +24,7 @@
 #tab-management .mgBtHint { margin: -4px 0 8px; }
 #tab-management .mgSec { margin: 16px 0 8px; }
 #tab-management .mgBig { font-size: 17px; }
-#tab-management .gl { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+#tab-management .gl { background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-lg); margin-bottom: 24px; overflow: hidden; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 #tab-management .gr { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; }
 #tab-management .gr[data-a] { cursor: pointer; }
 #tab-management .gr + .gr::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--sep); }
@@ -35,7 +35,7 @@
 
 /* Chiffres clés */
 #tab-management .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 24px; }
-#tab-management .stats > div { padding: 12px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+#tab-management .stats > div { padding: 12px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; }
 #tab-management .big { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
 #tab-management .lbl { margin-top: 4px; font-size: 13px; color: var(--text-light); }
 #tab-management .pbar { height: 4px; margin: -8px 0 16px; border-radius: 2px; background: var(--track-bg); }
@@ -46,7 +46,7 @@
 
 /* Cartes, personnes, pastilles */
 #tab-management .mgLk { cursor: pointer; }
-#tab-management .mgAv { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--glass-bg); border: 1px solid var(--glass-border); font-weight: 600; color: var(--text); }
+#tab-management .mgAv { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: var(--glass-bg); border: 1px solid transparent; font-weight: 600; color: var(--text); }
 #tab-management .mgPerson { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; cursor: pointer; }
 #tab-management .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 #tab-management .grid2 .entryCard { margin: 0; text-align: center; cursor: pointer; }
@@ -75,7 +75,7 @@
 #tab-management .entryCard input[type="text"] { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 8px 0 16px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
 
 /* Comparaison du groupe */
-#tab-management .mgBlock { padding: 16px; margin-bottom: 24px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+#tab-management .mgBlock { padding: 16px; margin-bottom: 24px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; }
 #tab-management .mgGap { height: 16px; }
 #tab-management .mgCmp { margin-bottom: 16px; }
 #tab-management .mgCmp .hint { margin: 4px 0 8px; }

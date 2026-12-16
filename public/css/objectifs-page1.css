@@ -248,7 +248,7 @@
 :root .goalsCaptureFloatItem:active { background: var(--glass-calm-line); }
 
 /* verre liquide, même opacité que le menu natif du Chrono (capture d'Emilien). */
-:root .goalsCaptureFloat { box-shadow: inset 0 0 0 0.5px var(--glass-border), var(--shadow-elevated); }
+:root .goalsCaptureFloat { box-shadow: var(--shadow-elevated); }
 
 /* menu flottant étroit (≈ capture du menu natif) et très peu opaque. */
 :root .goalsCaptureFloat { width: 230px !important; max-width: calc(100vw - 48px); background: var(--pop-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }

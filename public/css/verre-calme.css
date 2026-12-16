@@ -60,18 +60,18 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
 :root .categoryDropdownTrigger, :root .categoryPickerBtn, :root .subProjectSelect {
   background: var(--glass-calm-bg-strong); box-shadow: none; -webkit-backdrop-filter: var(--glass-calm-blur-strong); backdrop-filter: var(--glass-calm-blur-strong);
 }
-:root select { background-color: var(--glass-calm-bg); border-color: var(--glass-calm-line); }
+:root select { background-color: var(--glass-calm-bg); border-color: transparent; }
 :root .statsSection, :root .chartWrap, :root .chartScroll, :root .timesheetScroll {
   background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .chatComposerRow textarea, :root .discussionComposer textarea, :root .chatComposer textarea {
-  background: var(--glass-calm-bg); border-color: var(--glass-calm-line); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
+  background: var(--glass-calm-bg); border-color: transparent; -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .attachmentRow {
-  background: var(--glass-calm-bg); border-color: var(--glass-calm-line); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
+  background: var(--glass-calm-bg); border-color: transparent; -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .discussionMsgFiles img, :root .feedPost img, :root .attachmentThumb {
-  box-shadow: 0 0 0 1px var(--glass-calm-line); border-radius: 12px;
+  box-shadow: none; border-radius: 12px;
 }
 :root .tsFrozenCol, :root .tsCorner, :root .tsCalCorner, :root .tsDayLabel, :root .tsCalWeekLabel { box-shadow: none; }
 
@@ -81,14 +81,14 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
 :root .activityGoalsCategoryAutoTaskBubble,
 :root .activityGoalsCategoryAutoTaskBubble textarea,
 :root .activityGoalsCategoryAutoTaskBubble input {
-  background: var(--glass-calm-bg); border-color: var(--glass-calm-line); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
+  background: var(--glass-calm-bg); border-color: transparent; -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .activityGoalsCategoryAutoTaskBubble textarea, :root .activityGoalsCategoryAutoTaskBubble input { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ---- Volet 4 : modification des enregistrements Chrono (date/heure, pôle) et confirmation d'arrêt ---- */
 :root .historyEditFields input[type=datetime-local], :root .historyEditFields select, :root .historyEditCategory,
 :root .stopDateTimeRow input, :root #stopConfirmPanel select, :root #stopConfirmPanel input {
-  background: var(--glass-calm-bg) !important; border-color: var(--glass-calm-line); color: var(--text);
+  background: var(--glass-calm-bg) !important; border-color: transparent; color: var(--text);
   -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 
@@ -123,18 +123,18 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
   padding: 3px; box-sizing: border-box; background: var(--glass-calm-bg); box-shadow: none;
   -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); border-radius: 12px; object-fit: cover;
 }
-:root .discussionMsg .attachmentRow { background: var(--glass-calm-bg); border-color: var(--glass-calm-line); }
+:root .discussionMsg .attachmentRow { background: var(--glass-calm-bg); border-color: transparent; }
 :root #profileDiscussionAttachBtn, :root .communityComposerRow .attachMenuIconBtn, :root .menuBtn.attachMenuIconBtn {
-  background: var(--glass-calm-bg) !important; border-color: var(--glass-calm-line); color: color-mix(in srgb, var(--purple) 55%, var(--text));
+  background: var(--glass-calm-bg) !important; border-color: transparent; color: color-mix(in srgb, var(--purple) 55%, var(--text));
 }
 
 /* ---- Volet 7 : création de sondage — options avancées, cases à cocher, champs, sans blanc ---- */
 :root .pollFormAdvanced {
-  background: var(--glass-calm-bg); border-color: var(--glass-calm-line);
+  background: var(--glass-calm-bg); border-color: transparent;
   -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .pollForm textarea, :root .pollFormRow input[type="date"], :root .pollOtherInput, :root .pollOptionsBtn {
-  background: var(--glass-calm-bg) !important; border-color: var(--glass-calm-line); color: var(--text);
+  background: var(--glass-calm-bg) !important; border-color: transparent; color: var(--text);
   -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur);
 }
 :root .pollFormRow input[type="checkbox"], :root #onbAiHost .aiConnectWrite input[type="checkbox"] {
@@ -209,19 +209,19 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
 /* Communauté — zone de recherche : forme d'origine (le CHAMP est la pastille de verre, rayon 22 px ; le conteneur reste transparent). */
 :root #communitySearchBar { background: transparent; border: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; padding: 0; }
 :root #communitySearchBar #communitySearchInput#communitySearchInput {
-  background: var(--glass-bg) !important; border: 1px solid var(--glass-border) !important; box-shadow: var(--glass-shadow) !important;
+  background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: var(--glass-shadow) !important;
   -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important; border-radius: 22px !important;
 }
 
 /* Fenêtre membres : barre de recherche identique à celle de Communauté. */
 :root .activityMembersSearchWrap input[type="text"].memberSearchInput, :root #communityMembersModal .activityMembersSearchWrap input[type="text"] {
-  background: var(--glass-bg) !important; border: 1px solid var(--glass-border) !important; box-shadow: var(--glass-shadow) !important;
+  background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: var(--glass-shadow) !important;
   -webkit-backdrop-filter: var(--glass-blur-sheet) !important; backdrop-filter: var(--glass-blur-sheet) !important; border-radius: 22px !important;
 }
 
 /* Communauté — pastilles Partenaires/Clients/Financement : même verre que la barre de recherche (hors état actif). */
 :root #communitySearchBar #communitySeekingFilters .seekingTagBtn:not(.active):not(.active) {
-  background: var(--glass-bg) !important; border: 1px solid var(--glass-border) !important; box-shadow: var(--glass-shadow) !important;
+  background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: var(--glass-shadow) !important;
   -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important;
 }
 

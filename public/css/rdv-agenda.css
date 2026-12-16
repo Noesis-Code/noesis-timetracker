@@ -26,7 +26,7 @@
 .rdvFicheRow span:last-child { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .rdvFicheRow .rdvFicheLink { color: var(--purple); }
 .rdvFicheMore { display: block; width: 100%; min-height: 48px; background: none; border: 0; color: var(--purple); font: inherit; font-size: 15px; text-align: center; cursor: pointer; }
-.rdvFicheBox { padding: 12px 16px; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); }
+.rdvFicheBox { padding: 12px 16px; border: 1px solid transparent; border-radius: var(--radius-lg); }
 .rdvFicheBox small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--text-light); }
 .rdvFicheBox b { display: block; font-size: 16px; font-weight: 600; }
 .rdvFicheBox p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-light); }
@@ -47,9 +47,9 @@
 .rdvStep { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; box-sizing: border-box; font-size: 15px; }
 .rdvStepCtl { display: flex; align-items: center; gap: 12px; }
 .rdvStepCtl b { min-width: 16px; text-align: center; font-size: 16px; font-weight: 600; }
-.rdvStepCtl button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--glass-border); background: none; color: var(--text); font: inherit; font-size: 20px; cursor: pointer; }
+.rdvStepCtl button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 20px; cursor: pointer; }
 .rdvStepCtl button:disabled { opacity: .4; cursor: default; }
-.rdvTaskCard { margin: 8px 0; border: 1px solid var(--glass-border); border-radius: var(--radius-lg); }
+.rdvTaskCard { margin: 8px 0; border: 1px solid transparent; border-radius: var(--radius-lg); }
 .rdvTaskHead { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px 16px; box-sizing: border-box; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .rdvTaskHead small { font-size: 13px; color: var(--text-light); }
 .rdvTaskHead b { font-size: 16px; font-weight: 600; }

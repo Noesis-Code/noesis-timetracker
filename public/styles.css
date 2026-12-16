@@ -45,7 +45,7 @@
 
   /* ---- Ombres, transitions ---- */
   --shadow-tabbar: 0 -2px 14px rgba(0, 0, 0, 0.4);
-  --sheet-line: rgba(243, 238, 232, 0.12);   /* liseré haut des feuilles du bas */
+  --sheet-line: transparent;   /* plus de liseré autour des feuilles et pop-up (16 déc. 2026, Émilien) */
 
   /* ---- Verre : UN seul jeu --glass-*, deux niveaux ---- (a) verre « liquide » : boutons, panneaux, barre du haut (flou 24px) ; (b) verre « calme » : cartes, … */
   --glass-blur-sheet: none;
@@ -301,7 +301,7 @@ input[type=time]:focus, select:focus, textarea:focus {
   flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
   max-width: 60vw; padding: 4px 10px; border-radius: 999px;
   /* verre commun (R14/R17) : translucide, flou et liseré clair, comme la barre des volets ; plus de fond opaque */
-  background: var(--glass-bg); border: 1px solid var(--glass-border);
+  background: var(--glass-bg); border: 1px solid transparent;
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   color: white; font-size: 13px; line-height: 1.3; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -359,7 +359,7 @@ input[type=time]:focus, select:focus, textarea:focus {
 }
 :root[data-theme="dark"] .tabbar::before {
   background: var(--glass-bg);
-  border-color: var(--glass-border);
+  border-color: transparent;
   box-shadow: var(--glass-shadow);
 }
 /* Un volet = un carré de verre (.tabIcon) + son libellé dessous. Largeur
@@ -455,7 +455,7 @@ body { isolation: isolate; }
 /* 30 septembre 2026 (Piste B) : flèches ‹ › de semaine et boutons « Aujourd'hui » des Statistiques/Historique en verre. */
 #statsPieTodayBtn,
 #csPieTodayBtn {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--text);
+  background: var(--glass-bg); border: 1px solid transparent; color: var(--text);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
@@ -464,7 +464,7 @@ body { isolation: isolate; }
    (lisibilité de l'état). Restent inchangés : boutons d'envoi (Envoyer, Ajouter, Rechercher), accessoires du composeur (« + » sondage, pièce jointe), cartes, données. */
 .periodBtn:not(.active),
 .themeBtn:not(.active) {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--text);
+  background: var(--glass-bg); border: 1px solid transparent; color: var(--text);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
@@ -557,7 +557,7 @@ textarea {
 
 /* ===== Historique modifiable (Chrono) ===== */
 #chronoHistoryHeader {
-  margin-top: 4px; border: 1px solid var(--glass-border); border-radius: var(--radius-sm);
+  margin-top: 4px; border: 1px solid transparent; border-radius: var(--radius-sm);
   /* 29 septembre 2026 (Piste B) : bouton vitreux transparent (jetons --glass-*). */
   background: var(--glass-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px rgba(0, 0, 0, 0.08);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
@@ -685,7 +685,7 @@ textarea {
 }
 .historyEntry .actions { display: flex; gap: 8px; margin-top: 4px; }
 .iconBtn {
-  border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: var(--radius-sm);
+  border: 1px solid transparent; background: var(--card); color: var(--text); border-radius: var(--radius-sm);
   padding: 6px 10px; font-size: 12px; cursor: pointer;
   transition: background-color var(--transition-fast), transform var(--transition-fast);
 }
@@ -1375,7 +1375,7 @@ body.scrollLock { overflow: hidden; }
 }
 #communitySearchBar input {
   background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  border: 1px solid transparent;
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);  /* même verre que la barre des volets (.tabbar::before) ; app sombre uniquement */
   border-radius: 22px;
@@ -1481,7 +1481,7 @@ html:has(.communityMembersModal:not(.hidden):not(#activityPage):not(#profilePage
 #activityPage .communityMembersModal > .communityMembersModalCard,
 #profilePage .communityMembersModal > .communityMembersModalCard,
 #goalsActivitySwitcher .communityMembersModal > .communityMembersModalCard,
-#goalsDetailPage .communityMembersModal > .communityMembersModalCard { border: 1px solid var(--glass-border); }
+#goalsDetailPage .communityMembersModal > .communityMembersModalCard { border: 1px solid transparent; }
 /* Confirmation « Supprimer le secteur » : au-dessus de la fenêtre Catégories (.editPop, z-index 120). */
 #categoryRemoveModal { z-index: 130; }
 .announcementBody { white-space: pre-wrap; line-height: 1.5; margin: 0; }
@@ -1872,7 +1872,7 @@ button { -webkit-user-select: none; user-select: none; }
 #communityMemberPick { min-height: 48px; margin-top: 8px; }
 /* Réseau personnel (page 3) : violet seulement ; les couleurs de la toile sont des couleurs de DONNÉE (palette des pôles, R16). */
 #communityPage3 { padding-bottom: 24px; }
-.netTag { display: inline-block; margin: 4px 4px 0 0; padding: 2px 10px; border: 1px solid var(--glass-calm-line); border-radius: 999px; font-size: 13px; color: var(--link-blue, var(--text)); }
+.netTag { display: inline-block; margin: 4px 4px 0 0; padding: 2px 10px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; color: var(--link-blue, var(--text)); }
 #netCrmOverview { display: flex; flex-direction: row; gap: 16px; align-items: center; cursor: default; }
 #netCrmOverviewBlock { margin-top: 16px; }
 #netCrmSeeWeb { margin-top: 12px; }
@@ -1910,7 +1910,7 @@ button { -webkit-user-select: none; user-select: none; }
 #netContactModal input, #netContactModal select, #communityGroupCreateModal input { min-height: 44px; min-width: 0; max-width: 100%; display: block; -webkit-appearance: none; appearance: none; }
 #netcFollow { text-align: left; line-height: normal; }
 #netcFollow::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
-#netContactModal input, #netContactModal select, #communityGroupCreateModal input { padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--glass-calm-bg); color: var(--text); font-family: inherit; font-size: 14px; } /* même gabarit de champ que .activitySettingsPanel */
+#netContactModal input, #netContactModal select, #communityGroupCreateModal input { padding: 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--glass-calm-bg); color: var(--text); font-family: inherit; font-size: 14px; } /* même gabarit de champ que .activitySettingsPanel */
 .netSvg .netCount { fill: var(--text); font-size: var(--netfs, 13px); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 .netSvg .netNode.joined .netCount { fill: var(--on-action); }
 .netSvg .netName { fill: var(--text); font-size: var(--netfs, 13px); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
@@ -2956,7 +2956,7 @@ button { -webkit-user-select: none; user-select: none; }
   position: relative; z-index: 0; color: var(--text);
 }
 #onboarding .onboarding-card {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
   padding: 18px 20px; overflow: visible; max-height: none;
 }
@@ -3112,7 +3112,7 @@ button { -webkit-user-select: none; user-select: none; }
 .catStrategieQ .objTimeRow select, .catStrategieQ .objTimeRow input { width: auto; max-width: 60%; }
 .catStrategieQ .objTimeRow .objHoursVal input { width: 64px; text-align: right; }
 .objTimeRow { align-items: center; }
-.catStrategieQ .objTimeRow input { font: inherit; text-align: right; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--glass-calm-bg); }
+.catStrategieQ .objTimeRow input { font: inherit; text-align: right; box-sizing: border-box; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--glass-calm-bg); }
 .catNewPole input, .catNewPole textarea { width: 100%; min-width: 0; font-size: 16px; box-sizing: border-box; }
 .catNewPole .catNewPoleActions { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .catEditForm .catNewPoleActions > .cmpRemove { margin-right: auto; } /* 5 oct. 2026 : corbeille tout à gauche, comme les historiques */
@@ -3173,7 +3173,7 @@ button { -webkit-user-select: none; user-select: none; }
 }
 :root[data-theme="dark"] .activityMembersSearchWrap input[type="text"] {
   background: linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.06) 100%);
-  border-color: var(--glass-border);
+  border-color: transparent;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), inset 0 -1px 0 rgba(0,0,0,0.35), 0 10px 30px rgba(0,0,0,0.55);
 }
 
@@ -3278,13 +3278,13 @@ html.kbOpen #onboarding .onboarding-card { margin: 0 auto; }
 .infoTipWrap { position: relative; display: inline-flex; }
 .infoTipBtn { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1.5px solid currentColor; background: transparent; color: inherit; opacity: .75; font: italic 700 12px/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .infoTipBtn[aria-expanded="true"] { opacity: 1; color: var(--purple); }
-.infoTipPop { position: absolute; left: 0; right: 0; z-index: 30; padding: 10px 12px; border-radius: 12px; font: 400 13px/1.4 system-ui, sans-serif; background: var(--card); color: var(--text); border: 1px solid var(--glass-border); box-shadow: 0 8px 24px rgba(0,0,0,.35); text-transform: none; letter-spacing: 0; }
+.infoTipPop { position: absolute; left: 0; right: 0; z-index: 30; padding: 10px 12px; border-radius: 12px; font: 400 13px/1.4 system-ui, sans-serif; background: var(--card); color: var(--text); border: 1px solid transparent; box-shadow: 0 8px 24px rgba(0,0,0,.35); text-transform: none; letter-spacing: 0; }
 .extCalRulesBlock { margin-top: 14px; }
 .extCalRulesBlock.hidden { display: none; }
 .extCalSubTitle { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 600; }
 #communityPage1.searchEmpty #followingFeedEmptyHint { display: none; } /* 09 : un seul message d'état vide pendant une recherche sans résultat */
 #calendarExportList .extCalSubTitle { margin-top: 16px; } /* 12 : le titre ne colle plus aux boutons au-dessus */
-.extCalRuleBox { position: relative; margin-bottom: 10px; padding: 10px 12px; border-radius: var(--radius-lg); background: rgba(255,255,255,.05); border: 1px solid var(--glass-border); }
+.extCalRuleBox { position: relative; margin-bottom: 10px; padding: 10px 12px; border-radius: var(--radius-lg); background: rgba(255,255,255,.05); border: 1px solid transparent; }
 .extCalLbl { display: block; font-size: 12px; opacity: .75; margin-bottom: 6px; }
 .extCalLine { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .extCalSeg { flex: 1 1 auto; width: auto; margin: 0; }
@@ -3292,7 +3292,7 @@ html.kbOpen #onboarding .onboarding-card { margin: 0 auto; }
 :root .extCalHrs { color: var(--purple); } /* R54 */
 
 /* 18 oct. 2026 : champs de « Répartition selon mon agenda » = transparents comme le reste ; champ des mots plus long, bords très arrondis. */
-.extCalRulesBlock input.calendarFeedUrl { background: transparent; color: var(--text); border: 1px solid var(--glass-border); border-radius: var(--radius-sm); padding: 9px 14px; box-sizing: border-box; font-size: 13px; }
+.extCalRulesBlock input.calendarFeedUrl { background: transparent; color: var(--text); border: 1px solid transparent; border-radius: var(--radius-sm); padding: 9px 14px; box-sizing: border-box; font-size: 13px; }
 .extCalRulesBlock .extCalRule > input.calendarFeedUrl { display: block; width: 100%; }
 .extCalRulesBlock input.calendarFeedUrl::placeholder { color: var(--text-light); opacity: .6; }
 .extCalRulesBlock input.calendarFeedUrl:focus { outline: none; border-color: var(--purple); }
