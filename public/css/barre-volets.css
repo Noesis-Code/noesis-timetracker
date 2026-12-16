@@ -194,3 +194,5 @@ html.barOpen .tabbar .tabFab { display: none; }
 :root #tab-stats .statsSection, :root #tab-stats #statsPages > * { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Boutons de la Répartition (Aujourd'hui, Semaine…) : plus de contour ; le même verre que partout pour qu'on les voie. */
 :root #tab-stats :is(.iconBtn, .menuBtn, .periodBtn, .themeBtn, .saModeBtn, #statsPieTodayBtn):not(.btnBrique):not(.active):not([aria-pressed="true"]) { background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: none !important; }
+/* Chrono : « Quelle activité ? » sur la ligne du profil et de l'engrenage, centré entre les deux (horizontalement et verticalement, au centre de l'avatar). Reste dans le flux (suit la page au balayage). */
+:root #chronoIdle .stepLabel { position: relative; text-align: center; line-height: 25.5px; height: 25.5px; margin-bottom: 8px; top: calc(max(14px, env(safe-area-inset-top)) + 18px - var(--topbar-h, 64px) - 38px - 12.75px); pointer-events: none; }
