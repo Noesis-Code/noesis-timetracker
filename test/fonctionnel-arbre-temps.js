@@ -367,7 +367,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     // Paramètres : tableau des valeurs de l'activité, curseurs en Prévision, lecture seule en Analyse
     const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });
     let rows = qa(body(), 'otPr');
-    assert(S.sheet === 'par' && q(d.body, 'otSheetTitle')._text === 'Paramètres' && rows.length === mine.length && rows.length > 0 && rows.every((r) => inp(r.children[0])), 'toucher la mesure : feuille « Paramètres », une ligne et un curseur par objectif valorisé de l’activité (' + rows.length + ')');
+    assert(S.sheet === 'par' && !!q(d.body, 'otSearch') && qa(body(), 'otTile').length === 4 && rows.length === mine.length && rows.length > 0 && rows.every((r) => inp(r.children[0])), 'toucher la mesure : feuille « Paramètres », une ligne et un curseur par objectif valorisé de l’activité (' + rows.length + ')');
     assert(foot().children.length === 2 && foot().children[0]._text === 'Enregistrer' && foot().children[0].disabled === true, 'Prévision : Enregistrer reste inactif (aucune table de scénarios)');
     assert(foot().children[0].classList.contains('cmpBtnInactif') && foot().children[1]._text === 'Appliquer aux objectifs' && foot().children[1].classList.contains('cmpBtnIdle') && qa(body(), 'cmpAdd').length === 1 && qa(body(), 'cmpAdd')[0].disabled === true, 'boutons communs (.cmpBtn) ; « Nouveau paramètre » (.cmpAdd pointillé) inactif');
     const target = mine.slice().sort((a, b) => ((a.endDate || '') < (b.endDate || '') ? -1 : 1))[0], v0 = lec.valeurs.benefice[target.id], v1 = v0 + 250;

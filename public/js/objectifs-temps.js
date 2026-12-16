@@ -23,8 +23,8 @@
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var st = { shown: false, param: null, vparam: null, items: [], valeurs: {}, params: [], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
-  var wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: {}, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
+  var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -419,7 +419,7 @@
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
-    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
+    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act'); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
@@ -520,13 +520,32 @@
     var q = norm(st.q).trim(); asx.results.classList.toggle('hidden', !q); asx.browse.classList.toggle('hidden', !!q);
     if (q) renderResults(); else { renderTiles(); renderPoles(); }
   }
+  function headSearch(val, label, onInput) { // même recherche que la Communauté : loupe à gauche, verre, coins ronds
+    var wrapS = el('div', 'otSearchWrap'), input = el('input', 'otSearch'), ic = svgEl('svg', { 'class': 'communitySearchIcon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    ic.appendChild(svgEl('circle', { cx: '11', cy: '11', r: '7' })); ic.appendChild(svgEl('path', { d: 'M20 20l-3.5-3.5' }));
+    input.type = 'text'; input.placeholder = tr('Rechercher'); input.value = val; input.setAttribute('aria-label', label); input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
+    input.addEventListener('input', function () { onInput(input.value); });
+    wrapS.appendChild(ic); wrapS.appendChild(input); return { wrap: wrapS, input: input };
+  }
+  var VOLETS = [['chrono', 'Chrono'], ['objectives', 'Feuille de route'], ['tasks', 'Tâches'], ['community', 'Communauté']]; // les volets de la barre, sans le Graphique
+  function voletsHead() { // feuille Paramètres : même modèle que Activités, les volets à la place des activités (icône de la barre + nom)
+    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), top = el('div', 'otLabelRow'), rst = el('button', 'otOpt otReset', tr('Réinitialiser'));
+    rst.type = 'button'; rst.addEventListener('click', function () { st.vol = {}; st.vq = ''; parSheet(); });
+    top.appendChild(el('div', 'otLabel', tr('Volets'))); top.appendChild(rst);
+    VOLETS.forEach(function (v) {
+      if (q && norm(tr(v[1])).indexOf(q) < 0) return;
+      var on = !!st.vol[v[0]], b = el('button', 'otTile vol' + (on ? ' on' : '')), src = document.querySelector ? document.querySelector('.tabBtn[data-tab="' + v[0] + '"] svg') : null;
+      b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', tr(v[1]));
+      if (src && src.cloneNode) { var ic = src.cloneNode(true); ic.setAttribute('class', 'otVolIcon'); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
+      b.appendChild(el('span', 'otTileName', tr(v[1])));
+      b.addEventListener('click', function () { st.vol[v[0]] = !st.vol[v[0]]; if (!st.vol[v[0]]) delete st.vol[v[0]]; parSheet(); });
+      box.appendChild(b);
+    });
+    return [top, box, el('div', 'otSep')];
+  }
   function actSheet() {
     var root = el('div', 'otAS'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
-    var wrapS = el('div', 'otSearchWrap'), input = el('input', 'otSearch'), ic = svgEl('svg', { 'class': 'communitySearchIcon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); // même recherche que la Communauté : loupe à gauche, verre, coins ronds
-    ic.appendChild(svgEl('circle', { cx: '11', cy: '11', r: '7' })); ic.appendChild(svgEl('path', { d: 'M20 20l-3.5-3.5' }));
-    input.type = 'text'; input.placeholder = tr('Rechercher'); input.value = st.q; input.setAttribute('aria-label', tr('Rechercher une activité, un pôle ou un secteur')); input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
-    input.addEventListener('input', function () { st.q = input.value; actRefresh(); });
-    wrapS.appendChild(ic); wrapS.appendChild(input);
+    var hs = headSearch(st.q, tr('Rechercher une activité, un pôle ou un secteur'), function (v) { st.q = v; actRefresh(); }), wrapS = hs.wrap, input = hs.input;
     browse.appendChild(el('div', 'otLabel', tr('Activités'))); browse.appendChild(tiles); browse.appendChild(el('div', 'otSep')); browse.appendChild(poles); root.appendChild(results); root.appendChild(browse);
     var rst = el('button', 'otOpt otReset', tr('Réinitialiser')); rst.type = 'button'; rst.addEventListener('click', resetSel);
     asx = { root: root, input: input, results: results, browse: browse, tiles: tiles, poles: poles };
@@ -556,9 +575,13 @@
     return out;
   }
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
+  function parShow(nodes, foot) {
+    var hs = headSearch(st.vq, tr('Rechercher un volet'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
+    showSheet('par', '', nodes, foot); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
+  }
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))], prev = st.mode === 'P';
-    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); showSheet('par', tr('Paramètres'), nodes, null); return; }
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat([el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, null); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
       var step = Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, r.v0))) - 1)), mx = unit === ' %' ? 100 : Math.max(10, Math.ceil(r.v0 * 2 / step) * step), row = el('div', 'otPr');
@@ -568,7 +591,7 @@
     if (!rows.length) nodes.push(el('div', 'otNote', tr('Aucune valeur pour cette mesure.'))); else nodes.push(list);
     if (prev) { var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.disabled = true; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau paramètre'))); nodes.push(add); }
     var save = cta(tr('Enregistrer'), 'cmpBtnInactif'); save.disabled = true; // aucune table de scénarios : inactif tant qu'elle n'existe pas
-    showSheet('par', tr('Paramètres'), nodes, prev ? [save, cta(tr('Appliquer aux objectifs'), 'cmpBtnIdle', function () { st.ap = {}; applySheet(); })] : null);
+    parShow(nodes, prev ? [save, cta(tr('Appliquer aux objectifs'), 'cmpBtnIdle', function () { st.ap = {}; applySheet(); })] : null);
   }
   function applySheet() { // liste avant → après, validée ligne par ligne ; jamais de changement silencieux
     var rows = paramRows().filter(function (r) { return curVal(r) !== r.v0; }), pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Avant → après'))], msg = el('div', 'otNote hidden');
@@ -646,7 +669,7 @@
   }
   function show(container) {
     build(container); if (!wrap) return;
-    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
+    st.shown = true; st.param = null; st.vparam = null; st.pi = 0; st.pw = 0; st.ptw = 0; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = {}; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'P'; st.cmp = false; st.ana = st.tana = 1; st.sheet = ''; st.axHi = st.axHiP = false; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden'); modeEl.classList.remove('hidden');
     applyView(true); prepare(); renderPill(); renderMode(); renderBubble(); draw();
     load();
