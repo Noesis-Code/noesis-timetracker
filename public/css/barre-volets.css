@@ -156,3 +156,19 @@ html.noCommunityBar #whoami { display: none; }
 }
 #statsPage1 .caSubProjectFilter > #statsVisBtn::before { content: ''; position: absolute; left: 44px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
 .tabbarModify[aria-pressed="true"]::before { content: none; } /* « Terminé » : aucun symbole */
+
+/* Tâches (16 déc. 2026, Émilien) : « Rendez-vous » à droite, collé à l'engrenage (pilule de verre propre) ; la pilule « profil | Tous ▾ » se resserre sur son contenu. Panneau ouvert : verre fort de la barre des volets. */
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) { width: auto; max-width: calc(100vw - 150px); padding-right: 4px; }
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksFilter { flex: none; }
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) .tasksFilterBtn { width: auto; max-width: 100%; justify-content: flex-start; gap: 6px; padding: 0 10px; }
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) .tasksFilterBtn > span { flex: 0 1 auto; }
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn {
+  position: absolute; top: -1px; width: 112px; height: 42px; flex: none; box-sizing: border-box; border-radius: 999px; justify-content: center; white-space: nowrap; padding: 0; margin: 0; font-size: 14px; color: var(--text);
+  left: calc(100vw - max(18px, env(safe-area-inset-right)) - 40px - 112px - (max(18px, env(safe-area-inset-left)) - 3px));
+  border: 1px solid var(--glass-border) !important; background: var(--glass-bg) !important; box-shadow: var(--glass-shadow) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important;
+}
+:root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn::before { content: none; }
+.tasksFilterRow .tasksFilterPanel {
+  background: linear-gradient(180deg, rgba(243, 238, 232, .16), rgba(243, 238, 232, .07)), color-mix(in srgb, var(--black) 55%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); box-shadow: inset 0 1px 0 rgba(243, 238, 232, .25);
+}
