@@ -171,7 +171,7 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* Chrono : la page 2 (statistiques) commence à la même hauteur que la page 1 (plus de saut en passant de l'une à l'autre) ; le bouton « Tous » qui occupait cette place est retiré. */
-#tab-stats #statsPages { padding-top: 20px; box-sizing: border-box; }
+#tab-stats { margin-top: 20px; } #tab-stats[style*="absolute"] { margin-top: 0; }
 
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
 .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
@@ -186,3 +186,11 @@ html.barOpen .tabbar .tabFab { display: none; }
 /* Au focus (clavier ouvert) la recherche s'élargit et remplace le profil et les réglages ; à la sortie elle se remet entre les deux. */
 :root #communitySearchBar .communitySearchRow { transition: left .25s ease, right .25s ease; }
 :root #communitySearchBar .communitySearchRow:focus-within { left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); }
+/* Recherche Communauté : alignée sur le centre du profil et de l'engrenage (descendue de 4 px) ; loupe et texte sur la même ligne, bien droits. */
+:root #communitySearchBar .communitySearchRow { top: calc(max(14px, env(safe-area-inset-top)) + 1px); }
+:root #communitySearchBar .communitySearchRow #communitySearchInput { padding: 0 16px 0 44px; line-height: 42px; margin: 0; }
+:root #communitySearchBar .communitySearchRow .communitySearchIcon { left: 16px; top: 0; bottom: 0; margin: auto 0; transform: none; width: 18px; height: 18px; }
+/* Chrono ⇄ Statistiques : pas de flou d'arrière-plan sur les cartes (il laissait des traits colorés des boutons d'activité au passage de page). */
+:root #tab-stats .statsSection, :root #tab-stats #statsPages > * { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Boutons de la Répartition (Aujourd'hui, Semaine…) : plus de contour ; le même verre que partout pour qu'on les voie. */
+:root #tab-stats :is(.iconBtn, .menuBtn, .periodBtn, .themeBtn, .saModeBtn, #statsPieTodayBtn):not(.btnBrique):not(.active):not([aria-pressed="true"]) { background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: none !important; }

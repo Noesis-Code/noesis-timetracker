@@ -308,3 +308,5 @@
 :root #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat:not(.hidden) ~ .settingsFlat { border-top: 3px solid var(--bg); }
 :root #settingsParamsCard .notifRow { border-bottom: 3px solid var(--bg); }
 :root #settingsParamsCard .notifRow:last-child { border-bottom: 0; }
+/* Paramètres (16 déc. 2026, Émilien) : comme « Vos activités », le trait entre deux lignes devient un espace de la couleur du fond. */
+:root #profileSettingsScroll #settingsParamsCard .settingsParamsCard > :is(.settingsGroup, .settingsSection):not(:first-child) { border-top: 3px solid var(--bg); }
