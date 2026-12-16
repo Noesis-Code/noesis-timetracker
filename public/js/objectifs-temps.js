@@ -51,11 +51,15 @@
 
   // ---------- Données : deux niveaux par activité ----------
   function interp(a, x) { if (!a.length) return 0; if (x <= a[0].m) return a[0].v; for (var i = 1; i < a.length; i++) if (x <= a[i].m) { var f = (x - a[i - 1].m) / ((a[i].m - a[i - 1].m) || 1); return lerp(a[i - 1].v, a[i].v, f); } return a[a.length - 1].v; }
-  function inScope(o) { var s = st.sc[o.activity && o.activity.id]; if (!s) return true; return !!(s.p[o.poleKey] || (o.categoryKey && s.s[o.categoryKey])); } // pôles et secteurs précis choisis dans une activité (aucun choix = toute l'activité)
+  function isOn(id) { return !st.off[id] || !!st.sc[id]; } // une activité compte si elle est choisie OU si un de ses pôles / secteurs l'est (choix indépendants)
+  function inScope(o) { var id = o.activity && o.activity.id; if (!st.off[id]) return true; var s = st.sc[id]; return !!(s && (s.p[o.poleKey] || (o.categoryKey && s.s[o.categoryKey]))); } // pôles et secteurs précis choisis dans une activité (aucun choix = toute l'activité)
   function scLabels(id) { var s = st.sc[id], r = []; if (s) { Object.keys(s.p).forEach(function (k) { r.push(s.l[k]); }); Object.keys(s.s).forEach(function (k) { r.push(s.l[k]); }); } return r; }
   function draftOf(p) { return st.draft[p] || (st.draft[p] = {}); } // valeurs simulées (en mémoire), par mesure : jamais écrites sans « Appliquer aux objectifs »
   function hasDraft() { var d = st.draft[st.vparam]; return !!d && Object.keys(d).length > 0; }
-  function listActs() { var m = {}; st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
+  function listActs() { var m = {}; (st.allActs || []).forEach(function (a) { if (a && a.id != null) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); // toutes les activités créées, avec ou sans objectif
+    st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
+  function firstAct() { for (var i = 0; i < st.acts.length; i++) if (st.items.some(function (o) { return o.activity && o.activity.id === st.acts[i].id; })) return st.acts[i].id; return st.acts[0] ? st.acts[0].id : null; }
+  function resetSel() { var f0 = firstAct(); st.off = {}; st.acts.forEach(function (a) { if (a.id !== f0) st.off[a.id] = true; }); st.sc = {}; st.exp = {}; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
   function prepare() {
     st.today = Math.round(today0() / DAY);
     st.inst = installOff();
@@ -89,7 +93,7 @@
       return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi };
     });
     // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe AFFICHÉE (les activités masquées ne comptent pas).
-    var mx = 0, shown = ls2.filter(function (L) { return !st.off[L.id]; });
+    var mx = 0, shown = ls2.filter(function (L) { return isOn(L.id); });
     if (st.cmp) shown.forEach(function (L) { L.an.forEach(function (a) { mx = Math.max(mx, a.v); }); L.pr.forEach(function (p) { mx = Math.max(mx, p.own); }); });
     else { // cumulatif : le haut de la pile = somme des valeurs de toutes les activités affichées, à chaque date où une valeur existe
       var ds = {}; shown.forEach(function (L) { L.an.forEach(function (a) { ds[a.d] = 1; }); L.pr.forEach(function (p) { ds[p.d] = 1; }); });
@@ -101,7 +105,7 @@
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
   var SCALES = [['J', 'Jour', MINS], ['S', 'Semaine', 120], ['P', 'Période', 365], ['A', 'Année', 1460]]; // échelle de l'Analyse : largeur de la fenêtre en jours
   function scaleSpan() { for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0] === st.scale) return SCALES[i][2]; return SPAN0; }
-  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.ttr = st.mode === 'A' ? 0 : sp - 60; if (now) { st.ls = st.tls; st.tr = st.ttr; st.ttr = null; } } // Analyse : aujourd'hui au bord droit, aucun futur ; Prévision : à gauche. La fenêtre glisse vers sa cible (loop).
+  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.ttr = st.mode === 'A' ? 0 : sp * .35; if (now) { st.ls = st.tls; st.tr = st.ttr; st.ttr = null; } } // Analyse : aujourd'hui au bord droit, aucun futur ; Prévision : aujourd’hui un peu avant le bord droit (le futur se découvre à droite) ; la ligne se colle ou se décolle du bord droit. La fenêtre glisse vers sa cible (loop).
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
     return [lo, lerp(hi, 0, st.ana)]; // Analyse : pas de futur, la limite droite est aujourd'hui ; elle s'éloigne en douceur vers Prévision // la limite gauche est la date d'installation (clampTr)
@@ -141,7 +145,7 @@
     if (!st.shown || !plot || !host) return;
     clampTr();
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
-    var vis = lanes.filter(function (L) { return !st.off[L.id]; }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
+    var vis = lanes.filter(function (L) { return isOn(L.id); }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var yo = st.yo, ppd = ys * (y0 - yTop) / vmax; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -345,8 +349,8 @@
   // ---------- Bulles du bas : [activité | temps] puis la mesure ; pastille Analyse | Prévision ; barre de puces ; feuilles du bas ----------
   function options() { return st.params.map(function (p) { return p.cle; }); }
   function hasData(k) { var m = st.valeurs[k]; return !!m && Object.keys(m).length > 0; }
-  function nShown() { return st.acts.filter(function (a) { return !st.off[a.id]; }).length; }
-  function oneShown() { for (var i = 0; i < st.acts.length; i++) if (!st.off[st.acts[i].id]) return st.acts[i]; return null; }
+  function nShown() { return st.acts.filter(function (a) { return isOn(a.id); }).length; }
+  function oneShown() { for (var i = 0; i < st.acts.length; i++) if (isOn(st.acts[i].id)) return st.acts[i]; return null; }
   function renderPill() {
     if (!pill) return;
     var pd = paramDef(); nameEl.textContent = pd ? pd.nom : '';
@@ -360,14 +364,14 @@
     if (n === 1 && one) { nm = one.name; var sl = scLabels(one.id); if (sl.length) nm += ' › ' + sl.join(', '); } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
-    st.acts.forEach(function (a) { if (st.off[a.id]) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
+    st.acts.forEach(function (a) { if (!isOn(a.id)) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
   }
   function applySel() { // après un changement d'activités affichées
     prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actRefresh(); if (st.sheet === 'par') parSheet(); draw();
   }
   function setAct(id) { st.acts.forEach(function (a) { st.off[a.id] = a.id !== id; }); applySel(); }
-  function togAct(id) { var sel = !st.off[id]; st.lastAct = id; if (sel && nShown() === 1) { applySel(); return; } st.off[id] = sel; if (sel) delete st.sc[id]; applySel(); } // au moins une activité reste affichée
+  function togAct(id) { var sel = !st.off[id]; st.lastAct = id; if (sel && nShown() === 1 && !st.sc[id]) { applySel(); return; } st.off[id] = sel; applySel(); } // choisir / retirer l'activité sans toucher à ses pôles ni secteurs ; au moins une donnée reste affichée
   function bandHtml() {
     band.textContent = ''; band.setAttribute('data-k', 'act');
     st.acts.forEach(function (a) {
@@ -415,7 +419,7 @@
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
-    st.sheet = kind; shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
+    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
@@ -444,16 +448,16 @@
   function scOf(id) { return st.sc[id] || (st.sc[id] = { p: {}, s: {}, l: {} }); }
   function scClean(id) { var s = st.sc[id]; if (s && !Object.keys(s.p).length && !Object.keys(s.s).length) delete st.sc[id]; }
   function selPole(a, c) { // toucher un pôle : le choisir / le retirer (choisit aussi son activité) ; ses secteurs sont alors inclus
-    st.lastAct = a.id; if (st.off[a.id]) st.off[a.id] = false;
+    st.lastAct = a.id;
     var s = scOf(a.id); if (s.p[c.key]) { delete s.p[c.key]; } else { s.p[c.key] = 1; s.l[c.key] = c.label; (c.secteurs || []).forEach(function (x) { delete s.s[x.key]; }); }
-    scClean(a.id); applySel();
+    scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel(); // choisir un pôle ne choisit pas l'activité ; il en reste toujours au moins une à l'écran
   }
   function selSec(a, c, x) { // toucher un secteur ; si son pôle était choisi, le pôle cède la place à ses autres secteurs
-    st.lastAct = a.id; if (st.off[a.id]) st.off[a.id] = false;
+    st.lastAct = a.id;
     var s = scOf(a.id);
     if (s.p[c.key]) { delete s.p[c.key]; (c.secteurs || []).forEach(function (y) { if (y.key !== x.key) { s.s[y.key] = 1; s.l[y.key] = y.label; } }); }
     else if (s.s[x.key]) delete s.s[x.key]; else { s.s[x.key] = 1; s.l[x.key] = x.label; }
-    scClean(a.id); applySel();
+    scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel();
   }
   function svgEl(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
   function tileEl(a, on, odd) {
@@ -507,18 +511,20 @@
   function actPaint() {
     var q = norm(st.q).trim(); asx.results.classList.toggle('hidden', !q); asx.browse.classList.toggle('hidden', !!q);
     if (q) renderResults(); else { renderTiles(); renderPoles(); }
-    asx.cmp.classList.toggle('on', !!st.cmp); asx.cmp.setAttribute('aria-pressed', st.cmp ? 'true' : 'false');
   }
   function actSheet() {
-    var root = el('div', 'otAS'), input = el('input', 'otSearch'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
-    input.type = 'search'; input.placeholder = tr('Rechercher'); input.value = st.q; input.setAttribute('aria-label', tr('Rechercher une activité, un pôle ou un secteur')); input.setAttribute('autocomplete', 'off');
+    var root = el('div', 'otAS'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
+    var wrapS = el('div', 'otSearchWrap'), input = el('input', 'otSearch'), ic = svgEl('svg', { 'class': 'communitySearchIcon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); // même recherche que la Communauté : loupe à gauche, verre, coins ronds
+    ic.appendChild(svgEl('circle', { cx: '11', cy: '11', r: '7' })); ic.appendChild(svgEl('path', { d: 'M20 20l-3.5-3.5' }));
+    input.type = 'text'; input.placeholder = tr('Rechercher'); input.value = st.q; input.setAttribute('aria-label', tr('Rechercher une activité, un pôle ou un secteur')); input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
     input.addEventListener('input', function () { st.q = input.value; actRefresh(); });
-    browse.appendChild(tiles); browse.appendChild(poles); root.appendChild(input); root.appendChild(results); root.appendChild(browse);
-    var cmp = el('button', 'otOpt' + (st.cmp ? ' on' : ''), tr('Comparer')); cmp.type = 'button'; // scénarios : courbes libres, sans remplissage (provisoire, en mémoire : aucun enregistrement)
-    cmp.addEventListener('click', function () { st.cmp = !st.cmp; prepare(); draw(); actPaint(); });
-    asx = { root: root, input: input, results: results, browse: browse, tiles: tiles, poles: poles, cmp: cmp };
+    wrapS.appendChild(ic); wrapS.appendChild(input);
+    browse.appendChild(el('div', 'otLabel', tr('Activités'))); browse.appendChild(tiles); browse.appendChild(el('div', 'otSep')); browse.appendChild(poles); root.appendChild(results); root.appendChild(browse);
+    var rst = el('button', 'otOpt otReset', tr('Réinitialiser')); rst.type = 'button'; rst.addEventListener('click', resetSel);
+    asx = { root: root, input: input, results: results, browse: browse, tiles: tiles, poles: poles };
     if (!st.lastAct || !st.acts.some(function (a) { return a.id === st.lastAct; })) { var one = oneShown(); st.lastAct = one ? one.id : (st.acts[0] && st.acts[0].id); }
-    showSheet('act', tr('Activités'), [root, cmp], [cta(tr('Appliquer'), '', closeSheet)]);
+    showSheet('act', '', [root], [rst]); // « Comparer » retiré d'ici (16 déc. 2026) : ira dans les paramètres, à l'étape suivante
+    shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(wrapS);
     actPaint(); loadCats();
   }
 
@@ -615,13 +621,15 @@
   }
   function load(tries) {
     var n = ++st.seq;
-    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; })]).then(function (rs) {
+    var pid = null; try { pid = TMT.getProfile && TMT.getProfile() && TMT.getProfile().id; } catch (e) { pid = null; }
+    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([])]).then(function (rs) {
       if (n !== st.seq) return;
+      st.allActs = Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || []);
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.params = (rs[1] && rs[1].parametres) || []; st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
       listActs();
-      if (!st.init) { st.init = true; st.off = {}; st.acts.forEach(function (a, i) { if (i > 0) st.off[a.id] = true; }); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
+      if (!st.init) { st.init = true; st.off = {}; var f0 = firstAct(); st.acts.forEach(function (a) { if (a.id !== f0) st.off[a.id] = true; }); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
       st.loaded = true;
       if (!st.param && options().length) setParam(options()[0]); else prepare(); // Devise par défaut
       st.ptw = st.param && hasData(st.param) ? 1 : 0;
