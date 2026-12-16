@@ -100,6 +100,10 @@ router.post('/activities', (req, res) => {
   `).get(userId, name);
   if (clash) return res.status(409).json({ error: `Vous avez déjà une activité "${name}".` });
 
+  const MAX_ACTIVITES = 12; // limite par utilisateur (décision d'Émilien, 16 déc. 2026) : le Graphique aligne au plus 6 pastilles par rangée, sur 2 rangées
+  const nb = db.prepare('SELECT COUNT(*) AS n FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.deletedAt IS NULL').get(userId).n;
+  if (nb >= MAX_ACTIVITES) return res.status(400).json({ error: 'Maximum ' + MAX_ACTIVITES + ' activités : retire-en une d\'abord.' });
+
   const palette = paletteFor(user.theme);
   const color = (req.body.color && isInPalette(req.body.color, user.theme)) ? req.body.color : palette[0];
   const requiresNote = req.body.requiresNote ? 1 : 0;

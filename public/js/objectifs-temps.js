@@ -383,7 +383,10 @@
     if (n === 1 && one) { nm = one.name; var sl = scLabels(one.id); if (sl.length) nm += ' › ' + sl.join(', '); } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
-    st.acts.forEach(function (a) { if (!isOn(a.id)) return; var d = el('i', 'dot'); d.style.background = a.color || ''; badgeEl.appendChild(d); });
+    var dots = st.acts.filter(function (a) { return isOn(a.id); }), top = dots.length > 6 ? Math.floor(dots.length / 2) : 0; // 7 à 12 : deux rangées équilibrées (7 = 3 en haut, 4 en bas), jamais 6 + 1
+    var r1 = el('span', 'otDotRow'), r2 = top ? el('span', 'otDotRow') : null;
+    dots.forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
+    badgeEl.appendChild(r1); if (r2) badgeEl.appendChild(r2);
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
   }
   function applySel() { // après un changement d'activités affichées
@@ -466,16 +469,15 @@
   }
   function scOf(id) { return st.sc[id] || (st.sc[id] = { p: {}, s: {}, l: {} }); }
   function scClean(id) { var s = st.sc[id]; if (s && !Object.keys(s.p).length && !Object.keys(s.s).length) delete st.sc[id]; }
-  function selPole(a, c) { // toucher un pôle : le choisir / le retirer (choisit aussi son activité) ; ses secteurs sont alors inclus
+  function selPole(a, c) { // toucher un pôle : le choisir / le retirer, sans toucher à ses secteurs
     st.lastAct = a.id;
-    var s = scOf(a.id); if (s.p[c.key]) { delete s.p[c.key]; } else { s.p[c.key] = 1; s.l[c.key] = c.label; (c.secteurs || []).forEach(function (x) { delete s.s[x.key]; }); }
+    var s = scOf(a.id); if (s.p[c.key]) { delete s.p[c.key]; } else { s.p[c.key] = 1; s.l[c.key] = c.label; }
     scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel(); // choisir un pôle ne choisit pas l'activité ; il en reste toujours au moins une à l'écran
   }
-  function selSec(a, c, x) { // toucher un secteur ; si son pôle était choisi, le pôle cède la place à ses autres secteurs
+  function selSec(a, c, x) { // toucher un secteur : le choisir / le retirer, sans toucher au pôle ni aux autres secteurs
     st.lastAct = a.id;
     var s = scOf(a.id);
-    if (s.p[c.key]) { delete s.p[c.key]; (c.secteurs || []).forEach(function (y) { if (y.key !== x.key) { s.s[y.key] = 1; s.l[y.key] = y.label; } }); }
-    else if (s.s[x.key]) delete s.s[x.key]; else { s.s[x.key] = 1; s.l[x.key] = x.label; }
+    if (s.s[x.key]) delete s.s[x.key]; else { s.s[x.key] = 1; s.l[x.key] = x.label; }
     scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel();
   }
   function svgEl(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
@@ -517,7 +519,7 @@
       } main.addEventListener('click', function () { selPole(a, c); }); row.appendChild(main);
       if (hasS) { var ch = el('button', 'otChev' + (open ? ' open' : ''), '▾'); ch.type = 'button'; ch.setAttribute('aria-expanded', open ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Secteurs') + ' : ' + c.label); ch.addEventListener('click', function () { st.exp[a.id + ':' + c.key] = !open; renderPoles(); }); row.appendChild(ch); }
       box.appendChild(row);
-      if (hasS && open) (c.secteurs || []).forEach(function (x) { var son = !!(s && (s.s[x.key] || s.p[c.key])), sb = el('button', 'otSecRow' + (son ? ' on' : ''), x.label); sb.type = 'button'; sb.setAttribute('aria-pressed', son ? 'true' : 'false'); sb.addEventListener('click', function () { selSec(a, c, x); }); box.appendChild(sb); });
+      if (hasS && open) (c.secteurs || []).forEach(function (x) { var son = !!(s && s.s[x.key]), sb = el('button', 'otSecRow' + (son ? ' on' : ''), x.label); sb.style.setProperty('--pc', col); sb.type = 'button'; sb.setAttribute('aria-pressed', son ? 'true' : 'false'); sb.addEventListener('click', function () { selSec(a, c, x); }); box.appendChild(sb); });
     });
     window.requestAnimationFrame(function () { fitTiles(box); });
   }
