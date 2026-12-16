@@ -117,7 +117,7 @@
     var d = m + p[0].x + ' ' + p[0].y; for (i = 0; i < n - 1; i++) d += 'C' + (p[i].x + dx[i] / 3) + ' ' + (p[i].y + t[i] * dx[i] / 3) + ' ' + (p[i + 1].x - dx[i] / 3) + ' ' + (p[i + 1].y - t[i + 1] * dx[i] / 3) + ' ' + p[i + 1].x + ' ' + p[i + 1].y;
     return d;
   }
-  function clampTr() { st.tr = cl(st.tr, st.inst + .97 * Math.exp(st.ls), limits()[1]); } // limite gauche : la date d'installation (moins 3 % de la fenêtre)
+  function clampTr() { var lim = limits(); st.tr = Math.min(lim[1], Math.max(st.inst + .97 * Math.exp(st.ls), st.tr)); } // limite gauche : la date d'installation (moins 3 % de la fenêtre)
 
   // Mise à jour EN PLACE : la nouvelle image est comparée à celle déjà affichée et seuls les attributs qui changent sont réécrits (la structure ne change presque jamais d'une image à l'autre) :
   // reconstruire les ~450 éléments du tracé à chaque image coûtait presque tout le temps de dessin sur téléphone.
@@ -278,8 +278,8 @@
     var go = false;
     if (Math.abs(st.tls - st.ls) > .0005) { st.ls += (st.tls - st.ls) * .3; go = true; } else st.ls = st.tls;
     if (Math.abs(st.ptw - st.pw) > .005) { st.pw += (st.ptw - st.pw) * .18; go = true; } else st.pw = st.ptw;
-    if (Math.abs(st.tana - st.ana) > .004) { st.ana += (st.tana - st.ana) * .1; go = true; } else st.ana = st.tana; // Analyse ↔ Prévision : le futur grisonne puis disparaît
-    if (st.ttr != null) { if (down > 0 || anc) st.ttr = null; else if (Math.abs(st.ttr - st.tr) > .01 * Math.exp(st.ls)) { st.tr += (st.ttr - st.tr) * .12; go = true; } else { st.tr = st.ttr; st.ttr = null; } } // la barre se rapproche ou s'éloigne de l'abscisse au changement de mode
+    if (Math.abs(st.tana - st.ana) > .004) { st.ana += (st.tana - st.ana) * .45; go = true; } else st.ana = st.tana; // Analyse ↔ Prévision : le futur grisonne puis disparaît
+    if (st.ttr != null) { if (down > 0 || anc) st.ttr = null; else if (Math.abs(st.ttr - st.tr) > .01 * Math.exp(st.ls)) { st.tr += (st.ttr - st.tr) * .45; go = true; } else { st.tr = st.ttr; st.ttr = null; } } // la barre se rapproche ou s'éloigne de l'abscisse au changement de mode
     if (anc) st.tr = anc.day + (geo.xR - anc.px) * Math.exp(st.ls) / geo.Lm;
     if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) vel = 0;
     draw();
