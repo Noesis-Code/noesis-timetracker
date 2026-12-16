@@ -473,7 +473,7 @@
   }
   function fitTiles(box) { // noms trop longs : coupés par « … » dans les cases pleines (le texte SVG ne se coupe pas seul)
     if (!box.querySelectorAll) return;
-    Array.prototype.forEach.call(box.querySelectorAll('.otTileSvg text'), function (t) { var w = t.ownerSVGElement.getBoundingClientRect().width - 16, s = t.textContent; if (!w || !t.getComputedTextLength) return; while (s.length > 1 && t.getComputedTextLength() > w) { s = s.slice(0, -1); t.textContent = s + '…'; } });
+    Array.prototype.forEach.call(box.querySelectorAll('.otTileSvg text'), function (t) { var w = t.ownerSVGElement.getBoundingClientRect().width - Number(t.ownerSVGElement.getAttribute('data-pad') || 16), s = t.textContent; if (!w || !t.getComputedTextLength) return; while (s.length > 1 && t.getComputedTextLength() > w) { s = s.slice(0, -1); t.textContent = s + '…'; } });
   }
   function renderTiles() {
     var box = asx.tiles, n = st.acts.length; box.textContent = '';
@@ -488,11 +488,19 @@
     cs.forEach(function (c, i) {
       var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || '', on = !!(s && s.p[c.key]), open = !!st.exp[a.id + ':' + c.key], hasS = (c.secteurs || []).length > 0;
       var row = el('div', 'otPoleRow' + (on ? ' on' : '')), main = el('button', 'otPole'); main.type = 'button'; main.setAttribute('aria-pressed', on ? 'true' : 'false');
-      row.style.setProperty('--pc', col); main.appendChild(el('span', 'otPoleName', c.label)); main.addEventListener('click', function () { selPole(a, c); }); row.appendChild(main);
+      row.style.setProperty('--pc', col); main.appendChild(el('span', 'otPoleName', c.label));
+      if (on) { // choisi : même rendu que les cases d'activité — plein de la couleur du pôle, nom (et flèche) découpés dans la couleur
+        var svg = svgEl('svg', { 'class': 'otTileSvg otPoleSvg', width: '100%', height: '100%', 'data-pad': hasS ? '72' : '32' }), id = 'otp' + a.id + '_' + i, mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' });
+        mk.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: 'white' }));
+        var t1 = svgEl('text', { x: '16', y: '50%', 'dominant-baseline': 'central', fill: 'black' }); t1.textContent = c.label; mk.appendChild(t1);
+        if (hasS) { var t2 = svgEl('text', { x: '100%', dx: '-24', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' }); t2.textContent = open ? '▴' : '▾'; mk.appendChild(t2); }
+        svg.appendChild(mk); svg.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: col || 'white', mask: 'url(#' + id + ')' })); row.appendChild(svg);
+      } main.addEventListener('click', function () { selPole(a, c); }); row.appendChild(main);
       if (hasS) { var ch = el('button', 'otChev' + (open ? ' open' : ''), '▾'); ch.type = 'button'; ch.setAttribute('aria-expanded', open ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Secteurs') + ' : ' + c.label); ch.addEventListener('click', function () { st.exp[a.id + ':' + c.key] = !open; renderPoles(); }); row.appendChild(ch); }
       box.appendChild(row);
       if (hasS && open) (c.secteurs || []).forEach(function (x) { var son = !!(s && (s.s[x.key] || s.p[c.key])), sb = el('button', 'otSecRow' + (son ? ' on' : ''), x.label); sb.type = 'button'; sb.setAttribute('aria-pressed', son ? 'true' : 'false'); sb.addEventListener('click', function () { selSec(a, c, x); }); box.appendChild(sb); });
     });
+    window.requestAnimationFrame(function () { fitTiles(box); });
   }
   function renderResults() {
     var box = asx.results, q = norm(st.q).trim(), n = 0; box.textContent = '';

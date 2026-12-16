@@ -83,8 +83,10 @@
 .otTileSvg { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px);  }
 .otTileSvg text { font: inherit; font-size: 14px; font-family: inherit; }
 .otPoles { display: flex; flex-direction: column; gap: 8px; }
-.otPoleRow { display: flex; align-items: stretch; min-height: 48px; border: 1px solid var(--pc); border-radius: 12px; background: color-mix(in srgb, var(--pc) 14%, transparent); overflow: hidden; }
-.otPoleRow.on { background: color-mix(in srgb, var(--pc) 55%, transparent); }
+.otPoleRow { position: relative; display: flex; align-items: stretch; min-height: 48px; border: 1px solid var(--pc); border-radius: 12px; background: none; }
+.otPoleRow.on .otPole, .otPoleRow.on .otChev { color: transparent; } /* le nom et la flèche sont découpés dans la couleur (svg) */
+.otPole, .otChev { position: relative; z-index: 1; }
+.otPoleSvg { pointer-events: none; }
 .otPole { flex: 1; min-width: 0; padding: 0 16px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; }
 .otPoleName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otChev { flex: none; width: 48px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; transition: transform .2s ease; -webkit-tap-highlight-color: transparent; }
