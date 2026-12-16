@@ -335,6 +335,16 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (e.animationName === 'bsIn' && e.target && e.target.className === 'spCta') { ctaShown = true; activate(); }
     }, true);
     setTimeout(function () { identDone = true; settleStarted = true; maybeHide(); }, IDENT_MAX);
+    // Verrou (16 déc. 2026, Émilien) : la personne est déjà connectée, elle n'a qu'à entrer son mot de passe : le N de chargement va 2 fois plus vite.
+    // Toute la séquence (délais compris) est accélérée par la vitesse de lecture des animations ; les événements animationend/animationstart arrivent donc 2 fois plus tôt.
+    try {
+      if (document.documentElement.classList.contains('bsLockMode') && document.getAnimations) {
+        var fastN = 0, fastTimer = setInterval(function () { // minuterie plutôt que requestAnimationFrame : le script est dans le <head>, le N n'existe qu'au premier rendu du <body>
+          document.getAnimations().forEach(function (an) { var t = an.effect && an.effect.target; if (t && t.closest && t.closest('#bootSplash') && an.playbackRate !== 2) an.playbackRate = 2; });
+          if (++fastN > 500) clearInterval(fastTimer); // ~15 s
+        }, 30);
+      }
+    } catch (e) { /* rien : le N garde sa vitesse normale */ }
 
     // L'écran s'efface au PLUS TARD des deux conditions, jamais à la première.
     function maybeHide() {
