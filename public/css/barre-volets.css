@@ -30,7 +30,7 @@ html.barOpen .tabbarPill .tabBtn:nth-child(5) { animation-delay: 180ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(6) { animation-delay: 225ms; }
 html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 /* « Modifier » (Feuille de route) : mêmes hauteur, largeur et arrondi que la pilule ; bouton de modification = cadre POINTILLÉ gris (--cmp-dashed, R23/R33) et texte violet cendré. */
-.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
+.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; background: var(--glass-bg); color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
 .tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
 /* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
@@ -78,7 +78,7 @@ html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
 .barAddBtn, .arAddSlot {
   display: flex; pointer-events: auto; margin-left: 8px; cursor: pointer; flex: none; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border-radius: 50%; box-sizing: border-box;
   align-items: center; justify-content: center;
-  border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--purple, #9C8CC8);
+  border: 1px solid transparent; background: var(--glass-bg); color: var(--purple, #9C8CC8);
 }
 /* « + » de l'arbre, sous la colonne des heures (64 px) : seulement quand la barre est masquée (téléphone tourné), jamais en même temps que le « + » de la barre. */
 .arAddSlot { display: none; position: absolute; right: 6px; bottom: 8px; margin: 0; z-index: 3; } /* LE MÊME bouton que celui de la barre (52×52, aucune taille propre au paysage) : c'est la rangée des titres qui s'agrandit pour lui (objectifs-arbre.css), centré sous la colonne des heures de 64 px */
@@ -93,7 +93,7 @@ html.noCommunityBar #whoami { display: none; }
   -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
 }
 /* « + » des volets : replié = pointillé violet comme tout bouton d'ajout (R19/R23, 15 déc. 2026, Émilien) ; déplié = verre (règle suivante). */
-.tabbar .tabFab { border: var(--cmp-dashed-lg) var(--cmp-dash); background: none; color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tabbar .tabFab { border: 1px solid transparent; background: var(--glass-bg); color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tabbar .tabFab { display: flex; pointer-events: auto; cursor: pointer; flex: none; width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%; box-sizing: border-box; align-items: center; justify-content: center; }
 .tabFab svg, .barAddBtn svg, .arAddSlot svg { width: 22px; height: 22px; }
 .tabbar .tabFab[aria-expanded="true"] { color: var(--text, #F3EEE8); border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
@@ -172,3 +172,7 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 /* Chrono : la page 2 (statistiques) commence à la même hauteur que la page 1 (plus de saut en passant de l'une à l'autre) ; le bouton « Tous » qui occupait cette place est retiré. */
 #tab-stats #statsPages { padding-top: 20px; box-sizing: border-box; }
+
+/* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
+.tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+html.barOpen .tabbar .tabFab { display: none; }

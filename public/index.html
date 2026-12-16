@@ -179,7 +179,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
   position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 3; display: flex; flex-direction: column; gap: 12px; align-items: stretch;
   padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0;
   background: rgba(243, 238, 232, .05); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  border: 1px solid rgba(243, 238, 232, .12); border-bottom: 0;
+  border: 0;
   transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease;
 }
 #bootSplash .spSh.bsKbStill, #bootSplash .spSh.bsKbStill.bsKbOn { transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s; }
@@ -210,7 +210,7 @@ html.bsNew #bootSplash.bsReady .spCta { pointer-events: auto; }
 #bootSplash button.bsRow { cursor: pointer; width: 100%; }
 #bootSplash .bsRowGo { color: #C4B9E6; font-size: 14px; }
 body:has(#bootSplash.bsSheet) .communityMembersModal { z-index: 10001; }   /* conditions et politique ouvertes depuis la feuille : au-dessus de l'accueil */
-#bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid rgba(243, 238, 232, .12); background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
+#bootSplash .spO { height: 52px; border-radius: 26px; border: 1px solid transparent; background: rgba(243, 238, 232, .05); color: #9C8CC8; font: 400 16px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0; cursor: pointer; }
 #bootSplash .spO[hidden] { display: none; } /* le bouton « Changer de courriel » reste caché pendant un code reçu par texto (le sélecteur .spO plus haut annulait l'attribut hidden) */
 #bootSplash .spO.spMain { background: #9C8CC8; border-color: #9C8CC8; color: #15111C; font-weight: 500; }
 #bootSplash .spMsg { margin: 0; min-height: 20px; text-align: center; font-size: 14px; color: #9C8CC8; }

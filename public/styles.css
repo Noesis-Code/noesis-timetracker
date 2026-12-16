@@ -557,17 +557,16 @@ textarea {
 
 /* ===== Historique modifiable (Chrono) ===== */
 #chronoHistoryHeader {
-  margin-top: 4px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  margin-top: 4px; border: 1px solid transparent; border-radius: 12px;
   /* 29 septembre 2026 (Piste B) : bouton vitreux transparent (jetons --glass-*). */
-  background: var(--glass-bg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 10px rgba(0, 0, 0, 0.08);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  background: var(--hover-bg); box-shadow: none; /* 16 déc. 2026 (Émilien) : le même verre que « Réinitialiser » (.otOpt), sans reflet */
+  -webkit-backdrop-filter: none; backdrop-filter: none;
   padding: 10px 20px;
   display: flex; justify-content: center; width: fit-content;
   margin-left: auto; margin-right: auto;
   transition: background-color var(--transition-fast);
 }
 #chronoHistoryHeader:hover { filter: brightness(1.12); }
-:root[data-theme="dark"] #chronoHistoryHeader { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24); }
 #chronoHistoryHeader .sectionTitle { margin: 0; }
 #chronoHistoryPanel { margin-top: 10px; }
 .historyNav { margin-bottom: 10px; }
