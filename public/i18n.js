@@ -126,6 +126,7 @@
     "Se connecter avec Face ID": "Sign in with Face ID",
     "Face ID": "Face ID",
     "Biométrie": "Biometrics",
+    "Désactiver vos données biométriques sur cet appareil": "Turn off your biometric data on this device",
     "Connectez-vous avec Face ID ou Touch ID.": "Sign in with Face ID or Touch ID.",
     "Activer vos données biométriques sur cet appareil": "Turn on your biometric data on this device",
     "Connectez-vous avec Face ID, Touch ID ou le code de votre appareil. Le code reçu par courriel reste toujours possible.": "Sign in with Face ID, Touch ID or your device passcode. The code sent by email always still works.",

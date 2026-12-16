@@ -142,7 +142,7 @@
   }
   // Réglages > Sécurité, coque native : le bloc Face ID sert à activer / désactiver la biométrie locale (les clés d'accès n'y existent pas).
   var settings = null;
-  function paintSettings() { if (settings) settings.btn.textContent = T(ls(BIO_KEY) === '1' ? 'Désactiver Face ID sur cet appareil' : 'Activer Face ID sur cet appareil'); }
+  function paintSettings() { if (settings) settings.btn.textContent = T(ls(BIO_KEY) === '1' ? 'Désactiver vos données biométriques sur cet appareil' : 'Activer vos données biométriques sur cet appareil'); }
   function bindSettings(blk, list, btn, msg) {
     settings = null;
     if (!nativePossible()) return Promise.resolve(false);
