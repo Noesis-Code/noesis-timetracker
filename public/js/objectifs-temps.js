@@ -269,7 +269,7 @@
       if (L.hasV && pw > .02) s += '<g opacity="' + pw + '"' + pmA + '>' + t2 + '</g>';
     });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
-    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)" filter="url(#otGry)"><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
+    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)"' + (ana < .999 ? ' filter="url(#otGry)"' : '') + '><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
     // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
     if (pw > .02 && pd) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
