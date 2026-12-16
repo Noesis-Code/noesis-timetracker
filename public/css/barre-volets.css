@@ -138,6 +138,9 @@ html.noCommunityBar #whoami { display: none; }
 .tasksFilterRow .tasksRdvBtn:not(.hidden)::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--glass-border); }
 .tasksFilterRow > .tasksFilter::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
 .tasksFilterRow .tasksFilterPanel { position: absolute; left: 3px; top: calc(100% + 6px); width: calc(100vw - 36px); margin: 0; z-index: 2; }
+/* La rangée du haut est pleine largeur et recouvrait la pilule (z-index 10 contre 9) : seuls le profil et les réglages captent le toucher, le reste laisse passer vers la pilule (Tâches, Objectifs). */
+.topbarDefault { pointer-events: none; }
+.topbarDefault > * { pointer-events: auto; }
 /* Chrono page 2 (statistiques) : « Tous ▾ » seul, même pilule. */
 #statsPage1 .caSubProjectFilter > #statsVisBtn {
   position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
