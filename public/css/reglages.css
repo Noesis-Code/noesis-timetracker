@@ -300,20 +300,11 @@
 .rdvPane { display: flex; flex-direction: column; min-height: 0; } .rdvPane.hidden { display: none; }
 .rdvHist .retTable + .cmpBlockTitle { margin-top: 20px; } .rdvHist .retTable { margin-bottom: 4px; }
 
-/* Réglages (16 déc. 2026, Émilien) : plus de traits entre les sections ; chaque section et chaque ligne est une case de verre posée sur le fond, avec un écart (la couleur du fond) entre les cases. */
-:root #profileSettingsScroll .settingsGroup, :root #profileSettingsScroll .settingsSection, :root #profileSettingsScroll .settingsFlat { margin-bottom: 8px; border: 0; }
-:root #profileSettingsScroll .settingsGroup > .settingsSectionHeader, :root #profileSettingsScroll .settingsSection > .settingsSectionHeader {
-  background: var(--glass-bg); border: 0; border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-:root #profileSettingsScroll .settingsCard { background: var(--glass-bg); border: 0; border-radius: var(--radius-lg); padding: 12px 16px; margin: 8px 0 0; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-:root #profileSettingsScroll .settingsSectionBody > .settingsCard:last-child, :root #profileSettingsScroll .settingsGroupBody > .settingsCard:last-child { border: 0; }
+/* Réglages (16 déc. 2026, Émilien) : les traits entre sections/lignes deviennent un « trou » de la couleur du fond (même bloc, séparé par un écart). Rien d'autre ne change. */
+:root #profileSettingsScroll .settingsCard { border-bottom: 3px solid var(--bg); }
+:root #profileSettingsScroll .settingsSectionBody > .settingsCard:last-child, :root #profileSettingsScroll .settingsGroupBody > .settingsCard:last-child, :root #profileSettingsScroll .settingsFlat > .settingsCard:last-child { border-bottom: none; }
+:root #activitiesList > .activityRow + .activityRow, :root #activitiesList .activityRow + .activityRow,
 :root #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsSection + .settingsSection,
-:root #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat:not(.hidden) ~ .settingsFlat,
-:root #activitiesList > .activityRow + .activityRow, :root #activitiesList .activityRow + .activityRow, :root #settingsParamsCard .notifRow, :root #settingsParamsCard .settingsConsentCard .consentItem, :root .passkeyBlock { border-top: 0; border-bottom: 0; }
-:root #settingsParamsCard .notifRow { margin-bottom: 0; }
-/* Conteneurs qui n'enveloppent que des cases : transparents et sans marge (sinon le verre se double). Liste des activités : une case par activité, avec un écart. */
-:root #profileSettingsScroll .settingsCard:has(> .settingsGroup, > .settingsSection, > .settingsFlat) { background: transparent; padding: 0; margin: 0 0 8px; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
-:root #profileSettingsScroll .settingsCard:has(> .settingsGroup, > .settingsSection, > .settingsFlat) > * { margin-bottom: 8px; }
-:root #profileSettingsScroll .settingsCard:has(> .settingsGroup, > .settingsSection, > .settingsFlat) > *:last-child { margin-bottom: 0; }
-:root #activitiesList { background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; gap: 8px; border-radius: 0; }
-:root #activitiesList > .activityRow { background: var(--glass-bg); border-radius: var(--radius-lg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root #profileSettingsPanel.settingsDrill #settingsParamsCard .settingsGroupBody > .settingsFlat:not(.hidden) ~ .settingsFlat { border-top: 3px solid var(--bg); }
+:root #settingsParamsCard .notifRow { border-bottom: 3px solid var(--bg); }
+:root #settingsParamsCard .notifRow:last-child { border-bottom: 0; }
