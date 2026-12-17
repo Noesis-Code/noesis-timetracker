@@ -72,7 +72,7 @@ async function signIn(provider, req, res) {
       userId = byMail.id;
       const row = db.prepare('SELECT pin, emailProvenAt FROM users WHERE id = ?').get(userId);
       if (row && row.pin && !row.emailProvenAt) db.prepare('UPDATE users SET pin = NULL WHERE id = ?').run(userId); // courriel prouvé par un code (emailProvenAt) : le mot de passe reste ; sinon (jamais confirmé) il est retiré
-      bumpSessionEpoch(userId);
+      if (!(row && row.emailProvenAt)) bumpSessionEpoch(userId); // 17 déc. 2026 (Émilien) : se connecter sur un 2e appareil ne déconnecte JAMAIS le premier ; seul un compte au courriel jamais prouvé coupe les autres sessions (quelqu'un a pu le créer à l'avance)
     }
     else { userId = createFromIdentity(info, req.body && req.body.name, req.body && req.body.lang); isNew = true; }
     db.prepare('INSERT OR IGNORE INTO user_oauth (provider, sub, userId, createdAt) VALUES (?, ?, ?, ?)').run(provider, info.sub, userId, new Date().toISOString());
