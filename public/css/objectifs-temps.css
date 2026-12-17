@@ -136,11 +136,13 @@
 .otCrTxt { fill: var(--bg); }
 
 /* Chrono : total blanc, barre choisie, fiche de détails, choix Lignes / Barres */
-.otTot { stroke: var(--text); }
-.otTotDot { fill: var(--text); }
-.otSelBar { fill: none; stroke: var(--text); stroke-width: 1.5; }
-.otPanel { fill: var(--bg); fill-opacity: .94; stroke: var(--sep); stroke-width: 1; }
-.otPanelT { fill: var(--text-light); }
-.otPanelB { fill: var(--text); }
 .otStyle { display: flex; gap: 8px; padding: 4px 0 12px; }
 .otStyle .otOpt { flex: 1; justify-content: center; }
+.otTip { position: absolute; z-index: 3; box-sizing: border-box; padding: 12px 16px; border-radius: var(--radius-lg); pointer-events: none; font-size: 13px; color: var(--text); min-width: 150px; }
+.otTip.hidden { display: none; }
+.otTipT { font-size: 12px; color: var(--text-light); margin-bottom: 8px; white-space: nowrap; }
+.otTipRow { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.otTipTot { font-weight: 700; margin-bottom: 4px; }
+.otTipN { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otTipV { flex: none; margin-left: 12px; }
+.otTipDot { flex: none; width: 8px; height: 8px; border-radius: 50%; display: block; }

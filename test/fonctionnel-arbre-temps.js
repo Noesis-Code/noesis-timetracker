@@ -139,13 +139,13 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   { const A = st.acts[0], B = st.acts[1], iso = (k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10), keep = st.chrono;
     st.chrono = [{ isoDate: iso(0), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 7200 }, { activityId: B.id, name: B.name, color: '#C79A1E', seconds: 3600 }] }, { isoDate: iso(7), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 10800 }] }, { isoDate: iso(14), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 3600 }, { activityId: B.id, name: B.name, color: '#C79A1E', seconds: 5400 }] }];
     c.T.prepare(); c.T.redraw(); const s0 = svg();
-    assert(/class="otTot"/.test(s0) && !/filter="url\(#otGoo\)"/.test(s0) && !/otVg/.test(s0), 'Chrono (lignes) : ligne de total blanche, ni points ni halo');
+    assert(!/class="otTot"/.test(s0) && /<polyline/.test(s0) && !/filter="url\(#otGoo\)"/.test(s0) && !/otVg/.test(s0), 'Chrono (lignes) : une ligne par activité, pas de total blanc, ni points ni halo');
     assert(!/<text[^>]*>[^<]*(Développement|Réunions)/.test(s0), 'Chrono : aucune légende d’activité sur le tracé');
     st.cross = { x: 150, y: 120 }; c.T.redraw(); { const sv = svg(); assert((sv.match(/class="otCross"/g) || []).length === 1 && /class="otCrTag"/.test(sv) && / h<\/text>/.test(sv), 'Chrono : une seule barre verticale, heures par activité et total sur l’axe de droite, date en bas'); }
     st.cross = null; c.T.redraw(); assert(!/otCross/.test(svg()), 'barre retirée au toucher suivant');
     st.cstyle = 'B'; c.T.redraw(); const sb = svg(); assert((sb.match(/<rect x=/g) || []).length >= 4 && !/<polyline/.test(sb), 'Chrono (barres) : barres empilées');
     st.selBar = Math.round(new Date(Date.now()).setUTCHours(0, 0, 0, 0) / 86400000) - st.today; c.T.redraw(); const ss = svg();
-    assert(/class="otPanel"/.test(ss) && /Total/.test(ss) && /3 h/.test(ss), 'barre choisie : total en haut, heures par activité dessous');
+    { const tp = c.T.tip(); assert(tp && tp.total > 0 && tp.items.length >= 1 && !/otSelBar/.test(ss), 'barre choisie : fenêtre avec le total et les heures par activité, aucun contour'); const g = c.T.geo(); assert(tp.bar.bot <= g.Lc + .01 && tp.bar.top >= 0, 'la fenêtre se cale sur la barre, jamais sous l’axe des abscisses'); }
     st.selBar = null; st.cstyle = 'L'; st.chrono = keep; c.T.prepare(); c.T.redraw(); }
   // base des vérifications suivantes (inchangées) : l’ancienne mesure Devise, échelle Période, première activité seule
   c.T.setParam('benefice'); st.scale = 'P'; st.ls = st.tls = Math.log(365); st.tr = 0; st.ttr = null; st.off = {}; st.acts.forEach((a, i) => { if (i > 0) st.off[a.id] = true; }); timeBtn._text = 'Période'; c.flush();

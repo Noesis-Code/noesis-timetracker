@@ -160,7 +160,7 @@
   }
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   // ---------- Chrono : tracé dédié (lignes par activité + total blanc, ou barres empilées) ----------
-  var chBars = [], CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
+  var chBars = [], chTip = null, tipEl = null, tipKey = '', CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
   function chRows(c) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
     var ds = {};
     c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; r.t += p.own; } }); });
@@ -175,41 +175,64 @@
     if (st.cstyle === 'B') {
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
       rows.forEach(function (r) {
-        if (r.t <= 0) return; var acc = 0; chBars.push({ d: r.d, x: r.x, w: bw });
-        c.L2.forEach(function (Lk, k) { var v = r.v[k]; if (!v) return; var y1 = c.yS(acc + v), y2 = c.yS(acc); out += '<rect x="' + (r.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(.5, y2 - y1 - 1) + '" rx="2" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + (st.selBar != null && st.selBar !== r.d ? .4 : 1) + '"/>'; acc += v; });
+        if (r.t <= 0) return; var acc = 0; chBars.push({ d: r.d, x: r.x, w: bw, top: c.yS(r.t), bot: c.yS(0) });
+        c.L2.forEach(function (Lk, k) { var v = r.v[k]; if (!v) return; var y1 = c.yS(acc + v), y2 = c.yS(acc); out += '<rect x="' + (r.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(.5, y2 - y1 - 1) + '" rx="2" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + (st.selBar != null && st.selBar !== r.d ? .35 : 1) + '"/>'; acc += v; });
       });
       return out;
     }
-    function line(get, col, cls, wd) {
-      var seg = [], res = '';
-      function flush() { if (seg.length > 1) res += '<polyline points="' + seg.join(' ') + '" fill="none" ' + (cls ? 'class="' + cls + '"' : 'style="stroke:' + col + '"') + ' stroke-width="' + wd + '" stroke-linejoin="round" stroke-linecap="round"/>'; else if (seg.length === 1) { var q = seg[0].split(','); res += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + (wd * .9) + '" ' + (cls ? 'class="' + cls + 'Dot"' : 'style="fill:' + col + '"') + '/>'; } seg = []; }
-      rows.forEach(function (r) { var v = get(r); if (v > 0) seg.push(r.x + ',' + c.yS(v)); else flush(); }); flush(); return res;
+    c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
+      if (rows.length < 2) return;
+      out += '<polyline points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    return out;
+  }
+  function placeTip() { // fenêtre de détails d'une barre : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
+    if (!tipEl) return;
+    var d = chTip; if (!(st.param === 'chrono' && st.cstyle === 'B' && d)) { tipEl.classList.add('hidden'); tipKey = ''; return; }
+    var key = d.d + '|' + d.total + '|' + d.items.map(function (i) { return i.n + i.v; }).join(',');
+    if (key !== tipKey) {
+      tipKey = key; tipEl.textContent = '';
+      tipEl.appendChild(el('div', 'otTipT', d.label));
+      var tot = el('div', 'otTipRow otTipTot'); tot.appendChild(el('span', 'otTipN', tr('Total'))); tot.appendChild(el('span', 'otTipV', hh(d.total))); tipEl.appendChild(tot);
+      d.items.forEach(function (it) { var row = el('div', 'otTipRow'), dot = el('i', 'otTipDot'); dot.style.background = it.rawCol; row.appendChild(dot); row.appendChild(el('span', 'otTipN', it.n)); row.appendChild(el('span', 'otTipV', hh(it.v))); tipEl.appendChild(row); });
     }
-    c.L2.forEach(function (Lk, k) { out += line(function (r) { return r.v[k] || 0; }, esc(Lk.L.color || ''), '', 1.5); });
-    return out + line(function (r) { return r.t; }, '', 'otTot', 2.2); // total : ligne blanche
+    tipEl.classList.remove('hidden');
+    var b = d.b, bar = d.bar; tipEl.style.maxWidth = Math.max(120, b.x1 - b.x0) + 'px';
+    var tw = Math.min(tipEl.offsetWidth || 190, b.x1 - b.x0), th = Math.min(tipEl.offsetHeight || (56 + 22 * d.items.length), b.y1 - b.y0), best = null;
+    function area(x, y) { var a = 0; chBars.forEach(function (q) { var ox = Math.min(x + tw, q.x + q.w / 2) - Math.max(x, q.x - q.w / 2), oy = Math.min(y + th, q.bot) - Math.max(y, q.top); if (ox > 0 && oy > 0) a += ox * oy; }); return a; }
+    function tryAt(x, y, g) { if (x < b.x0 || x + tw > b.x1 || y < b.y0 || y + th > b.y1) return; var a = area(x, y); if (!best || a < best.a - .5 || (Math.abs(a - best.a) <= .5 && g < best.g)) best = { x: x, y: y, a: a, g: g }; }
+    [12, 24, 36].forEach(function (g) {
+      [bar.top, (bar.top + bar.bot) / 2 - th / 2, bar.bot - th].forEach(function (y0) {
+        var y = cl(y0, b.y0, b.y1 - th);
+        tryAt(bar.x + bar.w / 2 + g, y, g); tryAt(bar.x - bar.w / 2 - g - tw, y, g);
+      });
+      tryAt(cl(bar.x - tw / 2, b.x0, b.x1 - tw), bar.top - g - th, g); // au-dessus de la barre
+    });
+    if (!best) best = { x: cl(bar.x - tw / 2, b.x0, b.x1 - tw), y: cl(bar.top - 12 - th, b.y0, b.y1 - th) }; // aucune place entière : au plus près, toujours dans le tracé
+    tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
   function chronoOverlay(c) {
-    var rows = chRows(c), o = '';
+    var rows = chRows(c), o = ''; chTip = null;
     if (st.cstyle === 'B') {
       var r = null; rows.forEach(function (q) { if (q.d === st.selBar) r = q; });
       if (!r || r.t <= 0) return '';
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
-      o += '<rect class="otSelBar" x="' + (r.x - bw / 2 - 1.5) + '" y="' + (c.yS(r.t) - 1.5) + '" width="' + (bw + 3) + '" height="' + (c.yS(0) - c.yS(r.t) + 3) + '" rx="3"/>';
-      var items = []; for (var k = c.L2.length - 1; k >= 0; k--) if (r.v[k]) items.push({ n: c.L2[k].L.name || '', v: r.v[k], col: esc(c.L2[k].L.color || '') });
-      var pw2 = Math.min(220, c.xR - c.pL - 8), ph = 34 + items.length * 16, px = c.pL + 4, py = 6;
-      o += '<g><rect class="otPanel" x="' + px + '" y="' + py + '" width="' + pw2 + '" height="' + ph + '" rx="8"/><text class="otPanelT" x="' + (px + 10) + '" y="' + (py + 14) + '" font-size="10">' + esc(chLabel(r.d)) + '</text><text class="otPanelB" x="' + (px + 10) + '" y="' + (py + 31) + '" font-size="13" font-weight="700">' + esc(tr('Total')) + '</text><text class="otPanelB" x="' + (px + pw2 - 10) + '" y="' + (py + 31) + '" font-size="13" font-weight="700" text-anchor="end">' + hh(r.t) + '</text>';
-      items.forEach(function (it, j) { var yy = py + 49 + j * 16; o += '<circle cx="' + (px + 13) + '" cy="' + (yy - 3.5) + '" r="3.5" style="fill:' + it.col + '"/><text class="otPanelT" x="' + (px + 22) + '" y="' + yy + '" font-size="11">' + esc(it.n.length > 20 ? it.n.slice(0, 19) + '…' : it.n) + '</text><text class="otPanelB" x="' + (px + pw2 - 10) + '" y="' + yy + '" font-size="11" text-anchor="end">' + hh(it.v) + '</text>'; });
-      return o + '</g>';
+      var sx0 = Math.max(r.x - bw / 2 - 1.5, c.pL), sx1 = Math.min(r.x + bw / 2 + 1.5, c.xR), sy0 = Math.max(c.yS(r.t) - 1.5, 10), sy1 = Math.min(c.yS(0) + 1.5, c.Lc); // le cadre reste dans le tracé : son bas ne descend jamais plus bas que l'axe des abscisses
+      if (sx1 <= sx0 || sy1 <= sy0) return ''; // barre hors du tracé : pas de fenêtre ; la barre choisie s'éclaire, les autres s'assombrissent (aucun contour)
+      var items = []; for (var k = c.L2.length - 1; k >= 0; k--) if (r.v[k]) items.push({ n: c.L2[k].L.name || '', v: r.v[k], rawCol: c.L2[k].L.color || '' });
+      chTip = { d: r.d, label: chLabel(r.d), total: r.t, items: items, bar: { x: (sx0 + sx1) / 2, w: sx1 - sx0 - 3, top: sy0, bot: sy1 }, b: { x0: c.pL + 2, x1: c.xR - 2, y0: 4, y1: c.Lc - 2 } };
+      return o;
     }
     if (!st.cross || !rows.length) return '';
     var best = null, bd = 1e9; rows.forEach(function (q) { var dd = Math.abs(q.x - st.cross.x); if (dd < bd) { bd = dd; best = q; } });
     if (!best) return '';
     o += '<line class="otCross" x1="' + best.x + '" y1="4" x2="' + best.x + '" y2="' + c.Lc + '"/>';
     var tags = []; c.L2.forEach(function (Lk, k) { if (best.v[k]) tags.push({ y: c.yS(best.v[k]), txt: hh(best.v[k]), col: esc(Lk.L.color || '') }); });
-    if (best.t > 0) tags.push({ y: c.yS(best.t), txt: hh(best.t), tot: true });
     tags.sort(function (a, b) { return a.y - b.y; }); tags.forEach(function (g, q) { g.ty = Math.max(14, Math.min(c.Lc - 8, g.y)); if (q && g.ty < tags[q - 1].ty + 17) g.ty = tags[q - 1].ty + 17; });
     var wT = c.W - c.xR - 2;
     tags.forEach(function (g) { o += g.tot ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (g.ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (g.ty + 3.5) + '" font-size="10" text-anchor="middle">' + g.txt + '</text>' : '<rect class="otTagBg" x="' + (c.xR + 2) + '" y="' + (g.ty - 8) + '" width="' + wT + '" height="16" rx="4" style="stroke:' + g.col + '" stroke-width="1.2"/><text x="' + (c.xR + 2 + wT / 2) + '" y="' + (g.ty + 3.5) + '" style="fill:' + g.col + '" font-size="10" text-anchor="middle">' + g.txt + '</text>'; });
+    var tt = tr('Total') + ' ' + hh(best.t), tw = tt.length * 6.4 + 20, tx = cl(best.x - tw / 2, c.pL + 2, c.xR - tw - 2);
+    o += '<rect class="otCrTag" x="' + tx + '" y="4" width="' + tw + '" height="20" rx="6"/><text class="otCrTxt" x="' + (tx + tw / 2) + '" y="17.5" font-size="11" font-weight="700" text-anchor="middle">' + esc(tt) + '</text>'; // le total, tout en haut
     var dl = chLabel(best.d), dw = dl.length * 6 + 14, dx = cl(best.x, c.pL + dw / 2, c.W - dw / 2);
     return o + '<rect class="otCrTag" x="' + (dx - dw / 2) + '" y="' + (c.Lc + 4) + '" width="' + dw + '" height="16" rx="4"/><text class="otCrTxt" x="' + dx + '" y="' + (c.Lc + 15.5) + '" font-size="10" text-anchor="middle">' + esc(dl) + '</text>';
   }
@@ -357,6 +380,7 @@
     }
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
+    placeTip();
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
@@ -735,7 +759,7 @@
     segA = el('button', null, tr('Analyse')); segP = el('button', null, tr('Prévision'));
     [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].type = 'button'; a[0].addEventListener('click', function () { setMode(a[1]); }); mode.appendChild(a[0]); });
     modeEl = mode; mode.classList.add('otModeTop', 'hidden'); var tb = document.getElementById('topbar'); if (tb) tb.appendChild(mode); else top.appendChild(mode); // pilule au centre de la barre du haut, entre le profil et les réglages (15 déc. 2026, Émilien)
-    plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint);
+    plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint); tipEl = el('div', 'otTip cmpGlass hidden'); plot.appendChild(tipEl);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     frame.appendChild(top); frame.appendChild(plot);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
@@ -791,5 +815,5 @@
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
   function tryPre() { if (st.loaded || pre > 8) return; pre += 1; var p = null; try { p = TMT.getProfile && TMT.getProfile(); } catch (e) { p = null; } if (p && p.id && !st.shown) { if (!st.born) initState(); load(); } window.setTimeout(tryPre, 3000); }
   window.setTimeout(tryPre, 2000);
-  TMT.objectifsTemps = { show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  TMT.objectifsTemps = { tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
