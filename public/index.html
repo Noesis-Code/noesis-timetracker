@@ -518,7 +518,9 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     var bsResetPhone = '', bsVerify = false, bsVerifyDone = null; // bsVerify : compte ancien sans numéro vérifié (feuille « Vérifiez votre numéro »)
     var bsMail = '', bsBusy = false, bsProof = '', bsReset = false, bsResetFromLock = false, bsResetToken = '', bsResetProof = ''; // mot de passe oublié : preuve d'identification (ou session du verrou) et jeton remis après le bon code reçu par texto
     function validMail(s) { return window.Saisie && Saisie.isValidEmail ? Saisie.isValidEmail(s) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
-    function mailState() { $b('bsEmailGo').disabled = bsBusy; } // jamais grisé pour un champ « vide » : le remplissage automatique ne signale rien à la page ; sendCode() vérifie le courriel et le dit
+    function mailState() { $b('bsEmailGo').disabled = !validMail($b('bsEmail').value.trim()) || bsBusy; } // grisé seulement si le courriel est vide ou invalide
+    // Le remplissage automatique (suggestion du clavier, trousseau) remplit parfois le champ sans événement : tant que la vue du courriel est affichée, on relit le champ.
+    setInterval(function () { var v = $b('bsEmailView'); if (v && !v.hidden) mailState(); }, 300);
     // Vue « Créez votre mot de passe » : la feuille reste ouverte (l'écran d'accueil n'est ni effacé par le filet de sécurité ni par app.js) jusqu'à l'enregistrement.
     var hold = false;
     function bsHold() { hold = true; if (failsafeTimer) { clearTimeout(failsafeTimer); failsafeTimer = null; } }
@@ -635,7 +637,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       ['bsEmail', 'bsPhone', 'bsCode', 'bsPwd', 'bsPwdNew', 'bsPwdConfirm'].forEach(function (i) { var el = $b(i); if (el) el.value = ''; });
       var tc = $b('bsTerms'); if (tc) tc.checked = false;
       try { otpPaint(); } catch (e) { /* rien */ }
-      ['bsPhoneGo', 'bsPassGo', 'bsPwdNewGo', 'bsPwdConfGo', 'bsLegalGo'].forEach(function (i) { var el = $b(i); if (el) el.disabled = true; });
+      ['bsEmailGo', 'bsPhoneGo', 'bsPassGo', 'bsPwdNewGo', 'bsPwdConfGo', 'bsLegalGo'].forEach(function (i) { var el = $b(i); if (el) el.disabled = true; });
       say('');
     }
     function codeState() { /* plus de bouton : le code se valide seul à 6 chiffres, le mot de passe (double vérification) avec Entrée */ }
@@ -1009,7 +1011,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     </div>
     <div class="bsView" id="bsEmailView" hidden>
       <input type="email" class="spIn" id="bsEmail" placeholder="Adresse email" maxlength="254" autocomplete="email" aria-label="Mon courriel">
-      <button type="button" class="spO spMain" id="bsEmailGo">Continuer</button>
+      <button type="button" class="spO spMain" id="bsEmailGo" disabled>Continuer</button>
     </div>
     <!-- Mot de passe oublié, étape 1 (11 déc. 2026) : un seul champ, le numéro du compte ; le code part par texto seulement s'il correspond au numéro vérifié (réponse identique sinon). -->
     <div class="bsView" id="bsPhoneView" hidden>
