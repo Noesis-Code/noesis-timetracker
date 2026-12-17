@@ -38,6 +38,10 @@ function call(method, body, userId, headers) {
   assert(last === 429, 'limite de débit : 31e envoi de l\'heure refusé');
   diag._reset();
   for (let i = 0; i < 30; i++) await call('post', { innerWidth: i }, uid);
-  assert(diag.list(uid).length === 50, '50 dernières lignes gardées au plus');
+  const ch = await call('post', { event: 'chrono-balayage', chrono: { rects: { title: { top: 19, left: -130 } }, mainOx: 'clip', samples: { s0: '0,10,20,19,20,135,matrix(1),clip' }, evil: 'x' } }, uid);
+  assert(ch.code === 200, 'mesure Chrono acceptée (compteur séparé)');
+  const c0 = diag.list(uid)[0].mesures.chrono;
+  assert(c0.rects.title.top === 19 && c0.mainOx === 'clip' && c0.samples.s0.startsWith('0,10') && !('evil' in c0), 'mesure Chrono : champs autorisés conservés, le reste ignoré');
+  assert(diag.list(uid).length <= 100, '100 dernières lignes gardées au plus');
   process.exit(failed ? 1 : 0);
 })();

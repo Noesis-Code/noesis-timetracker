@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS diag_mesures (
 CREATE INDEX IF NOT EXISTS idx_diag_mesures_user ON diag_mesures(userId, id);
 `);
 
-const KEEP = 50;
+const KEEP = 100;
 const PER_HOUR = 30;
 const MAX_BODY = 8192;
 const sent = new Map(); // userId -> horodatages (ms) de la dernière heure
@@ -39,6 +39,10 @@ const SCHEMA = {
   arbre: { rows: 'n', cols: 'n', dateColWidth: 'n', firstColWidth: 'n', leftToFirstBubble: 'n' },
   fixTag: 's', clientHeight: 'n', bodyHeight: 'n', outerHeight: 'n', availHeight: 'n', probes: { hvh: 'n', hdvh: 'n', hsvh: 'n', hlvh: 'n' },
   viewRows: 'n', cacheVersion: 's', activeTab: 's',
+  // Écran Chrono (17 déc. 2026) : places du titre, de l'avatar, des activités et état du balayage ; chaînes techniques seulement (jamais de texte de l'utilisateur).
+  chrono: { rects: { whoami: RECT, gear: RECT, title: RECT, btn: RECT, tab: RECT, main: RECT, idle: RECT, hist: RECT, topbar: RECT },
+    mainOx: 's', mainOy: 's', mainPos: 's', tabTransform: 's', titlePos: 's', titleTop: 's', titleZ: 's', titleOpacity: 's', titleVis: 's', titleHit: 's', topbarH: 's', pageX: 'n', pageY: 'n', hitAvatar: 's',
+    samples: { s0: 's', s1: 's', s2: 's', s3: 's', s4: 's', s5: 's', s6: 's', s7: 's', s8: 's', s9: 's', s10: 's', s11: 's', s12: 's', s13: 's', s14: 's', s15: 's' } },
 };
 
 function clean(value, schema) {
@@ -56,10 +60,12 @@ function clean(value, schema) {
 const sanitize = (body) => clean(body, SCHEMA) || {};
 
 // Limite de débit : PER_HOUR envois par heure et par utilisateur.
-function allow(userId, now = Date.now()) {
-  const list = (sent.get(userId) || []).filter((t) => now - t < 3600000);
-  if (list.length >= PER_HOUR) { sent.set(userId, list); return false; }
-  list.push(now); sent.set(userId, list);
+// kind « chrono » : compteur séparé et plus large (une mesure par balayage), pour ne pas épuiser les 30 envois des autres mesures.
+function allow(userId, now = Date.now(), kind) {
+  const key = kind ? userId + ':' + kind : userId, max = kind === 'chrono' ? 300 : PER_HOUR;
+  const list = (sent.get(key) || []).filter((t) => now - t < 3600000);
+  if (list.length >= max) { sent.set(key, list); return false; }
+  list.push(now); sent.set(key, list);
   return true;
 }
 

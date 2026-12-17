@@ -98,12 +98,64 @@
   function later(event) { clearTimeout(debounce); debounce = setTimeout(function () { send(event); }, 500); }
   function goalsOpen() { var g = document.getElementById('tab-goals'); return g && !g.classList.contains('hidden'); }
 
+
+  // ---- Écran Chrono (17 déc. 2026) : où sont le titre, l'avatar, les activités, et que fait le balayage. Mesures seulement. ----
+  function cs(el, p) { return el ? String(getComputedStyle(el)[p]) : ''; }
+  function chronoSnap(samples) {
+    var q = function (s) { return document.querySelector(s); };
+    var title = q('#chronoIdle .stepLabel'), main = q('main#content'), tab = q('#tab-chrono'), av = q('#whoami'), root = document.documentElement;
+    var tr = title ? title.getBoundingClientRect() : null, hit = tr ? document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2) : null;
+    var ar = av ? av.getBoundingClientRect() : null, hitA = ar ? document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2) : null;
+    var d = { rects: { whoami: rect(av), gear: rect(document.getElementById('profileSettingsBtn')), title: rect(title), btn: rect(q('#activityButtons button')), tab: rect(tab), main: rect(main), idle: rect(q('#chronoIdle')), hist: rect(q('#chronoIdle ~ * button, #chronoHistorySection')), topbar: rect(q('.topbar')) },
+      mainOx: cs(main, 'overflowX'), mainOy: cs(main, 'overflowY'), mainPos: cs(main, 'position'), tabTransform: cs(tab, 'transform'),
+      titlePos: cs(title, 'position'), titleTop: cs(title, 'top'), titleZ: cs(title, 'zIndex'), titleOpacity: cs(title, 'opacity'),
+      titleVis: cs(title, 'visibility') + '/' + cs(title, 'display'), titleHit: hit ? (hit.tagName + '#' + hit.id + '.' + String(hit.className || '').slice(0, 40)) : '',
+      hitAvatar: hitA ? (hitA.tagName + '#' + hitA.id + '.' + String(hitA.className || '').slice(0, 40)) : '',
+      topbarH: root.style.getPropertyValue('--topbar-h'), pageX: window.pageXOffset, pageY: window.pageYOffset };
+    if (samples && samples.length) { d.samples = {}; samples.slice(0, 16).forEach(function (x, i) { d.samples['s' + i] = x; }); }
+    return d;
+  }
+  var chronoSent = 0;
+  function sendChrono(event, samples) {
+    if (chronoSent >= 250 || ok === false) return;
+    chronoSent += 1;
+    try {
+      var m = measure(event); m.chrono = chronoSnap(samples);
+      fetch('/api/diag/mesures', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) }).catch(function () {});
+    } catch (e) { /* silencieux */ }
+  }
+  function sampleStr(t0, x) {
+    var q = function (s) { var e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+    var ti = q('#chronoIdle .stepLabel'), bt = q('#activityButtons button'), tab = document.getElementById('tab-chrono'), main = document.querySelector('main#content');
+    var f = function (v) { return v == null ? '-' : Math.round(v * 10) / 10; };
+    return [Date.now() - t0, f(x), ti && f(ti.left), ti && f(ti.top), bt && f(bt.left), bt && f(bt.top), tab ? cs(tab, 'transform') : '', main ? cs(main, 'overflowX') : ''].join(',');
+  }
+  function watchChrono() {
+    // Écoute sur window en capture, posée AVANT celle du glisseur (qui, au relâchement, arrête la propagation) : sinon le relevé ne voit jamais la fin du geste.
+    var g = null, inZone = function (e) { var t = e.target; return t && t.closest && t.closest('#tab-chrono, #tab-stats'); };
+    window.addEventListener('touchstart', function (e) { if (!inZone(e) || !e.touches[0]) return; g = { t0: Date.now(), last: 0, samples: [sampleStr(Date.now(), e.touches[0].clientX)] }; }, { passive: true, capture: true });
+    window.addEventListener('touchmove', function (e) {
+      if (!g || !e.touches[0]) return; var now = Date.now(); if (now - g.last < 90 || g.samples.length >= 15) return; g.last = now;
+      g.samples.push(sampleStr(g.t0, e.touches[0].clientX));
+    }, { passive: true, capture: true });
+    var end = function () {
+      if (!g) return; var gg = g; g = null; if (gg.samples.length < 3) return; // simple toucher : rien à relever
+      gg.samples.push(sampleStr(gg.t0, null));
+      setTimeout(function () { gg.samples.push(sampleStr(gg.t0, null)); sendChrono('chrono-balayage', gg.samples); }, 500);
+    };
+    window.addEventListener('touchend', end, { passive: true, capture: true });
+    window.addEventListener('touchcancel', end, { passive: true, capture: true });
+    setTimeout(function () { sendChrono('chrono-repos'); }, 1500);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { sendChrono('chrono-repos-retour'); }, 800); });
+    window.addEventListener('resize', function () { setTimeout(function () { sendChrono('chrono-resize'); }, 600); });
+  }
+
   function start() {
     fetch('/sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = /CACHE_VERSION\s*=\s*'([^']+)'/.exec(t); if (m) cacheVersion = m[1];
     }).catch(function () {}).then(function () { return fetch('/api/diag/mesures', { credentials: 'same-origin' }); }).then(function (r) {
       ok = r.ok; if (!ok) return;
-      send('start');
+      send('start'); watchChrono();
       // Changement d'onglet / sous-onglet / ouverture de l'arbre : classes des onglets et de <html>.
       var obs = new MutationObserver(function () { later('changement'); });
       document.querySelectorAll('.tab').forEach(function (t) { obs.observe(t, { attributes: true, attributeFilter: ['class'] }); });

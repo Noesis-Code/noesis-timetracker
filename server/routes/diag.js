@@ -14,7 +14,8 @@ const guard = (req, res, next) => {
 router.post('/diag/mesures', guard, (req, res) => {
   const size = Number(req.headers['content-length']) || Buffer.byteLength(JSON.stringify(req.body || {}));
   if (size > diag.MAX_BODY) return res.status(413).json({ error: 'Corps trop grand.' });
-  if (!diag.allow(req.userId)) return res.status(429).json({ error: 'Trop d\'envois.' });
+  const kind = req.body && typeof req.body.event === 'string' && req.body.event.indexOf('chrono') === 0 ? 'chrono' : undefined;
+  if (!diag.allow(req.userId, Date.now(), kind)) return res.status(429).json({ error: 'Trop d\'envois.' });
   diag.store(req.userId, diag.sanitize(req.body));
   res.json({ ok: true });
 });
