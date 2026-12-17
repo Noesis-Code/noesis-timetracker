@@ -146,3 +146,5 @@
 .otTipN { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otTipV { flex: none; margin-left: 12px; }
 .otTipDot { flex: none; width: 8px; height: 8px; border-radius: 50%; display: block; }
+.bandHide { visibility: hidden; } /* la barre de fréquence remplace la rangée du bas, rien dessous ni dessus */
+.tabbarSlot > .otBand.inSlot { position: absolute; left: 0; right: 0; bottom: 0; top: 0; height: auto; z-index: 2; }

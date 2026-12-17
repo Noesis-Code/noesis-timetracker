@@ -503,8 +503,8 @@
       bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
     });
   }
-  function showBand() { band.classList.add('on'); if (wrap) wrap.classList.add('bandOn'); } // la rangée du bas se masque pendant que la barre est déroulée
-  function closeBand() { if (band) band.classList.remove('on'); if (wrap) wrap.classList.remove('bandOn'); }
+  function showBand() { band.classList.add('on'); if (wrap) wrap.classList.add('bandOn'); var g = document.getElementById('tabbarGraph'); if (g) g.classList.add('bandHide'); } // la rangée du bas se masque pendant que la barre est déroulée
+  function closeBand() { if (band) band.classList.remove('on'); if (wrap) wrap.classList.remove('bandOn'); var g = document.getElementById('tabbarGraph'); if (g) g.classList.remove('bandHide'); }
   function bindAct() { // appui long 500 ms (annulé au-delà de 10 px) = barre de puces : on glisse pour choisir, on touche pour surligner 2, 3 ou toutes ; simple toucher = feuille du bas
     var tm = null, lp = false, dn = false, sx = 0, mv = false;
     function pick(x) { var c = band.children, best = -1, bd = 1e9; for (var i = 0; i < c.length; i++) { var r = c[i].getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = i; } } if (best < 0 || !st.acts[best]) return; if (!(nShown() === 1 && oneShown() === st.acts[best])) setAct(st.acts[best].id); }
@@ -774,7 +774,8 @@
     wrap.appendChild(frame);
     var slotEl = document.getElementById('tabbarSlot'); // la rangée remplace la barre des volets repliée : elle vit dans son emplacement (js/barre-volets.js, mode « graph »), le « + » la déploie en volets
     if (slotEl) { bub.classList.add('tabbarGraph'); bub.id = 'tabbarGraph'; slotEl.appendChild(bub); } else wrap.appendChild(bub);
-    wrap.appendChild(band);
+    if (slotEl) { slotEl.appendChild(band); band.classList.add('inSlot'); } else wrap.appendChild(band); // la barre de fréquence vit dans l'emplacement de la barre des volets (comme la rangée du bas) : même place, même plan, le « + » reste
+    document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.tabFab') : null; if (t) closeBand(); }, true); // le « + » reprend la main : la fréquence disparaît, la barre des volets s'ouvre normalement
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderMode(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
