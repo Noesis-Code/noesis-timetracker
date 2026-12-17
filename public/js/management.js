@@ -601,13 +601,21 @@
   pillRow.className = 'tasksFilterRow mgmtPill hidden'; pillBtn.type = 'button'; pillBtn.className = 'caSubProjectBtn tasksFilterBtn mgmtPillBtn';
   pillRow.appendChild(pillBtn); document.body.appendChild(pillRow);
   function inModule() { return !root.classList.contains('hidden'); }
+  // 17 déc. 2026 (Émilien) : dans l'onglet Communauté, « Management » est en bas de la page, même verre que « Historique » / « Archives » (la barre déplacée cachait l'ancienne place) ; la pilule du haut ne sert plus que de retour « Communauté » dans le module.
+  var comPage = document.getElementById('communityPage1'), bottomBtn = null;
+  if (comPage) {
+    bottomBtn = document.createElement('button'); bottomBtn.type = 'button'; bottomBtn.className = 'mgmtBottomBtn hidden';
+    comPage.appendChild(bottomBtn);
+    bottomBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab('management'); });
+  }
   function paintPill() {
     var comOn = !!document.querySelector('.tabBtn.active[data-tab="community"]');
-    pillRow.classList.toggle('hidden', !(hasAny() && comOn));
+    pillRow.classList.toggle('hidden', !(hasAny() && comOn && inModule()));
     var tr = typeof window.t === 'function' ? window.t : function (x) { return x; };
-    pillBtn.textContent = tr(inModule() ? 'Communauté' : 'Management');
+    pillBtn.textContent = tr('Communauté');
+    if (bottomBtn) { bottomBtn.textContent = tr('Management'); bottomBtn.classList.toggle('hidden', !hasAny()); }
   }
-  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(inModule() ? 'community' : 'management'); });
+  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab('community'); });
   if (window.MutationObserver) {
     var po = new MutationObserver(paintPill);
     po.observe(root, { attributes: true, attributeFilter: ['class'] });
