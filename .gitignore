@@ -16,3 +16,4 @@ data/*.db-wal
 data/session-secret
 
 offre1-code
+trade-tracker/node_modules
