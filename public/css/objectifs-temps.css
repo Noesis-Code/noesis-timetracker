@@ -43,7 +43,7 @@
 .otNote.hidden { display: none; }
 .otChips, .otDays { display: flex; flex-wrap: wrap; gap: 8px; }
 .otDays { flex-wrap: nowrap; gap: 8px; }
-.otOpt { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--hover-bg); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; }
+.otOpt { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; }
 .otOpt.on { background: var(--purple); color: var(--on-action); }
 .otDay { flex: 1 1 0; min-width: 0; padding: 0; justify-content: center; }
 .otPr { padding: 8px 0; }
@@ -116,13 +116,13 @@
 .otActSheet { overflow: hidden; }
 .otActSheet .otSheetBody { padding-bottom: 72px; }
 .otActSheet .otSheetFoot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 16px 16px; background: none; pointer-events: none; align-items: center; }
-.otReset { pointer-events: auto; background: var(--glass-bg); } /* bulle grise standard .otOpt (comme Jour / Semaine), sans fond sous elle */
+.otReset { pointer-events: auto; } /* bulle grise standard .otOpt (comme Jour / Semaine), sans fond sous elle */
 .otReset:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otSrchSheet .otSheetBody { border-top: 0; } /* plus de trait entre la recherche et « Activités » */
 .otLabelRow { display: flex; align-items: center; justify-content: space-between; }
 .otTiles.vol { display: grid; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(3, 1fr); height: auto; gap: 8px; } /* les volets : une case par volet, icône au-dessus du titre (modèle TradingView) */
-.otTile.vol { flex-direction: column; justify-content: center; gap: 8px; min-height: 88px; padding: 12px 4px; border-color: var(--sep); background: var(--glass-bg); }
-.otTile.vol.on { background: var(--purple); border-color: var(--purple); color: var(--bg); } /* volet choisi : plein, nom et icône sombres (comme le nom « découpé » des activités) */
+.otTile.vol { flex-direction: column; justify-content: center; gap: 8px; min-height: 88px; padding: 12px 4px; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.otTile.vol.on { background: var(--purple); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--bg); } /* volet choisi : plein, nom et icône sombres (comme le nom « découpé » des activités) */
 .otVolIcon { flex: none; width: 24px; height: 24px; }
 .otLabelRow { padding: 8px 0 12px; }
 .otLabelRow .otLabel { padding-top: 0; }
