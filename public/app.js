@@ -1241,29 +1241,7 @@
   window.addEventListener('resize', syncTopbarHeightVar);
   window.addEventListener('orientationchange', syncTopbarHeightVar);
 
-  // « Quelle activité ? » (Chrono) : sur la ligne du profil et de l'engrenage, centré sur l'avatar. Le titre est dans la page (il suit le balayage vers les Statistiques) :
-  // position relative, jamais sticky (le balayage met le conteneur en overflow-x:hidden, ce qui faisait retomber un titre collant sur les activités). Le décalage est MESURÉ.
-  function syncChronoTitle() {
-    var l = document.querySelector('#chronoIdle .stepLabel'), av = document.getElementById('whoami');
-    if (!l || !av) return;
-    var a = av.getBoundingClientRect();
-    if (!a.height || !l.offsetHeight) return; // écran masqué : on recommencera à son affichage
-    l.style.top = '0px';
-    var natural = l.getBoundingClientRect().top + (window.pageYOffset || 0); // position dans le document, indépendante du défilement
-    var dy = Math.round((a.top + a.height / 2 - l.offsetHeight / 2 - natural) * 100) / 100;
-    l.style.top = dy + 'px';
-  }
-  window.addEventListener('resize', syncChronoTitle);
-  window.addEventListener('orientationchange', syncChronoTitle);
-  window.addEventListener('load', syncChronoTitle);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncChronoTitle);
-  function watchChronoTitle() {
-    if (typeof ResizeObserver !== 'function') return;
-    var ro = new ResizeObserver(syncChronoTitle);
-    ['#chronoIdle', '.topbar'].forEach(function (s) { var e = document.querySelector(s); if (e) ro.observe(e); });
-    setTimeout(syncChronoTitle, 600);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchChronoTitle); else watchChronoTitle();
+  // « Quelle activité ? » (Chrono) : sa place (ligne du profil et de l'engrenage) est donnée par le CSS seul (barre-volets.css, :root #chronoIdle .stepLabel). Une mesure en JavaScript l'avait déjà déplacée de 20 px sur iPhone (relevé du 17 déc. 2026 : titre à 33 px au lieu de 53 px).
 
   // ⚠️ 10 septembre 2026, demande d'Emilien : « je souhaite que les fenêtres
   // des abonnés abonnements et bloqué s'arrête toujours légèrement au dessus
@@ -1726,7 +1704,15 @@
   // une page web normale, jamais gelé.
   function _documentNeedsScroll() {
     var docEl = document.documentElement;
-    return docEl.scrollHeight > docEl.clientHeight + 1;
+    if (!(docEl.scrollHeight > docEl.clientHeight + 1)) return false;
+    // La page garde une réserve en bas (141 px) pour que le contenu puisse défiler SOUS la barre flottante. Si le contenu s'arrête déjà au-dessus de la barre, il n'y a rien à défiler :
+    // sans ce test, Chrono (7 activités) dépassait de 17 px et la page bougeait de 18 px au toucher (relevé iPhone du 17 déc. 2026).
+    var main = document.getElementById('content'), bar = document.getElementById('tabbarPill') || document.querySelector('.tabbar');
+    if (main && bar) {
+      var barTop = bar.getBoundingClientRect().top, contentBottom = main.getBoundingClientRect().bottom + (window.pageYOffset || 0);
+      if (barTop > 0 && contentBottom <= barTop) return false;
+    }
+    return true;
   }
   function refreshScrollLock() {
     var lock = isStandaloneMode() && !_documentNeedsScroll();
@@ -1737,6 +1723,7 @@
   window.addEventListener('orientationchange', refreshScrollLock);
   if (window.ResizeObserver) {
     new ResizeObserver(refreshScrollLock).observe($('app'));
+    if ($('content')) new ResizeObserver(refreshScrollLock).observe($('content'));
   }
 
   // ⚠️ 3 septembre 2026, encore une suite (Design) : `noScrollNeeded`
@@ -2750,6 +2737,7 @@
     // rester violette (1er septembre 2026, demande d'Emilien).
     $('profileSettingsBtn').classList.remove('active');
 
+    if (tab === 'stats' || tab === 'chrono') window.scrollTo(0, 0); // les deux pages sont alignées en haut : on n'arrive jamais à mi-défilement (Statistiques arrivait sous l'avatar)
     if (tab === 'stats') {
       // Page de statistiques à gauche de Chrono (stats de temps) ou de la Feuille de route (tâches/objectifs) : voir enterStats().
       if (bilan) { enterStats('chrono'); if (TMT.bilanShow) TMT.bilanShow(); }
