@@ -4,6 +4,8 @@
  * Accès (15 déc. 2026, Gaspard) : AUCUN bouton dans la barre des volets ; une pilule (composant .tasksFilterRow de l'onglet Tâches, réduite à l'avatar + un bouton) en haut de l'onglet Objectifs
  * affiche « Comptabilité » et ouvre cet écran ; dans l'écran elle affiche « Objectifs » et ramène à la vue Objectifs (voir « Pilule d'accès » plus bas).
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
+ * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
+ * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
  * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats. Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.attachBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
@@ -47,7 +49,7 @@
   }
 
   // ---------- activités qui ont la Comptabilité allumée ----------
-  var S = { act: null, month: todayIso().slice(0, 7), page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
+  var S = { act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
   function hasAny() { return acts().length > 0; }
@@ -64,12 +66,26 @@
 
   // ---------- chargement ----------
   var seq = 0;
-  function qs() { return '?activityId=' + encodeURIComponent(S.act) + '&month=' + S.month; }
+  var GRANS = [['day', 'Jour'], ['week', 'Sem.'], ['period', 'Période'], ['month', 'Mois'], ['year', 'Année']];
+  function curGran() { return S.gran || 'month'; } // le mois reste le défaut ; la plage (de X à Y) est calculée par le serveur (grille commune)
+  function qs(cmp) { return '?activityId=' + encodeURIComponent(S.act) + '&gran=' + curGran() + '&ref=' + S.ref + (cmp && S.cmp ? '&compare=1' : ''); }
+  function rangeLabel(r) {
+    var g = curGran();
+    if (g === 'month') return monthLabel(r.from.slice(0, 7));
+    if (g === 'year') return r.from.slice(0, 4);
+    if (g === 'day') return shortDay(r.from) + ' ' + r.from.slice(0, 4);
+    return (g === 'period' ? 'P' + r.n + ' · ' : '') + shortDay(r.from) + ' – ' + shortDay(r.to);
+  }
+  function step(n) { // plage voisine : le jour avant le début, ou le jour après la fin
+    if (S.loading) return;
+    S.ref = S.range ? (n < 0 ? addDays(S.range.from, -1) : addDays(S.range.to, 1)) : addMonths(S.ref.slice(0, 7), n) + '-01';
+    load();
+  }
   function load() {
     if (S.act == null) { build(); return Promise.resolve(); }
     var n = ++seq; S.loading = true; S.error = '';
-    return Promise.all([call('GET', '/api/compta/summary' + qs()), call('GET', '/api/compta/journal' + qs()), call('GET', '/api/compta/results' + qs())]).then(function (r) {
-      if (n !== seq) return; S.summary = r[0]; S.journal = r[1]; S.results = r[2]; S.loading = false; build();
+    return Promise.all([call('GET', '/api/compta/summary' + qs(true)), call('GET', '/api/compta/journal' + qs()), call('GET', '/api/compta/results' + qs())]).then(function (r) {
+      if (n !== seq) return; S.summary = r[0]; S.journal = r[1]; S.results = r[2]; S.range = r[0].range; S.loading = false; build(); paintTools();
     }, function (e) { if (n !== seq) return; S.loading = false; S.error = e.message; build(); });
   }
 
@@ -81,12 +97,11 @@
     // En-tête : puce « mois · activité » avec ‹ › (composant .cmpNav--sm, R45) ; le choix d'activité n'existe que s'il y en a plusieurs.
     var head = el('header', 'comptaHead');
     var nav = el('div', 'cmpNav cmpNav--sm comptaNav');
-    var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr('Mois précédent'));
-    var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr('Mois suivant'));
-    var lab = el('span', 'cmpNavLabel'); lab.appendChild(document.createTextNode(monthLabel(S.month)));
+    var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr(curGran() === 'month' ? 'Mois précédent' : 'Période précédente'));
+    var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr(curGran() === 'month' ? 'Mois suivant' : 'Période suivante'));
+    var lab = el('span', 'cmpNavLabel'); lab.appendChild(document.createTextNode(S.range ? rangeLabel(S.range) : monthLabel(S.ref.slice(0, 7))));
     nav.appendChild(prev); nav.appendChild(lab); nav.appendChild(next);
-    function go(n) { S.month = addMonths(S.month, n); load(); }
-    prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
+    prev.addEventListener('click', function () { step(-1); }); next.addEventListener('click', function () { step(1); });
     // R46 : le balayage du libellé actionne la flèche (mécanisme commun de .cmpNav, composants.js)
     head.appendChild(nav);
     if (list.length > 1) head.appendChild(scopeChip(list, cur));
@@ -132,24 +147,34 @@
     var s = S.summary, grid = el('div', 'comptaFigures');
     // Ventes et Résultat attendent le Bilan de fin de journée (à venir) : tant que les ventes sont à 0, le résultat n'est pas affiché (un résultat négatif serait trompeur).
     var noSales = !s.sales, later = tr('alimentées par le Bilan de fin de journée (à venir)');
-    [['Ventes', money(s.sales), noSales ? later : ''], ['Charges', money(s.expenses), tr('Achats de fournitures et charges')], ['Résultat', noSales ? '—' : money(s.result), noSales ? tr('après les ventes du Bilan (à venir)') : ''],
-      [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', money(Math.abs(s.taxesDue)), tr('TPS + TVQ, net')]].forEach(function (f) {
-      var c = el('div', 'comptaFigure cmpGlass'); c.appendChild(el('span', null, tr(f[0]))); c.appendChild(el('b', null, f[1])); if (f[2]) c.appendChild(el('small', null, f[2])); grid.appendChild(c);
+    var pv = s.prev; // comparaison (Outils) : « préc. X $ · +Y % » sous le montant, écart avec la plage précédente de même nature
+    function vs(now, before, abs) { // abs : montant affiché sans signe (taxes) ; l'écart se lit alors sur les valeurs absolues tant que le sens (à recouvrer / à remettre) ne change pas
+      if (!pv) return null;
+      if (abs && (now < 0) === (before < 0)) { now = Math.abs(now); before = Math.abs(before); }
+      var small = el('small'), pct = before ? Math.round((now - before) / Math.abs(before) * 100) : null;
+      small.appendChild(document.createTextNode(tr('préc.') + ' ' + money(before)));
+      if (pct != null) small.appendChild(el('span', 'comptaDelta', (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '\u00a0%')); // sur sa ligne : « préc. 2 100,00 $ » ne se coupe jamais
+      return small;
+    }
+    [['Ventes', money(s.sales), noSales ? later : '', vs(s.sales, pv && pv.sales)], ['Charges', money(s.expenses), tr('Achats de fournitures et charges'), vs(s.expenses, pv && pv.expenses)],
+      ['Résultat', noSales ? '—' : money(s.result), noSales ? tr('après les ventes du Bilan (à venir)') : '', noSales ? null : vs(s.result, pv && pv.result)],
+      [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', money(Math.abs(s.taxesDue)), tr('TPS + TVQ, net'), vs(s.taxesDue, pv && pv.taxesDue, true)]].forEach(function (f) {
+      var c = el('div', 'comptaFigure cmpGlass'); c.appendChild(el('span', null, tr(f[0]))); c.appendChild(el('b', null, f[1])); if (f[3]) c.appendChild(f[3]); else if (f[2]) c.appendChild(el('small', null, f[2])); grid.appendChild(c);
     });
     box.appendChild(grid);
     box.appendChild(el('p', 'cmpBlockTitle', tr('Vue d’ensemble')));
     var ov = el('div', 'comptaOverview cmpGlass');
-    [['Saisies du mois', String(s.entries)], ['Mois', tr(s.lock ? 'Verrouillé' : 'Ouvert')]].forEach(function (r) {
+    [[curGran() === 'month' ? 'Saisies du mois' : 'Saisies', String(s.entries)]].concat(curGran() === 'month' ? [['Mois', tr(s.lock ? 'Verrouillé' : 'Ouvert')]] : []).forEach(function (r) {
       var row = el('div', 'comptaRow cmpSepRow'); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', null, r[1])); ov.appendChild(row);
     });
     box.appendChild(ov);
     // Verrouillage : seulement pour un mois terminé (ou déjà verrouillé) ; l'historique est inscrit côté serveur.
-    if (S.month < todayIso().slice(0, 7) || s.lock) {
+    if (curGran() === 'month' && (s.month < todayIso().slice(0, 7) || s.lock)) {
       var row = el('label', 'activityEditRow activityEditVis comptaLockRow'); row.appendChild(el('span', null, tr('Mois verrouillé')));
       var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!s.lock; cb.setAttribute('role', 'switch'); sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(sw);
       cb.addEventListener('change', function () {
         var want = cb.checked;
-        var go = function () { call('PUT', '/api/compta/months/' + S.month + '/lock', { activityId: S.act, locked: want }).then(load, function (e) { cb.checked = !want; S.error = ''; box.appendChild(el('p', 'msg comptaMsg', e.message)); }); };
+        var go = function () { call('PUT', '/api/compta/months/' + s.month + '/lock', { activityId: S.act, locked: want }).then(load, function (e) { cb.checked = !want; S.error = ''; box.appendChild(el('p', 'msg comptaMsg', e.message)); }); };
         if (!want) { TMT.ui.confirm(tr('Déverrouiller ce mois ? Des écritures pourront de nouveau y être ajoutées.'), { ok: tr('Déverrouiller') }).then(function (ok) { if (ok) go(); else cb.checked = true; }); } else go();
       });
       box.appendChild(row);
@@ -180,7 +205,7 @@
     });
     var sc = el('div', 'comptaFiltersScroll'); sc.appendChild(seg); box.appendChild(sc);
     var rows = S.journal.entries.filter(visible);
-    if (!rows.length) { box.appendChild(el('p', 'comptaEmpty', tr('Aucune saisie ce mois-ci.'))); return; }
+    if (!rows.length) { box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune saisie ce mois-ci.' : 'Aucune saisie sur cette période.'))); return; }
     var byDay = {}; rows.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().reverse().forEach(function (d) {
       var grp = el('section', 'comptaDay'); grp.appendChild(el('p', 'cmpBlockTitle', dayLabel(d)));
@@ -199,7 +224,7 @@
   // ----- Journal : par jour, débit / crédit -----
   function pageJournal(box) {
     var es = S.journal.entries;
-    if (!es.length) { box.appendChild(el('p', 'comptaEmpty', tr('Aucune écriture ce mois-ci.'))); return; }
+    if (!es.length) { box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune écriture ce mois-ci.' : 'Aucune écriture sur cette période.'))); return; }
     var byDay = {}; es.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().forEach(function (d) {
       var grp = el('section', 'comptaDay'); grp.appendChild(el('p', 'cmpBlockTitle', dayLabel(d)));
@@ -328,11 +353,81 @@
     });
   }
 
+  // ---------- Outils (17 déc. 2026) : pilule à droite du « + » + carte (comparer, saisie rapide, exporter) ----------
+  // La pilule vit dans #tabbarSlot (à la place de la pilule des volets repliée, mode « compta » de barre-volets.js) ; elle n'est affichée que dans l'écran Comptabilité, barre repliée.
+  var toolsOpen = false, tools = el('div', 'tabbarOutils'), toolsBtn = el('button', 'tabbarOutilsBtn'), card = el('div', 'comptaTools cmpGlass'), toolsSeg = el('div', 'cmpSeg'), qMsg = el('p', 'comptaDetailSub comptaToolsMsg'), qTimer = 0;
+  toolsBtn.type = 'button'; toolsBtn.setAttribute('aria-expanded', 'false'); toolsBtn.setAttribute('aria-controls', 'comptaToolsCard');
+  toolsBtn.appendChild(el('span', null, tr('Outils')));
+  var chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); chev.setAttribute('class', 'tabbarOutilsChev');
+  var chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); chevPath.setAttribute('d', 'M6 15l6-6 6 6'); chev.appendChild(chevPath); toolsBtn.appendChild(chev);
+  card.id = 'comptaToolsCard';
+  card.appendChild(el('p', 'cmpBlockTitle', tr('Comparer avec la période précédente')));
+  toolsSeg.setAttribute('role', 'group'); toolsSeg.setAttribute('aria-label', tr('Comparer avec la période précédente'));
+  GRANS.forEach(function (g) {
+    var b = el('button', '', tr(g[1])); b.type = 'button'; b.dataset.gran = g[0];
+    b.addEventListener('click', function () {
+      if (S.gran === g[0] && S.cmp) { S.gran = null; S.cmp = false; } // un second toucher retire la comparaison et ramène au mois
+      else { S.gran = g[0]; S.cmp = true; }
+      S.ref = S.range && S.range.from <= todayIso() && todayIso() <= S.range.to ? todayIso() : (S.range ? S.range.from : todayIso()); S.range = null;
+      paintTools(); load();
+    });
+    toolsSeg.appendChild(b);
+  });
+  card.appendChild(toolsSeg);
+  card.appendChild(el('p', 'cmpBlockTitle', tr('Saisie rapide')));
+  var qRow = el('div', 'comptaQuick'), qIn = el('input'), qSend = el('button', 'cmpSend'), qBusy = false;
+  qIn.type = 'text'; qIn.placeholder = tr('Montant · fournisseur…'); qIn.maxLength = 120; qIn.autocomplete = 'off'; qIn.enterKeyHint = 'send'; qIn.setAttribute('aria-label', tr('Saisie rapide'));
+  qSend.type = 'button'; qSend.setAttribute('aria-label', tr('Ajouter')); qSend.disabled = true;
+  qIn.addEventListener('input', function () { qSend.disabled = !qIn.value.trim(); });
+  function say(txt) { qMsg.textContent = txt; clearTimeout(qTimer); if (txt) qTimer = setTimeout(function () { qMsg.textContent = ''; }, 6000); }
+  function sendQuick() {
+    var t = qIn.value.trim(); if (!t || qBusy || S.act == null) return;
+    qBusy = true; qSend.disabled = true;
+    call('POST', '/api/compta/quick', { activityId: S.act, text: t }).then(function (e) {
+      var ht = e.lines.filter(function (l) { return l.account === e.category; })[0];
+      qIn.value = ''; qBusy = false; say(tr('Enregistré') + ' : ' + e.supplier + ' · ' + money(ht ? ht.debit : e.total) + ' ' + tr('avant taxes'));
+      load();
+    }, function (er) { qBusy = false; qSend.disabled = !qIn.value.trim(); say(er.message); });
+  }
+  qSend.addEventListener('click', sendQuick);
+  qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendQuick(); } });
+  qRow.appendChild(qIn); qRow.appendChild(qSend); card.appendChild(qRow); card.appendChild(qMsg);
+  card.appendChild(el('p', 'cmpBlockTitle', tr('Exporter')));
+  var exRow = el('div', 'comptaExport');
+  [['csv', 'CSV'], ['pdf', 'PDF'], ['journal', 'Journal']].forEach(function (f) {
+    var b = el('button', 'cmpBtn cmpBtnIdle', tr(f[1])); b.type = 'button'; b.addEventListener('click', function () { exportAs(f[0]); }); exRow.appendChild(b);
+  });
+  card.appendChild(exRow);
+  tools.appendChild(card); tools.appendChild(toolsBtn); (slotEl() || document.body).appendChild(tools);
+  function slotEl() { return document.getElementById('tabbarSlot'); }
+  // Export de la plage affichée : CSV et Journal en téléchargement (UTF-8 avec BOM, point-virgule), PDF = page imprimable ouverte dans un onglet (« Enregistrer en PDF »).
+  function exportAs(fmt) {
+    if (S.act == null || !S.range) return;
+    var url = '/api/compta/export?activityId=' + encodeURIComponent(S.act) + '&format=' + fmt + '&from=' + S.range.from + '&to=' + S.range.to;
+    if (fmt === 'pdf') { var w = window.open(url, '_blank'); if (!w) say(tr('Autorisez l’ouverture de la page pour enregistrer en PDF.')); else { try { w.opener = null; } catch (e) { /* ignoré */ } } return; }
+    fetch(url, { credentials: 'same-origin' }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(tr(d.error || 'Erreur.')); });
+      return r.blob();
+    }).then(function (blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'compta-' + (fmt === 'csv' ? 'saisies' : 'journal') + '-' + S.range.from + '_' + S.range.to + '.csv';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    }, function (er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); });
+  }
+  function paintTools() {
+    toolsBtn.setAttribute('aria-expanded', toolsOpen ? 'true' : 'false'); tools.classList.toggle('open', toolsOpen);
+    Array.prototype.forEach.call(toolsSeg.children, function (b) { var on = S.cmp && curGran() === b.dataset.gran; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
+  function setTools(v) { toolsOpen = !!v; paintTools(); }
+  toolsBtn.addEventListener('click', function () { setTools(!toolsOpen); });
+  document.addEventListener('pointerdown', function (e) { if (toolsOpen && !(e.target.closest && e.target.closest('.tabbarOutils'))) setTools(false); }); // un toucher ailleurs referme
+  document.addEventListener('tmt:barre', function () { setTools(false); }); // la barre des volets s'ouvre : la pilule lui cède la place
+  paintTools();
+
   // Ouverture du volet : (re)chargement ; l'état de la barre suit les activités.
   function onShow() { syncActs(); if (S.act != null) load(); }
   if (window.MutationObserver) {
     var was = root.classList.contains('hidden');
-    new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 
   // ---------- Pilule d'accès (15 déc. 2026) : seule porte d'entrée du module, dans l'onglet Objectifs ----------

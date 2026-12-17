@@ -7,6 +7,7 @@
 // et chiffres séparés ; éteindre l'interrupteur de l'activité masque le module sans rien effacer.
 // Tables créées ici (additif, idempotent) : ON DELETE CASCADE vers users, donc effacées avec le compte. Fiche : docs/fonctionnalites/comptabilite.md
 const db = require('../db');
+const goals = require('./goals'); // grille unique des périodes (premier lundi de janvier, 13 périodes de 28 jours) : jamais réécrite ici
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS compta_entries (
@@ -204,37 +205,141 @@ function setLock(userId, aid, month, locked) {
   return lockState(userId, aid, month);
 }
 
-function journal(userId, aid, month) {
-  const rows = db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? ORDER BY date, id').all(userId, aid, month + '-01', month + '-31');
-  return { month, lock: lockState(userId, aid, month), entries: rows.map(view) };
+// ----- Plages de dates (Outils, 17 déc. 2026) : jour, semaine, période (28 jours, grille de goals.js), mois, année civile -----
+const PERIOD_DAYS = 28; // même valeur que goals.js
+const GRANS = ['day', 'week', 'period', 'month', 'year'];
+function rangeOf(gran, ref) {
+  let from, to, n = null;
+  if (gran === 'day') { from = ref; to = ref; }
+  else if (gran === 'week') { from = goals.mostRecentMonday(ref); to = goals.addDays(from, 6); }
+  else if (gran === 'period') {
+    let y = Number(ref.slice(0, 4));
+    if (ref >= goals.yearAnchor(y + 1)) y += 1; else if (ref < goals.yearAnchor(y)) y -= 1;
+    const a = goals.yearAnchor(y), i = Math.min(12, Math.floor(goals.daysBetween(a, ref) / PERIOD_DAYS));
+    from = goals.addDays(a, i * PERIOD_DAYS); n = i + 1;
+    to = i === 12 ? goals.addDays(goals.yearAnchor(y + 1), -1) : goals.addDays(from, PERIOD_DAYS - 1); // la période 13 prend les jours restants avant la prochaine ancre : aucun jour sans période
+  } else if (gran === 'month') {
+    from = ref.slice(0, 7) + '-01';
+    to = ref.slice(0, 7) + '-' + String(new Date(Date.UTC(Number(ref.slice(0, 4)), Number(ref.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0');
+  } else { from = ref.slice(0, 4) + '-01-01'; to = ref.slice(0, 4) + '-12-31'; }
+  return { gran, from, to, n };
+}
+// Plage précédente de même nature : celle qui précède immédiatement (même grille) ; une plage libre se compare à la précédente de même longueur.
+function prevRange(r) {
+  if (GRANS.includes(r.gran)) return rangeOf(r.gran, goals.addDays(r.from, -1));
+  const len = goals.daysBetween(r.from, r.to) + 1, to = goals.addDays(r.from, -1);
+  return { gran: 'custom', from: goals.addDays(to, -(len - 1)), to, n: null };
+}
+// Une chaîne AAAA-MM reste acceptée partout (appels existants) : c'est le mois entier.
+const rng = (x) => (typeof x === 'string' ? rangeOf('month', x + '-01') : x);
+
+function entriesIn(userId, aid, r) {
+  return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? ORDER BY date, id').all(userId, aid, r.from, r.to).map(view);
+}
+function journal(userId, aid, x) {
+  const r = rng(x), month = r.from.slice(0, 7);
+  return { month, range: r, lock: lockState(userId, aid, month), entries: entriesIn(userId, aid, r) };
 }
 
-// Solde par compte pour le mois (toutes les écritures, originaux et inverses : une annulation s'annule d'elle-même).
-function balances(userId, aid, month) {
+// Solde par compte pour la plage (toutes les écritures, originaux et inverses : une annulation s'annule d'elle-même).
+function balances(userId, aid, r) {
   const rows = db.prepare(`SELECT l.account AS account, SUM(l.debit) AS d, SUM(l.credit) AS c FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId
-    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? GROUP BY l.account`).all(userId, aid, month + '-01', month + '-31');
+    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? GROUP BY l.account`).all(userId, aid, r.from, r.to);
   const m = {};
-  rows.forEach((r) => { m[r.account] = { debit: r.d, credit: r.c }; });
+  rows.forEach((x) => { m[x.account] = { debit: x.d, credit: x.c }; });
   return m;
 }
 const net = (m, a, side) => { const x = m[a] || { debit: 0, credit: 0 }; return side === 'c' ? x.credit - x.debit : x.debit - x.credit; };
 
-function summary(userId, aid, month) {
-  const m = balances(userId, aid, month);
+function figures(userId, aid, r) {
+  const m = balances(userId, aid, r);
   const sales = net(m, '4000', 'c');
   const expenses = Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
   const taxesDue = net(m, '2200', 'c') + net(m, '2210', 'c') - net(m, '1300', 'd') - net(m, '1310', 'd'); // négatif = à recouvrer
-  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, month + '-01', month + '-31', 'saisie', 'pay').n;
-  return { month, sales, expenses, result: sales - expenses, taxesDue, entries, lock: isLocked(userId, aid, month) };
+  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, r.from, r.to, 'saisie', 'pay').n;
+  const month = r.from.slice(0, 7);
+  return { month, range: r, sales, expenses, result: sales - expenses, taxesDue, entries, lock: month === r.to.slice(0, 7) && isLocked(userId, aid, month) };
+}
+// compare = true : ajoute `prev`, les mêmes chiffres pour la plage précédente de même nature.
+function summary(userId, aid, x, compare) {
+  const r = rng(x), out = figures(userId, aid, r);
+  if (compare) out.prev = figures(userId, aid, prevRange(r));
+  return out;
 }
 
-function results(userId, aid, month) {
-  const m = balances(userId, aid, month);
+function results(userId, aid, x) {
+  const r = rng(x), m = balances(userId, aid, r);
   const pick = (pre) => Object.keys(ACCOUNTS).filter((a) => a[0] === pre).map((a) => ({ account: a, name: ACCOUNTS[a], amount: pre === '4' ? net(m, a, 'c') : net(m, a, 'd') })).filter((l) => m[l.account]);
   const revenue = pick('4'), cogs = pick('5'), opex = pick('6');
   const sum = (ls) => ls.reduce((s, l) => s + l.amount, 0);
   const sales = sum(revenue), costs = sum(cogs), charges = sum(opex);
-  return { month, revenue, cogs, opex, sales, costs, grossMargin: sales - costs, charges, result: sales - costs - charges };
+  return { month: r.from.slice(0, 7), range: r, revenue, cogs, opex, sales, costs, grossMargin: sales - costs, charges, result: sales - costs - charges };
+}
+
+// ----- Saisie rapide : « 42,50 Tim Hortons » ou « Tim Hortons 42,50 » (le premier nombre est le montant) -----
+// Le modèle n'accepte pas de brouillon : la saisie est créée complète avec les valeurs les plus sûres (date du jour, achat de « Fournitures » 6400,
+// montant avant taxes, TPS + TVQ, À payer, sans facture, n° de taxe absents : la saisie est marquée « n° de taxe absent » et se corrige en l'annulant puis en la ressaisissant).
+function parseQuick(textIn) {
+  const t = String(textIn == null ? '' : textIn).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const m = /(^|[^\p{L}\p{N}.,-])(\d+(?:[.,]\d{1,2})?)(?![\p{L}\p{N}]|[.,]\d|-\p{L})/u.exec(t);
+  if (!m) fail(400, 'Indiquez le montant et le fournisseur, par exemple « 42,50 Tim Hortons ».', 'saisie_rapide');
+  const amount = Math.round(parseFloat(m[2].replace(',', '.')) * 100);
+  const start = m.index + m[1].length, rest = (t.slice(0, start) + ' ' + t.slice(start + m[2].length)).replace(/\$|\bCAD\b/gi, ' ');
+  const supplier = rest.replace(/\s+/g, ' ').replace(/^[\s·\-–—:;,|]+|[\s·\-–—:;,|]+$/g, '').trim();
+  if (!supplier) fail(400, 'Indiquez aussi le fournisseur, par exemple « 42,50 Tim Hortons ».', 'saisie_rapide');
+  if (supplier.length > 80) fail(400, 'Le nom du fournisseur est trop long (80 caractères au plus).', 'saisie_rapide');
+  if (!amount || amount <= 0) fail(400, 'Le montant doit être supérieur à 0.', 'saisie_rapide');
+  if (amount > MAX_CENTS) fail(400, 'Ce montant est trop élevé.', 'saisie_rapide');
+  return { amount, supplier };
+}
+function quickEntry(userId, aid, textIn) {
+  const q = parseQuick(textIn);
+  return createEntry(userId, aid, { type: 'ach', date: today(), supplier: q.supplier, category: '6400', amount: q.amount, taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, receipt: false });
+}
+
+// ----- Exports (CSV, Journal, page imprimable) : générés ici, jamais envoyés à un tiers, rien n'est journalisé -----
+const cell = (v) => {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+,\d{2}$/.test(s)) s = "'" + s; // jamais interprété comme une formule par le tableur (sauf un montant négatif au format dec(), qui doit rester un nombre)
+  return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
+const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement' };
+function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
+
+function exportSaisies(userId, aid, r) {
+  const rows = [['Date', 'Type', 'Libellé', 'Fournisseur', 'Compte', 'Montant avant taxes', 'TPS', 'TVQ', 'Total', 'Paiement', 'Facture', 'Statut']];
+  entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
+    const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
+    const side = sgn > 0 ? 'debit' : 'credit', tot = sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
+    const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
+    rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + ACCOUNTS[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
+      inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
+  });
+  return csv(rows);
+}
+function exportJournal(userId, aid, r) {
+  const rows = [['Date', 'Écriture', 'Compte', 'Nom du compte', 'Débit', 'Crédit']];
+  let d = 0, c = 0;
+  entriesIn(userId, aid, r).forEach((e) => e.lines.forEach((l) => { d += l.debit; c += l.credit; rows.push([e.date, e.label, l.account, ACCOUNTS[l.account], l.debit ? dec(l.debit) : '', l.credit ? dec(l.credit) : '']); }));
+  rows.push(['Total', '', '', '', dec(d), dec(c)]);
+  return csv(rows);
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+// Page HTML sobre pour « Enregistrer en PDF » du navigateur (aucune bibliothèque PDF installée, aucune dépendance ajoutée). Aucun script, aucune ressource externe.
+function exportPage(userId, aid, r, title) {
+  const s = figures(userId, aid, r), res = results(userId, aid, r), money = (c) => (c < 0 ? '−' : '') + (Math.abs(c) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+  const es = entriesIn(userId, aid, r).filter((e) => e.type !== 'pay');
+  const line = (l, a) => '<tr><td>' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>'
+    + '<style>body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:24px auto;max-width:760px;padding:0 16px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:24px 0 8px}p{margin:4px 0;color:#444}'
+    + 'table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{font-size:12px;color:#444}.n{text-align:right;white-space:nowrap}.x{text-decoration:line-through;color:#777}'
+    + '@media print{body{margin:0}}</style></head><body><h1>' + esc(title) + '</h1><p>Du ' + esc(r.from) + ' au ' + esc(r.to) + '</p><p>Pour enregistrer en PDF : Imprimer, puis « Enregistrer en PDF ».</p>'
+    + '<h2>Résumé</h2><table>' + line('Ventes', s.sales) + line('Charges', s.expenses) + line(s.sales ? 'Résultat' : 'Résultat (ventes à venir)', s.sales ? s.result : 0) + line(s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', Math.abs(s.taxesDue)) + '</table>'
+    + '<h2>État des résultats</h2><table>' + res.revenue.concat(res.cogs, res.opex).map((l) => line(l.account + ' ' + ACCOUNTS[l.account], l.amount)).join('') + line('Résultat', res.result) + '</table>'
+    + '<h2>Saisies (' + es.length + ')</h2><table><tr><th>Date</th><th>Libellé</th><th class="n">Total</th></tr>'
+    + es.map((e) => '<tr' + (e.cancelled ? ' class="x"' : '') + '><td>' + esc(e.date) + '</td><td>' + esc(e.label) + '</td><td class="n">' + money(e.source === 'annulation' ? -e.lines.reduce((a, l) => a + l.debit, 0) : e.total) + '</td></tr>').join('') + '</table></body></html>';
 }
 
 // Accès : l'activité doit être celle de l'utilisateur (membre) ET avoir la Comptabilité allumée. Sinon 403 (module éteint pour cette activité).
@@ -243,4 +348,4 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results };
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage };

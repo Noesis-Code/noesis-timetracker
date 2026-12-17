@@ -70,3 +70,25 @@
 .comptaPill::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
 .comptaPillBtn { width: 124px; justify-content: center; text-align: center; } /* même largeur pour « Comptabilité » et « Objectifs » */
 .comptaPillBtn::after { content: none; } /* pas de flèche : un seul bouton, aucun panneau (comme « Rendez-vous ») */
+
+/* Outils (17 déc. 2026) : pilule dans #tabbarSlot (mode « compta », js/barre-volets.js), à droite du « + » qui garde sa place ; la carte s'ouvre juste au-dessus, alignée sur la pilule. */
+.tabbarOutils { position: absolute; inset: 0; display: none; pointer-events: auto; }
+.tabbarSlot[data-mode="compta"] > .tabbarOutils { display: block; animation: swatchPop .22s ease-out; }
+.tabbarOutilsBtn { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tabbarOutilsBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.tabbarOutils.open .tabbarOutilsBtn { background: var(--purple); color: var(--on-action); font-weight: 600; } /* ouvert : violet d'action (R1, R11) */
+.tabbarOutilsChev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.tabbarOutils.open .tabbarOutilsChev { transform: rotate(180deg); }
+.comptaTools { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); box-sizing: border-box; display: none; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-lg); max-height: calc(100dvh - 240px); overflow-y: auto; }
+.tabbarOutils.open .comptaTools { display: flex; animation: swatchPop .22s ease-out; transform-origin: bottom right; }
+.comptaTools .cmpBlockTitle { padding: 0; font-weight: 400; color: var(--text-light); }
+.comptaTools .cmpBlockTitle:not(:first-child) { margin-top: 8px; }
+:root:root:root .comptaTools .cmpSeg { margin: 0 -8px; width: auto; }
+:root:root:root .comptaTools .cmpSeg > * { padding: 0 2px; text-overflow: clip; } /* « Période » en entier dans la largeur de la carte */
+.comptaQuick { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 8px 0 16px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid var(--glass-border); }
+:root:root:root .comptaQuick input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font: inherit; font-size: 16px; color: var(--text); outline: none; } /* champ transparent : le verre est celui de la zone (R40) */
+.comptaToolsMsg { margin: 0; min-height: 0; }
+.comptaToolsMsg:empty { display: none; }
+.comptaExport { display: flex; gap: 8px; }
+:root:root:root .comptaExport .cmpBtn { flex: 1 1 0; width: auto; min-width: 0; padding: 0 8px; }
+.comptaDelta { display: block; font-weight: 600; color: var(--warn-gold); }

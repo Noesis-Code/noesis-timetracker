@@ -29,17 +29,50 @@ const text = (v, max) => (typeof v === 'string' && v.trim().length > 0 && v.trim
 // N° de taxe : facultatif, 30 caractères au plus, lettres, chiffres, espaces et tirets.
 const taxNo = (v) => (v === undefined || v === null || v === '' ? '' : (typeof v === 'string' && v.trim().length <= 30 && /^[A-Za-z0-9 -]+$/.test(v.trim()) ? v.trim() : null));
 
+// Plage demandée : `from` + `to` (AAAA-MM-JJ, 3660 jours au plus), ou `gran` (day | week | period | month | year) + `ref` (un jour de la plage),
+// ou `month` (AAAA-MM, appels existants). Retourne null si invalide.
+function rangeOfReq(req) {
+  const q = req.query;
+  if (q.from !== undefined || q.to !== undefined) {
+    if (!c.isDate(q.from) || !c.isDate(q.to) || q.from > q.to || (Date.parse(q.to) - Date.parse(q.from)) / 86400000 > 3660) return null;
+    return { gran: 'custom', from: q.from, to: q.to, n: null };
+  }
+  if (q.gran !== undefined) return c.GRANS.includes(q.gran) && c.isDate(q.ref) ? c.rangeOf(q.gran, q.ref) : null;
+  return c.isMonth(q.month) ? c.rangeOf('month', q.month + '-01') : null;
+}
+const BAD_RANGE = 'Période invalide (mois AAAA-MM, ou from et to AAAA-MM-JJ, ou gran et ref).';
 router.get('/compta/journal', (req, res) => {
-  if (!c.isMonth(req.query.month)) return bad(res, 'Mois invalide (AAAA-MM).');
-  handle(res, () => c.journal(req.userId, req.aid, req.query.month));
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  handle(res, () => c.journal(req.userId, req.aid, r));
 });
 router.get('/compta/summary', (req, res) => {
-  if (!c.isMonth(req.query.month)) return bad(res, 'Mois invalide (AAAA-MM).');
-  handle(res, () => c.summary(req.userId, req.aid, req.query.month));
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  handle(res, () => c.summary(req.userId, req.aid, r, req.query.compare === '1'));
 });
 router.get('/compta/results', (req, res) => {
-  if (!c.isMonth(req.query.month)) return bad(res, 'Mois invalide (AAAA-MM).');
-  handle(res, () => c.results(req.userId, req.aid, req.query.month));
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  handle(res, () => c.results(req.userId, req.aid, r));
+});
+
+// Saisie rapide : « 42,50 Tim Hortons » ou « Tim Hortons 42,50 » (voir compta.parseQuick pour les valeurs par défaut).
+router.post('/compta/quick', (req, res) => {
+  const t = (req.body || {}).text;
+  if (typeof t !== 'string' || !t.trim()) return bad(res, 'Indiquez le montant et le fournisseur, par exemple « 42,50 Tim Hortons ».');
+  if (t.length > 200) return bad(res, 'Texte trop long.');
+  handle(res, () => c.quickEntry(req.userId, req.aid, t));
+});
+
+// Exports (lecture seule, aucun envoi à un tiers, rien de journalisé) : format = csv (saisies) | journal (écritures en partie double) | pdf (page imprimable).
+router.get('/compta/export', (req, res) => {
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  const fmt = req.query.format;
+  if (!['csv', 'journal', 'pdf'].includes(fmt)) return bad(res, 'Format invalide (csv, journal ou pdf).');
+  try {
+    res.set('Cache-Control', 'no-store');
+    if (fmt === 'pdf') return res.type('html').send(c.exportPage(req.userId, req.aid, r, 'Comptabilité'));
+    const body = fmt === 'csv' ? c.exportSaisies(req.userId, req.aid, r) : c.exportJournal(req.userId, req.aid, r);
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="compta-' + (fmt === 'csv' ? 'saisies' : 'journal') + '-' + r.from + '_' + r.to + '.csv"').send(body);
+  } catch (e) { res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 
 router.post('/compta/entries', (req, res) => {

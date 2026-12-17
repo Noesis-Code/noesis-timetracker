@@ -45,9 +45,9 @@ function client(base, tz) {
     const res = await fetch(base + url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [];
     if (sc.length) cookie = sc.map((c) => c.split(';')[0]).join('; ');
-    let json = null;
-    try { json = await res.json(); } catch (e) { /* corps non JSON */ }
-    return { status: res.status, body: json, headers: res.headers };
+    let json = null, raw = '';
+    try { raw = Buffer.from(await res.arrayBuffer()).toString('utf8'); json = JSON.parse(raw); } catch (e) { /* corps non JSON : `text` le garde (exports CSV, pages) */ }
+    return { status: res.status, body: json, text: raw, headers: res.headers };
   }
   // Connexion par code (10 déc. 2026) : demande le code, le lit dans le dossier des courriels de test, puis le soumet (avec le mot de passe si le compte en a un).
   async function codeLogin(email, password) {
