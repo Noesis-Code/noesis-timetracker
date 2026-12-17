@@ -119,7 +119,8 @@ router.get('/compta/entries/:id/receipt', (req, res) => {
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' }[r.mimeType];
     const safe = r.fileName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'facture.' + ext;
     res.set({ 'Content-Type': r.mimeType, 'Content-Length': r.data.length, 'Content-Disposition': 'inline; filename="' + safe + '"; filename*=UTF-8\'\'' + encodeURIComponent(r.fileName),
-      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox" });
+      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    if (r.mimeType !== 'application/pdf') res.set('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"); // pas de sandbox sur un PDF : le visionneur de PDF de Chrome refuse en général d'afficher un document sandboxé (supposition à tester sur appareil) ; le type vient d'une liste fermée, vérifié sur les premiers octets, avec nosniff
     res.send(r.data);
   } catch (e) {
     if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code });
