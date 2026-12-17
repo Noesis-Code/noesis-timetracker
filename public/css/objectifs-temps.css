@@ -134,3 +134,13 @@
 .otCross { stroke: var(--cmp-dash); stroke-width: 1; stroke-dasharray: 3 3; fill: none; } /* réticule : même pointillé que les boutons pointillés de l'app (1px dashed = 3 px de trait, 3 px d'espace) */
 .otCrTag { fill: var(--text); }
 .otCrTxt { fill: var(--bg); }
+
+/* Chrono : total blanc, barre choisie, fiche de détails, choix Lignes / Barres */
+.otTot { stroke: var(--text); }
+.otTotDot { fill: var(--text); }
+.otSelBar { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.otPanel { fill: var(--bg); fill-opacity: .94; stroke: var(--sep); stroke-width: 1; }
+.otPanelT { fill: var(--text-light); }
+.otPanelB { fill: var(--text); }
+.otStyle { display: flex; gap: 8px; padding: 4px 0 12px; }
+.otStyle .otOpt { flex: 1; justify-content: center; }

@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: {}, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false };
+    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: {}, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
@@ -159,6 +159,60 @@
     return true;
   }
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
+  // ---------- Chrono : tracé dédié (lignes par activité + total blanc, ou barres empilées) ----------
+  var chBars = [], CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
+  function chRows(c) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
+    var ds = {};
+    c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; r.t += p.own; } }); });
+    var rows = Object.keys(ds).map(function (k) { return ds[k]; }).sort(function (a, b) { return a.d - b.d; });
+    rows.forEach(function (r) { r.x = c.pos(r.d); });
+    return rows.filter(function (r) { return r.x > -60 && r.x < c.W + 60; });
+  }
+  function hh(v) { return (Math.round(v * 10) / 10 + '').replace('.', ',') + ' h'; }
+  function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
+  function chronoPaint(c) {
+    var rows = chRows(c), out = '', i; chBars = [];
+    if (st.cstyle === 'B') {
+      var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
+      rows.forEach(function (r) {
+        if (r.t <= 0) return; var acc = 0; chBars.push({ d: r.d, x: r.x, w: bw });
+        c.L2.forEach(function (Lk, k) { var v = r.v[k]; if (!v) return; var y1 = c.yS(acc + v), y2 = c.yS(acc); out += '<rect x="' + (r.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(.5, y2 - y1 - 1) + '" rx="2" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + (st.selBar != null && st.selBar !== r.d ? .4 : 1) + '"/>'; acc += v; });
+      });
+      return out;
+    }
+    function line(get, col, cls, wd) {
+      var seg = [], res = '';
+      function flush() { if (seg.length > 1) res += '<polyline points="' + seg.join(' ') + '" fill="none" ' + (cls ? 'class="' + cls + '"' : 'style="stroke:' + col + '"') + ' stroke-width="' + wd + '" stroke-linejoin="round" stroke-linecap="round"/>'; else if (seg.length === 1) { var q = seg[0].split(','); res += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + (wd * .9) + '" ' + (cls ? 'class="' + cls + 'Dot"' : 'style="fill:' + col + '"') + '/>'; } seg = []; }
+      rows.forEach(function (r) { var v = get(r); if (v > 0) seg.push(r.x + ',' + c.yS(v)); else flush(); }); flush(); return res;
+    }
+    c.L2.forEach(function (Lk, k) { out += line(function (r) { return r.v[k] || 0; }, esc(Lk.L.color || ''), '', 1.5); });
+    return out + line(function (r) { return r.t; }, '', 'otTot', 2.2); // total : ligne blanche
+  }
+  function chronoOverlay(c) {
+    var rows = chRows(c), o = '';
+    if (st.cstyle === 'B') {
+      var r = null; rows.forEach(function (q) { if (q.d === st.selBar) r = q; });
+      if (!r || r.t <= 0) return '';
+      var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
+      o += '<rect class="otSelBar" x="' + (r.x - bw / 2 - 1.5) + '" y="' + (c.yS(r.t) - 1.5) + '" width="' + (bw + 3) + '" height="' + (c.yS(0) - c.yS(r.t) + 3) + '" rx="3"/>';
+      var items = []; for (var k = c.L2.length - 1; k >= 0; k--) if (r.v[k]) items.push({ n: c.L2[k].L.name || '', v: r.v[k], col: esc(c.L2[k].L.color || '') });
+      var pw2 = Math.min(220, c.xR - c.pL - 8), ph = 34 + items.length * 16, px = c.pL + 4, py = 6;
+      o += '<g><rect class="otPanel" x="' + px + '" y="' + py + '" width="' + pw2 + '" height="' + ph + '" rx="8"/><text class="otPanelT" x="' + (px + 10) + '" y="' + (py + 14) + '" font-size="10">' + esc(chLabel(r.d)) + '</text><text class="otPanelB" x="' + (px + 10) + '" y="' + (py + 31) + '" font-size="13" font-weight="700">' + esc(tr('Total')) + '</text><text class="otPanelB" x="' + (px + pw2 - 10) + '" y="' + (py + 31) + '" font-size="13" font-weight="700" text-anchor="end">' + hh(r.t) + '</text>';
+      items.forEach(function (it, j) { var yy = py + 49 + j * 16; o += '<circle cx="' + (px + 13) + '" cy="' + (yy - 3.5) + '" r="3.5" style="fill:' + it.col + '"/><text class="otPanelT" x="' + (px + 22) + '" y="' + yy + '" font-size="11">' + esc(it.n.length > 20 ? it.n.slice(0, 19) + '…' : it.n) + '</text><text class="otPanelB" x="' + (px + pw2 - 10) + '" y="' + yy + '" font-size="11" text-anchor="end">' + hh(it.v) + '</text>'; });
+      return o + '</g>';
+    }
+    if (!st.cross || !rows.length) return '';
+    var best = null, bd = 1e9; rows.forEach(function (q) { var dd = Math.abs(q.x - st.cross.x); if (dd < bd) { bd = dd; best = q; } });
+    if (!best) return '';
+    o += '<line class="otCross" x1="' + best.x + '" y1="4" x2="' + best.x + '" y2="' + c.Lc + '"/>';
+    var tags = []; c.L2.forEach(function (Lk, k) { if (best.v[k]) tags.push({ y: c.yS(best.v[k]), txt: hh(best.v[k]), col: esc(Lk.L.color || '') }); });
+    if (best.t > 0) tags.push({ y: c.yS(best.t), txt: hh(best.t), tot: true });
+    tags.sort(function (a, b) { return a.y - b.y; }); tags.forEach(function (g, q) { g.ty = Math.max(14, Math.min(c.Lc - 8, g.y)); if (q && g.ty < tags[q - 1].ty + 17) g.ty = tags[q - 1].ty + 17; });
+    var wT = c.W - c.xR - 2;
+    tags.forEach(function (g) { o += g.tot ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (g.ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (g.ty + 3.5) + '" font-size="10" text-anchor="middle">' + g.txt + '</text>' : '<rect class="otTagBg" x="' + (c.xR + 2) + '" y="' + (g.ty - 8) + '" width="' + wT + '" height="16" rx="4" style="stroke:' + g.col + '" stroke-width="1.2"/><text x="' + (c.xR + 2 + wT / 2) + '" y="' + (g.ty + 3.5) + '" style="fill:' + g.col + '" font-size="10" text-anchor="middle">' + g.txt + '</text>'; });
+    var dl = chLabel(best.d), dw = dl.length * 6 + 14, dx = cl(best.x, c.pL + dw / 2, c.W - dw / 2);
+    return o + '<rect class="otCrTag" x="' + (dx - dw / 2) + '" y="' + (c.Lc + 4) + '" width="' + dw + '" height="16" rx="4"/><text class="otCrTxt" x="' + dx + '" y="' + (c.Lc + 15.5) + '" font-size="10" text-anchor="middle">' + esc(dl) + '</text>';
+  }
   function draw() {
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
@@ -200,6 +254,7 @@
         }
       }
     }
+    var CH = st.param === 'chrono'; // Chrono : tracé dédié (lignes par activité + total, ou barres empilées), sans halo ni points
     // Activités affichées : positions en pixels, valeur propre de chaque point (le périodique passe de la valeur de l'annuel à la sienne avec le zoom).
     var L2 = vis.map(function (L, k) {
       // Hors de la plage de ses valeurs réelles, un point n'a pas de valeur à lui : il ne prolonge pas la courbe (jamais de valeur reprise d'ailleurs) et s'efface avec un paramètre.
@@ -225,7 +280,7 @@
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
     // Remplissages (cumulatif) : une bande par activité entre sa courbe et celle du dessous, halo doux vertical de sa couleur (opaque en haut, transparent en bas). Dessinées de la plus haute à la plus basse : chaque bande recouvre le fond de la précédente, aucun mélange de couleurs.
     var defs = '';
-    L2.forEach(function (Lk) {
+    (CH ? [] : L2).forEach(function (Lk) {
       var k = Lk.k, cc = Lk.cc, all = Lk.all, col = esc(Lk.L.color || ''), lx = Lk.lx, endX = lx, fx = Math.max(all[0].m, instX + 1);
       var noG = perOf(all[0].m) <= perOf(instX), gx1 = noG ? fx - 1 : instX, sp2 = Math.max(endX + FADE - gx1, 2), o1 = cl((fx - gx1) / sp2, 0, 1), o2 = cl((lx - gx1) / sp2, o1, 1), o3 = Math.min(1, o2 + .5 / sp2);
       var GR = function (id, c, stops) { return '<linearGradient id="' + id + k + '" gradientUnits="userSpaceOnUse" x1="' + gx1 + '" y1="0" x2="' + (endX + FADE) + '" y2="0">' + stops.map(function (q) { return '<stop offset="' + q[0] + '" ' + (c ? 'style="stop-color:' + c + '"' : 'class="otStopT"') + ' stop-opacity="' + q[1] + '"/>'; }).join('') + '</linearGradient>'; };
@@ -238,12 +293,12 @@
     });
     o += '<defs>' + defs + '</defs>';
     var s = '', pmA = pw >= .999 ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
-    for (var idx = L2.length - 1; idx >= 0; idx--) { // de la bande du haut à celle du bas ; « Comparer » : courbes libres, sans remplissage
+    for (var idx = (CH ? 0 : L2.length) - 1; idx >= 0; idx--) { // de la bande du haut à celle du bas ; « Comparer » : courbes libres, sans remplissage
       var Lf = L2[idx], k = Lf.k, fo = st.cmp || !Lf.L.hasV ? 0 : pw;
       if (fo > .001) s += '<g opacity="' + fo + '" mask="url(#otFm' + k + ')"><use href="#otAd' + k + '" class="otBgFill"/><g' + pmA + '><use href="#otAd' + k + '" style="fill:url(#otVg' + k + ')"/></g></g>';
     }
     // Courbes, traits et points de chaque activité (au-dessus de tous les remplissages).
-    L2.forEach(function (Lk) {
+    (CH ? [] : L2).forEach(function (Lk) {
       var L = Lk.L, k = Lk.k, col = esc(L.color || ''), t2 = '';
       if (pw > .02) t2 += '<path d="' + Lk.ld + '" fill="none" style="stroke:url(#otSt' + k + ')" stroke-width="1.5" stroke-linejoin="round" opacity="' + pw + '"/>';
       var hw = 3, hh = 3; // points fins sur la courbe (les anciennes barres verticales de la chronologie n'existent plus)
@@ -268,10 +323,11 @@
       }
       if (L.hasV && pw > .02) s += '<g opacity="' + pw + '"' + pmA + '>' + t2 + '</g>';
     });
+    if (CH) s += chronoPaint({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
     o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)"' + (ana < .999 ? ' filter="url(#otGry)"' : '') + '><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
     // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
-    if (pw > .02 && pd) {
+    if (pw > .02 && pd && !CH) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
       L2.forEach(function (Lk) {
         if (!Lk.L.hasV) return;
@@ -288,7 +344,8 @@
       });
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
-    if (st.cross) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
+    if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
+    if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
       var cd = Math.round(dayAt(cl(st.cross.x, pL, xR))), cxp = pos(cd), cyp = cl(st.cross.y, yTop, Lc), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
       var dl = new Date((st.today + cd) * DAY).toLocaleDateString(lg, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dw = dl.length * 6 + 14, dx = cl(cxp, pL + dw / 2, W - dw / 2);
       o += '<line class="otCross" x1="' + cxp + '" y1="4" x2="' + cxp + '" y2="' + Lc + '"/>';
@@ -345,7 +402,7 @@
         pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - py) / geo.ppd } : null;
         light(mode === 'dates', mode === 'valeurs');
         if (!mode) { var t0 = Date.now(), cx0 = px, cy0 = py; window.clearTimeout(crTm); crTm = window.setTimeout(function () { // appui long (500 ms, comme les activités) : le réticule apparaît sous le doigt
-          if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1) return;
+          if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1 || (st.param === 'chrono' && st.cstyle === 'B')) return;
           tap.ok = false; cr = true; st.cross = { x: cx0, y: cy0 }; kick();
         }, 500); }
       } else { window.clearTimeout(crTm); mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
@@ -378,6 +435,10 @@
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
     var r = plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }, x = cx - r.left, y = cy - r.top, best = null, bd = 22;
+    if (st.param === 'chrono' && st.cstyle === 'B') { // barres : toucher une barre la choisit (détails en haut), toucher ailleurs la retire
+      var hit = null, hd = 1e9; chBars.forEach(function (b) { var dd = Math.abs(b.x - x); if (dd <= Math.max(b.w / 2 + 8, 14) && dd < hd) { hd = dd; hit = b; } });
+      st.selBar = hit && hit.d !== st.selBar ? hit.d : null; schedule(); return;
+    }
     hits.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d <= bd) { bd = d; best = h; } });
     if (best && best.id != null) openObjectif(best.id);
   }
@@ -595,7 +656,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; if (st.param === 'chrono') prepare(); renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
+  function setScale(k) { st.scale = k; st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); showBand();
@@ -618,8 +679,13 @@
     var hs = headSearch(st.vq, tr('Rechercher un volet'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
     showSheet('par', '', nodes, foot); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
+  function chStyleRow() { // Chrono : lignes par activité ou barres empilées
+    var row = el('div', 'otStyle');
+    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
+    return [el('div', 'otLabel', tr('Affichage')), row];
+  }
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat([el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chStyleRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, null); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
