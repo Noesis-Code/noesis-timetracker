@@ -106,6 +106,30 @@ router.post('/compta/entries/:id/cancel', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   handle(res, () => c.cancel(req.userId, req.aid, id));
 });
+// Justificatif (facture) d'une saisie : un seul fichier, remplacé par un nouvel envoi. Corps { activityId, dataUrl, fileName, mimeType }.
+router.put('/compta/entries/:id/receipt', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.putReceipt(req.userId, req.aid, id, req.body));
+});
+router.get('/compta/entries/:id/receipt', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  try {
+    const r = c.getReceipt(req.userId, req.aid, id);
+    if (!c.RECEIPT_TYPES.includes(r.mimeType)) return res.status(404).json({ error: 'Aucune facture pour cette saisie.' });
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' }[r.mimeType];
+    const safe = r.fileName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'facture.' + ext;
+    res.set({ 'Content-Type': r.mimeType, 'Content-Length': r.data.length, 'Content-Disposition': 'inline; filename="' + safe + '"; filename*=UTF-8\'\'' + encodeURIComponent(r.fileName),
+      'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox" });
+    res.send(r.data);
+  } catch (e) {
+    if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code });
+    res.status(500).json({ error: 'Erreur du serveur.' });
+  }
+});
+router.delete('/compta/entries/:id/receipt', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.deleteReceipt(req.userId, req.aid, id));
+});
 router.put('/compta/months/:month/lock', (req, res) => {
   if (!c.isMonth(req.params.month)) return bad(res, 'Mois invalide (AAAA-MM).');
   if (!req.body || typeof req.body.locked !== 'boolean') return bad(res, 'Indiquez verrouillé ou non.');

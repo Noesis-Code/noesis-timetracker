@@ -1,6 +1,8 @@
 // Test fonctionnel HTTP : module Comptabilité (lot 1), activé PAR ACTIVITÉ : équilibre, taxes, paiement, annulation par écriture inverse,
 // mois verrouillé, isolation entre activités et entre comptes, entrées invalides. Usage : node test/fonctionnel-compta.js (serveur réel, données temporaires).
 const { startServer, makeCounter, newUser, client } = require('./fonctionnel-lib');
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
 const T = makeCounter(); const assert = T.assert;
 
 (async () => {
@@ -139,11 +141,91 @@ const T = makeCounter(); const assert = T.assert;
     assert((await ex(B, 'csv')).status === 403 && (await o.c.get(`/api/compta/export?activityId=${A}&format=csv&from=2026-01-01&to=2026-01-31`)).status === 403 && (await client(s.base).get(`/api/compta/export?activityId=${A}&format=csv&from=2026-01-01&to=2026-01-31`)).status === 401, 'export : cloisonnement (403) et session (401)');
     assert(!(await o.c.get(`/api/compta/export?activityId=${B}&format=csv&from=2026-01-01&to=2026-12-31`)).text.includes('Proprio'), 'export : aucune écriture d’un autre compte');
 
+    // Justificatif (facture importée) : un fichier par saisie, conservé, lisible, cloisonné
+    const durl = (mime, buf) => `data:${mime};base64,${Buffer.from(buf).toString('base64')}`;
+    const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'), PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 2)]);
+    const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(20, 3)]);
+    const rcpt = (a, id, extra) => `/api/compta/entries/${id}/receipt?activityId=${a}${extra || ''}`;
+    const put = (cl, a, id, mime, buf, name) => cl.put(rcpt(a, id), body(a, { dataUrl: durl(mime, buf), fileName: name || 'facture.pdf', mimeType: mime }));
+    const r1 = (await c.post('/api/compta/entries', body(A, { type: 'ach', date: '2026-03-10', supplier: 'Papeterie', category: '6400', amount: 2000, taxMode: 'detaxe', paid: false, receipt: true }))).body;
+    assert(r1.receipt === false && r1.receiptFile === null, 'saisie sans fichier : « sans facture » (le booléen envoyé ne compte plus)');
+    assert((await c.get(rcpt(A, r1.id))).status === 404, 'aucune facture : lecture 404');
+    const pu = await put(c, A, r1.id, 'application/pdf', PDF, 'facture-papeterie.pdf');
+    assert(pu.status === 200 && pu.body.receipt === true && pu.body.receiptFile.fileName === 'facture-papeterie.pdf' && pu.body.receiptFile.mimeType === 'application/pdf' && pu.body.receiptFile.size === PDF.length, 'envoi PDF : saisie « facture jointe » (nom, type, taille)');
+    const gr = await c.get(rcpt(A, r1.id));
+    assert(gr.status === 200 && gr.headers.get('content-type') === 'application/pdf' && /^inline;/.test(gr.headers.get('content-disposition')) && gr.headers.get('x-content-type-options') === 'nosniff' && /private/.test(gr.headers.get('cache-control')) && /no-store/.test(gr.headers.get('cache-control')) && gr.text === PDF.toString('utf8'), 'lecture : binaire identique, type validé, inline, nosniff, private no-store');
+    const jl = (await c.get('/api/compta/journal' + q(A, '2026-03'))).body.entries.find((e) => e.id === r1.id);
+    assert(jl.receipt === true && jl.receiptFile.fileName === 'facture-papeterie.pdf' && !('data' in jl.receiptFile), 'journal : présence réelle du fichier, sans le contenu');
+    assert((await ex(A, 'csv', 'from=2026-03-01&to=2026-03-31')).text.includes(';Jointe;'), 'export CSV : colonne Facture « Jointe » depuis le fichier réel');
+    const rp = await put(c, A, r1.id, 'image/png', PNG, 'photo.png');
+    assert(rp.status === 200 && rp.body.receiptFile.mimeType === 'image/png' && (await c.get(rcpt(A, r1.id))).headers.get('content-type') === 'image/png', 'remplacement : le nouveau fichier remplace l’ancien (un seul par saisie)');
+    assert((await put(c, A, r1.id, 'image/jpeg', JPG, 'x.jpg')).status === 200 && (await put(c, A, r1.id, 'image/heic', HEIC, 'x.heic')).status === 200 && (await put(c, A, r1.id, 'image/webp', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(8)]), 'x.webp')).status === 200, 'JPEG, HEIC et WebP acceptés (signature cohérente)');
+    // Refus : type, signature, taille, forme
+    const t1 = await put(c, A, r1.id, 'image/gif', Buffer.from('GIF89a......'), 'x.gif');
+    assert(t1.status === 400 && t1.body.code === 'justificatif_type' && /accepté/.test(t1.body.error), 'type refusé (GIF) : 400, message clair');
+    assert((await put(c, A, r1.id, 'text/html', Buffer.from('<script>alert(1)</script>'), 'x.html')).status === 400 && (await put(c, A, r1.id, 'image/svg+xml', Buffer.from('<svg/>'), 'x.svg')).status === 400, 'HTML et SVG refusés');
+    const sg = await put(c, A, r1.id, 'application/pdf', Buffer.from('<html>pas un pdf</html>'), 'faux.pdf');
+    assert(sg.status === 400 && sg.body.code === 'justificatif_signature', 'signature incohérente (HTML déguisé en PDF) : 400');
+    assert((await put(c, A, r1.id, 'image/png', JPG, 'x.png')).status === 400, 'signature incohérente (JPEG annoncé PNG) : 400');
+    const big = await put(c, A, r1.id, 'application/pdf', Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024 + 10, 32)]), 'gros.pdf');
+    assert(big.status === 400 && /lourd/.test(big.body.error), 'plus de 5 Mo : 400');
+    assert((await c.put(rcpt(A, r1.id), body(A, { dataUrl: 'pas une data url', fileName: 'x', mimeType: 'application/pdf' }))).status === 400 && (await c.put(rcpt(A, r1.id), body(A, {}))).status === 400 && (await c.put(rcpt(A, r1.id), body(A, { dataUrl: 'data:application/pdf;base64,', fileName: 'x', mimeType: 'application/pdf' }))).status === 400, 'corps invalide ou vide : 400');
+    assert((await c.put(rcpt(A, r1.id), body(A, { dataUrl: durl('image/png', PNG), fileName: 'x', mimeType: 'application/pdf' }))).status === 400, 'type annoncé différent de la data URL : 400');
+    assert((await c.get(rcpt(A, r1.id))).headers.get('content-type') === 'image/webp', 'les refus ne touchent pas au justificatif conservé');
+    assert((await c.get(`/api/compta/entries/abc/receipt?activityId=${A}`)).status === 400 && (await c.get(rcpt(A, 999999))).status === 404, 'identifiant invalide 400, inconnu 404');
+    // Types de saisie
+    assert((await put(c, A, enc.body.id, 'application/pdf', PDF)).status === 400, 'un encaissement ne porte pas de facture');
+    // Cloisonnement, 401, 403
+    assert((await put(c, A2, r1.id, 'application/pdf', PDF)).status === 404 && (await c.get(rcpt(A2, r1.id))).status === 404, 'autre activité du même compte : 404 (écriture et lecture)');
+    assert((await o.c.get(rcpt(A, r1.id))).status === 403 && (await put(o.c, A, r1.id, 'application/pdf', PDF)).status === 403 && (await o.c.del(rcpt(A, r1.id))).status === 403, 'autre compte, activité d’autrui : 403');
+    assert((await o.c.get(rcpt(B, r1.id))).status === 404 && (await put(o.c, B, r1.id, 'application/pdf', PDF)).status === 404 && (await o.c.del(rcpt(B, r1.id))).status === 404, 'autre compte, sa propre activité : la saisie d’autrui est introuvable (404)');
+    assert((await client(s.base).get(rcpt(A, r1.id))).status === 401 && (await client(s.base).put(rcpt(A, r1.id), body(A, { dataUrl: durl('application/pdf', PDF), fileName: 'x', mimeType: 'application/pdf' }))).status === 401 && (await client(s.base).del(rcpt(A, r1.id))).status === 401, 'sans session : 401');
+    // Mois verrouillé : ajout permis, remplacement et retrait refusés
+    const r2 = (await c.post('/api/compta/entries', body(A, { type: 'chg', date: '2026-04-05', supplier: 'Proprio', category: '6100', amount: 90000, taxMode: 'detaxe', paid: false }))).body;
+    const r3 = (await c.post('/api/compta/entries', body(A, { type: 'ach', date: '2026-04-06', supplier: 'Fournil', category: '1200', amount: 5000, taxMode: 'detaxe', paid: false }))).body;
+    await put(c, A, r3.id, 'application/pdf', PDF);
+    assert((await c.put('/api/compta/months/2026-04/lock', body(A, { locked: true }))).status === 200, 'avril verrouillé');
+    assert((await put(c, A, r2.id, 'application/pdf', PDF, 'retard.pdf')).status === 200, 'mois verrouillé : une facture arrivée en retard peut être ajoutée');
+    const lr = await put(c, A, r3.id, 'image/png', PNG);
+    assert(lr.status === 409 && lr.body.code === 'mois_verrouille' && (await c.del(rcpt(A, r3.id))).status === 409 && (await c.get(rcpt(A, r3.id))).headers.get('content-type') === 'application/pdf', 'mois verrouillé : remplacer ou retirer un justificatif déjà là = 409, fichier intact');
+    // Saisie annulée : facture consultable, plus modifiable
+    const ca = await c.post(`/api/compta/entries/${r3.id}/cancel`, body(A, {}));
+    assert(ca.status === 200 && ca.body.cancelled === true && ca.body.receipt === true, 'saisie annulée : garde sa facture');
+    assert((await c.get(rcpt(A, r3.id))).status === 200 && (await put(c, A, r3.id, 'image/png', PNG)).status === 409 && (await c.del(rcpt(A, r3.id))).status === 409, 'saisie annulée : facture consultable, ni remplacée ni retirée');
+    const r4 = (await c.post('/api/compta/entries', body(A, { type: 'ach', date: '2026-03-12', supplier: 'Annulée sans pièce', category: '6400', amount: 100, taxMode: 'detaxe', paid: false }))).body;
+    await c.post(`/api/compta/entries/${r4.id}/cancel`, body(A, {}));
+    assert((await put(c, A, r4.id, 'application/pdf', PDF)).status === 409, 'saisie annulée sans facture : on n’en ajoute plus');
+    await c.put('/api/compta/months/2026-04/lock', body(A, { locked: false }));
+    // Retrait
+    const dl = await c.del(rcpt(A, r1.id));
+    assert(dl.status === 200 && dl.body.receipt === false && dl.body.receiptFile === null && (await c.get(rcpt(A, r1.id))).status === 404 && (await c.del(rcpt(A, r1.id))).status === 404, 'retrait : fichier effacé, saisie « sans facture », second retrait 404');
+    const nodoc = (await c.get('/api/compta/journal' + q(A, '2026-03'))).body.entries.find((e) => e.id === r1.id);
+    assert(nodoc.receipt === false, 'liste : « sans justificatif » dérive de la présence réelle du fichier');
+    // Aucun contenu de facture dans les exports de saisies ; export de compte : fichiers en base64
+    assert(!(await ex(A, 'csv', 'from=2026-03-01&to=2026-04-30')).text.includes(PDF.toString('base64')), 'export CSV : aucun contenu de fichier');
+
+    // Loi 25 : la facture est dans l'export du compte (base64) et disparaît avec la suppression du compte
+    const z = await newUser(s.base, 'cpt3'), ZA = z.activityId;
+    await z.c.put('/api/activities/' + ZA, { userId: z.id, comptaOn: true });
+    const ze = (await z.c.post('/api/compta/entries', body(ZA, { type: 'ach', date: '2026-03-10', supplier: 'Export', category: '6400', amount: 100, taxMode: 'detaxe', paid: false }))).body;
+    await put(z.c, ZA, ze.id, 'application/pdf', PDF, 'export.pdf');
+    await z.c.post('/api/session/reauth', { password: 'Xk9#Longue-2026!' });
+    const xp = await z.c.get('/api/profile/export');
+    const xr = xp.body && xp.body.compta && xp.body.compta.receipts;
+    assert(xp.status === 200 && Array.isArray(xr) && xr.length === 1 && xr[0].entryId === ze.id && xr[0].fileName === 'export.pdf' && Buffer.from(xr[0].dataBase64, 'base64').equals(PDF), 'export du compte : la facture figure sous compta.receipts (base64)');
+    const dbc = new DatabaseSync(path.join(s.dir, 'noesis.db'));
+    assert(dbc.prepare('SELECT COUNT(*) AS n FROM compta_receipts WHERE userId = ?').get(z.id).n === 1, 'facture en base avant suppression');
+    assert((await z.c.del('/api/profile/' + z.id, { pin: 'Xk9#Longue-2026!' })).status === 200, 'suppression du compte');
+    assert(dbc.prepare('SELECT COUNT(*) AS n FROM compta_receipts WHERE userId = ?').get(z.id).n === 0 && dbc.prepare('SELECT COUNT(*) AS n FROM compta_receipts WHERE entryId = ?').get(ze.id).n === 0, 'suppression du compte : facture effacée en cascade');
+    dbc.close();
+
     // Éteindre n'efface rien
     await c.put('/api/activities/' + A, { userId: u.id, comptaOn: false });
     assert((await c.get('/api/compta/journal' + q(A, '2026-01'))).status === 403, 'activité éteinte : module masqué (403)');
     const offX = await c.get(`/api/compta/export?activityId=${A}&format=journal&from=2026-01-01&to=2026-01-31`);
     assert(offX.status === 403 && offX.body.code === 'compta_off' && (await c.post('/api/compta/quick', body(A, { text: '5 Test' }))).status === 403, 'activité éteinte : export et saisie rapide refusés (403 compta_off)');
+    assert((await c.get(rcpt(A, r3.id))).status === 403 && (await put(c, A, r3.id, 'application/pdf', PDF)).status === 403, 'activité éteinte : facture illisible et non modifiable (403)');
     await c.put('/api/activities/' + A, { userId: u.id, comptaOn: true });
     assert((await c.get('/api/compta/journal' + q(A, '2026-01'))).body.entries.length >= nBefore, 'rallumée : toutes les écritures sont là');
 

@@ -131,6 +131,7 @@ for (const t of ['horaire_availabilities', 'horaire_rotation', 'horaire_schedule
 P.compta_entries = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
+P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // factures importées (fichier conservé), exportées en base64
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
 P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
@@ -216,6 +217,8 @@ for (const [t, d] of Object.entries(P)) {
 for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t} SET communityId = (SELECT id FROM communities WHERE ownerId = ?) WHERE userId = ?`).run(B.id, B.id);
 // Réseau personnel : les notes et liens de B visent le contact de B (celui de A disparaît avec A, ses notes avec lui : voulu).
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
+// Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
+db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // pièce jointe de discussion de A avec un vrai fichier sur disque
 const filesDir = path.join(process.env.NOESIS_DATA_DIR, 'discussion-files');
 fs.mkdirSync(filesDir, { recursive: true });
