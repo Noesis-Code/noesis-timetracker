@@ -7,6 +7,7 @@
 // et chiffres séparés ; éteindre l'interrupteur de l'activité masque le module sans rien effacer.
 // Tables créées ici (additif, idempotent) : ON DELETE CASCADE vers users, donc effacées avec le compte. Fiche : docs/fonctionnalites/comptabilite.md
 const db = require('../db');
+const attachments = require('./attachments'); // validation partagée des pièces jointes (data URL, 5 Mo décodés)
 const goals = require('./goals'); // grille unique des périodes (premier lundi de janvier, 13 périodes de 28 jours) : jamais réécrite ici
 
 db.exec(`
@@ -51,6 +52,17 @@ CREATE TABLE IF NOT EXISTS compta_lock_log (
   by TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_compta_lock_log_user ON compta_lock_log(userId, activityId, month);
+CREATE TABLE IF NOT EXISTS compta_receipts (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  entryId INTEGER NOT NULL REFERENCES compta_entries(id) ON DELETE CASCADE,
+  fileName TEXT NOT NULL,
+  mimeType TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  createdAt TEXT NOT NULL,
+  PRIMARY KEY (userId, activityId, entryId)
+);
 `);
 
 // Plan comptable « Commerce » (comptes utilisés au lot 1).
@@ -124,12 +136,76 @@ function activePayment(userId, aid, id) {
   return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND linkId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY id DESC LIMIT 1').get(userId, aid, id, 'pay', 'saisie');
 }
 
+// ----- Justificatif (facture) : UN fichier par saisie, conservé tel quel (table compta_receipts), jamais journalisé, jamais envoyé à un tiers -----
+// Types acceptés, chacun vérifié contre les premiers octets du fichier (un nom ou un type annoncé ne suffit pas).
+const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
+const HEIF_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1'];
+function signatureOk(mime, b) {
+  if (mime === 'image/jpeg') return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (mime === 'image/png') return b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === 'image/webp') return b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return b.length > 5 && b.toString('latin1', 0, 5) === '%PDF-';
+  return b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp' && HEIF_BRANDS.includes(b.toString('latin1', 8, 12)); // heic / heif
+}
+// Valide le corps { dataUrl, fileName, mimeType } : data URL base64, 5 Mo décodés au plus (attachments.js), type permis, signature cohérente.
+function parseReceipt(body) {
+  const v = attachments.validateAttachmentPayload(body || {});
+  if (v.error) fail(400, v.error === 'Fichier vide.' ? 'Le fichier est vide.' : v.error === 'Fichier invalide.' ? 'Fichier invalide.' : 'Ce fichier est trop lourd (5 Mo au plus).', 'justificatif_invalide');
+  const m = /^data:([^;,]*)(;[^,]*)?;base64,([A-Za-z0-9+/]+={0,2})$/.exec(v.dataUrl);
+  if (!m) fail(400, 'Fichier invalide.', 'justificatif_invalide');
+  const mime = String(v.mimeType).toLowerCase().trim(), declared = m[1].toLowerCase();
+  if (!RECEIPT_TYPES.includes(mime) || (declared && declared !== mime)) fail(400, 'Ce type de fichier n’est pas accepté : choisissez une photo (JPEG, PNG, WebP, HEIC) ou un PDF.', 'justificatif_type');
+  const buf = Buffer.from(m[3], 'base64');
+  if (!buf.length) fail(400, 'Le fichier est vide.', 'justificatif_invalide');
+  if (!signatureOk(mime, buf)) fail(400, 'Le contenu du fichier ne correspond pas à son type : il n’a pas été enregistré.', 'justificatif_signature');
+  const name = String(v.fileName).replace(/[\u0000-\u001f\u007f\\/]/g, ' ').trim().slice(0, 120) || 'facture';
+  return { fileName: name, mimeType: mime, data: buf };
+}
+function receiptMeta(userId, aid, id) {
+  return db.prepare('SELECT fileName, mimeType, size FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').get(userId, aid, id) || null;
+}
+// Seules les saisies d'achat / de charge (source « saisie ») portent un justificatif. Le verrou d'un mois protège les ÉCRITURES, pas les pièces :
+// une facture arrivée en retard peut être ajoutée à une saisie d'un mois verrouillé, mais un justificatif déjà là ne s'y remplace ni ne s'y retire.
+// Une saisie annulée garde son justificatif (consultable) mais n'en reçoit plus et ne perd plus le sien.
+function receiptTarget(userId, aid, id, replacing) {
+  const e = loadEntry(userId, aid, id);
+  if (e.source !== 'saisie' || (e.type !== 'ach' && e.type !== 'chg')) fail(400, 'Seul un achat ou une charge porte une facture.');
+  if (e.revDate) fail(409, 'Cette saisie est annulée : sa facture reste consultable, mais ne change plus.', 'saisie_annulee');
+  if (replacing && isLocked(userId, aid, e.date.slice(0, 7))) fail(409, 'Ce mois est verrouillé : la facture déjà jointe ne peut ni être remplacée ni retirée.', 'mois_verrouille');
+  return e;
+}
+function putReceipt(userId, aid, id, body) {
+  const f = parseReceipt(body);
+  return tx(() => {
+    const e = receiptTarget(userId, aid, id, false);
+    if (receiptMeta(userId, aid, id)) receiptTarget(userId, aid, id, true);
+    db.prepare('INSERT OR REPLACE INTO compta_receipts (userId, activityId, entryId, fileName, mimeType, size, data, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, aid, id, f.fileName, f.mimeType, f.data.length, f.data, new Date().toISOString());
+    return view(e);
+  });
+}
+function getReceipt(userId, aid, id) {
+  loadEntry(userId, aid, id);
+  const r = db.prepare('SELECT fileName, mimeType, size, data FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').get(userId, aid, id);
+  if (!r) fail(404, 'Aucune facture pour cette saisie.');
+  return r;
+}
+function deleteReceipt(userId, aid, id) {
+  return tx(() => {
+    const e = receiptTarget(userId, aid, id, true);
+    if (!receiptMeta(userId, aid, id)) fail(404, 'Aucune facture pour cette saisie.');
+    db.prepare('DELETE FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').run(userId, aid, id);
+    return view(e);
+  });
+}
+
 function view(e) {
+  const rc = receiptMeta(e.userId, e.activityId, e.id);
   const lines = linesOf(e.id).map((l) => ({ account: l.account, name: ACCOUNTS[l.account], debit: l.debit, credit: l.credit }));
   const total = lines.reduce((s, l) => s + l.credit, 0);
   const out = {
     id: e.id, date: e.date, label: e.label, source: e.source, type: e.type, supplier: e.supplier, category: e.category,
-    taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: e.receipt === 1, linkId: e.linkId,
+    taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: !!rc, receiptFile: rc ? { fileName: rc.fileName, mimeType: rc.mimeType, size: rc.size } : null, linkId: e.linkId,
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
   if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; }
@@ -348,4 +424,4 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage };
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES };

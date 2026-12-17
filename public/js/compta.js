@@ -7,7 +7,7 @@
  * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
  * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
  * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats. Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
- * TMT.ui.addBtn, TMT.ui.attachBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
+ * TMT.ui.addBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
   'use strict';
   var root = document.getElementById('tab-compta');
@@ -265,16 +265,76 @@
     document.body.appendChild(veil);
     return { veil: veil, card: card, body: body, close: function () { veil.remove(); } };
   }
-  function openDetail(e) {
+  // ----- Facture importée (UN bouton « Importer » : le sélecteur natif du téléphone propose lui-même photo, photothèque ou fichier ; aucun menu dessiné ici, aucun attribut capture) -----
+  var MAX_RECEIPT = 5 * 1024 * 1024, RECEIPT_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
+  var EXT_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', pdf: 'application/pdf' };
+  function mimeOf(f) { var t = (f.type || '').toLowerCase(); if (t) return t; var x = /\.([a-z0-9]+)$/i.exec(f.name || ''); return x ? EXT_MIME[x[1].toLowerCase()] || '' : ''; }
+  function sizeLabel(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
+  function readUrl(blob) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { ko(new Error(tr('Fichier illisible.'))); }; r.readAsDataURL(blob); }); }
+  // Photo : côté long 1600 px, JPEG 0,85 (reste très en dessous de 5 Mo, facture toujours lisible). Petite image ou décodage impossible (HEIC hors Safari) : envoyée telle quelle.
+  function shrink(f) {
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+        if (k === 1 && f.size <= 1572864) return ok(null);
+        var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+        cv.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
+  }
+  function prepareFile(f) {
+    var mime = mimeOf(f);
+    if (RECEIPT_MIME.indexOf(mime) < 0) return Promise.reject(new Error(tr('Ce type de fichier n’est pas accepté : choisissez une photo ou un PDF.')));
+    return (/^image\/(jpeg|png|webp)$/.test(mime) ? shrink(f) : Promise.resolve(null)).then(function (b) {
+      var out = b ? 'image/jpeg' : mime, name = b ? (f.name || 'facture').replace(/\.[^.]*$/, '') + '.jpg' : (f.name || 'facture'), blob = new Blob([b || f], { type: out });
+      if (blob.size > MAX_RECEIPT) throw new Error(tr('Ce fichier est trop lourd (5 Mo au plus).'));
+      return readUrl(blob).then(function (u) { return { dataUrl: u, fileName: name, mimeType: out, size: blob.size, preview: out.indexOf('image/') === 0 ? URL.createObjectURL(blob) : '' }; });
+    });
+  }
+  function importBtn(label, onFile) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture
+    var btn = el('button', 'cmpBtn cmpBtnIdle comptaImportBtn'); btn.type = 'button';
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M6 4h12M12 20V8M7 13l5-5 5 5'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path); btn.appendChild(svg); btn.appendChild(el('span', null, tr(label)));
+    var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
+    btn.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; inp.value = ''; if (f) onFile(f, btn); });
+    var w = el('div', 'comptaImport'); w.appendChild(btn); w.appendChild(inp); return w;
+  }
+  function fileRow(o) { // o : { name, sub, mime, src, href?, aside }
+    var r = el(o.href ? 'a' : 'div', 'comptaFile');
+    if (o.href) { r.href = o.href; r.target = '_blank'; r.rel = 'noopener'; }
+    var th = el('span', 'comptaFileThumb', tr(o.mime === 'application/pdf' ? 'PDF' : 'PHOTO'));
+    if (o.src && o.mime.indexOf('image/') === 0) { var im = new Image(); im.alt = ''; im.onload = function () { th.textContent = ''; th.appendChild(im); }; im.src = o.src; }
+    var info = el('span', 'comptaFileInfo'); info.appendChild(el('b', null, o.name)); info.appendChild(el('span', 'comptaDetailSub', o.sub));
+    r.appendChild(th); r.appendChild(info); r.appendChild(o.aside); return r;
+  }
+  function receiptUrl(id) { return '/api/compta/entries/' + id + '/receipt?activityId=' + S.act; }
+
+  function openDetail(e, note) {
     var m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
     if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
     if (e.type === 'ach' || e.type === 'chg') {
       var inv = el('div', 'comptaFacts');
-      [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : tr('À payer')], ['Facture', tr(e.receipt ? 'Jointe' : 'Absente')]].concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
+      [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : tr('À payer')], ].concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
       m.body.appendChild(inv);
+      var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Facture'))); m.body.appendChild(fb);
+      if (e.receipt && e.receiptFile) { // consultable même si la saisie est annulée : ouverte dans le visualiseur du navigateur
+        fb.appendChild(fileRow({ name: e.receiptFile.fileName, sub: tr('Toucher pour ouvrir'), mime: e.receiptFile.mimeType, src: receiptUrl(e.id), href: receiptUrl(e.id), aside: el('span', 'comptaFileAside', tr('Voir')) }));
+      } else if (e.cancelled || e.source !== 'saisie') fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
+      else fb.appendChild(importBtn('Importer', function (f, btn) {
+        btn.disabled = true; msg.textContent = '';
+        prepareFile(f).then(function (p) { return call('PUT', '/api/compta/entries/' + e.id + '/receipt', { activityId: S.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); })
+          .then(function (v) { m.close(); load(); openDetail(v); }, function (er) { msg.textContent = er.message; btn.disabled = false; });
+      }));
     }
-    var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg);
+    var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg); if (note) msg.textContent = note;
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
     if ((e.type === 'ach' || e.type === 'chg') && !e.cancelled && !e.paid) {
       var pay = el('button', 'cmpBtn', tr('Enregistrer le paiement')); pay.type = 'button';
@@ -293,7 +353,7 @@
 
   // ----- Nouvelle saisie (sans lecture de facture) -----
   function openForm() {
-    var F = { type: 'ach', date: todayIso(), supplier: '', category: '1200', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, receipt: false, card: '', cash: '' };
+    var F = { type: 'ach', date: todayIso(), supplier: '', category: '1200', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, file: null, card: '', cash: '' };
     var m = modal(tr('Nouvelle saisie')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.body.appendChild(b); m.body.appendChild(msg);
     var save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
@@ -338,8 +398,17 @@
           if (miss) b.appendChild(el('p', 'comptaWarn', tr('N° de taxe absent : la saisie sera marquée, vous pourrez l’enregistrer.')));
         }
         b.appendChild(seg('Paiement', [[true, 'Déjà payée'], [false, 'À payer']], function () { return F.paid; }, function (v) { F.paid = v; }));
-        var att = el('div', 'comptaAttach'); var st = el('span', null, tr(F.receipt ? 'Facture jointe' : 'Aucune facture jointe'));
-        att.appendChild(TMT.ui.attachBtn(function (files) { F.receipt = files.length > 0; st.textContent = tr('Facture jointe'); }, { label: tr('Joindre la facture') })); att.appendChild(st); b.appendChild(att);
+        var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Facture')));
+        if (F.file) {
+          var rm = el('button', 'comptaFileRm', tr('Retirer')); rm.type = 'button';
+          rm.addEventListener('click', function () { if (F.file.preview) URL.revokeObjectURL(F.file.preview); F.file = null; paint(); });
+          fb.appendChild(fileRow({ name: F.file.fileName, sub: sizeLabel(F.file.size) + ' · ' + tr('importée'), mime: F.file.mimeType, src: F.file.preview, aside: rm }));
+        }
+        fb.appendChild(importBtn(F.file ? 'Remplacer' : 'Importer', function (f, btn) {
+          btn.disabled = true; msg.textContent = '';
+          prepareFile(f).then(function (p) { if (F.file && F.file.preview) URL.revokeObjectURL(F.file.preview); F.file = p; paint(); }, function (er) { msg.textContent = er.message; btn.disabled = false; });
+        }));
+        b.appendChild(fb);
       }
       refresh();
     }
@@ -347,9 +416,20 @@
     TMT.ui.dockEnregistrer(save, m.veil); // R50 : le bouton remplace la barre des volets tant que la fenêtre est ouverte
     save.addEventListener('click', function () {
       var body = F.type === 'enc' ? { type: 'enc', date: F.date, card: toCents(F.card || '0'), cash: toCents(F.cash || '0') }
-        : { type: F.type, date: F.date, supplier: F.supplier.trim(), category: F.category, amount: toCents(F.amount), taxMode: F.taxMode, tpsNo: F.tpsNo.trim(), tvqNo: F.tvqNo.trim(), paid: F.paid, receipt: F.receipt };
+        : { type: F.type, date: F.date, supplier: F.supplier.trim(), category: F.category, amount: toCents(F.amount), taxMode: F.taxMode, tpsNo: F.tpsNo.trim(), tvqNo: F.tvqNo.trim(), paid: F.paid };
       body.activityId = S.act; save.disabled = true;
-      call('POST', '/api/compta/entries', body).then(function () { m.close(); S.page = 'saisies'; return load(); }, function (e) { msg.textContent = e.message; save.disabled = false; });
+      var file = F.type === 'enc' ? null : F.file;
+      call('POST', '/api/compta/entries', body).then(function (made) {
+        if (!file) return null;
+        return call('PUT', '/api/compta/entries/' + made.id + '/receipt', { activityId: S.act, dataUrl: file.dataUrl, fileName: file.fileName, mimeType: file.mimeType })
+          .then(function () { return null; }, function () { return made; }); // la saisie reste créée ; sinon on ouvre son détail pour réessayer
+      }).then(function (failed) {
+        if (file && file.preview) URL.revokeObjectURL(file.preview);
+        m.close(); S.page = 'saisies';
+        var p = load();
+        if (failed) openDetail(failed, tr('La saisie est enregistrée, mais la facture n’a pas pu être envoyée. Touchez Importer pour réessayer.'));
+        return p;
+      }, function (e) { msg.textContent = e.message; save.disabled = false; });
     });
   }
 
