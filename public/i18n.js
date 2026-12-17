@@ -434,6 +434,11 @@
     'Saisies': 'Entries',
     'Journal': 'Journal',
     'Résultats': 'Results',
+    // Outils de la Comptabilité (17 déc. 2026)
+    'Outils': 'Tools', 'Comparer avec la période précédente': 'Compare with the previous period', 'Saisie rapide': 'Quick entry', 'Montant · fournisseur…': 'Amount · supplier…', 'Exporter': 'Export',
+    'Sem.': 'Wk', 'préc.': 'prev.', 'Enregistré': 'Saved', 'avant taxes': 'before tax',
+    'Période précédente': 'Previous period', 'Période suivante': 'Next period', 'Saisies du mois': 'Entries this month', 'Aucune saisie sur cette période.': 'No entries in this period.', 'Aucune écriture sur cette période.': 'No journal entries in this period.',
+    'Autorisez l’ouverture de la page pour enregistrer en PDF.': 'Allow the page to open to save it as a PDF.',
     'Mois précédent': 'Previous month',
     'Mois suivant': 'Next month',
     'Charges': 'Expenses',

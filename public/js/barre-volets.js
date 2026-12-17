@@ -7,7 +7,8 @@
  * Règle Q1 : au moins un des volets Chrono, Tâches, Objectifs ou Horaire reste dans la barre ; 5 volets visibles au plus (18 nov. 2026), le reste défile.
  * L'ordre est mémorisé par compte (localStorage) ; l'app s'ouvre sur l'onglet le plus à gauche (modules.js → TMT.navBar.firstTab).
  * Trade Tracker est un onglet ajoutable : l'ajouter connecte le module « trade » (TMT.modules.setTrade).
- * 26 oct. 2026 (Émilien) : volet Horaire (module « horaire »). */
+ * 26 oct. 2026 (Émilien) : volet Horaire (module « horaire »).
+ * 17 déc. 2026 (Gaspard) : dans l'écran Comptabilité, la pilule « Outils » (js/compta.js) occupe l'emplacement (mode « compta »), à droite du « + » qui garde sa place. */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
@@ -98,7 +99,8 @@
     var kind = actionKind(), nShown = visibleOrder().length;
     publishSlot();
     var bl = btnOf('bilan'), graph = !barOpen && !!bl && bl.classList.contains('active') && !!byId('tabbarGraph'); // volet Graphique : ses réglages (activité, temps, mesure) prennent la place de la pilule repliée
-    var mode = barOpen ? 'pill' : graph ? 'graph' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
+    var outils = !barOpen && shown(byId('tab-compta')) && !!slot.querySelector('.tabbarOutils'); // écran Comptabilité (js/compta.js) : sa pilule « Outils » prend la place de la pilule repliée, à droite du « + »
+    var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) fab.setAttribute('aria-expanded', String(barOpen));
@@ -135,7 +137,7 @@
   document.addEventListener('tmt:composer', syncAction);
   if (window.MutationObserver) {
     var mo = new MutationObserver(syncAction);
-    [document.documentElement, pill, byId('tab-goals'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
+    [document.documentElement, pill, byId('tab-goals'), byId('tab-compta'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
       if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'], subtree: n === pill });
     });
   }
