@@ -72,7 +72,8 @@
         if (d.start) d.start();
         d.nb.classList.remove('hidden');
         d.nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + top + 'px;width:' + cr.width + 'px;pointer-events:none;';
-        d.host.style.overflowX = 'hidden';
+        // Page principale (#content) : « clip » et non « hidden » — hidden en fait un conteneur de défilement qui coupe aussi vers le HAUT, donc le titre « Quelle activité ? » (placé sur la ligne du profil, au-dessus de #content) disparaissait pendant le balayage.
+        d.host.style.overflowX = (d.host.id === 'content' && window.CSS && CSS.supports && CSS.supports('overflow-x', 'clip')) ? 'clip' : 'hidden';
         d.dir = dir; d.w = cr.width + GAP; d.x = 0; g.drag = d;
         TMT.axisLock.hold(g.lock, g.tg);
         g.fin = function (ev) { finish(ev, ev.type === 'touchcancel'); };

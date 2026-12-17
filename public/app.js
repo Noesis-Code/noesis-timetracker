@@ -1241,20 +1241,17 @@
   window.addEventListener('resize', syncTopbarHeightVar);
   window.addEventListener('orientationchange', syncTopbarHeightVar);
 
-  // « Quelle activité ? » (Chrono) : toujours sur la ligne du profil et de l'engrenage, centré sur l'avatar. Le décalage (--S) et la position collante sont MESURÉS
-  // (place naturelle du titre moins centre de l'avatar) au lieu d'être déduits d'une formule CSS : plus de titre qui reste collé aux activités selon l'appareil (zone de sécurité, hauteur de barre).
+  // « Quelle activité ? » (Chrono) : sur la ligne du profil et de l'engrenage, centré sur l'avatar. Le titre est dans la page (il suit le balayage vers les Statistiques) :
+  // position relative, jamais sticky (le balayage met le conteneur en overflow-x:hidden, ce qui faisait retomber un titre collant sur les activités). Le décalage est MESURÉ.
   function syncChronoTitle() {
     var l = document.querySelector('#chronoIdle .stepLabel'), av = document.getElementById('whoami');
     if (!l || !av) return;
     var a = av.getBoundingClientRect();
     if (!a.height || !l.offsetHeight) return; // écran masqué : on recommencera à son affichage
-    var oldS = l.style.getPropertyValue('--S'), oldTop = l.style.top;
-    l.style.setProperty('--S', '0px'); l.style.top = '0px';
-    var natural = l.getBoundingClientRect().top + (window.pageYOffset || 0);
-    var target = Math.round((a.top + a.height / 2 - l.offsetHeight / 2) * 100) / 100;
-    var S = Math.round((natural - target) * 100) / 100;
-    if (oldS === S + 'px' && oldTop === target + 'px') { l.style.setProperty('--S', oldS); l.style.top = oldTop; return; }
-    l.style.setProperty('--S', S + 'px'); l.style.top = target + 'px';
+    l.style.top = '0px';
+    var natural = l.getBoundingClientRect().top + (window.pageYOffset || 0); // position dans le document, indépendante du défilement
+    var dy = Math.round((a.top + a.height / 2 - l.offsetHeight / 2 - natural) * 100) / 100;
+    l.style.top = dy + 'px';
   }
   window.addEventListener('resize', syncChronoTitle);
   window.addEventListener('orientationchange', syncChronoTitle);
