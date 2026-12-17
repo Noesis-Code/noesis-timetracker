@@ -140,7 +140,7 @@
     var d = m + p[0].x + ' ' + p[0].y; for (i = 0; i < n - 1; i++) d += 'C' + (p[i].x + dx[i] / 3) + ' ' + (p[i].y + t[i] * dx[i] / 3) + ' ' + (p[i + 1].x - dx[i] / 3) + ' ' + (p[i + 1].y - t[i + 1] * dx[i] / 3) + ' ' + p[i + 1].x + ' ' + p[i + 1].y;
     return d;
   }
-  function clampTr() { var lim = limits(); st.tr = Math.min(lim[1], Math.max(st.inst + .97 * Math.exp(st.ls), st.tr)); } // limite gauche : la date d'installation (moins 3 % de la fenêtre)
+  function clampTr() { var lim = limits(), lo = st.inst; if (st.param === 'chrono') lanes.forEach(function (L) { L.pr.concat(L.an).forEach(function (p) { if (p.d < lo) lo = p.d; }); }); st.tr = Math.min(lim[1], Math.max(lo + .97 * Math.exp(st.ls), st.tr)); } // limite gauche : la date d'installation, ou la 1re donnée du Chrono si elle est plus ancienne (on remonte jusqu'à elle) // limite gauche : la date d'installation (moins 3 % de la fenêtre)
 
   // Mise à jour EN PLACE : la nouvelle image est comparée à celle déjà affichée et seuls les attributs qui changent sont réécrits (la structure ne change presque jamais d'une image à l'autre) :
   // reconstruire les ~450 éléments du tracé à chaque image coûtait presque tout le temps de dessin sur téléphone.
