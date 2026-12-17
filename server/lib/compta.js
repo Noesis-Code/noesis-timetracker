@@ -300,7 +300,7 @@ function quickEntry(userId, aid, textIn) {
 // ----- Exports (CSV, Journal, page imprimable) : générés ici, jamais envoyés à un tiers, rien n'est journalisé -----
 const cell = (v) => {
   let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // jamais interprété comme une formule par le tableur
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+,\d{2}$/.test(s)) s = "'" + s; // jamais interprété comme une formule par le tableur (sauf un montant négatif au format dec(), qui doit rester un nombre)
   return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
@@ -313,8 +313,8 @@ function exportSaisies(userId, aid, r) {
   entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
     const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
     const side = sgn > 0 ? 'debit' : 'credit', tot = sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
-    const ht = inv ? sgn * sumOf(e, e.category, side) : null;
-    rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv ? e.category + ' ' + ACCOUNTS[e.category] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
+    const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
+    rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + ACCOUNTS[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
       inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
   });
   return csv(rows);

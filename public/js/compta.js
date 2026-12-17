@@ -404,7 +404,7 @@
   function exportAs(fmt) {
     if (S.act == null || !S.range) return;
     var url = '/api/compta/export?activityId=' + encodeURIComponent(S.act) + '&format=' + fmt + '&from=' + S.range.from + '&to=' + S.range.to;
-    if (fmt === 'pdf') { if (!window.open(url, '_blank', 'noopener')) say(tr('Autorisez l’ouverture de la page pour enregistrer en PDF.')); return; }
+    if (fmt === 'pdf') { var w = window.open(url, '_blank'); if (!w) say(tr('Autorisez l’ouverture de la page pour enregistrer en PDF.')); else { try { w.opener = null; } catch (e) { /* ignoré */ } } return; }
     fetch(url, { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(tr(d.error || 'Erreur.')); });
       return r.blob();

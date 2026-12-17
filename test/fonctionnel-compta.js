@@ -123,6 +123,7 @@ const T = makeCounter(); const assert = T.assert;
     assert(eC.status === 200 && /text\/csv; charset=utf-8/.test(eC.headers.get('content-type')) && /attachment; filename="compta-saisies-2026-01-01_2026-01-31\.csv"/.test(eC.headers.get('content-disposition')) && eC.text.charCodeAt(0) === 0xFEFF, 'export CSV : UTF-8 avec BOM, pièce jointe nommée selon la plage');
     assert(rowsC[0] === 'Date;Type;Libellé;Fournisseur;Compte;Montant avant taxes;TPS;TVQ;Total;Paiement;Facture;Statut' && rowsC.every((r) => r.split(';').length >= 12), 'export CSV : en-têtes, séparateur point-virgule');
     assert(rowsC.some((r) => r.includes('Proprio') && r.includes(';1234,56;61,73;0,00;1296,29;')) && rowsC.some((r) => r.includes('Annulation')) && rowsC.some((r) => r.includes('Annulée')), 'export CSV : montants lisibles (virgule décimale, sans symbole) et statuts');
+    assert(rowsC.some((r) => r.includes('Annulation') && /;-\d+,\d{2};-\d+,\d{2};-\d+,\d{2};-\d+,\d{2};/.test(r) && !r.includes('null') && !r.includes('undefined')) && !rowsC.some((r) => r.includes("'-")), 'export CSV : montants négatifs des annulations restent des nombres (sans apostrophe), compte et montant avant taxes renseignés');
     const eJ = await ex(A, 'journal');
     const rowsJ = eJ.text.replace(/^\uFEFF/, '').trim().split('\r\n'), tot = rowsJ[rowsJ.length - 1].split(';');
     assert(eJ.status === 200 && rowsJ[0] === 'Date;Écriture;Compte;Nom du compte;Débit;Crédit' && tot[0] === 'Total' && tot[4] === tot[5] && tot[4] !== '0,00', 'export Journal : en-têtes et totaux débit = crédit');
