@@ -120,10 +120,10 @@
 .otReset:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otSrchSheet .otSheetBody { border-top: 0; } /* plus de trait entre la recherche et « Activités » */
 .otLabelRow { display: flex; align-items: center; justify-content: space-between; }
-.otTile.vol { gap: 8px; }
-.otTiles.vol { height: 120px; }
+.otTiles.vol { display: grid; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(3, 1fr); height: auto; gap: 8px; } /* les volets : une case par volet, icône au-dessus du titre (modèle TradingView) */
+.otTile.vol { flex-direction: column; justify-content: center; gap: 8px; min-height: 88px; padding: 12px 4px; border-color: var(--sep); background: var(--glass-bg); }
 .otTile.vol.on { background: var(--purple); border-color: var(--purple); color: var(--bg); } /* volet choisi : plein, nom et icône sombres (comme le nom « découpé » des activités) */
-.otVolIcon { flex: none; width: 20px; height: 20px; }
+.otVolIcon { flex: none; width: 24px; height: 24px; }
 .otLabelRow { padding: 8px 0 12px; }
 .otLabelRow .otLabel { padding-top: 0; }
 .otLabelRow .otReset { min-height: 36px; padding: 0 12px; font-size: 13px; }

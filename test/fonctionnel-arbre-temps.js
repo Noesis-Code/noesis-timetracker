@@ -385,14 +385,14 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });
     let rows = qa(body(), 'otPr');
     assert(S.sheet === 'par' && !!q(d.body, 'otSearch') && qa(body(), 'otTile').length === 3 && rows.length === mine.length && rows.length > 0 && rows.every((r) => inp(r.children[0])), 'toucher la mesure : feuille « Paramètres », une ligne et un curseur par objectif valorisé de l’activité (' + rows.length + ')');
-    assert(foot().children.length === 2 && foot().children[0]._text === 'Enregistrer' && foot().children[0].disabled === true, 'Prévision : Enregistrer reste inactif (aucune table de scénarios)');
+    assert(foot().children.length === 3 && foot().children[0]._text === 'Enregistrer' && foot().children[2]._text === 'Réinitialiser' && foot().children[0].disabled === true, 'Prévision : Enregistrer reste inactif (aucune table de scénarios)');
     assert(foot().children[0].classList.contains('cmpBtnInactif') && foot().children[1]._text === 'Appliquer aux objectifs' && foot().children[1].classList.contains('cmpBtnIdle') && qa(body(), 'cmpAdd').length === 1 && qa(body(), 'cmpAdd')[0].disabled === true, 'boutons communs (.cmpBtn) ; « Nouveau paramètre » (.cmpAdd pointillé) inactif');
     const target = mine.slice().sort((a, b) => ((a.endDate || '') < (b.endDate || '') ? -1 : 1))[0], v0 = lec.valeurs.benefice[target.id], v1 = v0 + 250;
     const mBefore = JSON.stringify(d.T.model().lanes.map((L) => L.an.map((a) => a.v).concat(L.pr.map((p) => p.own))));
     inp(rows[0].children[0]).value = v1; inp(rows[0].children[0]).fire('input', {});
     assert(S.draft.benefice[target.id] === v1 && rows[0].children[0].children[0].children[1]._text.indexOf('$') > 0 && JSON.stringify(d.T.model().lanes.map((L) => L.an.map((a) => a.v).concat(L.pr.map((p) => p.own)))) !== mBefore && lec.valeurs.benefice[target.id] === v0, 'un curseur déplacé : le tracé bouge en direct, la valeur enregistrée ne change pas');
     d.T.setMode('A'); d.flush();
-    assert(S.sheet === 'par' && qa(body(), 'otPr').length === rows.length && qa(body(), 'otPr').every((r) => !inp(r.children[0])) && foot().classList.contains('hidden') && qa(body(), 'cmpAdd').length === 0, 'Analyse : le tableau est en lecture seule (aucun curseur, aucun bouton)');
+    assert(S.sheet === 'par' && qa(body(), 'otPr').length === rows.length && qa(body(), 'otPr').every((r) => !inp(r.children[0])) && foot().children.length === 1 && foot().children[0]._text === 'Réinitialiser' && qa(body(), 'cmpAdd').length === 0, 'Analyse : le tableau est en lecture seule (aucun curseur, aucun bouton)');
     d.T.setMode('P'); d.flush();
     // Appliquer aux objectifs : avant → après, validé ligne par ligne, jamais silencieux
     foot().children[1].click();
@@ -420,7 +420,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     S.acts.slice(1, 3).forEach((a) => d.T.toggleActivity(a.id)); // plusieurs activités : par la barre de puces (appui long)
     assert(S.acts.filter((a) => !S.off[a.id]).length >= 2 && q(W, 'otLegend') === undefined && /(\d+ activit\S{1,3}s|Toutes)$/.test(q(W, 'otAct').getAttribute('aria-label') || '') && true, 'comparer 2 puis 3 activités : une courbe chacune, légende, nom (lecteurs d’écran) « n activités » ou « Toutes », plus de pôle/secteur');
     q(W, 'otMeasure').fire('pointerdown', { pointerId: 6, clientX: 200 }); q(W, 'otMeasure').fire('pointerup', { pointerId: 6, clientX: 200 });
-    assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().classList.contains('hidden'), 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
+    assert(S.sheet === 'par' && /Choisissez une activité/.test(body().children.map((x) => x._text).join('')) && foot().children.length === 1 && foot().children[0]._text === 'Réinitialiser', 'plusieurs activités : la feuille Paramètres demande d’en choisir une');
     d.T.closeSheet();
     // Fichiers : aucune couleur en dur, ✕ de la feuille = composant de fermeture, aucune poignée dans le CSS
     const cssT = rd('public/css/objectifs-temps.css').replace(/\/\*[\s\S]*?\*\//g, '');

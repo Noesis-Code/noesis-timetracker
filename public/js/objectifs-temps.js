@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: {}, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
@@ -544,7 +544,7 @@
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
-    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act'); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
+    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || (kind === 'par' && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
@@ -653,9 +653,8 @@
   }
   var VOLETS = [['chrono', 'Chrono'], ['objectives', 'Feuille de route'], ['tasks', 'Tâches']]; // les volets de la barre, sans le Graphique
   function voletsHead() { // feuille Paramètres : même modèle que Activités, les volets à la place des activités (icône de la barre + nom)
-    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), top = el('div', 'otLabelRow'), rst = el('button', 'otOpt otReset', tr('Réinitialiser'));
-    rst.type = 'button'; rst.addEventListener('click', function () { st.vol = {}; st.vq = ''; parSheet(); });
-    top.appendChild(el('div', 'otLabel', tr('Volets'))); top.appendChild(rst);
+    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), top = el('div', 'otLabelRow');
+    top.appendChild(el('div', 'otLabel', tr('Volets')));
     VOLETS.forEach(function (v) {
       if (q && norm(tr(v[1])).indexOf(q) < 0) return;
       var on = !!st.vol[v[0]], b = el('button', 'otTile vol' + (on ? ' on' : '')), src = document.querySelector ? document.querySelector('.tabBtn[data-tab="' + v[0] + '"] svg') : null;
@@ -708,9 +707,10 @@
     [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
     return [el('div', 'otLabel', tr('Affichage')), row];
   }
+  function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
     var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chStyleRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
-    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, null); return; }
+    if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
       var step = Math.max(1, Math.pow(10, Math.floor(Math.log10(Math.max(1, r.v0))) - 1)), mx = unit === ' %' ? 100 : Math.max(10, Math.ceil(r.v0 * 2 / step) * step), row = el('div', 'otPr');
@@ -720,7 +720,7 @@
     if (!rows.length) nodes.push(el('div', 'otNote', tr('Aucune valeur pour cette mesure.'))); else nodes.push(list);
     if (prev) { var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.disabled = true; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau paramètre'))); nodes.push(add); }
     var save = cta(tr('Enregistrer'), 'cmpBtnInactif'); save.disabled = true; // aucune table de scénarios : inactif tant qu'elle n'existe pas
-    parShow(nodes, prev ? [save, cta(tr('Appliquer aux objectifs'), 'cmpBtnIdle', function () { st.ap = {}; applySheet(); })] : null);
+    parShow(nodes, prev ? [save, cta(tr('Appliquer aux objectifs'), 'cmpBtnIdle', function () { st.ap = {}; applySheet(); }), parReset()] : [parReset()]);
   }
   function applySheet() { // liste avant → après, validée ligne par ligne ; jamais de changement silencieux
     var rows = paramRows().filter(function (r) { return curVal(r) !== r.v0; }), pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = [el('div', 'otSub', tr('Avant → après'))], msg = el('div', 'otNote hidden');
@@ -798,7 +798,7 @@
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
   function initState() { // au lancement de l'app (et après un verrouillage) : Chrono, Analyse, Semaine, toutes les activités ; ensuite ces choix restent tant que l'app reste ouverte
-    st.born = true; st.param = 'chrono'; st.vparam = 'chrono'; st.pi = 0; st.pw = 1; st.ptw = 1; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = {}; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'S'; st.cmp = false; st.ana = st.tana = 1; st.axHi = st.axHiP = false;
+    st.born = true; st.param = 'chrono'; st.vparam = 'chrono'; st.pi = 0; st.pw = 1; st.ptw = 1; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = { chrono: true }; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'S'; st.cmp = false; st.ana = st.tana = 1; st.axHi = st.axHiP = false;
   }
   function show(container) {
     build(container); if (!wrap) return;
