@@ -177,7 +177,7 @@ router.get('/category-chart', (req, res) => {
       memberId: access.targetId,
       baseColor: membership ? membership.color : '#3498db',
     },
-    categoryChart(access.targetId, activityId, String(req.query.granularity || 'day'), req.timezone, access.viewScope),
+    categoryChart(access.targetId, activityId, String(req.query.granularity || 'day'), req.timezone, access.viewScope, req.query.sectors === '1'),
   ));
 });
 

@@ -263,7 +263,7 @@ function chartBreakdownForUser(userId, granularity, refDate, opts) {
   // RE-fusionne les lignes du même jour qui tombent alors sur le même pôle
   // (deux secteurs d'un même pôle, ou un secteur et son pôle utilisés le même
   // jour) avant tout regroupement en points plus bas.
-  if (byCategory) {
+  if (byCategory && !o.keepSectors) { // keepSectors (Graphique, Chrono) : chaque secteur garde sa ligne et sa clé de pôle (parentKey) ; sans lui, tout est replié sur le pôle
     const merged = new Map();
     rows.forEach((r) => {
       const resolved = r.category === null ? null : goals.resolveToPole(activityId, r.category);
@@ -286,7 +286,7 @@ function chartBreakdownForUser(userId, granularity, refDate, opts) {
   // pas de JOIN SQL pour ça, la même fonction que le Chrono et l'historique.
   const keyOf = (r) => (byCategory ? (r.category === null ? 'none' : r.category) : r.activityId);
   const entryOf = (r) => (byCategory
-    ? { category: r.category === null ? null : r.category, name: r.category === null ? null : goals.categoryLabelFor(activityId, r.category), seconds: r.seconds }
+    ? Object.assign({ category: r.category === null ? null : r.category, name: r.category === null ? null : goals.categoryLabelFor(activityId, r.category), seconds: r.seconds }, o.keepSectors && r.category !== null ? { parentKey: goals.parentKeyFor(activityId, r.category) } : {})
     : { activityId: r.activityId, name: r.activity, color: r.color, deleted: r.deleted === 1, seconds: r.seconds });
 
   if (granularity !== 'week' && granularity !== 'month' && granularity !== 'period') {

@@ -148,3 +148,7 @@
 .otTipDot { flex: none; width: 8px; height: 8px; border-radius: 50%; display: block; }
 .bandHide { visibility: hidden; } /* la barre de fréquence remplace la rangée du bas, rien dessous ni dessus */
 .tabbarSlot > .otBand.inSlot { position: absolute; left: 0; right: 0; bottom: 0; top: 0; height: auto; z-index: 2; }
+/* Chrono : traits par niveau. Activité 1,5 px ; pôle (sa nuance) un peu plus fin ; secteur (couleur de son pôle) en pointillé 3-3 = le « 1px dashed » des secteurs de la Feuille de route (--cmp-dashed) et du réticule .otCross. */
+.otLn { stroke-width: 1.5; }
+.otLnPole { stroke-width: 1.2; }
+.otLnSec { stroke-width: 1.2; stroke-dasharray: 3 3; }

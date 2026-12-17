@@ -25,6 +25,7 @@
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+  st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
   var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
@@ -61,6 +62,7 @@
     st.items.forEach(function (o) { var a = o.activity; if (a && a.id != null && !m[a.id]) m[a.id] = { id: a.id, name: a.name || '', color: a.color }; }); st.acts = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); }
   function firstAct() { for (var i = 0; i < st.acts.length; i++) if (st.items.some(function (o) { return o.activity && o.activity.id === st.acts[i].id; })) return st.acts[i].id; return st.acts[0] ? st.acts[0].id : null; }
   function defaultOff() { var o = {}; if (st.param !== 'chrono') { var f0 = firstAct(); st.acts.forEach(function (a) { if (a.id !== f0) o[a.id] = true; }); } return o; } // Chrono : toutes les activités ; une autre mesure : la première seulement
+  function laneOn(L) { if (st.param !== 'chrono') return isOn(L.id); return !!L.sub || !st.off[L.id]; } // Chrono : la ligne d'une activité n'existe que si l'activité est choisie ; ses pôles / secteurs / membres sont des lignes à part
   function resetSel() { var f0 = firstAct(); st.off = defaultOff(); st.sc = {}; st.exp = {}; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
   function prepare() {
     st.today = Math.round(today0() / DAY);
@@ -69,6 +71,18 @@
     var r = buildLanes(true);
     if (hasDraft()) { var r0 = buildLanes(false); r.mx = Math.max(r.mx, r0.mx); } // l'échelle ne suit pas la simulation : un curseur déplacé se voit sur la courbe
     lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1;
+    if (st.param === 'chrono') ensureDetail();
+  }
+  function fetchDetail(kind, id) { // jour par jour : temps par pôle et secteur (kind 'cat') ou par membre (kind 'mem') d'une activité ; additif, ne touche pas à /api/stats
+    var k = kind + id; if (st.pend[k]) return; st.pend[k] = 1;
+    var url = kind === 'cat' ? '/api/category-chart?activityId=' + id + '&granularity=day&sectors=1' : '/api/community/activity-stats?activityId=' + id + '&chartGranularity=day';
+    TMT.api('GET', url).then(function (d) { return kind === 'cat' ? (d && d.points) || [] : (d && d.dailyBreakdown) || []; }).catch(function () { return []; }).then(function (pts) {
+      delete st.pend[k]; (kind === 'cat' ? st.catDays : st.memDays)[id] = pts; if (st.shown) { prepare(); draw(); }
+    });
+  }
+  function ensureDetail() {
+    st.acts.forEach(function (a) { if (st.sc[a.id] && st.catDays[a.id] === undefined) fetchDetail('cat', a.id); });
+    if (st.cdiv === 'M' && nShown() === 1 && oneShown() && st.shared[oneShown().id] && st.memDays[oneShown().id] === undefined) fetchDetail('mem', oneShown().id);
   }
   function bucketStart(t) { // début du palier de la fréquence choisie (jour, semaine du lundi, période de la grille, année de la grille)
     if (st.scale === 'J') return t;
@@ -76,15 +90,38 @@
     if (st.scale === 'P') return anchor(gridYear(t)) + (periodOf(t) - 1) * 28 * DAY;
     return anchor(gridYear(t));
   }
-  function chronoInto(by) { // temps chronométré (heures) par activité et par palier ; un point par palier, zéros compris, de la première saisie à aujourd'hui
-    var days = st.chrono || [], acc = {}, mn = Infinity, mx = -Infinity, half = { J: 0, S: 3, P: 14, A: 182 }[st.scale] || 0;
-    days.forEach(function (dd) { var t = ms(dd.isoDate); mn = Math.min(mn, t); mx = Math.max(mx, t); (dd.activities || []).forEach(function (e) { var A = acc[e.activityId] || (acc[e.activityId] = { name: e.name, color: e.color, bk: {} }), b = bucketStart(t); A.bk[b] = (A.bk[b] || 0) + (e.seconds || 0); }); });
+  function memberOn() { var a = oneShown(); return st.cdiv === 'M' && nShown() === 1 && !!a && !!st.shared[a.id]; } // « Découper par Membres » : une seule activité affichée, et partagée
+  function catPart(cd, fn) { return (cd || []).map(function (p) { var sec = 0; (p.categories || []).forEach(function (e) { if (fn(e)) sec += e.seconds || 0; }); return { iso: p.isoDate, sec: sec }; }); }
+  function subSeries() { // lignes en plus des activités : pôles et secteurs choisis (Catégories) ou un membre par ligne (Membres) ; temps du pôle = pôle + ses secteurs
+    var out = [];
+    if (memberOn()) {
+      var a0 = oneShown(), md = st.memDays[a0.id] || [], ms2 = {}, ord = [], used = {};
+      md.forEach(function (d) { (d.members || []).forEach(function (m) { if (!ms2[m.userId]) { ms2[m.userId] = { id: m.userId, name: m.name, base: m.color, items: [] }; ord.push(ms2[m.userId]); } }); });
+      ord.forEach(function (m, i) { var col = m.base || a0.color || ''; if (used[col] && TMT.poleColor) col = TMT.poleColor(m.base || a0.color, i) || col; used[col] = 1; m.col = col; });
+      ord.forEach(function (m) { md.forEach(function (d) { var f = (d.members || []).filter(function (x) { return x.userId === m.id; })[0]; m.items.push({ iso: d.isoDate, sec: f ? f.seconds || 0 : 0 }); }); out.push({ key: 'm:' + a0.id + ':' + m.id, act: a0.id, kind: 'mem', name: m.name || '', color: m.col, cov: false, items: m.items }); });
+      return out;
+    }
+    st.acts.forEach(function (a) {
+      var s = st.sc[a.id], cd = st.catDays[a.id]; if (!s || !cd) return;
+      catsOf(a.id).forEach(function (c, i) {
+        var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || '', actOn = !st.off[a.id];
+        if (s.p[c.key]) out.push({ key: 'p:' + a.id + ':' + c.key, act: a.id, kind: 'pole', name: c.label, color: col, cov: actOn, items: catPart(cd, function (e) { return e.category === c.key || e.parentKey === c.key; }) });
+        (c.secteurs || []).forEach(function (x) { if (s.s[x.key]) out.push({ key: 's:' + a.id + ':' + x.key, act: a.id, kind: 'sec', name: x.label, color: col, cov: actOn || !!s.p[c.key], items: catPart(cd, function (e) { return e.category === x.key; }) }); }); // un secteur n'a jamais de couleur propre : celle de son pôle
+      });
+    });
+    return out;
+  }
+  function chronoInto(by) { // temps chronométré (heures) par activité (et par pôle, secteur ou membre choisis) et par palier ; un point par palier, zéros compris, de la première saisie à aujourd'hui
+    var days = st.chrono || [], acc = {}, mn = Infinity, mx = -Infinity, half = { J: 0, S: 3, P: 14, A: 182 }[st.scale] || 0, skip = memberOn() ? oneShown().id : null;
+    function put(key, meta, t, sec) { var A = acc[key] || (acc[key] = { meta: meta, bk: {} }), b = bucketStart(t); A.bk[b] = (A.bk[b] || 0) + sec; }
+    days.forEach(function (dd) { var t = ms(dd.isoDate); mn = Math.min(mn, t); mx = Math.max(mx, t); (dd.activities || []).forEach(function (e) { if (e.activityId === skip) return; put(e.activityId, { id: Number(e.activityId), name: e.name, color: e.color, kind: 'act', act: Number(e.activityId), cov: false }, t, e.seconds || 0); }); });
+    subSeries().forEach(function (S) { S.items.forEach(function (it) { if (!(it.sec > 0)) return; var t = ms(it.iso); mn = Math.min(mn, t); mx = Math.max(mx, t); put(S.key, { id: S.key, name: S.name, color: S.color, kind: S.kind, act: S.act, cov: S.cov, sub: true }, t, it.sec); }); });
     if (mn === Infinity) return; mx = Math.max(mx, today0());
     var keys = {}; for (var t = mn; t <= mx; t += DAY) keys[bucketStart(t)] = 1;
     var ks = Object.keys(keys).map(Number).sort(function (a, b) { return a - b; });
     Object.keys(acc).forEach(function (id) {
-      var A = acc[id], pr = ks.map(function (b) { return { y: gridYear(b), d: Math.round(b / DAY) + half - st.today, own: (A.bk[b] || 0) / 3600, id: null }; });
-      by[id] = { id: Number(id), name: A.name || '', color: A.color, ann: {}, pr: pr, tot: pr.length };
+      var A = acc[id], m = A.meta, pr = ks.map(function (b) { return { y: gridYear(b), d: Math.round(b / DAY) + half - st.today, own: (A.bk[b] || 0) / 3600, id: null }; });
+      by[id] = { id: m.id, name: m.name || '', color: m.color, ann: {}, pr: pr, tot: pr.length, kind: m.kind, act: m.act, cov: m.cov, sub: m.sub };
     });
   }
   function buildLanes(withDraft) {
@@ -98,7 +135,7 @@
         if (v != null) n.v = (n.v || 0) + v;
       } else L.pr.push({ y: y, d: offOf(anchor(y)) + (periodOf(t) - 1) * 28 + 14, own: v, id: o.id });
     });
-    var ls2 = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+    var ls2 = Object.keys(by).map(function (k) { // clés entières d'abord (activités, par id croissant), puis les lignes de pôle, secteur ou membre dans l'ordre de création
       var L = by[k], an = Object.keys(L.ann).map(function (y) { return L.ann[y]; }).sort(function (a, b) { return a.d - b.d; });
       an.forEach(function (a) { a.n = L.pr.filter(function (p) { return p.y === a.y; }).length; });
       var pts = an.filter(function (a) { return a.v != null; }).map(function (a) { return { m: a.d, v: a.v }; });
@@ -109,7 +146,7 @@
       an.forEach(function (a) { if (a.v == null) a.v = interp(pts, a.d); });
       L.pr.forEach(function (p) { p.b = interp(pts, p.d); if (p.own == null) p.own = p.b; });
       L.pr.sort(function (a, b) { return a.d - b.d; });
-      return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi };
+      return { id: L.id, name: L.name, color: L.color, an: an, pr: L.pr, tot: L.tot, hasV: hasV, lo: lo, hi: hi, kind: L.kind, act: L.act, cov: L.cov, sub: L.sub };
     });
     // Échelle verticale stable (indépendante du zoom et du défilement) : la plus grande valeur propre d'une courbe AFFICHÉE (les activités masquées ne comptent pas).
     var mx = 0, shown = ls2.filter(function (L) { return isOn(L.id); });
@@ -163,7 +200,7 @@
   var chBars = [], chTip = null, tipEl = null, tipKey = '', CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
   function chRows(c) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
     var ds = {};
-    c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; r.t += p.own; } }); });
+    c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; if (!Lk.L.cov) r.t += p.own; } }); }); // le total ne compte pas deux fois : une ligne couverte par une autre (pôle sous son activité, secteur sous son pôle) n'y entre pas
     var rows = Object.keys(ds).map(function (k) { return ds[k]; }).sort(function (a, b) { return a.d - b.d; });
     rows.forEach(function (r) { r.x = c.pos(r.d); });
     return rows.filter(function (r) { return r.x > -60 && r.x < c.W + 60; });
@@ -177,19 +214,19 @@
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
       rows.forEach(function (r) {
         if (r.t <= 0) return; var acc = 0; chBars.push({ d: r.d, x: r.x, w: bw, top: c.yS(r.t), bot: c.yS(0) });
-        c.L2.forEach(function (Lk, k) { var v = r.v[k]; if (!v) return; var y1 = c.yS(acc + v), y2 = c.yS(acc); out += '<rect x="' + (r.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(.5, y2 - y1 - 1) + '" rx="2" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + (st.selBar != null && st.selBar !== r.d ? .35 : 1) + '"/>'; acc += v; });
+        c.L2.forEach(function (Lk, k) { var v = r.v[k]; if (!v || Lk.L.cov) return; var y1 = c.yS(acc + v), y2 = c.yS(acc); out += '<rect x="' + (r.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(.5, y2 - y1 - 1) + '" rx="2" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + (st.selBar != null && st.selBar !== r.d ? .35 : 1) + '"/>'; acc += v; });
       });
       return out;
     }
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (rows.length < 2) return;
-      out += '<polyline points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
     });
     return out;
   }
-  function placeTip() { // fenêtre de détails d'une barre : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
+  function placeTip() { // fenêtre de détails d'une barre ou du repère (mode Lignes) : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
     if (!tipEl) return;
-    var d = chTip; if (!(st.param === 'chrono' && st.cstyle === 'B' && d)) { tipEl.classList.add('hidden'); tipKey = ''; return; }
+    var d = chTip; if (!(st.param === 'chrono' && d)) { tipEl.classList.add('hidden'); tipKey = ''; return; }
     var key = d.d + '|' + d.total + '|' + d.items.map(function (i) { return i.n + i.v; }).join(',');
     if (key !== tipKey) {
       tipKey = key; tipEl.textContent = '';
@@ -220,7 +257,7 @@
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
       var sx0 = Math.max(r.x - bw / 2 - 1.5, c.pL), sx1 = Math.min(r.x + bw / 2 + 1.5, c.xR), sy0 = Math.max(c.yS(r.t) - 1.5, 10), sy1 = Math.min(c.yS(0) + 1.5, c.Lc); // le cadre reste dans le tracé : son bas ne descend jamais plus bas que l'axe des abscisses
       if (sx1 <= sx0 || sy1 <= sy0) return ''; // barre hors du tracé : pas de fenêtre ; la barre choisie s'éclaire, les autres s'assombrissent (aucun contour)
-      var items = []; for (var k = c.L2.length - 1; k >= 0; k--) if (r.v[k]) items.push({ n: c.L2[k].L.name || '', v: r.v[k], rawCol: c.L2[k].L.color || '' });
+      var items = []; for (var k = c.L2.length - 1; k >= 0; k--) if (r.v[k] && !c.L2[k].L.cov) items.push({ n: c.L2[k].L.name || '', v: r.v[k], rawCol: c.L2[k].L.color || '' });
       chTip = { d: r.d, label: chLabel(r.d), total: r.t, items: items, bar: { x: (sx0 + sx1) / 2, w: sx1 - sx0 - 3, top: sy0, bot: sy1 }, b: { x0: c.pL + 2, x1: c.xR - 2, y0: 4, y1: c.Lc - 2 } };
       return o;
     }
@@ -228,6 +265,8 @@
     var best = null, bd = 1e9; rows.forEach(function (q) { var dd = Math.abs(q.x - st.cross.x); if (dd < bd) { bd = dd; best = q; } });
     if (!best) return '';
     o += '<line class="otCross" x1="' + best.x + '" y1="4" x2="' + best.x + '" y2="' + c.Lc + '"/>';
+    var its = [], top = c.Lc; for (var kk = c.L2.length - 1; kk >= 0; kk--) if (best.v[kk]) { its.push({ n: c.L2[kk].L.name || '', v: best.v[kk], rawCol: c.L2[kk].L.color || '' }); top = Math.min(top, c.yS(best.v[kk])); }
+    if (its.length) chTip = { d: best.d, label: chLabel(best.d), total: best.t, items: its, bar: { x: best.x, w: 2, top: Math.max(top, 10), bot: c.Lc }, b: { x0: c.pL + 2, x1: c.xR - 2, y0: 4, y1: c.Lc - 2 } }; // même fenêtre de détails que les barres : point de couleur, nom, valeur
     var tags = []; c.L2.forEach(function (Lk, k) { if (best.v[k]) tags.push({ y: c.yS(best.v[k]), txt: hh(best.v[k]), col: esc(Lk.L.color || '') }); });
     tags.sort(function (a, b) { return a.y - b.y; }); tags.forEach(function (g, q) { g.ty = Math.max(14, Math.min(c.Lc - 8, g.y)); if (q && g.ty < tags[q - 1].ty + 17) g.ty = tags[q - 1].ty + 17; });
     var wT = c.W - c.xR - 2;
@@ -242,10 +281,10 @@
     if (!st.shown || !plot || !host) return;
     clampTr();
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
-    var vis = lanes.filter(function (L) { return isOn(L.id); }), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
+    var vis = lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
-    if (st.param === 'chrono') { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) vEff = vm2 * 1.08; }
+    if (st.param === 'chrono') { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) vEff = vm2 * 1.08; }
     geoV = vEff;
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -706,6 +745,11 @@
     var hs = headSearch(st.vq, tr('Rechercher un volet'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
     showSheet('par', '', nodes, foot); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
+  function chDivRow() { // Chrono : « Découper par » Catégories ou Membres (Membres seulement si l'activité affichée est partagée), au-dessus de « Affichage »
+    var row = el('div', 'otStyle'), cur = memberOn() ? 'M' : 'C', one = oneShown(), opts = [['C', 'Catégories']]; if (nShown() === 1 && one && st.shared[one.id]) opts.push(['M', 'Membres']);
+    opts.forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cdiv = c[0]; st.selBar = null; st.cross = null; prepare(); parSheet(); draw(); }); row.appendChild(b); });
+    return [el('div', 'otLabel', tr('Découper par')), row];
+  }
   function chStyleRow() { // Chrono : lignes par activité ou barres empilées
     var row = el('div', 'otStyle');
     [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
@@ -713,7 +757,7 @@
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chStyleRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow().concat(chStyleRow()) : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
@@ -787,17 +831,19 @@
   function load(tries) {
     var n = ++st.seq;
     var pid = null; try { pid = TMT.getProfile && TMT.getProfile() && TMT.getProfile().id; } catch (e) { pid = null; }
-    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([]), TMT.api('GET', '/api/stats?granularity=day').catch(function () { return { dailyBreakdown: [] }; })]).then(function (rs) {
+    return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([]), TMT.api('GET', '/api/stats?granularity=day').catch(function () { return { dailyBreakdown: [] }; }), TMT.api('GET', '/api/community').catch(function () { return { activities: [] }; })]).then(function (rs) {
       if (n !== st.seq) return;
       st.allActs = Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || []);
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.chrono = (rs[3] && rs[3].dailyBreakdown) || [];
+      st.shared = {}; ((rs[4] && rs[4].activities) || []).forEach(function (a) { if (a && a.activityId != null && (a.members || []).length >= 2) st.shared[a.activityId] = true; });
       st.params = [CHRONO].concat((rs[1] && rs[1].parametres) || []); st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
       listActs();
       if (!st.init) { st.init = true; st.off = defaultOff(); } // à l'ouverture : une seule activité (la première), les autres se comparent par appui long ou par la feuille
       st.loaded = true;
       if (!st.param && options().length) setParam(options()[0]); else prepare(); // Devise par défaut
+      Object.keys(st.catDays).forEach(function (id) { fetchDetail('cat', id); }); Object.keys(st.memDays).forEach(function (id) { fetchDetail('mem', id); }); // détails déjà affichés : relus en silence, remplacés à leur arrivée
       st.ptw = st.param && hasData(st.param) ? 1 : 0; if (!st.shown) st.pw = st.ptw;
       renderPill(); renderBubble(); draw(); kick();
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel

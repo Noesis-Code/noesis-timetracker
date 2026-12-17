@@ -308,13 +308,14 @@ function activitiesWithCategoryTime(userId, startIso, endIso) {
 // pas la période, qui se choisit. La Répartition, elle, reste synchronisée
 // sur la Feuille de temps — les deux comportements sont ceux du volet
 // Statistiques, dont Emilien demande la reprise.
-function categoryChart(userId, activityId, granularity, tz, viewScope) {
+function categoryChart(userId, activityId, granularity, tz, viewScope, keepSectors) {
   const g = granularity === 'week' || granularity === 'month' || granularity === 'period' ? granularity : 'day';
   const points = chartBreakdownForUser(userId, g, null, {
     activityId: Number(activityId),
     groupByCategory: true,
     tz,
     viewScope,
+    keepSectors: !!keepSectors,
     gridLabels: true,
   });
 

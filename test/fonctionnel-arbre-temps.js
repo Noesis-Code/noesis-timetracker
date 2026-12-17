@@ -77,6 +77,16 @@ assert((route.match(/router\.(put|post|delete)\('\/objectifs\/valeurs/g) || []).
 }
 assert(/objectif_valeurs/.test(rd('test/privacy-tables-test.js')) && /objectif_valeurs/.test(rd('server/lib/accountdeletion.js')) && /objectif_valeurs/.test(rd('server/lib/dataexport.js')), 'table classée Loi 25 : test, effacement du compte, export');
 
+// Chrono, « Découper par Catégories » : le Graphique garde les secteurs à part (keepSectors) avec la clé de leur pôle ; sans lui, tout reste replié sur le pôle (comportement d'avant)
+{ const stt = require('../server/lib/stats'); const act = db.prepare('SELECT activityId AS id FROM activity_members WHERE userId = ? LIMIT 1').get(user.id).id, now = new Date().toISOString(), day = now.slice(0, 10);
+  db.prepare('INSERT OR IGNORE INTO activity_goal_categories (activityId, key, label, color, position, createdAt) VALUES (?, ?, ?, ?, 99, ?)').run(act, 'tpole', 'Pôle test', '#000000', now);
+  db.prepare('INSERT OR IGNORE INTO activity_goal_categories (activityId, key, label, color, position, createdAt, parentKey) VALUES (?, ?, ?, ?, 100, ?, ?)').run(act, 'tsect', 'Secteur test', '#000000', now, 'tpole');
+  db.prepare('INSERT INTO time_entries (userId, activityId, startTime, endTime, durationSeconds, isoDate, dayOfWeek, goalCategory) VALUES (?, ?, ?, ?, 3600, ?, ?, ?)').run(user.id, act, now, now, day, 'lundi', 'tsect');
+  const flat = stt.chartBreakdownForUser(user.id, 'day', null, { activityId: act, groupByCategory: true }), keep = stt.chartBreakdownForUser(user.id, 'day', null, { activityId: act, groupByCategory: true, keepSectors: true });
+  const ent = (pts) => (pts.find((p) => p.isoDate === day) || { categories: [] }).categories;
+  assert(ent(flat).some((e) => e.category === 'tpole') && !ent(flat).some((e) => e.category === 'tsect'), 'Graphique par catégorie (défaut) : le secteur est replié sur son pôle, inchangé');
+  assert(ent(keep).some((e) => e.category === 'tsect' && e.parentKey === 'tpole' && e.seconds === 3600), 'keepSectors : le secteur garde sa ligne et la clé de son pôle (parentKey)');
+}
 // ---------------- B. Client (le vrai fichier, DOM minimal) ----------------
 function mkClassList(n) { const s = new Set(); return { add: (...c) => c.forEach((x) => s.add(x)), remove: (...c) => c.forEach((x) => s.delete(x)), toggle: (c, f) => { const on = f === undefined ? !s.has(c) : !!f; on ? s.add(c) : s.delete(c); return on; }, contains: (c) => s.has(c), _s: s }; }
 function mkEl(tag) {
@@ -147,6 +157,25 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     st.selBar = Math.round(new Date(Date.now()).setUTCHours(0, 0, 0, 0) / 86400000) - st.today; c.T.redraw(); const ss = svg();
     { const tp = c.T.tip(); assert(tp && tp.total > 0 && tp.items.length >= 1 && !/otSelBar/.test(ss), 'barre choisie : fenêtre avec le total et les heures par activité, aucun contour'); const g = c.T.geo(); assert(tp.bar.bot <= g.Lc + .01 && tp.bar.top >= 0, 'la fenêtre se cale sur la barre, jamais sous l’axe des abscisses'); }
     st.selBar = null; st.cstyle = 'L'; st.chrono = keep; c.T.prepare(); c.T.redraw(); }
+  // Chrono : pôles / secteurs choisis = lignes à part (pôle : sa nuance, un peu plus fin ; secteur : pointillé, couleur du pôle) ; fenêtre de détails aussi en mode Lignes ; aucune ligne de total
+  { const A = st.acts[0], iso = (k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10), keep = st.chrono, keepCats = st.cats[A.id];
+    st.cats[A.id] = [{ key: 'p1', label: 'Pôle un', secteurs: [{ key: 's1', label: 'Secteur un' }] }]; st.sc[A.id] = { p: { p1: 1 }, s: { s1: 1 }, l: { p1: 'Pôle un', s1: 'Secteur un' } };
+    st.chrono = [{ isoDate: iso(0), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 7200 }] }, { isoDate: iso(7), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 3600 }] }];
+    st.catDays[A.id] = [{ isoDate: iso(0), categories: [{ category: 's1', parentKey: 'p1', seconds: 1800 }, { category: 'p1', parentKey: null, seconds: 1800 }] }, { isoDate: iso(7), categories: [{ category: 's1', parentKey: 'p1', seconds: 900 }] }];
+    c.T.prepare(); c.T.redraw(); const sv = svg(); const L = c.T.model().lanes;
+    assert(L.some((x) => x.kind === 'pole' && x.sub) && L.some((x) => x.kind === 'sec' && x.sub), 'Chrono : le pôle et le secteur choisis deviennent des lignes');
+    assert(/class="otLn otLnPole"/.test(sv) && /class="otLn otLnSec"/.test(sv) && !/class="otTot"/.test(sv), 'Chrono : traits pôle et secteur distincts, aucune ligne de total');
+    st.cross = { x: 150, y: 120 }; c.T.redraw(); { const tp = c.T.tip(); assert(tp && tp.items.length >= 2 && tp.total > 0 && tp.items.every((i) => i.rawCol), 'mode Lignes : même fenêtre de détails que les barres (point de couleur, nom, valeur)'); }
+    const pole = L.find((x) => x.kind === 'pole'), sec = L.find((x) => x.kind === 'sec'); assert(pole.pr.some((p) => Math.abs(p.own - 1) < 1e-9) && sec.pr.some((p) => Math.abs(p.own - .5) < 1e-9) && sec.color === pole.color, 'temps du pôle = pôle + ses secteurs ; le secteur reprend la couleur de son pôle');
+    st.cross = null; st.cstyle = 'B'; st.selBar = null; c.T.redraw(); { const sb = svg(); assert(!/<polyline/.test(sb), 'barres : pôle et secteur couverts par leur activité ne sont pas empilés une 2e fois'); }
+    st.cstyle = 'L'; delete st.sc[A.id]; delete st.catDays[A.id]; if (keepCats) st.cats[A.id] = keepCats; else delete st.cats[A.id]; st.chrono = keep; c.T.prepare(); c.T.redraw(); }
+  // Chrono, « Découper par Membres » : une ligne par membre (couleur distincte), seulement pour une activité partagée affichée seule
+  { const A = st.acts[0], iso = (k) => new Date(Date.now() - k * 86400000).toISOString().slice(0, 10), keep = st.chrono, off = st.off; st.off = {}; st.acts.forEach((a, i) => { if (i) st.off[a.id] = true; });
+    st.chrono = [{ isoDate: iso(0), activities: [{ activityId: A.id, name: A.name, color: '#6FA8D6', seconds: 7200 }] }]; st.cdiv = 'M'; st.shared = {}; c.T.prepare(); assert(!c.T.model().lanes.some((x) => x.kind === 'mem'), 'Membres : rien si l’activité n’est pas partagée (retour aux catégories)');
+    c.TMT.poleColor = (col, i) => col + i; st.shared[A.id] = true; st.memDays[A.id] = [{ isoDate: iso(0), members: [{ userId: 'a', name: 'Ana', color: '#6FA8D6', seconds: 3600 }, { userId: 'b', name: 'Ben', color: '#6FA8D6', seconds: 1800 }] }]; c.T.prepare(); c.T.redraw();
+    const ML = c.T.model().lanes.filter((x) => x.kind === 'mem'); assert(ML.length === 2 && ML[0].color !== ML[1].color && !c.T.model().lanes.some((x) => x.kind === 'act'), 'Membres : une ligne par membre, couleurs distinctes, plus de ligne d’activité');
+    st.cross = { x: 150, y: 120 }; c.T.redraw(); { const tp = c.T.tip(); assert(!tp || tp.items.every((i) => i.n === 'Ana' || i.n === 'Ben'), 'Membres : la fenêtre de détails nomme les membres'); }
+    delete c.TMT.poleColor; st.cross = null; st.cdiv = 'C'; st.memDays = {}; st.shared = {}; st.off = off; st.chrono = keep; c.T.prepare(); c.T.redraw(); }
   // base des vérifications suivantes (inchangées) : l’ancienne mesure Devise, échelle Période, première activité seule
   c.T.setParam('benefice'); st.scale = 'P'; st.ls = st.tls = Math.log(365); st.tr = 0; st.ttr = null; st.off = {}; st.acts.forEach((a, i) => { if (i > 0) st.off[a.id] = true; }); timeBtn._text = 'Période'; c.flush();
   assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id], 'à l’ouverture : une seule activité (la première), pas de légende');
