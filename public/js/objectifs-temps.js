@@ -127,7 +127,7 @@
   function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.ttr = st.mode === 'A' ? 0 : sp * .35; if (now) { st.ls = st.tls; st.tr = st.ttr; st.ttr = null; } } // Analyse : aujourd'hui au bord droit, aucun futur ; Prévision : aujourd’hui un peu avant le bord droit (le futur se découvre à droite) ; la ligne se colle ou se décolle du bord droit. La fenêtre glisse vers sa cible (loop).
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
-    return [lo, lerp(hi, 0, st.ana)]; // Analyse : pas de futur, la limite droite est aujourd'hui ; elle s'éloigne en douceur vers Prévision // la limite gauche est la date d'installation (clampTr)
+    return [lo, lerp(hi, .8 * Math.exp(st.ls), st.ana)]; // Analyse : on peut faire défiler au-delà d'aujourd'hui (jusqu'à 80 % de la fenêtre de vide), les dernières données ne restent plus collées au bord droit // Analyse : pas de futur, la limite droite est aujourd'hui ; elle s'éloigne en douceur vers Prévision // la limite gauche est la date d'installation (clampTr)
   }
   function schedule() { if (raf) return; raf = window.requestAnimationFrame(function () { raf = 0; draw(); }); }
 
