@@ -119,9 +119,9 @@ html.noCommunityBar #whoami { display: none; }
 
 /* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou léger en dégradé collé au bord du téléphone (zone de sécurité + un peu), teinte très légère. */
 .topbar::before {
-  inset: 0 0 auto 0; height: calc(max(14px, env(safe-area-inset-top)) + 14px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 14%, transparent), transparent);
-  -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
-  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent); mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  /* 17 déc. 2026 (Émilien) : plus de flou, le haut s'assombrit (dégradé noir qui s'efface vers le bas) : on voit moins les informations qui passent dessous. */
+  inset: 0 0 auto 0; height: calc(max(14px, env(safe-area-inset-top)) + 14px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 94%, transparent), color-mix(in srgb, var(--black) 55%, transparent) 55%, transparent);
+  -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
 }
 /* Profil plein (jamais transparent) ; réglages : l'opacité est DANS l'engrenage (son remplissage), sans rond ni contour autour. */
 .topbarDefault .whoamiAvatar:not(:has(img:not(.hidden))) { background: linear-gradient(var(--avatar-moi-bg), var(--avatar-moi-bg)), var(--black) !important; }
