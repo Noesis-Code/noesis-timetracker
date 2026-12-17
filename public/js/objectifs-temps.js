@@ -627,7 +627,7 @@
     input.addEventListener('input', function () { onInput(input.value); });
     wrapS.appendChild(ic); wrapS.appendChild(input); return { wrap: wrapS, input: input };
   }
-  var VOLETS = [['chrono', 'Chrono'], ['objectives', 'Feuille de route'], ['tasks', 'Tâches'], ['community', 'Communauté']]; // les volets de la barre, sans le Graphique
+  var VOLETS = [['chrono', 'Chrono'], ['objectives', 'Feuille de route'], ['tasks', 'Tâches']]; // les volets de la barre, sans le Graphique
   function voletsHead() { // feuille Paramètres : même modèle que Activités, les volets à la place des activités (icône de la barre + nom)
     var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), top = el('div', 'otLabelRow'), rst = el('button', 'otOpt otReset', tr('Réinitialiser'));
     rst.type = 'button'; rst.addEventListener('click', function () { st.vol = {}; st.vq = ''; parSheet(); });
