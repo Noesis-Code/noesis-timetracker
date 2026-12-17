@@ -1241,6 +1241,33 @@
   window.addEventListener('resize', syncTopbarHeightVar);
   window.addEventListener('orientationchange', syncTopbarHeightVar);
 
+  // « Quelle activité ? » (Chrono) : toujours sur la ligne du profil et de l'engrenage, centré sur l'avatar. Le décalage (--S) et la position collante sont MESURÉS
+  // (place naturelle du titre moins centre de l'avatar) au lieu d'être déduits d'une formule CSS : plus de titre qui reste collé aux activités selon l'appareil (zone de sécurité, hauteur de barre).
+  function syncChronoTitle() {
+    var l = document.querySelector('#chronoIdle .stepLabel'), av = document.getElementById('whoami');
+    if (!l || !av) return;
+    var a = av.getBoundingClientRect();
+    if (!a.height || !l.offsetHeight) return; // écran masqué : on recommencera à son affichage
+    var oldS = l.style.getPropertyValue('--S'), oldTop = l.style.top;
+    l.style.setProperty('--S', '0px'); l.style.top = '0px';
+    var natural = l.getBoundingClientRect().top + (window.pageYOffset || 0);
+    var target = Math.round((a.top + a.height / 2 - l.offsetHeight / 2) * 100) / 100;
+    var S = Math.round((natural - target) * 100) / 100;
+    if (oldS === S + 'px' && oldTop === target + 'px') { l.style.setProperty('--S', oldS); l.style.top = oldTop; return; }
+    l.style.setProperty('--S', S + 'px'); l.style.top = target + 'px';
+  }
+  window.addEventListener('resize', syncChronoTitle);
+  window.addEventListener('orientationchange', syncChronoTitle);
+  window.addEventListener('load', syncChronoTitle);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncChronoTitle);
+  function watchChronoTitle() {
+    if (typeof ResizeObserver !== 'function') return;
+    var ro = new ResizeObserver(syncChronoTitle);
+    ['#chronoIdle', '.topbar'].forEach(function (s) { var e = document.querySelector(s); if (e) ro.observe(e); });
+    setTimeout(syncChronoTitle, 600);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchChronoTitle); else watchChronoTitle();
+
   // ⚠️ 10 septembre 2026, demande d'Emilien : « je souhaite que les fenêtres
   // des abonnés abonnements et bloqué s'arrête toujours légèrement au dessus
   // (laisser un espace) de la barre des volets ». Même principe que
