@@ -198,6 +198,8 @@ html.barOpen .tabbar .tabFab { display: none; }
 .topbarDefault { position: relative; }
 .topbarDefault .chronoTitle { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; text-align: center; pointer-events: none; }
 html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chronoTitle { display: flex; }
-:root #chronoIdle { padding-top: 33.5px; }
+/* Les 20 px au-dessus des activités sont portés par la page (#tab-chrono), pas par #chronoIdle : une marge qui traverse son parent (fusion des marges) a fait descendre les activités de 20 px en plein balayage sur iPhone (relevé du 18 déc. 2026 : 169,5 → 189,5 px). Même règle que #tab-stats ci-dessous. */
+#tab-chrono { margin-top: 20px; }
+:root #chronoIdle { margin-top: 0; padding-top: 33.5px; }
 /* Points de pagination (Chrono/Statistiques, Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
 :root :is(#statsPageDots, #communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
