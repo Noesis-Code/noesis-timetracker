@@ -152,6 +152,8 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     c.T.prepare(); c.T.redraw(); const s0 = svg();
     assert(!/class="otTot"/.test(s0) && /<polyline/.test(s0) && !/filter="url\(#otGoo\)"/.test(s0) && !/otVg/.test(s0), 'Chrono (lignes) : une ligne par activité, pas de total blanc, ni points ni halo');
     assert(!/<text[^>]*>[^<]*(Développement|Réunions)/.test(s0), 'Chrono : aucune légende d’activité sur le tracé');
+    { const g0 = c.T.geo().ppd, tr0 = st.tr; st.tr = tr0 - 20; c.T.redraw(); const g1 = c.T.geo().ppd; st.tr = tr0 + 5; c.T.redraw(); const g2 = c.T.geo().ppd; st.tr = tr0; c.T.redraw(); assert(Math.abs(g0 - g1) < 1e-9 && Math.abs(g0 - g2) < 1e-9, 'Chrono : défiler de gauche à droite ne change JAMAIS l’échelle verticale (l’échelle se règle à l’ouverture, à la fréquence ou à la sélection)'); }
+    { st.scale = 'S'; c.T.redraw(); const sw = svg(); assert(/>S\d+<\/text>/.test(sw), 'fréquence Semaine : les numéros de semaine (S40…) sont sur l’axe, chacun sous son trait'); }
     st.cross = { x: 150, y: 120 }; c.T.redraw(); { const sv = svg(); assert((sv.match(/class="otCross"/g) || []).length === 1 && /class="otCrTag"/.test(sv) && / h<\/text>/.test(sv), 'Chrono : une seule barre verticale, heures par activité et total sur l’axe de droite, date en bas'); }
     st.cross = null; c.T.redraw(); assert(!/otCross/.test(svg()), 'barre retirée au toucher suivant');
     st.cstyle = 'B'; c.T.redraw(); const sb = svg(); assert((sb.match(/<rect x=/g) || []).length >= 4 && !/<polyline/.test(sb), 'Chrono (barres) : barres empilées');

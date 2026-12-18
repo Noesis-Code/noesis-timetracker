@@ -70,7 +70,7 @@
     listActs();
     var r = buildLanes(true);
     if (hasDraft()) { var r0 = buildLanes(false); r.mx = Math.max(r.mx, r0.mx); } // l'échelle ne suit pas la simulation : un curseur déplacé se voit sur la courbe
-    lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1;
+    lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1; st.vfix = null; // nouvelle sélection, fréquence ou données : l'échelle verticale se recalcule une fois
     if (st.param === 'chrono') ensureDetail();
   }
   function fetchDetail(kind, id) { // jour par jour : temps par pôle et secteur (kind 'cat') ou par membre (kind 'mem') d'une activité ; additif, ne touche pas à /api/stats
@@ -285,7 +285,8 @@
     var vis = lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
-    if (st.param === 'chrono') { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) vEff = vm2 * 1.08; }
+    if (st.param === 'chrono' && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
+    if (st.param === 'chrono' && st.vfix > 0) vEff = st.vfix;
     geoV = vEff;
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -327,13 +328,13 @@
       if (st.scale === 'S') {
         var t7 = (st.today + Math.floor(dLo) - 7) * DAY; t7 -= ((new Date(t7).getUTCDay() + 6) % 7) * DAY;
         for (var kw = 0; kw < 80 && t7 <= (st.today + dHi + 7) * DAY; kw++, t7 += 7 * DAY) {
-          var wx = pos(offOf(t7)), wc = wx + 3.5 * pxD, wn = Math.floor((t7 - anchor(gridYear(t7))) / (7 * DAY)) + 1, wa = cl((7 * pxD - 14) / 8, 0, 1);
+          var wx = pos(offOf(t7)), wc = wx, wn = Math.floor((t7 - anchor(gridYear(t7))) / (7 * DAY)) + 1, wa = cl((7 * pxD - 14) / 8, 0, 1);
           if (wx > pL + 4 && wx < xR - 2) o += '<line class="otTk" x1="' + wx + '" y1="' + tk + '" x2="' + wx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * wa) + '"/>';
           if (wc > pL + 8 && wc < xR - 4 && !nearY(wc) && wa > 0) o += '<text class="otTl" x="' + wc + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + wa + '">S' + wn + '</text>';
         }
       } else {
         for (var kd = Math.floor(dLo) - 1, kn = 0; kd <= dHi + 1 && kn < 80; kd++, kn++) {
-          var dx2 = pos(kd), dc = pos(kd + .5), dd = new Date((st.today + kd) * DAY), da = cl((pxD - 12) / 6, 0, 1);
+          var dx2 = pos(kd), dc = dx2, dd = new Date((st.today + kd) * DAY), da = cl((pxD - 12) / 6, 0, 1);
           if (dx2 > pL + 4 && dx2 < xR - 2) o += '<line class="otTk" x1="' + dx2 + '" y1="' + tk + '" x2="' + dx2 + '" y2="' + (tk + 4) + '" opacity="' + (.4 * da) + '"/>';
           if (dc > pL + 8 && dc < xR - 4 && !nearY(dc) && da > 0) o += '<text class="otTl" x="' + dc + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + da + '">' + dd.getUTCDate() + '</text>';
         }
@@ -769,7 +770,7 @@
   }
   function chStyleRow() { // Chrono : lignes par activité ou barres empilées
     var row = el('div', 'otStyle');
-    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
+    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.vfix = null; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
     return [el('div', 'otLabel', tr('Affichage')), row];
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
