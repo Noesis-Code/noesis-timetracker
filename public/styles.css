@@ -477,7 +477,6 @@ body { isolation: isolate; }
 /* Volet Chrono : question et boutons d'activité un peu plus aérés. Portés par
    #chronoIdle/#activityButtons (les classes .stepLabel/.activityChoiceBtn
    restent génériques ailleurs, ex. « Confirmer l'arrêt »). */
-#chronoIdle .stepLabel { font-size: 17px; font-weight: 600; }
 #activityButtons { gap: 14px; }
 #activityButtons .activityChoiceBtn { min-height: 58px; padding: 0 20px; border-radius: var(--radius-lg); font-weight: 600; }
 

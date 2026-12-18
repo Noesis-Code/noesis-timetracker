@@ -194,7 +194,10 @@ html.barOpen .tabbar .tabFab { display: none; }
 :root #tab-stats .statsSection, :root #tab-stats #statsPages > * { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Boutons de la Répartition (Aujourd'hui, Semaine…) : plus de contour ; le même verre que partout pour qu'on les voie. */
 :root #tab-stats :is(.iconBtn, .menuBtn, .periodBtn, .themeBtn, .saModeBtn, #statsPieTodayBtn):not(.btnBrique):not(.active):not([aria-pressed="true"]) { background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: none !important; }
-/* Chrono : « Quelle activité ? » sur la ligne du profil et de l'engrenage, centré entre les deux (horizontalement et au centre de l'avatar), FIXE : il reste épinglé (sticky) pendant que les activités défilent dessous, et part avec elles quand l'Historique remonte. Reste dans la page (suit le balayage). S = écart entre sa place normale et la ligne du profil. */
-:root #chronoIdle .stepLabel { --S: calc(var(--topbar-h, 64px) + 38px - max(14px, env(safe-area-inset-top)) - 5.25px); position: relative; top: 0; z-index: 11; text-align: center; line-height: 25.5px; height: 25.5px; margin-top: calc(0px - var(--S)); margin-bottom: calc(8px + var(--S)); pointer-events: none; }
+/* Chrono : « Quelle activité ? » est DANS la ligne du profil et de l'engrenage (.topbarDefault), centré entre les deux, horizontalement et verticalement (même rangée flex que l'avatar : aucune formule, aucune mesure). Fixe comme la barre ; visible seulement sur Chrono à l'arrêt. L'espace qu'il occupait dans la page reste en haut des activités (33,5 px = titre 25,5 + 8) : les boutons ne bougent pas. */
+.topbarDefault { position: relative; }
+.topbarDefault .chronoTitle { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; text-align: center; pointer-events: none; }
+html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chronoTitle { display: flex; }
+:root #chronoIdle { padding-top: 33.5px; }
 /* Points de pagination (Chrono/Statistiques, Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
 :root :is(#statsPageDots, #communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }

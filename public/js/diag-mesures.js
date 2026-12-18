@@ -103,7 +103,7 @@
   function cs(el, p) { return el ? String(getComputedStyle(el)[p]) : ''; }
   function chronoSnap(samples) {
     var q = function (s) { return document.querySelector(s); };
-    var title = q('#chronoIdle .stepLabel'), main = q('main#content'), tab = q('#tab-chrono'), av = q('#whoami'), root = document.documentElement;
+    var title = q('.topbarDefault .chronoTitle'), main = q('main#content'), tab = q('#tab-chrono'), av = q('#whoami'), root = document.documentElement;
     var tr = title ? title.getBoundingClientRect() : null, hit = tr ? document.elementFromPoint(tr.left + tr.width / 2, tr.top + tr.height / 2) : null;
     var ar = av ? av.getBoundingClientRect() : null, hitA = ar ? document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2) : null;
     var d = { rects: { whoami: rect(av), gear: rect(document.getElementById('profileSettingsBtn')), title: rect(title), btn: rect(q('#activityButtons button')), tab: rect(tab), main: rect(main), idle: rect(q('#chronoIdle')), hist: rect(q('#chronoIdle ~ * button, #chronoHistorySection')), topbar: rect(q('.topbar')) },
@@ -126,7 +126,7 @@
   }
   function sampleStr(t0, x) {
     var q = function (s) { var e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-    var ti = q('#chronoIdle .stepLabel'), bt = q('#activityButtons button'), tab = document.getElementById('tab-chrono'), main = document.querySelector('main#content');
+    var ti = q('.topbarDefault .chronoTitle'), bt = q('#activityButtons button'), tab = document.getElementById('tab-chrono'), main = document.querySelector('main#content');
     var f = function (v) { return v == null ? '-' : Math.round(v * 10) / 10; };
     return [Date.now() - t0, f(x), ti && f(ti.left), ti && f(ti.top), bt && f(bt.left), bt && f(bt.top), tab ? cs(tab, 'transform') : '', main ? cs(main, 'overflowX') : ''].join(',');
   }

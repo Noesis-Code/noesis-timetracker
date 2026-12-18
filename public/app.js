@@ -1241,7 +1241,7 @@
   window.addEventListener('resize', syncTopbarHeightVar);
   window.addEventListener('orientationchange', syncTopbarHeightVar);
 
-  // « Quelle activité ? » (Chrono) : sa place (ligne du profil et de l'engrenage) est donnée par le CSS seul (barre-volets.css, :root #chronoIdle .stepLabel). Une mesure en JavaScript l'avait déjà déplacée de 20 px sur iPhone (relevé du 17 déc. 2026 : titre à 33 px au lieu de 53 px).
+  // « Quelle activité ? » (Chrono) : élément .chronoTitle de la barre du haut, placé par le CSS seul (barre-volets.css), sans mesure JavaScript.
 
   // ⚠️ 10 septembre 2026, demande d'Emilien : « je souhaite que les fenêtres
   // des abonnés abonnements et bloqué s'arrête toujours légèrement au dessus
