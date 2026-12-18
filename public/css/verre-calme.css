@@ -194,7 +194,7 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
 :root .historyEntryCompact.isEditing { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ---- Icônes et croix des barres du haut (réglages, abonnés, invitations, membres, ✕) : AUCUN carré autour (24 oct. 2026). ---- */
-:root .topbarDefault .topIconBtn, :root .topIconBtn, :root .profileSquareBtn,
+:root .topIconBtn, :root .profileSquareBtn,
 :root #activityPage .activityPageHeader .menuBtn, :root #activityPage .activityPageHeader .topIconBtn,
 :root .communityMembersModalHeader .menuBtn, :root .profileSubWindowHeader .menuBtn,
 :root #profileSettingsPanel .subpageHeader .menuBtn, :root .docTasksWin .activityPageHeader .menuBtn,

@@ -8,6 +8,7 @@
  * L'ordre est mémorisé par compte (localStorage) ; l'app s'ouvre sur l'onglet le plus à gauche (modules.js → TMT.navBar.firstTab).
  * Trade Tracker est un onglet ajoutable : l'ajouter connecte le module « trade » (TMT.modules.setTrade).
  * 26 oct. 2026 (Émilien) : volet Horaire (module « horaire »).
+ * 18 déc. 2026 (Émilien) : le profil (#whoami) et les réglages (#profileSettingsBtn) quittent la barre du haut : lignes « Profil » et « Réglages » en haut du tiroir (index.html), toujours présentes (plus de règle « profil seulement avec Communauté »).
  * 17 déc. 2026 (Gaspard) : dans l'écran Comptabilité, la pilule « Outils » (js/compta.js) occupe l'emplacement (mode « compta »), à droite du « + » qui garde sa place. */
 (function () {
   'use strict';
@@ -85,12 +86,8 @@
   function refresh() {
     var list = load();
     layoutDrawer();
-    // Le profil (pastille en haut à gauche) apparaît avec le volet Communauté et disparaît avec lui (demande d'Émilien, 26 oct. 2026).
-    var hasCommunity = visibleOrder().indexOf('community') !== -1;
-    document.documentElement.classList.toggle('noCommunityBar', !hasCommunity);
     // « Mon IA » (Réglages) sert à organiser la Feuille de route : retirée de la barre, le réglage disparaît (demande d'Émilien, 26 oct. 2026).
     document.documentElement.classList.toggle('noRoadmapBar', visibleOrder().indexOf('tasks') === -1 && visibleOrder().indexOf('objectives') === -1);
-    if (!hasCommunity) { var pp = document.getElementById('profilePage'), pc = document.getElementById('profilePageClose'); if (pp && pc && !pp.classList.contains('hidden')) pc.click(); }
     Array.prototype.forEach.call(list0.querySelectorAll('.tabBtn'), function (b) {
       var on = list.indexOf(b.dataset.tab) !== -1 && tabAllowed(b.dataset.tab);
       b.classList.toggle('barOut', !on);
@@ -128,7 +125,6 @@
     var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
-    setCls(document.documentElement, 'drawerOpen', barOpen); // l'avatar du profil passe au-dessus du voile et du tiroir (barre-volets.css)
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) { fab.setAttribute('aria-expanded', String(barOpen)); fab.setAttribute('aria-label', tr(barOpen ? 'Fermer' : 'Modules')); } // le « + » devient ✕ : « Fermer »
     var dOpen = drawer.classList.contains('open'); if (dOpen !== barOpen) { drawer.classList.toggle('open', barOpen); drawerOv.classList.toggle('open', barOpen); }
     var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
@@ -156,9 +152,8 @@
     else if (kind === 'tree' && a && a.setEdit && a.isEdit) { a.setEdit(!a.isEdit()); } // l'arbre peut ne pas être encore chargé : rien ne se passe
   }
   fab.addEventListener('click', function () { setOpen(!barOpen); });
-  list0.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet ferme le tiroir
+  list0.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn, #whoami, #profileSettingsBtn')) setOpen(false); }); // choisir un volet, le profil ou les réglages ferme le tiroir (les deux lignes gardent leurs propres écouteurs, app.js)
   // Pas de ✕ dans le tiroir (décision d'Émilien, 18 déc. 2026, exception à R13) : c'est le « + » du bas qui tourne en ✕ et referme.
-  var who = document.getElementById('whoami'); if (who) who.addEventListener('click', function () { if (barOpen) setOpen(false); }); // l'avatar ouvre le profil (son propre écouteur) ; le tiroir se referme
   drawerOv.addEventListener('click', function () { setOpen(false); }); // un toucher sur le voile le ferme aussi
   document.addEventListener('keydown', function (e) { if (barOpen && e.key === 'Escape') setOpen(false); });
   modifyBtn.addEventListener('click', act);

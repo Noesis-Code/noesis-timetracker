@@ -423,16 +423,6 @@ input[type=time]:focus, select:focus, textarea:focus {
 /* ⚠️ 29 septembre 2026, demande d'Emilien (direction visuelle « Piste B », validée sur rendu du volet Chrono) — MATIÈRE « VERRE » commune à l'app : 1) un halo … */
 body { isolation: isolate; }
 
-/* Barre du haut (état par défaut) : photo de profil à gauche (36px), réglages
-   à droite en carré de verre (36px, coins 12px). .topbar reste noire dans les
-   deux thèmes : le verre y est donc toujours le verre SOMBRE, en dur. */
-.topbarDefault .whoamiAvatar { width: 36px; height: 36px; font-size: 15px; font-weight: 600; }
-.topbarDefault .topIconBtn {
-  width: 36px; height: 36px; padding: 0; border-radius: 12px; color: var(--text);
-}
-.topbarDefault .topIconBtn svg { width: 18px; height: 18px; }
-.topbarDefault .topIconBtn.active { color: var(--white); }
-
 /* Volet Stats : « Aujourd'hui » reste une pastille de verre (voir plus bas) ; les symboles ‹ › ⋮ n'ont aucun carré (composants.css, « Bouton-symbole »). */
 /* 30 septembre 2026 (Piste B, Réglages + fenêtres Objectifs) : boutons ✕, flèches ‹ › et en-têtes de sections de
    Réglages en verre (jetons --glass-*) ; le contenu (cartes, zones de saisie, onglets Tâches/Objectifs) reste inchangé.

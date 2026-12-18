@@ -1240,27 +1240,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
          openProfile()/switchTab() dans app.js (voir syncTopbarHeightVar(),
          appelée à chaque bascule pour que --topbar-h reste juste). -->
     <div class="topbarDefault">
-      <!-- 29 septembre 2026, demande d'Emilien (direction « Piste B ») : « Noèsis » retiré de cet état ; la photo de profil (#whoami) passe à gauche, les réglages (.settingsWrap, ex-.identityHeader) à droite en carré de verre. « Noèsis » reste affiché, centré, dans #topbarProfile. -->
-      <button type="button" class="whoami" id="whoami" data-module="community" aria-label="Ouvrir le profil">
-          <span class="whoamiAvatar" id="whoamiAvatar">
-            <img id="whoamiAvatarImg" class="hidden" alt="">
-            <span id="whoamiAvatarInitial"></span>
-          </span>
-        </button>
+      <!-- 18 déc. 2026 (Émilien) : le profil (#whoami) et les réglages (#profileSettingsBtn) ne sont plus dans la barre du haut : ce sont les deux premières lignes du tiroir des modules (#tabbarDrawer, barre-volets.js). -->
       <p class="chronoTitle">Quelle activité ?</p>
-      <div class="topbarActions">
-        <div class="settingsWrap">
-          <button id="profileSettingsBtn" class="topIconBtn" title="Réglages" aria-label="Réglages">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82A1.65 1.65 0 0 0 3 13.09H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
-          </button>
-          <!-- Le panneau #profileSettingsPanel lui-même a déménagé le 9
-               septembre 2026 (fenêtre plein écran) — voir le commentaire à
-               son nouvel emplacement, juste avant </main> plus bas dans ce
-               fichier. -->
-        </div>
-      </div>
     </div>
 
     <!-- État Profil ouvert (3 septembre 2026, demande d'Emilien : « lorsqu'on
@@ -3872,7 +3853,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
    </button>
    <div class="cmpDrawerOv" id="tabbarDrawerOv"></div>
-   <aside class="cmpDrawer" id="tabbarDrawer" aria-label="Modules"><div class="cmpDrawerList" role="tablist"></div></aside>
+   <aside class="cmpDrawer" id="tabbarDrawer" aria-label="Modules"><div class="cmpDrawerList" role="tablist"><button type="button" class="cmpDrawerRow whoami" id="whoami" aria-label="Ouvrir le profil"><span class="whoamiAvatar" id="whoamiAvatar"><img id="whoamiAvatarImg" class="hidden" alt=""><span id="whoamiAvatarInitial"></span></span><span>Profil</span></button><button type="button" class="cmpDrawerRow" id="profileSettingsBtn" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82A1.65 1.65 0 0 0 3 13.09H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Réglages</span></button></div></aside>
    <div class="tabbarSlot" id="tabbarSlot" data-mode="none">
    <div class="tabbarPill" id="tabbarPill" aria-hidden="true">
     <button class="tabBtn active" data-tab="chrono" aria-label="Chrono">

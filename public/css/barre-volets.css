@@ -69,8 +69,6 @@
 /* « + » de l'arbre, sous la colonne des heures (64 px) : seulement quand la barre est masquée (téléphone tourné), jamais en même temps que le « + » de la barre. */
 .arAddSlot { display: none; position: absolute; right: 6px; bottom: 8px; margin: 0; z-index: 3; } /* LE MÊME bouton que celui de la barre (52×52, aucune taille propre au paysage) : c'est la rangée des titres qui s'agrandit pour lui (objectifs-arbre.css), centré sous la colonne des heures de 64 px */
 @media (orientation: landscape) and (max-height: 500px) { html.arbreOn .arAddSlot { display: flex; } }
-/* Profil : seulement avec le volet Communauté dans la barre. */
-html.noCommunityBar #whoami { display: none; }
 /* Variante « extension payée » (« + » d'Expansion de la page d'une activité) : même composant, verre fort de l'icône sélectionnée (exception assumée à R17, voir docs/regles/regles-rangement.md). */
 .barAddBtn.barPaid {
   border: 1px solid rgba(243, 238, 232, .2); color: var(--text, #F3EEE8);
@@ -109,14 +107,11 @@ html.noCommunityBar #whoami { display: none; }
   inset: 0 0 auto 0; height: calc(max(14px, env(safe-area-inset-top)) + 14px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 94%, transparent), color-mix(in srgb, var(--black) 55%, transparent) 55%, transparent);
   -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
 }
-/* Profil plein (jamais transparent) ; réglages : l'opacité est DANS l'engrenage (son remplissage), sans rond ni contour autour. */
-.topbarDefault .whoamiAvatar:not(:has(img:not(.hidden))) { background: linear-gradient(var(--avatar-moi-bg), var(--avatar-moi-bg)), var(--black) !important; }
-:root .topbarDefault #profileSettingsBtn.topIconBtn svg { fill: var(--glass-bg); }
 
 /* « Tous ▾ » et « Rendez-vous » (Tâches) : UNE pilule de verre sur la ligne du profil et des réglages. Le profil ne bouge pas et reste par-dessus (la pilule passe sous la barre du haut) ; un trait fin sépare les éléments. */
 :root .tasksFilterRow {
   position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
-  height: 42px; box-sizing: border-box; padding: 0 6px 0 47px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 0; align-items: center;
+  height: 42px; box-sizing: border-box; padding: 0 6px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 0; align-items: center;
   border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 :root .tasksFilterRow .tasksFilterBtn, :root .tasksFilterRow .tasksRdvBtn { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 999px; height: 36px; padding: 0 12px; font-size: 14px; color: var(--text); }
@@ -129,7 +124,6 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) .tasksRdvBtn { justify-content: center; white-space: nowrap; padding: 0; }
 .tasksFilterRow .tasksRdvBtn { margin-left: 0; position: relative; }
 .tasksFilterRow .tasksRdvBtn:not(.hidden)::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: var(--glass-border); }
-.tasksFilterRow > .tasksFilter::before { content: ''; position: absolute; left: 43px; top: 10px; bottom: 10px; width: 1px; background: var(--glass-border); }
 .tasksFilterRow .tasksFilterPanel { position: absolute; left: 3px; top: calc(100% + 6px); width: calc(100vw - 36px); margin: 0; z-index: 2; }
 /* La rangée du haut est pleine largeur et recouvrait la pilule (z-index 10 contre 9) : seuls le profil et les réglages captent le toucher, le reste laisse passer vers la pilule (Tâches, Objectifs). */
 .topbarDefault { pointer-events: none; }
@@ -145,7 +139,7 @@ html.noCommunityBar #whoami { display: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) .tasksFilterBtn > span { flex: 0 1 auto; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn {
   position: absolute; top: -1px; width: 112px; height: 42px; flex: none; box-sizing: border-box; border-radius: 999px; justify-content: center; white-space: nowrap; padding: 0; margin: 0; font-size: 14px; color: var(--text);
-  left: calc(100vw - max(18px, env(safe-area-inset-right)) - 40px - 112px - (max(18px, env(safe-area-inset-left)) - 3px));
+  left: calc(100vw - max(18px, env(safe-area-inset-right)) - 112px - (max(18px, env(safe-area-inset-left)) - 3px));
   border: 1px solid transparent !important; background: var(--glass-bg) !important; box-shadow: var(--glass-shadow) !important; -webkit-backdrop-filter: var(--glass-blur) !important; backdrop-filter: var(--glass-blur) !important;
 }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) > .tasksRdvBtn::before { content: none; }
@@ -162,15 +156,12 @@ html.noCommunityBar #whoami { display: none; }
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
 .tabbar .tabAi, .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
-/* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du profil et des réglages, entre les deux (barre raccourcie) ; les filtres restent dessous. */
+/* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du haut ; depuis le 18 déc. 2026 le profil et les réglages sont dans le tiroir : elle prend toute la largeur ; les filtres restent dessous. */
 :root #communitySearchBar { z-index: 11; }
-:root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) + 46px); right: calc(max(18px, env(safe-area-inset-right)) + 46px); height: 42px; display: flex; align-items: center; }
+:root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); height: 42px; display: flex; align-items: center; }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { height: 42px; box-sizing: border-box; width: 100%; }
 /* « + » des volets : blanc (jamais violet). */
 :root .tabbar .tabFab, :root .tabbar .tabAi { color: var(--text, #F3EEE8); }
-/* Au focus (clavier ouvert) la recherche s'élargit et remplace le profil et les réglages ; à la sortie elle se remet entre les deux. */
-:root #communitySearchBar .communitySearchRow { transition: left .25s ease, right .25s ease; }
-:root #communitySearchBar .communitySearchRow:focus-within { left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); }
 /* Recherche Communauté : alignée sur le centre du profil et de l'engrenage (descendue de 4 px) ; loupe et texte sur la même ligne, bien droits. */
 :root #communitySearchBar .communitySearchRow { top: calc(max(14px, env(safe-area-inset-top)) - 3px); }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { padding: 0 16px 0 44px; line-height: 42px; margin: 0; }
@@ -200,7 +191,10 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 /* Bouton N (18 déc. 2026, Émilien) : dans la rangée du bas, à DROITE, sur la même ligne que le « + » ; la place de la pilule (.tabbarSlot) se réduit d'autant. Seul le volet Position (Graphique) remonte sa barre activité/mesure/fréquence d'une rangée, 8 px au-dessus de la rangée du bas, sur toute la largeur ; le tracé laisse la place (réserve du bas). */
 .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h); }
 html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 60px); }
-/* Tiroir ouvert : la barre du haut passe au-dessus du voile pour que l'avatar reste intact et cliquable ; le reste de la barre s'efface (il était sous le voile). */
-html.drawerOpen .topbar { z-index: 51; }
-html.drawerOpen .topbar::before { display: none; }
-html.drawerOpen .topbarDefault > :not(.whoami) { opacity: 0; pointer-events: none; }
+/* Haut libéré (18 déc. 2026, Émilien) : le profil et les réglages sont les deux premières lignes du tiroir (mêmes lignes de 52 px que les volets, icônes actuelles) ; la rangée du haut garde sa hauteur de 36 px (le contenu ne bouge pas) et le titre du Chrono y reste centré. */
+.topbarDefault { min-height: 36px; }
+.cmpDrawer button.cmpDrawerRow { width: 100%; color: var(--tab-idle, #A59E96); background: none; border: 0; margin: 0; gap: 16px; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: manipulation; }
+.cmpDrawer button.cmpDrawerRow > svg { flex: none; width: 22px; height: 22px; margin: 0 1px; }
+.cmpDrawer button.cmpDrawerRow > .whoamiAvatar { flex: none; width: 24px; height: 24px; }
+.cmpDrawer button.cmpDrawerRow > .whoamiAvatar { font-size: 13px; }
+.cmpDrawer #profileSettingsBtn { margin-bottom: 8px; } /* l'espace (pas de trait) sépare ces deux lignes des volets */
