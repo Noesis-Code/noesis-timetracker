@@ -40,6 +40,10 @@
   --float-text: #F3EEE8;
   --float-label: #A59E96;
 
+  /* ---- Haut de l'écran (18 déc. 2026, Émilien) : UNE valeur pour tous les volets. --top-inset = le contenu commence ici (bas des icônes de la barre d'état + ~12 px ; l'heure, le Wi-Fi et la batterie occupent la moitié basse de la zone de sécurité) ; --top-row = rangée fixe sous cette ligne (pilule ou recherche : 42 px + 12 px), 0 quand la barre du haut est vide. ---- */
+  --top-inset: max(14px, env(safe-area-inset-top));
+  --top-row: 0px;
+
   /* ---- Rayons ---- */
   --radius-2xl: 24px;
 
@@ -249,7 +253,7 @@ input[type=time]:focus, select:focus, textarea:focus {
 /* Noire plutôt que dégradé violet depuis le 31 août 2026 (demande d'Emilien) : pour qu'il n'y ait plus de différence visible entre .topbar et le haut du … */
 /* `position: sticky` → `position: fixed` le 2 septembre 2026 (demande d'Emilien, voir plus haut) : en `sticky`, le rebond élastique du défilement (« tirer vers … */
 .topbar {
-  padding: 14px 18px; color: white;
+  padding: 0 18px; color: white;
   background: none;
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
   pointer-events: none; /* plus de barre : le contenu défile dessous, seules les pastilles captent le toucher */
@@ -1674,7 +1678,7 @@ html:has(.communityMembersModal:not(.hidden):not(#activityPage):not(#profilePage
 
 /* ===================== Mode installé sur téléphone (PWA) ===================== */
 .topbar {
-  padding-top: max(14px, env(safe-area-inset-top));
+  padding-top: var(--top-inset);
   padding-left: max(18px, env(safe-area-inset-left));
   padding-right: max(18px, env(safe-area-inset-right));
 }
@@ -2490,7 +2494,7 @@ button { -webkit-user-select: none; user-select: none; }
 /* ===== 11 septembre 2026 (signalement d'Emilien) : sur iPhone 14 et sur iPhone 12 non mis à jour, au lancement de l'app, le cadre noir du haut monte trop haut et déborde sur la caméra avant / l'encoche. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) {
-    .topbar { padding-top: max(47px, env(safe-area-inset-top)); }
+    :root { --top-inset: max(47px, env(safe-area-inset-top)); } /* le plancher de 47 px passe par la variable : barre du haut, dégradé, pilules et recherche le suivent */
     .cmpClose.imageViewerClose { top: max(47px, env(safe-area-inset-top)); }
     .activityPageHeader { padding-top: max(47px, env(safe-area-inset-top)); }
     #profileSettingsPanel.settingsDrill .settingsSubHead { padding-top: calc(max(41px, env(safe-area-inset-top, 0px)) + 6px); } /* le « ‹ Retour » des sous-écrans de Réglages sort de la zone système, comme les autres en-têtes */

@@ -104,13 +104,13 @@
 /* Haut de la page principale (15 déc. 2026, Émilien, modèle Louis Vuitton) : le contenu défile SOUS l'heure et la barre d'état, adouci par un flou léger en dégradé collé au bord du téléphone (zone de sécurité + un peu), teinte très légère. */
 .topbar::before {
   /* 17 déc. 2026 (Émilien) : plus de flou, le haut s'assombrit (dégradé noir qui s'efface vers le bas) : on voit moins les informations qui passent dessous. */
-  inset: 0 0 auto 0; height: calc(max(14px, env(safe-area-inset-top)) + 14px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 94%, transparent), color-mix(in srgb, var(--black) 55%, transparent) 55%, transparent);
+  inset: 0 0 auto 0; height: calc(var(--top-inset) + 12px); background: linear-gradient(to bottom, color-mix(in srgb, var(--black) 94%, transparent), color-mix(in srgb, var(--black) 55%, transparent) 55%, transparent);
   -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none;
 }
 
 /* « Tous ▾ » et « Rendez-vous » (Tâches) : UNE pilule de verre sur la ligne du profil et des réglages. Le profil ne bouge pas et reste par-dessus (la pilule passe sous la barre du haut) ; un trait fin sépare les éléments. */
 :root .tasksFilterRow {
-  position: fixed; z-index: 9; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
+  position: fixed; z-index: 11; top: var(--top-inset); left: calc(max(18px, env(safe-area-inset-left)) - 3px);
   height: 42px; box-sizing: border-box; padding: 0 6px; max-width: calc(100vw - 120px); border-radius: 999px; gap: 0; align-items: center;
   border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
@@ -150,20 +150,17 @@
 /* « Rendez-vous » à la même opacité que la barre des volets : le verre de la pilule passe dans un pseudo-élément pour que le bouton voisin floute bien la page (un parent avec flou masque la page à ses enfants). */
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill) { border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .tasksFilterRow:not(.comptaPill):not(.mgmtPill)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 999px; pointer-events: none; border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-/* Chrono : la page 2 (statistiques) commence à la même hauteur que la page 1 (plus de saut en passant de l'une à l'autre) ; le bouton « Tous » qui occupait cette place est retiré. */
-#tab-stats { margin-top: 20px; } #tab-stats[style*="absolute"] { margin-top: 0; }
 
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
 .tabbar .tabAi, .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
 /* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du haut ; depuis le 18 déc. 2026 le profil et les réglages sont dans le tiroir : elle prend toute la largeur ; les filtres restent dessous. */
 :root #communitySearchBar { z-index: 11; }
-:root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); height: 42px; display: flex; align-items: center; }
+:root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: var(--top-inset); left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); height: 42px; display: flex; align-items: center; }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { height: 42px; box-sizing: border-box; width: 100%; }
 /* « + » des volets : blanc (jamais violet). */
 :root .tabbar .tabFab, :root .tabbar .tabAi { color: var(--text, #F3EEE8); }
 /* Recherche Communauté : alignée sur le centre du profil et de l'engrenage (descendue de 4 px) ; loupe et texte sur la même ligne, bien droits. */
-:root #communitySearchBar .communitySearchRow { top: calc(max(14px, env(safe-area-inset-top)) - 3px); }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { padding: 0 16px 0 44px; line-height: 42px; margin: 0; }
 :root #communitySearchBar .communitySearchRow .communitySearchIcon { left: 16px; top: 0; bottom: 0; margin: auto 0; transform: none; width: 18px; height: 18px; }
 /* Chrono ⇄ Statistiques : pas de flou d'arrière-plan sur les cartes (il laissait des traits colorés des boutons d'activité au passage de page). */
@@ -172,11 +169,11 @@
 :root #tab-stats :is(.iconBtn, .menuBtn, .periodBtn, .themeBtn, .saModeBtn, #statsPieTodayBtn):not(.btnBrique):not(.active):not([aria-pressed="true"]) { background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: none !important; }
 /* Chrono : « Quelle activité ? » est DANS la ligne du profil et de l'engrenage (.topbarDefault), centré entre les deux, horizontalement et verticalement (même rangée flex que l'avatar : aucune formule, aucune mesure). Fixe comme la barre ; visible seulement sur Chrono à l'arrêt. L'espace qu'il occupait dans la page reste en haut des activités (33,5 px = titre 25,5 + 8) : les boutons ne bougent pas. */
 .topbarDefault { position: relative; }
-.topbarDefault .chronoTitle { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; text-align: center; pointer-events: none; }
+.topbarDefault .chronoTitle { display: none; position: absolute; inset: 0 0 auto 0; height: 26px; align-items: center; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; line-height: 26px; text-align: center; pointer-events: none; }
 html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chronoTitle { display: flex; }
 /* Les 20 px au-dessus des activités sont portés par la page (#tab-chrono), pas par #chronoIdle : une marge qui traverse son parent (fusion des marges) a fait descendre les activités de 20 px en plein balayage sur iPhone (relevé du 18 déc. 2026 : 169,5 → 189,5 px). Même règle que #tab-stats ci-dessous. */
-#tab-chrono { margin-top: 20px; }
-:root #chronoIdle { margin-top: 0; padding-top: 33.5px; }
+#tab-chrono { margin-top: 0; }
+:root #chronoIdle { margin-top: 0; padding-top: 38px; } /* titre de 26 px + 12 px : les activités gardent 12 px sous « Quelle activité ? » */
 /* Points de pagination (Chrono/Statistiques, Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
 :root :is(#statsPageDots, #communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
 
@@ -192,7 +189,9 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h); }
 html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 60px); }
 /* Haut libéré (18 déc. 2026, Émilien) : le profil et les réglages sont les deux premières lignes du tiroir (mêmes lignes de 52 px que les volets, icônes actuelles) ; la rangée du haut garde sa hauteur de 36 px (le contenu ne bouge pas) et le titre du Chrono y reste centré. */
-.topbarDefault { min-height: 36px; }
+.topbarDefault { min-height: var(--top-row); }
+:root:has(#tab-goals:not(.hidden) #goalsTodayView:not(.hidden) .tasksFilterRow), :root:has(#tab-community:not(.hidden)), :root:has(.comptaPill:not(.hidden)), :root:has(.mgmtPill:not(.hidden)) { --top-row: 54px; } /* pilule (Tâches, Comptabilité/Objectifs, Management/Communauté) ou recherche (Communauté) : 42 px + 12 px ; sinon rien, le contenu monte sous l'heure */
+#content { padding-top: 0; } /* plus de réserve au-dessus des volets : le contenu commence à --top-inset (+ --top-row quand une pilule ou la recherche occupe la rangée) */
 .cmpDrawer button.cmpDrawerRow { width: 100%; color: var(--tab-idle, #A59E96); background: none; border: 0; margin: 0; gap: 16px; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: manipulation; }
 .cmpDrawer button.cmpDrawerRow > svg { flex: none; width: 22px; height: 22px; margin: 0 1px; }
 :root[data-theme] .cmpDrawer button.cmpDrawerMod { min-height: 52px; padding-left: 56px; } /* Capital et Team (18 déc. 2026, Émilien) : lignes cliquables, texte aligné sur celui des volets (16 + icône 24 + 16) */

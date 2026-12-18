@@ -1240,6 +1240,8 @@
   }
   window.addEventListener('resize', syncTopbarHeightVar);
   window.addEventListener('orientationchange', syncTopbarHeightVar);
+  // 18 déc. 2026 : la rangée réservée sous l'heure (--top-row) change avec le volet affiché, sans redimensionnement de la fenêtre : la barre est observée.
+  if (window.ResizeObserver) { var topbarRO = document.querySelector('.topbar'); if (topbarRO) new ResizeObserver(syncTopbarHeightVar).observe(topbarRO); }
 
   // « Quelle activité ? » (Chrono) : élément .chronoTitle de la barre du haut, placé par le CSS seul (barre-volets.css), sans mesure JavaScript.
 
