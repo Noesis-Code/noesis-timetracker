@@ -219,9 +219,10 @@
       });
       return out;
     }
+    var tEnd = Math.min(c.pos(0), c.xR); // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (rows.length < 2) return;
-      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
+      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).concat(tEnd > rows[rows.length - 1].x ? [tEnd + ',' + c.yS(rows[rows.length - 1].v[k] || 0)] : []).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
     });
     return out;
   }
