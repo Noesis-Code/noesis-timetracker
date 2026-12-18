@@ -568,6 +568,22 @@
     });
     return nav;
   }
+  // RACCOURCI « Voir au calendrier » (18 déc. 2026) : ouvre la vue mois de la vue Tâches (TMT.ouvrirCalendrierTaches) déjà filtrée sur le pôle affiché (filtre existant pôle/secteur), puis une ✕ ramène à l'arbre, même niveau, même position.
+  var calBack = null;
+  function dropCalBack() { if (calBack && calBack.parentNode) calBack.parentNode.removeChild(calBack); calBack = null; }
+  function calLink() {
+    var b = el('button', 'arCalLink', tr('Voir au calendrier')); b.type = 'button';
+    b.addEventListener('click', function () {
+      if (!TMT.ouvrirCalendrierTaches || !focus) return;
+      var view = { lvl: lvl, focus: focus, top: gridArea ? gridArea.scrollTop : 0, left: scroller ? scroller.scrollLeft : 0 };
+      TMT.ouvrirCalendrierTaches({ activityId: focus.activityId, poleKey: focus.poleKey }).then(function (ok) {
+        if (!ok) return; savedView = view; dropCalBack();
+        var host = document.getElementById('goalsTodayView'); if (!host || !TMT.ui || !TMT.ui.closeBtn) return;
+        calBack = TMT.ui.closeBtn(function () { dropCalBack(); if (TMT.setGoalsPage1View) TMT.setGoalsPage1View('activities'); }, tr('Fermer')); calBack.classList.add('arCalX'); host.appendChild(calBack);
+      });
+    });
+    return b;
+  }
   function offlineZone() {
     var q = TMT.offlineObjectifs ? TMT.offlineObjectifs.list() : []; if (!q.length) return;
     var z = el('div', 'activityGoalsCategoryAutoTaskOffline cmpGlass'); z.appendChild(el('p', 'activityGoalsCategoryAutoTaskOfflineTitle', tr('À classer') + ' (' + q.length + ')'));
@@ -723,6 +739,7 @@
     var body = el('div', 'arBody'), rail = el('div', 'arRail' + (zoom !== 'period' && zoom !== 'week' ? ' arCompact' : '')), hs = el('div', 'arHScroll' + (n <= 2 ? ' goalsGridScroll--locked' : '')), hin = el('div', 'arHInner'); hs.style.setProperty('--ar-w', arW);
     var railR = el('div', 'arRailR'), tbl = el('div', 'arTbl'); tbl.appendChild(rail); tbl.appendChild(grid); tbl.appendChild(railR); hin.appendChild(tbl); hin.appendChild(baseWrap); hin.appendChild(addSlot()); hs.appendChild(hin); body.appendChild(hs); gridArea.appendChild(body); /* repères à gauche et heures à droite DÉFILENT avec le tableau (jamais fixes) */ column.appendChild(gridArea); scroller.appendChild(column); tree.appendChild(scroller); if (dive) { dive = false; var tb = tree.getBoundingClientRect(); scroller.style.setProperty('--ar-zx', Math.round((lastTap ? lastTap[0] : tb.left + tb.width / 2) - tb.left) + 'px'); scroller.style.setProperty('--ar-zy', Math.round((lastTap ? lastTap[1] : tb.top + tb.height / 2) - tb.top) + 'px'); scroller.classList.add('arZoomIn'); } scroller = hs; // UN SEUL conteneur défile (vertical ET horizontal) : c'est lui que les repères « collent » à gauche (sticky), sans aucun script // les titres sont la DERNIÈRE RANGÉE du contenu défilant : dans le flux, ils montent et sortent de l'écran avec les colonnes
     // La HAUTEUR d'une case ne dépend QUE de son contenu (min 64 px, 40 px aux années et blocs ; max 120 px, texte coupé par « … ») : jamais de la hauteur de l'écran, du geste ni de l'élastique. Plus aucun calcul de hauteur en JS.
+    if (lvl === 'secteur' && !isMulti() && focus && focus.poleKey != null) tree.appendChild(calLink()); // raccourci vers le calendrier : seulement au niveau où les objectifs hebdomadaires se voient
     var layer = el('div', 'arLinks'); hin.insertBefore(layer, hin.firstChild);
     var stickEnd = false; // à l'ouverture l'arbre est calé en bas (le présent) : tant que la personne n'a pas touché, le bas est recalé après chaque mise en page tardive (polices, textes qui passent à la ligne)
     gridArea.addEventListener('touchstart', function () { stickEnd = false; }, { passive: true }); gridArea.addEventListener('wheel', function () { stickEnd = false; }, { passive: true });
@@ -813,7 +830,7 @@
     setEdit: setEdit, isEdit: function () { return editOn; },
     refresh: refresh, prefetch: prefetch, render: render, say: function (m) { say(m); },
     showBase: function () {
-      document.documentElement.classList.remove('calFromTree');
+      document.documentElement.classList.remove('calFromTree'); dropCalBack();
       visible = true; document.documentElement.classList.add('arbreOn');
       if (savedView) { setEdit(false); lvl = savedView.lvl; focus = savedView.focus; restoreView = savedView; savedView = null; needBase = false; openPending = false; if (loaded) render(); return; } // retour du calendrier : même niveau, même position
       needBase = true; openPending = true; if (loaded) { applyOpen(); render(); }

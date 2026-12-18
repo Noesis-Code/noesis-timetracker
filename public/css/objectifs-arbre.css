@@ -242,3 +242,7 @@ html.calFromTree #goalsNextPoleBtn, html.calFromTree #goalsMonthSectors { displa
 .arGrid .arFuse.arFuseSect > .arMacro .arCardName { color: var(--text); }
 /* 4 semaines, au-dessus de la fusion : la case du secteur dominant sans objectif périodique reste EN POINTILLÉS (case vide) ; la case absorbée à côté : contour gris plein */
 .arGrid .arFuse.arFuseSect.arFuseGrey > .goalsGridCell--empty { outline: 1px dashed color-mix(in srgb, var(--text-light) 45%, transparent) !important; outline-offset: -2px; }
+/* Raccourci « Voir au calendrier » (niveau secteurs) : lien violet existant, sans cadre, cible 44 px ; ✕ de retour = composant .cmpClose en haut à droite de la vue Tâches. */
+.arCalLink { flex: none; align-self: center; min-height: 44px; margin-bottom: var(--ar-pad, 0px); padding: 0 16px; border: 0; background: none; color: var(--link-blue); font: inherit; font-size: 14px; cursor: pointer; }
+.arCalX { position: absolute; top: 0; right: 8px; z-index: 5; }
+.objArbre:has(.arCalLink) .arGridArea { padding-bottom: 0; } /* le lien occupe la marge basse : la grille s'arrête juste au-dessus de lui */
