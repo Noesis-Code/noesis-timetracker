@@ -171,7 +171,7 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 @media (orientation: landscape) and (max-height: 500px) { html.otPrev .tabbarGraph { visibility: hidden; } } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
 
 /* Barre du haut vide sur la Position. */
-.otWrap { top: 0; padding-top: 0; } /* plus de limite haute : le tracé monte jusqu'en haut de l'écran, sous le dégradé noir (les 12 px se comptent sous les icônes de la barre d'état) */
+.otWrap { top: 0; padding-top: calc(var(--top-inset, 14px) - 5px); } /* plus de limite haute (18 déc. 2026) : --top-inset = bas des icônes de la barre d'état + 12 px ; le plus haut élément du tracé (graduation à 9 px sous le haut du cadre, mesuré) tombe donc à 12 px des icônes */
 
 /* Modèles du graphique (18 déc. 2026) : cellule « Modèle » de la barre, bibliothèque et éditeur du tableau. Mêmes jetons que le reste (verre calme, 44 px, espacements 8/12/16). */
 .otModel { flex: 0 0 auto; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 16px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
