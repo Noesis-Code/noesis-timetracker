@@ -135,7 +135,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
   const st = c.T.state();
   const allC = (n, cls, out = []) => { n.children.forEach((x) => { if (x.classList._s.has(cls)) out.push(x); allC(x, cls, out); }); return out; };
   const q1 = (n, cls) => allC(n, cls)[0];
-  const vue = (T, k) => { const S = T.state(); S.ls = Math.log(S.scale === 'S' ? 120 : 365); S.tr = k === 'P' ? Math.exp(S.ls) * .35 : 0; T.redraw(); }; // la vue se règle par la position de défilement (plus de pastille)
+  const vue = (T, k) => { const S = T.state(); S.ls = Math.log(S.scale === 'S' ? 77 : 168); S.tr = k === 'P' ? Math.exp(S.ls) * .35 : 0; T.redraw(); }; // la vue se règle par la position de défilement (plus de pastille)
   const plot = q1(wrap, 'otPlot'), pill = q1(wrap, 'otMeasure'), bubAct = q1(wrap, 'otAct'), timeBtn = q1(wrap, 'otTime'), band = q1(wrap, 'otBand');
   const svg = () => c.T.svg();
   const byId = {}; items.forEach((o) => { byId[o.id] = o; });
@@ -178,7 +178,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     st.cross = { x: 150, y: 120 }; c.T.redraw(); { const tp = c.T.tip(); assert(!tp || tp.items.every((i) => i.n === 'Ana' || i.n === 'Ben'), 'Membres : la fenêtre de détails nomme les membres'); }
     delete c.TMT.poleColor; st.cross = null; st.cdiv = 'C'; st.memDays = {}; st.shared = {}; st.off = off; st.chrono = keep; c.T.prepare(); c.T.redraw(); }
   // base des vérifications suivantes (inchangées) : l’ancienne mesure Devise, échelle Période, première activité seule
-  c.T.setParam('benefice'); st.scale = 'P'; st.ls = st.tls = Math.log(365); st.tr = 0; st.ttr = null; st.off = {}; st.acts.forEach((a, i) => { if (i > 0) st.off[a.id] = true; }); timeBtn._text = 'Période'; c.flush();
+  c.T.setParam('benefice'); st.scale = 'P'; st.ls = st.tls = Math.log(168); st.tr = 0; st.ttr = null; st.off = {}; st.acts.forEach((a, i) => { if (i > 0) st.off[a.id] = true; }); timeBtn._text = 'Période'; c.flush();
   assert(st.acts.length >= 2 && st.acts.filter((a) => !st.off[a.id]).length === 1 && !st.off[st.acts[0].id], 'à l’ouverture : une seule activité (la première), pas de légende');
   assert(plot.classList.contains('otPlot') && plot.children[0].classList.contains('otSvg'), 'le tracé est un SVG unique');
   c.flush();
@@ -409,7 +409,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     const bnd = q(W, 'otBand'); const opts = qa(bnd, 'otBandItem'), inp = (s) => s.children.find((x) => x.tag === 'input');
     assert(bnd.classList.contains('on') && S.sheet === '' && opts.length === 4 && opts.map((x) => x._text).join() === 'Jour,Semaine,Période,Année' && opts.filter((x) => x.classList.contains('on')).length === 1, 'toucher la fréquence : la barre se déroule (pas de feuille), 4 choix Jour, Semaine, Période, Année, Période actif');
     vue(d.T, 'A'); d.flush(); qa(bnd, 'otBandItem')[1].click(); d.flush();
-    assert(S.scale === 'S' && q(W, 'otTime')._text === 'Semaine' && Math.abs(S.tls - Math.log(120)) < 1e-9 && !bnd.classList.contains('on'), 'choisir Semaine : le palier de zoom et le bouton suivent, la barre se referme');
+    assert(S.scale === 'S' && q(W, 'otTime')._text === 'Semaine' && Math.abs(S.tls - Math.log(77)) < 1e-9 && !bnd.classList.contains('on'), 'choisir Semaine : le palier de zoom et le bouton suivent, la barre se referme');
     vue(d.T, 'P'); d.flush(); S.ana = 0;
     // Paramètres : tableau des valeurs de l'activité, curseurs en Prévision, lecture seule en Analyse
     const mpill = q(W, 'otMeasure'); mpill.fire('pointerdown', { pointerId: 5, clientX: 200 }); mpill.fire('pointerup', { pointerId: 5, clientX: 200 });

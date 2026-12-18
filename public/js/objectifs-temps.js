@@ -159,7 +159,7 @@
   }
 
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
-  var SCALES = [['J', 'Jour', MINS], ['S', 'Semaine', 120], ['P', 'Période', 365], ['A', 'Année', 1460]]; // échelle de l'Analyse : largeur de la fenêtre en jours
+  var SCALES = [['J', 'Jour', 14, 7, 18], ['S', 'Semaine', 77, 28, 112], ['P', 'Période', 168, 56, 364], ['A', 'Année', 1460, 730, 3650]]; // fréquence : [clé, nom, largeur par défaut, minimum, maximum] de la fenêtre en jours ; l'axe des dates montre l'unité de la fréquence (jours, semaines, périodes, années), le zoom reste dans la plage où elle se lit
   function scaleSpan() { for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0] === st.scale) return SCALES[i][2]; return SPAN0; }
   function applyView(now) { st.tls = Math.log(scaleSpan()); st.ttr = 0; if (now) { st.ls = st.tls; st.tr = 0; st.ttr = null; } } // ouverture et changement d'échelle : Analyse, aujourd'hui au bord droit ; la fenêtre glisse vers sa cible (loop)
   var FUT = .35; // distance de la Prévision, en part de la fenêtre : glisser au-delà d'aujourd'hui la révèle (Analyse en 0, Prévision à FUT)
@@ -313,11 +313,29 @@
       }
       for (var i = 2; i <= 13; i++) {
         var l = LV[i - 1], cx = pos(j + (i - 1) * 28); if (cx < pL + 8 || cx > xR - 4) continue;
-        var a = cl((G[l] * pxP - 28) / 10, 0, 1), dt = cx - x; if (dt < 30) a *= cl((dt - 20) / 10, 0, 1);
+        var a = st.scale === 'P' ? cl((pxP - 14) / 8, 0, 1) : cl((G[l] * pxP - 28) / 10, 0, 1); if (st.scale === 'J' || st.scale === 'S') a = 0; var dt = cx - x; if (dt < 30) a *= cl((dt - 20) / 10, 0, 1);
         var dn = pos(jn) - cx; if (dn < 30) a *= cl((dn - 20) / 10, 0, 1);
         if (a > 0) {
           o += '<line class="otTk" x1="' + cx + '" y1="' + tk + '" x2="' + cx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * a) + '"/>';
           o += '<text class="otTl" x="' + cx + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + a + '">P' + i + '</text>';
+        }
+      }
+    }
+    if (st.scale === 'S' || st.scale === 'J') { // fréquence Semaine : numéros des semaines (grille du serveur) ; Jour : numéros des jours, le 1er du mois porte le mois
+      var dLo = trr - span, dHi = trr, yTx = []; for (var yy2 = ty0; yy2 <= ty1; yy2++) { var yx = pos(offOf(anchor(yy2))); if (yx > pL && yx < xR) yTx.push(yx); }
+      var nearY = function (cx2) { for (var q2 = 0; q2 < yTx.length; q2++) if (Math.abs(cx2 - yTx[q2]) < 17) return true; return false; };
+      if (st.scale === 'S') {
+        var t7 = (st.today + Math.floor(dLo) - 7) * DAY; t7 -= ((new Date(t7).getUTCDay() + 6) % 7) * DAY;
+        for (var kw = 0; kw < 80 && t7 <= (st.today + dHi + 7) * DAY; kw++, t7 += 7 * DAY) {
+          var wx = pos(offOf(t7)), wc = wx + 3.5 * pxD, wn = Math.floor((t7 - anchor(gridYear(t7))) / (7 * DAY)) + 1, wa = cl((7 * pxD - 14) / 8, 0, 1);
+          if (wx > pL + 4 && wx < xR - 2) o += '<line class="otTk" x1="' + wx + '" y1="' + tk + '" x2="' + wx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * wa) + '"/>';
+          if (wc > pL + 8 && wc < xR - 4 && !nearY(wc) && wa > 0) o += '<text class="otTl" x="' + wc + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + wa + '">S' + wn + '</text>';
+        }
+      } else {
+        for (var kd = Math.floor(dLo) - 1, kn = 0; kd <= dHi + 1 && kn < 80; kd++, kn++) {
+          var dx2 = pos(kd), dc = pos(kd + .5), dd = new Date((st.today + kd) * DAY), da = cl((pxD - 12) / 6, 0, 1);
+          if (dx2 > pL + 4 && dx2 < xR - 2) o += '<line class="otTk" x1="' + dx2 + '" y1="' + tk + '" x2="' + dx2 + '" y2="' + (tk + 4) + '" opacity="' + (.4 * da) + '"/>';
+          if (dc > pL + 8 && dc < xR - 4 && !nearY(dc) && da > 0) o += '<text class="otTl" x="' + dc + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + da + '">' + dd.getUTCDate() + '</text>';
         }
       }
     }
@@ -444,7 +462,7 @@
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
-  function clampLs(v) { return cl(v, Math.log(MINS), Math.log(MAXS)); }
+  function clampLs(v) { var r = SCALES.filter(function (c) { return c[0] === st.scale; })[0]; return cl(v, Math.log(r ? r[3] : MINS), Math.log(r ? r[4] : MAXS)); } // la plage de zoom suit la fréquence : jamais trop près ni trop loin pour lire ses graduations
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
