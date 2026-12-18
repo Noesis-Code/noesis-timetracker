@@ -44,7 +44,7 @@
   --glass-bg: rgba(243, 238, 232, .05);
   --glass-sheet-bg: rgba(21, 17, 28, .82);  /* feuilles vitrées pleine page de l'arrivée (.cmpSheetFull) : plus opaque que le verre standard, voulu par Émilien (12 déc. 2026) */
   --glass-border: var(--sep);
-  --glass-shadow: inset 0 0 0 1px rgba(243, 238, 232, .12);
+  --glass-shadow: none;
   --glass-blur: blur(12px) saturate(1.1);
   --glass-calm-bg: var(--glass-bg);
   --glass-calm-line: var(--sep);
@@ -56,11 +56,11 @@
 /* Verre commun (R14/R29, étape 8) : UNE seule opacité de verre pour toute l'app : barre des volets, pop-ups (fond) et fenêtres. Un en-tête de pop-up
    n'a pas de fond propre (il reste transparent sur le verre de sa fenêtre : le verre posé sur du verre n'ajoute pas d'opacité). */
 .cmpGlass {
-  background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+  background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
 /* Menus ⋮ (.statsPeriodMenu, 8 nov. 2026, demande d'Émilien) : même verre que .cmpGlass ; ouvert, posé sur la page en position fixe (composants.js) pour passer au-dessus des sections. */
-:root .statsPeriodMenu { background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root .statsPeriodMenu { background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 :root .statsPeriodMenu.cmpMenuFloat { position: fixed; right: auto; bottom: auto; z-index: 300; }
 
 /* Halo lumineux unique (R11/R29, 24 oct. 2026) : celui du Chrono (cercle violet flou en bas de la page), le même sur toutes les pages et fenêtres.
@@ -110,10 +110,10 @@
 /* « + » pointillé large (R19/R23) : bas des listes (pôles, secteurs, activités, règles…) */
 .cmpAdd {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; min-height: 48px; padding: 11px;
-  border-radius: var(--radius-lg); font: inherit; font-size: 13.5px; color: var(--text); background: none; border: var(--cmp-dashed); cursor: pointer;
+  border-radius: var(--radius-lg); font: inherit; font-size: 13.5px; color: var(--text); background: var(--glass-bg); border: 1px solid transparent; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.cmpAdd b { color: var(--purple); font-size: 20px; font-weight: 700; line-height: 1; }
+.cmpAdd b { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--purple); font-size: 20px; font-weight: 700; line-height: 1; padding-bottom: 2px; box-sizing: border-box; }
 .cmpAdd:disabled { opacity: .4; cursor: not-allowed; }
 /* Variante carrée (R33, 25 oct. 2026) : petit carré pointillé gris, « + » seul, au même niveau que les éléments qu'il ajoute (ex. projets du Profil). */
 .cmpAddSquare { flex: 0 0 32px; width: 32px; min-height: 0; height: 32px; padding: 0; border-radius: var(--radius-md); position: relative; }
@@ -382,21 +382,29 @@ label.retVal { cursor: text; }
 .cmpSheetFull { background: var(--glass-sheet-bg); }
 /* Bouton de validation de la feuille (Continuer, Ajouter, Passer) : toujours au même endroit, tout en bas, comme « Commencer » de l'accueil (marges 22 px, bas max(30px, zone de sécurité), 52 px de haut, 420 px au plus). */
 .cmpSheetFull .cmpSheetCta { position: fixed; left: 50%; bottom: max(30px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(420px, calc(100% - 44px)); z-index: 2; }
-.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; }
+.cmpSheetFull > .cmpClose { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; width: 44px; height: 44px; z-index: 2; color: var(--purple); }
 .cmpSheetFull .lead { margin: 0; padding-right: 44px; min-height: 44px; display: flex; align-items: center; }
 /* Case de choix large et rectangulaire (format de la liste de choix de Finary, 11 déc. 2026) : une grande ligne par choix, pleine largeur, coins peu arrondis ; sélectionnée = contour violet. Composant unique de tous les choix de l'arrivée. */
 .cmpChoices { display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: inset 0 0 0 1px var(--glass-calm-line); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
+.cmpChoice { display: flex; align-items: center; width: 100%; min-height: 64px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: var(--radius-md); background: var(--glass-calm-bg); box-shadow: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 500; text-align: left; cursor: pointer; }
 .cmpChoice.on { box-shadow: inset 0 0 0 2px var(--purple); }
 .cmpChoice.cmpChoiceMain { background: var(--purple); box-shadow: none; color: var(--on-action); } /* choix principal d'une paire (« Oui » de l'écran Face ID) */
 /* Feuille montante .cmpSheetUp (12 déc. 2026) : composant unique, même format que la feuille « Mon courriel » de l'accueil (titre à gauche, ✕ officiel en haut à droite, champ et bouton pleine largeur). Monte du bas sur la MÊME page (aucune translation de page), voile derrière. Ouverte = classe .open (voile et feuille). */
 .cmpSheetUpOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
 .cmpSheetUpOv.open { opacity: 1; pointer-events: auto; }
-.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid var(--glass-border); border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
+.cmpSheetUp { position: fixed; left: 0; right: 0; bottom: var(--bsKb, 0px); z-index: 4; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 26px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateY(105%); visibility: hidden; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s, bottom .25s ease; }
 .cmpSheetUp.open { transform: translateY(0); visibility: visible; transition: transform .55s cubic-bezier(.22, .61, .36, 1), bottom .25s ease; }
 .cmpSheetUp.bsKbOn { padding-bottom: 18px; }
 .cmpSheetUp > .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; }
 .cmpSheetUp > h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+/* Tiroir .cmpDrawer (18 déc. 2026, demande d'Émilien) : composant unique calqué sur .cmpSheetUp (même verre, mêmes jetons, même courbe .55 s, visibilité différée), mais il sort du bord GAUCHE ; coins arrondis côté intérieur ; ✕ officiel .cmpClose en haut à droite ; voile .cmpDrawerOv derrière. Ouvert = classe .open (voile et tiroir). Contenu : .cmpDrawerList (lignes de 52 px). */
+.cmpDrawerOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.cmpDrawerOv.open { opacity: 1; pointer-events: auto; }
+.cmpDrawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 4; box-sizing: border-box; width: min(322px, 86vw); display: flex; flex-direction: column; padding: calc(max(24px, env(safe-area-inset-top)) + 44px) 16px max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-radius: 0 28px 28px 0; border: 1px solid transparent; border-left: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateX(-105%); visibility: hidden; pointer-events: none; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s; }
+.cmpDrawer.open { transform: translateX(0); visibility: visible; pointer-events: auto; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
+.cmpDrawer > .cmpClose { position: absolute; top: calc(max(24px, env(safe-area-inset-top)) - 10px); right: 14px; width: 44px; height: 44px; }
+.cmpDrawerList { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .cmpDrawer, .cmpDrawer.open, .cmpDrawerOv { transition: none; } }
 /* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
 .cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .cmpRule { position: relative; display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; line-height: 1.3; color: var(--text-light); }
@@ -438,15 +446,47 @@ label.retVal { cursor: text; }
 .aiArrSteps { list-style: none; counter-reset: aiStep; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .aiArrSteps li { counter-increment: aiStep; display: flex; align-items: flex-start; gap: 12px; font-size: 14px; line-height: 1.4; color: var(--text); }
 .aiArrSteps li::before { content: counter(aiStep); flex: none; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--purple); color: var(--on-action); font-size: 13px; font-weight: 500; }
-.aiArrHead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; margin: -16px 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.aiArrHead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .aiArrKeyRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .aiArrCard .aiConnectField { flex: none; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
-.onbActQ { margin: 0 0 12px; font-size: 16px; line-height: 1.4; color: var(--text); }
-.onbAddedActs { display: flex; flex-direction: column; margin: 0 0 12px; }
-.onbAddedActs:empty { display: none; }
-.onbAddedRow { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--glass-border); font-size: 16px; color: var(--text); }
+.onbAddedActs { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; }
+.onbAddedRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; font: inherit; color: var(--text); text-align: left; }
 .onbAddedRow .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.onbAddedName { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.onbAddedName b { font-size: 16px; font-weight: 600; }
+.onbAddedName small { font-size: 13px; color: var(--text-light); }
+.onbAddedPen { flex: none; min-width: 44px; text-align: center; color: var(--text-light); }
+/* Bouton information « i » cerclé (composant unique, R29) : à droite d'un paramètre, juste avant sa flèche ou son interrupteur. */
+.onbParamWrap { position: relative; }
+.onbParamWrap + .onbParamWrap { border-top: 1px solid var(--sep); }
+.cmpInfo { position: absolute; top: 0; right: 40px; width: 44px; height: 48px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 0; cursor: pointer; }
+.cmpInfo::before { content: "i"; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px solid var(--text-light); border-radius: 50%; font-size: 12px; font-style: italic; font-weight: 600; line-height: 1; color: var(--text-light); }
+.cmpInfo[aria-expanded="true"]::before { border-color: var(--purple); color: var(--purple); }
+.cmpInfoText { margin: 0; padding: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--text-light); }
+.onbParams { margin-top: 0; }
+.onbDraft .activityEditNameLine .onbDraftName, :root .onbDraft .activityEditNameLine input.onbDraftName { margin: 0; }
+#onbActivities .activityEditNameLine { margin-bottom: 0; align-items: center; }
+#onbActivities .activityEditNameLine > * { margin-top: 0; margin-bottom: 0 !important; }
+.onbParams .msg:empty { display: none; }
+.onbParams .activityEditRows { margin-top: 0; }
+.onbDraftGuided .colorSwatches { margin-top: 24px; }
+.onbParams .activityEditActions { display: none; }
+.onbFiche { padding-bottom: 12px; }
+.onbDraft { padding-bottom: 12px; }
+.onbDraftFramed { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+.onbDraftSave { width: 100%; margin-top: 12px; }
+.onbFicheRolled { border-bottom: 1px solid var(--sep); padding-bottom: 0; }
+.onbAddedActs > .onbFicheRolled:last-child { border-bottom: 0; } /* pas de trait avant « Ajouter une activité » */
 .aiArrPickWrap { width: 100%; }
 .aiArrPick { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .aiArrPickMenu { position: static; width: 100%; box-sizing: border-box; margin-top: 8px; }
 .aiArrPickMenu .statsPeriodMenuItem { min-height: 44px; font-size: 16px; }
+
+.onbStub { opacity: .5; pointer-events: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; }
+.onbStub + .onbStub { border-top: 1px solid var(--sep); }
+
+/* Réglages > Vos activités (14 déc. 2026) : même format que l'arrivée — lignes enroulées séparées par un trait (sauf la dernière), nouvelle activité dans un cadre pointillé. */
+#activitiesList .activityRow + .activityRow { border-top: 1px solid var(--sep); }
+#newActivityCard { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
+
+.cmpBtnDanger + .cmpBtn, .activityEditAdv > .cmpBtnDanger { margin-top: 12px; }
