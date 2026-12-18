@@ -12,33 +12,19 @@
 .tabbarSlot > * { pointer-events: auto; }
 .tabbarSlot[data-mode="none"] > *, .tabbarSlot[data-mode="compose"] > .tabbarModify, .tabbarSlot[data-mode="pill"] > .tabbarModify { pointer-events: none; }
 .tabbar::before { display: none; }
-.tabbarPill {
-  display: flex; pointer-events: auto; box-sizing: border-box;
-  flex: 1 1 auto; min-width: 0; height: var(--bar-h); padding: 0 var(--bar-gap);
-  align-items: center; justify-content: space-evenly;
-  border-radius: 999px; /* verre : .cmpGlass (composants.css) */
-  visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .2s ease, visibility 0s linear .2s;
-}
-html.barOpen .tabbarPill { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .2s ease, visibility 0s; }
-/* Ouverture : EXACTEMENT l'effet du choix des couleurs des activités (swatchPop de styles.css : .22 s, de .4 à 1 en taille, décalage de 45 ms d'un volet au suivant). */
-html.barOpen .tabbarPill .tabBtn:not(.barOut) { opacity: 0; transform: scale(.4); animation: swatchPop .22s ease-out forwards; }
-html.barOpen .tabbarPill .tabBtn:nth-child(1) { animation-delay: 0ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(2) { animation-delay: 45ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(3) { animation-delay: 90ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(4) { animation-delay: 135ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(5) { animation-delay: 180ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(6) { animation-delay: 225ms; }
-html.barOpen .tabbarPill .tabBtn:nth-child(7) { animation-delay: 270ms; }
+.tabbarPill { display: flex; box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: var(--bar-h); visibility: hidden; pointer-events: none; } /* vide : garde la place mesurée par les volets (arbre, Graphique) ; les boutons des volets sont dans le tiroir .cmpDrawer (composants.css) */
 /* « Modifier » (Feuille de route) : mêmes hauteur, largeur et arrondi que la pilule ; bouton de modification = cadre POINTILLÉ gris (--cmp-dashed, R23/R33) et texte violet cendré. */
 .tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; background: var(--glass-bg); color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
 .tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
 /* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
 .tabbarModify[aria-pressed="true"] { border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); } /* enfoncé : verre liquide (jetons --glass-*), aucune couleur verte */
-/* Plus de 5 volets (18 nov. 2026, F1) : 5 visibles, le reste défile à l'horizontale, sans barre de défilement ; l'actif est ramené en vue avec la même marge que la bulle. */
-.tabbarPill.barScroll { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-padding-inline: var(--bar-gap); touch-action: pan-x; }
-.tabbarPill.barScroll::-webkit-scrollbar { display: none; }
-:root[data-theme] .tabbar .tabbarPill.barScroll .tabBtn { flex: 0 0 calc((100% - 2 * var(--bar-gap)) / 5); }
+/* Tiroir (18 déc. 2026) : les volets en liste verticale, icône à gauche et libellé ; l'actif en violet, sans fond. */
+:root[data-theme] .tabbar .cmpDrawer .tabBtn { flex: none; width: 100%; height: auto; min-height: 52px; padding: 0 16px; gap: 16px; flex-direction: row; align-items: center; justify-content: flex-start; border-radius: var(--radius-md); text-align: left; touch-action: manipulation; }
+:root[data-theme] .tabbar .cmpDrawer .tabBtn .tabLabel { display: block; font-size: 16px; color: inherit; }
+:root[data-theme] .tabbar .cmpDrawer .tabBtn.active, :root[data-theme] .tabbar .cmpDrawer .tabBtn.active .tabLabel { color: var(--purple, #9C8CC8); }
+:root[data-theme] .tabbar .cmpDrawer .tabBtn.active::before { content: none; }
+:root[data-theme] .tabbar .cmpDrawer .tabBtn .tabIcon { flex: none; width: 24px; display: flex; justify-content: center; }
 
 /* Icônes seules : pas de titre, pas de carré de verre propre (la bulle de verre est celle de l'onglet actif). */
 :root[data-theme] .tabbar .tabBtn {
@@ -112,8 +98,8 @@ html.noCommunityBar #whoami { display: none; }
 #settingsActivitiesBlock { scroll-snap-align: start; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tabbarPill, html.barOpen .tabbarPill, :root[data-theme] .tabbar .tabBtn, :root[data-theme] .tabbar .tabBtn.active::before { transition: none; }
-  html.barOpen .tabbarPill .tabBtn, .tabbarSlot[data-mode="edit"] > .tabbarModify { animation: none; opacity: 1; transform: none; }
+  :root[data-theme] .tabbar .tabBtn, :root[data-theme] .tabbar .tabBtn.active::before { transition: none; }
+  .tabbarSlot[data-mode="edit"] > .tabbarModify { animation: none; opacity: 1; transform: none; }
 }
 
 
@@ -175,7 +161,6 @@ html.noCommunityBar #whoami { display: none; }
 
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
 .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-html.barOpen .tabbar .tabFab { display: none; }
 
 /* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du profil et des réglages, entre les deux (barre raccourcie) ; les filtres restent dessous. */
 :root #communitySearchBar { z-index: 11; }

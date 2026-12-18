@@ -18,9 +18,14 @@
   var fab = document.getElementById('tabbarFab');
   var slot = document.getElementById('tabbarSlot');
   var modifyBtn = document.getElementById('tabbarModify');
-  if (!nav || !pill || !fab || !slot || !modifyBtn) return;
+  var drawer = document.getElementById('tabbarDrawer'), drawerOv = document.getElementById('tabbarDrawerOv'), drawerX = document.getElementById('tabbarDrawerClose');
+  var list0 = drawer && drawer.querySelector('.cmpDrawerList');
+  if (!nav || !pill || !fab || !slot || !modifyBtn || !drawer || !drawerOv || !list0) return;
+  // 18 déc. 2026 (Émilien) : le « + » ouvre un TIROIR qui sort de la gauche (.cmpDrawer, composants.css) ; les boutons des volets (jamais recréés) y sont déplacés en liste verticale. La pilule reste un emplacement vide.
+  Array.prototype.slice.call(pill.querySelectorAll('.tabBtn')).forEach(function (b) { list0.appendChild(b); });
+  drawerX.setAttribute('aria-label', tr('Fermer'));
   modifyBtn.textContent = tr('Modifier');
-  var barOpen = false; // pilule dépliée par le « + »
+  var barOpen = false; // tiroir ouvert par le « + »
   var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
   var treeEdit = false; // mode édition de l'arbre (événement « tmt:arbre-edit »)
@@ -30,7 +35,7 @@
   function mods() { return TMT.modules || null; }
   function tabAllowed(tab) { var m = mods(); return !(m && m.tabOn) || m.tabOn(tab); }
   function tradeOn() { var m = mods(); return !!(m && m.tradeOn && m.tradeOn()); }
-  function btnOf(tab) { return pill.querySelector('.tabBtn[data-tab="' + tab + '"]'); }
+  function btnOf(tab) { return list0.querySelector('.tabBtn[data-tab="' + tab + '"]'); }
 
   var ORDER = ['chrono', 'bilan', 'objectives', 'tasks', 'community', 'horaire', 'trade']; // ordre voulu par Émilien (16 déc. 2026) : Chrono, Graphique, Feuille de route, Tâches, Communauté
   function defaults() { var d = ORDER.slice(0, 6); if (tradeOn()) d.push('trade'); return d; }
@@ -57,22 +62,20 @@
   // Pose l'ordre et la visibilité sur les boutons existants (aucun n'est recréé : les écouteurs de app.js/trade.js restent).
   function refresh() {
     var list = load();
-    list.forEach(function (tab) { var b = btnOf(tab); if (b) pill.appendChild(b); });
+    list.forEach(function (tab) { var b = btnOf(tab); if (b) list0.appendChild(b); });
     // Le profil (pastille en haut à gauche) apparaît avec le volet Communauté et disparaît avec lui (demande d'Émilien, 26 oct. 2026).
     var hasCommunity = visibleOrder().indexOf('community') !== -1;
     document.documentElement.classList.toggle('noCommunityBar', !hasCommunity);
     // « Mon IA » (Réglages) sert à organiser la Feuille de route : retirée de la barre, le réglage disparaît (demande d'Émilien, 26 oct. 2026).
     document.documentElement.classList.toggle('noRoadmapBar', visibleOrder().indexOf('tasks') === -1 && visibleOrder().indexOf('objectives') === -1);
     if (!hasCommunity) { var pp = document.getElementById('profilePage'), pc = document.getElementById('profilePageClose'); if (pp && pc && !pp.classList.contains('hidden')) pc.click(); }
-    Array.prototype.forEach.call(pill.querySelectorAll('.tabBtn'), function (b) {
+    Array.prototype.forEach.call(list0.querySelectorAll('.tabBtn'), function (b) {
       var on = list.indexOf(b.dataset.tab) !== -1 && tabAllowed(b.dataset.tab);
       b.classList.toggle('barOut', !on);
       b.tabIndex = on ? 0 : -1;
     });
     var nShown = visibleOrder().length;
-    // la classe barScroll (plus de 5 emplacements : le reste défile, rien ne disparaît) et le volet remplacé par le « + » sont posés par syncAction
-    var act = pill.querySelector('.tabBtn.active'); if (act && nShown > 5 && act.scrollIntoView) { try { act.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) { /* navigateur ancien */ } }
-    syncAction();
+        syncAction();
   }
 
   // ----- Bouton d'action (le « + » à droite) -----
@@ -104,7 +107,7 @@
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) fab.setAttribute('aria-expanded', String(barOpen));
-    setCls(pill, 'barScroll', nShown > 5); // plus de 5 volets : la pilule défile
+    var dOpen = drawer.classList.contains('open'); if (dOpen !== barOpen) { drawer.classList.toggle('open', barOpen); drawerOv.classList.toggle('open', barOpen); }
     var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
     Array.prototype.forEach.call(slots, function (s) { if (!kind) s.removeAttribute('aria-pressed'); else { s.setAttribute('aria-label', tr(LABELS[kind])); s.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); } });
     if (kind === 'tree') { var pr = pressed(kind); modifyBtn.setAttribute('aria-pressed', pr ? 'true' : 'false'); modifyBtn.textContent = tr(pr ? 'Terminé' : 'Modifier'); } else { modifyBtn.removeAttribute('aria-pressed'); modifyBtn.textContent = tr('Modifier'); } // enfoncé : « Terminé » (15 déc. 2026, Émilien)
@@ -121,6 +124,7 @@
   function setOpen(v) {
     v = !!v; if (v === barOpen) return;
     barOpen = v; syncAction();
+    try { if (v) { var f = list0.querySelector('.tabBtn.active:not(.barOut)') || drawerX; f.focus({ preventScroll: true }); } else if (drawer.contains(document.activeElement)) fab.focus({ preventScroll: true }); } catch (e) { /* focus indisponible */ }
     try { document.dispatchEvent(new CustomEvent('tmt:barre')); } catch (e) { /* vieux navigateur */ } // la zone d'écriture (aujourdhui.js) se met à l'écart pendant que la pilule est dépliée
   }
   function act() {
@@ -129,16 +133,18 @@
     else if (kind === 'tree' && a && a.setEdit && a.isEdit) { a.setEdit(!a.isEdit()); } // l'arbre peut ne pas être encore chargé : rien ne se passe
   }
   fab.addEventListener('click', function () { setOpen(!barOpen); });
-  pill.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet replie la barre
-  document.addEventListener('pointerdown', function (e) { if (barOpen && !(e.target && e.target.closest && e.target.closest('.tabbar'))) setOpen(false); }); // un toucher ailleurs la replie aussi
+  list0.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet ferme le tiroir
+  drawerX.addEventListener('click', function () { setOpen(false); }); // ✕ officiel (R13)
+  drawerOv.addEventListener('click', function () { setOpen(false); }); // un toucher sur le voile le ferme aussi
+  document.addEventListener('keydown', function (e) { if (barOpen && e.key === 'Escape') setOpen(false); });
   modifyBtn.addEventListener('click', act);
   document.addEventListener('click', function (e) { var s = e.target && e.target.closest && e.target.closest('.arAddSlot'); if (s) act(); }); // « + » de l'arbre (téléphone tourné)
   document.addEventListener('tmt:arbre-edit', function (e) { treeEdit = !!(e.detail && e.detail.on); syncAction(); });
   document.addEventListener('tmt:composer', syncAction);
   if (window.MutationObserver) {
     var mo = new MutationObserver(syncAction);
-    [document.documentElement, pill, byId('tab-goals'), byId('tab-compta'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
-      if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'], subtree: n === pill });
+    [document.documentElement, list0, byId('tab-goals'), byId('tab-compta'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
+      if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'], subtree: n === list0 });
     });
   }
 

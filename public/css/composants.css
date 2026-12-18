@@ -397,6 +397,14 @@ label.retVal { cursor: text; }
 .cmpSheetUp.bsKbOn { padding-bottom: 18px; }
 .cmpSheetUp > .cmpClose { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; }
 .cmpSheetUp > h2 { margin: -12px 0 10px; padding-right: 44px; min-height: 44px; display: flex; align-items: center; text-align: left; font: 400 22px "BsJost", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--violet-soft); }
+/* Tiroir .cmpDrawer (18 déc. 2026, demande d'Émilien) : composant unique calqué sur .cmpSheetUp (même verre, mêmes jetons, même courbe .55 s, visibilité différée), mais il sort du bord GAUCHE ; coins arrondis côté intérieur ; ✕ officiel .cmpClose en haut à droite ; voile .cmpDrawerOv derrière. Ouvert = classe .open (voile et tiroir). Contenu : .cmpDrawerList (lignes de 52 px). */
+.cmpDrawerOv { position: fixed; inset: 0; z-index: 3; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .4s ease; }
+.cmpDrawerOv.open { opacity: 1; pointer-events: auto; }
+.cmpDrawer { position: fixed; top: 0; bottom: 0; left: 0; z-index: 4; box-sizing: border-box; width: min(322px, 86vw); display: flex; flex-direction: column; padding: calc(max(24px, env(safe-area-inset-top)) + 44px) 16px max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-radius: 0 28px 28px 0; border: 1px solid transparent; border-left: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); transform: translateX(-105%); visibility: hidden; pointer-events: none; transition: transform .55s cubic-bezier(.22, .61, .36, 1), visibility 0s .55s; }
+.cmpDrawer.open { transform: translateX(0); visibility: visible; pointer-events: auto; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
+.cmpDrawer > .cmpClose { position: absolute; top: calc(max(24px, env(safe-area-inset-top)) - 10px); right: 14px; width: 44px; height: 44px; }
+.cmpDrawerList { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .cmpDrawer, .cmpDrawer.open, .cmpDrawerOv { transition: none; } }
 /* Règles de saisie (11 déc. 2026, R29 : composant unique) : une ligne par règle, pastille ronde grise, verte avec ✓ dès que la règle est respectée. Le vert est le vert sémantique R12 (usage voulu par Émilien hors « semaine atteinte »). */
 .cmpRules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .cmpRule { position: relative; display: flex; align-items: center; gap: 8px; min-height: 20px; font-size: 13px; line-height: 1.3; color: var(--text-light); }
