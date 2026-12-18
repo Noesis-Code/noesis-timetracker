@@ -144,3 +144,10 @@
 .otLn { stroke-width: 1.5; }
 .otLnPole { stroke-width: 1.2; }
 .otLnSec { stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+/* Paysage (téléphone tourné) : tout tient sur UNE rangée. Le « + » reste tout à gauche, le N tout à droite, et la barre activité / mesure / fréquence (.tabbarGraph) occupe l'espace entre les deux, au lieu de monter d'une rangée. Portrait inchangé. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html:has(.tabbarSlot[data-mode="graph"]) .tabbar { max-width: none; left: 0; margin-left: 0; } /* la barre du bas prend toute la largeur : « + » à gauche, N à droite (la limite de 460 px ne vaut qu'en portrait large) */
+  .tabbar .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: 0; height: auto; } /* dans l'emplacement entre « + » et N, sur la même rangée */
+  html:has(.tabbarSlot[data-mode="graph"]) body .otWrap { padding-bottom: var(--ar-pad, 84px); } /* plus de rangée en plus : le tracé s'arrête juste au-dessus de la rangée unique */
+}
