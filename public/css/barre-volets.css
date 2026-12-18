@@ -197,3 +197,4 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .tabFab svg { transition: none; } }
 .tabAi svg { width: 22px; height: 22px; } /* le N de l'assistant : même verre, même taille et mêmes marges que le « + » ; sous le voile du tiroir (z-index par défaut), donc atténué avec le reste */
+.tabbar .tabAi { position: absolute; right: 16px; bottom: calc(100% + 8px); } /* flottant juste au-dessus de la barre du bas, aligné à droite ; il suit la hauteur de la barre (décision d'Émilien, 18 déc. 2026) */
