@@ -155,7 +155,7 @@
 html:has(.otWrap:not(.hidden)), html:has(.otWrap:not(.hidden)) body, html:has(.otWrap:not(.hidden)) .topbar { background: var(--bg-noir); }
 html:has(.otWrap:not(.hidden)) .topbar::before { background: none; } /* le dégradé violet du haut disparaît : tout est noir */
 .otWrap { background: var(--bg-noir); }
-.otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 68px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
+.otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 68px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--bg); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
 html:has(.tabbarSlot[data-mode="graph"]) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 76px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau */
 @media (orientation: landscape) and (max-height: 500px) {
   .otWrap::after { height: calc(var(--ar-pad, 84px) + 8px); } /* paysage : une seule rangée */
