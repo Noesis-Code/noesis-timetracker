@@ -152,8 +152,8 @@
 }
 
 /* Position : écran NOIR (noir de l'app) ; en bas, un panneau de verre épouse le haut de la zone des contrôles comme la feuille .cmpSheetUp épouse le clavier : coins arrondis en haut, il comble tout jusqu'au bord de l'écran, les contrôles (activité, mesure, fréquence, « + », N) reposent dessus. Mêmes jetons --glass-*, aucune couleur ni opacité nouvelle. */
-html:has(.otWrap:not(.hidden)), html:has(.otWrap:not(.hidden)) body, html:has(.otWrap:not(.hidden)) .topbar { background: var(--bg-noir); }
-html:has(.otWrap:not(.hidden)) .topbar::before { background: none; } /* le dégradé violet du haut disparaît : tout est noir */
+html:has(.otWrap:not(.hidden)), html:has(.otWrap:not(.hidden)) body { background: var(--bg-noir); }
+html:has(.otWrap:not(.hidden)) .topbar { --black: var(--bg-noir); } /* le dégradé noir existant du haut (.topbar::before, barre-volets.css) prend le noir de l'écran Position : le tracé passe dessous */
 .otWrap { background: var(--bg-noir); }
 .otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 68px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--bg); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
 html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 76px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau, que le tiroir soit ouvert ou non : le fond ne bouge pas quand il s'ouvre */
@@ -170,5 +170,5 @@ html.otPrev .otPrevBar { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 
 html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 @media (orientation: landscape) and (max-height: 500px) { html.otPrev .tabbarGraph { visibility: hidden; } } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
 
-/* Barre du haut vide sur la Position : le graphique monte jusqu'à 12 px (3 mm, grille R6 ; le padding haut de .otWrap) sous la barre d'état (heure, batterie), plus aucune réserve vide en haut. */
-.otWrap { top: env(safe-area-inset-top, 0px); }
+/* Barre du haut vide sur la Position. */
+.otWrap { top: 0; padding-top: 0; } /* plus de limite haute : le tracé monte jusqu'en haut de l'écran, sous le dégradé noir (les 12 px se comptent sous les icônes de la barre d'état) */
