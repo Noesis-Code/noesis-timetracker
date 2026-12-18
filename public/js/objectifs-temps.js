@@ -26,7 +26,7 @@
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
-  var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var modBtn = null, asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -749,6 +749,56 @@
     SCALES.forEach(function (c) { var b = el('button', 'otBandItem otFreq' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); closeBand(); }); band.appendChild(b); });
   }
 
+
+  // ---------- Modèles (18 déc. 2026) : un modèle = un tableau nommé et enregistré (lignes = sources, pertes… ; points = date + valeur). La bibliothèque s'ouvre depuis la cellule « Modèle » ; « + Nouveau modèle » en crée un. ----------
+  function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }); }
+  function modLibrary() {
+    closeBand();
+    modLoad().then(function () {
+      var nodes = [el('div', 'otSub', tr('Modèles'))], list = el('div', 'cmpList');
+      (st.modeles || []).forEach(function (m) {
+        var b = el('button', 'otOpt otModRow'); b.type = 'button';
+        b.appendChild(el('span', 'otModName', m.nom)); b.appendChild(el('span', 'otNote otModSub', (m.donnees.lignes || []).length + ' ' + tr('lignes')));
+        b.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); list.appendChild(b);
+      });
+      if ((st.modeles || []).length) nodes.push(list); else nodes.push(el('div', 'otNote', tr('Aucun modèle. Crée le premier.')));
+      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau modèle')));
+      add.addEventListener('click', function () { modEdit({ id: null, nom: '', donnees: { lignes: [{ nom: '', points: [{ d: '', v: '' }] }] } }); });
+      nodes.push(add);
+      showSheet('mod', tr('Modèles'), nodes, []);
+    });
+  }
+  function modEdit(m, base0) { // éditeur du tableau : nom, lignes, points ; Enregistrer gris tant que rien n'a changé (R35)
+    var base = base0 || JSON.stringify(m), nodes = [], msg = el('div', 'otNote hidden'), save = cta(tr('Enregistrer'), 'cmpBtnInactif');
+    function changed() { var on = JSON.stringify(m) !== base; save.classList.toggle('cmpBtnInactif', !on); }
+    function field(cls, val, ph, type, set) { var i = el('input', cls); i.type = type || 'text'; i.value = val == null ? '' : val; i.placeholder = ph || ''; i.addEventListener('input', function () { set(i.value); changed(); }); return i; }
+    var nm = field('otModIn', m.nom, tr('Nom du modèle'), 'text', function (v) { m.nom = v; }); nodes.push(nm);
+    m.donnees.lignes.forEach(function (l, li) {
+      var card = el('div', 'otModLine'); card.style.position = 'relative';
+      card.appendChild(field('otModIn', l.nom, tr('Nom de la ligne'), 'text', function (v) { l.nom = v; }));
+      l.points.forEach(function (p, pi) {
+        var r = el('div', 'otModPt');
+        r.appendChild(field('otModIn', p.d, tr('Date'), 'date', function (v) { p.d = v; }));
+        r.appendChild(field('otModIn', p.v, tr('Valeur'), 'number', function (v) { p.v = v; }));
+        if (l.points.length > 1) { var x = el('button', 'cmpRemove'); x.type = 'button'; x.setAttribute('aria-label', tr('Retirer')); x.addEventListener('click', function () { l.points.splice(pi, 1); modEdit(m, base); }); r.appendChild(x); }
+        card.appendChild(r);
+      });
+      var ap = el('button', 'cmpAdd otAdd'); ap.type = 'button'; ap.appendChild(el('b', null, '+')); ap.appendChild(el('span', null, tr('Point')));
+      ap.addEventListener('click', function () { l.points.push({ d: '', v: '' }); modEdit(m, base); }); card.appendChild(ap);
+      if (m.donnees.lignes.length > 1) { var rl = el('button', 'cmpRemove cmpRemove--corner'); rl.type = 'button'; rl.setAttribute('aria-label', tr('Retirer')); rl.addEventListener('click', function () { m.donnees.lignes.splice(li, 1); modEdit(m, base); }); card.appendChild(rl); }
+      nodes.push(card);
+    });
+    var al = el('button', 'cmpAdd otAdd'); al.type = 'button'; al.appendChild(el('b', null, '+')); al.appendChild(el('span', null, tr('Ligne')));
+    al.addEventListener('click', function () { m.donnees.lignes.push({ nom: '', points: [{ d: '', v: '' }] }); modEdit(m, base); }); nodes.push(al); nodes.push(msg);
+    save.addEventListener('click', function () {
+      var body = { nom: m.nom, donnees: { lignes: m.donnees.lignes.map(function (l) { return { nom: l.nom, points: l.points.filter(function (p) { return p.d && p.v !== '' && p.v != null; }).map(function (p) { return { d: p.d, v: Number(p.v) }; }) }; }) } };
+      TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), body).then(function () { modLibrary(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
+    });
+    var foot = [save];
+    if (m.id) foot.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(modLibrary); }); }));
+    showSheet('mod', m.id ? m.nom : tr('Nouveau modèle'), nodes, foot); changed();
+  }
+
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
   function paramRows() {
     var one = oneShown(), out = []; if (!one || !st.vparam) return out;
@@ -830,7 +880,8 @@
     timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Fréquence')); timeBtn.addEventListener('click', timeSheet);
     pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
     nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
-    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
+    modBtn = el('button', 'otModel cmpGlass'); modBtn.type = 'button'; modBtn.setAttribute('aria-label', tr('Modèle')); modBtn.addEventListener('click', modLibrary); modBtn.textContent = tr('Modèle');
+    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(modBtn); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
     band = el('div', 'otBand cmpGlass');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     wrap.appendChild(frame);

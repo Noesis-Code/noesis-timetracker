@@ -1,0 +1,25 @@
+// Modèles du graphique Position : créer, lire, modifier, supprimer, validation, isolation entre comptes. Usage : node test/modeles-test.js
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-modeles-');
+process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+const db = require('../server/db');
+require('../server/lib/seed-staging').seedStagingData(db);
+const M = require('../server/lib/modeles');
+let failed = 0;
+const ok = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
+const users = db.prepare('SELECT id FROM users LIMIT 2').all();
+const A = users[0].id, B = users[1].id;
+ok(M.lister(A).length === 0, 'aucun modèle par défaut');
+const m = M.creer(A, { nom: ' Revenus et pertes ', donnees: { lignes: [{ nom: 'Source A', points: [{ d: '2026-12-08', v: 900 }, { d: '2026-12-01', v: 1200 }] }, { nom: 'Pertes', points: [{ d: '2026-12-01', v: -300 }] }] } });
+ok(m.nom === 'Revenus et pertes' && m.donnees.lignes[0].points[0].d === '2026-12-01', 'création : nom nettoyé, points triés par date');
+ok(M.lister(A).length === 1 && M.lister(B).length === 0, 'un autre compte ne voit rien');
+const e = (f) => { try { f(); return null; } catch (x) { return x.statusCode; } };
+ok(e(() => M.creer(A, { nom: '', donnees: { lignes: [] } })) === 400, 'nom vide refusé');
+ok(e(() => M.creer(A, { nom: 'x', donnees: { lignes: [{ nom: 'L', points: [{ d: 'hier', v: 1 }] }] } })) === 400, 'date invalide refusée');
+ok(e(() => M.creer(A, { nom: 'x', donnees: { lignes: [{ nom: 'L', points: [{ d: '2026-12-01', v: 'abc' }] }] } })) === 400, 'valeur non numérique refusée');
+ok(e(() => M.modifier(B, m.id, { nom: 'pirate', donnees: { lignes: [] } })) === 404, 'modifier le modèle d\'un autre compte : 404');
+ok(M.modifier(A, m.id, { nom: 'Renommé', donnees: { lignes: [] } }).nom === 'Renommé', 'modification');
+ok(e(() => M.supprimer(B, m.id)) === 404, 'supprimer chez un autre compte : 404');
+M.supprimer(A, m.id);
+ok(M.lister(A).length === 0, 'suppression');
+console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
+process.exit(failed ? 1 : 0);

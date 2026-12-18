@@ -172,3 +172,16 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 
 /* Barre du haut vide sur la Position. */
 .otWrap { top: 0; padding-top: 0; } /* plus de limite haute : le tracé monte jusqu'en haut de l'écran, sous le dégradé noir (les 12 px se comptent sous les icônes de la barre d'état) */
+
+/* Modèles du graphique (18 déc. 2026) : cellule « Modèle » de la barre, bibliothèque et éditeur du tableau. Mêmes jetons que le reste (verre calme, 44 px, espacements 8/12/16). */
+.otModel { flex: 0 0 auto; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 16px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otModel:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otModRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.otModName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otModSub { margin: 0; flex-shrink: 0; }
+.otModIn { display: block; width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 16px; margin: 0 0 8px; background: var(--glass-bg); border: 1px solid transparent; border-radius: var(--radius-md, 14px); color: var(--text); font: inherit; font-size: 15px; }
+.otModIn::placeholder { color: var(--text-light); }
+.otModIn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otModLine { padding: 16px 0 8px; border-top: 1px solid var(--sep); }
+.otModPt { display: flex; align-items: center; gap: 8px; }
+.otModPt .otModIn { flex: 1; min-width: 0; }

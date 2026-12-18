@@ -333,6 +333,7 @@ function buildUserExport(userId) {
       if (o.isMacro) { o.macroActivities = d.macroActivities || []; o.macroColumns = d.macroColumns || []; o.childMacroIds = d.childMacroIds || []; }
     });
   }
+  const graphModels = has('graph_modeles') ? rows('SELECT id, nom, donnees, createdAt, updatedAt FROM graph_modeles WHERE userId = ? ORDER BY createdAt', userId) : []; // modèles du graphique Position
   const objectiveValues = has('objectif_valeurs') ? rows('SELECT v.objectifId, v.parametre, v.valeur, v.updatedAt FROM objectif_valeurs v WHERE v.userId = ? ORDER BY v.objectifId, v.parametre', userId) : []; // valeurs par paramètre (ex. Bénéfice), vue « dans le temps »
   const objectiveColumnOrder = has('objectifs_ordre') ? rows('SELECT level, scopeKey, orderJson, updatedAt FROM objectifs_ordre WHERE userId = ? ORDER BY level, scopeKey', userId).map((r) => { let order = []; try { order = JSON.parse(r.orderJson); } catch (e) { order = []; } return { level: r.level, scope: r.scopeKey, order, updatedAt: r.updatedAt }; }) : [];
   // Objectifs SUPPRIMÉS qui avaient au moins une tâche terminée (le suivi existe : il figure dans l'export) ; un objectif supprimé sans tâche terminée n'a aucune trace.
@@ -500,6 +501,7 @@ function buildUserExport(userId) {
     goalCapacityOverrides,
     objectives,
     objectiveValues,
+    graphModels,
     objectiveRefusals,
     objectivesDeleted,
     fusionAbsorptions,
