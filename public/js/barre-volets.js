@@ -27,7 +27,7 @@
   modifyBtn.textContent = tr('Modifier');
   var barOpen = false; // tiroir ouvert par le « + »
   // 18 déc. 2026 (Émilien) : le tiroir montre les 7 MODULES en 3 volets (noms provisoires) ; il ne suit plus l'ordre de Réglages > Modules, seulement la visibilité. Boutons .tabBtn existants réutilisés (jamais recréés).
-  var GROUPS = [['Allocation', ['chrono', 'capital']], ['Communauté', ['community', 'producteur']], ['Stratégie', ['objectives', 'tasks', 'bilan']]];
+  var GROUPS = [['Allocation', ['chrono', 'capital']], ['Communauté', ['community', 'producteur']], ['Stratégie', ['bilan', 'objectives', 'tasks']]];
   var NAMES = { chrono: 'Temps', community: 'Client', bilan: 'Graphique', objectives: 'Objectifs', tasks: 'Tâches', horaire: 'Horaire', trade: 'Trade Tracker' };
   var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
