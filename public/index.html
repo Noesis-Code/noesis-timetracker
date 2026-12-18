@@ -3872,7 +3872,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
    </button>
    <div class="cmpDrawerOv" id="tabbarDrawerOv"></div>
-   <aside class="cmpDrawer" id="tabbarDrawer" aria-label="Volets"><button type="button" class="cmpClose" id="tabbarDrawerClose" aria-label="Fermer"></button><div class="cmpDrawerList" role="tablist"></div></aside>
+   <span class="cmpDrawerHole" id="tabbarDrawerHole" aria-hidden="true"></span>
+   <aside class="cmpDrawer" id="tabbarDrawer" aria-label="Modules"><div class="cmpDrawerList" role="tablist"></div></aside>
    <div class="tabbarSlot" id="tabbarSlot" data-mode="none">
    <div class="tabbarPill" id="tabbarPill" aria-hidden="true">
     <button class="tabBtn active" data-tab="chrono" aria-label="Chrono">
@@ -3936,14 +3937,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     </button>
     <button class="tabBtn" data-tab="objectives" aria-label="Objectifs">
       <span class="tabIcon">
-        <svg viewBox="163 131 586 752" fill="currentColor" aria-hidden="true" focusable="false">
-          <polygon points="183,293 287,461 287,616 183,675"/>
-          <polygon points="287,628 287,863 184,863 184,687"/>
-          <polygon points="192,262 293,262 468,557 367,555"/>
-          <polygon points="374,565 475,568 536,670 536,835"/>
-          <polygon points="556,262 616,262 659,286 661,616 556,673"/>
-          <polygon points="661,629 662,863 557,863 556,686"/>
-          <polygon points="729,151 612,186 635,253 708,287"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.6"/>
         </svg>
       </span>
       <span class="tabLabel">Objectifs</span>
@@ -4010,6 +4005,18 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
    </div>
     <button type="button" class="tabbarModify" id="tabbarModify">Modifier</button>
    </div>
+   <!-- Bouton de l'IA de l'app (18 déc. 2026, Émilien) : le N, rond, en bas à droite à la hauteur du « + ». Il n'ouvre rien pour l'instant (fonction à définir). -->
+   <button type="button" class="tabAi" id="tabbarAi" aria-label="Assistant">
+     <svg viewBox="163 131 586 752" fill="currentColor" aria-hidden="true" focusable="false">
+     <polygon points="183,293 287,461 287,616 183,675"/>
+     <polygon points="287,628 287,863 184,863 184,687"/>
+     <polygon points="192,262 293,262 468,557 367,555"/>
+     <polygon points="374,565 475,568 536,670 536,835"/>
+     <polygon points="556,262 616,262 659,286 661,616 556,673"/>
+     <polygon points="661,629 662,863 557,863 556,686"/>
+     <polygon points="729,151 612,186 635,253 708,287"/>
+     </svg>
+   </button>
   </nav>
 </div>
 

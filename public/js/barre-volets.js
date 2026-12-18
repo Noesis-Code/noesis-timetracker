@@ -18,14 +18,17 @@
   var fab = document.getElementById('tabbarFab');
   var slot = document.getElementById('tabbarSlot');
   var modifyBtn = document.getElementById('tabbarModify');
-  var drawer = document.getElementById('tabbarDrawer'), drawerOv = document.getElementById('tabbarDrawerOv'), drawerX = document.getElementById('tabbarDrawerClose');
+  var drawer = document.getElementById('tabbarDrawer'), drawerOv = document.getElementById('tabbarDrawerOv');
+  var hole = document.getElementById('tabbarDrawerHole');
   var list0 = drawer && drawer.querySelector('.cmpDrawerList');
   if (!nav || !pill || !fab || !slot || !modifyBtn || !drawer || !drawerOv || !list0) return;
   // 18 déc. 2026 (Émilien) : le « + » ouvre un TIROIR qui sort de la gauche (.cmpDrawer, composants.css) ; les boutons des volets (jamais recréés) y sont déplacés en liste verticale. La pilule reste un emplacement vide.
   Array.prototype.slice.call(pill.querySelectorAll('.tabBtn')).forEach(function (b) { list0.appendChild(b); });
-  drawerX.setAttribute('aria-label', tr('Fermer'));
   modifyBtn.textContent = tr('Modifier');
   var barOpen = false; // tiroir ouvert par le « + »
+  // 18 déc. 2026 (Émilien) : le tiroir montre les 7 MODULES en 3 volets (noms provisoires) ; il ne suit plus l'ordre de Réglages > Modules, seulement la visibilité. Boutons .tabBtn existants réutilisés (jamais recréés).
+  var GROUPS = [['Ressources', ['chrono', 'capital']], ['Allocation', ['community', 'producteur']], ['Stratégie', ['objectives', 'tasks', 'bilan']]];
+  var NAMES = { chrono: 'Temps', community: 'Consommateur', bilan: 'Position', objectives: 'Objectifs', tasks: 'Tâches', horaire: 'Horaire', trade: 'Trade Tracker' };
   var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
   var treeEdit = false; // mode édition de l'arbre (événement « tmt:arbre-edit »)
@@ -59,10 +62,30 @@
   function visibleOrder() { return load().filter(tabAllowed); }
   function mayRemove(tab) { return visibleOrder().some(function (x) { return x !== tab && KEEP.indexOf(x) !== -1; }); }
 
+  var extras = []; // intitulés et lignes grisées (non-boutons) du tiroir
+  function mkEl(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; e.textContent = txt; extras.push(e); return e; }
+  function layoutDrawer() {
+    var on = function (tab) { var b = btnOf(tab); return !!b && load().indexOf(tab) !== -1 && tabAllowed(tab); };
+    var capSub = ['horaire', 'trade'].filter(on);
+    extras.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); }); extras = [];
+    Array.prototype.forEach.call(list0.querySelectorAll('.tabBtn'), function (b) { if (NAMES[b.dataset.tab]) { var l = b.querySelector('.tabLabel'), n = tr(NAMES[b.dataset.tab]); if (l) l.textContent = n; b.setAttribute('aria-label', n); } });
+    GROUPS.forEach(function (g) {
+      list0.appendChild(mkEl('div', 'cmpDrawerGroup', tr(g[0])));
+      g[1].forEach(function (tab) {
+        if (tab === 'capital') {
+          var row = mkEl('div', 'cmpDrawerRow' + (capSub.length ? '' : ' off'), tr('Capital')); if (!capSub.length) row.setAttribute('aria-disabled', 'true'); list0.appendChild(row);
+          capSub.forEach(function (t) { list0.appendChild(btnOf(t)); });
+        } else if (tab === 'producteur') { var r = mkEl('div', 'cmpDrawerRow off', tr('Producteur')); r.setAttribute('aria-disabled', 'true'); list0.appendChild(r); }
+        else { var b = btnOf(tab); if (b) list0.appendChild(b); }
+      });
+    });
+    ['activity', 'stats'].forEach(function (t) { var b = btnOf(t); if (b) list0.appendChild(b); });
+  }
+
   // Pose l'ordre et la visibilité sur les boutons existants (aucun n'est recréé : les écouteurs de app.js/trade.js restent).
   function refresh() {
     var list = load();
-    list.forEach(function (tab) { var b = btnOf(tab); if (b) list0.appendChild(b); });
+    layoutDrawer();
     // Le profil (pastille en haut à gauche) apparaît avec le volet Communauté et disparaît avec lui (demande d'Émilien, 26 oct. 2026).
     var hasCommunity = visibleOrder().indexOf('community') !== -1;
     document.documentElement.classList.toggle('noCommunityBar', !hasCommunity);
@@ -106,7 +129,7 @@
     var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
-    if (fab.getAttribute('aria-expanded') !== String(barOpen)) fab.setAttribute('aria-expanded', String(barOpen));
+    if (fab.getAttribute('aria-expanded') !== String(barOpen)) { fab.setAttribute('aria-expanded', String(barOpen)); fab.setAttribute('aria-label', tr(barOpen ? 'Fermer' : 'Modules')); } // le « + » devient ✕ : « Fermer »
     var dOpen = drawer.classList.contains('open'); if (dOpen !== barOpen) { drawer.classList.toggle('open', barOpen); drawerOv.classList.toggle('open', barOpen); }
     var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
     Array.prototype.forEach.call(slots, function (s) { if (!kind) s.removeAttribute('aria-pressed'); else { s.setAttribute('aria-label', tr(LABELS[kind])); s.setAttribute('aria-pressed', pressed(kind) ? 'true' : 'false'); } });
@@ -120,11 +143,18 @@
     if (l !== pubL) { pubL = l; document.documentElement.style.setProperty('--slot-l', l); }
     if (rr !== pubR) { pubR = rr; document.documentElement.style.setProperty('--slot-r', rr); }
   }
-  window.addEventListener('resize', publishSlot);
+  // « Trou » dans le tiroir et son voile : l'avatar (#whoamiAvatar) reste visible exactement où il est ; centre et rayon mesurés à l'ouverture et au redimensionnement.
+  function placeHole() {
+    var av = document.getElementById('whoamiAvatar'), r = av && av.getBoundingClientRect ? av.getBoundingClientRect() : null, st = document.documentElement.style;
+    if (!barOpen) return; // à la fermeture le trou reste en place pendant le fondu
+    if (!r || !r.width) { st.setProperty('--drawerHoleR', '0px'); return; }
+    st.setProperty('--drawerHoleX', (r.left + r.width / 2) + 'px'); st.setProperty('--drawerHoleY', (r.top + r.height / 2) + 'px'); st.setProperty('--drawerHoleR', (r.width / 2 + 2) + 'px');
+  }
+  window.addEventListener('resize', function () { publishSlot(); placeHole(); });
   function setOpen(v) {
     v = !!v; if (v === barOpen) return;
-    barOpen = v; syncAction();
-    try { if (v) { var f = list0.querySelector('.tabBtn.active:not(.barOut)') || drawerX; f.focus({ preventScroll: true }); } else if (drawer.contains(document.activeElement)) fab.focus({ preventScroll: true }); } catch (e) { /* focus indisponible */ }
+    barOpen = v; placeHole(); syncAction();
+    try { if (v) { var f = list0.querySelector('.tabBtn.active:not(.barOut)') || fab; f.focus({ preventScroll: true }); } else if (drawer.contains(document.activeElement)) fab.focus({ preventScroll: true }); } catch (e) { /* focus indisponible */ }
     try { document.dispatchEvent(new CustomEvent('tmt:barre')); } catch (e) { /* vieux navigateur */ } // la zone d'écriture (aujourdhui.js) se met à l'écart pendant que la pilule est dépliée
   }
   function act() {
@@ -134,7 +164,7 @@
   }
   fab.addEventListener('click', function () { setOpen(!barOpen); });
   list0.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet ferme le tiroir
-  drawerX.addEventListener('click', function () { setOpen(false); }); // ✕ officiel (R13)
+  // Pas de ✕ dans le tiroir (décision d'Émilien, 18 déc. 2026, exception à R13) : c'est le « + » du bas qui tourne en ✕ et referme.
   drawerOv.addEventListener('click', function () { setOpen(false); }); // un toucher sur le voile le ferme aussi
   document.addEventListener('keydown', function (e) { if (barOpen && e.key === 'Escape') setOpen(false); });
   modifyBtn.addEventListener('click', act);

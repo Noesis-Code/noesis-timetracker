@@ -79,8 +79,8 @@ html.noCommunityBar #whoami { display: none; }
   -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
 }
 /* « + » des volets : replié = pointillé violet comme tout bouton d'ajout (R19/R23, 15 déc. 2026, Émilien) ; déplié = verre (règle suivante). */
-.tabbar .tabFab { border: 1px solid transparent; background: var(--glass-bg); color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.tabbar .tabFab { display: flex; pointer-events: auto; cursor: pointer; flex: none; width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%; box-sizing: border-box; align-items: center; justify-content: center; }
+.tabbar .tabFab, .tabbar .tabAi { border: 1px solid transparent; background: var(--glass-bg); color: var(--purple, #9C8CC8); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tabbar .tabFab, .tabbar .tabAi { display: flex; pointer-events: auto; cursor: pointer; flex: none; width: var(--bar-h); height: var(--bar-h); padding: 0; border-radius: 50%; box-sizing: border-box; align-items: center; justify-content: center; }
 .tabFab svg, .barAddBtn svg, .arAddSlot svg { width: 22px; height: 22px; }
 .tabbar .tabFab[aria-expanded="true"] { color: var(--text, #F3EEE8); border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); } /* déplié : verre calme, un seul verre fort à la fois (R24) */
 /* Bouton d'action enfoncé (zone d'écriture ouverte, mode édition de l'arbre actif) : EXACTEMENT le verre de la barre des volets (.cmpGlass : fond, liseré de 1 px, filet intérieur de 1 px = contour apparent de 2 px, flou), mêmes jetons --glass-*, sans nouvelle couleur. */
@@ -160,14 +160,14 @@ html.noCommunityBar #whoami { display: none; }
 #tab-stats { margin-top: 20px; } #tab-stats[style*="absolute"] { margin-top: 0; }
 
 /* Boutons d'ajout et de modification (16 déc. 2026, Émilien) : plus de pointillés, une case de verre ; le « + » reste violet. « + » des volets : replié = case de verre + violet ; ouvert, il disparaît et la barre prend toute la largeur (se referme en touchant ailleurs ou un volet). */
-.tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.tabbar .tabAi, .tabbar .tabFab:not([aria-expanded="true"]) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
 /* Communauté (16 déc. 2026, Émilien) : la recherche remonte sur la ligne du profil et des réglages, entre les deux (barre raccourcie) ; les filtres restent dessous. */
 :root #communitySearchBar { z-index: 11; }
 :root #communitySearchBar .communitySearchRow { position: fixed; z-index: 11; margin: 0; top: calc(max(14px, env(safe-area-inset-top)) - 3px); left: calc(max(18px, env(safe-area-inset-left)) + 46px); right: calc(max(18px, env(safe-area-inset-right)) + 46px); height: 42px; display: flex; align-items: center; }
 :root #communitySearchBar .communitySearchRow #communitySearchInput { height: 42px; box-sizing: border-box; width: 100%; }
 /* « + » des volets : blanc (jamais violet). */
-:root .tabbar .tabFab { color: var(--text, #F3EEE8); }
+:root .tabbar .tabFab, :root .tabbar .tabAi { color: var(--text, #F3EEE8); }
 /* Au focus (clavier ouvert) la recherche s'élargit et remplace le profil et les réglages ; à la sortie elle se remet entre les deux. */
 :root #communitySearchBar .communitySearchRow { transition: left .25s ease, right .25s ease; }
 :root #communitySearchBar .communitySearchRow:focus-within { left: calc(max(18px, env(safe-area-inset-left)) - 3px); right: calc(max(18px, env(safe-area-inset-right)) - 3px); }
@@ -191,3 +191,9 @@ html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chro
 
 /* Chrono sans défilement : la réserve du bas (dock) ne dépasse plus l'écran. Sur iPhone, `overflow:hidden` n'empêche pas le doigt de faire défiler la page quand le document dépasse d'à peine 26 px (relevé du 18 déc. 2026 : scrollY 26 → les activités montaient de 26 px au balayage). Sans dépassement, il n'y a plus rien à défiler. */
 html.noScrollNeeded #app { padding-bottom: 0; }
+/* Le « + » reste à sa place au-dessus du tiroir et du voile, tourne de 45° et devient une ✕ ; un nouveau toucher referme (18 déc. 2026, Émilien). */
+.tabbar .tabFab { position: relative; z-index: 5; }
+.tabFab svg { transition: transform .35s cubic-bezier(.22, .61, .36, 1); }
+.tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .tabFab svg { transition: none; } }
+.tabAi svg { width: 22px; height: 22px; } /* le N de l'assistant : même verre, même taille et mêmes marges que le « + » ; sous le voile du tiroir (z-index par défaut), donc atténué avec le reste */
