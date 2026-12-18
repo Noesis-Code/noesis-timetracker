@@ -169,3 +169,6 @@ html.otPrev .otPrevBar { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 
 .otPrevIn::placeholder { color: var(--text-light); }
 html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 @media (orientation: landscape) and (max-height: 500px) { html.otPrev .tabbarGraph { visibility: hidden; } } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
+
+/* Barre du haut vide sur la Position : le graphique monte jusqu'à 12 px (3 mm, grille R6 ; le padding haut de .otWrap) sous la barre d'état (heure, batterie), plus aucune réserve vide en haut. */
+.otWrap { top: env(safe-area-inset-top, 0px); }
