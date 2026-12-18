@@ -188,3 +188,6 @@ html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chro
 :root #chronoIdle { margin-top: 0; padding-top: 33.5px; }
 /* Points de pagination (Chrono/Statistiques, Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
 :root :is(#statsPageDots, #communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
+
+/* Chrono sans défilement : la réserve du bas (dock) ne dépasse plus l'écran. Sur iPhone, `overflow:hidden` n'empêche pas le doigt de faire défiler la page quand le document dépasse d'à peine 26 px (relevé du 18 déc. 2026 : scrollY 26 → les activités montaient de 26 px au balayage). Sans dépassement, il n'y a plus rien à défiler. */
+html.noScrollNeeded #app { padding-bottom: 0; }
