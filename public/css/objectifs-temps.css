@@ -3,10 +3,6 @@
 .otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 12px max(12px, env(safe-area-inset-right, 0px)) var(--ar-pad, 84px) max(12px, env(safe-area-inset-left, 0px)); touch-action: pan-y; } /* marges publiées par le conteneur du volet (--ar-top, --ar-bot, --ar-pad = hauteur de la barre des volets) */
 .otWrap.hidden { display: none; }
 .otFrame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } /* aucun cadre autour du graphique */
-.otTop { flex: none; padding: 8px 8px 0; }
-.otMode { display: inline-flex; gap: 4px; padding: 2px; border-radius: var(--radius-lg); }
-.otMode button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otMode button.on { background: var(--purple); color: var(--on-action); }
 /* Rangée du bas : bulle 1 = activité et temps collés ; bulle 2, séparée = la mesure (glisser à gauche/droite = mesure suivante). */
 .otBub { flex: none; display: flex; gap: 12px; height: var(--bar-h, 52px); }
 .otBub1 { flex: 1; min-width: 0; height: var(--bar-h, 52px); box-sizing: border-box; display: flex; align-items: center; border-radius: calc(var(--bar-h, 52px) / 2); }
@@ -20,7 +16,7 @@
 .otTime { flex: 0 0 96px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 12px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otMeasure { flex: 1; min-width: 0; padding: 0 16px 0 8px; height: var(--bar-h, 52px); box-sizing: border-box;  border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text); font: inherit; touch-action: none; -webkit-user-select: none; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otMeasureName { font-size: 16px; font-weight: 500; transition: transform .15s; }
-.otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otMode button:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 /* Barre de puces (appui long sur l'activité) : par-dessus la rangée du bas, menu uni (--pop-bg, R31). */
 .otBand { position: fixed; left: 76px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 120; display: none; align-items: center; gap: 4px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 4px; border-radius: 999px; overflow-x: auto; scrollbar-width: none; } /* même place et même format que la pilule des volets (à droite du « + », qui reste) */
 .otBand::-webkit-scrollbar { display: none; }
@@ -66,6 +62,7 @@
 .otBgFill { fill: var(--bg); } /* fond opaque sous chaque couche : aucune couleur d'arrière-plan ne transparaît */
 .otTagBg { fill: var(--bg); } /* cadre des étiquettes de valeur */
 .otHi { fill: var(--text); opacity: .07; } /* zone éclaircie pendant un glissement (dates en bas, valeurs à droite) */
+.otFut { fill: rgba(var(--purple-rgb), .05); pointer-events: none; } /* zone de la Prévision, après aujourd'hui */
 .otToday { stroke: var(--text); opacity: .5; } /* pointillé « aujourd'hui » */
 .otEmpty { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); }
 
@@ -100,11 +97,6 @@
 .otResPath { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-light); font-size: 13px; text-align: right; }
 .otTile:focus-visible, .otPole:focus-visible, .otChev:focus-visible, .otSecRow:focus-visible, .otResRow:focus-visible, .otSearch:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
-/* Pilule Analyse | Prévision dans la barre du haut, entre le profil et les réglages (15 déc. 2026, Émilien, modèle Louis Vuitton) : même verre que la barre des volets, le choix actif en verre plus clair. */
-.topbar > .otModeTop { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); height: 40px; box-sizing: border-box; padding: var(--bar-gap, 4px); /* même écart que la bulle de l'onglet actif dans la barre des volets */ gap: 0; border-radius: 999px; align-items: center; z-index: 1; }
-.topbar > .otModeTop.hidden { display: none; }
-.otModeTop button { min-height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; color: var(--text-light); }
-.otModeTop button.on { background: var(--glass-bg); color: var(--text); box-shadow: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 
 /* Feuille Activités (16 déc. 2026) : recherche copiée de la Communauté dans l'en-tête, libellé, séparateur, « Réinitialiser » discret sans fond (le contenu défile dessous) */
 .cmpSheetTitle.otTitleSearch { flex: 1; max-width: none; margin-left: 16px; margin-right: 72px; overflow: visible; text-align: left; }

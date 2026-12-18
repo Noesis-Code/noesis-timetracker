@@ -24,9 +24,9 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, tana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+    mode: 'A', ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
-  var asxP = null, wrap = null, modeEl = null, plot = null, host = null, hint = null, pill = null, nameEl = null, segA = null, segP = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -161,10 +161,11 @@
   // ---------- Vue : fenêtre (bord droit st.tr, largeur exp(st.ls) jours) ----------
   var SCALES = [['J', 'Jour', MINS], ['S', 'Semaine', 120], ['P', 'Période', 365], ['A', 'Année', 1460]]; // échelle de l'Analyse : largeur de la fenêtre en jours
   function scaleSpan() { for (var i = 0; i < SCALES.length; i++) if (SCALES[i][0] === st.scale) return SCALES[i][2]; return SPAN0; }
-  function applyView(now) { var sp = st.mode === 'A' ? scaleSpan() : SPAN0; st.tls = Math.log(sp); st.ttr = st.mode === 'A' ? 0 : sp * .35; if (now) { st.ls = st.tls; st.tr = st.ttr; st.ttr = null; } } // Analyse : aujourd'hui au bord droit, aucun futur ; Prévision : aujourd’hui un peu avant le bord droit (le futur se découvre à droite) ; la ligne se colle ou se décolle du bord droit. La fenêtre glisse vers sa cible (loop).
+  function applyView(now) { st.tls = Math.log(scaleSpan()); st.ttr = 0; if (now) { st.ls = st.tls; st.tr = 0; st.ttr = null; } } // ouverture et changement d'échelle : Analyse, aujourd'hui au bord droit ; la fenêtre glisse vers sa cible (loop)
+  var FUT = .35; // distance de la Prévision, en part de la fenêtre : glisser au-delà d'aujourd'hui la révèle (Analyse en 0, Prévision à FUT)
   function limits() {
     var lo = 30, hi = 4600; lanes.forEach(function (L) { L.an.concat(L.pr).forEach(function (p) { hi = Math.max(hi, p.d + 400); }); });
-    return [lo, lerp(hi, 0, st.ana)]; // Analyse : jamais de futur, on s'arrête à aujourd'hui au bord droit ; la limite s'éloigne en douceur vers Prévision // la limite gauche est la plus ancienne donnée (clampTr)
+    return [lo, hi]; // le futur s'atteint en glissant ; la limite gauche est la plus ancienne donnée (clampTr)
   }
   function schedule() { if (raf) return; raf = window.requestAnimationFrame(function () { raf = 0; draw(); }); }
 
@@ -177,7 +178,7 @@
     var d = m + p[0].x + ' ' + p[0].y; for (i = 0; i < n - 1; i++) d += 'C' + (p[i].x + dx[i] / 3) + ' ' + (p[i].y + t[i] * dx[i] / 3) + ' ' + (p[i + 1].x - dx[i] / 3) + ' ' + (p[i + 1].y - t[i + 1] * dx[i] / 3) + ' ' + p[i + 1].x + ' ' + p[i + 1].y;
     return d;
   }
-  function clampTr() { var lim = limits(), lo = st.inst; if (st.param === 'chrono') lanes.forEach(function (L) { L.pr.concat(L.an).forEach(function (p) { if (p.d < lo) lo = p.d; }); }); st.tr = Math.min(lim[1], Math.max(lo + .97 * Math.exp(st.ls), st.tr)); } // limite gauche : la date d'installation, ou la 1re donnée du Chrono si elle est plus ancienne (on remonte jusqu'à elle) // limite gauche : la date d'installation (moins 3 % de la fenêtre)
+  function clampTr() { var lim = limits(), lo = st.inst; if (st.param === 'chrono') lanes.forEach(function (L) { L.pr.concat(L.an).forEach(function (p) { if (p.d < lo) lo = p.d; }); }); st.tr = Math.min(lim[1], Math.max(Math.min(lo + .97 * Math.exp(st.ls), 0), st.tr)); } // limite gauche : la date d'installation, ou la 1re donnée du Chrono si elle est plus ancienne (on remonte jusqu'à elle) // limite gauche : la date d'installation (moins 3 % de la fenêtre)
 
   // Mise à jour EN PLACE : la nouvelle image est comparée à celle déjà affichée et seuls les attributs qui changent sont réécrits (la structure ne change presque jamais d'une image à l'autre) :
   // reconstruire les ~450 éléments du tracé à chaque image coûtait presque tout le temps de dessin sur téléphone.
@@ -279,7 +280,7 @@
   function draw() {
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
-    clampTr();
+    clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 50, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
     var vis = lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
@@ -409,6 +410,7 @@
         o += '<g opacity="' + (pw * g2.va) + '"><rect class="otTagBg" x="' + (xR + 3) + '" y="' + (g2.ty - 8) + '" width="46" height="16" rx="4" style="stroke:' + c + '" stroke-width="1.2"/><text x="' + (xR + 26) + '" y="' + (g2.ty + 3.5) + '" style="fill:' + c + '" font-size="10" text-anchor="middle">' + fmt(g2.val) + unit2 + '</text></g>';
       });
     }
+    if (tx0 < xR && ana < 1) o += '<rect class="otFut" x="' + Math.max(pL, tx0) + '" y="0" width="' + (xR - Math.max(pL, tx0)) + '" height="' + Lc + '" opacity="' + (1 - ana) + '"/>'; // la zone après aujourd'hui se teinte (violet existant) quand la Prévision se révèle
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
@@ -435,10 +437,9 @@
     var go = false;
     if (Math.abs(st.tls - st.ls) > .0005) { st.ls += (st.tls - st.ls) * .3; go = true; } else st.ls = st.tls;
     if (Math.abs(st.ptw - st.pw) > .005) { st.pw += (st.ptw - st.pw) * .18; go = true; } else st.pw = st.ptw;
-    if (Math.abs(st.tana - st.ana) > .004) { st.ana += (st.tana - st.ana) * .45; go = true; } else st.ana = st.tana; // Analyse ↔ Prévision : le futur grisonne puis disparaît
     if (st.ttr != null) { if (down > 0 || anc) st.ttr = null; else if (Math.abs(st.ttr - st.tr) > .01 * Math.exp(st.ls)) { st.tr += (st.ttr - st.tr) * .45; go = true; } else { st.tr = st.ttr; st.ttr = null; } } // la barre se rapproche ou s'éloigne de l'abscisse au changement de mode
     if (anc) st.tr = anc.day + (geo.xR - anc.px) * Math.exp(st.ls) / geo.Lm;
-    if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) vel = 0;
+    if (down === 0 && Math.abs(vel) > .03) { st.tr -= vel / geo.Lm * Math.exp(st.ls); vel *= .93; go = true; } else if (down === 0) { vel = 0; var bd = FUT * Math.exp(st.ls); if (st.ttr == null && !anc && st.tr > .002 * bd && st.tr < bd * .998) { st.ttr = st.tr < bd / 2 ? 0 : bd; go = true; } } // au relâchement, aimantation au bord le plus proche (Analyse ou Prévision), jamais à moitié
     draw();
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
@@ -498,7 +499,7 @@
       kick();
     }
     plot.addEventListener('pointerup', function (e) { up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
-    plot.addEventListener('wheel', function (e) { e.preventDefault(); if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
+    plot.addEventListener('wheel', function (e) { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.tr += e.deltaX / geo.Lm * Math.exp(st.ls); st.ttr = null; vel = 0; kick(); return; } if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
     var r = plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }, x = cx - r.left, y = cy - r.top, best = null, bd = 22;
@@ -520,8 +521,6 @@
     var pd = paramDef(); nameEl.textContent = pd ? pd.nom : '';
   }
   function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
-  function renderMode() { if (!segA) return; [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].classList.toggle('on', st.mode === a[1]); a[0].setAttribute('aria-pressed', st.mode === a[1] ? 'true' : 'false'); }); }
-  function setMode(k) { st.mode = k; st.tana = k === 'A' ? 1 : 0; st.ana = st.tana; applyView(true); renderMode(); kick(); if (st.sheet === 'par') parSheet(); }
   function renderBubble() {
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
@@ -722,7 +721,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); if (st.mode === 'A') { applyView(); kick(); } }
+  function setScale(k) { st.scale = k; st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); applyView(); kick(); }
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); showBand();
@@ -803,13 +802,10 @@
   function build(container) {
     if (!container || wrap) return;
     wrap = el('div', 'otWrap hidden'); wrap.id = 'goalsObjTemps';
-    var frame = el('div', 'otFrame'), top = el('div', 'otTop'), mode = el('div', 'otMode cmpGlass');
-    segA = el('button', null, tr('Analyse')); segP = el('button', null, tr('Prévision'));
-    [[segA, 'A'], [segP, 'P']].forEach(function (a) { a[0].type = 'button'; a[0].addEventListener('click', function () { setMode(a[1]); }); mode.appendChild(a[0]); });
-    modeEl = mode; mode.classList.add('otModeTop', 'hidden'); var tb = document.getElementById('topbar'); if (tb) tb.appendChild(mode); else top.appendChild(mode); // pilule au centre de la barre du haut, entre le profil et les réglages (15 déc. 2026, Émilien)
+    var frame = el('div', 'otFrame');
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint); tipEl = el('div', 'otTip cmpGlass hidden'); plot.appendChild(tipEl);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
-    frame.appendChild(top); frame.appendChild(plot);
+    frame.appendChild(plot);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
     badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);
@@ -825,7 +821,7 @@
     if (slotEl) { slotEl.appendChild(band); band.classList.add('inSlot'); } else wrap.appendChild(band); // la barre de fréquence vit dans l'emplacement de la barre des volets (comme la rangée du bas) : même place, même plan, le « + » reste
     document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.tabFab') : null; if (t) closeBand(); }, true); // le « + » reprend la main : la fréquence disparaît, la barre des volets s'ouvre normalement
     container.appendChild(wrap);
-    bindGestures(); bindPill(); bindAct(); renderPill(); renderMode(); renderBubble();
+    bindGestures(); bindPill(); bindAct(); renderPill(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
   }
   function load(tries) {
@@ -849,22 +845,22 @@
     }).catch(function (e) { st.err = e && e.message; if (n === st.seq && st.shown && (tries || 0) < 3) window.setTimeout(function () { if (n === st.seq && st.shown) load((tries || 0) + 1); }, 1500); }); // réseau lent ou session pas encore prête : on réessaie, l'écran reste tel quel
   }
   function initState() { // au lancement de l'app (et après un verrouillage) : Chrono, Analyse, Semaine, toutes les activités ; ensuite ces choix restent tant que l'app reste ouverte
-    st.born = true; st.param = 'chrono'; st.vparam = 'chrono'; st.pi = 0; st.pw = 1; st.ptw = 1; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = { chrono: true }; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'S'; st.cmp = false; st.ana = st.tana = 1; st.axHi = st.axHiP = false;
+    st.born = true; st.param = 'chrono'; st.vparam = 'chrono'; st.pi = 0; st.pw = 1; st.ptw = 1; st.ys = 1; st.yo = 0; st.off = {}; st.init = false; st.sc = {}; st.vol = { chrono: true }; st.vq = ''; st.lastAct = null; st.exp = {}; st.q = ''; st.draft = {}; st.mode = 'A'; st.scale = 'S'; st.cmp = false; st.ana = 1; st.axHi = st.axHiP = false;
   }
   function show(container) {
     build(container); if (!wrap) return;
     if (!st.born) initState();
     st.shown = true; st.sheet = ''; anc = null; vel = 0; down = 0;
-    wrap.classList.remove('hidden'); modeEl.classList.remove('hidden');
-    applyView(true); prepare(); renderPill(); renderMode(); renderBubble(); draw();
+    wrap.classList.remove('hidden');
+    applyView(true); prepare(); renderPill(); renderBubble(); draw();
     load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
   function hide() {
     st.shown = false; st.seq += 1; closeSheet(); closeBand();
-    if (wrap) { wrap.classList.add('hidden'); if (modeEl) modeEl.classList.add('hidden'); }
+    if (wrap) wrap.classList.add('hidden');
   }
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
   function tryPre() { if (st.loaded || pre > 8) return; pre += 1; var p = null; try { p = TMT.getProfile && TMT.getProfile(); } catch (e) { p = null; } if (p && p.id && !st.shown) { if (!st.born) initState(); load(); } window.setTimeout(tryPre, 3000); }
   window.setTimeout(tryPre, 2000);
-  TMT.objectifsTemps = { tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, setMode: setMode, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  TMT.objectifsTemps = { tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
