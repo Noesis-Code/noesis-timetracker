@@ -19,7 +19,6 @@
   var slot = document.getElementById('tabbarSlot');
   var modifyBtn = document.getElementById('tabbarModify');
   var drawer = document.getElementById('tabbarDrawer'), drawerOv = document.getElementById('tabbarDrawerOv');
-  var hole = document.getElementById('tabbarDrawerHole');
   var list0 = drawer && drawer.querySelector('.cmpDrawerList');
   if (!nav || !pill || !fab || !slot || !modifyBtn || !drawer || !drawerOv || !list0) return;
   // 18 déc. 2026 (Émilien) : le « + » ouvre un TIROIR qui sort de la gauche (.cmpDrawer, composants.css) ; les boutons des volets (jamais recréés) y sont déplacés en liste verticale. La pilule reste un emplacement vide.
@@ -129,6 +128,7 @@
     var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
+    setCls(document.documentElement, 'drawerOpen', barOpen); // l'avatar du profil passe au-dessus du voile et du tiroir (barre-volets.css)
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) { fab.setAttribute('aria-expanded', String(barOpen)); fab.setAttribute('aria-label', tr(barOpen ? 'Fermer' : 'Modules')); } // le « + » devient ✕ : « Fermer »
     var dOpen = drawer.classList.contains('open'); if (dOpen !== barOpen) { drawer.classList.toggle('open', barOpen); drawerOv.classList.toggle('open', barOpen); }
     var slots = document.querySelectorAll ? document.querySelectorAll('.arAddSlot') : []; // « + » de l'arbre (téléphone tourné, barre masquée)
@@ -143,17 +143,10 @@
     if (l !== pubL) { pubL = l; document.documentElement.style.setProperty('--slot-l', l); }
     if (rr !== pubR) { pubR = rr; document.documentElement.style.setProperty('--slot-r', rr); }
   }
-  // « Trou » dans le tiroir et son voile : l'avatar (#whoamiAvatar) reste visible exactement où il est ; centre et rayon mesurés à l'ouverture et au redimensionnement.
-  function placeHole() {
-    var av = document.getElementById('whoamiAvatar'), r = av && av.getBoundingClientRect ? av.getBoundingClientRect() : null, st = document.documentElement.style;
-    if (!barOpen) return; // à la fermeture le trou reste en place pendant le fondu
-    if (!r || !r.width) { st.setProperty('--drawerHoleR', '0px'); return; }
-    st.setProperty('--drawerHoleX', (r.left + r.width / 2) + 'px'); st.setProperty('--drawerHoleY', (r.top + r.height / 2) + 'px'); st.setProperty('--drawerHoleR', (r.width / 2 + 2) + 'px');
-  }
-  window.addEventListener('resize', function () { publishSlot(); placeHole(); });
+  window.addEventListener('resize', publishSlot);
   function setOpen(v) {
     v = !!v; if (v === barOpen) return;
-    barOpen = v; placeHole(); syncAction();
+    barOpen = v; syncAction();
     try { if (v) { var f = list0.querySelector('.tabBtn.active:not(.barOut)') || fab; f.focus({ preventScroll: true }); } else if (drawer.contains(document.activeElement)) fab.focus({ preventScroll: true }); } catch (e) { /* focus indisponible */ }
     try { document.dispatchEvent(new CustomEvent('tmt:barre')); } catch (e) { /* vieux navigateur */ } // la zone d'écriture (aujourdhui.js) se met à l'écart pendant que la pilule est dépliée
   }
@@ -165,6 +158,7 @@
   fab.addEventListener('click', function () { setOpen(!barOpen); });
   list0.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.tabBtn')) setOpen(false); }); // choisir un volet ferme le tiroir
   // Pas de ✕ dans le tiroir (décision d'Émilien, 18 déc. 2026, exception à R13) : c'est le « + » du bas qui tourne en ✕ et referme.
+  var who = document.getElementById('whoami'); if (who) who.addEventListener('click', function () { if (barOpen) setOpen(false); }); // l'avatar ouvre le profil (son propre écouteur) ; le tiroir se referme
   drawerOv.addEventListener('click', function () { setOpen(false); }); // un toucher sur le voile le ferme aussi
   document.addEventListener('keydown', function (e) { if (barOpen && e.key === 'Escape') setOpen(false); });
   modifyBtn.addEventListener('click', act);

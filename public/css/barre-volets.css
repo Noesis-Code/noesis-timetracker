@@ -197,4 +197,10 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .tabFab svg { transition: none; } }
 .tabAi svg { width: 22px; height: 22px; } /* le N de l'assistant : même verre, même taille et mêmes marges que le « + » ; sous le voile du tiroir (z-index par défaut), donc atténué avec le reste */
-.tabbar .tabAi { position: absolute; right: 16px; bottom: calc(100% + 8px); } /* flottant juste au-dessus de la barre du bas, aligné à droite ; il suit la hauteur de la barre (décision d'Émilien, 18 déc. 2026) */
+/* Bouton N (18 déc. 2026, Émilien) : dans la rangée du bas, à DROITE, sur la même ligne que le « + » ; la place de la pilule (.tabbarSlot) se réduit d'autant. Seul le volet Position (Graphique) remonte sa barre activité/mesure/fréquence d'une rangée, 8 px au-dessus de la rangée du bas, sur toute la largeur ; le tracé laisse la place (réserve du bas). */
+.tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h); }
+html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 60px); }
+/* Tiroir ouvert : la barre du haut passe au-dessus du voile pour que l'avatar reste intact et cliquable ; le reste de la barre s'efface (il était sous le voile). */
+html.drawerOpen .topbar { z-index: 51; }
+html.drawerOpen .topbar::before { display: none; }
+html.drawerOpen .topbarDefault > :not(.whoami) { opacity: 0; pointer-events: none; }

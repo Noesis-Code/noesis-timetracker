@@ -16,7 +16,7 @@ assert(css.includes('--bar-h: 52px; --bar-gap: 4px') && css.includes('border-rad
 const html = rd('public/index.html');
 assert(!html.includes('tabbarDrawerClose') && !js.includes('drawerX') && !/\.cmpDrawer > \.cmpClose/.test(rd('public/css/composants.css')), 'tiroir : plus de croix en haut à droite');
 assert(css.includes('.tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }') && js.includes("tr(barOpen ? 'Fermer' : 'Modules')"), '« + » : tourne de 45° en ✕, libellé « Fermer » quand ouvert');
-assert(js.includes('--drawerHoleX') && rd('public/css/composants.css').includes('mask-image: var(--drawerHole)') && js.includes("'Ressources'") && js.includes("'Allocation'") && js.includes("'Stratégie'"), 'tiroir : trou sur l’avatar et 3 volets de modules');
+assert(!js.includes('placeHole') && !html.includes('tabbarDrawerHole') && css.includes('html.drawerOpen .topbar { z-index: 51; }') && js.includes("'Ressources'") && js.includes("'Allocation'") && js.includes("'Stratégie'"), 'tiroir : avatar au-dessus (pas de trou) et 3 volets de modules');
 // 4. « + » de la barre : plus de variante payée ; verre enfoncé conservé
 assert(!/tabBtnAdd\.barPaid/.test(css) && !js.includes('barPaid') && !js.includes('expansionPaid') && !today.includes('expansionPaid'), '« + » de la barre : plus de variante barPaid / expansionPaid');
 assert(css.includes('.tabFab[aria-expanded="true"] { border: 1px solid var(--glass-border); background: var(--glass-bg); box-shadow: var(--glass-shadow);') && css.includes('.arAddSlot[aria-pressed="true"] { border: 1px solid var(--glass-border)') && css.includes('backdrop-filter: var(--glass-blur)'), '« + » déplié = verre calme ; « + » de l’arbre enfoncé = verre de la barre');

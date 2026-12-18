@@ -3872,7 +3872,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
    </button>
    <div class="cmpDrawerOv" id="tabbarDrawerOv"></div>
-   <span class="cmpDrawerHole" id="tabbarDrawerHole" aria-hidden="true"></span>
    <aside class="cmpDrawer" id="tabbarDrawer" aria-label="Modules"><div class="cmpDrawerList" role="tablist"></div></aside>
    <div class="tabbarSlot" id="tabbarSlot" data-mode="none">
    <div class="tabbarPill" id="tabbarPill" aria-hidden="true">
@@ -4005,9 +4004,9 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
    </div>
     <button type="button" class="tabbarModify" id="tabbarModify">Modifier</button>
    </div>
-   <!-- Bouton de l'IA de l'app (18 déc. 2026, Émilien) : le N, rond, en bas à droite à la hauteur du « + ». Il n'ouvre rien pour l'instant (fonction à définir). -->
+   <!-- Bouton de l'IA de l'app (18 déc. 2026, Émilien) : le N, rond, SEUL sur sa rangée au-dessus de la barre du bas, à droite (la rangée fait partie de la hauteur de .tabbar, donc de --tabbar-h : tout le contenu monte). Il n'ouvre rien pour l'instant (fonction à définir). -->
    <button type="button" class="tabAi" id="tabbarAi" aria-label="Assistant">
-     <svg viewBox="163 131 586 752" fill="currentColor" aria-hidden="true" focusable="false">
+     <svg viewBox="31 159 752 752" fill="currentColor" aria-hidden="true" focusable="false">
      <polygon points="183,293 287,461 287,616 183,675"/>
      <polygon points="287,628 287,863 184,863 184,687"/>
      <polygon points="192,262 293,262 468,557 367,555"/>
