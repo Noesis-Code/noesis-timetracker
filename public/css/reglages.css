@@ -310,3 +310,17 @@
 :root #settingsParamsCard .notifRow:last-child { border-bottom: 0; }
 /* Paramètres (16 déc. 2026, Émilien) : comme « Vos activités », le trait entre deux lignes devient un espace de la couleur du fond. */
 :root #profileSettingsScroll #settingsParamsCard .settingsParamsCard > :is(.settingsGroup, .settingsSection):not(:first-child) { border-top: 3px solid var(--bg); }
+
+/* Vos activités, mode édition (appui long) — 18 déc. 2026, Émilien : moins de traits ; le nom s'écrit sur un fond uni, sans cadre, au même endroit ; « Terminer » doit répondre au toucher.
+   La barre n'est plus « sticky » : sur iPhone, une barre collante dans une carte à flou (backdrop-filter) est dessinée plus bas que sa zone de toucher, d'où un « Terminer » sans effet. Elle reste en haut de la liste, dans le flux. */
+#activitiesList.isEditing .activityEditBar { position: static; top: auto; z-index: auto; background: none; border-bottom: 0; padding: 12px 16px 4px; gap: 12px; }
+#activitiesList.isEditing .activityEditBar .iconBtn { min-height: 44px; padding: 0 16px; flex: none; }
+:root #activitiesList.isEditing > .activityRow + .activityRow, :root #activitiesList.isEditing .activityRow + .activityRow { border-top: 0; }
+#activitiesList.isEditing > .activityRow { padding: 6px 16px; }
+#activitiesList.isEditing .activityColorDot { border: 0; }
+#activitiesList.isEditing .activityNameInput, #activitiesList.isEditing .activityNameInput:focus {
+  border: 0; outline: none; box-shadow: none; border-radius: var(--radius-md); min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--text);
+  background: var(--glass-bg); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#activitiesList.isEditing .activityNameInput:focus { background: var(--hover-bg); }
+#activitiesList.isEditing .activityNameInput:disabled { opacity: .6; }

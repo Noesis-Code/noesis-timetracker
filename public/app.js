@@ -15131,6 +15131,7 @@
     // remettre le detachActivityDetail() ici : sans lui, box.innerHTML = ''
     // emporte le nœud, son fil monté sur des ids fixes et tous ses écouteurs.
     box.innerHTML = '';
+    box.classList.toggle('isEditing', !!(activitiesEditMode && acts.length)); // style du mode édition (reglages.css)
     // Barre du mode édition : elle dit ce qu'on peut y faire et comment en
     // sortir. Sans elle, un appui long accidentel laisserait la liste dans un
     // état qu'on ne sait pas quitter. Même rôle que .subProjectEditBar.
