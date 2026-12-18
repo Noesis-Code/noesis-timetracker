@@ -195,6 +195,11 @@ html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar
 .topbarDefault { min-height: 36px; }
 .cmpDrawer button.cmpDrawerRow { width: 100%; color: var(--tab-idle, #A59E96); background: none; border: 0; margin: 0; gap: 16px; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: manipulation; }
 .cmpDrawer button.cmpDrawerRow > svg { flex: none; width: 22px; height: 22px; margin: 0 1px; }
-.cmpDrawer button.cmpDrawerRow > .whoamiAvatar { flex: none; width: 24px; height: 24px; }
-.cmpDrawer button.cmpDrawerRow > .whoamiAvatar { font-size: 13px; }
-.cmpDrawer #profileSettingsBtn { margin-bottom: 8px; } /* l'espace (pas de trait) sépare ces deux lignes des volets */
+:root[data-theme] .cmpDrawer button.cmpDrawerMod { min-height: 52px; padding-left: 56px; } /* Capital et Team (18 déc. 2026, Émilien) : lignes cliquables, texte aligné sur celui des volets (16 + icône 24 + 16) */
+:root[data-theme] .cmpDrawer button.cmpDrawerMod.on { color: var(--purple, #9C8CC8); }
+:root[data-theme]:has(#tab-compta:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active, :root[data-theme]:has(#tab-compta:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active .tabLabel { color: var(--tab-idle, #A59E96); font-weight: 400; } /* Comptabilité et Management gardent Objectifs / Communauté « actifs » dans la barre : une seule ligne violette dans le tiroir, celle de l'écran affiché */
+/* Profil et réglages (18 déc. 2026, Émilien) : deux icônes SANS texte, côte à côte, dans UNE pilule de verre (.tasksFilterRow, même verre calme que « profil | Tous ») ; tailles d'avant leur passage dans le tiroir : avatar 36 px (police 15/600), engrenage 18 px dans un bouton de 36 px agrandi à 44 px de zone de toucher (R7). */
+:root .cmpDrawer .tasksFilterRow.cmpDrawerId:not(.comptaPill):not(.mgmtPill) { position: relative; flex: none; align-self: flex-start; width: auto; max-width: none; height: auto; padding: 0 4px; gap: 0; margin-bottom: 8px; }
+.cmpDrawerId > button { flex: none; width: 44px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text); cursor: pointer; touch-action: manipulation; }
+.cmpDrawerId .whoamiAvatar { width: 36px; height: 36px; font-size: 15px; font-weight: 600; }
+.cmpDrawerId #profileSettingsBtn svg { width: 18px; height: 18px; fill: var(--glass-bg); }

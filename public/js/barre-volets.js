@@ -27,8 +27,8 @@
   modifyBtn.textContent = tr('Modifier');
   var barOpen = false; // tiroir ouvert par le « + »
   // 18 déc. 2026 (Émilien) : le tiroir montre les 7 MODULES en 3 volets (noms provisoires) ; il ne suit plus l'ordre de Réglages > Modules, seulement la visibilité. Boutons .tabBtn existants réutilisés (jamais recréés).
-  var GROUPS = [['Ressources', ['chrono', 'capital']], ['Allocation', ['community', 'producteur']], ['Stratégie', ['objectives', 'tasks', 'bilan']]];
-  var NAMES = { chrono: 'Temps', community: 'Consommateur', bilan: 'Position', objectives: 'Objectifs', tasks: 'Tâches', horaire: 'Horaire', trade: 'Trade Tracker' };
+  var GROUPS = [['Allocation', ['chrono', 'capital']], ['Communauté', ['community', 'producteur']], ['Stratégie', ['objectives', 'tasks', 'bilan']]];
+  var NAMES = { chrono: 'Temps', community: 'Client', bilan: 'Graphique', objectives: 'Objectifs', tasks: 'Tâches', horaire: 'Horaire', trade: 'Trade Tracker' };
   var ALL = ['chrono', 'tasks', 'objectives', 'bilan', 'horaire', 'community', 'trade'];
   var KEEP = ['chrono', 'tasks', 'objectives', 'horaire']; // au moins un de ces trois doit rester dans la barre (26 oct. 2026)
   var treeEdit = false; // mode édition de l'arbre (événement « tmt:arbre-edit »)
@@ -64,6 +64,15 @@
 
   var extras = []; // intitulés et lignes grisées (non-boutons) du tiroir
   function mkEl(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; e.textContent = txt; extras.push(e); return e; }
+  // Ligne du tiroir qui ouvre un écran sans volet propre (Comptabilité, Management) : même chemin que les pilules d'accès (TMT.switchTab) ; sans activité qui l'allume, l'écran montre son état vide.
+  function modRow(label, screen) {
+    var row = mkEl('button', 'cmpDrawerRow cmpDrawerMod', tr(label)); row.type = 'button'; row.setAttribute('data-screen', screen);
+    row.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(screen); setOpen(false); });
+    return row;
+  }
+  function paintMods() { // la ligne de l'écran affiché est en violet comme les autres volets
+    extras.forEach(function (n) { var s = n.getAttribute && n.getAttribute('data-screen'); if (!s) return; var on = shown(byId('tab-' + s)); setCls(n, 'on', on); if (on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  }
   function layoutDrawer() {
     var on = function (tab) { var b = btnOf(tab); return !!b && load().indexOf(tab) !== -1 && tabAllowed(tab); };
     var capSub = ['horaire', 'trade'].filter(on);
@@ -73,9 +82,9 @@
       list0.appendChild(mkEl('div', 'cmpDrawerGroup', tr(g[0])));
       g[1].forEach(function (tab) {
         if (tab === 'capital') {
-          var row = mkEl('div', 'cmpDrawerRow' + (capSub.length ? '' : ' off'), tr('Capital')); if (!capSub.length) row.setAttribute('aria-disabled', 'true'); list0.appendChild(row);
+          list0.appendChild(modRow('Capital', 'compta')); // 18 déc. 2026 (Émilien) : Capital ouvre la Comptabilité (js/compta.js), Horaire et Trade restent listés dessous
           capSub.forEach(function (t) { list0.appendChild(btnOf(t)); });
-        } else if (tab === 'producteur') { var r = mkEl('div', 'cmpDrawerRow off', tr('Producteur')); r.setAttribute('aria-disabled', 'true'); list0.appendChild(r); }
+        } else if (tab === 'producteur') list0.appendChild(modRow('Team', 'management')); // Team ouvre Management (js/management.js)
         else { var b = btnOf(tab); if (b) list0.appendChild(b); }
       });
     });
@@ -119,8 +128,8 @@
   // Ce qui occupe la place de la pilule quand elle est repliée : barre d'écriture (Tâches), bouton « Modifier » (Feuille de route) ou rien (Chrono, Communauté, Graphique).
   function syncAction() {
     var kind = actionKind(), nShown = visibleOrder().length;
-    publishSlot();
-    var bl = btnOf('bilan'), graph = !barOpen && !!bl && bl.classList.contains('active') && !!byId('tabbarGraph'); // volet Graphique : ses réglages (activité, temps, mesure) prennent la place de la pilule repliée
+    publishSlot(); paintMods();
+    var bl =btnOf('bilan'), graph = !barOpen && !!bl && bl.classList.contains('active') && !!byId('tabbarGraph'); // volet Graphique : ses réglages (activité, temps, mesure) prennent la place de la pilule repliée
     var outils = !barOpen && shown(byId('tab-compta')) && !!slot.querySelector('.tabbarOutils'); // écran Comptabilité (js/compta.js) : sa pilule « Outils » prend la place de la pilule repliée, à droite du « + »
     var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
@@ -162,7 +171,7 @@
   document.addEventListener('tmt:composer', syncAction);
   if (window.MutationObserver) {
     var mo = new MutationObserver(syncAction);
-    [document.documentElement, list0, byId('tab-goals'), byId('tab-compta'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
+    [document.documentElement, list0, byId('tab-goals'), byId('tab-compta'), byId('tab-management'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
       if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'], subtree: n === list0 });
     });
   }

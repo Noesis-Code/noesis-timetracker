@@ -1589,7 +1589,7 @@
     '(en pause)': '(paused)',
     'Dossier introuvable.': 'Folder not found.',
     // ---- Stratégie d'une activité (19 oct. 2026) ----
-    'Stratégie': 'Strategy',
+    'Stratégie': 'Strategy', 'Allocation': 'Allocation', 'Capital': 'Capital', 'Client': 'Client', 'Team': 'Team',
     'Quel est ton but global ?': 'What is your overall goal?',
     'Pour quand ?': 'By when?',
     'Ta priorité n° 1': 'Your priority #1',
