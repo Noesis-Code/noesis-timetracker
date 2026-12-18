@@ -429,7 +429,7 @@
         o += '<g opacity="' + (pw * g2.va) + '"><rect class="otTagBg" x="' + (xR + 3) + '" y="' + (g2.ty - 8) + '" width="46" height="16" rx="4" style="stroke:' + c + '" stroke-width="1.2"/><text x="' + (xR + 26) + '" y="' + (g2.ty + 3.5) + '" style="fill:' + c + '" font-size="10" text-anchor="middle">' + fmt(g2.val) + unit2 + '</text></g>';
       });
     }
-    if (tx0 < xR && ana < 1) o += '<rect class="otFut" x="' + Math.max(pL, tx0) + '" y="0" width="' + (xR - Math.max(pL, tx0)) + '" height="' + Lc + '" opacity="' + (1 - ana) + '"/>'; // la zone après aujourd'hui se teinte (violet existant) quand la Prévision se révèle
+    setPrev(tx0 < pL + (xR - pL) / 2 - (prevOn ? -8 : 8)); // Prévision : quand la ligne d'aujourd'hui a passé le milieu du tracé, le N devient la barre « Ajoute une prévision » (petite hystérésis de 8 px)
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
@@ -874,8 +874,17 @@
     applyView(true); prepare(); renderPill(); renderBubble(); draw();
     load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
+  var prevOn = false, prevBar = null;
+  function setPrev(on) { // état Prévision : classe otPrev sur <html> + événement ; la barre de saisie (créée à la demande) remplace le rond N, sans rien enregistrer pour l'instant
+    if (on === prevOn) return; prevOn = on;
+    if (on && !prevBar) {
+      prevBar = el('div', 'otPrevBar cmpGlass'); var inp = el('input', 'otPrevIn'); inp.type = 'text'; inp.placeholder = tr('Ajoute une prévision'); inp.setAttribute('aria-label', tr('Ajoute une prévision')); inp.autocomplete = 'off'; prevBar.appendChild(inp); document.body.appendChild(prevBar);
+    }
+    document.documentElement.classList.toggle('otPrev', on);
+    try { document.dispatchEvent(new CustomEvent('tmt:position-prevision', { detail: { on: on } })); } catch (e) { /* repli */ }
+  }
   function hide() {
-    st.shown = false; st.seq += 1; closeSheet(); closeBand();
+    setPrev(false); st.shown = false; st.seq += 1; closeSheet(); closeBand();
     if (wrap) wrap.classList.add('hidden');
   }
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
