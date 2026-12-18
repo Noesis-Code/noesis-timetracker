@@ -148,7 +148,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
   html:has(.tabbarSlot[data-mode="graph"]) .tabbar { max-width: none; left: 0; margin-left: 0; } /* la barre du bas prend toute la largeur : « + » à gauche, N à droite (la limite de 460 px ne vaut qu'en portrait large) */
   .tabbar .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: 0; height: auto; } /* dans l'emplacement entre « + » et N, sur la même rangée */
-  html:has(.tabbarSlot[data-mode="graph"]) body .otWrap { padding-bottom: var(--ar-pad, 84px); } /* plus de rangée en plus : le tracé s'arrête juste au-dessus de la rangée unique */
+  html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: var(--ar-pad, 84px); } /* plus de rangée en plus : le tracé s'arrête juste au-dessus de la rangée unique */
 }
 
 /* Position : écran NOIR (noir de l'app) ; en bas, un panneau de verre épouse le haut de la zone des contrôles comme la feuille .cmpSheetUp épouse le clavier : coins arrondis en haut, il comble tout jusqu'au bord de l'écran, les contrôles (activité, mesure, fréquence, « + », N) reposent dessus. Mêmes jetons --glass-*, aucune couleur ni opacité nouvelle. */
@@ -156,10 +156,10 @@ html:has(.otWrap:not(.hidden)), html:has(.otWrap:not(.hidden)) body, html:has(.o
 html:has(.otWrap:not(.hidden)) .topbar::before { background: none; } /* le dégradé violet du haut disparaît : tout est noir */
 .otWrap { background: var(--bg-noir); }
 .otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 68px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--bg); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
-html:has(.tabbarSlot[data-mode="graph"]) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 76px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau */
+html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 76px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau, que le tiroir soit ouvert ou non : le fond ne bouge pas quand il s'ouvre */
 @media (orientation: landscape) and (max-height: 500px) {
   .otWrap::after { height: calc(var(--ar-pad, 84px) + 8px); } /* paysage : une seule rangée */
-  html:has(.tabbarSlot[data-mode="graph"]) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 16px); }
+  html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 16px); }
 }
 
 /* Prévision (la ligne d'aujourd'hui a passé le milieu du tracé) : le rond N devient une barre de saisie « Ajoute une prévision » qui s'étire jusqu'au « + » (aucune couleur nouvelle : verre .cmpGlass). Elle ne l'enregistre pas encore. */
