@@ -48,6 +48,7 @@
 
 /* Fenêtres (détail d'une saisie, nouvelle saisie) : pop-up centré à ✕ (R13, R18) */
 .comptaCard { max-height: calc(100dvh - 32px - 84px); overflow: hidden; } /* 84 px : le bouton Enregistrer décollé (R50, .cmpDockHost) prend la place de la barre */
+.comptaCardSaisie { height: min(640px, calc(100dvh - 32px - 84px)); } /* même hauteur pour les trois types : seul le contenu défile */
 .comptaCardHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .comptaCardHead > .cmpBlockTitle { padding: 0; font-size: 15px; }
 .comptaCardHead > .cmpClose { margin-left: auto; }
