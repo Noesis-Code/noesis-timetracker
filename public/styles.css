@@ -536,6 +536,9 @@ textarea {
 }
 .stopDateInput { flex: 0.85; }
 .stopTimeInput { flex: 1.15; }
+/* Raccourci compta du récapitulatif : sélecteur commun .cmpSeg + champ montant (même apparence que les champs date/heure). */
+:root:root:root #stopComptaWrap .cmpSeg { margin: 0; }
+.stopComptaInput { width: 100%; min-height: 44px; margin-top: 8px; padding: 8px 12px; font-size: 15px; border: 1px solid var(--border); border-radius: var(--radius-sm); box-sizing: border-box; background: var(--card); color: var(--text); }
 #stopDurationLabel { text-align: left; margin: 10px 0 0; }
 #stopConfirmPanel .rowActions { margin-top: 12px; }
 /* Boutons Annuler/Valider agrandis (31 août 2026, demande d'Emilien) — plus grands que le gabarit générique .iconBtn, propre à ce panneau : ils se partagent … */

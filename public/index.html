@@ -1358,6 +1358,15 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
               <p class="stopFieldLabel" id="stopCategoryLabel">Pôle ou secteur</p>
               <div id="stopCategoryPicker" class="categoryPicker" role="group" aria-labelledby="stopCategoryLabel"></div>
             </div>
+            <!-- Raccourci Temps vers Capital (18 déc. 2026) : ligne facultative, présente seulement si l'activité du chrono a la Comptabilité allumée ; vide = rien n'est enregistré. -->
+            <div id="stopComptaWrap" class="hidden">
+              <p class="stopFieldLabel" id="stopComptaLabel">Compta (facultatif)</p>
+              <div class="cmpSeg" role="group" aria-labelledby="stopComptaLabel">
+                <button type="button" id="stopComptaIn" aria-pressed="false">Rentrée</button>
+                <button type="button" id="stopComptaOut" aria-pressed="false">Dépense</button>
+              </div>
+              <input type="text" id="stopComptaAmount" class="stopComptaInput hidden" inputmode="decimal" maxlength="12" autocomplete="off" aria-label="Montant" placeholder="0,00">
+            </div>
             <p id="stopDurationLabel" class="meta"></p>
             <p id="stopConfirmMsg" class="msg" role="alert"></p>
             <div class="rowActions stopConfirmActions">

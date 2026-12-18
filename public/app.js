@@ -3643,8 +3643,45 @@
     stopCategoryPickerValue = value;
   }, null);
 
+  // Raccourci Temps vers Capital (18 déc. 2026) : « Rentrée » / « Dépense » facultatives, saisies dans le récapitulatif de l'arrêt et enregistrées dans la Comptabilité de l'activité (route /api/compta/entries, la même que l'écran Comptabilité). Ligne absente si l'activité n'a pas la compta allumée.
+  var stopComptaKind = null;
+  function stopComptaPaint() {
+    $('stopComptaIn').setAttribute('aria-pressed', stopComptaKind === 'in' ? 'true' : 'false');
+    $('stopComptaOut').setAttribute('aria-pressed', stopComptaKind === 'out' ? 'true' : 'false');
+    $('stopComptaAmount').classList.toggle('hidden', !stopComptaKind);
+  }
+  function stopComptaPick(kind) {
+    stopComptaKind = stopComptaKind === kind ? null : kind;
+    if (!stopComptaKind) $('stopComptaAmount').value = '';
+    stopComptaPaint();
+    if (stopComptaKind) $('stopComptaAmount').focus();
+  }
+  $('stopComptaIn').addEventListener('click', function () { stopComptaPick('in'); });
+  $('stopComptaOut').addEventListener('click', function () { stopComptaPick('out'); });
+  function stopComptaCents() {
+    var s = $('stopComptaAmount').value.replace(/\s/g, '').replace(',', '.');
+    if (!stopComptaKind || !s) return 0;
+    if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+    var c = Math.round(parseFloat(s) * 100);
+    return c > 0 ? c : 0;
+  }
+  // Après l'arrêt enregistré : l'entrée de compta, à la date de l'arrêt. Un échec ne défait jamais l'arrêt : message court, montant rappelé.
+  function postStopCompta(activityId, endDate, kind, cents) {
+    var body = { activityId: activityId, date: toDateValue(endDate) };
+    if (kind === 'in') { body.type = 'enc'; body.card = cents; body.cash = 0; }
+    else { body.type = 'ach'; body.supplier = $('runningActivityLabel').textContent || t('Dépense'); body.category = '6400'; body.amount = cents; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
+    return fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error('compta'); })
+      .catch(function () {
+        $('chronoStatus').textContent = t('Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).', { kind: t(kind === 'in' ? 'Rentrée' : 'Dépense'), amount: (cents / 100).toFixed(2).replace('.', ',') + ' $' });
+      });
+  }
+
   function openStopConfirm() {
     $('stopConfirmMsg').textContent = '';
+    stopComptaKind = null; $('stopComptaAmount').value = ''; stopComptaPaint();
+    var comptaActs = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id === chronoRunningActivityId && a.comptaOn === true; });
+    $('stopComptaWrap').classList.toggle('hidden', !comptaActs.length);
     // Dernière chance de corriger la catégorie avant d'enregistrer (demande
     // d'Emilien). Le bloc reste masqué s'il n'y a rien à proposer — et dans ce
     // cas le STOP n'envoie PAS le champ, pour ne jamais effacer par omission
@@ -3702,6 +3739,9 @@
       $('stopConfirmMsg').textContent = t("L'heure de fin doit être après l'heure de début.");
       return;
     }
+    var comptaCents = $('stopComptaWrap').classList.contains('hidden') ? 0 : stopComptaCents();
+    if (comptaCents === null) { $('stopConfirmMsg').textContent = t('Montant invalide.'); return; }
+    var comptaKind = comptaCents ? stopComptaKind : null, comptaActivityId = chronoRunningActivityId;
     $('stopConfirmBtn').disabled = true;
     $('stopCancelBtn').disabled = true;
     var stopPayload = {
@@ -3734,6 +3774,7 @@
       closeStopConfirm();
       showLocalChrono(rec);
       flushOfflineChrono().then(function (ok) { if (ok) syncChronoStatusFromServer(); });
+      if (comptaKind) postStopCompta(comptaActivityId, endDate, comptaKind, comptaCents);
     }
     var localRec = loadOfflineChrono();
     if (localRec && localRec.origin === 'offline') {
@@ -3757,6 +3798,7 @@
         // enregistrée doit y apparaître immédiatement sans qu'il faille
         // refermer/rouvrir le panneau.
         if (!$('chronoHistoryPanel').classList.contains('hidden')) loadChronoHistory();
+        if (comptaKind) postStopCompta(comptaActivityId, endDate, comptaKind, comptaCents);
       })
       .catch(function (err) {
         if (err.offline) { stopLocally(); return; }
