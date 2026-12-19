@@ -42,8 +42,8 @@ function serializeActivity(a, userId) {
     // Publique (false, défaut) / Confidentielle (true) — personnel à chaque membre.
     confidential: membership ? !!membership.confidential : false,
     treeHidden: membership ? !!membership.treeHidden : false, // masquée de l'arbre des objectifs (personnel ; les objectifs restent)
-    managementOn: membership ? !!membership.managementOn : false, // module Management activé pour cette activité (personnel, défaut éteint ; les données restent si éteint)
-    comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut éteint ; les écritures restent si éteint)
+    managementOn: membership ? !!membership.managementOn : false, // module Management activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les données restent si éteint)
+    comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les écritures restent si éteint)
   };
 }
 
@@ -209,10 +209,10 @@ router.put('/activities/:id', (req, res) => {
   if (req.body.treeHidden !== undefined) db.prepare('UPDATE activity_members SET treeHidden = ? WHERE activityId = ? AND userId = ?').run(req.body.treeHidden ? 1 : 0, activity.id, userId);
 
   // Comptabilité : même chemin que l'arbre (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
-  if (req.body.comptaOn !== undefined) db.prepare('UPDATE activity_members SET comptaOn = ? WHERE activityId = ? AND userId = ?').run(req.body.comptaOn ? 1 : 0, activity.id, userId);
+  if (req.body.comptaOn !== undefined) db.prepare('UPDATE activity_members SET comptaOn = ?, comptaSet = 1 WHERE activityId = ? AND userId = ?').run(req.body.comptaOn ? 1 : 0, activity.id, userId);
 
   // Management : même chemin que Comptabilité (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
-  if (req.body.managementOn !== undefined) db.prepare('UPDATE activity_members SET managementOn = ? WHERE activityId = ? AND userId = ?').run(req.body.managementOn ? 1 : 0, activity.id, userId);
+  if (req.body.managementOn !== undefined) db.prepare('UPDATE activity_members SET managementOn = ?, managementSet = 1 WHERE activityId = ? AND userId = ?').run(req.body.managementOn ? 1 : 0, activity.id, userId);
 
   // Confidentialité — chaque membre règle sa propre part.
   if (req.body.confidential !== undefined) {

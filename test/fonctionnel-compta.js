@@ -15,8 +15,9 @@ const T = makeCounter(); const assert = T.assert;
     const body = (a, b) => Object.assign({ activityId: a }, b);
     const L = (e, a) => e.lines.find((l) => l.account === a) || { debit: 0, credit: 0 };
 
-    // Interrupteur par activité : éteint par défaut, personnel, sans effet sur les autres activités
-    assert((await c.get('/api/activities')).body.every((a) => a.comptaOn === false), 'Comptabilité éteinte par défaut sur chaque activité');
+    // Interrupteur par activité : allumé par défaut (19 déc. 2026), éteint à la main ici, personnel, sans effet sur les autres activités
+    assert((await c.get('/api/activities')).body.every((a) => a.comptaOn === true), 'Comptabilité allumée par défaut sur chaque activité');
+    await c.put('/api/activities/' + A, { userId: u.id, comptaOn: false }); await c.put('/api/activities/' + A2, { userId: u.id, comptaOn: false });
     const off = await c.get('/api/compta/summary' + q(A, '2026-01'));
     assert(off.status === 403 && off.body.code === 'compta_off', 'activité éteinte : 403 compta_off');
     assert((await c.put('/api/activities/' + A, { userId: u.id, comptaOn: true })).body.comptaOn === true, 'PUT comptaOn : activité allumée');

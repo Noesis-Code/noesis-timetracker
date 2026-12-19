@@ -21,11 +21,12 @@ const T = makeCounter(); const assert = T.assert;
     assert(!('management' in (me.body.modules || {})), 'Management n’est plus un module à interrupteur');
     assert((await ent.c.put(`/api/profile/${ent.id}/modules`, { modules: { management: true } })).status !== 500, 'activer « management » comme module ne plante pas');
 
-    // Interrupteur par activité : éteint par défaut -> 403 management_off ; allumé -> accès.
+    // Interrupteur par activité : allumé par défaut (19 déc. 2026) ; éteint à la main -> 403 management_off ; rallumé -> accès.
     const acts0 = await ent.c.get('/api/activities');
-    assert(acts0.status === 200 && acts0.body.find((a) => a.id === A).managementOn === false, 'managementOn éteint par défaut dans GET /api/activities');
+    assert(acts0.status === 200 && acts0.body.find((a) => a.id === A).managementOn === true, 'managementOn allumé par défaut dans GET /api/activities');
     assert((await ent.c.get('/api/management')).status === 400, 'activityId absent : 400');
     assert((await ent.c.get(q('abc'))).status === 400, 'activityId invalide : 400');
+    assert((await ent.c.put('/api/activities/' + A, { managementOn: false })).status === 200, 'PUT activité { managementOn: false } accepté');
     const off = await ent.c.get(q(A));
     assert(off.status === 403 && off.body.code === 'management_off', 'activité éteinte : 403 management_off');
     assert((await ent.c.put('/api/management', { activityId: A, doc: { x: 1 }, baseVersion: 0 })).status === 403, 'activité éteinte : PUT refusé');

@@ -3132,6 +3132,13 @@ CREATE TABLE IF NOT EXISTS management_docs (
 `);
 // 16 déc. 2026 : « Management » s'allume PAR ACTIVITÉ (comme Comptabilité) ; un document par (compte, activité). L'ancienne table management_docs n'est plus lue que pour reprendre un document existant.
 if (!columnExists('activity_members', 'managementOn')) db.exec('ALTER TABLE activity_members ADD COLUMN managementOn INTEGER NOT NULL DEFAULT 0');
+// 19 déc. 2026 (Émilien) : Comptabilité et Management sont ALLUMÉS par défaut pour toutes les activités. Nouvelles : déclencheur à l'insertion d'un membre. Existantes : une seule fois (à la création des colonnes de marque), les lignes sans réglage explicite passent à 1 ; ensuite la route d'activité marque tout réglage fait à la main (comptaSet/managementSet = 1), qu'aucune migration ne touche. Aucune donnée saisie n'est modifiée.
+if (!columnExists('activity_members', 'comptaSet')) {
+  db.exec('ALTER TABLE activity_members ADD COLUMN comptaSet INTEGER NOT NULL DEFAULT 0');
+  db.exec('ALTER TABLE activity_members ADD COLUMN managementSet INTEGER NOT NULL DEFAULT 0');
+  db.exec('UPDATE activity_members SET comptaOn = 1, managementOn = 1');
+}
+db.exec(`CREATE TRIGGER IF NOT EXISTS activity_members_modules_on AFTER INSERT ON activity_members BEGIN UPDATE activity_members SET comptaOn = 1, managementOn = 1 WHERE activityId = NEW.activityId AND userId = NEW.userId; END;`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS management_act_docs (
   userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
