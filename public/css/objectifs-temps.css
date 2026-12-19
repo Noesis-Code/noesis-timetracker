@@ -189,3 +189,5 @@ html.otPrev .tabbarGraph { visibility: hidden; } /* paysage : la barre activité
 
 .otPasRow { flex-wrap: wrap; } /* pas (facultatif) de la fréquence : trois choix, à la ligne si l'écran est étroit */
 .otPasRow .otOpt { flex: 1 1 calc(33% - 8px); white-space: nowrap; }
+
+.otDotMore { font-size: 13px; line-height: 1; color: var(--text, inherit); }

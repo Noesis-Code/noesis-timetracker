@@ -229,7 +229,7 @@
   }
   function sessCol(actId, poleKey) { // couleur du pôle (nuance de son rang dans l'activité) ; sans pôle : celle de l'activité
     var a = null; st.acts.forEach(function (x) { if (x.id == actId) a = x; }); if (!a) return '';
-    if (poleKey) { var cs = catsOf(actId); for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
+    if (poleKey && st.sc[actId] && st.sc[actId].p[poleKey]) { var cs = catsOf(actId); /* la nuance du pôle n'apparaît que si ce pôle est choisi ; sinon, la couleur de l'activité */ for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
     return a.color || '';
   }
   function sessAxis(yS0, yS1) { // graduations de l'axe vertical : { I, lab : pas d'étiquette (doublé tant que deux étiquettes se toucheraient), pxU : pixels par unité }
@@ -239,10 +239,19 @@
   function sessPaint(c) {
     var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit; // cell : la case du pas, en jours
     for (var h = 0; h <= I.max + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
+    var vis = [];
     sessSegs().forEach(function (g) {
       if (st.off[g.act]) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
-      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), a2 = Math.floor(g.a / cell + 1e-9) * cell, b2 = Math.ceil(g.b / cell - 1e-9) * cell, y1 = c.yS(b2 / I.unit), y2 = c.yS(a2 / I.unit); // les données sont recalculées au pas choisi : chaque session occupe les cases (d'une heure, d'un quart d'heure, d'un jour…) qu'elle touche
-      out += '<rect x="' + (x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, bw / 2) : Math.min(5, bw / 2)) + '" style="fill:' + esc(col) + '"/>';
+      vis.push({ g: g, x: x, a2: Math.floor(g.a / cell + 1e-9) * cell, b2: Math.ceil(g.b / cell - 1e-9) * cell, lane: 0, n: 1 }); // les données sont recalculées au pas choisi : chaque session occupe les cases (d'une heure, d'un quart d'heure, d'un jour…) qu'elle touche
+    });
+    vis.sort(function (p, q) { return p.g.f - q.g.f || p.a2 - q.a2; });
+    for (var i0 = 0; i0 < vis.length;) { // sessions qui se chevauchent dans le même cadre : côte à côte, jamais l'une sur l'autre
+      var j0 = i0, end = vis[i0].b2, ends = []; while (j0 < vis.length && vis[j0].g.f === vis[i0].g.f && (j0 === i0 || vis[j0].a2 < end)) { var L = 0; while (ends[L] != null && ends[L] > vis[j0].a2 + 1e-9) L++; ends[L] = vis[j0].b2; vis[j0].lane = L; end = Math.max(end, vis[j0].b2); j0++; }
+      for (var k0 = i0; k0 < j0; k0++) vis[k0].n = ends.length; i0 = j0;
+    }
+    vis.forEach(function (v) {
+      var g = v.g, k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(v.b2 / I.unit), y2 = c.yS(v.a2 / I.unit), w = bw / v.n, x0 = v.x - bw / 2 + v.lane * w;
+      out += '<rect x="' + x0 + '" y="' + y1 + '" width="' + Math.max(1, w - (v.n > 1 ? 1 : 0)) + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, w / 2) : Math.min(5, w / 2)) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;
   }
@@ -623,9 +632,10 @@
     if (n === 1 && one) { nm = one.name; var sl = scLabels(one.id); if (sl.length) nm += ' › ' + sl.join(', '); } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
-    var dots = st.acts.filter(function (a) { return isOn(a.id); }), top = dots.length > 6 ? Math.floor(dots.length / 2) : 0; // 7 à 12 : deux rangées équilibrées (7 = 3 en haut, 4 en bas), jamais 6 + 1
+    var dots = st.acts.filter(function (a) { return isOn(a.id); }), more = dots.length > 8 ? dots.length - 7 : 0, nd = more ? 7 : dots.length, top = nd > 4 ? Math.floor((nd + (more ? 1 : 0)) / 2) : 0; // à partir de 5 : deux rangées équilibrées ; au-delà de 8, 7 pastilles puis « +N » : rien ne déborde de la cellule
     var r1 = el('span', 'otDotRow'), r2 = top ? el('span', 'otDotRow') : null;
-    dots.forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
+    dots.slice(0, nd).forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
+    if (more) (r2 || r1).appendChild(el('span', 'otDotMore', '+' + more));
     badgeEl.appendChild(r1); if (r2) badgeEl.appendChild(r2);
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
   }
@@ -1017,6 +1027,7 @@
     applyView(true); prepare(); renderPill(); renderBubble(); draw();
     load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
+  document.addEventListener('tmt:activites', function () { if (st.loaded) load(); }); // une couleur ou un nom changé dans les Réglages : le graphique relit les activités
   var prevOn = false, prevBar = null;
   function setPrev(on) { // état Prévision : classe otPrev sur <html> + événement ; la barre de saisie (créée à la demande) remplace le rond N, sans rien enregistrer pour l'instant
     if (on === prevOn) return; prevOn = on;
