@@ -275,8 +275,7 @@
     var best = null, bd = 1e9; rows.forEach(function (q) { var dd = Math.abs(q.x - st.cross.x); if (dd < bd) { bd = dd; best = q; } });
     if (!best) return '';
     o += '<line class="otCross" x1="' + best.x + '" y1="4" x2="' + best.x + '" y2="' + c.Lc + '"/>';
-    var its = [], top = c.Lc; for (var kk = c.L2.length - 1; kk >= 0; kk--) if (best.v[kk]) { its.push({ n: c.L2[kk].L.name || '', v: best.v[kk], rawCol: c.L2[kk].L.color || '' }); top = Math.min(top, c.yS(best.v[kk])); }
-    if (its.length) chTip = { d: best.d, label: chLabel(best.d), total: best.t, items: its, bar: { x: best.x, w: 2, top: Math.max(top, 10), bot: c.Lc }, b: { x0: c.pL + 2, x1: c.xR - 2, y0: 4, y1: c.Lc - 2 } }; // même fenêtre de détails que les barres : point de couleur, nom, valeur
+    // lignes : pas de pancarte (19 déc. 2026, Émilien) ; les valeurs sont sur l'axe de droite et en haut et en bas du repère en pointillés. La fenêtre de détails est réservée aux barres.
     var tags = []; c.L2.forEach(function (Lk, k) { if (best.v[k]) tags.push({ y: c.yS(best.v[k]), txt: hh(best.v[k]), col: esc(Lk.L.color || '') }); });
     tags.sort(function (a, b) { return a.y - b.y; }); tags.forEach(function (g, q) { g.ty = Math.max(14, Math.min(c.Lc - 8, g.y)); if (q && g.ty < tags[q - 1].ty + 17) g.ty = tags[q - 1].ty + 17; });
     var wT = c.W - c.xR - 2;
