@@ -199,41 +199,55 @@
   }
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   // ---------- Mon temps (19 déc. 2026) : fréquence Jour = une barre flottante par session du Chrono, posée à l'heure où elle a eu lieu, sur 24 h fixes (minuit en bas) ; une session qui chevauche minuit est coupée en deux ; les secteurs ne s'affichent jamais (la couleur est celle du pôle) ----------
-  var PAS = { J: [['H', '1 heure', 1], ['M', '30 min', .5], ['Q', '15 min', .25]] }; // pas de la fréquence : ne règle que les graduations de l'axe vertical (en heures)
-  function sessOn() { return st.param === 'chrono' && st.scale === 'J' && !st.model; }
-  function pasStep() { var l = PAS[st.scale] || []; for (var i = 0; i < l.length; i++) if (l[i][0] === (st.pas[st.scale] || 'H')) return l[i][2]; return 1; }
+  // pas = [clé, libellé, valeur, repère d'étiquette] : en Jour, la valeur est le pas des graduations (en heures, axe 0→24 h) ; ailleurs, la valeur est la longueur d'UNE unité (en jours) et l'axe va de 0 au nombre d'unités du cadre (semaine 0→7, 0→14, 0→84 ; période 0→4, 0→28, 0→56 ; année 0→13, 0→52, 0→364)
+  var PAS = {
+    J: [['H', '1 heure', 1, 3], ['M', '30 min', .5, 3], ['Q', '15 min', .25, 3]],
+    S: [['D', 'par jour', 1, 1], ['M', 'par demi-journée', .5, 2], ['H', 'par 2 heures', 1 / 12, 12]],
+    P: [['S', 'par semaine', 7, 1], ['D', 'par jour', 1, 7], ['M', 'par demi-journée', .5, 14]],
+    A: [['P', 'par période', 28, 1], ['S', 'par semaine', 7, 4], ['D', 'par jour', 1, 28]]
+  }, FL = { J: 1, S: 7, P: 28, A: 364 }; // durée d'un cadre, en jours
+  function sessOn() { return st.param === 'chrono' && !st.model; }
+  function pasInfo() { // { unit : jours par unité de l'axe vertical, tick : écart des graduations (unités), max : haut de l'axe (unités), lab : repère d'étiquette (unités) }
+    var l = PAS[st.scale] || PAS.S, c = l[0]; l.forEach(function (x) { if (x[0] === (st.pas[st.scale] || l[0][0])) c = x; });
+    return st.scale === 'J' ? { unit: 1 / 24, tick: c[2], max: 24, lab: c[3] } : { unit: c[2], tick: 1, max: Math.round(FL[st.scale] / c[2]), lab: c[3] };
+  }
   function syncPas() { // la seconde barre (même verre, au-dessus de la rangée du bas) : seulement quand la fréquence a des pas
-    var steps = st.shown && !prevOn ? (sessOn() ? PAS[st.scale] : null) : null, key = steps ? st.scale + (st.pas[st.scale] || 'H') : '';
+    var steps = st.shown && !prevOn ? (sessOn() ? PAS[st.scale] : null) : null, cur = steps ? (st.pas[st.scale] || steps[0][0]) : '', key = steps ? st.scale + cur : '';
     document.documentElement.classList.toggle('otPasOn', !!steps);
     if (!pasBar || key === pasKey) return; pasKey = key; pasBar.textContent = ''; pasBar.classList.toggle('on', !!steps); if (!steps) return;
-    steps.forEach(function (c) { var on = (st.pas[st.scale] || 'H') === c[0], b = el('button', 'otPasItem' + (on ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = c[0]; pasKey = ''; syncPas(); kick(); }); pasBar.appendChild(b); });
+    steps.forEach(function (c) { var on = cur === c[0], b = el('button', 'otPasItem' + (on ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = c[0]; pasKey = ''; syncPas(); kick(); }); pasBar.appendChild(b); });
   }
   function fetchSess() { TMT.api('GET', '/api/chrono-sessions').then(function (d) { st.sess = Array.isArray(d) ? d : []; st.segs = null; if (st.shown) kick(); }).catch(function () { /* repli : axe vide */ }); }
-  function sessSegs() { // une session = un ou plusieurs segments par jour local (début → fin, en heures depuis minuit)
-    if (st.segs && st.segsToday === st.today) return st.segs;
+  function sessSegs() { // une session = un ou plusieurs segments par jour local (début → fin) ; chaque segment est rattaché à son cadre (jour, semaine, période ou année de la grille) : f = jour de début du cadre (depuis aujourd'hui), a et b = décalage dans le cadre, en jours
+    if (st.segs && st.segsToday === st.today && st.segsScale === st.scale) return st.segs;
     var out = [];
     (st.sess || []).forEach(function (r) {
       var s0 = new Date(r.startTime), e0 = new Date(r.endTime); if (!(e0 > s0)) return;
       var cur = s0;
       for (var n = 0; n < 40 && cur < e0; n++) {
         var d0 = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()), nx = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1), se = e0 < nx ? e0 : nx;
-        out.push({ d: Math.round(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / DAY) - st.today, a: Math.min(24, (cur - d0) / 36e5), b: Math.min(24, (se - d0) / 36e5), act: r.activityId, pole: r.poleKey, cutT: cur > s0, cutB: se < e0 });
+        var dayAbs = Math.round(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / DAY), fs = st.scale === 'J' ? dayAbs : Math.round(bucketStart(dayAbs * DAY) / DAY), a = Math.min(24, (cur - d0) / 36e5), b = Math.min(24, (se - d0) / 36e5);
+        out.push({ f: fs - st.today, a: dayAbs - fs + a / 24, b: dayAbs - fs + b / 24, act: r.activityId, pole: r.poleKey, cutT: cur > s0, cutB: se < e0 });
         cur = nx;
       }
     });
-    st.segs = out; st.segsToday = st.today; return out;
+    st.segs = out; st.segsToday = st.today; st.segsScale = st.scale; return out;
   }
   function sessCol(actId, poleKey) { // couleur du pôle (nuance de son rang dans l'activité) ; sans pôle : celle de l'activité
     var a = null; st.acts.forEach(function (x) { if (x.id == actId) a = x; }); if (!a) return '';
     if (poleKey) { var cs = catsOf(actId); for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
     return a.color || '';
   }
+  function sessAxis(yS0, yS1) { // graduations de l'axe vertical : { I, lab : pas d'étiquette (doublé tant que deux étiquettes se toucheraient), pxU : pixels par unité }
+    var I = pasInfo(), pxU = (yS0 - yS1) / I.max, lab = I.lab; while (pxU * lab < 16 && lab < I.max) lab *= 2;
+    return { I: I, lab: lab, pxU: pxU };
+  }
   function sessPaint(c) {
-    var out = '', bw = Math.max(2, Math.min(44, c.pxD * .62)), cols = {};
-    for (var h = 0; h <= 24; h += 3) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
+    var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I;
+    for (var h = 0; h <= I.max + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
     sessSegs().forEach(function (g) {
-      if (st.off[g.act]) return; var x = c.pos(g.d); if (x < c.pL - bw || x > c.xR + bw) return;
-      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(g.b), y2 = c.yS(g.a);
+      if (st.off[g.act]) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
+      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(g.b / I.unit), y2 = c.yS(g.a / I.unit);
       out += '<rect x="' + (x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, bw / 2) : Math.min(5, bw / 2)) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;
@@ -339,7 +353,7 @@
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
     if (st.param === 'chrono' && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
     if (st.param === 'chrono' && st.vfix > 0) vEff = st.vfix;
-    if (SS) vEff = 24; // axe vertical fixe : 24 h, minuit en bas
+    if (SS) vEff = pasInfo().max; // axe vertical fixe : le nombre d'unités du cadre (24 h pour un jour, minuit en bas)
     geoV = vEff;
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -423,7 +437,7 @@
     function Yv(Lk, x) { return lerp(Lk.cc, yS(cv(Lk, x)), pw); }
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
-    if (SS) { var pS = pasStep(), nS = Math.round(24 / pS); for (var iS = 0; iS <= nS; iS++) { var hS = iS * pS, yyS = yS(hS), isH = Math.abs(hS - Math.round(hS)) < 1e-6, is3 = isH && Math.round(hS) % 3 === 0; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (is3 ? 6 : isH ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (is3 ? .5 : .3) + '"/>'; if (is3) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + Math.round(hS) + ' h</text>'; } }
+    if (SS) { var XS = sessAxis(yS(0), yS(vEff)), pS = XS.I.tick, nS = Math.round(vEff / pS), dn = XS.pxU * pS < 3; for (var iS = 0; iS <= nS && iS < 500; iS++) { var vS = iS * pS, yyS = yS(vS), isL = Math.abs(vS / XS.lab - Math.round(vS / XS.lab)) < 1e-6; if (dn && !isL) continue; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (isL ? 6 : Math.abs(vS - Math.round(vS)) < 1e-6 ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (isL ? .5 : .3) + '"/>'; if (isL) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + fmtA(vS) + (st.scale === 'J' ? ' h' : '') + '</text>'; } }
     else if (pw > .02 && pd) {
       var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
@@ -809,7 +823,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; if (k === 'J' && st.param === 'chrono') applyView(false); else st.tls = clampLs(st.tls); /* Jour : les cadres sont des jours, la vue se resserre sur 14 jours */ st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function setScale(k) { st.scale = k; if (st.param === 'chrono') applyView(false); else st.tls = clampLs(st.tls); /* Mon temps : les cadres changent (jour, semaine, période, année), la vue se resserre sur quelques cadres */ st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); showBand();
@@ -910,7 +924,7 @@
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow().concat(chStyleRow()) : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
