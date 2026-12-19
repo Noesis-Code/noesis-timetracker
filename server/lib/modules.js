@@ -66,17 +66,6 @@ function isHoraireAllowed(userId) {
   return !!r && r.accountType === 'entreprise';
 }
 
-// Management (module entreprise, maquette v9) : même règle qu'Horaire (comptes ENTREPRISE) ; exception hors production :
-// MANAGEMENT_ALLOW_USER_IDS. Ce n'est PAS un module à interrupteur (MODULES) : il s'allume PAR ACTIVITÉ (activity_members.managementOn, fiche de l'activité).
-function managementAllowIds() {
-  if (process.env.RAILWAY_ENVIRONMENT_NAME === 'production') return [];
-  return String(process.env.MANAGEMENT_ALLOW_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
-}
-function isManagementAllowed(userId) {
-  // 19 déc. 2026 (Émilien) : plus de verrou « compte entreprise » ; Management est ouvert à tout compte connecté (les comptes entreprise gardent leur comportement).
-  return !!userId;
-}
-
 function defaults() {
   const out = {};
   for (const id of Object.keys(MODULES)) out[id] = ALWAYS_ON.includes(id) || NEW_ACCOUNT_DEFAULT_MODULES.includes(id);
@@ -184,4 +173,4 @@ function list(userId) {
   return Object.keys(MODULES).filter((id) => (id !== 'trade' || isTradeAllowed(userId)) && (id !== 'horaire' || isHoraireAllowed(userId))).map((id) => ({ id, bundle: Object.keys(BUNDLES).find((b) => BUNDLES[b].modules.includes(id)) || (OPTIONAL.includes(id) ? 'optional' : null), label: MODULES[id].label, requires: MODULES[id].requires, toggleable: !NOT_TOGGLEABLE.includes(id) }));
 }
 
-module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isHoraireAllowed, isManagementAllowed, getModules, isEnabled, setModules, validate, list };
+module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isHoraireAllowed, getModules, isEnabled, setModules, validate, list };

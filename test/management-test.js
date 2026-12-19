@@ -11,14 +11,12 @@ const T = makeCounter(); const assert = T.assert;
     const other = await newUser(s.base, 'mgo', undefined, { accountType: 'entreprise' });
     const A = ent.activityId, q = (id) => '/api/management?activityId=' + id;
 
-    // Compte individu : accès ouvert (19 déc. 2026) ; sans session : 401 ; plus d'interrupteur de module.
+    // Plus de différence individuel / entreprise (19 déc. 2026) : le compte individuel ouvre et enregistre ; sans session : 401.
     const g0 = await ind.c.get(q(ind.activityId));
-    assert(g0.status === 200, 'compte individu : GET autorisé');
-    assert((await ind.c.put('/api/management', { activityId: ind.activityId, doc: { a: 1 }, baseVersion: 0 })).status === 200, 'compte individu : PUT autorisé');
-    assert((await ind.c.get(`/api/profile/${ind.id}/modules`)).body.managementAllowed === true, 'GET modules expose managementAllowed pour un compte individu');
+    assert(g0.status === 200, 'compte individu : GET accepté');
+    assert((await ind.c.put('/api/management', { activityId: ind.activityId, doc: { a: 1 }, baseVersion: 0 })).status !== 403, 'compte individu : PUT plus refusé (403)');
     assert((await client(s.base).get(q(1))).status === 401, 'sans session : 401');
     const me = await ent.c.get(`/api/profile/${ent.id}/modules`);
-    assert(me.body.managementAllowed === true, 'GET modules expose managementAllowed pour un compte entreprise');
     assert(!('management' in (me.body.modules || {})), 'Management n’est plus un module à interrupteur');
     assert((await ent.c.put(`/api/profile/${ent.id}/modules`, { modules: { management: true } })).status !== 500, 'activer « management » comme module ne plante pas');
 

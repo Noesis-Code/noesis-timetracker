@@ -1,5 +1,5 @@
 /* Module « Management » (déc. 2026, maquette interactive v9 validée) : pilotage d'une entreprise ou d'un groupe d'entreprises (sites, équipes, tâches, validations,
- * objectifs, planning, formation, escalade, journal). Volet #tab-management, réservé aux comptes entreprise (TMT.modules.managementAllowed).
+ * objectifs, planning, formation, escalade, journal). Volet #tab-management.
  * Activation (16 déc. 2026, Gaspard) : « Management » s'allume PAR ACTIVITÉ (fiche de l'activité, Avancé ; activities.managementOn), comme Comptabilité. Aucun volet dans la barre : une pilule en haut
  * de l'onglet Communauté ouvre le module (« Communauté » pour en sortir). Plusieurs activités allumées : puce « Tous ▾ » DANS le module seulement (Tous = résumé par activité ; sinon une activité à la fois).
  * Persistance : UN document par activité, GET/PUT /api/management?activityId= (server/routes/management.js) ; PUT débattu (800 ms), version de base, 409 = « modifié ailleurs ».
@@ -77,7 +77,7 @@
   // Activités qui ont allumé « Management » (cache des activités de app.js) ; ACT.cur = id de l'activité affichée, ou 'all' (« Tous », résumé) quand il y en a plusieurs.
   var ACT = { cur: null, open: false, sums: {}, sumsBusy: false };
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.managementOn === true; }); }
-  function hasAny() { return !!(TMT.modules && TMT.modules.managementAllowed && TMT.modules.managementAllowed()) && acts().length > 0; }
+  function hasAny() { return acts().length > 0; }
   function ensureCur() {
     var l = acts();
     if (!l.length) { ACT.cur = null; return; }
@@ -100,7 +100,6 @@
     req('GET', undefined, false, NET.act).then(function (x) {
       NET.loading = false;
       if (x.status === 403 && x.d && x.d.code === 'management_off') { NET.error = 'Management est éteint pour cette activité (réglages de l’activité, Avancé).'; return draw(); }
-      if (x.status === 403) { NET.error = 'Le module Management est réservé aux comptes entreprise.'; return draw(); }
       if (!x.ok) { NET.error = x.status >= 500 ? 'Serveur en redémarrage. Réessayez dans un instant.' : (x.d && x.d.error) || 'Erreur serveur.'; return draw(); }
       var doc = x.d.doc && typeof x.d.doc === 'object' && Array.isArray(x.d.doc.P) ? x.d.doc : null;
       if (NET.act !== ACT.cur) { NET.loaded = false; return load(); } // l'activité a changé pendant le chargement
@@ -126,7 +125,7 @@
         else { NET.loaded = false; NET.loading = false; load(); }
         return;
       }
-      NET.note = x.status === 403 ? 'Enregistrement refusé : module réservé aux comptes entreprise.' : 'Enregistrement impossible pour le moment. Nouvel essai dans un instant.';
+      NET.note = 'Enregistrement impossible pour le moment. Nouvel essai dans un instant.';
       draw(); if (x.status !== 403) NET.timer = setTimeout(save, 6000);
     }, function () { NET.saving = false; NET.note = 'Connexion impossible : vos changements seront enregistrés dès le retour du réseau.'; draw(); NET.timer = setTimeout(save, 6000); });
   }

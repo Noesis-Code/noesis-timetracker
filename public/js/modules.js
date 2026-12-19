@@ -6,7 +6,7 @@
   'use strict';
   var TMT = window.TMT = window.TMT || {};
   var tr = function (s) { return typeof window.t === 'function' ? window.t(s) : s; };
-  var state = null, loadedFor = null, tradeAllowed = false, horaireAllowed = false, managementAllowed = false; // Horaire : refusé tant que le serveur n'a pas répondu (jamais proposé par défaut à un compte individuel)
+  var state = null, loadedFor = null, tradeAllowed = false, horaireAllowed = false; // Horaire : refusé tant que le serveur n'a pas répondu (jamais proposé par défaut à un compte individuel)
   var CACHE_KEY = 'noesis_modules';
   // Dernier état connu (démarrage hors ligne / avant la réponse du serveur) : évite un flash d'interface masquée ou non.
   // Un état où ni Chrono (stats), ni Feuille de route (roadmap), ni Horaire n'est actif n'est jamais valide (le serveur le refuse) : traité comme « tout actif ».
@@ -14,7 +14,7 @@
   try {
     var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     var lp = JSON.parse(localStorage.getItem('noesis_profile') || 'null');
-    if (cached && cached.state && lp && cached.id === lp.id && usable(cached.state)) { state = cached.state; horaireAllowed = cached.ha === true; managementAllowed = cached.ma === true; }
+    if (cached && cached.state && lp && cached.id === lp.id && usable(cached.state)) { state = cached.state; horaireAllowed = cached.ha === true; }
     else if (cached) localStorage.removeItem(CACHE_KEY); // autre profil ou état invalide : cache vidé
   } catch (e) { /* cache illisible : tout actif */ }
   var box = document.getElementById('modulesList');
@@ -50,7 +50,7 @@
     try { document.dispatchEvent(new CustomEvent('tmt:modules')); } catch (e) { /* vieux navigateur */ }
   }
   function remember() {
-    try { if (usable(state) && pid()) localStorage.setItem(CACHE_KEY, JSON.stringify({ id: pid(), state: state, ha: horaireAllowed, ma: managementAllowed })); } catch (e) { /* stockage plein */ }
+    try { if (usable(state) && pid()) localStorage.setItem(CACHE_KEY, JSON.stringify({ id: pid(), state: state, ha: horaireAllowed })); } catch (e) { /* stockage plein */ }
   }
   function setMsg(t) { if (msg) msg.textContent = t || ''; }
 
@@ -168,7 +168,7 @@
     var id = pid();
     // Toujours rafraîchi depuis le serveur, même avec un cache. Réponse inutilisable (tout coupé) = tout actif ; échec = on garde le dernier état valide et on réessaie.
     return call('GET').then(function (d) {
-      state = usable(d.modules) ? d.modules : null; tradeAllowed = !!d.tradeAllowed; horaireAllowed = d.horaireAllowed === true; managementAllowed = d.managementAllowed === true; loadedFor = id; loadFails = 0; remember(); apply(); openFirstTab(); paint(); return state;
+      state = usable(d.modules) ? d.modules : null; tradeAllowed = !!d.tradeAllowed; horaireAllowed = d.horaireAllowed === true; loadedFor = id; loadFails = 0; remember(); apply(); openFirstTab(); paint(); return state;
     }).catch(function () { if (loadFails++ < 30) setTimeout(function () { if (loadedFor !== pid()) load(); }, Math.min(2000 * loadFails, 6000)); return null; }); // serveur indisponible (déploiement) : on réessaie pendant ~3 min, la barre se complète dès la réponse
   }
   var loadFails = 0;
@@ -188,7 +188,6 @@
     tradeAllowed: function () { return tradeAllowed; },
     // Horaire : comptes entreprise seulement (réponse du serveur ; inconnu = permis jusqu'au chargement).
     horaireAllowed: function () { return horaireAllowed; },
-    managementAllowed: function () { return managementAllowed; },
     tradeOn: function () { return !!state && state.trade === true; },
     // Connecte / déconnecte l'extension Trade Tracker (retrait : la page Trade se ferme, ses données sont conservées).
     // Renvoie { ok } ou { ok: false, message } (message clair : hors ligne, réseau, refus du serveur) ; l'appelant l'affiche, rien ne bloque.
@@ -226,7 +225,7 @@
   var loading = false;
   setInterval(function () {
     var p = pid();
-    if (!p) { if (loadedFor) { loadedFor = null; state = null; horaireAllowed = false; managementAllowed = false; tradeAllowed = false; openedFirst = false; apply(); } return; }
+    if (!p) { if (loadedFor) { loadedFor = null; state = null; horaireAllowed = false; tradeAllowed = false; openedFirst = false; apply(); } return; }
     if (loadedFor === p || loading) return;
     loading = true; load().then(function () { loading = false; }, function () { loading = false; });
   }, 1000);

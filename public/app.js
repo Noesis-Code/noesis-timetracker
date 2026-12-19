@@ -15251,8 +15251,8 @@
       cSw.appendChild(cIn); cSw.appendChild(cTrack); cRow.appendChild(cWord); cRow.appendChild(cSw); adv.appendChild(cRow);
       cIn.addEventListener('change', function () { if (cIn.checked !== !!a.comptaOn) cmpPending.comptaOn = cIn.checked; else delete cmpPending.comptaOn; markDirty(); });
     })();
-    // « Management » (16 déc. 2026, Gaspard) : même composant et même chemin que « Comptabilité » ; éteint par défaut, un Management PAR activité (js/management.js) ; compte entreprise seulement ; éteindre le masque sans effacer de donnée.
-    if (TMT.modules && TMT.modules.managementAllowed && TMT.modules.managementAllowed()) (function () {
+    // « Management » (16 déc. 2026, Gaspard) : même composant et même chemin que « Comptabilité » ; éteint par défaut, un Management PAR activité (js/management.js) ; tous les comptes ; éteindre le masque sans effacer de donnée.
+    (function () {
       var mRow = document.createElement('label'); mRow.className = 'activityEditRow activityEditVis';
       var mWord = document.createElement('span'); mWord.textContent = t('Management');
       var mSw = document.createElement('span'); mSw.className = 'toggleSwitch';
