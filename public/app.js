@@ -3016,10 +3016,24 @@
     ringGhost(p.svg, document.querySelector('#statsPie .pieChartArea'), el);
     if (el >= RING_FADE_MS) pendingRingGhost = null;
   }
+  // Départ du chrono (19 déc. 2026, choix d'Émilien) : au toucher, l'anneau prend d'un coup la couleur de l'activité, explose en une seule onde de choc et se dilue, puis revient à l'arc normal.
+  function playRingFx(color) {
+    var area = $('liveRingArea'), arc = $('liveRingArc');
+    if (!area || !arc) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var wave = document.createElement('div');
+    wave.className = 'ringFxOnde';
+    wave.setAttribute('aria-hidden', 'true');
+    wave.style.setProperty('--fx', color);
+    area.appendChild(wave);
+    arc.style.setProperty('--arc', arc.getAttribute('stroke-dasharray').split(' ')[0]);
+    arc.classList.remove('ringFxSeq'); void arc.getBoundingClientRect(); arc.classList.add('ringFxSeq');
+    setTimeout(function () { arc.classList.remove('ringFxSeq'); if (wave.parentNode) wave.parentNode.removeChild(wave); }, 1700);
+  }
   function showChronoBlock(which) {
     var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
     var idleSvg = document.querySelector('#statsPie .pieSvg'), runSvg = $('liveRing');
-    if (which === 'chronoRunning' && wasIdle) ringGhost(idleSvg, $('liveRingArea'));
+    if (which === 'chronoRunning' && wasIdle) { ringGhost(idleSvg, $('liveRingArea')); playRingFx(chronoRunningActivityColor); }
     else if (which === 'chronoIdle' && wasRunning) { pendingRingGhost = { svg: runSvg.cloneNode(true), t0: Date.now() }; setTimeout(applyPendingRingGhost, 0); }
     ['chronoIdle', 'chronoRunning'].forEach(function (id) {
       $(id).classList.toggle('hidden', id !== which);

@@ -505,6 +505,12 @@ body { isolation: isolate; }
 .ringGhost svg { width: 100%; height: 100%; display: block; }
 @keyframes ringGhostOut { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ringGhost { display: none; } }
+/* Départ du chrono (19 déc. 2026) : l'anneau prend la couleur de l'activité d'un coup, une seule onde de choc part, puis il revient à l'arc normal. */
+.ringFxOnde { position: absolute; inset: 3%; border-radius: 50%; border: 2px solid var(--fx); box-sizing: border-box; filter: blur(1px); box-shadow: 0 0 6px var(--fx), inset 0 0 6px var(--fx); opacity: 0; pointer-events: none; animation: fxOnde 1.1s ease-out .3s forwards; }
+@keyframes fxOnde { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
+#liveRingArc.ringFxSeq { animation: fxSeq 1.6s ease-in-out backwards; }
+@keyframes fxSeq { 0% { stroke-dasharray: 100 100; opacity: 0; } 12% { stroke-dasharray: 100 100; opacity: 1; } 22% { stroke-dasharray: 100 100; opacity: 1; } 68% { stroke-dasharray: 100 100; opacity: 0; } 69% { stroke-dasharray: var(--arc) 100; opacity: 0; } 100% { stroke-dasharray: var(--arc) 100; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ringFxOnde { display: none; } #liveRingArc.ringFxSeq { animation: none; } }
 .stepLabel { font-weight: bold; margin: 16px 0 8px; }
 .activityGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .activityChoiceBtn {
