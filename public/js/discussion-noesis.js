@@ -54,9 +54,8 @@
     var thread = el('div', 'discussionList chatThread dnThread'); thread.setAttribute('aria-live', 'polite');
     var chips = el('div', 'dnChips');
     var bar = el('div', 'dnBar');
-    var clip = el('label', 'dnClip'); clip.title = tr('Joindre une photo, un reçu ou un PDF'); clip.setAttribute('aria-label', tr('Joindre une photo, un reçu ou un PDF'));
-    clip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
-    var pick = el('input', 'hidden'); pick.type = 'file'; pick.multiple = true; pick.accept = 'image/*,application/pdf'; clip.appendChild(pick);
+    var clip = TMT.ui.attachBtn(function (list) { addFiles(list); }, { multiple: true, label: tr('Joindre une photo, un reçu ou un PDF') }); clip.classList.add('dnClip'); // R15/R39 : l'icône et le sélecteur de l'app, jamais redessinés
+    var pick = clip.querySelector('input');
     var text = el('textarea', 'dnText'); text.rows = 1; text.maxLength = 2000; text.placeholder = tr('Message à Noèsis…');
     var send = el('button', 'cmpSend'); send.type = 'button'; send.setAttribute('aria-label', tr('Envoyer'));
     bar.appendChild(clip); bar.appendChild(text); bar.appendChild(send);
@@ -70,7 +69,6 @@
     send.addEventListener('mousedown', function (e) { e.preventDefault(); });
     send.addEventListener('click', envoyer);
     text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
-    pick.addEventListener('change', onPick);
   }
 
   // Liste des discussions (pastille déroulante) : une ligne par discussion, icône ronde, titre, sous-titre, point blanc si non lu.
@@ -160,8 +158,7 @@
       r.readAsDataURL(file);
     });
   }
-  function onPick() {
-    var list = Array.prototype.slice.call(ui.pick.files || []); ui.pick.value = '';
+  function addFiles(list) {
     list.slice(0, 3 - files.length).forEach(function (f) {
       if (!/^(image\/|application\/pdf$)/.test(f.type)) { notice(tr('Une photo, un reçu ou un PDF seulement.')); return; }
       toB64(f).then(function (o) { if (files.length < 3) { files.push(o); drawChips(); } }, function () { notice(tr('Cette pièce jointe est illisible.')); });
