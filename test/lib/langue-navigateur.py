@@ -45,10 +45,9 @@ with sync_playwright() as p:
     pg.evaluate("([k,v])=>localStorage.setItem(k,v)", ['noesis_profile', json.dumps(pj)])
     pg.reload(); pg.wait_for_timeout(2500)
     def grab(name): etats[name] = pg.evaluate(JS_TEXT)
-    # Chantier B : Stats n'est plus un onglet de la barre mais la page à gauche de Chrono (mêmes écrans, ouverte sans glissement) ; la barre est repliée en icônes seules.
+    # La barre est repliée en icônes seules (la page Statistiques à droite du Chrono est retirée depuis le 19 déc. 2026).
     def tab(name):
-        if name == 'stats': pg.evaluate("window.TMT.openStats('chrono')")
-        else: pg.click('.tabBtn[data-tab=%s]' % name)
+        pg.click('.tabBtn[data-tab=%s]' % name)
         pg.wait_for_timeout(900)
     def click(sel, wait=500):
         try: pg.click(sel, timeout=3000); pg.wait_for_timeout(wait); return True
@@ -78,14 +77,10 @@ with sync_playwright() as p:
     click('#stopConfirmBtn', 900); grab('arrêt refusé')
     click('#stopCancelBtn', 500)
     infos['runningAfterCancel'] = pg.is_visible('#chronoRunning')
-    # 5. Statistiques : feuille de temps, périodes, répartition, graphique, filtre
-    tab('stats'); grab('statistiques')
-    for name, sel in (('menu période', '#tsPeriodBtn'), ('menu graphique', '#chartPeriodBtn'), ('filtre', '#statsVisBtn')):
-        if click(sel, 500): grab('statistiques ' + name); pg.keyboard.press('Escape'); click('#statsLabel', 200)
-    for per in ('month', 'year'):
-        click('#tsPeriodBtn', 300); click('#tsPeriodMenu [data-period=%s]' % per, 1000); grab('statistiques ' + per)
-    click('#statsPieTodayBtn', 800); grab('statistiques aujourd’hui')
-    click('#tsPrevWeek', 800); grab('statistiques période précédente')
+    # 5. Répartition (en haut du Chrono) : périodes
+    tab('chrono'); grab('répartition')
+    for per in ('day', 'period', 'year'):
+        click('#pieMenuBtn', 300); click('#pieMenu [data-period=%s]' % per, 1000); grab('répartition ' + per)
     # 6. Retour en français : le chrono tourne toujours (un seul chrono, pas de perte)
     tab('chrono')
     with pg.expect_navigation():
@@ -96,7 +91,7 @@ with sync_playwright() as p:
     infos['timerFr'] = pg.inner_text('#liveTimer')
     grab('retour français: chrono')
     click('#chronoHistoryHeader', 900); grab('retour français: historique')
-    tab('stats'); grab('retour français: statistiques')
+    tab('chrono'); grab('retour français: répartition')
     b.close()
 status = json.loads(urllib.request.urlopen(urllib.request.Request(base + '/api/timer/status', headers={'Cookie': cookie})).read())
 infos['serveurChronoEnCours'] = status.get('running')

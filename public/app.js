@@ -44,36 +44,10 @@
   var chronoRunningCategory = null;
   // Couleur de base de l'activité en cours (mémorisée pour le sélecteur pôle/secteur).
   var chronoRunningActivityColor = null;
-  // Périodes indépendantes par section de Statistiques — 30 août 2026, sur
-  // demande d'Emilien : plus de sélecteur global (#statsPeriodSwitch), chaque
-  // section choisit sa propre période via son menu "⋮" (voir plus bas).
-  // (currentPiePeriod retirée le 1er septembre 2026 : la Répartition n'a plus
-  // de période à elle, elle suit celle de la Feuille de temps ci-dessous —
-  // voir renderPieFromTimesheet.)
-  // Mode "Aujourd'hui" de la Répartition (3 septembre 2026) : quand il est
-  // actif, le camembert est DÉSYNCHRONISÉ de la Feuille de temps et n'affiche
-  // que la journée en cours. Toujours false par défaut, et systématiquement
-  // remis à false à chaque ouverture de l'onglet Statistiques (voir
-  // switchTab) — la synchronisation reste le comportement normal.
-  var pieTodayMode = false;
-  var pieWeekMode = false; // 2 oct. 2026 : 3 états du bouton — synchronisé → Aujourd'hui → Semaine (depuis lundi) → synchronisé
-  // Dernière réponse de la Feuille de temps, gardée pour pouvoir
-  // resynchroniser le camembert instantanément au second clic, sans refetch.
-  var lastTimesheetPieData = null;
-  // Graphique : plus de "période" au sens plage depuis le 1er septembre 2026
-  // (demande d'Emilien) — le Graphique couvre toujours tout l'historique
-  // (voir totalRangeForUser côté serveur), seule la granularité des points
-  // se choisit ('day' | 'week' | 'month', 'day' par défaut).
-  var currentTimesheetPeriod = 'week'; // 'week' | 'month' | 'year'
-  var currentTimesheetOffset = 0; // décalage en semaines calendaires ; repart à 0 à chaque ouverture de l'onglet Statistiques
-  var currentTimesheetMonthOffset = 0; // décalage en mois (vue calendrier) ; repart à 0 lui aussi
-  var currentTimesheetYearOffset = 0; // décalage en années (vue Année)
-  var currentTimesheetPeriodOffset = 0; // décalage en périodes de 4 semaines (vue Période)
+  // Répartition en haut du Chrono (19 déc. 2026) : période du menu « ⋮ » ('day' | 'week' | 'period' | 'year'), Semaine par défaut ; piePeriodSeq écarte les réponses en retard.
+  var currentPiePeriod = 'week';
+  var piePeriodSeq = 0;
   var currentHistoryWeekOffset = 0; // idem, pour l'historique modifiable du Chrono (#chronoHistoryPanel)
-  // Ni la Feuille de temps (retiré le 1er septembre 2026) ni le Graphique
-  // (retiré le même jour, demande d'Emilien : « supprimer le mode plein
-  // écran de graphique ») n'ont plus de plein écran : plus de variable
-  // d'état ici, voir #statsTimesheetBlock et #statsChartBlock.
   // ----- Pincement à deux doigts pour zoomer le Graphique : essayé le
   // 2 septembre 2026 (demande d'Emilien : « comme sur TradingView »),
   // reconstruit le même jour après une première régression signalée
@@ -659,7 +633,6 @@
       '/api/stats/today?userId=' + id,
       '/api/stats?userId=' + id + '&granularity=day',
       '/api/stats/timesheet?userId=' + id + '&period=week&weekOffset=0',
-      '/api/stats/timesheet?userId=' + id + '&period=month&monthOffset=0',
       '/api/activities?all=1&userId=' + id,
       '/api/category-stats/activities?userId=' + id + '&from=2000-01-01&to=' + today,
     ];
@@ -1243,7 +1216,6 @@
   // 18 déc. 2026 : la rangée réservée sous l'heure (--top-row) change avec le volet affiché, sans redimensionnement de la fenêtre : la barre est observée.
   if (window.ResizeObserver) { var topbarRO = document.querySelector('.topbar'); if (topbarRO) new ResizeObserver(syncTopbarHeightVar).observe(topbarRO); }
 
-  // « Quelle activité ? » (Chrono) : élément .chronoTitle de la barre du haut, placé par le CSS seul (barre-volets.css), sans mesure JavaScript.
 
   // ⚠️ 10 septembre 2026, demande d'Emilien : « je souhaite que les fenêtres
   // des abonnés abonnements et bloqué s'arrête toujours légèrement au dessus
@@ -2670,45 +2642,13 @@
   function tabAllowed(tab) { return !(window.TMT && TMT.modules && TMT.modules.tabOn) || TMT.modules.tabOn(tab); }
   function firstTab() { return tabAllowed('chrono') ? 'chrono' : (tabAllowed('tasks') ? 'tasks' : (tabAllowed('horaire') ? 'horaire' : 'community')); }
   function modOn(id) { return !(window.TMT && TMT.modules) || TMT.modules.isOn(id); }
-  // Pages de statistiques de temps à droite du Chrono (feuille de temps, répartition, graphique ; public/js/stats-avance.js). Ne touche pas aux autres onglets : le glissement les gère.
-  function enterStats(ctx) {
-    if (TMT.setStatsContext) TMT.setStatsContext(ctx);
-    if (ctx !== 'chrono' || !modOn('stats')) return;
-    // La Feuille de temps repart toujours sur "Semaine, semaine en cours"
-    // à chaque ouverture de l'onglet (comportement déjà établi le 29 août
-    // 2026) — Répartition/Graphique, eux, gardent la période choisie
-    // précédemment (comme l'ancien sélecteur global #statsPeriodSwitch).
-    currentTimesheetPeriod = 'week';
-    currentTimesheetOffset = 0;
-    currentTimesheetMonthOffset = 0;
-    currentTimesheetYearOffset = 0;
-    currentTimesheetPeriodOffset = 0;
-    syncPeriodMenuActive($('tsPeriodMenu'), 'week');
-    // La Répartition repart toujours SYNCHRONISÉE sur la Feuille de temps
-    // (3 septembre 2026, demande d'Emilien : « je souhaite que la
-    // répartition soit par défaut synchronisée à la feuille de temps »).
-    // Remis à zéro à l'ENTRÉE dans l'onglet plutôt qu'à la sortie : même
-    // résultat observable, mais ça couvre aussi le tout premier affichage
-    // et une réouverture de l'app directement sur cet onglet. Pas de
-    // repeinture ici — loadTimesheet() juste en dessous s'en charge.
-    pieTodayMode = false;
-    pieWeekMode = false;
-    syncPieTodayBtn();
-    loadTimesheet();
-  }
-  // Ouvre les pages de statistiques de temps (à droite du Chrono) sans glissement.
-  function openStats(ctx, n) {
-    enterStats(ctx);
-    switchTab('stats', { prepared: true });
-  }
-
   // 18 nov. 2026 (Émilien) : Tâches et Objectifs sont deux volets distincts qui partagent la même section #tab-goals ; l'ancien identifiant « goals » (liens profonds, notifications) mène à Objectifs.
   function switchTab(tab, opts) {
     if (tab === 'goals') tab = 'objectives';
     if (!tabAllowed(tab)) tab = firstTab();
     var goalsView = tab === 'tasks' ? 'today' : tab === 'objectives' ? 'activities' : null;
     if (goalsView) tab = 'goals';
-    var bilan = tab === 'bilan'; if (bilan) tab = 'stats'; /* le volet Bilan = la page de statistiques, toutes les informations dans une seule colonne ; 'stats' seul = pages de statistiques à droite du Chrono */
+    var bilan = tab === 'bilan' || tab === 'stats'; if (bilan) tab = 'stats'; /* le volet Bilan = #tab-stats (l'ancienne page Statistiques à droite du Chrono est retirée, 19 déc. 2026) */
     // 5 oct. 2026 (Emilien) : Historique/Archives reviennent enroulés (et sans réserve d'espace) à chaque changement d'onglet.
     collapseChronoHistory();
     if (TMT.collapseGoalsHistory) TMT.collapseGoalsHistory();
@@ -2741,9 +2681,7 @@
 
     if (tab === 'stats' || tab === 'chrono') window.scrollTo(0, 0); // les deux pages sont alignées en haut : on n'arrive jamais à mi-défilement (Statistiques arrivait sous l'avatar)
     if (tab === 'stats') {
-      // Page de statistiques à gauche de Chrono (stats de temps) ou de la Feuille de route (tâches/objectifs) : voir enterStats().
-      if (bilan) { enterStats('chrono'); if (TMT.bilanShow) TMT.bilanShow(); }
-      else { if (TMT.bilanHide) TMT.bilanHide(); if (!(opts && opts.prepared)) enterStats('chrono'); }
+      if (TMT.bilanShow) TMT.bilanShow();
       refreshScrollLock();
     }
     else {
@@ -2753,6 +2691,7 @@
       else if (tab === 'chrono') {
         currentHistoryWeekOffset = 0;
         $('chronoHistoryPanel').classList.add('hidden');
+        loadPie();
       }
     }
     // Mesure immédiate pour la partie du DOM déjà en place ; le
@@ -3056,12 +2995,14 @@
     ['chronoIdle', 'chronoRunning'].forEach(function (id) {
       $(id).classList.toggle('hidden', id !== which);
     });
+    if (which === 'chronoIdle') loadPie();
   }
 
   function renderActivityGrid() {
     var box = $('activityButtons');
     box.innerHTML = '';
     $('noActivitiesHint').classList.toggle('hidden', activitiesCache.length > 0);
+    box.classList.toggle('activityGrid--2', activitiesCache.length > 6); // au-delà de 6 activités : deux colonnes (styles.css)
     activitiesCache.forEach(function (a) {
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -4242,36 +4183,6 @@
     return { sync: function () { syncPeriodMenuActive(o.menu, o.get()); } };
   }
 
-  // (Le menu "⋮" de la Répartition a été retiré le 1er septembre 2026 : le
-  // camembert suit désormais la période de la Feuille de temps — voir
-  // renderPieFromTimesheet plus bas.)
-  setupStatsPeriodMenu($('tsPeriodBtn'), $('tsPeriodMenu'), function (period) {
-    currentTimesheetPeriod = period;
-    // Reprend systématiquement "en cours" (semaine ou mois) au changement de
-    // période, plutôt que de convertir un décalage semaine en décalage mois
-    // (les deux ne correspondent à rien l'un pour l'autre).
-    if (period === 'period') currentTimesheetPeriodOffset = 0;
-    else if (period === 'month') currentTimesheetMonthOffset = 0;
-    else if (period === 'year') currentTimesheetYearOffset = 0;
-    else currentTimesheetOffset = 0;
-    loadTimesheet();
-  });
-
-  // Remplace loadPieStats() (retirée le 1er septembre 2026, demande
-  // d'Emilien : « la répartition indique les données affichées en temps réel
-  // dans la feuille de temps et se modifie automatiquement avec elle »). Le
-  // camembert ne fait plus d'appel serveur à lui : il est redessiné à partir
-  // de la réponse que la Feuille de temps vient de recevoir (loadTimesheet
-  // ci-dessous), qui porte désormais un champ `breakdown` couvrant
-  // exactement les jours affichés par la grille. Conséquences voulues :
-  // aucune divergence possible entre les deux sections (mêmes données, même
-  // réponse), une requête HTTP de moins, et un camembert qui se remet à jour
-  // tout seul à chaque changement de période ou de flèche ‹ › de la grille,
-  // sans avoir à s'abonner à quoi que ce soit.
-  // Peinture du camembert à partir d'un objet { label, breakdown }. Les deux
-  // sources ont volontairement la même forme : la réponse de
-  // GET /stats/timesheet (mode synchronisé) et celle de GET /stats/today
-  // (mode "Aujourd'hui") — un seul chemin de rendu, pas de code en double.
   // 23 nov. 2026 : une semaine s'écrit « S47 » (numéro de la grille des périodes), jamais en dates ; les autres libellés (période, jour) restent tels quels.
   function gridRangeLabel(data) {
     if (data && data.weekNumber && /^Semaine du /.test(data.label || '')) return 'S' + data.weekNumber;
@@ -4287,9 +4198,8 @@
     // Zone d'appui n° 2 et n° 3 : une part du camembert et une ligne de sa
     // légende ouvrent le détail par sous-projet de cette activité, sur la
     // fenêtre de jours que le camembert résume — jamais une autre.
-    // ⚠️ La période vient de la réponse elle-même : en mode « Aujourd'hui » le
-    // camembert est volontairement désynchronisé de la grille, et le détail
-    // doit suivre le camembert d'où part l'appui, pas la grille.
+    // ⚠️ La période vient de la réponse elle-même : le détail suit le
+    // camembert d'où part l'appui.
     // Filtre d'ouverture sur LA FENÊTRE DE CE CAMEMBERT : demandé ici, et le
     // camembert est repeint quand la réponse arrive (l'appel est réentrant,
     // voir ensureCategoryGate).
@@ -4312,105 +4222,17 @@
     });
   }
 
-  function renderPieFromTimesheet(data) {
-    // La grille et le camembert peuvent regarder deux fenêtres différentes
-    // (mode « Aujourd'hui ») : on retient donc CELLE DE LA GRILLE à part, pour
-    // les appuis sur les cases de la Feuille de temps.
-    if (data && data.breakdown && data.breakdown.start && data.breakdown.end) {
-      lastStatsGridRange = { from: data.breakdown.start, to: data.breakdown.end };
-    }
-    // Mémorisée même en mode "Aujourd'hui" : c'est ce qui permet de
-    // resynchroniser instantanément au second clic, sans redemander au
-    // serveur une réponse qu'on a déjà.
-    lastTimesheetPieData = data;
-    // Affordance des cases de la grille : la liste des activités ouvrables sur
-    // cette fenêtre est demandée si on ne l'a pas encore, et le rattrapage DOM
-    // passe deux fois — tout de suite avec ce qu'on sait, puis à l'arrivée de
-    // la réponse. Les cases viennent d'être réécrites en innerHTML juste
-    // au-dessus (loadTimesheet), il n'y a donc pas d'écouteur à reposer.
-    if (lastStatsGridRange) {
-      ensureCategoryGate(lastStatsGridRange.from, lastStatsGridRange.to, applyGridGate);
-      applyGridGate();
-    }
-    // Désynchronisé : la grille continue de se rafraîchir normalement, elle
-    // ne pilote simplement plus le camembert tant que le mode est actif.
-    if (pieTodayMode || pieWeekMode) return;
-    renderPieBreakdown(data);
+  // Répartition en haut du Chrono (19 déc. 2026, Émilien) : anneau + légende, période choisie dans le menu « ⋮ » (Jour = aujourd'hui, Semaine, Période, Année ; Semaine par défaut).
+  // Les données viennent des routes existantes (GET /stats/today, GET /stats/timesheet : champ `breakdown`) ; le dessin est renderPieBreakdown/renderPie ci-dessus et ci-dessous (composant unique).
+  function loadPie() {
+    if (!profile || !$('statsPie')) return;
+    var n = ++piePeriodSeq;
+    var url = currentPiePeriod === 'day' ? '/api/stats/today?userId=' + profile.id
+      : '/api/stats/timesheet?userId=' + profile.id + '&period=' + currentPiePeriod
+        + (currentPiePeriod === 'year' ? '&yearOffset=0' : currentPiePeriod === 'period' ? '&periodOffset=0' : '&weekOffset=0');
+    api('GET', url).then(function (data) { if (n === piePeriodSeq) renderPieBreakdown(data); }).catch(function () { /* hors ligne : la Répartition garde son dernier dessin */ });
   }
-
-  // ----- Bouton "Aujourd'hui" (3 septembre 2026, demande d'Emilien) -----
-  function syncPieTodayBtn() {
-    var btn = $('statsPieTodayBtn');
-    if (!btn) return;
-    btn.classList.toggle('active', pieTodayMode || pieWeekMode);
-    btn.setAttribute('aria-pressed', (pieTodayMode || pieWeekMode) ? 'true' : 'false');
-    // Le bouton annonce l'ACTION du prochain clic ; sa taille ne change jamais (largeur fixe en CSS).
-    btn.textContent = pieTodayMode ? t('Semaine') : (pieWeekMode ? t('Synchroniser') : t("Aujourd'hui"));
-  }
-
-  // 6 oct. 2026 (Emilien) : filtre Public / Confidentiel / Tous de l'onglet Statistiques (temps).
-  var statsVisibility = 'all';
-  function statsVisParam() { return statsVisibility === 'all' ? '' : '&visibility=' + statsVisibility; }
-  function syncStatsVisBtn() {
-    var labels = { all: t('Tous'), public: t('Public'), confidential: t('Confidentiel') };
-    $('statsVisBtnLabel').textContent = labels[statsVisibility];
-    $('statsVisMenu').querySelectorAll('.statsPeriodMenuItem').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-vis') === statsVisibility);
-    });
-  }
-  $('statsVisBtn').addEventListener('click', function (e) {
-    e.stopPropagation();
-    var menu = $('statsVisMenu');
-    var willOpen = menu.classList.contains('hidden');
-    closeAllStatsPeriodMenus();
-    if (willOpen) menu.classList.remove('hidden');
-  });
-  $('statsVisMenu').addEventListener('click', function (e) {
-    var item = e.target.closest('.statsPeriodMenuItem');
-    if (!item) return;
-    this.classList.add('hidden');
-    var v = item.getAttribute('data-vis') || 'all';
-    if (v === statsVisibility) return;
-    statsVisibility = v;
-    syncStatsVisBtn();
-    loadTimesheet();
-    if (pieTodayMode) loadPieToday(); else if (pieWeekMode) loadPieWeek();
-  });
-  syncStatsVisBtn();
-
-  function loadPieToday() {
-    if (!profile) return;
-    api('GET', '/api/stats/today?userId=' + profile.id + statsVisParam()).then(function (data) {
-      // L'utilisateur a pu re-cliquer (ou quitter l'onglet) pendant la
-      // requête : ne rien peindre si le mode n'est plus actif, sinon une
-      // réponse tardive écraserait le camembert resynchronisé.
-      if (!pieTodayMode) return;
-      renderPieBreakdown(data);
-    });
-  }
-
-  function loadPieWeek() {
-    if (!profile) return;
-    api('GET', '/api/stats/week-so-far?userId=' + profile.id + statsVisParam()).then(function (data) {
-      if (!pieWeekMode) return;
-      renderPieBreakdown(data);
-    });
-  }
-
-  // mode : 'sync' | 'today' | 'week'
-  function setPieMode(mode) {
-    pieTodayMode = mode === 'today';
-    pieWeekMode = mode === 'week';
-    syncPieTodayBtn();
-    if (pieTodayMode) loadPieToday();
-    else if (pieWeekMode) loadPieWeek();
-    else if (lastTimesheetPieData) renderPieBreakdown(lastTimesheetPieData);
-    else loadTimesheet(); // resynchronisation avant toute réponse de la grille
-  }
-
-  $('statsPieTodayBtn').addEventListener('click', function () {
-    setPieMode(pieTodayMode ? 'week' : (pieWeekMode ? 'sync' : 'today'));
-  });
+  setupStatsPeriodMenu($('pieMenuBtn'), $('pieMenu'), function (period) { currentPiePeriod = period; loadPie(); });
 
   // ----- Section Camembert : répartition de la période en cours, une part
   // par activité, couleur = couleur déjà attribuée à l'activité (identité
@@ -4723,8 +4545,6 @@
   // septembre 2026) — voir renderGroupedCategoryPie. `{ key: null }` : aucune
   // sélection, affichage par défaut.
   var csDrilldownSelection = { key: null };
-  // Fenêtre de jours réellement affichée par la grille du volet Statistiques.
-  var lastStatsGridRange = null;
   // ----- Filtre d'ouverture (4 septembre 2026, demande d'Emilien : « je
   // souhaite que les activités qui n'ont pas encore enregistré de sous-projets
   // dans chrono, n'ont pas l'option et ne s'ouvrent pas » — 17 septembre 2026,
@@ -4785,23 +4605,6 @@
   function csCanOpen(activityId, from, to) {
     var ids = csGateIds(from, to);
     return !!ids && ids.indexOf(Number(activityId)) !== -1;
-  }
-
-  // Repasse sur les cases DÉJÀ peintes de la Feuille de temps du volet
-  // Statistiques pour poser ou retirer l'affordance. Nécessaire parce que la
-  // grille est dessinée avant que la liste ne soit revenue du serveur : sans
-  // ce rattrapage, la première peinture d'une fenêtre inconnue resterait sans
-  // aucune case cliquable jusqu'au rendu suivant.
-  function applyGridGate() {
-    var r = lastStatsGridRange;
-    ['tsGrid', 'tsCalendar'].forEach(function (id) {
-      var el = $(id);
-      if (!el) return;
-      Array.prototype.forEach.call(el.querySelectorAll('[data-activity-id]'), function (cell) {
-        var ok = !!r && csCanOpen(cell.getAttribute('data-activity-id'), r.from, r.to);
-        cell.classList.toggle('tsSlot-tappable', ok);
-      });
-    });
   }
 
   // ⚠️ GARDE DE VERSION — ajoutée le 6 septembre 2026 après un vrai incident.
@@ -5202,7 +5005,7 @@
   }
 
   // ----- Bouton « Aujourd'hui » : désynchronise la répartition -----
-  // Même mécanisme que #statsPieTodayBtn dans le volet Statistiques : la
+  // Même idée que l'ancien bouton « Aujourd'hui » du volet Statistiques : la
   // grille continue de vivre sa vie, seule la répartition se recale sur la
   // journée en cours. Un second appui resynchronise, sans redemander au
   // serveur une réponse déjà reçue (csLastData).
@@ -5428,32 +5231,6 @@
     // fenêtres flottantes de l'app.
     if (e.target === this) closeCategoryStats();
   });
-
-  // ----- Zone d'appui n° 1 : les cases colorées de la Feuille de temps -----
-  // Écouteur DÉLÉGUÉ sur les deux conteneurs, posé une seule fois : la grille
-  // est réécrite en innerHTML à chaque rendu, un écouteur par case serait
-  // reposé des centaines de fois (672 cases en vue Semaine).
-  function bindTimesheetCategoryTap(containerId) {
-    var el = $(containerId);
-    if (!el) return;
-    el.addEventListener('click', function (e) {
-      var slot = e.target.closest('[data-activity-id]');
-      if (!slot || !lastStatsGridRange) return;
-      openCategoryStats({
-        activityId: Number(slot.getAttribute('data-activity-id')),
-        name: slot.getAttribute('data-activity-name') || '',
-        // La case EST peinte de la couleur de l'activité : on la relit sur
-        // elle plutôt que d'ajouter un attribut de plus sur 672 cases. Le
-        // navigateur renvoie un « rgb(...) », qui convient tel quel comme
-        // fond — la barre est ainsi teintée dès l'ouverture (6 septembre 2026).
-        color: slot.style.backgroundColor || '',
-        from: lastStatsGridRange.from,
-        to: lastStatsGridRange.to,
-      });
-    });
-  }
-  bindTimesheetCategoryTap('tsGrid');
-  bindTimesheetCategoryTap('tsCalendar');
 
   // ----- Section Graphique : une courbe d'évolution par activité sur la
   // période sélectionnée, plus une courbe Total agrégeant toutes les
@@ -5837,92 +5614,8 @@
   // Graphique défile déjà horizontalement dans .chartScroll pour les
   // longues périodes. -----
 
-  // ===================== FEUILLE DE TEMPS (heatmap hebdomadaire) =====
-  // Grille jour × quart d'heure, dans l'esprit de l'onglet "Feuille de temps"
-  // du Google Sheet d'origine. Une SEMAINE à la fois, qui ne défile QUE
-  // horizontalement (les 24 heures ne tiennent pas dans la largeur d'un
-  // téléphone) — la colonne des jours reste figée à gauche pendant ce
-  // défilement.
-  //
-  // ⚠️ 1er septembre 2026 (~03h00 heure de Toronto) — RETOUR EN ARRIÈRE
-  // demandé par Emilien : « je souhaite annuler les dernières modifications.
-  // Revenir à la version précédente de la feuille de temps qui défile que de
-  // gauche à droite. Cependant, je souhaite que lorsque je clique sur une
-  // flèche, cela me montre toujours des semaines de lundi à dimanche. Seule
-  // modification que l'on garde. »
-  //
-  // Ont donc été RETIRÉS (livrés plus tôt dans la journée, tous annulés) :
-  // le défilement vertical et son chargement progressif vers le passé
-  // (`tsDays`, `tsLoadOlder`, tranches de 30 jours), le cadre de hauteur fixe
-  // à 7 lignes, le verrouillage d'axe et l'avance par à-coups d'une journée,
-  // la sélection préalable de la section (classe `tsActive` + liséré violet),
-  // la ligne d'heures figée en haut, et le calcul du camembert sur les seuls
-  // jours visibles. Côté serveur, `timesheetRangeForUser` et les paramètres
-  // `endDate`/`days`/`breakdownFrom`/`breakdownTo` de `GET /stats/timesheet`
-  // ont disparu avec eux.
-  //
-  // A été GARDÉ, et c'est le seul écart avec l'état d'avant : la semaine
-  // affichée est une VRAIE semaine calendaire, du lundi au dimanche. C'est
-  // `timesheetForUser` (server/lib/stats.js) qui le porte — elle utilisait
-  // depuis le matin une fenêtre glissante de 7 jours se terminant sur
-  // aujourd'hui. Conséquence assumée, signalée à Emilien : en début de
-  // semaine, la semaine en cours contient forcément des jours à venir, donc
-  // vides. C'était précisément ce que la fenêtre glissante évitait — mais
-  // Emilien préfère des semaines lundi→dimanche lisibles d'un coup d'œil.
-  //
-  // Le camembert de la Répartition redevient alimenté par la réponse de cette
-  // même requête (`renderPieFromTimesheet(data)`), exactement comme cette
-  // discussion l'avait conçu : les jours affichés et les jours visibles sont
-  // de nouveau la même chose, il n'y a plus rien à recalculer au défilement.
-  //
-  // Ces deux flèches naviguent en semaines ou en mois selon la période
-  // choisie dans le menu "⋮" (currentTimesheetPeriod) : mêmes boutons, mêmes
-  // ids, comportement adapté à la vue affichée.
-  $('tsPrevWeek').addEventListener('click', function () {
-    if (currentTimesheetPeriod === 'period') currentTimesheetPeriodOffset += 1;
-    else if (currentTimesheetPeriod === 'year') currentTimesheetYearOffset += 1;
-    else currentTimesheetOffset += 1;
-    loadTimesheet();
-  });
-  $('tsNextWeek').addEventListener('click', function () {
-    if (currentTimesheetPeriod === 'period') {
-      if (currentTimesheetPeriodOffset === 0) return;
-      currentTimesheetPeriodOffset -= 1;
-    } else if (currentTimesheetPeriod === 'year') {
-      if (currentTimesheetYearOffset === 0) return;
-      currentTimesheetYearOffset -= 1;
-    } else {
-      if (currentTimesheetOffset === 0) return;
-      currentTimesheetOffset -= 1;
-    }
-    loadTimesheet();
-  });
-
-  // Dispatch selon la période choisie : "Semaine" (heatmap 15 min) ou "Mois"
-  // (calendrier 2h, voir renderTimesheetMonth).
-  // ⚠️ 1er septembre 2026 (discussion Répartition, débordement autorisé par
-  // Emilien sur cette fonction qui appartient à la Feuille de temps) : la
-  // même réponse alimente aussi le camembert, via renderPieFromTimesheet.
-  // Deux lignes, aucune logique de la Feuille de temps modifiée.
-  function loadTimesheet() {
-    if (!profile) return;
-    if (currentTimesheetPeriod === 'year') {
-      api('GET', '/api/stats/timesheet?userId=' + profile.id + '&period=year&yearOffset=' + currentTimesheetYearOffset + statsVisParam()).then(function (data) {
-        renderTimesheetYear(data);
-        renderPieFromTimesheet(data);
-      });
-    } else if (currentTimesheetPeriod === 'period') {
-      api('GET', '/api/stats/timesheet?userId=' + profile.id + '&period=period&periodOffset=' + currentTimesheetPeriodOffset + statsVisParam()).then(function (data) {
-        renderTimesheetMonth(data);
-        renderPieFromTimesheet(data);
-      });
-    } else {
-      api('GET', '/api/stats/timesheet?userId=' + profile.id + '&period=week&weekOffset=' + currentTimesheetOffset + statsVisParam()).then(function (data) {
-        renderTimesheetWeek(data);
-        renderPieFromTimesheet(data);
-      });
-    }
-  }
+  // ===================== FEUILLE DE TEMPS (rendu partagé) =====
+  // Le volet Feuille de temps du Chrono est retiré (19 déc. 2026, Émilien) ; ces fonctions ne dessinent plus que la grille de la fenêtre « Statistiques d'une activité » (ids passés par l'appelant).
 
   // ⚠️ 4 septembre 2026 (chantier « Chrono — sous-projets », débordement
   // signalé) : second paramètre `ids` OPTIONNEL. Absent, tout se passe
@@ -5936,28 +5629,16 @@
   // la copie parallèle de l'onglet Activité.
   function tsIds(ids) {
     return {
-      grid: (ids && ids.grid) || 'tsGrid',
-      calendar: (ids && ids.calendar) || 'tsCalendar',
-      frozen: (ids && ids.frozen) || 'tsFrozenCol',
-      weekLabel: (ids && ids.weekLabel) || 'tsWeekLabel',
-      prevBtn: (ids && ids.prevBtn) || 'tsPrevWeek',
-      nextBtn: (ids && ids.nextBtn) || 'tsNextWeek',
-      emptyHint: (ids && ids.emptyHint) || 'tsEmptyHint',
+      grid: ids.grid,
+      calendar: ids.calendar,
+      frozen: ids.frozen,
+      weekLabel: ids.weekLabel,
+      prevBtn: ids.prevBtn,
+      nextBtn: ids.nextBtn,
+      emptyHint: ids.emptyHint,
       // Couleur d'une case : celle de l'activité par défaut, une nuance de
       // sous-projet dans la fenêtre de détail.
       colorOf: (ids && ids.colorOf) || function (slot) { return slot.color; },
-      // Attributs d'appui : seulement sur la grille du volet Statistiques.
-      // Dans la fenêtre on est déjà au niveau le plus fin, il n'y a rien à
-      // ouvrir en dessous.
-      tappable: !ids || ids.tappable !== false,
-      // Filtre par case, consulté seulement quand `tappable` est vrai : une
-      // activité sans temps rattaché sur la fenêtre affichée n'a ni curseur ni
-      // écouteur (4 septembre 2026). Le rattrapage applyGridGate repasse
-      // ensuite, la liste arrivant du serveur après cette peinture.
-      canTap: (ids && ids.canTap) || function (slot) {
-        return !!lastStatsGridRange
-          && csCanOpen(slot.activityId, lastStatsGridRange.from, lastStatsGridRange.to);
-      },
     };
   }
 
@@ -6011,12 +5692,7 @@
           // attributs plutôt qu'un écouteur par case — la grille en compte
           // 672 en vue Semaine et est réécrite en innerHTML à chaque rendu.
           var slotName = slot.name || t('Sans pôle');
-          // ⚠️ Les attributs data-* restent posés sur TOUTES les cases dès que
-          // la grille est cliquable : ils sont la prise d'applyGridGate, qui
-          // repasse poser la classe quand la liste des activités ouvrables
-          // arrive. Seule la classe — donc l'affordance — dépend du filtre.
-          html += '<div class="tsSlot tsSlot-filled' + (I.tappable && I.canTap(slot) ? ' tsSlot-tappable' : '')
-            + '"' + (I.tappable ? ' data-activity-id="' + slot.activityId + '" data-activity-name="' + escapeHtml(slotName) + '"' : '')
+          html += '<div class="tsSlot tsSlot-filled"'
             + ' style="background:' + I.colorOf(slot)
             + '" title="' + escapeHtml(slotName) + ' · ' + slotLabel + '"></div>';
         } else {
@@ -6113,8 +5789,7 @@
           var slotLabel = pad(i * 2) + 'h-' + pad(i * 2 + 2) + 'h';
           if (slot) {
             var calName = slot.name || t('Sans pôle');
-            html += '<div class="tsCalSlot' + (I.tappable && I.canTap(slot) ? ' tsSlot-tappable' : '')
-              + '"' + (I.tappable ? ' data-activity-id="' + slot.activityId + '" data-activity-name="' + escapeHtml(calName) + '"' : '')
+            html += '<div class="tsCalSlot"'
               + ' style="background:' + I.colorOf(slot)
               + '" title="' + escapeHtml(calName) + ' · ' + slotLabel + '"></div>';
           } else {
@@ -17665,8 +17340,6 @@
   window.TMT.creuxTextOn = creuxTextOn;
   window.TMT.appendLinkified = appendLinkified;
   window.TMT.switchTab = switchTab;
-  window.TMT.enterStats = enterStats;
-  window.TMT.openStats = openStats;
   // Bascule d'un module (Réglages > Modules) : l'interface se met à jour sans recharger l'app.
   function onModulesChange() {
     var active = document.querySelector('.tabBtn.active');

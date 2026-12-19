@@ -315,7 +315,6 @@
     "Ce profil n'a pas encore de code (créé avant l'ajout de cette protection). Définis-en un maintenant.": 'This profile has no PIN yet (it was created before this protection existed). Set one now.',
 
     // ---- Chrono ----
-    'Quelle activité ?': 'Which activity?',
     // Même défaut que ci-dessus, même cause (renommage "Profil" → "Activité"
     // du volet de gestion des activités) : clé ci-dessus orpheline, celle-ci
     // ajoutée pour le texte réellement affiché. Trouvée et comblée le
@@ -540,7 +539,6 @@
     'Total': 'Total',
     ' (en cours)': ' (current)',
     "Aujourd'hui": 'Today',
-    'Synchroniser': 'Sync',
     'Cette semaine': 'This week',
     'Ce mois-ci': 'This month',
     'Cette année': 'This year',

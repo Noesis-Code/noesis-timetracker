@@ -1242,7 +1242,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
          appelée à chaque bascule pour que --topbar-h reste juste). -->
     <div class="topbarDefault">
       <!-- 18 déc. 2026 (Émilien) : le profil (#whoami) et les réglages (#profileSettingsBtn) ne sont plus dans la barre du haut : ce sont les deux premières lignes du tiroir des modules (#tabbarDrawer, barre-volets.js). -->
-      <p class="chronoTitle">Quelle activité ?</p>
     </div>
 
     <!-- État Profil ouvert (3 septembre 2026, demande d'Emilien : « lorsqu'on
@@ -1273,6 +1272,23 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     <!-- ---------- ONGLET CHRONO ---------- -->
     <section id="tab-chrono" class="tab">
       <div id="chronoIdle" class="chronoBlock">
+        <!-- 19 déc. 2026 (Émilien) : la Répartition (anneau + légende, sans carte) est en haut du Chrono, à la place du titre « Quelle activité ? » ; la page Feuille de temps est retirée. -->
+        <div id="statsPieBlock" class="chronoPie">
+          <div class="chronoPieHead">
+            <p class="statsLabel" id="statsLabel"></p>
+            <div class="statsPeriodMenuWrap">
+              <button type="button" class="menuBtn" id="pieMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Choisir la période">⋮</button>
+              <div class="statsPeriodMenu hidden" id="pieMenu">
+                <button type="button" class="statsPeriodMenuItem" data-period="day">Jour</button>
+                <button type="button" class="statsPeriodMenuItem active" data-period="week">Semaine</button>
+                <button type="button" class="statsPeriodMenuItem" data-period="period">Période</button>
+                <button type="button" class="statsPeriodMenuItem" data-period="year">Année</button>
+              </div>
+            </div>
+          </div>
+          <div id="statsPie" class="pieWrap"></div>
+          <p id="statsPieEmptyHint" class="hint cmpEmpty hidden">Rien d'enregistré sur cette période.</p>
+        </div>
         <div id="activityButtons" class="activityGrid"></div>
         <p id="noActivitiesHint" class="hint hidden">Aucune activité pour l'instant — ajoutes-en une dans Réglages.</p>
       </div>
@@ -1411,125 +1427,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
     <!-- ---------- ONGLET STATISTIQUES ---------- -->
     <section id="tab-stats" class="tab hidden">
-      <div id="statsPages"><div id="statsPage1">
-      <div class="statsPeriodMenuWrap caSubProjectFilter">
-        <button type="button" class="caSubProjectBtn" id="statsVisBtn" aria-haspopup="true" aria-expanded="false">
-          <span id="statsVisBtnLabel">Tous</span>
-        </button>
-        <div class="statsPeriodMenu caSubProjectMenu hidden" id="statsVisMenu">
-          <button type="button" class="statsPeriodMenuItem active" data-vis="all">Tous</button>
-          <button type="button" class="statsPeriodMenuItem" data-vis="public">Public</button>
-          <button type="button" class="statsPeriodMenuItem" data-vis="confidential">Confidentiel</button>
-        </div>
-      </div>
-      <!-- Section 1 : Feuille de temps (heatmap hebdomadaire, ou calendrier
-           mensuel — voir plus bas). Plus de mode plein écran depuis le
-           1er septembre 2026 (demande d'Emilien : « supprimer l'option de
-           passage en plein écran ») : #tsFullscreenBtn, exitStatsFullscreen()
-           et les règles #statsTimesheetBlock.fullscreen ont été retirés.
-           Conséquence directe traitée dans la même demande (« n'oublie pas de
-           déplacer les paramètres pour sélectionner le mois ou la semaine qui
-           sont présents uniquement dans le mode plein écran au mode réduit ») :
-           le menu "⋮" (Semaine/Mois — pas d'Année ici, demande d'Emilien du
-           30 août 2026) ne porte plus la classe .fullscreenOnly et reste donc
-           toujours visible — sans quoi la vue "Mois" serait devenue
-           inaccessible. (Le renvoi « comme celui de la Répartition » qui
-           figurait ici a été retiré le même jour par la discussion
-           Répartition : cette section n'a plus de menu "⋮" du tout, elle suit
-           désormais la période de la Feuille de temps.) Texte d'explication retiré le
-           1er septembre 2026 (demande d'Emilien). -->
-      <div id="statsTimesheetBlock" class="statsSection timesheetBlock">
-        <div class="sectionTitleRow">
-          <p class="sectionTitle">Feuille de temps</p>
-          <div class="timesheetNav">
-            <div class="cmpNav cmpNav--sm cmpNav--fixed" style="--nav-label-w: 72px">
-              <button id="tsPrevWeek" type="button" class="cmpNavArrow" aria-label="Période précédente">‹</button>
-              <span id="tsWeekLabel" class="cmpNavLabel" aria-live="polite"></span>
-              <button id="tsNextWeek" type="button" class="cmpNavArrow" aria-label="Période suivante">›</button>
-            </div>
-            <div class="statsPeriodMenuWrap">
-              <button type="button" class="menuBtn" id="tsPeriodBtn" aria-haspopup="true" aria-expanded="false" aria-label="Choisir la période">⋮</button>
-              <div class="statsPeriodMenu hidden" id="tsPeriodMenu">
-                <button type="button" class="statsPeriodMenuItem active" data-period="week">Semaine</button>
-                <button type="button" class="statsPeriodMenuItem" data-period="period">Période</button>
-                <button type="button" class="statsPeriodMenuItem" data-period="year">Année</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <!-- ⚠️ 2 septembre 2026 — la colonne des jours est SORTIE de la zone
-             qui défile. Elle était jusqu'ici la première colonne de #tsGrid,
-             figée par `position: sticky; left: 0`. Ça marche sur ordinateur,
-             mais PAS sur l'iPhone d'Emilien : une colonne sticky à l'intérieur
-             d'une grille CSS y reste immobile par rapport au contenu, donc les
-             jours partaient vers la gauche dès qu'on tirait la feuille vers la
-             droite (« je souhaite que les jours ne soient pas du tout
-             flottants et qu'ils soient bloqués vers la gauche »). Trois
-             tentatives de correctif CSS (fond opaque, will-change, padding
-             remis à zéro) n'y ont rien changé, pour une raison de fond : le
-             bloc contenant d'un élément de grille est sa propre cellule, donc
-             sticky n'a nulle part où glisser.
-             La colonne vit donc maintenant DEHORS, dans un frère du cadre
-             défilant (#tsFrozenCol), les deux étant côte à côte dans un
-             conteneur flex (.timesheetFrame) qui porte l'apparence de carte.
-             Plus aucun `position: sticky` n'est nécessaire : ce qui ne défile
-             pas n'est tout simplement pas dans ce qui défile. L'alignement des
-             lignes est garanti par des métriques identiques des deux côtés
-             (22px de hauteur, 1px de gouttière — voir .tsFrozenCol dans
-             styles.css). #tsFrozenCol est masqué en vue "Mois", qui a sa
-             propre colonne de libellés de semaine. -->
-        <div class="timesheetFrame">
-          <div id="tsFrozenCol" class="tsFrozenCol hidden"></div>
-          <div class="timesheetScroll">
-            <div id="tsGrid" class="timesheetGrid"></div>
-            <div id="tsCalendar" class="tsCalendar hidden"></div>
-          </div>
-        </div>
-        <p id="tsEmptyHint" class="hint hidden">Rien d'enregistré sur cette période.</p>
-      </div>
-
-      <!-- Section 2 : Camembert — répartition du temps par activité.
-           1er septembre 2026, demande d'Emilien : « je souhaite que la
-           répartition dépende de la feuille de temps. La répartition indique
-           les données affichées en temps réel dans la feuille de temps et se
-           modifie automatiquement avec elle. » Cette section n'a donc PLUS
-           de période à elle : son menu "⋮" (Semaine/Mois/Année, indépendant
-           depuis le 30 août 2026) a été retiré, et elle résume exactement la
-           fenêtre de jours que la grille ci-dessus est en train d'afficher —
-           ses données arrivent dans la même réponse serveur que la grille
-           (champ `breakdown` de GET /stats/timesheet), ce qui les rend
-           structurellement impossibles à désynchroniser. #statsLabel reprend
-           donc le libellé de la fenêtre affichée, plus une période à lui.
-           Toujours visible, cette section n'ayant pas de plein écran.
-           3 septembre 2026, demande d'Emilien : le bouton #statsPieTodayBtn
-           ci-dessous DÉSYNCHRONISE ponctuellement le camembert de la grille
-           pour n'afficher que la journée en cours (00h00 → 23h59) ; un second
-           clic le resynchronise, quelle que soit la période de la Feuille de
-           temps. La synchronisation reste le comportement PAR DÉFAUT : le
-           mode "Aujourd'hui" est toujours abandonné en quittant l'onglet
-           Statistiques (voir switchTab dans app.js). -->
-      <div id="statsPieBlock" class="statsSection">
-        <div class="sectionTitleRow">
-          <p class="sectionTitle">Répartition</p>
-          <button id="statsPieTodayBtn" type="button" class="iconBtn" aria-pressed="false">Aujourd'hui</button>
-        </div>
-        <div class="statsSummary">
-          <p class="statsLabel" id="statsLabel"></p>
-          <!-- ⚠️ 6 septembre 2026, demande d'Emilien : « le temps total
-               est marqué deux fois dans répartition [...] supprimer le
-               temps marqué au-dessus du camembert pour toutes les
-               sections répartition de l'application ». #statsTotal
-               retiré ici et dans les quatre autres Répartitions : le
-               donut affiche déjà ce même total en son centre
-               (.pieCenterValue, voir renderPie dans app.js). Seul le
-               libellé de période reste au-dessus. -->
-        </div>
-        <div id="statsPie" class="pieWrap"></div>
-        <p id="statsPieEmptyHint" class="hint cmpEmpty hidden">Rien d'enregistré sur cette période.</p>
-      </div>
-
-      </div>
-      </div>
     </section>
 
     <!-- ---------- ONGLET COMMUNAUTÉ ---------- -->
@@ -3855,8 +3752,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
   </main>
 
-  <!-- Points de pagination des pages de statistiques (gauche de Chrono / de la Feuille de route) : js/stats-avance.js. -->
-  <div id="statsPageDots" class="hidden" role="group"></div>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="tabLens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'64'%20height%3D'44'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'x'%20x1%3D'0'%20x2%3D'1'%20y1%3D'0'%20y2%3D'0'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%23f00'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23000'%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D'y'%20x1%3D'0'%20x2%3D'0'%20y1%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%230f0'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%23000'%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D'64'%20height%3D'44'%20fill%3D'%23000'%2F%3E%3Crect%20width%3D'64'%20height%3D'44'%20fill%3D'url(%23x)'%20style%3D'mix-blend-mode%3Ascreen'%2F%3E%3Crect%20width%3D'64'%20height%3D'44'%20fill%3D'url(%23y)'%20style%3D'mix-blend-mode%3Ascreen'%2F%3E%3C%2Fsvg%3E" x="0" y="0" width="64" height="44" preserveAspectRatio="none" result="carte"/><feDisplacementMap in="SourceGraphic" in2="carte" scale="8" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
   <nav class="tabbar">
    <button type="button" class="tabFab" id="tabbarFab" aria-label="Volets" aria-expanded="false" aria-controls="tabbarDrawer">

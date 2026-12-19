@@ -113,8 +113,6 @@
 /* La bulle d'écriture libre de l'ancienne page 1 est remplacée par la barre « Ajouter une tâche » de la vue Aujourd'hui. */
 #goalsActivitiesView .goalsCaptureBubbleWrap, #goalsActivitiesView .goalsCaptureActivityPrompt { display: none; }
 
-/* Clavier ouvert : la barre est juste au-dessus du clavier, sans les trois points de pagination (30 oct. 2026, Émilien). */
-:root.kbOpen #statsPageDots { display: none !important; }
 
 
 /* Onglet Tâches et vue Objectifs : contenu FIXE horizontalement (aucun défilement latéral ; le geste horizontal appartient au balayage vers les statistiques) ; le texte long passe à la ligne. */

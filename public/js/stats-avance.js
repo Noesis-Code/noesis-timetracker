@@ -1,16 +1,11 @@
-/* Statistiques : cartes d'information réutilisables (Bilan et profil d'un autre utilisateur), glissement continu (TMT.slidePager) et pages de statistiques de temps À DROITE du Chrono
- * ([ Chrono | Statistiques (Feuille de temps, Répartition) ], points de pagination #statsPageDots).
+/* Statistiques : cartes d'information réutilisables (Bilan et profil d'un autre utilisateur), glissement continu (TMT.slidePager) (plus de page de statistiques à droite du Chrono depuis le 19 déc. 2026).
  * Profil visité : deux pages (temps | tâches et objectifs), lecture seule (TMT.createVisitorStats, TMT.visitorStats).
  * Données : GET /api/stats/activity-insights et /api/stats/profile-insights (lecture seule ; définition d'« objectif atteint » dans server/lib/statsactivityprogress.js).
  * Couleurs de pôle : nuances automatiques de l'activité (TMT.poleColor) ; jamais de couleur propre aux secteurs. */
 (function () {
   'use strict';
   var TMT = window.TMT;
-  var zone = document.getElementById('tab-stats');
-  var page1 = document.getElementById('statsPage1');
-  var pages = document.getElementById('statsPages');
-  var dots = document.getElementById('statsPageDots');
-  if (!TMT || !zone || !page1 || !pages) return;
+  if (!TMT) return;
   var tr = function (s, v) { return typeof window.t === 'function' ? window.t(s, v) : s; };
 
   function el(tag, cls, text) {
@@ -694,95 +689,10 @@
     });
     return v;
   };
-  // ---------- Pages de statistiques de temps À DROITE du Chrono (restaurées le 5 déc. 2026, Émilien) ----------
-  // L'onglet Stats n'est pas dans la barre : #tab-stats reste le conteneur, on y arrive en glissant le Chrono vers la gauche.
-  //   [ Chrono | Statistiques (Feuille de temps, Répartition) ]
-  function showing(id) { var e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }
-  function modOnId(id) { return !TMT.modules || TMT.modules.isOn(id); }
-  // MODE BILAN (volet « Bilan ») : les informations sont empilées dans UNE colonne qui défile ; plus de points ni de glissement entre pages.
+  // ---------- Volet Bilan ----------
+  // 19 déc. 2026 (Émilien) : la page Statistiques à droite du Chrono (Feuille de temps + Répartition, points de pagination) est retirée ; la Répartition est en haut du Chrono (app.js, loadPie).
+  // #tab-stats ne porte plus que le Bilan (graphique « Arbre dans le temps », js/bilan-blocs.js).
   var bilanOn = false;
-  TMT.bilanShow = function () {
-    bilanOn = true; pages.classList.add('bilanStack');
-    if (TMT.bilanBlocs) TMT.bilanBlocs.open();
-    setDots();
-  };
-  TMT.bilanHide = function () {
-    if (!bilanOn) return;
-    if (TMT.bilanBlocs) TMT.bilanBlocs.close();
-    bilanOn = false; pages.classList.remove('bilanStack');
-    page1.classList.remove('hidden');
-    setDots();
-  };
-  TMT.setStatsContext = function () {
-    page1.classList.remove('hidden');
-    setDots();
-  };
-
-  // ---------- Points de pagination (un seul jeu, #statsPageDots, posé hors des onglets) ----------
-  var DOT_LABELS = ['Chrono', 'Statistiques'];
-  var dotsKey = '', dotsTimer = 0;
-  function place() {
-    if (bilanOn) return null; /* Bilan : une seule page, aucun point */
-    if (showing('tab-stats')) return { idx: 1 };
-    if (showing('tab-chrono')) return { idx: 0 };
-    return null;
-  }
-  function paintDots() {
-    dotsTimer = 0;
-    if (!dots) return;
-    var pl = place();
-    if (!pl || !modOnId('stats')) { dots.classList.add('hidden'); return; }
-    dots.classList.remove('hidden');
-    if (dotsKey !== '2') {
-      dotsKey = '2'; dots.innerHTML = '';
-      DOT_LABELS.forEach(function (lab) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'goalsDotBtn'; b.setAttribute('aria-label', tr(lab));
-        b.appendChild(el('span', 'goalsDot')); dots.appendChild(b);
-      });
-    }
-    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === pl.idx); });
-  }
-  function setDots() { if (!dotsTimer) dotsTimer = window.requestAnimationFrame(paintDots); }
-  if (dots) dots.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.goalsDotBtn'); if (!b) return;
-    var i = Array.prototype.indexOf.call(dots.children, b), pl = place();
-    if (!pl || i === pl.idx) return;
-    if (i === 0) TMT.switchTab('chrono');
-    else TMT.openStats('chrono');
-  });
-  // Les points suivent les onglets et l'écran de capture (ouvrir/fermer une page, glissement, notification…).
-  (function () {
-    var mo = new MutationObserver(setDots);
-    Array.prototype.forEach.call(document.querySelectorAll('.tab, #goalsCapturePage, #goalsActivitiesView'), function (n) { mo.observe(n, { attributes: true, attributeFilter: ['class'] }); });
-  })();
-
-  // Voisine « externe » : un autre onglet complet glisse à côté de celui-ci (le conteneur commun devient le repère de position).
-  function external(curEl, nbEl, start, target) {
-    var host = curEl.parentElement;
-    function done() { host.style.position = ''; }
-    return {
-      cur: curEl, nb: nbEl, host: host,
-      start: function () { host.style.position = 'relative'; if (start) start(); },
-      commit: function () { done(); TMT.switchTab(target, target === 'stats' ? { prepared: true } : undefined); },
-      cancel: done
-    };
-  }
-  // Glissement continu (slidePager) : de gauche à droite = retour au Chrono ; la page Statistiques est la dernière à droite.
-  slidePager({
-    zone: zone,
-    neighbor: function (dir) {
-      if (bilanOn || dir > 0) return null;
-      return external(zone, document.getElementById('tab-chrono'), null, 'chrono'); // glisser de gauche à droite : retour au Chrono
-    }
-  });
-  // Arrivée sur la page de statistiques depuis Chrono (glisser vers la gauche).
-  var chronoZone = document.getElementById('tab-chrono');
-  if (chronoZone) slidePager({
-    zone: chronoZone,
-    neighbor: function (dir) {
-      if (dir < 0 || !modOnId('stats')) return null; // le Chrono est la page la plus à gauche : on ne va qu'à droite, vers les statistiques
-      return external(chronoZone, zone, function () { TMT.enterStats('chrono'); }, 'stats');
-    }
-  });
-  setDots();
+  TMT.bilanShow = function () { bilanOn = true; if (TMT.bilanBlocs) TMT.bilanBlocs.open(); };
+  TMT.bilanHide = function () { if (!bilanOn) return; bilanOn = false; if (TMT.bilanBlocs) TMT.bilanBlocs.close(); };
 })();

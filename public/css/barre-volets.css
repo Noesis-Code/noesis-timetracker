@@ -127,8 +127,6 @@
 /* La rangée du haut est pleine largeur et recouvrait la pilule (z-index 10 contre 9) : seuls le profil et les réglages captent le toucher, le reste laisse passer vers la pilule (Tâches, Objectifs). */
 .topbarDefault { pointer-events: none; }
 .topbarDefault > * { pointer-events: auto; }
-/* Chrono page 2 (statistiques) : plus de bouton « Tous » (16 déc. 2026, Émilien : plus de public/confidentiel, tout se voit au même endroit) ; le filtre reste sur « Tous » en interne. */
-#statsPage1 .caSubProjectFilter { display: none; }
 .tabbarModify[aria-pressed="true"]::before { content: none; } /* « Terminé » : aucun symbole */
 
 /* Tâches (16 déc. 2026, Émilien) : « Rendez-vous » à droite, collé à l'engrenage (pilule de verre propre) ; la pilule « profil | Tous ▾ » se resserre sur son contenu. Panneau ouvert : verre fort de la barre des volets. */
@@ -162,19 +160,13 @@
 /* Recherche Communauté : alignée sur le centre du profil et de l'engrenage (descendue de 4 px) ; loupe et texte sur la même ligne, bien droits. */
 :root #communitySearchBar .communitySearchRow #communitySearchInput { padding: 0 16px 0 44px; line-height: 42px; margin: 0; }
 :root #communitySearchBar .communitySearchRow .communitySearchIcon { left: 16px; top: 0; bottom: 0; margin: auto 0; transform: none; width: 18px; height: 18px; }
-/* Chrono ⇄ Statistiques : pas de flou d'arrière-plan sur les cartes (il laissait des traits colorés des boutons d'activité au passage de page). */
-:root #tab-stats .statsSection, :root #tab-stats #statsPages > * { -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* Boutons de la Répartition (Aujourd'hui, Semaine…) : plus de contour ; le même verre que partout pour qu'on les voie. */
-:root #tab-stats :is(.iconBtn, .menuBtn, .periodBtn, .themeBtn, .saModeBtn, #statsPieTodayBtn):not(.btnBrique):not(.active):not([aria-pressed="true"]) { background: var(--glass-bg) !important; border: 1px solid transparent !important; box-shadow: none !important; }
-/* Chrono : « Quelle activité ? » est DANS la ligne du profil et de l'engrenage (.topbarDefault), centré entre les deux, horizontalement et verticalement (même rangée flex que l'avatar : aucune formule, aucune mesure). Fixe comme la barre ; visible seulement sur Chrono à l'arrêt. L'espace qu'il occupait dans la page reste en haut des activités (33,5 px = titre 25,5 + 8) : les boutons ne bougent pas. */
+/* Chrono : le titre « Quelle activité ? » est retiré (19 déc. 2026, Émilien) ; la Répartition occupe sa place, en haut de la page (css/stats-avance.css, .chronoPie). */
 .topbarDefault { position: relative; }
-.topbarDefault .chronoTitle { display: none; position: absolute; inset: 0 0 auto 0; height: 26px; align-items: center; justify-content: center; margin: 0; font-size: 17px; font-weight: 600; line-height: 26px; text-align: center; pointer-events: none; }
-html:has(#tab-chrono:not(.hidden) #chronoIdle:not(.hidden)) .topbarDefault .chronoTitle { display: flex; }
 /* Les 20 px au-dessus des activités sont portés par la page (#tab-chrono), pas par #chronoIdle : une marge qui traverse son parent (fusion des marges) a fait descendre les activités de 20 px en plein balayage sur iPhone (relevé du 18 déc. 2026 : 169,5 → 189,5 px). Même règle que #tab-stats ci-dessous. */
 #tab-chrono { margin-top: 0; }
 :root #chronoIdle { margin-top: 0; padding-top: 38px; } /* titre de 26 px + 12 px : les activités gardent 12 px sous « Quelle activité ? » */
-/* Points de pagination (Chrono/Statistiques, Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
-:root :is(#statsPageDots, #communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
+/* Points de pagination (Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
+:root :is(#communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
 
 /* Chrono sans défilement : la réserve du bas (dock) ne dépasse plus l'écran. Sur iPhone, `overflow:hidden` n'empêche pas le doigt de faire défiler la page quand le document dépasse d'à peine 26 px (relevé du 18 déc. 2026 : scrollY 26 → les activités montaient de 26 px au balayage). Sans dépassement, il n'y a plus rien à défiler. */
 html.noScrollNeeded #app { padding-bottom: 0; }
