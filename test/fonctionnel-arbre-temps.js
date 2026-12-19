@@ -161,7 +161,7 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
       st.pas = {}; st.sess = keepS; st.segs = null; st.scale = keepSc; st.ls = st.tls = keepLs0; st.tr = keepTr0; st.ttr = null; c.T.prepare(); c.T.redraw(); }
     assert(!/<text[^>]*>[^<]*(Développement|Réunions)/.test(s0), 'Chrono : aucune légende d’activité sur le tracé');
     { const g0 = c.T.geo().ppd, tr0 = st.tr; st.tr = tr0 - 20; c.T.redraw(); const g1 = c.T.geo().ppd; st.tr = tr0 + 5; c.T.redraw(); const g2 = c.T.geo().ppd; st.tr = tr0; c.T.redraw(); assert(Math.abs(g0 - g1) < 1e-9 && Math.abs(g0 - g2) < 1e-9, 'Chrono : défiler de gauche à droite ne change JAMAIS l’échelle verticale (l’échelle se règle à l’ouverture, à la fréquence ou à la sélection)'); }
-    { st.scale = 'S'; c.T.redraw(); const sw = svg(); assert(/>S\d+<\/text>/.test(sw), 'fréquence Semaine : les numéros de semaine (S40…) sont sur l’axe, chacun sous son trait'); }
+    { st.scale = 'S'; c.T.redraw(); const sw = svg(); assert(!/>S\d+<\/text>/.test(sw), 'fréquence Semaine : aucun numéro de semaine (S40…) sur l’axe'); }
     { const keepLs = st.ls, keepTr = st.tr, keepSc = st.scale, at = (d, f) => { st.scale = f; st.ls = st.tls = Math.log(d); st.tr = 0; st.ttr = null; c.T.redraw(); return svg(); };
       assert(/font-size="9"[^>]*>\d+ h<\/text>/.test(at(1.5, 'J')), 'zoom (19 déc.) : fréquence Jour zoomée sur 1,5 jour, des heures sur l’axe');
       assert(!/font-size="9"[^>]*>\d+ h<\/text>/.test(at(1.5, 'S')) && !/font-size="9"[^>]*>\d+ h<\/text>/.test(at(1.5, 'P')) && !/font-size="9"[^>]*>\d+ h<\/text>/.test(at(1.5, 'A')), 'zoom : jamais d’heures en fréquence Semaine, Période ou Année');
