@@ -188,8 +188,7 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabbar #tabbarAi { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; display: var(--tabbar-ai, flex); } /* le N : disque blanc cassé plein (currentColor = --text) dont le N est un TROU (masque SVG) ; seul #tabbarAi, jamais .tabAi (le bouton Modèle garde son format) */
 .tabbar #tabbarAi svg { width: 100%; height: 100%; }
 /* Bouton N (18 déc. 2026, Émilien) : dans la rangée du bas, à DROITE, sur la même ligne que le « + » ; la place de la pilule (.tabbarSlot) se réduit d'autant. Seul le volet Position (Graphique) remonte sa barre activité/mesure/fréquence d'une rangée, 8 px au-dessus de la rangée du bas, sur toute la largeur ; le tracé laisse la place (réserve du bas). */
-.tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h); }
-html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 60px); }
+.tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: 0; height: auto; } /* une seule rangée : « + » · activité · mesure · fréquence · N */
 /* Haut libéré (18 déc. 2026, Émilien) : le profil et les réglages sont les deux premières lignes du tiroir (mêmes lignes de 52 px que les volets, icônes actuelles) ; la rangée du haut garde sa hauteur de 36 px (le contenu ne bouge pas) et le titre du Chrono y reste centré. */
 .topbarDefault { min-height: var(--top-row); }
 :root:has(#tab-goals:not(.hidden) #goalsTodayView:not(.hidden) .tasksFilterRow), :root:has(#tab-community:not(.hidden)), :root:has(.comptaPill:not(.hidden)), :root:has(.mgmtPill:not(.hidden)) { --top-row: 54px; } /* pilule (Tâches, Comptabilité/Objectifs, Management/Communauté) ou recherche (Communauté) : 42 px + 12 px ; sinon rien, le contenu monte sous l'heure */

@@ -13,7 +13,7 @@
 .otDotRow { display: flex; align-items: center; justify-content: center; gap: 4px; }
 
 .otAct { flex: none; min-width: var(--bar-h, 52px); height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 8px 0 16px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; } /* s'élargit avec le nombre d'activités */
-.otTime { flex: 0 0 96px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 12px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otTime { flex: 0 0 84px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 8px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otMeasure { flex: 1; min-width: 0; padding: 0 16px 0 8px; height: var(--bar-h, 52px); box-sizing: border-box;  border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text); font: inherit; touch-action: none; -webkit-user-select: none; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otMeasureName { font-size: 16px; font-weight: 500; transition: transform .15s; }
 .otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
@@ -147,20 +147,14 @@
 /* Paysage (téléphone tourné) : tout tient sur UNE rangée. Le « + » reste tout à gauche, le N tout à droite, et la barre activité / mesure / fréquence (.tabbarGraph) occupe l'espace entre les deux, au lieu de monter d'une rangée. Portrait inchangé. */
 @media (orientation: landscape) and (max-height: 500px) {
   html:has(.tabbarSlot[data-mode="graph"]) .tabbar { max-width: none; left: 0; margin-left: 0; } /* la barre du bas prend toute la largeur : « + » à gauche, N à droite (la limite de 460 px ne vaut qu'en portrait large) */
-  .tabbar .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: 0; height: auto; } /* dans l'emplacement entre « + » et N, sur la même rangée */
-  html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: var(--ar-pad, 84px); } /* plus de rangée en plus : le tracé s'arrête juste au-dessus de la rangée unique */
 }
 
 /* Position : écran NOIR (noir de l'app) ; en bas, un panneau de verre épouse le haut de la zone des contrôles comme la feuille .cmpSheetUp épouse le clavier : coins arrondis en haut, il comble tout jusqu'au bord de l'écran, les contrôles (activité, mesure, fréquence, « + », N) reposent dessus. Mêmes jetons --glass-*, aucune couleur ni opacité nouvelle. */
 html:has(.otWrap:not(.hidden)), html:has(.otWrap:not(.hidden)) body { background: var(--bg-noir); }
 html:has(.otWrap:not(.hidden)) .topbar { --black: var(--bg-noir); } /* le dégradé noir existant du haut (.topbar::before, barre-volets.css) prend le noir de l'écran Position : le tracé passe dessous */
 .otWrap { background: var(--bg-noir); }
-.otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 68px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--bg); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
-html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 76px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau, que le tiroir soit ouvert ou non : le fond ne bouge pas quand il s'ouvre */
-@media (orientation: landscape) and (max-height: 500px) {
-  .otWrap::after { height: calc(var(--ar-pad, 84px) + 8px); } /* paysage : une seule rangée */
-  html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 16px); }
-}
+.otWrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--ar-pad, 84px) + 8px); z-index: 0; pointer-events: none; border-radius: 28px 28px 0 0; border: 1px solid transparent; border-bottom: 0; background: var(--bg); } /* portrait : la rangée du bas + la barre remontée d'une rangée */
+html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 16px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau, que le tiroir soit ouvert ou non : le fond ne bouge pas quand il s'ouvre */
 
 /* Prévision (la ligne d'aujourd'hui a passé le milieu du tracé) : le rond N devient une barre de saisie « Ajoute une prévision » qui s'étire jusqu'au « + » (aucune couleur nouvelle : verre .cmpGlass). Elle ne l'enregistre pas encore. */
 .otPrevBar { position: fixed; z-index: 52; box-sizing: border-box; height: var(--bar-h, 52px); bottom: max(16px, env(safe-area-inset-bottom, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); left: calc(100% - max(16px, env(safe-area-inset-right, 0px)) - var(--bar-h, 52px)); border-radius: calc(var(--bar-h, 52px) / 2); opacity: 0; visibility: hidden; pointer-events: none; display: flex; align-items: center; transition: left var(--bar-move, .4s cubic-bezier(.4, 0, .2, 1)), opacity .25s ease, visibility 0s .4s; }
@@ -168,7 +162,7 @@ html.otPrev .otPrevBar { left: calc(max(16px, env(safe-area-inset-left, 0px)) + 
 .otPrevIn { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 20px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
 .otPrevIn::placeholder { color: var(--text-light); }
 html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-@media (orientation: landscape) and (max-height: 500px) { html.otPrev .tabbarGraph { visibility: hidden; } } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
+html.otPrev .tabbarGraph { visibility: hidden; } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
 
 /* Barre du haut vide sur la Position. */
 .otWrap { top: 0; padding-top: calc(var(--top-inset, 14px) - 5px); } /* plus de limite haute (18 déc. 2026) : --top-inset = bas des icônes de la barre d'état + 12 px ; le plus haut élément du tracé (graduation à 9 px sous le haut du cadre, mesuré) tombe donc à 12 px des icônes */
@@ -185,21 +179,9 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 .otModPt .otModIn { flex: 1; min-width: 0; }
 .otModRow .otModEd { margin-left: auto; flex: none; position: relative; z-index: 1; } /* ✎ à droite (R21) */
 
-/* Bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé (jetons --text / --on-action, comme les boutons violets pleins mais blancs), à droite du « + » ; le N de la barre est masqué dans la Position. Comme le N, il cède la place à la barre « Ajoute une prévision » en Prévision. */
-.tabbar .otModelBtn { display: none; position: absolute; z-index: 2; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); left: calc(16px + var(--bar-h) + 8px); height: var(--bar-h); padding: 0 16px; box-sizing: border-box; border: 1px solid transparent; border-radius: 999px; background: var(--text); color: var(--on-action); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: auto; }
-html:has(.otWrap:not(.hidden)) .tabbar #tabbarAi { display: none; }
-html:has(.otWrap:not(.hidden)) .tabbar .otModelBtn { display: block; }
-html:has(.otWrap:not(.hidden)) .tabbar .tabbarSlot { margin-right: calc(var(--bar-h) + 8px); } /* le bouton long est posé sur la rangée : la place de l'ancien rond reste réservée à la barre du haut, qui garde sa largeur */
-@media (orientation: landscape) and (max-height: 500px) { /* paysage : « + » · Activité · Chrono · Fréquence · Modèle sur la même rangée ; Modèle plus étroit, aligné sur le bas du « + » */
-  .tabbar .otModelBtn { left: auto; width: 128px; }
-  html:has(.otWrap:not(.hidden)) .tabbar .tabbarSlot { margin-right: calc(128px + 8px); }
-}
-html.otPrev .tabbar .otModelBtn { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-
 /* Fréquence (19 déc. 2026) : la barre de choix occupe la ligne de la rangée, à la place de l'activité et de la mesure ; la cellule fréquence reste à droite. Choix actif = bulle de verre neutre comme l'onglet actif des volets (jamais violet), inactifs sans fond. */
 .otBub.freqOpen > .otBub1, .otBub.freqOpen > .otTime { visibility: hidden; } /* ouverte, la barre des 4 choix prend aussi la place de la cellule fréquence : jamais deux fois la fréquence choisie */
-.tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h, 52px); padding: var(--bar-gap, 4px); gap: 0; } /* même rangée que la cellule fréquence (celle de .tabbarGraph) : de la gauche à la droite de la rangée (la cellule fréquence disparaît tant qu'elle est ouverte) */
-@media (orientation: landscape) and (max-height: 500px) { .tabbar .tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: 0; height: auto; } }
+.tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: 0; height: auto; padding: var(--bar-gap, 4px); gap: 0; } /* même rangée que la cellule fréquence (celle de .tabbarGraph) : de la gauche à la droite de la rangée (la cellule fréquence disparaît tant qu'elle est ouverte) */
 .otBand[data-k="freq"] .otBandItem { flex: 1 1 0; justify-content: center; padding: 0; height: 100%; border: 1px solid transparent; border-radius: 999px; color: var(--text-light); }
 .otBand[data-k="freq"] .otBandItem.on { background: var(--glass-bg); box-shadow: none; color: var(--text); -webkit-backdrop-filter: blur(.4px) saturate(1.1); backdrop-filter: blur(.4px) saturate(1.1); }
 

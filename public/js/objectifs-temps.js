@@ -26,7 +26,7 @@
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
-  var modBtn = null, asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -466,7 +466,7 @@
     }
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
-    placeTip(); if (modBtn && modBtn.align) modBtn.align();
+    placeTip();
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded || !!st.model);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
@@ -789,20 +789,6 @@
     });
     return out + '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 2) + '" font-size="11">' + esc(m.nom || '') + '</text>';
   }
-  function modFab() { // bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé, qui prend toute la place à droite du « + » tant que la Position est ouverte ; plus d'icône ni de N
-    var b = el('button', 'otModelBtn', tr('Modèle')); b.type = 'button';
-    b.addEventListener('click', modLibrary);
-    function align() { // même bord haut ET bas que le « + » (mesurés, marges et zone de sécurité comprises), sur tous les écrans
-      var fab = document.querySelector('.tabbar .tabFab'), bar = fab && fab.closest('.tabbar'); if (!fab || !bar) return;
-      var fr = fab.getBoundingClientRect(), br = bar.getBoundingClientRect(); if (!fr.height) return;
-      b.style.bottom = Math.max(0, Math.round((br.bottom - fr.bottom) * 100) / 100) + 'px'; b.style.height = Math.round(fr.height * 100) / 100 + 'px';
-    }
-    window.addEventListener('resize', align); window.addEventListener('orientationchange', align);
-    if (window.ResizeObserver) { var bar0 = document.querySelector('.tabbar'); if (bar0) new ResizeObserver(align).observe(bar0); }
-    b.align = align; window.requestAnimationFrame(align);
-    var n = document.getElementById('tabbarAi'); if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling); else document.body.appendChild(b);
-    return b;
-  }
   function modLibrary() {
     closeBand();
     modLoad().then(function () {
@@ -934,7 +920,6 @@
     timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Fréquence')); timeBtn.addEventListener('click', timeSheet);
     pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
     nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
-    modBtn = modFab();
     b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
     band = el('div', 'otBand cmpGlass');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
@@ -975,7 +960,7 @@
     if (!st.born) initState();
     st.shown = true; st.sheet = ''; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden');
-    applyView(true); if (modBtn && modBtn.align) modBtn.align(); prepare(); renderPill(); renderBubble(); draw();
+    applyView(true); prepare(); renderPill(); renderBubble(); draw();
     load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
   var prevOn = false, prevBar = null;
@@ -994,5 +979,5 @@
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
   function tryPre() { if (st.loaded || pre > 8) return; pre += 1; var p = null; try { p = TMT.getProfile && TMT.getProfile(); } catch (e) { p = null; } if (p && p.id && !st.shown) { if (!st.born) initState(); load(); } window.setTimeout(tryPre, 3000); }
   window.setTimeout(tryPre, 2000);
-  TMT.objectifsTemps = { tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  TMT.objectifsTemps = { openModels: modLibrary, tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();
