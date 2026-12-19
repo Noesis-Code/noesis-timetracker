@@ -185,3 +185,4 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 .otModLine { padding: 16px 0 8px; border-top: 1px solid var(--sep); }
 .otModPt { display: flex; align-items: center; gap: 8px; }
 .otModPt .otModIn { flex: 1; min-width: 0; }
+.otModRow .otModEd { margin-left: auto; flex: none; position: relative; z-index: 1; } /* ✎ à droite (R21) */
