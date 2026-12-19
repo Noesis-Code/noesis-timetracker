@@ -2995,21 +2995,32 @@
 
   // ===================== CHRONO =====================
   // Transformation de l'anneau (19 déc. 2026, Émilien) : au passage Répartition <-> chrono en marche, l'ancien anneau est copié au même endroit (mêmes coordonnées, 200 px) et s'estompe en 300 ms ; coupure nette si l'animation est réduite.
-  function ringGhost(fromSvg, toArea) {
+  var RING_FADE_MS = 300, pendingRingGhost = null;
+  function ringGhost(fromSvg, toArea, elapsedMs) {
     if (!fromSvg || !toArea) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var left = RING_FADE_MS - (elapsedMs || 0);
+    if (left <= 0) return;
     var g = document.createElement('div');
     g.className = 'ringGhost';
     g.setAttribute('aria-hidden', 'true');
+    if (elapsedMs) g.style.animationDelay = '-' + elapsedMs + 'ms';
     g.appendChild(fromSvg.cloneNode(true));
     toArea.appendChild(g);
-    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400);
+    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, left + 50);
+  }
+  // Retour à la Répartition : loadPie() redessine l'anneau de repos ; le fantôme est reposé sur le nouveau dessin (animation reprise là où elle en est).
+  function applyPendingRingGhost() {
+    if (!pendingRingGhost) return;
+    var p = pendingRingGhost, el = Date.now() - p.t0;
+    ringGhost(p.svg, document.querySelector('#statsPie .pieChartArea'), el);
+    if (el >= RING_FADE_MS) pendingRingGhost = null;
   }
   function showChronoBlock(which) {
     var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
     var idleSvg = document.querySelector('#statsPie .pieSvg'), runSvg = $('liveRing');
     if (which === 'chronoRunning' && wasIdle) ringGhost(idleSvg, $('liveRingArea'));
-    else if (which === 'chronoIdle' && wasRunning) setTimeout(function () { ringGhost(runSvg.cloneNode(true), document.querySelector('#statsPie .pieChartArea')); }, 0);
+    else if (which === 'chronoIdle' && wasRunning) { pendingRingGhost = { svg: runSvg.cloneNode(true), t0: Date.now() }; setTimeout(applyPendingRingGhost, 0); }
     ['chronoIdle', 'chronoRunning'].forEach(function (id) {
       $(id).classList.toggle('hidden', id !== which);
     });
@@ -3313,7 +3324,7 @@
         btn.setAttribute('aria-expanded', 'false');
         var labelSpan = document.createElement('span');
         labelSpan.textContent = labelFor(state.current) || (container.id === 'chronoCategoryPicker' ? t('Sélectionner un pôle') : t('Aucun pôle sélectionné...'));
-        if (container.id === 'chronoCategoryPicker') btn.classList.add('cmpGlassFort');
+        if (container.id === 'chronoCategoryPicker') btn.classList.add('cmpGlass');
         btn.appendChild(labelSpan);
         btn.appendChild(TMT.ui.chev(false));
         btn.addEventListener('click', function () {
@@ -3329,7 +3340,7 @@
       }
 
       var panel = document.createElement('div');
-      panel.className = 'categoryPickerPanel';
+      panel.className = 'categoryPickerPanel' + (container.id === 'chronoCategoryPicker' ? ' cmpGlass' : ''); // menu du Chrono en marche : même verre liquide que les cases (demande d'Émilien, 19 déc. 2026)
 
       if (state.drill) {
         var back = document.createElement('button');
@@ -4262,6 +4273,7 @@
         currentPiePeriod = first || 'year';
       }
       showPie();
+      applyPendingRingGhost();
     }).catch(function () { /* hors ligne : la Répartition garde son dernier dessin */ });
   }
   function nextPie() {

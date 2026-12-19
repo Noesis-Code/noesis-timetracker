@@ -498,6 +498,10 @@ body { isolation: isolate; }
 #chronoCategoryMsg:empty { display: none; }
 /* Transformation de l'anneau (clic sur une activité / arrêt) : l'ancien anneau s'estompe sur place en 300 ms. */
 .ringGhost { position: absolute; inset: 0; pointer-events: none; animation: ringGhostOut .3s ease forwards; }
+/* Case et menu du pôle : verre standard .cmpGlass (jetons --glass-*), à la place du fond sombre de verre-calme.css */
+:root:root #chronoRunning :is(.categoryPickerBtn, .categoryPickerPanel) { background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+#chronoRunning .categoryPickerPanel { margin-top: 8px; border-radius: 12px; }
+#chronoHistorySection { margin-bottom: calc(var(--bar-h, 52px) + 48px); } /* Historique ne touche jamais la barre flottante du bas, même défilé jusqu'au bout */
 .ringGhost svg { width: 100%; height: 100%; display: block; }
 @keyframes ringGhostOut { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ringGhost { display: none; } }
