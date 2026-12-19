@@ -472,7 +472,14 @@ body { isolation: isolate; }
    restent génériques ailleurs, ex. « Confirmer l'arrêt »). */
 #activityButtons { gap: 14px; }
 #activityButtons .activityChoiceBtn { min-height: 58px; padding: 0 20px; border-radius: var(--radius-lg); font-weight: 600; }
-#activityButtons.activityGrid--2 .activityChoiceBtn { padding: 0 12px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 19 déc. 2026 (Émilien) : nom (16 px gras) + « temps · % » (13 px, 400) de la période de l'anneau. cellule pleine largeur : nom à gauche, chiffres à droite ; demi-largeur : chiffres sous le nom ; sans temps : titre seul, centré verticalement. */
+#activityButtons .activityChoiceBtn { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+#activityButtons .activityChoiceName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#activityButtons .activityChoiceStat { flex: none; font-size: 13px; font-weight: 400; white-space: nowrap; }
+#activityButtons.activityGrid--2 .activityChoiceBtn { padding: 0 12px; }
+#activityButtons.activityGrid--2 .activityChoiceBtn:not(.activityChoiceBtn--full) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+#activityButtons.activityGrid--2 .activityChoiceBtn:not(.activityChoiceBtn--full) :is(.activityChoiceName, .activityChoiceStat) { max-width: 100%; }
+#activityButtons .activityChoiceBtn--full { grid-column: 1 / -1; }
 
 /* ===== Chrono ===== */
 .chronoBlock { text-align: center; margin: 20px 0; }
@@ -502,7 +509,7 @@ body { isolation: isolate; }
 }
 .stepLabel { font-weight: bold; margin: 16px 0 8px; }
 .activityGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-/* 19 déc. 2026 (Émilien) : jusqu'à 6 activités en UNE colonne ; au-delà (12 au plus), deux colonnes de même largeur, remplies ligne par ligne ; un nombre impair laisse la dernière cellule à gauche, à la largeur d'une colonne. */
+/* 19 déc. 2026 (Émilien) : toujours 6 rangées ; au-delà de 6 activités, les 2×(n−6) dernières se séparent en 2 colonnes (grille de 2 colonnes, les autres cellules la traversent : .activityChoiceBtn--full). */
 .activityGrid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .activityChoiceBtn {
   padding: 18px; font-size: 17px; font-weight: bold; border: none; border-radius: var(--radius-lg);

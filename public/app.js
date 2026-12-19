@@ -2998,18 +2998,34 @@
     if (which === 'chronoIdle') loadPie();
   }
 
+  var pieByActivity = {};
   function renderActivityGrid() {
     var box = $('activityButtons');
     box.innerHTML = '';
     $('noActivitiesHint').classList.toggle('hidden', activitiesCache.length > 0);
     box.classList.toggle('activityGrid--2', activitiesCache.length > 6); // au-delà de 6 activités : deux colonnes (styles.css)
-    activitiesCache.forEach(function (a) {
+    // 6 rangées au plus : au-delà de 6 activités, les 2k dernières (k = n − 6) passent en 2 colonnes, les (12 − n) premières restent pleine largeur.
+    var nAct = activitiesCache.length;
+    activitiesCache.forEach(function (a, i) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'activityChoiceBtn';
       btn.style.backgroundColor = a.color;
       btn.style.color = 'var(--bg)'; // titres des activités du Chrono : en creux (toléré par Émilien, 5 déc. 2026)
-      btn.textContent = a.name;
+      // Nom + « temps · % » de la période de l'anneau (19 déc. 2026, Émilien) ; sans temps : le titre reste seul, centré.
+      var st = pieByActivity[a.id];
+      var name = document.createElement('span');
+      name.className = 'activityChoiceName';
+      name.textContent = a.name;
+      btn.appendChild(name);
+      if (st && st.seconds >= 60) {
+        var stat = document.createElement('span');
+        stat.className = 'activityChoiceStat';
+        stat.textContent = formatHMStats(st.seconds) + ' · ' + st.percent + ' %';
+        btn.appendChild(stat);
+        btn.classList.add('hasStat');
+      }
+      if (nAct <= 6 || i < 12 - nAct) btn.classList.add('activityChoiceBtn--full');
       btn.addEventListener('click', function () { startActivity(a); });
       box.appendChild(btn);
     });
@@ -4206,7 +4222,12 @@
     var bStart = breakdown.start;
     var bEnd = breakdown.end;
     ensureCategoryGate(bStart, bEnd, function () { renderPieBreakdown(data); });
+    // Cellules d'activité du Chrono : mêmes chiffres que l'anneau (même source), repeintes avec lui.
+    pieByActivity = {};
+    (breakdown.activities || []).forEach(function (a) { if (a.activityId != null) pieByActivity[a.activityId] = a; });
+    if ($('activityButtons')) renderActivityGrid();
     renderPie(breakdown.activities || [], breakdown.totalSeconds, {
+      noLegend: true, noCenterLabel: true,
       canTap: function (a) { return csCanOpen(a.activityId, bStart, bEnd); },
       onActivityTap: function (a) {
         if (!bStart || !bEnd) return;
@@ -4335,7 +4356,7 @@
       centerLabel.textContent = ids.centerOverride.label || '';
     } else {
       centerVal.textContent = formatHMStats(totalSeconds);
-      centerLabel.textContent = 'total';
+      centerLabel.textContent = (ids && ids.noCenterLabel) ? '' : 'total';
     }
 
     var angle = -Math.PI / 2; // départ à midi, sens horaire
@@ -4390,6 +4411,7 @@
 
     // Légende toujours présente dès 2 activités — seule couleur ne suffit
     // jamais pour identifier une part (voir dataviz : legend obligatoire).
+    if (ids && ids.noLegend) return;
     var legend = document.createElement('div');
     legend.className = 'pieLegend';
     legendItems.forEach(function (a) {
