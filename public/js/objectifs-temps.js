@@ -199,18 +199,22 @@
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   // ---------- Chrono : tracé dédié (lignes par activité + total blanc, ou barres empilées) ----------
   var chBars = [], chTip = null, tipEl = null, tipKey = '', CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
-  function chRows(c) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
+  function chRows(c, ext) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
     var ds = {};
     c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; if (!Lk.L.cov) r.t += p.own; } }); }); // le total ne compte pas deux fois : une ligne couverte par une autre (pôle sous son activité, secteur sous son pôle) n'y entre pas
     var rows = Object.keys(ds).map(function (k) { return ds[k]; }).sort(function (a, b) { return a.d - b.d; });
     rows.forEach(function (r) { r.x = c.pos(r.d); });
-    return rows.filter(function (r) { return r.x > -60 && r.x < c.W + 60; });
+    var ok = function (r) { return r.x > -60 && r.x < c.W + 60; };
+    if (!ext) return rows.filter(ok);
+    var a = -1, b = -1; rows.forEach(function (r, i) { if (ok(r)) { if (a < 0) a = i; b = i; } });
+    if (a < 0) { var k = 0; while (k < rows.length && rows[k].x <= -60) k++; return k > 0 && k < rows.length ? rows.slice(k - 1, k + 1) : []; } // aucune ligne dans la fenêtre : les deux paliers qui l'encadrent
+    return rows.slice(Math.max(0, a - 1), b + 2); // + le palier voisin de chaque côté : les segments gardent leur vraie pente jusqu'au bord, jamais à plat
   }
   function fmtA(v) { var r = Math.round(v * 100) / 100; return Math.abs(r - Math.round(r)) < 1e-6 ? fmt(r) : String(r).replace('.', ','); } // étiquette d'axe : décimales gardées (1,5 et non 2)
   function hh(v) { return (Math.round(v * 10) / 10 + '').replace('.', ',') + ' h'; }
   function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
   function chronoPaint(c) {
-    var rows = chRows(c), out = '', i; chBars = [];
+    var rows = chRows(c), lrows = chRows(c, true), out = '', i; chBars = [];
     if (st.cstyle === 'B') {
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
       rows.forEach(function (r) {
@@ -221,8 +225,9 @@
     }
     var tEnd = Math.min(c.pos(0), c.xR); // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
-      if (rows.length < 2) return;
-      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).concat(tEnd > rows[rows.length - 1].x ? [tEnd + ',' + c.yS(rows[rows.length - 1].v[k] || 0)] : []).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
+      if (lrows.length < 2) return;
+      var lastAll = lrows[lrows.length - 1];
+      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + lrows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).concat(lastAll.x < c.xR && tEnd > lastAll.x ? [tEnd + ',' + c.yS(lastAll.v[k] || 0)] : []).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
     });
     var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
     var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
