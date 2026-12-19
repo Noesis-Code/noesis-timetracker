@@ -88,12 +88,14 @@ const PROTOCOLE = [
   '{"type":"objectif","activityId":N,"niveau":"pole|secteur","pole":"pôle","secteur":"secteur si niveau secteur","titre":"…","fin":"AAAA-MM-JJ","heures_par_semaine":null} — NOUVEL objectif de l\'arbre (case libre seulement ; échéance future, 15 ans au plus) ;',
   '{"type":"objectif_echeance","objectifId":N,"fin":"AAAA-MM-JJ"} — change l\'échéance d\'un objectif existant de la liste ci-dessus (objectifId) ;',
   '{"type":"aller","cible":"temps|graphique|modeles|nouveau_modele|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique ; nouveau_modele = ouvre la fiche vide d\'un nouveau modèle). Disponible depuis n\'importe quel volet.',
+  '{"type":"modele","nom":"…","lignes":[{"nom":"…","points":[{"d":"AAAA-MM-JJ","v":25}]}]} — (volet Graphique) remplit la FICHE du modèle que l\'utilisateur a ouverte : donnez le modèle COMPLET après vos changements (lignes = sources, pertes… ; points = date + valeur, 8 lignes et 24 points par ligne au plus). Il s\'affiche tout de suite dans la fiche, sans rien enregistrer (l\'utilisateur enregistre lui-même) : dites que vous l\'avez ajouté à la fiche. N\'inventez aucun chiffre : prenez ceux de l\'utilisateur et demandez ce qui manque ;',
   'Dans le volet Objectifs, discutez de la planification avec l\'utilisateur (but, échéances, charge) avant de proposer ; au plus 3 éléments ACTIONS par réponse. Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
 ].join('\n');
 function objectifsCtx(userId) {
   try { return objectifs.liste(userId, 'en_cours').slice(0, 25).map((o) => 'objectifId ' + o.id + ' : « ' + o.title + ' » (' + (o.activity && o.activity.name) + ', ' + o.level + (o.poleKey ? ' ' + o.poleKey : '') + (o.categoryKey ? '/' + o.categoryKey : '') + ', échéance ' + o.endDate + ')').join(' | ') || 'aucun'; } catch (e) { return 'illisibles'; }
 }
-function systemPrompt(userId, volet, tz) {
+function modeleCtx(m) { return m ? 'Fiche de modèle ouverte chez l\'utilisateur (non enregistrée) : ' + JSON.stringify(m) + '.' : 'Aucune fiche de modèle n\'est ouverte.'; }
+function systemPrompt(userId, volet, tz, modele) {
   const now = localNow(tz);
   const acts = activitiesOf(userId).map((a) => a.name + ' (activityId ' + a.id + ' ; pôles/secteurs : ' + (catsOf(a.id).join(', ') || 'aucun') + ')').join(' | ') || 'aucune';
   return [
@@ -101,6 +103,7 @@ function systemPrompt(userId, volet, tz) {
     'Volet actuel de la discussion : ' + VOLETS[volet] + '. Date et heure locales : ' + now.text + ' (décalage ' + now.offset + ', fuseau ' + tz + '). Activités de l\'utilisateur : ' + acts + '. Objectifs en cours : ' + objectifsCtx(userId) + '.',
     'Règles : vouvoyez toujours ; répondez en français, en 1 à 4 phrases courtes ; ne dites jamais « IA » ni « écrivez », parlez de « Noèsis ». Vous INFORMEZ et PROPOSEZ, vous n\'avez rien modifié et ne dites jamais que c\'est fait : toute écriture (temps, dépense, tâche, modèle) sera proposée à l\'utilisateur puis validée par lui. N\'inventez ni chiffre ni donnée.',
     PROTOCOLE,
+    volet === 'graphique' ? modeleCtx(modele) : '',
     'Si une pièce jointe est un reçu ou une facture, résumez ce que vous y lisez (commerçant, date, montant) et dites que vous pouvez le proposer en dépense.',
   ].join('\n');
 }
@@ -122,7 +125,7 @@ async function callModel(userId, system, messages) {
     const res = await aibudget.fetchAnthropic('discussion', 'https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: controller.signal,
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: aimodels.strongModel(), max_tokens: 1000, temperature: 0.3, system, messages }),
+      body: JSON.stringify({ model: aimodels.strongModel(), max_tokens: 1600, temperature: 0.3, system, messages }),
     }, userId);
     if (!res.ok) throw new Error('Anthropic HTTP ' + res.status);
     const body = await res.json();
@@ -131,6 +134,17 @@ async function callModel(userId, system, messages) {
   } finally { clearTimeout(timer); }
 }
 
+function cleanModele(a) { // valide un modèle (fiche) : texte court, dates ISO, nombres finis
+  if (!a || typeof a !== 'object') return null;
+  const nom = String(a.nom == null ? '' : a.nom).trim().slice(0, 80), lignes = [];
+  (Array.isArray(a.lignes) ? a.lignes : []).slice(0, 8).forEach((l) => {
+    if (!l || typeof l !== 'object') return;
+    const pts = [];
+    (Array.isArray(l.points) ? l.points : []).slice(0, 24).forEach((p) => { if (p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.d)) && Number.isFinite(Number(p.v))) pts.push({ d: String(p.d), v: Number(p.v) }); });
+    lignes.push({ nom: String(l.nom == null ? '' : l.nom).trim().slice(0, 80), points: pts });
+  });
+  return lignes.length ? { nom, lignes } : null;
+}
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const ALLER = ['temps', 'graphique', 'modeles', 'nouveau_modele', 'objectifs', 'taches'];
 function member(userId, aid) { const id = Number(aid); return Number.isInteger(id) ? db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE a.id = ? AND m.userId = ?').get(id, userId) : null; }
@@ -152,6 +166,7 @@ function parseActions(userId, raw, tz) {
   (Array.isArray(arr) ? arr : []).slice(0, 3).forEach((a) => {
     try {
       if (!a || typeof a !== 'object') return;
+      if (a.type === 'modele') { const mo = cleanModele(a); if (mo) out.push({ type: 'modele', status: 'done', titre: 'Fiche du modèle', apres: (mo.nom || 'Sans nom') + ' · ' + mo.lignes.length + ' ligne(s) · ' + mo.lignes.reduce((n, l) => n + l.points.length, 0) + ' point(s)', data: mo }); return; }
       if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', nouveau_modele: 'Nouveau modèle', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
       if (a.type === 'objectif_echeance') {
         const o = objectifs.liste(userId, 'en_cours').find((x) => x.id === Number(a.objectifId)); if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.fin)) || a.fin === o.endDate) return;
@@ -225,7 +240,7 @@ function decide(userId, messageId, index, accept) {
 }
 
 // Envoie un message ; renvoie { messages: [message de l'utilisateur, réponse de Noèsis] } ou { messages: [..], notice } si l'IA est indisponible.
-async function send(userId, volet, rawText, rawFiles, rawTz) {
+async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
   checkVolet(volet);
   const text = String(rawText || '').trim().slice(0, MAX_TEXT), files = cleanFiles(rawFiles);
   if (!text && !files.length) throw bad('Message vide.');
@@ -240,7 +255,7 @@ async function send(userId, volet, rawText, rawFiles, rawTz) {
   if (merged.length && merged[merged.length - 1].role === 'user') merged.pop(); // alternance stricte : on repart d'un dernier message de Noèsis
   merged.push({ role: 'user', content: blocks(text, files) });
   try {
-    const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
+    const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz, volet === 'graphique' ? cleanModele(rawModele) : null), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
     if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
     const rt = new Date().toISOString();
     const rid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, proposals, createdAt) VALUES (?,?,?,?,?,?)').run(userId, volet, 'assistant', reply, parsed.proposals ? JSON.stringify(parsed.proposals) : null, rt).lastInsertRowid;

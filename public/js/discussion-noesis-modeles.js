@@ -9,31 +9,40 @@
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function vide() { return { id: null, nom: '', donnees: { lignes: [{ nom: '', points: [{ d: '', v: '' }] }] } }; }
 
-  // host = { page2, page3, go(i), close() } fournis par la fenêtre.
+  // host = { page, go(i), close() } fournis par la fenêtre. UNE seule page (la 2e) : liste des modèles, ou fiche du modèle en cours (view). La fiche vit tant que la fenêtre vit : rien n'est enregistré avant « Enregistrer ».
   function attach(host) {
-    var models = [], draft = null, base = '', view = 'fiche', msg = '', exp = null, both = false;
+    var models = [], draft = null, base = '', view = 'liste', msg = '', exp = null, both = false;
 
     function load() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { models = Array.isArray(d) ? d : []; }, function () { models = models || []; }); }
     function dirty() { return !!draft && JSON.stringify(draft) !== base; }
-    function select(m) { draft = m ? copy(m) : null; base = JSON.stringify(draft); view = 'fiche'; msg = ''; exp = null; both = false; page3(); }
+    function render() { if (view === 'liste' || !draft) { view = 'liste'; page2(); } else page3(); }
+    function select(m) { if (!(draft && m && draft.id === m.id)) { draft = m ? copy(m) : null; base = JSON.stringify(draft); } view = 'fiche'; msg = ''; exp = null; both = false; page3(); }
 
     // ---------- Page 2 : bibliothèque ----------
     function page2() {
-      var p = host.page2; p.textContent = '';
+      var p = host.page; p.textContent = '';
       var box = el('div', 'dnPageBox'); p.appendChild(box);
       box.appendChild(el('div', 'dnPageTitle', tr('Modèles')));
-      if (!models.length) box.appendChild(el('p', 'hint dnNotice', tr('Aucun modèle pour l’instant.')));
+      if (draft && !draft.id) { var cur = el('button', 'dnRow on'); cur.type = 'button'; var ct = el('span', 'dnRowTxt'); ct.appendChild(el('span', 'dnRowTitle', draft.nom || tr('Nouveau modèle'))); ct.appendChild(el('span', 'dnRowSub', tr('Non enregistré'))); cur.appendChild(ct); cur.appendChild(el('span', 'dnDot')); cur.addEventListener('click', function () { view = 'fiche'; page3(); }); box.appendChild(cur); }
+      if (!models.length && !draft) box.appendChild(el('p', 'hint dnNotice', tr('Aucun modèle pour l’instant.')));
       models.forEach(function (m) {
         var b = el('button', 'dnRow' + (draft && draft.id === m.id ? ' on' : '')); b.type = 'button';
         var t = el('span', 'dnRowTxt'); t.appendChild(el('span', 'dnRowTitle', m.nom || tr('Sans nom'))); t.appendChild(el('span', 'dnRowSub', ((m.donnees && m.donnees.lignes) || []).length + ' ' + tr('lignes'))); b.appendChild(t);
         if (draft && draft.id === m.id) b.appendChild(el('span', 'dnDot'));
-        b.addEventListener('click', function () { select(m); host.go(2); });
+        b.addEventListener('click', function () { select(m); });
         box.appendChild(b);
       });
       var add = el('button', 'dnBtn dnBtnWide', '+ ' + tr('Nouveau modèle')); add.type = 'button'; add.addEventListener('click', function () { nouveau(); });
       box.appendChild(add);
     }
-    function nouveau() { draft = vide(); base = JSON.stringify(vide()) + 'neuf'; view = 'fiche'; msg = ''; exp = null; both = false; page3(); host.go(2); }
+    function nouveau() { draft = vide(); base = JSON.stringify(vide()) + 'neuf'; view = 'fiche'; msg = ''; exp = null; both = false; page3(); host.go(1); }
+    // Noèsis remplit la fiche ouverte (ou en ouvre une) : rien n'est enregistré, l'utilisateur garde la main et enregistre lui-même.
+    function applique(d) {
+      var lignes = (d.lignes || []).map(function (l) { return { nom: l.nom || '', points: (l.points && l.points.length ? l.points : [{ d: '', v: '' }]).map(function (p) { return { d: p.d, v: p.v }; }) }; });
+      if (!draft) { draft = vide(); base = JSON.stringify(vide()) + 'neuf'; }
+      draft.nom = d.nom || draft.nom; draft.donnees = { lignes: lignes }; view = 'fiche'; msg = ''; exp = null; both = false; page3();
+    }
+    function snapshot() { return view !== 'liste' && draft ? payload() : null; }
 
     // ---------- Page 3 : fiche ----------
     function field(cls, val, ph, type, set) { var i = el('input', cls); i.type = type || 'text'; i.value = val == null ? '' : val; i.placeholder = ph || ''; i.addEventListener('input', function () { set(i.value); refreshBtns(); }); return i; }
@@ -42,7 +51,7 @@
     function payload() { return { nom: draft.nom, donnees: { lignes: draft.donnees.lignes.map(function (l) { return { nom: l.nom, points: l.points.filter(function (p) { return p.d && p.v !== '' && p.v != null; }).map(function (p) { return { d: p.d, v: Number(p.v) }; }) }; }) } }; }
     function save() { // Promise du modèle enregistré
       return TMT.api(draft.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (draft.id ? '/' + draft.id : ''), payload()).then(function (m) {
-        return load().then(function () { var s = (m && m.id) ? models.filter(function (x) { return x.id === m.id; })[0] : null; if (s) { draft = copy(s); base = JSON.stringify(draft); } page2(); return draft; });
+        return load().then(function () { var s = (m && m.id) ? models.filter(function (x) { return x.id === m.id; })[0] : null; if (s) { draft = copy(s); base = JSON.stringify(draft); } render(); return draft; });
       });
     }
     function fail(e) { msg = (e && e.message) || tr('Impossible pour l’instant.'); page3(); }
@@ -52,10 +61,11 @@
     }
     function ensureSaved() { return dirty() || !draft.id ? save() : Promise.resolve(draft); }
     function page3() {
-      var p = host.page3; p.textContent = ''; btnsRef = null;
+      var p = host.page; p.textContent = ''; btnsRef = null;
       var box = el('div', 'dnPageBox'); p.appendChild(box);
-      if (!draft) { box.appendChild(el('p', 'hint dnNotice dnInvite', tr('Choisissez un modèle dans la bibliothèque, ou créez-en un.'))); return; }
+      if (!draft) { view = 'liste'; page2(); return; }
       if (view === 'export') { exportView(box); return; }
+      var top = el('button', 'dnMini', '‹ ' + tr('Modèles')); top.type = 'button'; top.addEventListener('click', function () { view = 'liste'; page2(); }); box.appendChild(top);
       box.appendChild(field('dnIn dnInName', draft.nom, tr('Nom du modèle'), 'text', function (v) { draft.nom = v; }));
       draft.donnees.lignes.forEach(function (l, li) {
         var card = el('div', 'dnLine');
@@ -84,7 +94,7 @@
       box.appendChild(acts);
       if (draft.id) {
         var del = el('button', 'dnMini', tr('Supprimer ce modèle')); del.type = 'button';
-        del.addEventListener('click', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + draft.id).then(function () { draft = null; base = ''; return load(); }).then(function () { page2(); page3(); host.go(1); }, fail); }); });
+        del.addEventListener('click', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + draft.id).then(function () { draft = null; base = ''; view = 'liste'; return load(); }).then(function () { page2(); host.go(1); }, fail); }); });
         box.appendChild(del);
       }
     }
@@ -122,7 +132,7 @@
       TMT.api('POST', '/api/discussion-noesis/modele-export', { modelId: draft.id, activityId: exp.a.id, poleKey: exp.p.id, apply: false }).then(function (r) { exp.rows = r.lignes || []; page3(); }, function (e) { exp.rows = []; msg = (e && e.message) || ''; page3(); });
     }
 
-    return { refresh: function () { return load().then(function () { page2(); page3(); }); }, nouveau: nouveau, bibliotheque: function () { host.go(1); } };
+    return { refresh: function () { return load().then(render); }, nouveau: nouveau, applique: applique, snapshot: snapshot, bibliotheque: function () { view = 'liste'; page2(); host.go(1); } };
   }
   TMT.dnModeles = { attach: attach };
 })();

@@ -71,7 +71,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.classList.contains('hidden')) hide(); });
     send.addEventListener('mousedown', function (e) { e.preventDefault(); });
     send.addEventListener('click', envoyer);
-    text.addEventListener('input', fit); text.addEventListener('focus', function () { window.setTimeout(function () { kb(); scrollEnd(); }, 300); });
+    text.addEventListener('input', fit); text.addEventListener('focus', function () { [100, 350, 700].forEach(function (d) { window.setTimeout(kb, d); }); }); text.addEventListener('blur', function () { window.setTimeout(kb, 150); });
     var vv = window.visualViewport; if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
     text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
   }
@@ -113,7 +113,7 @@
   function paged(on) { // 3 pages seulement dans le Graphique ; les autres volets restent à une page
     ui.dots.classList.toggle('hidden', !on); ui.root.classList.toggle('dnPaged', on);
     if (!on) { ui.page = 0; ui.pg.forEach(function (p, k) { p.classList.toggle('hidden', k !== 0); }); ui.root.classList.add('dnP0'); return; }
-    if (!modeles && TMT.dnModeles) modeles = TMT.dnModeles.attach({ page2: ui.pg[1], page3: ui.pg[2], go: showPage, close: hide });
+    if (!modeles && TMT.dnModeles) modeles = TMT.dnModeles.attach({ page: ui.pg[1], go: showPage, close: hide });
     if (modeles) modeles.refresh();
     if (!pagerBound && TMT.slidePager) {
       pagerBound = true;
@@ -122,16 +122,16 @@
     showPage(0);
   }
   function aller(cible) { // conduit à l'écran voulu, depuis n'importe quel volet
-    if ((cible === 'modeles' || cible === 'nouveau_modele') && volet === 'graphique' && modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else showPage(1); return; }
+    if ((cible === 'modeles' || cible === 'nouveau_modele') && volet === 'graphique' && modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else { modeles.bibliotheque(); } return; }
     var tab = { temps: 'chrono', graphique: 'bilan', modeles: 'bilan', objectifs: 'objectives', taches: 'tasks' }[cible], b = tab && document.querySelector('.tabbar .tabBtn[data-tab="' + tab + '"]');
     hide(); if (b) b.click();
-    if (cible === 'modeles' || cible === 'nouveau_modele') window.setTimeout(function () { show(); allerVolet('graphique'); if (modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else showPage(1); } }, 500); // depuis un autre volet : on passe au Graphique puis la fenêtre s'ouvre sur ses pages
+    if (cible === 'modeles' || cible === 'nouveau_modele') window.setTimeout(function () { show(); allerVolet('graphique'); if (modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else modeles.bibliotheque(); } }, 500); // depuis un autre volet : on passe au Graphique puis la fenêtre s'ouvre sur ses pages
   }
   function proposal(m, p, i) {
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
     if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
-    var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : 'Aller à'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
-    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : 'Enregistré'))); return box; }
+    var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : p.type === 'aller' ? 'Aller à' : 'Contenu'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
+    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Ajouté à la fiche (non enregistré) : balayez vers la gauche' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
     var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
     ok.type = 'button'; no.type = 'button';
@@ -148,10 +148,16 @@
   // Zone d'écriture : le texte grandit vers le haut jusqu'à 120 px, puis défile dans la cellule.
   function fit() { var t = ui.text; t.style.height = 'auto'; var h = Math.min(t.scrollHeight, 120); t.style.height = Math.max(36, h) + 'px'; t.style.overflowY = t.scrollHeight > 120 ? 'auto' : 'hidden'; }
   // Clavier ouvert : la fenêtre se cale sur la zone visible, la barre d'écriture reste au-dessus du clavier.
+  var kbBase = 0, kbW = 0;
   function kb() {
     if (!ui || ui.root.classList.contains('hidden')) return;
-    var vv = window.visualViewport, open = !!vv && (window.innerHeight - vv.height) > 120;
+    var vv = window.visualViewport; if (!vv) return;
+    if (window.innerWidth !== kbW) { kbW = window.innerWidth; kbBase = 0; }
+    var open = ui.root.classList.contains('dnKb');
+    if (!open) kbBase = Math.max(kbBase, window.innerHeight, vv.height); // hauteur sans clavier (sur Android la fenêtre elle-même rétrécit : on garde la plus grande vue)
+    open = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen');
     ui.root.style.top = open ? vv.offsetTop + 'px' : ''; ui.root.style.height = open ? vv.height + 'px' : ''; ui.root.classList.toggle('dnKb', open);
+    if (open) scrollEnd();
   }
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   function draw(list) {
@@ -206,9 +212,9 @@
     var sent = files.slice(), wait = el('div', 'discussionMsg feedPost dnMsg dnNoesis dnWait', tr('Noèsis réfléchit…'));
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); ui.thread.appendChild(wait); scrollEnd();
     ui.text.value = ''; fit(); files = []; drawChips();
-    TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })() }).then(function (r) {
+    TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: (volet === 'graphique' && modeles) ? modeles.snapshot() : undefined }).then(function (r) {
       wait.remove();
-      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); }
+      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && modeles) modeles.applique(p.data); }); } // la fiche se remplit tout de suite ; rien n'est enregistré
       else if (r.messages && r.messages[0]) { /* pas de réponse : l'avis s'affiche */ }
       if (r.notice) notice(r.notice);
     }, function (e) { wait.remove(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); })
