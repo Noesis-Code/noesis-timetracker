@@ -466,7 +466,7 @@
     }
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
-    placeTip();
+    placeTip(); if (modBtn && modBtn.align) modBtn.align();
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded || !!st.model);
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
@@ -792,6 +792,14 @@
   function modFab() { // bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé, qui prend toute la place à droite du « + » tant que la Position est ouverte ; plus d'icône ni de N
     var b = el('button', 'otModelBtn', tr('Modèle')); b.type = 'button';
     b.addEventListener('click', modLibrary);
+    function align() { // même bord haut ET bas que le « + » (mesurés, marges et zone de sécurité comprises), sur tous les écrans
+      var fab = document.querySelector('.tabbar .tabFab'), bar = fab && fab.closest('.tabbar'); if (!fab || !bar) return;
+      var fr = fab.getBoundingClientRect(), br = bar.getBoundingClientRect(); if (!fr.height) return;
+      b.style.bottom = Math.max(0, Math.round((br.bottom - fr.bottom) * 100) / 100) + 'px'; b.style.height = Math.round(fr.height * 100) / 100 + 'px';
+    }
+    window.addEventListener('resize', align); window.addEventListener('orientationchange', align);
+    if (window.ResizeObserver) { var bar0 = document.querySelector('.tabbar'); if (bar0) new ResizeObserver(align).observe(bar0); }
+    b.align = align; window.requestAnimationFrame(align);
     var n = document.getElementById('tabbarAi'); if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling); else document.body.appendChild(b);
     return b;
   }
@@ -967,7 +975,7 @@
     if (!st.born) initState();
     st.shown = true; st.sheet = ''; anc = null; vel = 0; down = 0;
     wrap.classList.remove('hidden');
-    applyView(true); prepare(); renderPill(); renderBubble(); draw();
+    applyView(true); if (modBtn && modBtn.align) modBtn.align(); prepare(); renderPill(); renderBubble(); draw();
     load(); // actualisation discrète : ce qui est déjà en mémoire s'affiche tout de suite
   }
   var prevOn = false, prevBar = null;

@@ -186,7 +186,7 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 .otModRow .otModEd { margin-left: auto; flex: none; position: relative; z-index: 1; } /* ✎ à droite (R21) */
 
 /* Bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé (jetons --text / --on-action, comme les boutons violets pleins mais blancs), à droite du « + » ; le N de la barre est masqué dans la Position. Comme le N, il cède la place à la barre « Ajoute une prévision » en Prévision. */
-.tabbar .otModelBtn { display: none; position: absolute; z-index: 5; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); left: calc(16px + var(--bar-h) + 8px); height: var(--bar-h); padding: 0 16px; box-sizing: border-box; border: 1px solid transparent; border-radius: 999px; background: var(--text); color: var(--on-action); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: auto; }
+.tabbar .otModelBtn { display: none; position: absolute; z-index: 2; right: 16px; bottom: max(16px, env(safe-area-inset-bottom, 0px)); left: calc(16px + var(--bar-h) + 8px); height: var(--bar-h); padding: 0 16px; box-sizing: border-box; border: 1px solid transparent; border-radius: 999px; background: var(--text); color: var(--on-action); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: auto; }
 html:has(.otWrap:not(.hidden)) .tabbar #tabbarAi { display: none; }
 html:has(.otWrap:not(.hidden)) .tabbar .otModelBtn { display: block; }
 html:has(.otWrap:not(.hidden)) .tabbar .tabbarSlot { margin-right: calc(var(--bar-h) + 8px); } /* le bouton long est posé sur la rangée : la place de l'ancien rond reste réservée à la barre du haut, qui garde sa largeur */
