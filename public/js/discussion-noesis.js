@@ -42,7 +42,7 @@
     tag.addEventListener('click', function () { var o = menu.classList.contains('hidden'); menu.classList.toggle('hidden', !o); tag.setAttribute('aria-expanded', o ? 'true' : 'false'); });
     Object.keys(TITRES).forEach(function (k) {
       var it = el('button', 'dnMenuItem', tr(TITRES[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('data-volet', k);
-      it.addEventListener('click', function () { menu.classList.add('hidden'); tag.setAttribute('aria-expanded', 'false'); aller(k); });
+      it.addEventListener('click', function () { menu.classList.add('hidden'); tag.setAttribute('aria-expanded', 'false'); allerVolet(k); });
       menu.appendChild(it);
     });
     close.addEventListener('click', hide);
@@ -59,8 +59,32 @@
     var card = el('div', 'discussionMsg feedPost dnMsg' + (mine ? ' dnMine' : ' dnNoesis'));
     if (m.text) card.appendChild(el('div', 'discussionMsgBody', m.text));
     (m.files || []).forEach(function (f) { card.appendChild(el('div', 'attachmentName dnFile', '📎 ' + f.name)); });
-    if (m.proposals && TMT.discussionNoesisProposals) card.appendChild(TMT.discussionNoesisProposals(m, volet, refresh));
+    if (m.proposals) m.proposals.forEach(function (p, i) { card.appendChild(proposal(m, p, i)); });
     return card;
+  }
+  // Proposition de Noèsis : avant / après, validée ou refusée par l'utilisateur (seul moment où quelque chose est enregistré).
+  function aller(cible) { // conduit à l'écran voulu, depuis n'importe quel volet
+    var tab = { temps: 'chrono', graphique: 'bilan', modeles: 'bilan', objectifs: 'objectives', taches: 'tasks' }[cible], b = tab && document.querySelector('.tabbar .tabBtn[data-tab="' + tab + '"]');
+    hide(); if (b) b.click();
+    if (cible === 'modeles') window.setTimeout(function () { if (TMT.objectifsTemps && TMT.objectifsTemps.openModels) TMT.objectifsTemps.openModels(); }, 400);
+  }
+  function proposal(m, p, i) {
+    var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
+    if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
+    var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : 'Aller à'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
+    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : 'Enregistré'))); return box; }
+    if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
+    var row = el('div', 'dnPropBtns'), ok = el('button', 'cmpBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'cmpBtn cmpBtnIdle', tr('Refuser'));
+    ok.type = 'button'; no.type = 'button';
+    function decide(act, b) {
+      ok.disabled = no.disabled = true;
+      TMT.api('POST', '/api/discussion-noesis/' + m.id + '/propositions/' + i + '/' + act, {}).then(function () {
+        if (act === 'valider' && p.type === 'aller') aller(p.cible); else refresh();
+        if (act === 'valider' && p.type !== 'aller') document.dispatchEvent(new CustomEvent('tmt:noesis-ecrit', { detail: p.type }));
+      }, function (e) { ok.disabled = no.disabled = false; notice((e && e.message) || tr('Impossible pour l’instant.')); });
+    }
+    ok.addEventListener('click', function () { decide('valider'); }); no.addEventListener('click', function () { decide('refuser'); });
+    row.appendChild(ok); row.appendChild(no); box.appendChild(row); return box;
   }
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   function draw(list) {
@@ -117,16 +141,17 @@
     var sent = files.slice(), wait = el('div', 'discussionMsg feedPost dnMsg dnNoesis dnWait', tr('Noèsis réfléchit…'));
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); ui.thread.appendChild(wait); scrollEnd();
     ui.text.value = ''; files = []; drawChips();
-    TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent }).then(function (r) {
+    TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })() }).then(function (r) {
       wait.remove();
       if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); }
+      else if (r.messages && r.messages[0]) { /* pas de réponse : l'avis s'affiche */ }
       if (r.notice) notice(r.notice);
     }, function (e) { wait.remove(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); })
       .then(function () { busy = false; ui.send.disabled = false; });
   }
 
   // Pastille déroulante : passer à la discussion d'un autre volet (la même Noèsis, un fil par volet).
-  function aller(k) {
+  function allerVolet(k) {
     volet = k; ui.tag.textContent = tr(TITRES[k] || 'Noèsis');
     Array.prototype.forEach.call(ui.menu.children, function (b) { b.classList.toggle('on', b.getAttribute('data-volet') === k); });
     ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = '';
@@ -135,7 +160,7 @@
   function show() {
     if (!ui) build();
     ui.menu.classList.add('hidden'); ui.root.classList.remove('hidden');
-    aller(voletCourant());
+    allerVolet(voletCourant());
   }
   function hide() { if (ui) ui.root.classList.add('hidden'); }
 

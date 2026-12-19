@@ -4,6 +4,11 @@
 const db = require('../db');
 const aibudget = require('./aibudget');
 const aimodels = require('./aimodels');
+const goals = require('./goals');
+const compta = require('./compta');
+const goalstasks = require('./goalstasks');
+const { appeler } = require('./mcp-interne');
+const { isValidTimezone, DEFAULT_TIMEZONE } = require('./dates');
 
 db.exec(`CREATE TABLE IF NOT EXISTS noesis_discussion (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -45,12 +50,33 @@ function activitiesOf(userId) {
   return db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? ORDER BY a.name LIMIT 40').all(userId);
 }
 
-function systemPrompt(userId, volet) {
-  const acts = activitiesOf(userId).map((a) => a.name).join(', ') || 'aucune';
+function tzOf(v) { return typeof v === 'string' && isValidTimezone(v) ? v : DEFAULT_TIMEZONE; }
+function localNow(tz) { // « 2026-12-19 16:05 », décalage « -05:00 » (jamais stockés)
+  const d = new Date(), f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZoneName: 'longOffset' }).formatToParts(d);
+  const g = (t) => (f.find((x) => x.type === t) || {}).value || '';
+  const off = (g('timeZoneName').replace('GMT', '') || '+00:00'); return { text: g('year') + '-' + g('month') + '-' + g('day') + ' ' + g('hour') + ':' + g('minute'), offset: off.length === 3 ? off + ':00' : (off || '+00:00') };
+}
+function catsOf(aid) {
+  const out = [];
+  (goals.categoriesForActivity(aid) || []).forEach((p) => { out.push(p.label); (goals.secteursForPole(aid, p.key) || []).forEach((s) => out.push(s.label)); });
+  return out.slice(0, 30);
+}
+const PROTOCOLE = [
+  'PROPOSITIONS : quand l\'utilisateur veut qu\'une chose soit enregistrée ou qu\'on le conduise ailleurs, terminez votre réponse par UNE dernière ligne exactement de la forme  ACTIONS: [ ... ]  (tableau JSON, 3 éléments au plus, sur une seule ligne). Sans demande claire, pas de ligne ACTIONS. Éléments possibles :',
+  '{"type":"temps","activityId":N,"debut":"ISO avec décalage","fin":"ISO avec décalage","categorie":"pôle ou secteur de cette activité","note":""} — entrée de temps passée ;',
+  '{"type":"depense","activityId":N,"fournisseur":"…","montant":42.5,"date":"AAAA-MM-JJ"} — dépense de la comptabilité de l\'activité (montant total payé) ;',
+  '{"type":"tache","activityId":N,"titre":"…","categorie":"pôle ou secteur","echeance":"AAAA-MM-JJ ou vide"} — tâche ;',
+  '{"type":"aller","cible":"temps|graphique|modeles|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique, où se crée un nouveau modèle). Disponible depuis n\'importe quel volet.',
+  'Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
+].join('\n');
+function systemPrompt(userId, volet, tz) {
+  const now = localNow(tz);
+  const acts = activitiesOf(userId).map((a) => a.name + ' (activityId ' + a.id + ' ; pôles/secteurs : ' + (catsOf(a.id).join(', ') || 'aucun') + ')').join(' | ') || 'aucune';
   return [
     'Vous êtes Noèsis, l\'assistante intégrée de l\'application de suivi du temps et des objectifs Noèsis. Une seule Noèsis : vous connaissez tous les volets (Temps, Capital, Graphique, Objectifs, Tâches, Client, Team), quel que soit celui où se trouve l\'utilisateur.',
-    'Volet actuel de la discussion : ' + VOLETS[volet] + '. Date du jour : ' + new Date().toISOString().slice(0, 10) + '. Activités de l\'utilisateur : ' + acts + '.',
+    'Volet actuel de la discussion : ' + VOLETS[volet] + '. Date et heure locales : ' + now.text + ' (décalage ' + now.offset + ', fuseau ' + tz + '). Activités de l\'utilisateur : ' + acts + '.',
     'Règles : vouvoyez toujours ; répondez en français, en 1 à 4 phrases courtes ; ne dites jamais « IA » ni « écrivez », parlez de « Noèsis ». Vous INFORMEZ et PROPOSEZ, vous n\'avez rien modifié et ne dites jamais que c\'est fait : toute écriture (temps, dépense, tâche, modèle) sera proposée à l\'utilisateur puis validée par lui. N\'inventez ni chiffre ni donnée.',
+    PROTOCOLE,
     'Si une pièce jointe est un reçu ou une facture, résumez ce que vous y lisez (commerçant, date, montant) et dites que vous pouvez le proposer en dépense.',
   ].join('\n');
 }
@@ -65,13 +91,14 @@ function blocks(text, files) {
 }
 
 async function callModel(userId, system, messages) {
+  // max_tokens relevé : réponse + ligne ACTIONS
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), aimodels.timeoutMs('discussion'));
   try {
     const res = await aibudget.fetchAnthropic('discussion', 'https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: controller.signal,
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: aimodels.strongModel(), max_tokens: 700, temperature: 0.3, system, messages }),
+      body: JSON.stringify({ model: aimodels.strongModel(), max_tokens: 1000, temperature: 0.3, system, messages }),
     }, userId);
     if (!res.ok) throw new Error('Anthropic HTTP ' + res.status);
     const body = await res.json();
@@ -80,8 +107,78 @@ async function callModel(userId, system, messages) {
   } finally { clearTimeout(timer); }
 }
 
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const ALLER = ['temps', 'graphique', 'modeles', 'objectifs', 'taches'];
+function member(userId, aid) { const id = Number(aid); return Number.isInteger(id) ? db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE a.id = ? AND m.userId = ?').get(id, userId) : null; }
+function resolveCat(aid, wanted) {
+  const w = String(wanted || '').trim().toLowerCase(); if (!w) return null;
+  const poles = goals.categoriesForActivity(aid) || [];
+  for (const p of poles) if (p.key.toLowerCase() === w || String(p.label).toLowerCase() === w) return { key: p.key, label: p.label };
+  for (const p of poles) for (const s of (goals.secteursForPole(aid, p.key) || [])) if (s.key.toLowerCase() === w || String(s.label).toLowerCase() === w) return { key: s.key, label: s.label };
+  return null;
+}
+const hm = (iso, tz) => new Intl.DateTimeFormat('fr-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+// Ligne ACTIONS du modèle -> propositions validées (jamais exécutées ici). Une proposition invalide est écartée en silence.
+function parseActions(userId, raw, tz) {
+  const m = /\n?\s*ACTIONS:\s*(\[.*\])\s*$/s.exec(raw);
+  if (!m) return { text: raw, proposals: null };
+  const text = raw.slice(0, m.index).trim(); let arr;
+  try { arr = JSON.parse(m[1]); } catch (e) { return { text, proposals: null }; }
+  const out = [];
+  (Array.isArray(arr) ? arr : []).slice(0, 3).forEach((a) => {
+    try {
+      if (!a || typeof a !== 'object') return;
+      if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
+      const act = member(userId, a.activityId); if (!act) return;
+      if (a.type === 'temps') {
+        if (!ISO.test(String(a.debut)) || !ISO.test(String(a.fin)) || !(new Date(a.fin) > new Date(a.debut))) return;
+        const cat = resolveCat(act.id, a.categorie); if (!cat) return;
+        out.push({ type: 'temps', status: 'pending', titre: 'Entrée de temps', avant: 'Rien d’enregistré', apres: act.name + ' · ' + cat.label + ' · ' + hm(a.debut, tz) + ' → ' + hm(a.fin, tz).slice(11),
+          data: { activityId: act.id, startTime: new Date(a.debut).toISOString(), endTime: new Date(a.fin).toISOString(), category: cat.key, note: String(a.note || '').slice(0, 500) } });
+      } else if (a.type === 'depense') {
+        const cents = Math.round(Number(a.montant) * 100), sup = String(a.fournisseur || '').trim().slice(0, 80);
+        if (!Number.isInteger(cents) || cents <= 0 || cents > compta.MAX_CENTS || !sup || !compta.isDate(String(a.date))) return;
+        out.push({ type: 'depense', status: 'pending', titre: 'Dépense', avant: 'Rien d’enregistré', apres: act.name + ' · ' + sup + ' · ' + (cents / 100).toFixed(2).replace('.', ',') + ' $ · ' + a.date + ' (total, sans calcul de taxes)',
+          data: { activityId: act.id, supplier: sup, amount: cents, date: String(a.date) } });
+      } else if (a.type === 'tache') {
+        const t = String(a.titre || '').trim().slice(0, 300), cat = resolveCat(act.id, a.categorie); if (!t || !cat) return;
+        const due = /^\d{4}-\d{2}-\d{2}$/.test(String(a.echeance || '')) ? String(a.echeance) : null;
+        out.push({ type: 'tache', status: 'pending', titre: 'Tâche', avant: 'Rien d’enregistré', apres: act.name + ' · ' + cat.label + ' · ' + t + (due ? ' · pour le ' + due : ''), data: { activityId: act.id, key: cat.key, label: t, dueDate: due } });
+      }
+    } catch (e) { /* proposition écartée */ }
+  });
+  return { text, proposals: out.length ? out : null };
+}
+
+// Valide (ou refuse) UNE proposition d'un message de Noèsis : seul moment où quelque chose est écrit, au nom du compte, par les routes et fonctions de l'app.
+function decide(userId, messageId, index, accept) {
+  const row = db.prepare('SELECT id, volet, proposals FROM noesis_discussion WHERE id = ? AND userId = ? AND role = ?').get(Number(messageId), userId, 'assistant');
+  const list = row && row.proposals ? JSON.parse(row.proposals) : null, p = list && list[Number(index)];
+  if (!p) throw bad('Proposition introuvable.', 404);
+  if (p.status !== 'pending') throw bad('Cette proposition a déjà reçu une réponse.', 409);
+  if (accept && p.type !== 'aller') {
+    const d = p.data;
+    if (!member(userId, d.activityId)) throw bad('Activité introuvable.', 403);
+    if (p.type === 'temps') {
+      const body = { activityId: d.activityId, startTime: d.startTime, endTime: d.endTime, category: d.category }; if (d.note) body.note = d.note;
+      const r = appeler(require('../routes/history'), 'post', '/history', userId, { body });
+      if (r.status >= 400) throw bad((r.body && r.body.error) || 'Refusé.');
+    } else if (p.type === 'depense') {
+      if (!compta.activityAllowed(userId, d.activityId)) throw bad('La comptabilité n’est pas activée pour cette activité.', 403);
+      try { compta.createEntry(userId, d.activityId, { type: 'ach', date: d.date, supplier: d.supplier, category: '6400', amount: d.amount, taxMode: 'detaxe', tpsNo: '', tvqNo: '', paid: true, receipt: false }); }
+      catch (e) { throw bad(e && e.status ? e.message : 'Dépense refusée.'); }
+    } else if (p.type === 'tache') {
+      try { goalstasks.addCategoryTask(d.activityId, userId, d.key, d.label, d.dueDate ? { dueDate: d.dueDate } : {}); }
+      catch (e) { throw bad(e && e.statusCode ? e.message : 'Tâche refusée.'); }
+    }
+  }
+  p.status = accept ? 'done' : 'refused';
+  db.prepare('UPDATE noesis_discussion SET proposals = ? WHERE id = ?').run(JSON.stringify(list), row.id);
+  return { proposals: list, volet: row.volet };
+}
+
 // Envoie un message ; renvoie { messages: [message de l'utilisateur, réponse de Noèsis] } ou { messages: [..], notice } si l'IA est indisponible.
-async function send(userId, volet, rawText, rawFiles) {
+async function send(userId, volet, rawText, rawFiles, rawTz) {
   checkVolet(volet);
   const text = String(rawText || '').trim().slice(0, MAX_TEXT), files = cleanFiles(rawFiles);
   if (!text && !files.length) throw bad('Message vide.');
@@ -96,11 +193,11 @@ async function send(userId, volet, rawText, rawFiles) {
   if (merged.length && merged[merged.length - 1].role === 'user') merged.pop(); // alternance stricte : on repart d'un dernier message de Noèsis
   merged.push({ role: 'user', content: blocks(text, files) });
   try {
-    const reply = await callModel(userId, systemPrompt(userId, volet), merged);
+    const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
     if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
     const rt = new Date().toISOString();
-    const rid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, createdAt) VALUES (?,?,?,?,?)').run(userId, volet, 'assistant', reply, rt).lastInsertRowid;
-    return { messages: [mine, { id: Number(rid), role: 'assistant', text: reply, files: [], proposals: null, createdAt: rt }] };
+    const rid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, proposals, createdAt) VALUES (?,?,?,?,?,?)').run(userId, volet, 'assistant', reply, parsed.proposals ? JSON.stringify(parsed.proposals) : null, rt).lastInsertRowid;
+    return { messages: [mine, { id: Number(rid), role: 'assistant', text: reply, files: [], proposals: parsed.proposals, createdAt: rt }] };
   } catch (err) {
     if (err && err.aiBlocked) return { messages: [mine], notice: err.message, blocked: true };
     if (err && err.aiUnsupported) return { messages: [mine], notice: 'Cette pièce jointe n’est pas prise en charge avec votre fournisseur.' };
@@ -109,4 +206,4 @@ async function send(userId, volet, rawText, rawFiles) {
   }
 }
 
-module.exports = { list, send, VOLETS, checkVolet, activitiesOf };
+module.exports = { list, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
