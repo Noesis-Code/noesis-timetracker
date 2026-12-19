@@ -3996,14 +3996,17 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
    </div>
    <!-- Bouton de l'IA de l'app (18 déc. 2026, Émilien) : le N, rond, SEUL sur sa rangée au-dessus de la barre du bas, à droite (la rangée fait partie de la hauteur de .tabbar, donc de --tabbar-h : tout le contenu monte). Il n'ouvre rien pour l'instant (fonction à définir). -->
    <button type="button" class="tabAi" id="tabbarAi" aria-label="Assistant">
-     <svg viewBox="62 159 752 752" fill="currentColor" aria-hidden="true" focusable="false">
-     <polygon points="183,293 287,461 287,616 183,675"/>
-     <polygon points="287,628 287,863 184,863 184,687"/>
-     <polygon points="192,262 293,262 468,557 367,555"/>
-     <polygon points="374,565 475,568 536,670 536,835"/>
-     <polygon points="556,262 616,262 659,286 661,616 556,673"/>
-     <polygon points="661,629 662,863 557,863 556,686"/>
-     <polygon points="729,151 612,186 635,253 708,287"/>
+     <svg viewBox="-450 -353 1777 1777" fill="currentColor" aria-hidden="true" focusable="false">
+     <mask id="tabAiHole" maskUnits="userSpaceOnUse" x="-450" y="-353" width="1777" height="1777"><rect x="-450" y="-353" width="1777" height="1777" fill="white"/><g fill="black">
+       <polygon points="183,293 287,461 287,616 183,675"/>
+       <polygon points="287,628 287,863 184,863 184,687"/>
+       <polygon points="192,262 293,262 468,557 367,555"/>
+       <polygon points="374,565 475,568 536,670 536,835"/>
+       <polygon points="556,262 616,262 659,286 661,616 556,673"/>
+       <polygon points="661,629 662,863 557,863 556,686"/>
+       <polygon points="729,151 612,186 635,253 708,287"/>
+     </g></mask>
+     <circle cx="438" cy="535" r="888.5" mask="url(#tabAiHole)"/>
      </svg>
    </button>
   </nav>

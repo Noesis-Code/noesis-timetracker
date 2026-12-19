@@ -184,6 +184,9 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .tabFab svg { transition: none; } }
 .tabAi svg { width: 22px; height: 22px; } /* le N de l'assistant : même verre, même taille et mêmes marges que le « + » ; sous le voile du tiroir (z-index par défaut), donc atténué avec le reste */
+:root:has(.tabBtn.active[data-tab="tasks"]), :root:has(#tab-community:not(.hidden)), :root:has(.tabBtn.active[data-tab="objectives"]):not(:has(#tab-compta:not(.hidden))) { --tabbar-ai: none; } /* marqueur unique : le N n'apparaît ni sur Tâches, ni sur Client, ni sur Objectifs (Capital, qui allume Objectifs dans la barre, le garde) (19 déc. 2026, Émilien) */
+.tabbar #tabbarAi { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; display: var(--tabbar-ai, flex); } /* le N : disque blanc cassé plein (currentColor = --text) dont le N est un TROU (masque SVG) ; seul #tabbarAi, jamais .tabAi (le bouton Modèle garde son format) */
+.tabbar #tabbarAi svg { width: 100%; height: 100%; }
 /* Bouton N (18 déc. 2026, Émilien) : dans la rangée du bas, à DROITE, sur la même ligne que le « + » ; la place de la pilule (.tabbarSlot) se réduit d'autant. Seul le volet Position (Graphique) remonte sa barre activité/mesure/fréquence d'une rangée, 8 px au-dessus de la rangée du bas, sur toute la largeur ; le tracé laisse la place (réserve du bas). */
 .tabbarSlot[data-mode="graph"] > .tabbarGraph { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h); }
 html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 60px); }
@@ -192,6 +195,7 @@ html:has(.tabbarSlot[data-mode="graph"]) .otWrap { padding-bottom: calc(var(--ar
 :root:has(#tab-goals:not(.hidden) #goalsTodayView:not(.hidden) .tasksFilterRow), :root:has(#tab-community:not(.hidden)), :root:has(.comptaPill:not(.hidden)), :root:has(.mgmtPill:not(.hidden)) { --top-row: 54px; } /* pilule (Tâches, Comptabilité/Objectifs, Management/Communauté) ou recherche (Communauté) : 42 px + 12 px ; sinon rien, le contenu monte sous l'heure */
 #content { padding-top: 0; } /* plus de réserve au-dessus des volets : le contenu commence à --top-inset (+ --top-row quand une pilule ou la recherche occupe la rangée) */
 .cmpDrawer button.cmpDrawerRow { width: 100%; color: var(--tab-idle, #A59E96); background: none; border: 0; margin: 0; gap: 16px; padding: 0 16px; border-radius: var(--radius-md); font: inherit; font-size: 16px; text-align: left; cursor: pointer; touch-action: manipulation; }
+:root .cmpDrawer :is(button, a, [tabindex]):is(:focus, :focus-visible) { outline: none; box-shadow: none; } /* tiroir : aucun contour de focus (le :focus-visible global, rogné à gauche et à droite par le tiroir, laissait deux traits violets en haut et en bas de la ligne au retour dans l'app) ; 19 déc. 2026 */
 .cmpDrawer button.cmpDrawerRow > svg { flex: none; width: 22px; height: 22px; margin: 0 1px; }
 :root[data-theme] .cmpDrawer button.cmpDrawerMod { min-height: 52px; padding-left: 56px; } /* Capital et Team (18 déc. 2026, Émilien) : lignes cliquables, texte aligné sur celui des volets (16 + icône 24 + 16) */
 :root[data-theme] .cmpDrawer button.cmpDrawerMod.on { color: var(--purple, #9C8CC8); }
