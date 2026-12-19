@@ -73,10 +73,8 @@ function managementAllowIds() {
   return String(process.env.MANAGEMENT_ALLOW_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
 function isManagementAllowed(userId) {
-  if (!userId) return false;
-  if (managementAllowIds().includes(String(userId))) return true;
-  const r = db.prepare('SELECT accountType FROM users WHERE id = ?').get(userId);
-  return !!r && r.accountType === 'entreprise';
+  // 19 déc. 2026 (Émilien) : plus de verrou « compte entreprise » ; Management est ouvert à tout compte connecté (les comptes entreprise gardent leur comportement).
+  return !!userId;
 }
 
 function defaults() {
