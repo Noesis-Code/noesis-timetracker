@@ -193,9 +193,9 @@ html:has(.otWrap:not(.hidden)) .tabbar .tabbarSlot { margin-right: calc(var(--ba
 html.otPrev .tabbar .otModelBtn { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 
 /* Fréquence (19 déc. 2026) : la barre de choix occupe la ligne de la rangée, à la place de l'activité et de la mesure ; la cellule fréquence reste à droite. Choix actif = bulle de verre neutre comme l'onglet actif des volets (jamais violet), inactifs sans fond. */
-.otBub.freqOpen > .otBub1 { visibility: hidden; }
-.tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: auto calc(-60px + 96px + 12px) calc(100% + 8px) -60px; height: var(--bar-h, 52px); padding: var(--bar-gap, 4px); gap: 0; } /* même rangée que la cellule fréquence (celle de .tabbarGraph) : de la gauche de la rangée jusqu'à la cellule */
-@media (orientation: landscape) and (max-height: 500px) { .tabbar .tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: 0 calc(96px + 12px) 0 0; height: auto; } }
+.otBub.freqOpen > .otBub1, .otBub.freqOpen > .otTime { visibility: hidden; } /* ouverte, la barre des 4 choix prend aussi la place de la cellule fréquence : jamais deux fois la fréquence choisie */
+.tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: auto -60px calc(100% + 8px) -60px; height: var(--bar-h, 52px); padding: var(--bar-gap, 4px); gap: 0; } /* même rangée que la cellule fréquence (celle de .tabbarGraph) : de la gauche à la droite de la rangée (la cellule fréquence disparaît tant qu'elle est ouverte) */
+@media (orientation: landscape) and (max-height: 500px) { .tabbar .tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: 0; height: auto; } }
 .otBand[data-k="freq"] .otBandItem { flex: 1 1 0; justify-content: center; padding: 0; height: 100%; border: 1px solid transparent; border-radius: 999px; color: var(--text-light); }
 .otBand[data-k="freq"] .otBandItem.on { background: var(--glass-bg); box-shadow: none; color: var(--text); -webkit-backdrop-filter: blur(.4px) saturate(1.1); backdrop-filter: blur(.4px) saturate(1.1); }
 
