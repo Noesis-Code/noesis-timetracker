@@ -164,7 +164,7 @@
 .topbarDefault { position: relative; }
 /* Les 20 px au-dessus des activités sont portés par la page (#tab-chrono), pas par #chronoIdle : une marge qui traverse son parent (fusion des marges) a fait descendre les activités de 20 px en plein balayage sur iPhone (relevé du 18 déc. 2026 : 169,5 → 189,5 px). Même règle que #tab-stats ci-dessous. */
 #tab-chrono { margin-top: 0; }
-:root #chronoIdle { margin-top: 0; padding-top: 38px; } /* titre de 26 px + 12 px : les activités gardent 12 px sous « Quelle activité ? » */
+:root #chronoIdle { margin-top: 0; padding-top: 12px; } /* titre de 26 px + 12 px : les activités gardent 12 px sous « Quelle activité ? » */
 /* Points de pagination (Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
 :root :is(#communityPageDots, #horairePageDots, #horaireParamDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
 

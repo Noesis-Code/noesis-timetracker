@@ -447,12 +447,6 @@ body { isolation: isolate; }
 /* 30 septembre 2026 (Piste B) : tous les boutons de type « réglage » deviennent vitreux — ✕ de chaque fenêtre/panneau,
    boutons du haut du Profil (abonnés, notifications, ✕), boutons de période (⋮) des Statistiques (fenêtre d'activité,
    catégories, profil d'un membre) et « + » des catégories. Boutons d'envoi (.iconBtn « Envoyer ») et pièces jointes inchangés. */
-/* 30 septembre 2026 (Piste B) : flèches ‹ › de semaine et boutons « Aujourd'hui » des Statistiques/Historique en verre. */
-#csPieTodayBtn {
-  background: var(--glass-bg); border: 1px solid transparent; color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
 /* 30 septembre 2026 (Piste B, « verre partout ») : les bascules (.periodBtn / .themeBtn : Tâches/Objectifs, Catégories/Statistiques/Discussion,
    Abonnés/Abonnements…) passent en verre (le « + » des projets est devenu .cmpAdd, R23). L'état ACTIF des bascules reste violet plein
    (lisibilité de l'état). Restent inchangés : boutons d'envoi (Envoyer, Ajouter, Rechercher), accessoires du composeur (« + » sondage, pièce jointe), cartes, données. */
@@ -1746,12 +1740,10 @@ button { -webkit-user-select: none; user-select: none; }
 
 /* En-tête de la page de visite : photo + nom + croix de fermeture sur une seule ligne, RÉELLEMENT figé (2 septembre 2026, demande d'Emilien : « les données … */
 /* ⚠️ 5 septembre 2026 (Chrono — sous-projets, débordement signalé) : la fenêtre de détail par sous-projet est AJOUTÉE aux deux sélecteurs ci-dessous plutôt que … */
-#viewProfileModal .communityMembersModalCard,
-#categoryStatsModal .communityMembersModalCard {
+#viewProfileModal .communityMembersModalCard {
   display: flex; flex-direction: column; padding: 0; overflow: hidden;
 }
-#viewProfileScroll,
-#categoryStatsScroll {
+#viewProfileScroll {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px;
   /* Le rebond de cette zone ne se propage pas à la page derrière la modale. */
   overscroll-behavior: contain;
@@ -1775,14 +1767,6 @@ button { -webkit-user-select: none; user-select: none; }
   flex: 1; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-
-/* Barre supérieure de la fenêtre de détail, teintée de la couleur de l'activité (6 septembre 2026, demande d'Emilien : « je souhaite que la barre supérieure soit de la même couleur que l'activité »). */
-#categoryStatsModal .viewProfileIdentity.tinted {
-  border-bottom-color: rgba(0, 0, 0, 0.2);
-}
-/* Le bouton de fermeture s'efface au profit de la couleur d'activité : fond
-   transparent, bordure et glyphe dans la couleur du texte de la barre. */
-#categoryStatsModal .viewProfileIdentity.tinted #categoryStatsClose { color: inherit; }
 
 /* Point vert « chrono en cours » du profil visité (3 septembre 2026, demande d'Emilien). */
 .viewProfileLiveDot {
