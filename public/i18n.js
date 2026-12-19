@@ -1524,7 +1524,7 @@
     'Pôle ou secteur': 'Division or sector',
     'Compta (facultatif)': 'Accounting (optional)',
     'Rentrée': 'Income',
-    'Dépense': 'Expense',
+    'Sortie': 'Outflow',
     'Montant': 'Amount',
     'Montant invalide.': 'Invalid amount.',
     'Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).': 'Stop saved, but the accounting entry failed ({kind} {amount}).',

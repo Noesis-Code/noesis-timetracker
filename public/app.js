@@ -3047,6 +3047,8 @@
     var m = Math.floor((elapsedMs % 3600000) / 60000);
     var s = Math.floor((elapsedMs % 60000) / 1000);
     $('liveTimer').textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
+    // Anneau : un tour par heure, départ à midi, sens horaire, repart à zéro à l'heure pile.
+    $('liveRingArc').setAttribute('stroke-dasharray', (((elapsedMs % 3600000) / 3600000) * 100).toFixed(3) + ' 100');
     // Lecteur d'écran : #liveTimer est role="timer" (jamais annoncé seconde par seconde) ; une annonce polie toutes les 10 minutes pleines.
     if (s === 0 && m % 10 === 0 && (h > 0 || m > 0)) announceChrono(t('Temps écoulé') + ' : ' + (h > 0 ? h + ' h ' : '') + m + ' min');
   }
@@ -3411,8 +3413,10 @@
 
   function enterRunning(activity, startTimeIso, category) {
     $('runningActivityLabel').textContent = activity.name;
-    $('runningActivityLabel').style.backgroundColor = activity.color;
-    $('runningActivityLabel').style.color = 'var(--bg)'; // en creux comme les boutons du Chrono (5 déc. 2026)
+    $('liveRingTrack').setAttribute('stroke', activity.color);
+    $('liveRingArc').setAttribute('stroke', activity.color);
+    var comptaOn = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).some(function (a) { return a && a.id === activity.id && a.comptaOn === true; });
+    $('chronoComptaRow').classList.toggle('hidden', !comptaOn);
     chronoRunningActivityId = activity.id;
     chronoRunningCategory = category || null;
     chronoRunningActivityColor = activity.color;
@@ -3602,7 +3606,7 @@
     stopCategoryPickerValue = value;
   }, null);
 
-  // Raccourci Temps vers Capital (18 déc. 2026) : « Rentrée » / « Dépense » facultatives, saisies dans le récapitulatif de l'arrêt et enregistrées dans la Comptabilité de l'activité (route /api/compta/entries, la même que l'écran Comptabilité). Ligne absente si l'activité n'a pas la compta allumée.
+  // Raccourci Temps vers Capital (18 déc. 2026) : « Rentrée » / « Sortie » facultatives, saisies dans le récapitulatif de l'arrêt et enregistrées dans la Comptabilité de l'activité (route /api/compta/entries, la même que l'écran Comptabilité). Ligne absente si l'activité n'a pas la compta allumée.
   var stopComptaKind = null;
   function stopComptaPaint() {
     $('stopComptaIn').setAttribute('aria-pressed', stopComptaKind === 'in' ? 'true' : 'false');
@@ -3628,11 +3632,11 @@
   function postStopCompta(activityId, endDate, kind, cents) {
     var body = { activityId: activityId, date: toDateValue(endDate) };
     if (kind === 'in') { body.type = 'enc'; body.card = cents; body.cash = 0; }
-    else { body.type = 'ach'; body.supplier = $('runningActivityLabel').textContent || t('Dépense'); body.category = '6400'; body.amount = cents; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
+    else { body.type = 'ach'; body.supplier = $('runningActivityLabel').textContent || t('Sortie'); body.category = '6400'; body.amount = cents; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
     return fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error('compta'); })
       .catch(function () {
-        $('chronoStatus').textContent = t('Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).', { kind: t(kind === 'in' ? 'Rentrée' : 'Dépense'), amount: (cents / 100).toFixed(2).replace('.', ',') + ' $' });
+        $('chronoStatus').textContent = t('Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).', { kind: t(kind === 'in' ? 'Rentrée' : 'Sortie'), amount: (cents / 100).toFixed(2).replace('.', ',') + ' $' });
       });
   }
 

@@ -1283,8 +1283,19 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       </div>
 
       <div id="chronoRunning" class="chronoBlock hidden">
+        <!-- 19 déc. 2026 (Émilien) : le même anneau fin que la Répartition (renderPie), en un seul arc = un tour par heure ; temps au centre, nom de l'activité dessous. -->
+        <div class="chronoPie runPie">
+          <div class="pieWrap">
+            <div class="pieChartArea">
+              <svg id="liveRing" class="pieSvg" viewBox="0 0 100 100" aria-hidden="true">
+                <circle id="liveRingTrack" cx="50" cy="50" r="43.5" fill="none" stroke-width="7" stroke-opacity="0.22"></circle>
+                <circle id="liveRingArc" cx="50" cy="50" r="43.5" fill="none" stroke-width="7" stroke-linecap="butt" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 50 50)"></circle>
+              </svg>
+              <div class="pieCenter"><span id="liveTimer" class="pieCenterValue" role="timer" aria-live="off" aria-label="Chronomètre">00:00:00</span></div>
+            </div>
+          </div>
+        </div>
         <p class="runningActivityLabel" id="runningActivityLabel"></p>
-        <div id="liveTimer" role="timer" aria-live="off" aria-label="Chronomètre">00:00:00</div>
         <p id="chronoAnnounce" class="srOnly" role="status" aria-live="polite" aria-atomic="true"></p>
         <!-- La zone "Note" (brouillon de session + pièces jointes "en
              attente" + envoi "en direct" aux membres/à la communauté) a été
@@ -1320,6 +1331,12 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
           <label class="stopFieldLabel" id="chronoCategoryLabel">Pôle ou secteur (facultatif)</label>
           <div id="chronoCategoryPicker" class="categoryPicker" role="group" aria-labelledby="chronoCategoryLabel"></div>
           <p id="chronoCategoryMsg" class="msg"></p>
+        </div>
+
+        <!-- 19 déc. 2026 (Émilien) : raccourci Temps vers Capital, deux cases « + Rentrée » / « + Sortie » (composant .cmpAdd), seulement si la Comptabilité de l'activité est allumée (comme #stopComptaWrap). Au toucher : à définir par Émilien, aucune action pour l'instant. -->
+        <div id="chronoComptaRow" class="chronoComptaRow hidden">
+          <button type="button" class="cmpAdd" id="runComptaIn"><b>+</b>Rentrée</button>
+          <button type="button" class="cmpAdd" id="runComptaOut"><b>+</b>Sortie</button>
         </div>
 
         <button id="stopBtn" class="chronoBtn chronoBtn-stop">STOP</button>
@@ -1369,7 +1386,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
               <p class="stopFieldLabel" id="stopComptaLabel">Compta (facultatif)</p>
               <div class="cmpSeg" role="group" aria-labelledby="stopComptaLabel">
                 <button type="button" id="stopComptaIn" aria-pressed="false">Rentrée</button>
-                <button type="button" id="stopComptaOut" aria-pressed="false">Dépense</button>
+                <button type="button" id="stopComptaOut" aria-pressed="false">Sortie</button>
               </div>
               <input type="text" id="stopComptaAmount" class="stopComptaInput hidden" inputmode="decimal" maxlength="12" autocomplete="off" aria-label="Montant" placeholder="0,00">
             </div>
