@@ -15,6 +15,7 @@ const fail = (res, e) => { if (e && e.status) return res.status(e.status).json({
 router.get('/api/discussion-noesis', requireAuth, (req, res) => {
   try { res.set('Cache-Control', 'no-store'); res.json({ messages: disc.list(req.userId, String(req.query.volet || '')) }); } catch (e) { fail(res, e); }
 });
+router.get('/api/discussion-noesis/resume', requireAuth, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json({ discussions: disc.resume(req.userId) }); } catch (e) { fail(res, e); } });
 router.post('/api/discussion-noesis', requireAuth, async (req, res) => {
   if (limited(req.userId)) return res.status(429).json({ error: 'Trop de messages pour l’instant. Réessayez plus tard.' });
   try { const b = req.body || {}; res.set('Cache-Control', 'no-store'); res.json(await disc.send(req.userId, String(b.volet || ''), b.text, b.files, b.tz)); } catch (e) { fail(res, e); }

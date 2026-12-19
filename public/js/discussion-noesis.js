@@ -6,6 +6,30 @@
   var TMT = window.TMT || (window.TMT = {});
   var tr = function (s) { return (typeof TMT.tr === 'function') ? TMT.tr(s) : s; };
   var TITRES = { 'temps-capital': 'Temps · Capital', graphique: 'Graphique', objectifs: 'Objectifs', taches: 'Tâches', client: 'Client', team: 'Team' };
+  // UN SEUL mapping des icônes de discussion (pastille d'en-tête et liste). Aujourd'hui : le N partout. Pour l'icône du MODULE (celle du tiroir),
+  // passer MODULE_ICONS à true : l'icône est alors recopiée du bouton de volet indiqué (voir ICONE_MODULE).
+  var MODULE_ICONS = false;
+  var ICONE_MODULE = { 'temps-capital': 'chrono', graphique: 'bilan', objectifs: 'objectives', taches: 'tasks', client: 'community', team: 'activity' };
+  var nSeq = 0;
+  function iconeN(size) { // le N en trou dans un rond (même dessin que le bouton N de la barre)
+    var id = 'dnHole' + (++nSeq), s = document.createElement('span'); s.className = 'dnIcon'; s.style.width = s.style.height = size + 'px';
+    s.innerHTML = '<svg viewBox="-450 -353 1777 1777" fill="currentColor" aria-hidden="true" focusable="false"><mask id="' + id + '" maskUnits="userSpaceOnUse" x="-450" y="-353" width="1777" height="1777"><rect x="-450" y="-353" width="1777" height="1777" fill="white"/><g fill="black"><polygon points="183,293 287,461 287,616 183,675"/><polygon points="287,628 287,863 184,863 184,687"/><polygon points="192,262 293,262 468,557 367,555"/><polygon points="374,565 475,568 536,670 536,835"/><polygon points="556,262 616,262 659,286 661,616 556,673"/><polygon points="661,629 662,863 557,863 556,686"/><polygon points="729,151 612,186 635,253 708,287"/></g></mask><circle cx="438" cy="535" r="888.5" mask="url(#' + id + ')"/></svg>';
+    return s;
+  }
+  function icone(key, size) {
+    if (MODULE_ICONS) {
+      var b = document.querySelector('.tabbar .tabBtn[data-tab="' + ICONE_MODULE[key] + '"] svg');
+      if (b) { var w = document.createElement('span'); w.className = 'dnIcon dnIconMod'; w.style.width = w.style.height = size + 'px'; w.innerHTML = b.outerHTML; return w; }
+    }
+    return iconeN(size);
+  }
+  function quand(iso) {
+    if (!iso) return tr('Aucun message');
+    var d = new Date(iso), n = new Date(), min = Math.round((n - d) / 60000), day0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    if (d.getTime() >= day0) return tr('Dernier message') + ' : ' + (min < 1 ? tr('à l’instant') : min < 60 ? tr('il y a') + ' ' + min + ' min' : tr('il y a') + ' ' + Math.floor(min / 60) + ' h');
+    if (d.getTime() >= day0 - 86400000) return tr('Hier');
+    return d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' });
+  }
   var ui = null, volet = null, files = [], busy = false;
 
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -21,37 +45,49 @@
 
   function build() {
     var root = el('div', 'communityMembersModal hidden dnModal'); root.id = 'noesisDiscussion'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
-    var card = el('div', 'communityMembersModalCard cmpGlass dnCard');
+    var card = el('div', 'communityMembersModalCard dnCard'); // fond OPAQUE (exception à R31 voulue par Émilien, 19 déc. 2026 : pas de verre transparent pour cette fenêtre)
     var head = el('div', 'communityMembersModalHeader dnHead');
     var tag = el('button', 'dnTag'); tag.type = 'button'; tag.setAttribute('aria-haspopup', 'listbox'); tag.setAttribute('aria-expanded', 'false');
-    var menu = el('div', 'dnMenu hidden cmpGlass'); menu.setAttribute('role', 'listbox');
+    var menu = el('div', 'dnMenu hidden'); menu.setAttribute('role', 'listbox');
     var close = el('button', 'cmpClose'); close.type = 'button'; close.setAttribute('aria-label', tr('Fermer'));
-    head.appendChild(tag); head.appendChild(close); head.appendChild(menu);
+    head.appendChild(tag); head.appendChild(close);
     var thread = el('div', 'discussionList chatThread dnThread'); thread.setAttribute('aria-live', 'polite');
     var chips = el('div', 'dnChips');
-    var bar = el('div', 'tasksComposer dnBar');
-    var clip = el('label', 'tasksClip cmpSymbol'); clip.title = tr('Joindre une photo, un reçu ou un PDF'); clip.setAttribute('aria-label', tr('Joindre une photo, un reçu ou un PDF'));
+    var bar = el('div', 'dnBar');
+    var clip = el('label', 'dnClip'); clip.title = tr('Joindre une photo, un reçu ou un PDF'); clip.setAttribute('aria-label', tr('Joindre une photo, un reçu ou un PDF'));
     clip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
     var pick = el('input', 'hidden'); pick.type = 'file'; pick.multiple = true; pick.accept = 'image/*,application/pdf'; clip.appendChild(pick);
-    var text = el('textarea', 'tasksText'); text.rows = 1; text.maxLength = 2000; text.placeholder = tr('Message à Noèsis…');
+    var text = el('textarea', 'dnText'); text.rows = 1; text.maxLength = 2000; text.placeholder = tr('Message à Noèsis…');
     var send = el('button', 'cmpSend'); send.type = 'button'; send.setAttribute('aria-label', tr('Envoyer'));
     bar.appendChild(clip); bar.appendChild(text); bar.appendChild(send);
-    card.appendChild(head); card.appendChild(thread); card.appendChild(chips); card.appendChild(bar);
+    card.appendChild(head); card.appendChild(menu); card.appendChild(thread); card.appendChild(chips); card.appendChild(bar);
     root.appendChild(card); document.body.appendChild(root);
     ui = { root: root, tag: tag, menu: menu, thread: thread, chips: chips, text: text, send: send, pick: pick };
-    tag.addEventListener('click', function () { var o = menu.classList.contains('hidden'); menu.classList.toggle('hidden', !o); tag.setAttribute('aria-expanded', o ? 'true' : 'false'); });
-    Object.keys(TITRES).forEach(function (k) {
-      var it = el('button', 'dnMenuItem', tr(TITRES[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('data-volet', k);
-      it.addEventListener('click', function () { menu.classList.add('hidden'); tag.setAttribute('aria-expanded', 'false'); allerVolet(k); });
-      menu.appendChild(it);
-    });
-    close.addEventListener('click', hide);
+    tag.addEventListener('click', function () { if (menu.classList.contains('hidden')) ouvrirListe(); else fermerListe(); });
+        close.addEventListener('click', hide);
     root.addEventListener('click', function (e) { if (e.target === root) hide(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.classList.contains('hidden')) hide(); });
     send.addEventListener('mousedown', function (e) { e.preventDefault(); });
     send.addEventListener('click', envoyer);
     text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
     pick.addEventListener('change', onPick);
+  }
+
+  // Liste des discussions (pastille déroulante) : une ligne par discussion, icône ronde, titre, sous-titre, point blanc si non lu.
+  function fermerListe() { ui.menu.classList.add('hidden'); ui.root.classList.remove('dnOpen'); ui.tag.setAttribute('aria-expanded', 'false'); }
+  function ouvrirListe() {
+    ui.menu.classList.remove('hidden'); ui.root.classList.add('dnOpen'); ui.tag.setAttribute('aria-expanded', 'true');
+    TMT.api('GET', '/api/discussion-noesis/resume').then(function (r) {
+      ui.menu.textContent = '';
+      (r.discussions || []).forEach(function (d) {
+        var it = el('button', 'dnMenuItem' + (d.volet === volet ? ' on' : '')); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('data-volet', d.volet);
+        it.appendChild(icone(d.volet, 26));
+        var t = el('span', 'dnMenuTxt'); t.appendChild(el('span', 'dnMenuTitle', tr(TITRES[d.volet] || d.titre))); t.appendChild(el('span', 'dnMenuSub', quand(d.last))); it.appendChild(t);
+        if (d.unread && d.volet !== volet) it.appendChild(el('span', 'dnDot'));
+        it.addEventListener('click', function () { fermerListe(); allerVolet(d.volet); });
+        ui.menu.appendChild(it);
+      });
+    }, function () { fermerListe(); });
   }
 
   function bubble(m) {
@@ -74,7 +110,7 @@
     var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : 'Aller à'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
     if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
-    var row = el('div', 'dnPropBtns'), ok = el('button', 'cmpBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'cmpBtn cmpBtnIdle', tr('Refuser'));
+    var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
     ok.type = 'button'; no.type = 'button';
     function decide(act, b) {
       ok.disabled = no.disabled = true;
@@ -89,7 +125,6 @@
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   function draw(list) {
     ui.thread.textContent = '';
-    if (!list.length) ui.thread.appendChild(el('p', 'hint dnEmpty', tr('Demandez à Noèsis ce que vous voulez : un temps à saisir, une dépense, une tâche, un modèle.')));
     list.forEach(function (m) { ui.thread.appendChild(bubble(m)); });
     scrollEnd();
   }
@@ -152,14 +187,13 @@
 
   // Pastille déroulante : passer à la discussion d'un autre volet (la même Noèsis, un fil par volet).
   function allerVolet(k) {
-    volet = k; ui.tag.textContent = tr(TITRES[k] || 'Noèsis');
-    Array.prototype.forEach.call(ui.menu.children, function (b) { b.classList.toggle('on', b.getAttribute('data-volet') === k); });
+    volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));
     ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = '';
     refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
   }
   function show() {
     if (!ui) build();
-    ui.menu.classList.add('hidden'); ui.root.classList.remove('hidden');
+    fermerListe(); ui.root.classList.remove('hidden');
     allerVolet(voletCourant());
   }
   function hide() { if (ui) ui.root.classList.add('hidden'); }

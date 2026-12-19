@@ -1,31 +1,36 @@
-/* Discussion avec Noèsis (19 déc. 2026) : pop-up centré (forme A). Jetons existants seulement ; ✕, envoi et barre d'écriture = composants communs (R29). */
-#noesisDiscussion { z-index: 120; }
-#noesisDiscussion .dnCard { display: flex; flex-direction: column; gap: 10px; height: min(640px, 82vh); max-height: 82vh; overflow: hidden; position: relative; }
-#noesisDiscussion .dnHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dnTag { cursor: pointer; font-family: inherit; display: inline-flex; gap: 6px; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-calm-line); background: var(--glass-calm-bg); color: var(--text); font-size: 13px; font-weight: 600; }
-.dnThread { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
-.dnMsg { max-width: 86%; align-self: flex-start; }
-:root .discussionMsg.dnMine { align-self: flex-end; background: var(--text); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Discussion avec Noèsis (19 déc. 2026) : pop-up centré, variante A de la maquette (DiscA, DiscOuverture, DiscPasser1/2). Jetons existants seulement.
+   EXCEPTION À R31 voulue par Émilien : fond OPAQUE violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 120; padding: 64px 16px; box-sizing: border-box; align-items: stretch; justify-content: center; }
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 1px solid var(--glass-calm-line); background: var(--bg); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dnHead { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 14px; }
+:root #noesisDiscussion .dnHead .cmpClose { width: 44px; height: 44px; }
+.dnTag { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 6px; border: 1px solid transparent; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
+.dnTagTxt { white-space: nowrap; }
+.dnChev { width: 7px; height: 7px; margin: -3px 3px 0 2px; border-right: 1.8px solid var(--text-light); border-bottom: 1.8px solid var(--text-light); transform: rotate(45deg); }
+.dnIcon { display: inline-flex; flex: none; color: var(--text); }
+.dnIcon svg { width: 100%; height: 100%; }
+:root .dnCard .dnThread { flex: 1 1 0; max-height: none; height: auto; justify-content: flex-start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 8px; transition: opacity .15s ease; }
+.dnOpen .dnThread { opacity: .35; }
+:root .discussionMsg.dnMsg { max-width: 290px; margin: 0; padding: 11px 15px; font-size: 15px; line-height: 1.35; border: 1px solid transparent; border-radius: 20px 20px 20px 6px; align-self: flex-start; background: var(--glass-calm-bg); box-shadow: none; }
+:root .discussionMsg.dnMine { align-self: flex-end; max-width: 270px; border-radius: 20px 20px 6px 20px; background: var(--text); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .discussionMsg.dnMine .discussionMsgBody, :root .discussionMsg.dnMine .attachmentName { color: var(--on-action); }
 .dnMsg .discussionMsgBody { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dnFile { font-size: 12px; margin-top: 4px; }
 .dnWait { color: var(--text-light); }
-.dnEmpty, .dnNotice { margin: 0; text-align: center; }
+.dnNotice { margin: 0; text-align: center; }
 .dnChips:empty { display: none; }
-.dnChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dnChips { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; }
 .dnChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--glass-calm-bg); border: 1px solid var(--glass-calm-line); font-size: 12px; color: var(--text); }
 .dnChipName { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé, comme sur Tâches ; inactive : gris R52 */
-.dnBar { border: 1px solid var(--glass-calm-line); }
-
-.dnTag::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); } /* pastille déroulante : chevron */
-#noesisDiscussion .dnHead { position: relative; }
-.dnMenu { position: absolute; left: 0; top: 38px; z-index: 2; min-width: 180px; padding: 6px; border-radius: 16px; border: 1px solid var(--glass-calm-line); display: flex; flex-direction: column; }
-.dnMenu.hidden { display: none; }
-.dnMenuItem { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.dnMenuItem.on { background: var(--glass-calm-bg); font-weight: 600; }
-:root #noesisDiscussion .dnMenu { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } /* menu opaque : le fil ne transparaît pas */
-
+/* Barre d'écriture : ancrée en BAS du pop-up, 52 px, pièce jointe et envoi ronds de 36 px */
+.dnBar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 0 12px 12px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--glass-calm-line); border-radius: 999px; background: var(--glass-calm-bg); }
+.dnClip { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--glass-calm-line); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.dnClip svg { width: 22px; height: 22px; }
+:root .dnBar .dnText { flex: 1; min-width: 0; height: 36px; min-height: 0; padding: 8px 0; box-sizing: border-box; resize: none; overflow: hidden; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; line-height: 20px; border-radius: 0; }
+.dnText::placeholder { color: var(--text-light); }
+.dnBar .cmpSend { width: 36px; height: 36px; }
+.dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé ; inactive : gris R52 */
+/* Propositions (avant / après) : Valider blanc cassé, Refuser discret */
 .dnProp { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--glass-calm-line); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .dnPropTitle { font-weight: 600; }
 .dnPropRow { display: flex; gap: 8px; }
@@ -33,4 +38,16 @@
 .dnPropRow span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .dnPropBtns { display: flex; gap: 8px; margin-top: 6px; }
 .dnPropState { color: var(--text-light); }
-.dnPropBtns .cmpBtn { flex: 1; min-height: 38px; padding: 0 10px; font-size: 14px; }
+.dnBtn { flex: 1; height: 38px; border: 0; border-radius: 999px; background: var(--text); color: var(--on-action); font: inherit; font-weight: 600; cursor: pointer; }
+.dnBtn.dnBtnNo { background: var(--glass-calm-line); color: var(--text); font-weight: 400; }
+.dnBtn:disabled { opacity: .5; cursor: default; }
+/* Liste des discussions (pastille déroulante) : panneau opaque sous l'en-tête, une ligne de 56 px par discussion */
+.dnMenu { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 3; padding: 8px; border-radius: 20px; background: var(--pop-bg); border: 1px solid var(--glass-calm-line); box-shadow: 0 16px 40px rgba(0, 0, 0, .5); display: flex; flex-direction: column; }
+.dnMenu.hidden { display: none; }
+.dnMenuItem { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dnMenuItem.on { background: var(--glass-calm-bg); }
+.dnMenuTxt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dnMenuTitle { font-weight: 500; }
+.dnMenuSub { color: var(--text-light); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dnDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { background: color-mix(in srgb, var(--bg) 78%, transparent); } /* voile sombre derrière le pop-up opaque */

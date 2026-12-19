@@ -23,6 +23,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS noesis_discussion (
 );
 CREATE INDEX IF NOT EXISTS idx_noesis_discussion ON noesis_discussion(userId, volet, id);`);
 
+db.exec(`CREATE TABLE IF NOT EXISTS noesis_discussion_lu (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  volet TEXT NOT NULL,
+  lastReadId INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (userId, volet)
+);`);
+
 const VOLETS = { 'temps-capital': 'Temps et Capital', graphique: 'Graphique', objectifs: 'Objectifs', taches: 'Tâches', client: 'Client', team: 'Team' };
 const MAX_TEXT = 2000, MAX_FILES = 3, MAX_FILE_B64 = 5 * 1024 * 1024, HISTORY = 20;
 const MIMES = /^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/;
@@ -32,8 +39,19 @@ function checkVolet(v) { if (!Object.prototype.hasOwnProperty.call(VOLETS, v)) t
 
 function list(userId, volet) {
   checkVolet(volet);
+  const top = db.prepare('SELECT MAX(id) AS m FROM noesis_discussion WHERE userId = ? AND volet = ?').get(userId, volet);
+  if (top && top.m) db.prepare('INSERT INTO noesis_discussion_lu (userId, volet, lastReadId) VALUES (?,?,?) ON CONFLICT(userId, volet) DO UPDATE SET lastReadId = excluded.lastReadId').run(userId, volet, top.m); // ouvrir le fil = tout lu
   return db.prepare('SELECT id, role, text, files, proposals, createdAt FROM noesis_discussion WHERE userId = ? AND volet = ? ORDER BY id DESC LIMIT 100').all(userId, volet).reverse()
     .map((r) => ({ id: r.id, role: r.role, text: r.text, files: r.files ? JSON.parse(r.files) : [], proposals: r.proposals ? JSON.parse(r.proposals) : null, createdAt: r.createdAt }));
+}
+
+// Liste des discussions : dernier message (date) et point « non lu » (réponse de Noèsis jamais ouverte), un élément par volet.
+function resume(userId) {
+  return Object.keys(VOLETS).map((v) => {
+    const last = db.prepare('SELECT id, role, createdAt FROM noesis_discussion WHERE userId = ? AND volet = ? ORDER BY id DESC LIMIT 1').get(userId, v);
+    const lu = db.prepare('SELECT lastReadId FROM noesis_discussion_lu WHERE userId = ? AND volet = ?').get(userId, v);
+    return { volet: v, titre: VOLETS[v], last: last ? last.createdAt : null, unread: !!(last && last.role === 'assistant' && last.id > (lu ? lu.lastReadId : 0)) };
+  });
 }
 
 function cleanFiles(raw) {
@@ -235,4 +253,4 @@ async function send(userId, volet, rawText, rawFiles, rawTz) {
   }
 }
 
-module.exports = { list, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
+module.exports = { list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
