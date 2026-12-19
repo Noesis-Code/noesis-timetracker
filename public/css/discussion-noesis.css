@@ -1,7 +1,7 @@
 /* Discussion avec Noèsis (19 déc. 2026) : pop-up centré, variante A de la maquette (DiscA, DiscOuverture, DiscPasser1/2). Jetons existants seulement.
-   EXCEPTION UNIQUE À R31 voulue par Émilien (le FOND du pop-up seulement ; barre d'écriture, trombone et bulles restent en verre) : fond OPAQUE violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
+   EXCEPTION UNIQUE À R31 voulue par Émilien (le FOND du pop-up seulement ; barre d'écriture, trombone et bulles restent en verre) : fond OPAQUE (violet standard rgba(--purple-rgb) + verre --glass-bg posés sur --bg : on ne voit pas la page derrière, aspect verre/violet gardé) violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
 :root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 120; padding: 88px 16px; box-sizing: border-box; align-items: stretch; justify-content: center; }
-:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(rgba(var(--purple-rgb), .16), rgba(var(--purple-rgb), .16)), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dnHead { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 14px; }
 :root #noesisDiscussion .dnHead .cmpClose { width: 44px; height: 44px; }
 .dnTag { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
@@ -42,7 +42,7 @@
 .dnBtn.dnBtnNo { background: var(--glass-calm-line); color: var(--text); font-weight: 400; }
 .dnBtn:disabled { opacity: .5; cursor: default; }
 /* Liste des discussions (pastille déroulante) : panneau opaque sous l'en-tête, une ligne de 56 px par discussion */
-.dnMenu { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 3; padding: 8px; border-radius: 20px; background: linear-gradient(var(--glass-bg), var(--glass-bg)), var(--bg); border: 0; display: flex; flex-direction: column; }
+.dnMenu { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 3; padding: 8px; border-radius: 20px; background: linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(rgba(var(--purple-rgb), .16), rgba(var(--purple-rgb), .16)), var(--bg); border: 0; display: flex; flex-direction: column; }
 .dnMenu.hidden { display: none; }
 .dnMenuItem { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .dnMenuItem.on { background: var(--glass-calm-bg); }
