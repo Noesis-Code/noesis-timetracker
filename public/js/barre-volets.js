@@ -65,8 +65,14 @@
   var extras = []; // intitulés et lignes grisées (non-boutons) du tiroir
   function mkEl(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; e.textContent = txt; extras.push(e); return e; }
   // Ligne du tiroir qui ouvre un écran sans volet propre (Comptabilité, Management) : même chemin que les pilules d'accès (TMT.switchTab) ; sans activité qui l'allume, l'écran montre son état vide.
+  // Icônes des lignes Capital et Team (19 déc. 2026, Émilien) : seule définition, même gabarit SVG trait que les volets (viewBox 24, trait 2, bouts ronds). Client = bonhomme cerclé, dans index.html.
+  var MOD_ICONS = {
+    compta: '<circle cx="12" cy="12" r="9"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.3 0-2.2-.5-2.6-1.4"/><path d="M12 6.5V8m0 8v1.5"/>',
+    management: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/>'
+  };
   function modRow(label, screen) {
     var row = mkEl('button', 'cmpDrawerRow cmpDrawerMod', tr(label)); row.type = 'button'; row.setAttribute('data-screen', screen);
+    if (MOD_ICONS[screen]) row.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + MOD_ICONS[screen] + '</svg>');
     row.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(screen); setOpen(false); });
     return row;
   }
