@@ -26,7 +26,7 @@
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
     mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
-  var pasBar = null, pasKey = '', asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -206,16 +206,10 @@
     P: [['S', 'par semaine', 7, 1], ['D', 'par jour', 1, 7], ['M', 'par demi-journée', .5, 14]],
     A: [['P', 'par période', 28, 1], ['S', 'par semaine', 7, 4], ['D', 'par jour', 1, 28]]
   }, FL = { J: 1, S: 7, P: 28, A: 364 }; // durée d'un cadre, en jours
-  function sessOn() { return st.param === 'chrono' && !st.model; }
+  function sessOn() { return st.param === 'chrono' && !st.model && !!st.pas[st.scale]; } // le pas est facultatif : sans pas, le graphique reste celui d'avant (un point ou une barre agrégé par pas de fréquence)
   function pasInfo() { // { unit : jours par unité de l'axe vertical, tick : écart des graduations (unités), max : haut de l'axe (unités), lab : repère d'étiquette (unités) }
-    var l = PAS[st.scale] || PAS.S, c = l[0]; l.forEach(function (x) { if (x[0] === (st.pas[st.scale] || l[0][0])) c = x; });
+    var l = PAS[st.scale] || PAS.S, c = l[0]; l.forEach(function (x) { if (x[0] === st.pas[st.scale]) c = x; });
     return st.scale === 'J' ? { unit: 1 / 24, tick: c[2], max: 24, lab: c[3] } : { unit: c[2], tick: 1, max: Math.round(FL[st.scale] / c[2]), lab: c[3] };
-  }
-  function syncPas() { // la seconde barre (même verre, au-dessus de la rangée du bas) : seulement quand la fréquence a des pas
-    var steps = st.shown && !prevOn ? (sessOn() ? PAS[st.scale] : null) : null, cur = steps ? (st.pas[st.scale] || steps[0][0]) : '', key = steps ? st.scale + cur : '';
-    document.documentElement.classList.toggle('otPasOn', !!steps);
-    if (!pasBar || key === pasKey) return; pasKey = key; pasBar.textContent = ''; pasBar.classList.toggle('on', !!steps); if (!steps) return;
-    steps.forEach(function (c) { var on = cur === c[0], b = el('button', 'otPasItem' + (on ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = c[0]; pasKey = ''; syncPas(); kick(); }); pasBar.appendChild(b); });
   }
   function fetchSess() { TMT.api('GET', '/api/chrono-sessions').then(function (d) { st.sess = Array.isArray(d) ? d : []; st.segs = null; if (st.shown) kick(); }).catch(function () { /* repli : axe vide */ }); }
   function sessSegs() { // une session = un ou plusieurs segments par jour local (début → fin) ; chaque segment est rattaché à son cadre (jour, semaine, période ou année de la grille) : f = jour de début du cadre (depuis aujourd'hui), a et b = décalage dans le cadre, en jours
@@ -243,11 +237,11 @@
     return { I: I, lab: lab, pxU: pxU };
   }
   function sessPaint(c) {
-    var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I;
+    var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit; // cell : la case du pas, en jours
     for (var h = 0; h <= I.max + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
     sessSegs().forEach(function (g) {
       if (st.off[g.act]) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
-      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(g.b / I.unit), y2 = c.yS(g.a / I.unit);
+      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), a2 = Math.floor(g.a / cell + 1e-9) * cell, b2 = Math.ceil(g.b / cell - 1e-9) * cell, y1 = c.yS(b2 / I.unit), y2 = c.yS(a2 / I.unit); // les données sont recalculées au pas choisi : chaque session occupe les cases (d'une heure, d'un quart d'heure, d'un jour…) qu'elle touche
       out += '<rect x="' + (x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, bw / 2) : Math.min(5, bw / 2)) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;
@@ -346,7 +340,7 @@
   function draw() {
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
-    syncPas(); clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
+    clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 38, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
     var vis = st.model ? [] : lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, SS = sessOn(), ys = SS ? 1 : st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     if (SS) { st.ys = 1; st.yo = 0; } else st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
@@ -688,7 +682,7 @@
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
-    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || (kind === 'par' && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
+    st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
@@ -823,17 +817,17 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; if (st.param === 'chrono') applyView(false); else st.tls = clampLs(st.tls); /* Mon temps : les cadres changent (jour, semaine, période, année), la vue se resserre sur quelques cadres */ st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
-  function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
-    if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
-    closeSheet(); freqHtml(); showBand();
+  function setScale(k) { st.scale = k; st.tls = clampLs(st.tls); st.selBar = null; st.cross = null; if (st.param === 'chrono') { if (st.pas[k]) applyView(false); prepare(); } renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function timeSheet() { // Fréquence : pop-up centré, même format que celui des mesures (✕ en haut à droite) : les 4 fréquences, puis le pas (facultatif, aucun par défaut ; retoucher le pas choisi le désélectionne)
+    if (st.sheet === 'time') { closeSheet(); return; }
+    closeBand(); freqSheet();
   }
-  function freqHtml() {
-    band.textContent = ''; band.setAttribute('data-k', 'freq');
-    SCALES.forEach(function (c) { var b = el('button', 'otBandItem otFreq' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); closeBand(); }); band.appendChild(b); });
+  function freqSheet() {
+    var f = el('div', 'otStyle'), p = el('div', 'otStyle otPasRow'), cur = st.pas[st.scale];
+    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
+    (PAS[st.scale] || []).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
+    showSheet('time', tr('Fréquence'), [el('div', 'otLabel', tr('Fréquence')), f, el('div', 'otLabel', tr('Pas (facultatif)')), p]);
   }
-
-
   // ---------- Modèles (18 déc. 2026) : un modèle = un tableau nommé et enregistré (lignes = sources, pertes… ; points = date + valeur). La bibliothèque s'ouvre depuis la cellule « Modèle » ; « + Nouveau modèle » en crée un. ----------
   function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }); }
   function modDraw(m, c) { // trace les lignes du modèle choisi (échelle propre : le plus haut point monte au haut du tracé) ; mêmes jetons de couleur que le reste, une nuance par ligne
@@ -924,7 +918,7 @@
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow().concat(chStyleRow()) : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
@@ -988,7 +982,6 @@
     if (slotEl) { bub.classList.add('tabbarGraph'); bub.id = 'tabbarGraph'; slotEl.appendChild(bub); } else wrap.appendChild(bub);
     if (slotEl) { slotEl.appendChild(band); band.classList.add('inSlot'); } else wrap.appendChild(band); // la barre de fréquence vit dans l'emplacement de la barre des volets (comme la rangée du bas) : même place, même plan, le « + » reste
     document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.tabFab') : null; if (t) closeBand(); }, true); // le « + » reprend la main : la fréquence disparaît, la barre des volets s'ouvre normalement
-    pasBar = el('div', 'otPasBar cmpGlass'); pasBar.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); wrap.appendChild(pasBar);
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
@@ -1030,11 +1023,11 @@
     if (on && !prevBar) {
       prevBar = el('div', 'otPrevBar cmpGlass'); var inp = el('input', 'otPrevIn'); inp.type = 'text'; inp.placeholder = tr('Ajoute une prévision'); inp.setAttribute('aria-label', tr('Ajoute une prévision')); inp.autocomplete = 'off'; prevBar.appendChild(inp); document.body.appendChild(prevBar);
     }
-    document.documentElement.classList.toggle('otPrev', on); syncPas();
+    document.documentElement.classList.toggle('otPrev', on);
     try { document.dispatchEvent(new CustomEvent('tmt:position-prevision', { detail: { on: on } })); } catch (e) { /* repli */ }
   }
   function hide() {
-    setPrev(false); st.shown = false; syncPas(); st.seq += 1; closeSheet(); closeBand();
+    setPrev(false); st.shown = false; st.seq += 1; closeSheet(); closeBand();
     if (wrap) wrap.classList.add('hidden');
   }
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
