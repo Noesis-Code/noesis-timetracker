@@ -185,11 +185,12 @@ html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opaci
 .otModPt .otModIn { flex: 1; min-width: 0; }
 .otModRow .otModEd { margin-left: auto; flex: none; position: relative; z-index: 1; } /* ✎ à droite (R21) */
 
-/* Bouton « Modèle » (19 déc. 2026) : à la place du N dans la Position (même rond 52 px, même composant .tabAi) ; le N reste partout ailleurs. Comme le N, il cède la place à la barre « Ajoute une prévision » en Prévision. */
-.tabbar .tabAi.otModelFab { display: none; }
+/* Bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé (jetons --text / --on-action, comme les boutons violets pleins mais blancs), à droite du « + » ; le N de la barre est masqué dans la Position. Comme le N, il cède la place à la barre « Ajoute une prévision » en Prévision. */
+.tabbar .otModelBtn { display: none; position: absolute; z-index: 5; right: 16px; bottom: 16px; left: calc(16px + var(--bar-h) + 8px); height: var(--bar-h); padding: 0 16px; box-sizing: border-box; border: 1px solid transparent; border-radius: 999px; background: var(--text); color: var(--on-action); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; pointer-events: auto; }
 html:has(.otWrap:not(.hidden)) .tabbar #tabbarAi { display: none; }
-html:has(.otWrap:not(.hidden)) .tabbar .tabAi.otModelFab { display: flex; }
-html.otPrev .tabbar .tabAi.otModelFab { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+html:has(.otWrap:not(.hidden)) .tabbar .otModelBtn { display: block; }
+html:has(.otWrap:not(.hidden)) .tabbar .tabbarSlot { margin-right: calc(var(--bar-h) + 8px); } /* le bouton long est posé sur la rangée : la place de l'ancien rond reste réservée à la barre du haut, qui garde sa largeur */
+html.otPrev .tabbar .otModelBtn { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 
 /* Fréquence (19 déc. 2026) : la barre de choix occupe la ligne de la rangée, à la place de l'activité et de la mesure ; la cellule fréquence reste à droite. Choix actif = bulle de verre neutre comme l'onglet actif des volets (jamais violet), inactifs sans fond. */
 .otBub.freqOpen > .otBub1 { visibility: hidden; }

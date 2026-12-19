@@ -14,8 +14,7 @@
 .tabbar::before { display: none; }
 .tabbarPill { display: flex; box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: var(--bar-h); visibility: hidden; pointer-events: none; } /* vide : garde la place mesurée par les volets (arbre, Graphique) ; les boutons des volets sont dans le tiroir .cmpDrawer (composants.css) */
 /* « Modifier » (Feuille de route) : mêmes hauteur, largeur et arrondi que la pilule ; bouton de modification = cadre POINTILLÉ gris (--cmp-dashed, R23/R33) et texte violet cendré. */
-.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; background: var(--glass-bg); color: var(--text, #F3EEE8); font: inherit; font-size: 16px; cursor: pointer; gap: 8px; }
-.tabbarModify::before { content: '+'; color: var(--purple, #9C8CC8); font-size: 20px; font-weight: 700; line-height: 1; transform: translateY(-1px); }
+.tabbarModify { position: absolute; inset: 0; box-sizing: border-box; padding: 0 16px; border-radius: 999px; display: none; align-items: center; justify-content: center; border: 1px solid transparent; background: var(--text); color: var(--on-action); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; gap: 8px; }
 .tabbarSlot[data-mode="edit"] > .tabbarModify { display: flex; animation: swatchPop .22s ease-out; }
 /* Mode modification actif : verre liquide (jetons --glass-*), jamais de vert. */
 .tabbarModify[aria-pressed="true"] { border: 1px solid transparent; background: var(--glass-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text, #F3EEE8); } /* enfoncé : verre liquide (jetons --glass-*), aucune couleur verte */

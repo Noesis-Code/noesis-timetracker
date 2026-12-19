@@ -785,9 +785,8 @@
     });
     return out + '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 2) + '" font-size="11">' + esc(m.nom || '') + '</text>';
   }
-  function modFab() { // bouton « Modèle » : rond de 52 px, même composant que le N (.tabAi), posé à sa place tant que la Position est ouverte ; icône PROVISOIRE (tableau), à remplacer ici seulement : la session design en prépare une autre
-    var b = el('button', 'tabAi otModelFab'); b.type = 'button'; b.setAttribute('aria-label', tr('Modèle'));
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M10 10v9.5"/></svg>';
+  function modFab() { // bouton « Modèle » (19 déc. 2026) : un seul bouton long, blanc cassé, qui prend toute la place à droite du « + » tant que la Position est ouverte ; plus d'icône ni de N
+    var b = el('button', 'otModelBtn', tr('Modèle')); b.type = 'button';
     b.addEventListener('click', modLibrary);
     var n = document.getElementById('tabbarAi'); if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling); else document.body.appendChild(b);
     return b;
