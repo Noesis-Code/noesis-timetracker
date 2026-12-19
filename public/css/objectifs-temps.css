@@ -4,18 +4,19 @@
 .otWrap.hidden { display: none; }
 .otFrame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } /* aucun cadre autour du graphique */
 /* Rangée du bas : bulle 1 = activité et temps collés ; bulle 2, séparée = la mesure (glisser à gauche/droite = mesure suivante). */
-.otBub { flex: none; display: flex; gap: 12px; height: var(--bar-h, 52px); }
+.otBub { flex: none; display: flex; gap: 8px; height: var(--bar-h, 52px); }
 .otBub1 { flex: 1; min-width: 0; height: var(--bar-h, 52px); box-sizing: border-box; display: flex; align-items: center; border-radius: calc(var(--bar-h, 52px) / 2); }
 /* Dans la barre des volets (mode « graph ») : à la place de la pilule repliée, mêmes hauteur et mouvement d'ouverture que les volets. */
 .tabbarGraph { position: absolute; inset: 0; display: none; pointer-events: auto; }
 .tabbarSlot[data-mode="graph"] > .tabbarGraph { display: flex; animation: swatchPop .22s ease-out; }
-.otDots { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.otDotRow { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.otDots { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.otDotRow { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.otDots .dot { width: 12px; height: 12px; }
 
-.otAct { flex: none; min-width: var(--bar-h, 52px); height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 8px 0 16px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; } /* s'élargit avec le nombre d'activités */
-.otTime { flex: 0 0 84px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 8px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otMeasure { flex: 1; min-width: 0; padding: 0 16px 0 8px; height: var(--bar-h, 52px); box-sizing: border-box;  border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text); font: inherit; touch-action: none; -webkit-user-select: none; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otMeasureName { font-size: 16px; font-weight: 500; transition: transform .15s; }
+.otAct { flex: none; min-width: var(--bar-h, 52px); height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 4px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; } /* s'élargit avec le nombre d'activités */
+.otTime { flex: 0 0 68px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 4px; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otMeasure { flex: 1; min-width: 0; padding: 0 4px 0 2px; height: var(--bar-h, 52px); box-sizing: border-box;  border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text); font: inherit; touch-action: none; -webkit-user-select: none; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otMeasureName { font-size: 15px; font-weight: 500; transition: transform .15s; }
 .otAct:focus-visible, .otTime:focus-visible, .otMeasure:focus-visible, .otOpt:focus-visible, .otBandItem:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 /* Barre de puces (appui long sur l'activité) : par-dessus la rangée du bas, menu uni (--pop-bg, R31). */
 .otBand { position: fixed; left: 76px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 120; display: none; align-items: center; gap: 4px; height: var(--bar-h, 52px); box-sizing: border-box; padding: 0 4px; border-radius: 999px; overflow-x: auto; scrollbar-width: none; } /* même place et même format que la pilule des volets (à droite du « + », qui reste) */
@@ -189,5 +190,3 @@ html.otPrev .tabbarGraph { visibility: hidden; } /* paysage : la barre activité
 
 .otPasRow { flex-wrap: wrap; } /* pas (facultatif) de la fréquence : trois choix, à la ligne si l'écran est étroit */
 .otPasRow .otOpt { flex: 1 1 calc(33% - 8px); white-space: nowrap; }
-
-.otDotMore { font-size: 13px; line-height: 1; color: var(--text, inherit); }

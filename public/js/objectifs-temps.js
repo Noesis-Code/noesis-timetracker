@@ -632,10 +632,9 @@
     if (n === 1 && one) { nm = one.name; var sl = scLabels(one.id); if (sl.length) nm += ' › ' + sl.join(', '); } else if (tot) nm = n === tot ? tr('Toutes') : n + ' ' + tr('activités');
     bubAct.setAttribute('aria-label', tr('Activité') + (nm ? ' : ' + nm : '')); // la pastille n'a ni lettre ni nom : le nom reste pour les lecteurs d'écran
     badgeEl.textContent = ''; // pastille(s) .dot standard de l'app, couleur de donnée de l'activité (R16) ; une par activité affichée
-    var dots = st.acts.filter(function (a) { return isOn(a.id); }), more = dots.length > 8 ? dots.length - 7 : 0, nd = more ? 7 : dots.length, top = nd > 4 ? Math.floor((nd + (more ? 1 : 0)) / 2) : 0; // à partir de 5 : deux rangées équilibrées ; au-delà de 8, 7 pastilles puis « +N » : rien ne déborde de la cellule
+    var dots = st.acts.filter(function (a) { return isOn(a.id); }), nd = Math.min(8, dots.length), top = nd > 4 ? Math.ceil(nd / 2) : 0; // 8 activités au plus par compte ; à partir de 5 : deux rangées régulières (5 = 3 + 2, 8 = 4 + 4). Un compte qui en a davantage : les 8 premières seulement, les autres restent dans le pop-up des mesures
     var r1 = el('span', 'otDotRow'), r2 = top ? el('span', 'otDotRow') : null;
     dots.slice(0, nd).forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
-    if (more) (r2 || r1).appendChild(el('span', 'otDotMore', '+' + more));
     badgeEl.appendChild(r1); if (r2) badgeEl.appendChild(r2);
     timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
   }
