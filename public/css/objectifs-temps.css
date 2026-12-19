@@ -197,3 +197,6 @@ html.otPrev .tabbar .tabAi.otModelFab { opacity: 0; pointer-events: none; transi
 @media (orientation: landscape) and (max-height: 500px) { .tabbar .tabbarSlot[data-mode="graph"] > .otBand.inSlot[data-k="freq"] { inset: 0 calc(96px + 12px) 0 0; height: auto; } }
 .otBand[data-k="freq"] .otBandItem { flex: 1 1 0; justify-content: center; padding: 0; height: 100%; border: 1px solid transparent; border-radius: 999px; color: var(--text-light); }
 .otBand[data-k="freq"] .otBandItem.on { background: var(--glass-bg); box-shadow: none; color: var(--text); -webkit-backdrop-filter: blur(.4px) saturate(1.1); backdrop-filter: blur(.4px) saturate(1.1); }
+
+/* Points des courbes (19 déc. 2026) : repris du graphique du temps de main (renderChart) : rayon 4, couleur de la courbe, liseré de 2 px de la couleur du fond de carte. */
+.otDot { stroke: var(--card, var(--bg)); stroke-width: 2; }

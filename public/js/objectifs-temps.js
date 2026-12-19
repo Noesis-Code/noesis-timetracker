@@ -224,6 +224,9 @@
       if (rows.length < 2) return;
       out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + rows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).concat(tEnd > rows[rows.length - 1].x ? [tEnd + ',' + c.yS(rows[rows.length - 1].v[k] || 0)] : []).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
     });
+    var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
+    var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
+    if (da > 0) c.L2.forEach(function (Lk, k) { rows.forEach(function (r) { if (r.x < c.pL || r.x > c.xR) return; out += '<circle class="otDot" cx="' + r.x + '" cy="' + c.yS(r.v[k] || 0) + '" r="4" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + da + '"/>'; }); });
     return out;
   }
   function placeTip() { // fenêtre de détails d'une barre ou du repère (mode Lignes) : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
