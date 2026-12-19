@@ -88,7 +88,8 @@ function call(port, user, body) {
   ok(c1.json.url !== a1.json.url, 'même compte, autre activité : session distincte');
   const sameIdOtherUser = await call(port, 'uB', body(other)); // uB n'est pas membre de « other »
   ok(sameIdOtherUser.status === 400 && !sameIdOtherUser.json.url, 'un compte ne reçoit jamais la session d\'un autre sur une activité dont il n\'est pas membre (400)');
-  // Nouvelle activité de même nom pour deux comptes : une activité chacun, deux sessions.
+  // Nouvelle activité de même nom pour deux comptes : une activité chacun, deux sessions. (Limite de 8 activités par compte : les activités de test précédentes de uA sont mises à la corbeille d'abord.)
+  db.prepare("UPDATE activities SET deletedAt = ? WHERE ownerId = 'uA'").run(now);
   sessions.length = 0;
   const nn = { ageDeclaration: 'adult', activityChoice: { newActivityName: 'Même nom' } };
   const [n1, n2] = await Promise.all([call(port, 'uA', nn), call(port, 'uB', nn)]);

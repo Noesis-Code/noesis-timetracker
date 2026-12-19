@@ -76,7 +76,8 @@ function call(port, body) {
   const z = await call(port, body(b1));
   ok(sessions.length === 1 && z.json.url === x.json.url, 'troisième envoi dans les 10 s : toujours la même session');
 
-  // Double clic avec « nouvelle activité » : une seule activité créée, pas d’erreur « déjà une activité »
+  // Double clic avec « nouvelle activité » : une seule activité créée, pas d’erreur « déjà une activité » (limite de 8 activités par compte : les activités de test précédentes de uA sont mises à la corbeille d'abord)
+  db.prepare("UPDATE activities SET deletedAt = ? WHERE ownerId = 'uA'").run(now);
   sessions.length = 0;
   const nb = { ageDeclaration: 'adult', activityChoice: { newActivityName: 'Nouvelle test' } };
   const [n1, n2] = await Promise.all([call(port, nb), call(port, nb)]);

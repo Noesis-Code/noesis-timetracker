@@ -94,6 +94,7 @@ function resolveActivityChoice(userId, activityChoice) {
       WHERE m.userId = ? AND a.name = ? COLLATE NOCASE
     `).get(userId, name);
     if (clash) return { error: `Vous avez déjà une activité "${name}".` };
+    if (require('../lib/activitylimit').atActivityLimit(userId)) return { error: require('../lib/activitylimit').limitMessage() };
     return { activityId: createActivityForBuyer(userId, name) };
   }
   return { error: 'Il faut choisir une activité existante ou en nommer une nouvelle.' };

@@ -117,6 +117,7 @@ router.post('/import/history', (req, res) => {
 
       let activity = getOwnActivity.get(userId, activityName);
       if (!activity) {
+        if (require('../lib/activitylimit').atActivityLimit(userId)) { skipped++; continue; } // 8 activités au plus : la ligne est ignorée, aucune activité créée
         const now = new Date().toISOString();
         const info = insertActivity.run(activityName, userId, genToken(), now);
         insertMember.run(info.lastInsertRowid, userId, palette[imported % palette.length], now);

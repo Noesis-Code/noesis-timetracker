@@ -2771,6 +2771,9 @@
   function refreshActivities() {
     return api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
       activitiesCache = acts;
+      // 8 activités au plus (js/limites.js) : à la limite, « Ajouter une activité » n'est plus proposé ; rien n'est retiré.
+      var limiteAtteinte = acts.length >= Limites.MAX_ACTIVITES;
+      ['addActivityBtn', 'onbAddActivity'].forEach(function (bid) { if ($(bid)) $(bid).classList.toggle('limiteAtteinte', limiteAtteinte); });
       offlineStoreSet('activities', acts);
       try { document.dispatchEvent(new CustomEvent('tmt:activites')); } catch (e) { /* vieux navigateur */ } // volet Comptabilité (js/compta.js) : activités qui l'ont allumée
       return acts;
@@ -3018,10 +3021,8 @@
     var box = $('activityButtons');
     box.innerHTML = '';
     $('noActivitiesHint').classList.toggle('hidden', activitiesCache.length > 0);
-    box.classList.toggle('activityGrid--2', activitiesCache.length > 6); // au-delà de 6 activités : deux colonnes (styles.css)
-    // 6 rangées au plus : au-delà de 6 activités, les 2k dernières (k = n − 6) passent en 2 colonnes, les (12 − n) premières restent pleine largeur.
-    var nAct = activitiesCache.length;
-    activitiesCache.forEach(function (a, i) {
+    // Une seule colonne, cellules pleine largeur ; la page défile au-delà de ce qui tient (8 activités au plus à la création, js/limites.js).
+    activitiesCache.forEach(function (a) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'activityChoiceBtn';
@@ -3040,7 +3041,6 @@
         btn.appendChild(stat);
         btn.classList.add('hasStat');
       }
-      if (nAct <= 6 || i < 12 - nAct) btn.classList.add('activityChoiceBtn--full');
       btn.addEventListener('click', function () { startActivity(a); });
       box.appendChild(btn);
     });
