@@ -62,8 +62,8 @@
     // Pages : 1 = discussion ; 2 = bibliothèque des modèles ; 3 = fiche du modèle (Graphique seulement). Balayage : TMT.slidePager, points : .goalsDotBtn (composants communs).
     var pages = el('div', 'dnPages'), p1 = el('div', 'dnPage'), p2 = el('div', 'dnPage hidden'), p3 = el('div', 'dnPage hidden'), dots = el('div', 'dnDots hidden');
     p1.appendChild(thread); p1.appendChild(chips); p1.appendChild(bar); pages.appendChild(p1); pages.appendChild(p2); pages.appendChild(p3);
-    card.appendChild(head); card.appendChild(menu); card.appendChild(pages); card.appendChild(dots);
-    root.appendChild(card); document.body.appendChild(root);
+    card.appendChild(head); card.appendChild(menu); card.appendChild(pages);
+    root.appendChild(card); root.appendChild(dots); document.body.appendChild(root);
     ui = { pages: pages, pg: [p1, p2, p3], dots: dots, page: 0, root: root, tag: tag, menu: menu, thread: thread, chips: chips, text: text, send: send, pick: pick };
     tag.addEventListener('click', function () { if (menu.classList.contains('hidden')) ouvrirListe(); else fermerListe(); });
         close.addEventListener('click', hide);
@@ -71,6 +71,8 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.classList.contains('hidden')) hide(); });
     send.addEventListener('mousedown', function (e) { e.preventDefault(); });
     send.addEventListener('click', envoyer);
+    text.addEventListener('input', fit); text.addEventListener('focus', function () { window.setTimeout(function () { kb(); scrollEnd(); }, 300); });
+    var vv = window.visualViewport; if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
     text.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer(); } });
   }
 
@@ -106,7 +108,7 @@
     ui.page = i; ui.pg.forEach(function (p, k) { p.classList.toggle('hidden', k !== i); });
     ui.root.classList.toggle('dnP0', i === 0);
     ui.dots.textContent = '';
-    for (var k = 0; k < 3; k++) (function (k) { var d = el('button', 'goalsDotBtn' + (k === i ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', tr(['Discussion', 'Modèles', 'Fiche du modèle'][k])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPage(k); }); ui.dots.appendChild(d); })(k);
+    for (var k = 0; k < 2; k++) (function (k) { var d = el('button', 'goalsDotBtn' + (k === Math.min(i, 1) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', tr(['Discussion', 'Modèles'][k])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPage(k); }); ui.dots.appendChild(d); })(k); // 2 points : la fiche d'un modèle est un sous-écran de la page Modèles
   }
   function paged(on) { // 3 pages seulement dans le Graphique ; les autres volets restent à une page
     ui.dots.classList.toggle('hidden', !on); ui.root.classList.toggle('dnPaged', on);
@@ -115,7 +117,7 @@
     if (modeles) modeles.refresh();
     if (!pagerBound && TMT.slidePager) {
       pagerBound = true;
-      TMT.slidePager({ zone: ui.pages, neighbor: function (dir) { if (volet !== 'graphique') return null; var t = ui.page + dir; if (t < 0 || t > 2) return null; return { cur: ui.pg[ui.page], nb: ui.pg[t], host: ui.pages, commit: function () { showPage(t); } }; } });
+      TMT.slidePager({ zone: ui.pages, neighbor: function (dir) { if (volet !== 'graphique') return null; var t = ui.page + dir; if (t < 0 || t > 1) return null; return { cur: ui.pg[ui.page], nb: ui.pg[t], host: ui.pages, commit: function () { showPage(t); } }; } });
     }
     showPage(0);
   }
@@ -142,6 +144,14 @@
     }
     ok.addEventListener('click', function () { decide('valider'); }); no.addEventListener('click', function () { decide('refuser'); });
     row.appendChild(ok); row.appendChild(no); box.appendChild(row); return box;
+  }
+  // Zone d'écriture : le texte grandit vers le haut jusqu'à 120 px, puis défile dans la cellule.
+  function fit() { var t = ui.text; t.style.height = 'auto'; var h = Math.min(t.scrollHeight, 120); t.style.height = Math.max(36, h) + 'px'; t.style.overflowY = t.scrollHeight > 120 ? 'auto' : 'hidden'; }
+  // Clavier ouvert : la fenêtre se cale sur la zone visible, la barre d'écriture reste au-dessus du clavier.
+  function kb() {
+    if (!ui || ui.root.classList.contains('hidden')) return;
+    var vv = window.visualViewport, open = !!vv && (window.innerHeight - vv.height) > 120;
+    ui.root.style.top = open ? vv.offsetTop + 'px' : ''; ui.root.style.height = open ? vv.height + 'px' : ''; ui.root.classList.toggle('dnKb', open);
   }
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   function draw(list) {
@@ -195,7 +205,7 @@
     var empty = ui.thread.querySelector('.dnEmpty'); if (empty) empty.remove();
     var sent = files.slice(), wait = el('div', 'discussionMsg feedPost dnMsg dnNoesis dnWait', tr('Noèsis réfléchit…'));
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); ui.thread.appendChild(wait); scrollEnd();
-    ui.text.value = ''; files = []; drawChips();
+    ui.text.value = ''; fit(); files = []; drawChips();
     TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })() }).then(function (r) {
       wait.remove();
       if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); }

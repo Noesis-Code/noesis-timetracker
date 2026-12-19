@@ -1,7 +1,7 @@
 /* Discussion avec Noèsis (19 déc. 2026) : pop-up centré, variante A de la maquette (DiscA, DiscOuverture, DiscPasser1/2). Jetons existants seulement.
-   EXCEPTION UNIQUE À R31 voulue par Émilien (le FOND du pop-up seulement ; barre d'écriture, trombone et bulles restent en verre) : fond OPAQUE (violet standard rgba(--purple-rgb) + verre --glass-bg posés sur --bg : on ne voit pas la page derrière, aspect verre/violet gardé) violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
+   EXCEPTION UNIQUE À R31 voulue par Émilien (le FOND du pop-up seulement ; barre d'écriture, trombone et bulles restent en verre) : fond OPAQUE = exactement la couleur des pilules/cellules de l'app (verre --glass-bg posé sur --bg, rendu opaque : on ne voit pas la page derrière), aucune couleur inventée violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
 :root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 120; padding: 88px 16px; box-sizing: border-box; align-items: stretch; justify-content: center; }
-:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(rgba(var(--purple-rgb), .16), rgba(var(--purple-rgb), .16)), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: linear-gradient(var(--glass-bg), var(--glass-bg)), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dnHead { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 14px; }
 :root #noesisDiscussion .dnHead .cmpClose { width: 44px; height: 44px; }
 .dnTag { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
@@ -23,10 +23,11 @@
 .dnChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--glass-calm-bg); font-size: 12px; color: var(--text); }
 .dnChipName { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Barre d'écriture : ancrée en BAS du pop-up, 52 px, pièce jointe et envoi ronds de 36 px */
-.dnBar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 8px; box-sizing: border-box; border: 0; border-radius: 999px; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); } /* verre liquide standard, flotte sur le fil */
+.dnBar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; display: flex; align-items: flex-end; gap: 8px; min-height: 52px; padding: 8px; box-sizing: border-box; border: 0; border-radius: 26px; isolation: isolate; }
+.dnBar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); } /* le verre est sur un calque à part : sinon la zone de texte défilante dessine un rectangle plus clair */ /* verre liquide standard, flotte sur le fil ; grandit vers le haut avec le texte */ /* verre liquide standard, flotte sur le fil */
 .dnBar .dnClip { position: static; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); color: var(--text); }
 .dnBar .dnClip svg { width: 22px; height: 22px; }
-:root .dnBar .dnText { flex: 1; min-width: 0; height: 36px; min-height: 0; padding: 8px 0; box-sizing: border-box; resize: none; overflow: hidden; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; line-height: 20px; border-radius: 0; }
+:root .dnBar .dnText { flex: 1; min-width: 0; height: 36px; min-height: 36px; max-height: 120px; padding: 8px 4px; box-sizing: border-box; resize: none; overflow-y: hidden; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; line-height: 20px; border-radius: 0; }
 .dnText::placeholder { color: var(--text-light); }
 .dnBar .cmpSend { width: 36px; height: 36px; }
 .dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé ; inactive : gris R52 */
@@ -42,7 +43,7 @@
 .dnBtn.dnBtnNo { background: var(--glass-calm-line); color: var(--text); font-weight: 400; }
 .dnBtn:disabled { opacity: .5; cursor: default; }
 /* Liste des discussions (pastille déroulante) : panneau opaque sous l'en-tête, une ligne de 56 px par discussion */
-.dnMenu { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 3; padding: 8px; border-radius: 20px; background: linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(rgba(var(--purple-rgb), .16), rgba(var(--purple-rgb), .16)), var(--bg); border: 0; display: flex; flex-direction: column; }
+.dnMenu { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 3; padding: 8px; border-radius: 20px; background: linear-gradient(var(--glass-bg), var(--glass-bg)), linear-gradient(var(--glass-bg), var(--glass-bg)), var(--bg); border: 0; display: flex; flex-direction: column; }
 .dnMenu.hidden { display: none; }
 .dnMenuItem { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .dnMenuItem.on { background: var(--glass-calm-bg); }
@@ -57,9 +58,8 @@
 .dnPages { position: absolute; left: 0; right: 0; top: 60px; bottom: 0; overflow: hidden; }
 .dnPage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .dnPage.hidden { display: none; }
-.dnDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+.dnDots { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; } /* sous le pop-up, 2 points */
 .dnDots .goalsDotBtn { pointer-events: auto; }
-.dnPaged:not(.dnP0) .dnDots { bottom: 16px; }
 .dnPageBox { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 56px; display: flex; flex-direction: column; gap: 10px; }
 .dnPageTitle { font-weight: 600; font-size: 18px; padding: 2px 4px; }
 .dnRow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -90,5 +90,8 @@
 .dnBtn:disabled { opacity: .5; }
 .dnDots .goalsDotBtn.on .goalsDot { opacity: 1; }
 .dnDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; }
-.dnPageBox > * { flex: none; } .dnPageBox { padding-bottom: 76px; }
+.dnPageBox > * { flex: none; } .dnPageBox { padding-bottom: 16px; }
 .dnPt .dnIn { padding: 0 10px; font-size: 15px; } .dnPt .dnIn[type=date] { flex: 1.7; }
+
+/* clavier ouvert : la fenêtre suit la zone visible (la barre d'écriture reste au-dessus du clavier) */
+:root #noesisDiscussion.dnKb:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { padding: 12px 16px; }
