@@ -133,7 +133,7 @@ const SHELL = [
   '/css/discussion-noesis.css',
   '/css/reglages.css',
   '/js/barre-volets.js',
-  '/js/discussion-noesis.js',
+  '/js/discussion-noesis-modeles.js', '/js/discussion-noesis.js',
   '/i18n.js',
   '/legal-en.js',
   '/qrcode.js',

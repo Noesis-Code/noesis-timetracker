@@ -9,7 +9,7 @@
 .dnChev { width: 10px; height: 10px; margin: 0 3px 0 2px; background: var(--text-light); clip-path: polygon(8% 28%, 20% 16%, 50% 46%, 80% 16%, 92% 28%, 50% 70%); }
 .dnIcon { display: inline-flex; flex: none; color: var(--text); }
 .dnIcon svg { width: 100%; height: 100%; }
-:root .dnCard .dnThread { position: absolute; left: 0; right: 0; top: 60px; bottom: 0; max-height: none; height: auto; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 84px; transition: opacity .15s ease; } /* le fil va jusqu'en bas : les messages défilent DERRIÈRE la barre de verre */
+:root .dnCard .dnThread { position: absolute; left: 0; right: 0; top: 0; bottom: 0; max-height: none; height: auto; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 84px; transition: opacity .15s ease; } /* le fil va jusqu'en bas : les messages défilent DERRIÈRE la barre de verre */
 .dnOpen .dnThread { opacity: .35; }
 :root .discussionMsg.dnMsg { max-width: 290px; margin: 0; padding: 11px 15px; font-size: 15px; line-height: 1.35; border: 0; border-radius: 20px 20px 20px 6px; align-self: flex-start; background: var(--glass-calm-bg); box-shadow: none; }
 :root .discussionMsg.dnMine { align-self: flex-end; max-width: 270px; border-radius: 20px 20px 6px 20px; background: var(--text); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -52,3 +52,43 @@
 .dnMenuSub { color: var(--text-light); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dnDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
 :root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { background: color-mix(in srgb, var(--bg) 78%, transparent); } /* voile sombre derrière le pop-up opaque */
+
+/* Pages du Graphique (balayage TMT.slidePager, points .goalsDotBtn communs) : 1 discussion, 2 bibliothèque des modèles, 3 fiche. Verre sans contour, jetons existants. */
+.dnPages { position: absolute; left: 0; right: 0; top: 60px; bottom: 0; overflow: hidden; }
+.dnPage { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.dnPage.hidden { display: none; }
+.dnDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+.dnDots .goalsDotBtn { pointer-events: auto; }
+.dnPaged:not(.dnP0) .dnDots { bottom: 16px; }
+.dnPageBox { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 56px; display: flex; flex-direction: column; gap: 10px; }
+.dnPageTitle { font-weight: 600; font-size: 18px; padding: 2px 4px; }
+.dnRow { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dnRow.on { background: var(--glass-calm-line); }
+.dnRowTxt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dnRowTitle { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dnRowSub { color: var(--text-light); font-size: 13px; }
+.dnBtn.dnBtnWide { flex: none; width: 100%; height: 48px; }
+.dnBtn.dnBtnNo.dnBtnWide { background: var(--glass-calm-bg); }
+.dnIn { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 0 14px; border: 0; outline: 0; border-radius: 14px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-size: 16px; box-shadow: none; }
+.dnInName { font-weight: 600; }
+.dnLine { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 20px; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); }
+.dnLine .dnIn { background: var(--glass-calm-line); }
+.dnPt { display: flex; align-items: center; gap: 8px; }
+.dnPt .dnIn { flex: 1; }
+.dnMini { align-self: flex-start; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.dnActs { display: flex; flex-direction: column; gap: 8px; }
+.dnActs .dnBtn { flex: none; height: 48px; }
+.dnInvite { margin-top: 40px; }
+.dnLbl { color: var(--text-light); font-size: 13px; padding: 4px 4px 0; }
+.dnPills { display: flex; flex-wrap: wrap; gap: 8px; }
+.dnPill { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.dnPill.on { background: var(--text); color: var(--on-action); }
+.dnList { display: flex; flex-direction: column; padding: 4px 16px; border-radius: 20px; background: var(--glass-calm-bg); -webkit-backdrop-filter: var(--glass-calm-blur); backdrop-filter: var(--glass-calm-blur); }
+.dnListRow { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; font-size: 14px; }
+.dnListRow.off { color: var(--text-light); }
+.dnListTo { color: var(--text-light); text-align: right; }
+.dnBtn:disabled { opacity: .5; }
+.dnDots .goalsDotBtn.on .goalsDot { opacity: 1; }
+.dnDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; }
+.dnPageBox > * { flex: none; } .dnPageBox { padding-bottom: 76px; }
+.dnPt .dnIn { padding: 0 10px; font-size: 15px; } .dnPt .dnIn[type=date] { flex: 1.7; }

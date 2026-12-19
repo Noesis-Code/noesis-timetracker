@@ -87,7 +87,7 @@ const PROTOCOLE = [
   '{"type":"tache","activityId":N,"titre":"…","categorie":"pôle ou secteur","echeance":"AAAA-MM-JJ ou vide"} — tâche ;',
   '{"type":"objectif","activityId":N,"niveau":"pole|secteur","pole":"pôle","secteur":"secteur si niveau secteur","titre":"…","fin":"AAAA-MM-JJ","heures_par_semaine":null} — NOUVEL objectif de l\'arbre (case libre seulement ; échéance future, 15 ans au plus) ;',
   '{"type":"objectif_echeance","objectifId":N,"fin":"AAAA-MM-JJ"} — change l\'échéance d\'un objectif existant de la liste ci-dessus (objectifId) ;',
-  '{"type":"aller","cible":"temps|graphique|modeles|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique, où se crée un nouveau modèle). Disponible depuis n\'importe quel volet.',
+  '{"type":"aller","cible":"temps|graphique|modeles|nouveau_modele|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique ; nouveau_modele = ouvre la fiche vide d\'un nouveau modèle). Disponible depuis n\'importe quel volet.',
   'Dans le volet Objectifs, discutez de la planification avec l\'utilisateur (but, échéances, charge) avant de proposer ; au plus 3 éléments ACTIONS par réponse. Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
 ].join('\n');
 function objectifsCtx(userId) {
@@ -132,7 +132,7 @@ async function callModel(userId, system, messages) {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
-const ALLER = ['temps', 'graphique', 'modeles', 'objectifs', 'taches'];
+const ALLER = ['temps', 'graphique', 'modeles', 'nouveau_modele', 'objectifs', 'taches'];
 function member(userId, aid) { const id = Number(aid); return Number.isInteger(id) ? db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE a.id = ? AND m.userId = ?').get(id, userId) : null; }
 function resolveCat(aid, wanted) {
   const w = String(wanted || '').trim().toLowerCase(); if (!w) return null;
@@ -152,7 +152,7 @@ function parseActions(userId, raw, tz) {
   (Array.isArray(arr) ? arr : []).slice(0, 3).forEach((a) => {
     try {
       if (!a || typeof a !== 'object') return;
-      if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
+      if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', nouveau_modele: 'Nouveau modèle', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
       if (a.type === 'objectif_echeance') {
         const o = objectifs.liste(userId, 'en_cours').find((x) => x.id === Number(a.objectifId)); if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.fin)) || a.fin === o.endDate) return;
         objectifs.checkEcheance({ endDate: a.fin, startDate: o.startDate }, o.startDate);
@@ -253,4 +253,25 @@ async function send(userId, volet, rawText, rawFiles, rawTz) {
   }
 }
 
-module.exports = { list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
+
+// Cadre d'un export de modèle : activités du compte avec leurs pôles (l'utilisateur choisit où poser les objectifs).
+function cadre(userId) { return activitiesOf(userId).map((a) => ({ id: a.id, name: a.name, poles: (goals.categoriesForActivity(a.id) || []).map((p) => ({ key: p.key, label: p.label })) })); }
+// Export d'un modèle vers les objectifs : une ligne du tableau = un objectif de pôle, échéance = date de son dernier point. apply=false : aperçu (rien d'écrit) ; apply=true : crée seulement les lignes libres, après validation de l'utilisateur.
+function exportModele(userId, b, apply) {
+  const m = require('./modeles').lister(userId).find((x) => x.id === String(b.modelId)); if (!m) throw bad('Modèle introuvable.', 404);
+  const act = member(userId, b.activityId); if (!act) throw bad('Activité introuvable.', 403);
+  const pole = resolveCat(act.id, b.poleKey); if (!pole) throw bad('Pôle introuvable.', 404);
+  const rows = [];
+  ((m.donnees && m.donnees.lignes) || []).forEach((l) => {
+    const pts = (l.points || []).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(String(p.d)) && Number.isFinite(Number(p.v))).sort((x, y) => String(x.d).localeCompare(String(y.d)));
+    if (!pts.length) return;
+    const last = pts[pts.length - 1], titre = String(l.nom || m.nom || '').trim().slice(0, 120); if (!titre) return;
+    const body = { activityId: act.id, title: titre, level: 'pole', poleKey: pole.key, categoryKey: null, endDate: last.d, dateFixe: true, hoursPerWeek: null, sansIA: true };
+    let raison = null;
+    try { objectifs.checkEcheance(body, null, true); const occ = objectifs.occupant(userId, body); if (occ) raison = 'Case occupée par « ' + occ.title + ' »'; } catch (e) { raison = e && e.message ? String(e.message).slice(0, 120) : 'Échéance refusée'; }
+    rows.push({ titre, fin: last.d, valeur: Number(last.v), blocked: !!raison, raison, body });
+  });
+  if (apply) rows.forEach((x) => { if (x.blocked) return; try { objectifs.creer(userId, x.body); x.done = true; } catch (e) { x.blocked = true; x.raison = e && e.message ? String(e.message).slice(0, 120) : 'Refusé'; } });
+  return { modele: m.nom, activite: act.name, pole: pole.label, lignes: rows.map(({ body, ...o }) => o) };
+}
+module.exports = { cadre, exportModele, list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };

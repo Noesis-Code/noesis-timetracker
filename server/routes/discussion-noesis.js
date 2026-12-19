@@ -25,4 +25,6 @@ router.post('/api/discussion-noesis/:id/propositions/:i/:action', requireAuth, (
   if (req.params.action !== 'valider' && req.params.action !== 'refuser') return res.status(404).json({ error: 'Introuvable.' });
   try { res.set('Cache-Control', 'no-store'); res.json(disc.decide(req.userId, req.params.id, req.params.i, req.params.action === 'valider')); } catch (e) { fail(res, e); }
 });
+router.get('/api/discussion-noesis/cadre', requireAuth, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json({ activites: disc.cadre(req.userId) }); } catch (e) { fail(res, e); } });
+router.post('/api/discussion-noesis/modele-export', requireAuth, (req, res) => { try { const b = req.body || {}; res.set('Cache-Control', 'no-store'); res.json(disc.exportModele(req.userId, b, b.apply === true)); } catch (e) { fail(res, e); } });
 module.exports = router;
