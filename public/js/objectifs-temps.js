@@ -374,7 +374,7 @@
       }
       for (var i = 2; i <= 13; i++) {
         var l = LV[i - 1], cx = pos(j + (i - 1) * 28); if (cx < pL + 8 || cx > xR - 4) continue;
-        var a = st.scale === 'P' ? cl((pxP - 14) / 8, 0, 1) : 0; var dt = cx - x; if (dt < 30) a *= cl((dt - 20) / 10, 0, 1);
+        var a = st.scale !== 'J' ? cl((pxP - 14) / 8, 0, 1) : 0; var dt = cx - x; if (dt < 30) a *= cl((dt - 20) / 10, 0, 1);
         var dn = pos(jn) - cx; if (dn < 30) a *= cl((dn - 20) / 10, 0, 1);
         if (a > 0) {
           o += '<line class="otTk" x1="' + cx + '" y1="' + tk + '" x2="' + cx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * a) + '"/>';
@@ -385,8 +385,8 @@
     // Repères de l'axe des dates (19 déc. 2026, modèle TradingView) : ils suivent le NIVEAU DE ZOOM, jamais la fréquence (la fréquence ne règle que la valeur de chaque point). Du plus large au plus fin : années, mois, semaines (S), jours, heures ; chaque niveau apparaît en fondu quand il tient et cède la place au suivant, jamais deux niveaux superposés. Les périodes (P) remplacent les mois quand la fréquence est Période.
     var dLo = trr - span, dHi = trr, yTx = []; for (var yy2 = ty0; yy2 <= ty1; yy2++) { var yx = pos(offOf(anchor(yy2))); if (yx > pL && yx < xR) yTx.push(yx); }
     var nearY = function (cx2) { for (var q2 = 0; q2 < yTx.length; q2++) if (Math.abs(cx2 - yTx[q2]) < 17) return true; return false; };
-    var fin = st.scale === 'J' ? 3 : st.scale === 'S' ? 2 : 1, daA = fin > 2 ? cl((pxD - 12) / 6, 0, 1) : 0, weA = cl((7 * pxD - 14) / 8, 0, 1), wkA = fin > 1 ? weA * (1 - daA) : 0, moA = cl((30 * pxD - 24) / 10, 0, 1) * (1 - (fin > 1 ? weA : 0)), /* jamais de repère plus fin que la fréquence choisie : Période n'affiche pas les semaines, on écarte seulement les périodes */ lgA = 'fr'; try { lgA = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
-    if (st.scale !== 'P' && moA > 0) { // mois : le 1er de chaque mois, nom court (janvier cède la place à l'année)
+    var fin = st.scale === 'J' ? 3 : st.scale === 'S' ? 2 : 1, daA = fin > 2 ? cl((pxD - 12) / 6, 0, 1) : 0, weA = cl((7 * pxD - 14) / 8, 0, 1), wkA = 0, moA = st.scale === 'J' ? cl((30 * pxD - 24) / 10, 0, 1) * (1 - daA) : 0, /* jamais de repère plus fin que la fréquence choisie : Période n'affiche pas les semaines, on écarte seulement les périodes */ lgA = 'fr'; try { lgA = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
+    if (moA > 0) { // mois : le 1er de chaque mois, nom court (janvier cède la place à l'année)
       var mt = new Date((st.today + Math.floor(dLo) - 31) * DAY); mt = Date.UTC(mt.getUTCFullYear(), mt.getUTCMonth(), 1);
       for (var km = 0; km < 120 && mt <= (st.today + dHi + 31) * DAY; km++) {
         var md = new Date(mt), mx = pos(offOf(mt)); mt = Date.UTC(md.getUTCFullYear(), md.getUTCMonth() + 1, 1);
