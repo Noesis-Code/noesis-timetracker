@@ -154,6 +154,11 @@ const toItem = (o) => ({ id: o.id, title: o.title, endDate: o.endDate, startDate
     assert(!/<text[^>]*>[^<]*(Développement|Réunions)/.test(s0), 'Chrono : aucune légende d’activité sur le tracé');
     { const g0 = c.T.geo().ppd, tr0 = st.tr; st.tr = tr0 - 20; c.T.redraw(); const g1 = c.T.geo().ppd; st.tr = tr0 + 5; c.T.redraw(); const g2 = c.T.geo().ppd; st.tr = tr0; c.T.redraw(); assert(Math.abs(g0 - g1) < 1e-9 && Math.abs(g0 - g2) < 1e-9, 'Chrono : défiler de gauche à droite ne change JAMAIS l’échelle verticale (l’échelle se règle à l’ouverture, à la fréquence ou à la sélection)'); }
     { st.scale = 'S'; c.T.redraw(); const sw = svg(); assert(/>S\d+<\/text>/.test(sw), 'fréquence Semaine : les numéros de semaine (S40…) sont sur l’axe, chacun sous son trait'); }
+    { const keepLs = st.ls, keepTr = st.tr, keepSc = st.scale, at = (d, f) => { st.scale = f; st.ls = st.tls = Math.log(d); st.tr = 0; st.ttr = null; c.T.redraw(); return svg(); };
+      assert(/font-size="9"[^>]*>\d+ h<\/text>/.test(at(1.5, 'S')) && !/>S\d+<\/text>/.test(svg()), 'zoom libre (19 déc.) : fréquence Semaine zoomée sur une journée, des heures sur l’axe, plus de numéros de semaine');
+      assert(/>[^<]*(janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[^<]*<\/text>/i.test(at(300, 'J')) && !/font-size="9"[^>]*>\d+ h<\/text>/.test(svg()), 'zoom libre : fréquence Jour dézoomée sur 10 mois, des mois sur l’axe (pas de jours ni d’heures)');
+      assert(!/>S\d+<\/text>/.test(at(5 * 365, 'S')) && /otTx/.test(svg()), 'zoom libre : fréquence Semaine dézoomée sur 5 ans, des années seulement');
+      st.ls = keepLs; st.tls = keepLs; st.tr = keepTr; st.scale = keepSc; st.ttr = null; c.T.redraw(); }
     st.cross = { x: 150, y: 120 }; c.T.redraw(); { const sv = svg(); assert((sv.match(/class="otCross"/g) || []).length === 1 && /class="otCrTag"/.test(sv) && / h<\/text>/.test(sv), 'Chrono : une seule barre verticale, heures par activité et total sur l’axe de droite, date en bas'); }
     st.cross = null; c.T.redraw(); assert(!/otCross/.test(svg()), 'barre retirée au toucher suivant');
     st.cstyle = 'B'; c.T.redraw(); const sb = svg(); assert((sb.match(/<rect x=/g) || []).length >= 4 && !/<polyline/.test(sb), 'Chrono (barres) : barres empilées');
