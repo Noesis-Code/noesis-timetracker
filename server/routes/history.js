@@ -80,6 +80,26 @@ router.get('/history', (req, res) => {
   res.json(rows);
 });
 
+// Sessions du Chrono pour le graphique « Mon temps » (19 déc. 2026) : une ligne légère par session
+// (début, fin, activité, pôle — les secteurs remontent au pôle), sans pièces jointes ni notes.
+// Lecture seule, uniquement les sessions de la personne connectée.
+router.get('/chrono-sessions', (req, res) => {
+  const userId = req.userId;
+  const rows = db.prepare(`SELECT id, activityId, startTime, endTime, goalCategory
+    FROM time_entries WHERE userId = ? ORDER BY startTime DESC LIMIT 20000`).all(userId);
+  const { resolveToPole } = require('../lib/categories');
+  const cache = new Map();
+  res.json(rows.reverse().map((r) => {
+    let pole = null;
+    if (r.goalCategory) {
+      const ck = r.activityId + ':' + r.goalCategory;
+      if (!cache.has(ck)) cache.set(ck, resolveToPole(r.activityId, r.goalCategory));
+      pole = cache.get(ck) || null;
+    }
+    return { id: r.id, activityId: r.activityId, startTime: r.startTime, endTime: r.endTime, poleKey: pole };
+  }));
+});
+
 // GET /notes a été retirée le 4 septembre 2026 (demande d'Emilien : « je
 // souhaite supprimer les notes », cadrée en « Tout supprimer, interface et
 // serveur »). Elle alimentait la section "Mes notes" de l'onglet Profil, elle

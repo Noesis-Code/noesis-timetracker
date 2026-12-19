@@ -24,9 +24,9 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+    mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
-  var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
+  var pasBar = null, pasKey = '', asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
   var geoV = 1, lanes = [], vmax = 1, hits = [], raf = 0, anim = false, lastSvg = '', geo = { Lm: 296, xR: 308, Lc: 274, y0: 274, yTop: 14, ppd: 1 };
 
@@ -72,6 +72,7 @@
     if (hasDraft()) { var r0 = buildLanes(false); r.mx = Math.max(r.mx, r0.mx); } // l'échelle ne suit pas la simulation : un curseur déplacé se voit sur la courbe
     lanes = r.lanes; vmax = r.mx > 0 ? r.mx * 1.12 : 1; st.vfix = null; // nouvelle sélection, fréquence ou données : l'échelle verticale se recalcule une fois
     if (st.param === 'chrono') ensureDetail();
+    if (sessOn()) loadCats().then(function () { if (st.shown) kick(); });
   }
   function fetchDetail(kind, id) { // jour par jour : temps par pôle et secteur (kind 'cat') ou par membre (kind 'mem') d'une activité ; additif, ne touche pas à /api/stats
     var k = kind + id; if (st.pend[k]) return; st.pend[k] = 1;
@@ -197,6 +198,47 @@
     return true;
   }
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
+  // ---------- Mon temps (19 déc. 2026) : fréquence Jour = une barre flottante par session du Chrono, posée à l'heure où elle a eu lieu, sur 24 h fixes (minuit en bas) ; une session qui chevauche minuit est coupée en deux ; les secteurs ne s'affichent jamais (la couleur est celle du pôle) ----------
+  var PAS = { J: [['H', '1 heure', 1], ['M', '30 min', .5], ['Q', '15 min', .25]] }; // pas de la fréquence : ne règle que les graduations de l'axe vertical (en heures)
+  function sessOn() { return st.param === 'chrono' && st.scale === 'J' && !st.model; }
+  function pasStep() { var l = PAS[st.scale] || []; for (var i = 0; i < l.length; i++) if (l[i][0] === (st.pas[st.scale] || 'H')) return l[i][2]; return 1; }
+  function syncPas() { // la seconde barre (même verre, au-dessus de la rangée du bas) : seulement quand la fréquence a des pas
+    var steps = st.shown && !prevOn ? (sessOn() ? PAS[st.scale] : null) : null, key = steps ? st.scale + (st.pas[st.scale] || 'H') : '';
+    document.documentElement.classList.toggle('otPasOn', !!steps);
+    if (!pasBar || key === pasKey) return; pasKey = key; pasBar.textContent = ''; pasBar.classList.toggle('on', !!steps); if (!steps) return;
+    steps.forEach(function (c) { var on = (st.pas[st.scale] || 'H') === c[0], b = el('button', 'otPasItem' + (on ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = c[0]; pasKey = ''; syncPas(); kick(); }); pasBar.appendChild(b); });
+  }
+  function fetchSess() { TMT.api('GET', '/api/chrono-sessions').then(function (d) { st.sess = Array.isArray(d) ? d : []; st.segs = null; if (st.shown) kick(); }).catch(function () { /* repli : axe vide */ }); }
+  function sessSegs() { // une session = un ou plusieurs segments par jour local (début → fin, en heures depuis minuit)
+    if (st.segs && st.segsToday === st.today) return st.segs;
+    var out = [];
+    (st.sess || []).forEach(function (r) {
+      var s0 = new Date(r.startTime), e0 = new Date(r.endTime); if (!(e0 > s0)) return;
+      var cur = s0;
+      for (var n = 0; n < 40 && cur < e0; n++) {
+        var d0 = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()), nx = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1), se = e0 < nx ? e0 : nx;
+        out.push({ d: Math.round(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / DAY) - st.today, a: Math.min(24, (cur - d0) / 36e5), b: Math.min(24, (se - d0) / 36e5), act: r.activityId, pole: r.poleKey, cutT: cur > s0, cutB: se < e0 });
+        cur = nx;
+      }
+    });
+    st.segs = out; st.segsToday = st.today; return out;
+  }
+  function sessCol(actId, poleKey) { // couleur du pôle (nuance de son rang dans l'activité) ; sans pôle : celle de l'activité
+    var a = null; st.acts.forEach(function (x) { if (x.id == actId) a = x; }); if (!a) return '';
+    if (poleKey) { var cs = catsOf(actId); for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
+    return a.color || '';
+  }
+  function sessPaint(c) {
+    var out = '', bw = Math.max(2, Math.min(44, c.pxD * .62)), cols = {};
+    for (var h = 0; h <= 24; h += 3) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
+    sessSegs().forEach(function (g) {
+      if (st.off[g.act]) return; var x = c.pos(g.d); if (x < c.pL - bw || x > c.xR + bw) return;
+      var k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(g.b), y2 = c.yS(g.a);
+      out += '<rect x="' + (x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, bw / 2) : Math.min(5, bw / 2)) + '" style="fill:' + esc(col) + '"/>';
+    });
+    return out;
+  }
+
   // ---------- Chrono : tracé dédié (lignes par activité + total blanc, ou barres empilées) ----------
   var chBars = [], chTip = null, tipEl = null, tipKey = '', CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
   function chRows(c, ext) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
@@ -214,6 +256,7 @@
   function hh(v) { return (Math.round(v * 10) / 10 + '').replace('.', ',') + ' h'; }
   function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
   function chronoPaint(c) {
+    if (sessOn()) return sessPaint(c);
     var rows = chRows(c), lrows = chRows(c, true), out = '', i; chBars = [];
     if (st.cstyle === 'B') {
       var bw = Math.max(2, Math.min(44, (CHSPAN[st.scale] || 7) * c.pxD * .62));
@@ -260,6 +303,7 @@
     tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
   function chronoOverlay(c) {
+    if (sessOn()) { chTip = null; return ''; }
     var rows = chRows(c), o = ''; chTip = null;
     if (st.cstyle === 'B') {
       var r = null; rows.forEach(function (q) { if (q.d === st.selBar) r = q; });
@@ -288,13 +332,14 @@
   function draw() {
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
-    clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
+    syncPas(); clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
     var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 38, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
-    var vis = st.model ? [] : lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
-    st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
+    var vis = st.model ? [] : lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, SS = sessOn(), ys = SS ? 1 : st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
+    if (SS) { st.ys = 1; st.yo = 0; } else st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
     if (st.param === 'chrono' && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (px < pL || px > xR || !(p.own > 0)) return; if (st.cstyle === 'B') { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
     if (st.param === 'chrono' && st.vfix > 0) vEff = st.vfix;
+    if (SS) vEff = 24; // axe vertical fixe : 24 h, minuit en bas
     geoV = vEff;
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
@@ -378,7 +423,8 @@
     function Yv(Lk, x) { return lerp(Lk.cc, yS(cv(Lk, x)), pw); }
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
-    if (pw > .02 && pd) {
+    if (SS) { var pS = pasStep(), nS = Math.round(24 / pS); for (var iS = 0; iS <= nS; iS++) { var hS = iS * pS, yyS = yS(hS), isH = Math.abs(hS - Math.round(hS)) < 1e-6, is3 = isH && Math.round(hS) % 3 === 0; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (is3 ? 6 : isH ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (is3 ? .5 : .3) + '"/>'; if (is3) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + Math.round(hS) + ' h</text>'; } }
+    else if (pw > .02 && pd) {
       var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
       stp.forEach(function (s2) { var a2 = cl((s2 * ppl - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
@@ -467,7 +513,7 @@
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
     placeTip();
-    hint.classList.toggle('hidden', !!st.items.length || !st.loaded || !!st.model);
+    hint.classList.toggle('hidden', !!st.items.length || !st.loaded || !!st.model || (SS && st.sess.length > 0));
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
     wrap.setAttribute('data-param', st.param || '');
   }
@@ -763,7 +809,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; st.tls = clampLs(st.tls); st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function setScale(k) { st.scale = k; if (k === 'J' && st.param === 'chrono') applyView(false); else st.tls = clampLs(st.tls); /* Jour : les cadres sont des jours, la vue se resserre sur 14 jours */ st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); showBand();
@@ -928,6 +974,7 @@
     if (slotEl) { bub.classList.add('tabbarGraph'); bub.id = 'tabbarGraph'; slotEl.appendChild(bub); } else wrap.appendChild(bub);
     if (slotEl) { slotEl.appendChild(band); band.classList.add('inSlot'); } else wrap.appendChild(band); // la barre de fréquence vit dans l'emplacement de la barre des volets (comme la rangée du bas) : même place, même plan, le « + » reste
     document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.tabFab') : null; if (t) closeBand(); }, true); // le « + » reprend la main : la fréquence disparaît, la barre des volets s'ouvre normalement
+    pasBar = el('div', 'otPasBar cmpGlass'); pasBar.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); wrap.appendChild(pasBar);
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderBubble();
     if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
@@ -939,7 +986,7 @@
       if (n !== st.seq) return;
       st.allActs = Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || []);
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
-      st.chrono = (rs[3] && rs[3].dailyBreakdown) || [];
+      st.chrono = (rs[3] && rs[3].dailyBreakdown) || []; fetchSess();
       st.shared = {}; ((rs[4] && rs[4].activities) || []).forEach(function (a) { if (a && a.activityId != null && (a.members || []).length >= 2) st.shared[a.activityId] = true; });
       st.params = [CHRONO].concat((rs[1] && rs[1].parametres) || []); st.valeurs = (rs[1] && rs[1].valeurs) || {};
       if (st.param && !paramDef()) { st.param = null; st.pi = 0; st.ptw = 0; st.pw = 0; }
@@ -969,11 +1016,11 @@
     if (on && !prevBar) {
       prevBar = el('div', 'otPrevBar cmpGlass'); var inp = el('input', 'otPrevIn'); inp.type = 'text'; inp.placeholder = tr('Ajoute une prévision'); inp.setAttribute('aria-label', tr('Ajoute une prévision')); inp.autocomplete = 'off'; prevBar.appendChild(inp); document.body.appendChild(prevBar);
     }
-    document.documentElement.classList.toggle('otPrev', on);
+    document.documentElement.classList.toggle('otPrev', on); syncPas();
     try { document.dispatchEvent(new CustomEvent('tmt:position-prevision', { detail: { on: on } })); } catch (e) { /* repli */ }
   }
   function hide() {
-    setPrev(false); st.shown = false; st.seq += 1; closeSheet(); closeBand();
+    setPrev(false); st.shown = false; syncPas(); st.seq += 1; closeSheet(); closeBand();
     if (wrap) wrap.classList.add('hidden');
   }
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
