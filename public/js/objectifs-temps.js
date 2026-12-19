@@ -564,8 +564,8 @@
       bd.style.background = a.color || ''; b.appendChild(bd); b.appendChild(el('span', null, a.name)); b.addEventListener('click', function () { togAct(a.id); }); band.appendChild(b);
     });
   }
-  function showBand() { band.classList.add('on'); if (wrap) wrap.classList.add('bandOn'); var g = document.getElementById('tabbarGraph'); if (g) g.classList.add('bandHide'); } // la rangée du bas se masque pendant que la barre est déroulée
-  function closeBand() { if (band) band.classList.remove('on'); if (wrap) wrap.classList.remove('bandOn'); var g = document.getElementById('tabbarGraph'); if (g) g.classList.remove('bandHide'); }
+  function showBand() { band.classList.add('on'); var fq = band.getAttribute('data-k') === 'freq', g = document.getElementById('tabbarGraph'); if (g) g.classList.toggle('freqOpen', fq); if (fq) return; if (wrap) wrap.classList.add('bandOn'); if (g) g.classList.add('bandHide'); } // fréquence : la barre prend la place de l'activité et de la mesure, la cellule fréquence reste ; activités : la rangée entière disparaît // la rangée du bas se masque pendant que la barre est déroulée
+  function closeBand() { if (band) band.classList.remove('on'); if (wrap) wrap.classList.remove('bandOn'); var g = document.getElementById('tabbarGraph'); if (g) { g.classList.remove('bandHide'); g.classList.remove('freqOpen'); } }
   function bindAct() { // appui long 500 ms (annulé au-delà de 10 px) = barre de puces : on glisse pour choisir, on touche pour surligner 2, 3 ou toutes ; simple toucher = feuille du bas
     var tm = null, lp = false, dn = false, sx = 0, mv = false;
     function pick(x) { var c = band.children, best = -1, bd = 1e9; for (var i = 0; i < c.length; i++) { var r = c[i].getBoundingClientRect(), d = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (d < bd) { bd = d; best = i; } } if (best < 0 || !st.acts[best]) return; if (!(nShown() === 1 && oneShown() === st.acts[best])) setAct(st.acts[best].id); }
@@ -766,6 +766,13 @@
     });
     return out + '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 2) + '" font-size="11">' + esc(m.nom || '') + '</text>';
   }
+  function modFab() { // bouton « Modèle » : rond de 52 px, même composant que le N (.tabAi), posé à sa place tant que la Position est ouverte ; icône PROVISOIRE (tableau), à remplacer ici seulement : la session design en prépare une autre
+    var b = el('button', 'tabAi otModelFab'); b.type = 'button'; b.setAttribute('aria-label', tr('Modèle'));
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 10h17M10 10v9.5"/></svg>';
+    b.addEventListener('click', modLibrary);
+    var n = document.getElementById('tabbarAi'); if (n && n.parentNode) n.parentNode.insertBefore(b, n.nextSibling); else document.body.appendChild(b);
+    return b;
+  }
   function modLibrary() {
     closeBand();
     modLoad().then(function () {
@@ -897,8 +904,8 @@
     timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Fréquence')); timeBtn.addEventListener('click', timeSheet);
     pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
     nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
-    modBtn = el('button', 'otModel cmpGlass'); modBtn.type = 'button'; modBtn.setAttribute('aria-label', tr('Modèle')); modBtn.addEventListener('click', modLibrary); modBtn.textContent = tr('Modèle');
-    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(modBtn); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
+    modBtn = modFab();
+    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
     band = el('div', 'otBand cmpGlass');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     wrap.appendChild(frame);
