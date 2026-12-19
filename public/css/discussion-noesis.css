@@ -1,0 +1,27 @@
+/* Discussion avec Noèsis (19 déc. 2026) : pop-up centré (forme A). Jetons existants seulement ; ✕, envoi et barre d'écriture = composants communs (R29). */
+#noesisDiscussion { z-index: 120; }
+#noesisDiscussion .dnCard { display: flex; flex-direction: column; gap: 10px; height: min(640px, 82vh); max-height: 82vh; overflow: hidden; position: relative; }
+#noesisDiscussion .dnHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dnTag { cursor: pointer; font-family: inherit; display: inline-flex; gap: 6px; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-calm-line); background: var(--glass-calm-bg); color: var(--text); font-size: 13px; font-weight: 600; }
+.dnThread { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.dnMsg { max-width: 86%; align-self: flex-start; }
+:root .discussionMsg.dnMine { align-self: flex-end; background: var(--text); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .discussionMsg.dnMine .discussionMsgBody, :root .discussionMsg.dnMine .attachmentName { color: var(--on-action); }
+.dnMsg .discussionMsgBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dnFile { font-size: 12px; margin-top: 4px; }
+.dnWait { color: var(--text-light); }
+.dnEmpty, .dnNotice { margin: 0; text-align: center; }
+.dnChips:empty { display: none; }
+.dnChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dnChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--glass-calm-bg); border: 1px solid var(--glass-calm-line); font-size: 12px; color: var(--text); }
+.dnChipName { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé, comme sur Tâches ; inactive : gris R52 */
+.dnBar { border: 1px solid var(--glass-calm-line); }
+
+.dnTag::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); } /* pastille déroulante : chevron */
+#noesisDiscussion .dnHead { position: relative; }
+.dnMenu { position: absolute; left: 0; top: 38px; z-index: 2; min-width: 180px; padding: 6px; border-radius: 16px; border: 1px solid var(--glass-calm-line); display: flex; flex-direction: column; }
+.dnMenu.hidden { display: none; }
+.dnMenuItem { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.dnMenuItem.on { background: var(--glass-calm-bg); font-weight: 600; }
+:root #noesisDiscussion .dnMenu { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } /* menu opaque : le fil ne transparaît pas */
