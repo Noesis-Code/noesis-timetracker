@@ -1639,7 +1639,6 @@
     [/^Tu as rejoint « (.+) », fusionnée avec ton ancienne activité « (.+) »\.$/, 'You joined "$1", merged with your former activity "$2".'],
     [/^Vous avez rejoint « (.+) »\.$/, 'You joined "$1".'],
     [/^Tu as rejoint « (.+) »\.$/, 'You joined "$1".'],
-    [/^Activité enregistrée : (.*)$/, 'Session recorded: $1'],
     [/^Import terminé : (\d+) ligne\(s\) importée\(s\), (\d+) déjà présente\(s\), (\d+) ignorée\(s\)\.$/, 'Import finished: $1 row(s) imported, $2 already there, $3 skipped.'],
     [/^Import terminé : (\d+) ligne\(s\) importée\(s\), (\d+) ignorée\(s\)\.$/, 'Import finished: $1 row(s) imported, $2 skipped.'],
     // 8 septembre 2026 (chantier "Connexion / Création de compte") : le

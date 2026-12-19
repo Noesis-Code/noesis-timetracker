@@ -3749,7 +3749,7 @@
         chronoRunningActivityId = null;
         chronoRunningCategory = null;
         chronoRunningActivityColor = null;
-        $('chronoStatus').textContent = t(data.message) + ' (' + data.elapsed + ')';
+        $('chronoStatus').textContent = '';
         renderActivityGrid();
         showChronoBlock('chronoIdle');
         closeStopConfirm();
@@ -4206,7 +4206,8 @@
   }
   function renderPieBreakdown(data) {
     var breakdown = (data && data.breakdown) || { totalSeconds: 0, activities: [] };
-    $('statsLabel').textContent = data && data.label ? gridRangeLabel(data) : '';
+    // Période en cours : « Aujourd'hui », « S50 », « P3 » (le numéro seul, l'année est sous-entendue), « 2026 ».
+    $('statsLabel').textContent = data && data.label ? (data.period === 'period' ? String(data.label).replace(/ \d{4}$/, '') : gridRangeLabel(data)) : '';
     // Plus de total écrit au-dessus du camembert depuis le 6 septembre
     // 2026 (Emilien : « le temps total est marqué deux fois ») : renderPie
     // l'affiche déjà au centre du donut. Idem dans les quatre autres
@@ -4227,33 +4228,44 @@
     (breakdown.activities || []).forEach(function (a) { if (a.activityId != null) pieByActivity[a.activityId] = a; });
     if ($('activityButtons')) renderActivityGrid();
     renderPie(breakdown.activities || [], breakdown.totalSeconds, {
-      noLegend: true, noCenterLabel: true,
-      canTap: function (a) { return csCanOpen(a.activityId, bStart, bEnd); },
-      onActivityTap: function (a) {
-        if (!bStart || !bEnd) return;
-        openCategoryStats({
-          activityId: a.activityId, name: a.name,
-          // La couleur de l'activité est déjà à l'écran : on la transmet pour
-          // que la barre de la fenêtre soit teintée dès l'ouverture, sans
-          // attendre la réponse du serveur (6 septembre 2026).
-          color: a.color,
-          from: bStart, to: bEnd,
-        });
-      },
+      noLegend: true, noCenterLabel: true, thinRing: true,
+      // Un toucher sur l'anneau change de période (un seul geste) : aucune part n'est cliquable.
     });
   }
 
-  // Répartition en haut du Chrono (19 déc. 2026, Émilien) : anneau + légende, période choisie dans le menu « ⋮ » (Jour = aujourd'hui, Semaine, Période, Année ; Semaine par défaut).
-  // Les données viennent des routes existantes (GET /stats/today, GET /stats/timesheet : champ `breakdown`) ; le dessin est renderPieBreakdown/renderPie ci-dessus et ci-dessous (composant unique).
+  // Répartition en haut du Chrono (19 déc. 2026, Émilien, option B) : anneau seul ; sous lui, la période (Aujourd'hui, S<semaine>, P<période>, <année>).
+  // Un toucher passe à la période suivante, en boucle ; une période sans aucun enregistrement est sautée (inaccessible). Début : Aujourd'hui s'il y a des données, sinon Semaine, etc. ;
+  // aucune donnée nulle part : la plus large, anneau gris « 0 min ». Les données viennent des routes existantes (GET /stats/today, GET /stats/timesheet : champ `breakdown`) ; le dessin est renderPieBreakdown/renderPie (composant unique).
+  var PIE_ORDER = ['day', 'week', 'period', 'year'];
+  var pieData = {};
+  function pieHasData(p) { var d = pieData[p]; return !!(d && d.breakdown && d.breakdown.totalSeconds > 0); }
+  function showPie() { renderPieBreakdown(pieData[currentPiePeriod]); }
   function loadPie() {
     if (!profile || !$('statsPie')) return;
     var n = ++piePeriodSeq;
-    var url = currentPiePeriod === 'day' ? '/api/stats/today?userId=' + profile.id
-      : '/api/stats/timesheet?userId=' + profile.id + '&period=' + currentPiePeriod
-        + (currentPiePeriod === 'year' ? '&yearOffset=0' : currentPiePeriod === 'period' ? '&periodOffset=0' : '&weekOffset=0');
-    api('GET', url).then(function (data) { if (n === piePeriodSeq) renderPieBreakdown(data); }).catch(function () { /* hors ligne : la Répartition garde son dernier dessin */ });
+    var base = '/api/stats/timesheet?userId=' + profile.id + '&period=';
+    var urls = { day: '/api/stats/today?userId=' + profile.id, week: base + 'week&weekOffset=0', period: base + 'period&periodOffset=0', year: base + 'year&yearOffset=0' };
+    Promise.all(PIE_ORDER.map(function (p) { return api('GET', urls[p]); })).then(function (res) {
+      if (n !== piePeriodSeq) return;
+      PIE_ORDER.forEach(function (p, i) { pieData[p] = res[i]; });
+      if (!pieHasData(currentPiePeriod)) {
+        var first = PIE_ORDER.filter(pieHasData)[0];
+        currentPiePeriod = first || 'year';
+      }
+      showPie();
+    }).catch(function () { /* hors ligne : la Répartition garde son dernier dessin */ });
   }
-  setupStatsPeriodMenu($('pieMenuBtn'), $('pieMenu'), function (period) { currentPiePeriod = period; loadPie(); });
+  function nextPie() {
+    var i = PIE_ORDER.indexOf(currentPiePeriod);
+    for (var k = 1; k < PIE_ORDER.length; k++) {
+      var p = PIE_ORDER[(i + k) % PIE_ORDER.length];
+      if (pieHasData(p)) { currentPiePeriod = p; showPie(); return; }
+    }
+  }
+  ['statsPie', 'statsLabel'].forEach(function (id) {
+    $(id).addEventListener('click', nextPie);
+  });
+  $('statsPie').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextPie(); } });
 
   // ----- Section Camembert : répartition de la période en cours, une part
   // par activité, couleur = couleur déjà attribuée à l'activité (identité
@@ -4328,6 +4340,33 @@
     wrap.innerHTML = '';
     // 30 sept. 2026 (Gaspard ST·05) : total à 0 = vide aussi (parts à 0 s).
     var pieIsEmpty = activities.length === 0 || totalSeconds === 0;
+    if (pieIsEmpty && ids && ids.thinRing) {
+      // Chrono : l'anneau est toujours visible ; sans donnée, anneau complet gris discret et « 0 min » au centre.
+      $(emptyHintId).classList.add('hidden');
+      var nsE = 'http://www.w3.org/2000/svg';
+      var svgE = document.createElementNS(nsE, 'svg');
+      svgE.setAttribute('viewBox', '0 0 100 100');
+      svgE.setAttribute('class', 'pieSvg');
+      svgE.setAttribute('role', 'img');
+      svgE.setAttribute('aria-label', t('Répartition du temps par activité') + ' : 0 min');
+      var circ = document.createElementNS(nsE, 'circle');
+      circ.setAttribute('cx', '50'); circ.setAttribute('cy', '50'); circ.setAttribute('r', '43.5');
+      circ.setAttribute('fill', 'none'); circ.setAttribute('stroke', 'var(--grey-violet)');
+      circ.setAttribute('stroke-opacity', '0.25'); circ.setAttribute('stroke-width', '7');
+      svgE.appendChild(circ);
+      var areaE = document.createElement('div');
+      areaE.className = 'pieChartArea';
+      areaE.appendChild(svgE);
+      var centerE = document.createElement('div');
+      centerE.className = 'pieCenter';
+      var valE = document.createElement('span');
+      valE.className = 'pieCenterValue';
+      valE.textContent = formatHMStats(0);
+      centerE.appendChild(valE);
+      areaE.appendChild(centerE);
+      wrap.appendChild(areaE);
+      return;
+    }
     $(emptyHintId).classList.toggle('hidden', !pieIsEmpty);
     if (pieIsEmpty) return;
 
@@ -4367,8 +4406,23 @@
       var end = angle + sweep - Math.min(gap / 2, sweep / 2);
       if (end < start) end = start;
       var path = document.createElementNS(svgNS, 'path');
-      path.setAttribute('d', donutSlicePath(cx, cy, rOuter, rInner, start, end));
-      path.setAttribute('fill', a.color);
+      if (ids && ids.thinRing) {
+        // Anneau fin (Chrono) : trait ≈ 7 % du diamètre, coupe droite, petit espace entre tranches.
+        var rMid = 43.5, gapA = activities.length > 1 ? 0.061 : 0;
+        var a0 = angle + gapA / 2, a1 = angle + sweep - gapA / 2;
+        if (activities.length === 1) a1 = angle + sweep - 0.0001;
+        else if (a1 < a0) a0 = a1 = angle + sweep / 2;
+        path.setAttribute('stroke-linecap', 'butt');
+        var x0 = cx + rMid * Math.cos(a0), y0 = cy + rMid * Math.sin(a0);
+        var x1 = cx + rMid * Math.cos(a1), y1 = cy + rMid * Math.sin(a1);
+        path.setAttribute('d', 'M ' + x0.toFixed(3) + ' ' + y0.toFixed(3) + ' A ' + rMid + ' ' + rMid + ' 0 ' + ((a1 - a0) > Math.PI ? 1 : 0) + ' 1 ' + x1.toFixed(3) + ' ' + y1.toFixed(3));
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', a.color);
+        path.setAttribute('stroke-width', '7');
+      } else {
+        path.setAttribute('d', donutSlicePath(cx, cy, rOuter, rInner, start, end));
+        path.setAttribute('fill', a.color);
+      }
       path.setAttribute('class', 'pieSlice');
       var title = document.createElementNS(svgNS, 'title');
       title.textContent = a.name + ' — ' + formatHMStats(a.seconds) + ' (' + a.percent + '%)';

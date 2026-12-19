@@ -80,7 +80,7 @@ with sync_playwright() as p:
     # 5. Répartition (en haut du Chrono) : périodes
     tab('chrono'); grab('répartition')
     for per in ('day', 'period', 'year'):
-        click('#pieMenuBtn', 300); click('#pieMenu [data-period=%s]' % per, 1000); grab('répartition ' + per)
+        click('#statsPie', 1000); grab('répartition ' + per)
     # 6. Retour en français : le chrono tourne toujours (un seul chrono, pas de perte)
     tab('chrono')
     with pg.expect_navigation():

@@ -1,9 +1,9 @@
 /* Répartition en haut du Chrono (19 déc. 2026, Émilien) : anneau seul centré (temps total au centre), sans légende ni carte, à la place du titre « Quelle activité ? ». Même composant que partout (renderPie, app.js) ; seule la taille change ici ; temps et pourcentage par activité = dans les cellules d'activité. */
-.chronoPie { margin: 0 0 24px; text-align: left; }
-.chronoPieHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
-.chronoPie .menuBtn { background: var(--glass-bg); border-color: transparent; }
-.chronoPie .pieChartArea { flex: none; width: 160px; }
-.chronoPie .pieCenterValue { font-size: 16px; }
+.chronoPie { margin: 0 0 24px; text-align: center; }
+.chronoPie .pieWrap { gap: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chronoPieLabel { display: block; min-width: 44px; min-height: 44px; margin: 4px auto 0; padding: 0 16px; background: none; border: 0; font: inherit; font-size: 14px; color: var(--grey-violet); cursor: pointer; }
+.chronoPie .pieChartArea { flex: none; width: 160px; margin: 0 auto; }
+.chronoPie .pieCenterValue { font-size: 30px; font-weight: 300; white-space: nowrap; }
 #statsAvancePage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }
 .saChips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
 .saChips::-webkit-scrollbar { display: none; }

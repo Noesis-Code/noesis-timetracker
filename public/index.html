@@ -1274,19 +1274,8 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       <div id="chronoIdle" class="chronoBlock">
         <!-- 19 déc. 2026 (Émilien) : la Répartition (anneau + légende, sans carte) est en haut du Chrono, à la place du titre « Quelle activité ? » ; la page Feuille de temps est retirée. -->
         <div id="statsPieBlock" class="chronoPie">
-          <div class="chronoPieHead">
-            <p class="statsLabel" id="statsLabel"></p>
-            <div class="statsPeriodMenuWrap">
-              <button type="button" class="menuBtn" id="pieMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Choisir la période">⋮</button>
-              <div class="statsPeriodMenu hidden" id="pieMenu">
-                <button type="button" class="statsPeriodMenuItem" data-period="day">Jour</button>
-                <button type="button" class="statsPeriodMenuItem active" data-period="week">Semaine</button>
-                <button type="button" class="statsPeriodMenuItem" data-period="period">Période</button>
-                <button type="button" class="statsPeriodMenuItem" data-period="year">Année</button>
-              </div>
-            </div>
-          </div>
-          <div id="statsPie" class="pieWrap"></div>
+          <div id="statsPie" class="pieWrap" role="button" tabindex="0" aria-label="Changer de période"></div>
+          <button type="button" class="chronoPieLabel" id="statsLabel" aria-label="Changer de période"></button>
           <p id="statsPieEmptyHint" class="hint cmpEmpty hidden">Rien d'enregistré sur cette période.</p>
         </div>
         <div id="activityButtons" class="activityGrid"></div>
