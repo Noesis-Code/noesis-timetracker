@@ -19,7 +19,7 @@
   var TMT = window.TMT = window.TMT || {};
   function tr(s) { return typeof window.t === 'function' ? window.t(s) : s; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  var DAY = 86400000, MINS = 40, MAXS = 4400, ZMIN = 1, ZMAX = 7300, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = .75, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
+  var DAY = 86400000, MINS = 40, MAXS = 4400, ZMIN = 1, ZMAX = 7300, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = 1, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
@@ -347,7 +347,7 @@
       }
     }
     if (daA > 0) { // jours : le numéro du jour ; très zoomé, les heures (6 h, puis 3 h) entre les jours
-      var haA = cl((.25 * pxD - 26) / 8, 0, 1), hbA = cl((.125 * pxD - 26) / 8, 0, 1);
+      var hOk = st.scale === 'J' ? 1 : 0, haA = hOk * cl((.25 * pxD - 26) / 8, 0, 1), hbA = hOk * cl((.125 * pxD - 26) / 8, 0, 1);
       for (var kd = Math.floor(dLo) - 1, kn = 0; kd <= dHi + 1 && kn < 80; kd++, kn++) {
         var dx2 = pos(kd), dd = new Date((st.today + kd) * DAY);
         if (dx2 > pL + 4 && dx2 < xR - 2) o += '<line class="otTk" x1="' + dx2 + '" y1="' + tk + '" x2="' + dx2 + '" y2="' + (tk + 4) + '" opacity="' + (.4 * daA) + '"/>';
@@ -481,13 +481,14 @@
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
-  function clampLs(v) { return cl(v, Math.log(ZMIN), Math.log(ZMAX)); } // zoom libre, indépendant de la fréquence : de 1 jour de large à environ 20 ans (bornes absolues, 19 déc. 2026)
+  var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
+  function clampLs(v) { var b = ZB[st.scale] || [ZMIN, ZMAX]; return cl(v, Math.log(b[0]), Math.log(b[1])); }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
     var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0; // cr : réticule en cours de déplacement
     function n() { return Object.keys(ptr).length; }
-    function dist() { var k = Object.keys(ptr); return Math.abs(ptr[k[0]].x - ptr[k[1]].x) + 1; }
+    function dist() { var k = Object.keys(ptr); return Math.hypot(ptr[k[0]].x - ptr[k[1]].x, ptr[k[0]].y - ptr[k[1]].y) + 12; }
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
     function midPx() { var k = Object.keys(ptr); return (ptr[k[0]].x + ptr[k[1]].x) / 2 - rect().left; }
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
@@ -758,7 +759,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function setScale(k) { st.scale = k; st.tls = clampLs(st.tls); st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : la barre se déroule (même taille que la barre des volets), 4 choix, un toucher choisit et referme
     if (band.classList.contains('on') && band.getAttribute('data-k') === 'freq') { closeBand(); return; }
     closeSheet(); freqHtml(); showBand();
