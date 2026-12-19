@@ -7,6 +7,7 @@ const aimodels = require('./aimodels');
 const goals = require('./goals');
 const compta = require('./compta');
 const goalstasks = require('./goalstasks');
+const objectifs = require('./objectifs');
 const { appeler } = require('./mcp-interne');
 const { isValidTimezone, DEFAULT_TIMEZONE } = require('./dates');
 
@@ -66,15 +67,20 @@ const PROTOCOLE = [
   '{"type":"temps","activityId":N,"debut":"ISO avec décalage","fin":"ISO avec décalage","categorie":"pôle ou secteur de cette activité","note":""} — entrée de temps passée ;',
   '{"type":"depense","activityId":N,"fournisseur":"…","montant":42.5,"date":"AAAA-MM-JJ"} — dépense de la comptabilité de l\'activité (montant total payé) ;',
   '{"type":"tache","activityId":N,"titre":"…","categorie":"pôle ou secteur","echeance":"AAAA-MM-JJ ou vide"} — tâche ;',
+  '{"type":"objectif","activityId":N,"niveau":"pole|secteur","pole":"pôle","secteur":"secteur si niveau secteur","titre":"…","fin":"AAAA-MM-JJ","heures_par_semaine":null} — NOUVEL objectif de l\'arbre (case libre seulement ; échéance future, 15 ans au plus) ;',
+  '{"type":"objectif_echeance","objectifId":N,"fin":"AAAA-MM-JJ"} — change l\'échéance d\'un objectif existant de la liste ci-dessus (objectifId) ;',
   '{"type":"aller","cible":"temps|graphique|modeles|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique, où se crée un nouveau modèle). Disponible depuis n\'importe quel volet.',
-  'Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
+  'Dans le volet Objectifs, discutez de la planification avec l\'utilisateur (but, échéances, charge) avant de proposer ; au plus 3 éléments ACTIONS par réponse. Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
 ].join('\n');
+function objectifsCtx(userId) {
+  try { return objectifs.liste(userId, 'en_cours').slice(0, 25).map((o) => 'objectifId ' + o.id + ' : « ' + o.title + ' » (' + (o.activity && o.activity.name) + ', ' + o.level + (o.poleKey ? ' ' + o.poleKey : '') + (o.categoryKey ? '/' + o.categoryKey : '') + ', échéance ' + o.endDate + ')').join(' | ') || 'aucun'; } catch (e) { return 'illisibles'; }
+}
 function systemPrompt(userId, volet, tz) {
   const now = localNow(tz);
   const acts = activitiesOf(userId).map((a) => a.name + ' (activityId ' + a.id + ' ; pôles/secteurs : ' + (catsOf(a.id).join(', ') || 'aucun') + ')').join(' | ') || 'aucune';
   return [
     'Vous êtes Noèsis, l\'assistante intégrée de l\'application de suivi du temps et des objectifs Noèsis. Une seule Noèsis : vous connaissez tous les volets (Temps, Capital, Graphique, Objectifs, Tâches, Client, Team), quel que soit celui où se trouve l\'utilisateur.',
-    'Volet actuel de la discussion : ' + VOLETS[volet] + '. Date et heure locales : ' + now.text + ' (décalage ' + now.offset + ', fuseau ' + tz + '). Activités de l\'utilisateur : ' + acts + '.',
+    'Volet actuel de la discussion : ' + VOLETS[volet] + '. Date et heure locales : ' + now.text + ' (décalage ' + now.offset + ', fuseau ' + tz + '). Activités de l\'utilisateur : ' + acts + '. Objectifs en cours : ' + objectifsCtx(userId) + '.',
     'Règles : vouvoyez toujours ; répondez en français, en 1 à 4 phrases courtes ; ne dites jamais « IA » ni « écrivez », parlez de « Noèsis ». Vous INFORMEZ et PROPOSEZ, vous n\'avez rien modifié et ne dites jamais que c\'est fait : toute écriture (temps, dépense, tâche, modèle) sera proposée à l\'utilisateur puis validée par lui. N\'inventez ni chiffre ni donnée.',
     PROTOCOLE,
     'Si une pièce jointe est un reçu ou une facture, résumez ce que vous y lisez (commerçant, date, montant) et dites que vous pouvez le proposer en dépense.',
@@ -129,7 +135,24 @@ function parseActions(userId, raw, tz) {
     try {
       if (!a || typeof a !== 'object') return;
       if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
+      if (a.type === 'objectif_echeance') {
+        const o = objectifs.liste(userId, 'en_cours').find((x) => x.id === Number(a.objectifId)); if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.fin)) || a.fin === o.endDate) return;
+        objectifs.checkEcheance({ endDate: a.fin, startDate: o.startDate }, o.startDate);
+        out.push({ type: 'objectif_echeance', status: 'pending', titre: 'Échéance d’un objectif', avant: '« ' + o.title + ' » · ' + o.endDate, apres: '« ' + o.title + ' » · ' + a.fin, data: { id: o.id, endDate: a.fin } }); return;
+      }
       const act = member(userId, a.activityId); if (!act) return;
+      if (a.type === 'objectif') {
+        const pole = resolveCat(act.id, a.pole); if (!pole) return;
+        let sect = null; if (a.niveau === 'secteur') { sect = resolveCat(act.id, a.secteur); if (!sect || sect.key === pole.key) return; } else if (a.niveau !== 'pole') return;
+        const titre = String(a.titre || '').trim().slice(0, 120), h = a.heures_par_semaine == null ? null : Number(a.heures_par_semaine);
+        if (!titre || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.fin)) || (h != null && (!Number.isFinite(h) || h <= 0 || h > 1000))) return;
+        const body = { activityId: act.id, title: titre, level: a.niveau, poleKey: pole.key, categoryKey: sect ? sect.key : null, endDate: a.fin, dateFixe: true, hoursPerWeek: h, sansIA: true };
+        objectifs.checkEcheance(body, null, true); // lève si l'échéance est invalide : proposition écartée
+        const occ = objectifs.occupant(userId, body);
+        out.push({ type: 'objectif', status: 'pending', titre: 'Objectif de l’arbre', avant: occ ? 'Case occupée par « ' + occ.title + ' » (' + occ.endDate + ')' : 'Case libre', apres: act.name + ' · ' + pole.label + (sect ? ' › ' + sect.label : '') + ' · « ' + titre + ' » · ' + a.fin + (h ? ' · ' + h + ' h/semaine' : ''), blocked: !!occ, data: { body } });
+        if (occ) out.pop();
+        return;
+      }
       if (a.type === 'temps') {
         if (!ISO.test(String(a.debut)) || !ISO.test(String(a.fin)) || !(new Date(a.fin) > new Date(a.debut))) return;
         const cat = resolveCat(act.id, a.categorie); if (!cat) return;
@@ -158,6 +181,12 @@ function decide(userId, messageId, index, accept) {
   if (p.status !== 'pending') throw bad('Cette proposition a déjà reçu une réponse.', 409);
   if (accept && p.type !== 'aller') {
     const d = p.data;
+    if (p.type === 'objectif_echeance') { try { objectifs.modifierEcheance(userId, d.id, d.endDate); } catch (e) { throw bad(e && e.statusCode ? e.message : 'Échéance refusée.'); } }
+    else if (p.type === 'objectif') {
+      if (!member(userId, d.body.activityId)) throw bad('Activité introuvable.', 403);
+      try { objectifs.checkEcheance(d.body, null, true); if (objectifs.occupant(userId, d.body)) throw bad('Cette case est maintenant occupée : rien n’a été remplacé.', 409); objectifs.creer(userId, d.body); }
+      catch (e) { throw e && e.status ? e : bad(e && e.statusCode ? e.message : 'Objectif refusé.'); }
+    } else
     if (!member(userId, d.activityId)) throw bad('Activité introuvable.', 403);
     if (p.type === 'temps') {
       const body = { activityId: d.activityId, startTime: d.startTime, endTime: d.endTime, category: d.category }; if (d.note) body.note = d.note;
