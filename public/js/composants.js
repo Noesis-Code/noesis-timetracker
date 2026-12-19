@@ -174,6 +174,15 @@
       var dirty = false; try { dirty = !!(aChange && aChange()); } catch (e) { dirty = false; }
       if (!dirty) { fermer(); return Promise.resolve(true); }
       return confirmBox(tr('Quitter sans enregistrer ?'), { ok: tr('Quitter') }).then(function (yes) { if (yes) fermer(); return !!yes; });
+    },
+    // Clic extérieur non bloquant (UN utilitaire pour toute ligne déroulée ou carte qui se replie « à côté ») : l'écouteur de l'appelant
+    // décide au pointerdown, mais le repli (qui décale la page) attend la fin du geste, sinon le bouton visé bouge entre le toucher et
+    // le relâchement et le premier clic est perdu. Ni stopPropagation ni voile : le clic atteint l'élément visé. fn() s'exécute une fois.
+    apresToucher: function (fn) {
+      var done = false;
+      function run() { if (done) return; done = true; document.removeEventListener('click', run, true); document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', run, true); fn(); }
+      function up() { setTimeout(run, 400); } // zone non cliquable (iPhone) : pas de click, le repli suit le relâchement
+      document.addEventListener('click', run, true); document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', run, true);
     }
   };
   // Glisser-déposer d'une ligne dans son groupe OU vers un autre groupe (R27/R29 ; extrait de bindCatSecteurDrag d'app.js, 28 oct. 2026).

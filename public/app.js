@@ -7519,7 +7519,7 @@
       if (!root.isConnected) { if (wasIn) document.removeEventListener('pointerdown', outside, true); return; }
       wasIn = true; if (root.contains(e.target)) return;
       var any = Object.keys(openIds).some(function (k) { return openIds[k]; });
-      if (any) { openIds = {}; if (data) paint(); }
+      if (any) TMT.ui.apresToucher(function () { openIds = {}; if (data) paint(); }); // le repli attend la fin du geste : le clic atteint l'élément visé
     }
     document.addEventListener('pointerdown', outside, true); // pointerdown et non click : sur iPhone un toucher sur une zone non cliquable ne produit pas de click
     if (open) load();
@@ -15185,7 +15185,9 @@
     colorBtn.setAttribute('aria-label', t('Changer la couleur'));
     var swatches = document.createElement('div');
     var pendingColor = null; // 16 déc. 2026 (Émilien) : le choix d'une couleur n'enregistre plus tout seul, il allume « Enregistrer »
+    var swatchesArmed = false; // l'appel de départ de renderColorSwatches (couleur hors palette -> 1re pastille) n'est pas un choix : rien ne change à l'ouverture
     renderColorSwatches(swatches, a.color, function (c) {
+      if (!swatchesArmed) return;
       pendingColor = c === a.color ? null : c;
       colorBtn.style.background = c;
       swatches.classList.add('hidden');
@@ -15193,6 +15195,7 @@
       nameLine.classList.remove('colorOpen');
       markDirty();
     }, true);
+    swatchesArmed = true;
     swatches.classList.add('hidden');
     colorBtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -15385,7 +15388,7 @@
         if (row.contains(ev.target)) return;
         var m = ev.target.closest && ev.target.closest('.communityMembersModal, .cmpSheetHost, [role=dialog], [aria-modal=true], .cmpDialog, .cmpConfirm');
         if (m && !m.contains(row)) return; // une fenêtre ouverte depuis la fiche (membres, catégories, confirmation) ne l'annule pas
-        document.removeEventListener('pointerdown', outsideCancel, true); cancel.click();
+        document.removeEventListener('pointerdown', outsideCancel, true); TMT.ui.apresToucher(function () { cancel.click(); }); // le repli attend la fin du geste : le clic atteint l'élément visé
       };
       setTimeout(function () { document.addEventListener('pointerdown', outsideCancel, true); }, 0);
     }
@@ -17202,8 +17205,10 @@
     var card = $('newActivityCard'); if (!card || card.classList.contains('hidden')) return;
     if (card.contains(ev.target) || ($('addActivityBtn') && $('addActivityBtn').contains(ev.target))) return;
     if (ev.target.closest && ev.target.closest('.cmpDialog, .cmpConfirm, .communityMembersModal:not(#profileSettingsPanel)')) return;
-    $('newActivityName').value = ''; newActivityColorsOpen(false); renderNewActivitySwatches();
-    card.classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
+    TMT.ui.apresToucher(function () { // le repli attend la fin du geste : le clic atteint l'élément visé
+      $('newActivityName').value = ''; newActivityColorsOpen(false); renderNewActivitySwatches();
+      card.classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
+    });
   }, true);
 
   $('newActivitySave').addEventListener('click', function () {
