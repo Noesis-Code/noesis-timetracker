@@ -2991,7 +2991,22 @@
   });
 
   // ===================== CHRONO =====================
+  // Transformation de l'anneau (19 déc. 2026, Émilien) : au passage Répartition <-> chrono en marche, l'ancien anneau est copié au même endroit (mêmes coordonnées, 200 px) et s'estompe en 300 ms ; coupure nette si l'animation est réduite.
+  function ringGhost(fromSvg, toArea) {
+    if (!fromSvg || !toArea) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var g = document.createElement('div');
+    g.className = 'ringGhost';
+    g.setAttribute('aria-hidden', 'true');
+    g.appendChild(fromSvg.cloneNode(true));
+    toArea.appendChild(g);
+    setTimeout(function () { if (g.parentNode) g.parentNode.removeChild(g); }, 400);
+  }
   function showChronoBlock(which) {
+    var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
+    var idleSvg = document.querySelector('#statsPie .pieSvg'), runSvg = $('liveRing');
+    if (which === 'chronoRunning' && wasIdle) ringGhost(idleSvg, $('liveRingArea'));
+    else if (which === 'chronoIdle' && wasRunning) setTimeout(function () { ringGhost(runSvg.cloneNode(true), document.querySelector('#statsPie .pieChartArea')); }, 0);
     ['chronoIdle', 'chronoRunning'].forEach(function (id) {
       $(id).classList.toggle('hidden', id !== which);
     });
@@ -3297,7 +3312,8 @@
         btn.className = 'categoryPickerBtn';
         btn.setAttribute('aria-expanded', 'false');
         var labelSpan = document.createElement('span');
-        labelSpan.textContent = labelFor(state.current) || t('Aucun pôle sélectionné...');
+        labelSpan.textContent = labelFor(state.current) || (container.id === 'chronoCategoryPicker' ? t('Sélectionner un pôle') : t('Aucun pôle sélectionné...'));
+        if (container.id === 'chronoCategoryPicker') btn.classList.add('cmpGlassFort');
         btn.appendChild(labelSpan);
         btn.appendChild(TMT.ui.chev(false));
         btn.addEventListener('click', function () {

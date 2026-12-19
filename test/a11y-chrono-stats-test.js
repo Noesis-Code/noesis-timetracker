@@ -34,7 +34,7 @@ ok(/function syncMenus/.test(pop), 'aria-expanded suit l\'ouverture du menu');
 
 // Onglet courant annoncé, champs nommés.
 ok(/setAttribute\('aria-current', 'page'\)/.test(app), 'onglet courant : aria-current=page');
-ok(/aria-labelledby="chronoCategoryLabel"/.test(tag('chronoCategoryPicker')) && /aria-labelledby="stopCategoryLabel"/.test(tag('stopCategoryPicker')), 'sélecteurs de pôle/secteur : groupe nommé');
+ok(/aria-label="Pôle ou secteur"/.test(tag('chronoCategoryPicker')) && /aria-labelledby="stopCategoryLabel"/.test(tag('stopCategoryPicker')), 'sélecteurs de pôle/secteur : groupe nommé');
 
 // Graphiques : alternative texte résumée (donnée, pas seulement « Graphique »).
 ok(/function chartSummary/.test(app) && /svg\.setAttribute\('role', 'img'\)[\s\S]{0,80}chartSummary\(sorted, series\)/.test(app), 'graphique : role=img + résumé (période, total par série)');

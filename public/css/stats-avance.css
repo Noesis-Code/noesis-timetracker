@@ -3,8 +3,8 @@
 .chronoPie .pieWrap { gap: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chronoPieLabel { display: block; min-width: 44px; min-height: 44px; margin: -12px auto -10px; padding: 0 16px; background: none; border: 0; font: inherit; font-size: 14px; color: var(--grey-violet); cursor: pointer; }
 .chronoPie .pieChartArea { flex: none; width: 200px; margin: 0 auto; }
-.chronoPie .pieCenterValue { font-size: 36px; font-weight: 300; white-space: nowrap; }
-.runPie { margin: 0; }
+.chronoPie .pieCenterValue { font-size: 36px; font-weight: 300; white-space: nowrap; color: var(--grey-violet); } /* temps du centre en gris discret (19 déc. 2026, Émilien), identique aux deux anneaux */
+.runPie { margin-bottom: 17px; }
 .runPie .pieWrap { cursor: default; }
 .runPie .pieCenterValue { font-size: 34px; }
 #statsAvancePage { padding-bottom: calc(var(--tabbar-h, 64px) + 40px); }

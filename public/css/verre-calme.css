@@ -2,7 +2,6 @@
    il remplace les fonds gris var(--card) par du verre translucide, sans toucher aux autres fichiers.
    RETOUR ARRIÈRE : supprimer la ligne <link ... verre-calme.css> d'index.html (ou git revert du commit « Verre calme »).
    Les éléments qui doivent rester lisibles/opaques (menus, infobulles, colonnes figées, interrupteurs) sont exclus. */
-#chronoRunning,
 #profileSettingsPanel .settingsSectionHeader,
 #settingsPinSaveBtn,
 .activityGoalsCategoryAutoTaskBubble,
@@ -160,7 +159,7 @@ textarea { background: var(--glass-calm-bg); box-shadow: none; -webkit-backdrop-
    seul son liseré fin le distingue. La zone parente fournit seule la teinte. */
 :root :is(.statsSection, .activityRow, .settingsCard, .goalCard, .goalsActivityHeader, .historyEntry, .discussionMsg, .pollFormAdvanced, .entryCard,
           .activityProgressCard, .goalsTasksGroup, .goalWeeklyCard, .goalsCalendarRow,
-          .activityGoalsCategoryAutoTaskBubble, #chronoRunning)
+          .activityGoalsCategoryAutoTaskBubble)
   :is(.iconBtn, .menuBtn, .topIconBtn, input, select, textarea, .categoryDropdownTrigger, .categoryPickerBtn, .subProjectSelect,
       .attachmentRow, .historyRowIconBtn, .periodBtn, .themeBtn, .seekingTagBtn, .goalAssigneeChip):not(.btnBrique):not(.btn-primary):not([type="checkbox"]):not([type="radio"]) {
   background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;

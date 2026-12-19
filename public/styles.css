@@ -478,15 +478,7 @@ body { isolation: isolate; }
 
 /* ===== Chrono ===== */
 .chronoBlock { text-align: center; margin: 20px 0; }
-/* Le bloc "chrono en cours" prend un léger habillage de carte pour se
-   détacher du fond pendant que le chrono tourne — pas le bloc "choix de
-   l'activité" (déjà très visuel avec la grille colorée). */
-#chronoRunning {
-  background: var(--card);
-  border-radius: var(--radius-lg);
-  padding: 26px 18px;
-  box-shadow: var(--shadow-card);
-}
+/* Le chrono en cours n'a ni carte ni cadre (19 déc. 2026, Émilien) : fond de la page, même position que la Répartition. */
 .chronoBtn {
   width: 90%; padding: 46px; font-size: 30px; font-weight: bold; border: none;
   border-radius: var(--radius-2xl); color: white; cursor: pointer;
@@ -495,10 +487,24 @@ body { isolation: isolate; }
 .chronoBtn-stop { background: var(--danger); }
 .chronoBtn:active { transform: scale(0.97); }
 /* Chrono en marche (19 déc. 2026, Émilien) : anneau fin de la Répartition (un tour par heure), temps au centre (#liveTimer = .pieCenterValue), nom de l'activité dessous comme le libellé de période. */
-#liveTimer { color: var(--text); font-variant-numeric: tabular-nums; }
-.runningActivityLabel { display: block; margin: 0 0 24px; font-size: 14px; color: var(--grey-violet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chronoComptaRow { display: flex; gap: 8px; width: 90%; max-width: 320px; margin: 0 auto 24px; }
-.chronoComptaRow .cmpAdd { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: 15px; font-weight: 300; }
+#liveTimer { font-variant-numeric: tabular-nums; }
+/* Nom de l'activité : à la place du libellé de période (.chronoPieLabel, même position) ; marges latérales 16 px, 12 px entre les cases, 20 px avant Arrêter. */
+.runPie .runningActivityLabel { max-width: 100%; box-sizing: border-box; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+/* Même départ que la Répartition (#chronoIdle : margin-top 0, padding-top 12 px, barre-volets.css) pour que l'anneau ne saute pas ; marges latérales de 16 px (la page en a 5 %). */
+:root #chronoRunning { margin-top: 0; padding-top: 12px; }
+@media (max-width: 640px) { #chronoRunning { margin-left: calc(16px - 5vw); margin-right: calc(16px - 5vw); } }
+#chronoRunning .chronoSubProjectWrap { max-width: none; margin: 0 0 12px; text-align: left; }
+#chronoRunning .categoryPickerBtn { min-height: 44px; border-radius: 12px; padding: 0 16px; font-size: 15px; font-weight: 300; color: var(--text); }
+.chronoComptaRow { display: flex; gap: 12px; margin: 0 0 12px; }
+.chronoComptaRow .cmpAdd { flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 12px; gap: 8px; padding: 0 8px; font-size: 15px; font-weight: 300; }
+#chronoRunning #stopBtn { display: block; width: 100%; min-height: 52px; margin: 20px 0 0; padding: 0; font-size: 17px; font-weight: 600; border-radius: 14px; }
+#chronoRunning .chronoSubProjectWrap.hidden + .chronoComptaRow.hidden + #stopBtn { margin-top: 17px; }
+#chronoCategoryMsg:empty { display: none; }
+/* Transformation de l'anneau (clic sur une activité / arrêt) : l'ancien anneau s'estompe sur place en 300 ms. */
+.ringGhost { position: absolute; inset: 0; pointer-events: none; animation: ringGhostOut .3s ease forwards; }
+.ringGhost svg { width: 100%; height: 100%; display: block; }
+@keyframes ringGhostOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ringGhost { display: none; } }
 .stepLabel { font-weight: bold; margin: 16px 0 8px; }
 .activityGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 /* 19 déc. 2026 (Émilien) : toujours 6 rangées ; au-delà de 6 activités, les 2×(n−6) dernières se séparent en 2 colonnes (grille de 2 colonnes, les autres cellules la traversent : .activityChoiceBtn--full). */
@@ -520,7 +526,7 @@ textarea {
 /* ===== Récapitulatif avant validation du STOP ===== */
 /* Taches 4 et 7 (chantier Chrono) : le récapitulatif REMPLACE le bloc chrono, dans le flux de la page (plus de couche fixe : le menu des pôles déroulé pousse « Historique » vers le bas). */
 #stopConfirmPanel { display: block; box-sizing: border-box; }
-#chronoRunning.stopConfirming { padding-bottom: 0; margin-bottom: 8px; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#chronoRunning.stopConfirming { margin-bottom: 8px; }
 #chronoRunning.stopConfirming > :not(#stopConfirmPanel) { display: none; }
 #chronoRunning.stopConfirming + #chronoStatus { min-height: 0; margin: 0; } /* écart Valider / Historique ≈ 10 px */
 /* Carte volontairement étroite (31 août 2026, demande d'Emilien : "que les bords ne dépassent pas l'écran") — 340px de large maximum, et de toute façon jamais … */

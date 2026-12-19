@@ -1525,6 +1525,8 @@
     'Compta (facultatif)': 'Accounting (optional)',
     'Rentrée': 'Income',
     'Sortie': 'Outflow',
+    'Arrêter': 'Stop',
+    'Sélectionner un pôle': 'Select a pole',
     'Montant': 'Amount',
     'Montant invalide.': 'Invalid amount.',
     'Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).': 'Stop saved, but the accounting entry failed ({kind} {amount}).',
