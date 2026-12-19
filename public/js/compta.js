@@ -519,7 +519,7 @@
   function inModule() { return !root.classList.contains('hidden'); }
   function paintPill() {
     var objOn = !!document.querySelector('.tabBtn.active[data-tab="objectives"]');
-    pillRow.classList.toggle('hidden', !(hasAny() && objOn));
+    pillRow.classList.toggle('hidden', !(hasAny() && objOn && inModule())); // 19 déc. 2026 : plus de porte d'entrée depuis Objectifs (le tiroir suffit) ; la pilule ne sert que de retour
     pillBtn.textContent = tr(inModule() ? 'Objectifs' : 'Comptabilité');
   }
   pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(inModule() ? 'objectives' : 'compta'); });
