@@ -237,22 +237,22 @@
     return { I: I, lab: lab, pxU: pxU };
   }
   function sessIn(g) { if (!st.off[g.act]) return true; var s = st.sc[g.act]; return !!(s && ((g.pole && s.p[g.pole]) || (g.cat && s.s[g.cat]))); } // une séance compte si son activité est choisie, OU son pôle, OU son secteur (choix indépendants, comme les lignes)
-  function sessPaint(c) {
-    var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit; // cell : la case du pas, en jours
-    for (var h = 0; h <= I.max + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
-    var vis = [];
+  function sessPaint(c) { // même lecture que la Feuille de temps, tournée : le temps descend (haut → bas), une colonne par cadre (gauche → droite) ; chaque case du pas prend la couleur de l'activité la plus enregistrée dedans
+    var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .8)), X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit, un = st.scale === 'J' ? 1 / 24 : I.unit, mx = I.max; // cell : la case du pas, en jours ; un : jours par unité de l'axe
+    for (var h = 0; h <= mx + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(mx - h) + '" x2="' + c.xR + '" y2="' + c.yS(mx - h) + '"/>';
+    var acc = {}, cols = {};
     sessSegs().forEach(function (g) {
       if (!sessIn(g)) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
-      vis.push({ g: g, x: x, a2: Math.floor(g.a / cell + 1e-9) * cell, b2: Math.ceil(g.b / cell - 1e-9) * cell, lane: 0, n: 1 }); // les données sont recalculées au pas choisi : chaque session occupe les cases (d'une heure, d'un quart d'heure, d'un jour…) qu'elle touche
+      var key = g.act + ':' + (g.pole || '') + ':' + (g.cat || ''), k0 = Math.floor(g.a / cell + 1e-9), k1 = Math.ceil(g.b / cell - 1e-9);
+      for (var k = k0; k < k1; k++) {
+        var ov = Math.min(g.b, (k + 1) * cell) - Math.max(g.a, k * cell); if (!(ov > 0)) continue;
+        var id = g.f + '|' + k, cc = acc[id] || (acc[id] = { f: g.f, k: k, x: x, by: {} }); cc.by[key] = (cc.by[key] || 0) + ov; cols[key] = [g.act, g.pole, g.cat];
+      }
     });
-    vis.sort(function (p, q) { return p.g.f - q.g.f || p.a2 - q.a2; });
-    for (var i0 = 0; i0 < vis.length;) { // sessions qui se chevauchent dans le même cadre : côte à côte, jamais l'une sur l'autre
-      var j0 = i0, end = vis[i0].b2, ends = []; while (j0 < vis.length && vis[j0].g.f === vis[i0].g.f && (j0 === i0 || vis[j0].a2 < end)) { var L = 0; while (ends[L] != null && ends[L] > vis[j0].a2 + 1e-9) L++; ends[L] = vis[j0].b2; vis[j0].lane = L; end = Math.max(end, vis[j0].b2); j0++; }
-      for (var k0 = i0; k0 < j0; k0++) vis[k0].n = ends.length; i0 = j0;
-    }
-    vis.forEach(function (v) {
-      var g = v.g, k = g.act + ':' + (g.pole || '') + ':' + (g.cat || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole, g.cat)), y1 = c.yS(v.b2 / I.unit), y2 = c.yS(v.a2 / I.unit), w = bw / v.n, x0 = v.x - bw / 2 + v.lane * w;
-      out += '<rect x="' + x0 + '" y="' + y1 + '" width="' + Math.max(1, w - (v.n > 1 ? 1 : 0)) + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, w / 2) : Math.min(5, w / 2)) + '" style="fill:' + esc(col) + '"/>';
+    Object.keys(acc).forEach(function (id) {
+      var cc = acc[id], best = null; Object.keys(cc.by).forEach(function (key) { if (best === null || cc.by[key] > cc.by[best]) best = key; });
+      var cr = cols[best], col = sessCol(cr[0], cr[1], cr[2]), y1 = c.yS(mx - cc.k * cell / un), y2 = c.yS(mx - (cc.k + 1) * cell / un);
+      out += '<rect x="' + (cc.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1 - (y2 - y1 > 4 ? 1 : 0)) + '" rx="' + Math.min(4, bw / 2) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;
   }
@@ -441,7 +441,7 @@
     function Yv(Lk, x) { return lerp(Lk.cc, yS(cv(Lk, x)), pw); }
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
-    if (SS) { var XS = sessAxis(yS(0), yS(vEff)), pS = XS.I.tick, nS = Math.round(vEff / pS), dn = XS.pxU * pS < 3; for (var iS = 0; iS <= nS && iS < 500; iS++) { var vS = iS * pS, yyS = yS(vS), isL = Math.abs(vS / XS.lab - Math.round(vS / XS.lab)) < 1e-6; if (dn && !isL) continue; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (isL ? 6 : Math.abs(vS - Math.round(vS)) < 1e-6 ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (isL ? .5 : .3) + '"/>'; if (isL) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + fmtA(vS) + (st.scale === 'J' ? ' h' : '') + '</text>'; } }
+    if (SS) { var XS = sessAxis(yS(0), yS(vEff)), pS = XS.I.tick, nS = Math.round(vEff / pS), dn = XS.pxU * pS < 3; for (var iS = 0; iS <= nS && iS < 500; iS++) { var vS = iS * pS, yyS = yS(vEff - vS), isL = Math.abs(vS / XS.lab - Math.round(vS / XS.lab)) < 1e-6; if (dn && !isL) continue; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (isL ? 6 : Math.abs(vS - Math.round(vS)) < 1e-6 ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (isL ? .5 : .3) + '"/>'; if (isL && st.scale === 'S') { var dI = vS * XS.I.unit; if (Math.abs(dI - Math.round(dI)) < 1e-6 && dI < 7) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 12) + '" font-size="10">' + tr(['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][Math.round(dI)]) + '</text>'; } else if (isL) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + fmtA(vS) + (st.scale === 'J' ? ' h' : '') + '</text>'; } }
     else if (pw > .02 && pd) {
       var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
