@@ -13,3 +13,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - rendez-vous | Gaspard | EN COURS | server/lib/calendarfeed.js,server/routes/calendar.js | serveur sur claude/rdv-serveur, interface à brancher
 - comptabilite | Gaspard | SUR STAGING | ? | lots suivants à faire (OCR, paie, stocks…) ; docs/fonctionnalites/comptabilite.md
 - management | Gaspard | EN COURS | ? | à valider par Émilien ; docs/fonctionnalites/management.md
+- capitale | Gaspard | EN COURS | docs/produit/capitale-fonctionnement.html,maquettes/capitale | fonctionnement global (carte) validé par Émilien le 20 déc. ; maquette non poussée, pas de code ; Trade bloqué par DECISIONS.md (7 déc.)

@@ -1,0 +1,268 @@
+<title>Capitale fonctionnement global</title>
+<meta name="claude:search" content="Carte du fonctionnement global de Capitale, le module de revenu et de patrimoine de TimeTracker : ce qui alimente quoi, comment, dans quel objectif, avec besoins, limites et décisions à trancher. Schéma de flux, tableau d'impacts, état du code (existe, documenté, absent).">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Concept : planche d'architecture. Sources à gauche, Capitale au centre, sorties à droite. Le statut se lit par le trait (plein / tireté) ET par le mot, jamais par la couleur seule. */
+:root{
+  --bg:#F6F5F9; --panel:#FFFFFF; --ink:#1B1824; --mute:#5E5A6B; --line:#D9D5E3;
+  --accent:#6B5BA8; --accent-soft:#E9E5F5; --ok:#2F6B4F; --warn:#9A5B00; --no:#9A3A3A;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --head:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15111C; --panel:#1E1928; --ink:#EEEAF6; --mute:#A59FB6; --line:#3A3349;
+  --accent:#9C8CC8; --accent-soft:#2A2338; --ok:#7FC8A0; --warn:#E3B05B; --no:#E08A8A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15111C; --panel:#1E1928; --ink:#EEEAF6; --mute:#A59FB6; --line:#3A3349;
+  --accent:#9C8CC8; --accent-soft:#2A2338; --ok:#7FC8A0; --warn:#E3B05B; --no:#E08A8A; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--font);
+  padding-block:24px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1{font:600 30px/1.15 var(--head);margin:0 0 8px;text-wrap:balance}
+h2{font:600 20px/1.25 var(--head);margin:0 0 12px;text-wrap:balance}
+h3{font:600 15px/1.3 var(--head);margin:0 0 6px}
+p{margin:0 0 8px;max-width:68ch}
+.lead{color:var(--mute);font-size:16px}
+.small{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);display:inline-flex;gap:6px;align-items:center}
+.chip i{display:inline-block;width:18px;height:0;border-top:2px solid var(--ink)}
+.chip i.d{border-top-style:dashed}
+.chip i.dd{border-top-style:dotted}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.scroll{overflow-x:auto;max-width:100%}
+.scroll svg{min-width:760px;width:100%;height:auto;display:block}
+svg text{font-family:var(--font);fill:var(--ink)}
+svg .t{font-size:13px;font-weight:600}
+svg .s{font-size:11.5px;fill:var(--mute)}
+svg .hd{font-size:11.5px;font-weight:600;fill:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+svg .n{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+svg .n.d{stroke-dasharray:6 4}
+svg .n.dd{stroke-dasharray:2 4}
+svg .hub{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg .in{fill:var(--panel);stroke:var(--accent);stroke-width:1.5}
+svg .a{stroke:var(--mute);stroke-width:1.6;fill:none}
+svg .a.d{stroke-dasharray:6 4}
+svg .ah{fill:var(--mute)}
+ol.flow{list-style:none;counter-reset:s;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ol.flow li{counter-increment:s;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+ol.flow li::before{content:counter(s);font:600 13px var(--head);width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+ol.flow b{display:block}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ok)} .tag.doc{color:var(--warn);border-style:dashed} .tag.no{color:var(--no);border-style:dotted}
+@media (max-width:560px){ol.flow li{grid-template-columns:28px 1fr}ol.flow li .tag{grid-column:2;justify-self:start}}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:600 12px var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+tr:last-child td{border-bottom:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.cols ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.cols li{max-width:60ch}
+.q{display:flex;flex-direction:column;gap:12px}
+.q .box{display:grid;gap:4px}
+.q .reco{color:var(--accent);font-weight:600}
+code{font:12.5px ui-monospace,Menlo,Consolas,monospace;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+footer{font-size:13px;color:var(--mute)}
+</style>
+
+<main>
+<header>
+  <h1>Capitale : fonctionnement global</h1>
+  <p class="lead">Ce qui alimente Capitale, ce que Capitale alimente, pourquoi, et où sont les limites. Pas de design : seulement les flux, les besoins et les décisions à prendre.</p>
+  <div class="chips" aria-label="Légende">
+    <span class="chip"><i></i>Existe dans le code</span>
+    <span class="chip"><i class="d"></i>Documenté seulement</span>
+    <span class="chip"><i class="dd"></i>Absent, à créer</span>
+  </div>
+  <p class="small" style="margin-top:12px">Source des statuts : lecture du dépôt (branche basée sur staging, 20 déc. 2026). Dans le code, « Capital » est le volet de la barre (Comptabilité + Patrimoine). « Capitale » n'existe que dans la maquette.</p>
+</header>
+
+<section aria-labelledby="carte">
+  <h2 id="carte">1. La carte : quoi alimente quoi</h2>
+  <div class="box scroll">
+  <svg viewBox="0 0 980 560" role="img" aria-label="Schéma des flux entre les sources, Capitale et les sorties">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+
+    <text class="hd" x="20" y="22">Sources</text>
+    <text class="hd" x="360" y="22">Capitale</text>
+    <text class="hd" x="740" y="22">Ce que Capitale touche</text>
+
+    <!-- Sources -->
+    <rect class="n" x="20" y="40" width="250" height="84" rx="10"/>
+    <text class="t" x="34" y="64">Chrono, punch in / out</text>
+    <text class="s" x="34" y="83">Heures par activité (time_entries)</text>
+    <text class="s" x="34" y="101">Existe · aucun montant dedans</text>
+
+    <rect class="n dd" x="20" y="152" width="250" height="96" rx="10"/>
+    <text class="t" x="34" y="176">Activité rémunératrice</text>
+    <text class="s" x="34" y="195">Salaire horaire, pourboires, exceptionnel</text>
+    <text class="s" x="34" y="213">Absent : aucune colonne, aucun écran</text>
+    <text class="s" x="34" y="231">Réglé à la création de l'activité</text>
+
+    <rect class="n" x="20" y="276" width="250" height="84" rx="10"/>
+    <text class="t" x="34" y="300">Comptes et actifs saisis</text>
+    <text class="s" x="34" y="319">Banque, investissement, or, argent, cash</text>
+    <text class="s" x="34" y="337">Existe (patrimoine_accounts)</text>
+
+    <rect class="n d" x="20" y="388" width="250" height="100" rx="10"/>
+    <text class="t" x="34" y="412">Trade Tracker</text>
+    <text class="s" x="34" y="431">Service séparé, base et TOTP propres</text>
+    <text class="s" x="34" y="449">Existe, mais DECISIONS.md : mis de côté</text>
+    <text class="s" x="34" y="467">Fusion : documentée seulement</text>
+
+    <!-- Capitale -->
+    <rect class="hub" x="340" y="40" width="300" height="470" rx="14"/>
+    <rect class="in" x="360" y="70" width="260" height="84" rx="10"/>
+    <text class="t" x="374" y="95">Revenu</text>
+    <text class="s" x="374" y="114">Heures payées × taux + pourboires</text>
+    <text class="s" x="374" y="132">+ montant exceptionnel, par période</text>
+    <rect class="in" x="360" y="168" width="260" height="70" rx="10"/>
+    <text class="t" x="374" y="193">Par jour</text>
+    <text class="s" x="374" y="212">Chaque quart, modifiable après coup</text>
+    <rect class="in" x="360" y="252" width="260" height="84" rx="10"/>
+    <text class="t" x="374" y="277">Patrimoine</text>
+    <text class="s" x="374" y="296">Total et répartition par type</text>
+    <text class="s" x="374" y="314">Investissement = valeur de Trade</text>
+    <rect class="in" x="360" y="350" width="260" height="84" rx="10"/>
+    <text class="t" x="374" y="375">Trade (nom provisoire)</text>
+    <text class="s" x="374" y="394">Positions, allocation, historique</text>
+    <text class="s" x="374" y="412">Gain réalisé au coût moyen (T13)</text>
+    <text class="s" x="360" y="470">Gratuit, sans IA (consigne, non écrit</text>
+    <text class="s" x="360" y="487">dans le dépôt)</text>
+
+    <!-- Sorties -->
+    <rect class="n" x="720" y="40" width="240" height="84" rx="10"/>
+    <text class="t" x="734" y="64">Partage entre personnes</text>
+    <text class="s" x="734" y="83">Existe pour le patrimoine (Total / %)</text>
+    <text class="s" x="734" y="101">Revenu et Trade : absents</text>
+
+    <rect class="n" x="720" y="140" width="240" height="84" rx="10"/>
+    <text class="t" x="734" y="164">Export et suppression (Loi 25)</text>
+    <text class="s" x="734" y="183">Existe pour patrimoine et compta</text>
+    <text class="s" x="734" y="201">Revenu : à classer dans le test</text>
+
+    <rect class="n dd" x="720" y="240" width="240" height="84" rx="10"/>
+    <text class="t" x="734" y="264">Notifications</text>
+    <text class="s" x="734" y="283">Rien pour patrimoine ni revenu</text>
+    <text class="s" x="734" y="301">Trade en a déjà (achat, sécurité)</text>
+
+    <rect class="n" x="720" y="340" width="240" height="84" rx="10"/>
+    <text class="t" x="734" y="364">Comptabilité (Capital)</text>
+    <text class="s" x="734" y="383">Existe : commerce, partie double</text>
+    <text class="s" x="734" y="401">À garder séparée du revenu</text>
+
+    <rect class="n dd" x="720" y="440" width="240" height="70" rx="10"/>
+    <text class="t" x="734" y="464">Connecteur IA libre</text>
+    <text class="s" x="734" y="483">Aucun outil compta, patrimoine, trade</text>
+
+    <!-- Flèches sources → Capitale -->
+    <path class="a" d="M270 82 H360" marker-end="url(#ar)"/>
+    <path class="a d" d="M270 200 C310 200 320 130 360 120" marker-end="url(#ar)"/>
+    <path class="a" d="M270 318 H360" marker-end="url(#ar)"/>
+    <path class="a d" d="M270 438 C310 438 320 400 360 396" marker-end="url(#ar)"/>
+    <!-- Revenu → Par jour ; Trade → Patrimoine -->
+    <path class="a" d="M490 154 V168" marker-end="url(#ar)"/>
+    <path class="a d" d="M590 350 V336" marker-end="url(#ar)"/>
+    <!-- Capitale → sorties -->
+    <path class="a" d="M640 300 C680 300 690 100 720 90" marker-end="url(#ar)"/>
+    <path class="a" d="M640 330 C680 330 690 190 720 182" marker-end="url(#ar)"/>
+    <path class="a d" d="M640 360 C680 330 690 290 720 284" marker-end="url(#ar)"/>
+  </svg>
+  </div>
+  <p class="small" style="margin-top:8px">Trait plein = existe. Tireté = documenté seulement ou conflit de décision. Pointillé = à créer. Deux flèches clés à retenir : le chrono ne porte aucun montant aujourd'hui, et rien ne relie encore un quart à un montant.</p>
+</section>
+
+<section aria-labelledby="quart">
+  <h2 id="quart">2. Le parcours d'un quart, de l'activité à Capitale</h2>
+  <ol class="flow">
+    <li><div><b>Créer l'activité et cocher « Activité rémunératrice »</b>Salaire horaire, pourboires oui/non (par heure ou total du quart), montant exceptionnel oui/non. Candidat naturel de stockage : <code>activity_members</code>, comme <code>comptaOn</code>.</div><span class="tag no">Absent</span></li>
+    <li><div><b>Punch in, puis punch out sur le chrono</b>Écrit une ligne dans <code>time_entries</code> (heures, activité, pôle). Le pop-up d'arrêt ne porte que les heures depuis le commit 4fb1fcb2.</div><span class="tag ok">Existe</span></li>
+    <li><div><b>Pop-up de montants (seulement si activité rémunératrice)</b>Demande uniquement les champs cochés : pourboire (par heure ou du quart), montant exceptionnel. Rien coché : pas de pop-up.</div><span class="tag no">Absent</span></li>
+    <li><div><b>Calcul du quart, côté serveur</b>Salaire = taux × heures. Pourboire = montant × heures (par heure) ou montant global (total du quart). Plus l'exceptionnel. Montants en cents entiers, comme la compta.</div><span class="tag no">Absent</span></li>
+    <li><div><b>Pop-up de résumé</b>Montant gagné sur ce quart, entre punch in et punch out.</div><span class="tag no">Absent</span></li>
+    <li><div><b>Transmission à Capitale</b>Le quart apparaît dans Par jour et s'additionne dans Revenu. Il faut un lien entre le montant et <code>time_entries.id</code> : aucune colonne ni table ne le fait aujourd'hui.</div><span class="tag no">Absent</span></li>
+  </ol>
+  <div class="box" style="margin-top:12px">
+    <h3>Trou à combler : les entrées qui ne passent pas par le pop-up</h3>
+    <p class="small">Le chrono n'est pas la seule porte vers <code>time_entries</code> : l'historique (ajout manuel), l'import, le connecteur IA (<code>ajouter_entree_temps</code>, <code>chrono_arreter</code>) et le chrono hors ligne rejoué créent aussi des entrées. Un revenu calculé seulement par le pop-up raterait toutes celles-là.</p>
+  </div>
+</section>
+
+<section aria-labelledby="impacts">
+  <h2 id="impacts">3. Qui impacte quoi, comment, pourquoi</h2>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>Source</th><th>Impacte</th><th>Comment</th><th>Pour quoi</th><th>État</th></tr></thead>
+    <tbody>
+      <tr><td>Chrono (<code>time_entries</code>)</td><td>Revenu, Par jour</td><td>Heures de l'activité payée × taux ; un quart par entrée</td><td>Revenu sans ressaisie des heures</td><td><span class="tag no">À créer</span></td></tr>
+      <tr><td>Paramètres de l'activité</td><td>Pop-up de punch-out, calcul du quart</td><td>Champs demandés = champs cochés ; mode du pourboire</td><td>Minimum de saisie</td><td><span class="tag no">À créer</span></td></tr>
+      <tr><td>Comptes et actifs saisis</td><td>Patrimoine</td><td>Total et répartition par type, valeurs saisies, jamais inventées</td><td>Vue d'ensemble du patrimoine</td><td><span class="tag ok">Existe</span></td></tr>
+      <tr><td>Trade (courtier Questrade, lecture seule)</td><td>Patrimoine (ligne Investissement), page Trade</td><td>Valeur du portefeuille reprise dans le total</td><td>Un seul endroit pour l'argent</td><td><span class="tag doc">Documenté</span></td></tr>
+      <tr><td>Revenu, Patrimoine, Trade</td><td>Partage avec d'autres personnes</td><td>Patrimoine : niveau Total ou Pourcentages, consentement daté, retrait par chacun. Revenu et Trade : à étendre</td><td>Montrer sans exposer, invisible par défaut</td><td><span class="tag doc">Partiel</span></td></tr>
+      <tr><td>Tous les montants</td><td>Export et suppression du compte</td><td>Chaque nouvelle table personnelle doit être classée dans <code>test/privacy-tables-test.js</code> avec effacement et export</td><td>Loi 25</td><td><span class="tag doc">Règle existe</span></td></tr>
+      <tr><td>Capitale</td><td>Comptabilité existante</td><td>Aucun lien. La compta est faite pour un commerce (fournisseurs, taxes, ventes) ; ses ventes (4000) ne sont jamais créditées au lot 1</td><td>Éviter un double emploi</td><td><span class="tag doc">À trancher</span></td></tr>
+      <tr><td>Trade</td><td>Notifications TimeTracker</td><td>Canal signé déjà en place (achat, sécurité), sans donnée financière dans le texte</td><td>Alerter sans exposer</td><td><span class="tag ok">Existe</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section aria-labelledby="obj">
+  <h2 id="obj">4. Objectifs, besoins, limites</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Objectifs</h3>
+      <ul>
+        <li>Connaître son revenu réel sans ressaisir ses heures : le chrono fait le calcul.</li>
+        <li>Saisir le strict minimum : seuls les champs utiles au punch-out, rien d'autre.</li>
+        <li>Voir tout son argent au même endroit : revenu, comptes, or, argent, cash, placements.</li>
+        <li>Réunir Capitale et Trade Tracker en un seul module.</li>
+        <li>Partager à son choix (tel quel ou en pourcentage), invisible par défaut.</li>
+        <li>Rester gratuit et sans IA (Basic).</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Besoins</h3>
+      <ul>
+        <li>Stocker les paramètres de paie par activité et par personne.</li>
+        <li>Lier chaque montant à son entrée de temps, en cents entiers.</li>
+        <li>Couvrir toutes les portes vers <code>time_entries</code> (historique, import, IA, hors ligne).</li>
+        <li>Une file hors ligne avec clé d'idempotence pour les montants : un rejeu ne doit pas créer de doublon.</li>
+        <li>Un interrupteur de module (<code>modules.js</code> n'a pas de « capitale »).</li>
+        <li>Consentement daté pour tout nouveau partage ; export des partages reçus.</li>
+        <li>Mise à jour de la politique de confidentialité (ne mentionne ni compta, ni patrimoine, ni Trade).</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Limites</h3>
+      <ul>
+        <li>Seuls les pôles portent une couleur ; le temps des secteurs remonte au pôle.</li>
+        <li>Pas d'agrégateur bancaire : comptes saisis à la main (plafond 200 comptes, 1 G$).</li>
+        <li>Au niveau Pourcentages, le serveur ne renvoie jamais un montant.</li>
+        <li>Devise : CAD seulement ; EUR et USD refusés.</li>
+        <li>Trade : lecture seule du courtier, TOTP obligatoire, un seul réplica SQLite, base et auth séparées.</li>
+        <li>Compta : jamais de suppression ni de modification, seulement l'annulation par écriture inverse.</li>
+        <li>Aucune IA intégrée ; aucun journal en clair des montants.</li>
+        <li>Fusion vers <code>main</code>, suppression de données et dépenses : réservées à Émilien.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="dec">
+  <h2 id="dec">5. À trancher avant de coder</h2>
+  <div class="q">
+    <div class="box"><b>1. Trade : le fusionner dans Capitale malgré DECISIONS.md du 7 déc. (« mis de côté ») ?</b><span class="reco">Recommandation : oui, mais décidé par écrit par Émilien d'abord ; sans cela, aucun code Trade.</span><span class="small">BACKLOG.md demande déjà de trancher ce statut.</span></div>
+    <div class="box"><b>2. Où stocker la paie d'une activité ?</b><span class="reco">Recommandation : colonnes personnelles sur <code>activity_members</code>, comme <code>comptaOn</code>.</span><span class="small">Chaque membre d'une activité partagée a sa propre paie.</span></div>
+    <div class="box"><b>3. Comment relier un quart à son montant ?</b><span class="reco">Recommandation : une table dédiée avec <code>timeEntryId</code> et suppression en cascade, classée dans le test de confidentialité.</span></div>
+    <div class="box"><b>4. Entrées créées hors pop-up (historique, import, IA, hors ligne) ?</b><span class="reco">Recommandation : salaire calculé automatiquement, pourboire et exceptionnel à 0 jusqu'à saisie dans Par jour.</span></div>
+    <div class="box"><b>5. Capitale alimente-t-elle la Comptabilité (ventes 4000) ?</b><span class="reco">Recommandation : non. Le revenu personnel reste séparé de la compta de commerce.</span></div>
+    <div class="box"><b>6. « En pourcentage » pour le revenu : variation ou part du total ?</b><span class="reco">Recommandation : variation. Le patrimoine livré utilise déjà la part du total, à garder tel quel.</span></div>
+    <div class="box"><b>7. Écrire « Capitale gratuit, sans IA » dans DECISIONS.md ?</b><span class="reco">Recommandation : oui (fichier verrouillé, Émilien seul) ; aujourd'hui la phrase n'existe pas dans le dépôt.</span></div>
+    <div class="box"><b>8. Le pourboire par heure : saisi en $/h ou calculé à partir d'un total ?</b><span class="reco">Recommandation : les deux modes de l'activité (par heure, total du quart), comme demandé ; l'affichage du $/h reste un réglage d'affichage.</span></div>
+  </div>
+</section>
+
+<footer>Capitale n'existe pas encore dans le code. Cette page décrit le fonctionnement visé et l'état réel du dépôt au 20 déc. 2026. Les recommandations sont de l'équipe Claude : rien n'est décidé tant qu'Émilien ne l'a pas validé.</footer>
+</main>
