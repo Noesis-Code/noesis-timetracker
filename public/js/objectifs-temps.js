@@ -625,7 +625,6 @@
     if (!pill) return;
     var pd = paramDef(); nameEl.textContent = pd ? pd.nom : '';
   }
-  function stepParam(dir) { var op = options(), j = cl(st.pi + dir, 0, op.length - 1); if (j !== st.pi) setParam(op[j]); }
   function renderBubble() {
     if (!bubAct) return;
     var n = nShown(), one = oneShown(), tot = st.acts.length, nm = '';
@@ -661,14 +660,9 @@
     document.addEventListener('pointerup', fin); document.addEventListener('pointercancel', function () { dn = false; window.clearTimeout(tm); lp = false; });
     bubAct.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  function bindPill() {
-    var d = null;
+  function bindPill() { // une seule mesure (Chrono) : la bulle ne se glisse plus, un toucher ouvre la feuille
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    pill.addEventListener('pointerdown', function (e) { if (pill.setPointerCapture) { try { pill.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } d = { x: e.clientX, dx: 0 }; });
-    pill.addEventListener('pointermove', function (e) { if (!d) return; d.dx = e.clientX - d.x; nameEl.style.transform = 'translateX(' + cl(d.dx * .5, -30, 30) + 'px)'; });
-    function end() { if (!d) return; var dx = d.dx; d = null; nameEl.style.transform = ''; if (Math.abs(dx) < 8) parSheet(); else if (dx < -30) stepParam(1); else if (dx > 30) stepParam(-1); } // toucher = feuille Paramètres ; glisser = mesure suivante ou précédente
-    pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', function () { d = null; nameEl.style.transform = ''; });
-    pill.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { e.preventDefault(); stepParam(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepParam(1); } else if (e.key === 'Enter') { e.preventDefault(); parSheet(); } });
+    pill.addEventListener('click', function () { parSheet(); });
   }
   function setParam(v) {
     window.setTimeout(renderSeg, 0);
@@ -927,7 +921,8 @@
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow() : [], st.param === 'chrono' ? [] : [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    if (st.param === 'chrono') { parShow(nodes, [parReset()]); return; }
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
