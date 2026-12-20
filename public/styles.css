@@ -510,10 +510,10 @@ body { isolation: isolate; }
 @keyframes fxOnde { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
 #liveRingArc.ringFxSeq { animation: fxSeq 1.6s ease-in-out backwards; }
 @keyframes fxSeq { 0%, 66% { stroke-dasharray: var(--arc) 100; opacity: 0; } 100% { stroke-dasharray: var(--arc) 100; opacity: 1; } }
-/* Cercle plein et FERMÉ (sans coupure ni petite coche en haut) : prend la couleur, vibre, puis se dilue pendant que l'onde part. */
+/* Cercle plein et FERMÉ (sans coupure ni petite coche en haut) : prend la couleur d'un coup, puis se dilue une seule fois pendant que l'onde part (aucune vibration). */
 #liveRingFull { opacity: 0; }
 #liveRingFull.ringFxFull { animation: fxFull 1.6s ease-in-out; }
-@keyframes fxFull { 0% { opacity: 1; } 15% { opacity: .65; } 30% { opacity: 1; } 45% { opacity: .7; } 55% { opacity: .95; } 68%, 100% { opacity: 0; } }
+@keyframes fxFull { 0%, 10% { opacity: 1; } 66%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ringFxOnde { display: none; } #liveRingArc.ringFxSeq { animation: none; } #liveRingFull.ringFxFull { animation: none; } }
 .stepLabel { font-weight: bold; margin: 16px 0 8px; }
 .activityGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
