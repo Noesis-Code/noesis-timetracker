@@ -158,12 +158,6 @@ html:has(.otWrap:not(.hidden)) .topbar { --black: var(--bg-noir); } /* le dégra
 html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad, 84px) + 16px); } /* le tracé et l'axe des dates s'arrêtent au-dessus du panneau, que le tiroir soit ouvert ou non : le fond ne bouge pas quand il s'ouvre */
 
 /* Prévision (la ligne d'aujourd'hui a passé le milieu du tracé) : le rond N devient une barre de saisie « Ajoute une prévision » qui s'étire jusqu'au « + » (aucune couleur nouvelle : verre .cmpGlass). Elle ne l'enregistre pas encore. */
-.otPrevBar { position: fixed; z-index: 52; box-sizing: border-box; height: var(--bar-h, 52px); bottom: max(16px, env(safe-area-inset-bottom, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); left: calc(100% - max(16px, env(safe-area-inset-right, 0px)) - var(--bar-h, 52px)); border-radius: calc(var(--bar-h, 52px) / 2); opacity: 0; visibility: hidden; pointer-events: none; display: flex; align-items: center; transition: left var(--bar-move, .4s cubic-bezier(.4, 0, .2, 1)), opacity .25s ease, visibility 0s .4s; }
-html.otPrev .otPrevBar { left: calc(max(16px, env(safe-area-inset-left, 0px)) + var(--bar-h, 52px) + 8px); opacity: 1; visibility: visible; pointer-events: auto; transition: left var(--bar-move, .4s cubic-bezier(.4, 0, .2, 1)), opacity .25s ease, visibility 0s; }
-.otPrevIn { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; padding: 0 20px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
-.otPrevIn::placeholder { color: var(--text-light); }
-html.otPrev .tabbar .tabAi { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-html.otPrev .tabbarGraph { visibility: hidden; } /* paysage : la barre activité / mesure / fréquence cède la place à la barre de saisie sur la même rangée */
 
 /* Barre du haut vide sur la Position. */
 .otWrap { top: 0; padding-top: calc(var(--top-inset, 14px) - 5px); } /* plus de limite haute (18 déc. 2026) : --top-inset = bas des icônes de la barre d'état + 12 px ; le plus haut élément du tracé (graduation à 9 px sous le haut du cadre, mesuré) tombe donc à 12 px des icônes */
