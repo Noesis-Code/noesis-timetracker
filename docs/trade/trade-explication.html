@@ -1,0 +1,46 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;width:1400px;background:#14121b;color:#e9e6f2;font:18px/1.4 system-ui,sans-serif;padding:48px}
+h1{margin:0 0 6px;font-size:40px}.sub{color:#a9a3bf;margin-bottom:32px}
+.flow{display:flex;align-items:center;gap:14px;margin-bottom:32px}
+.node{flex:1;background:#221e30;border:2px solid #8b7bbd;border-radius:16px;padding:18px;text-align:center}
+.node b{display:block;font-size:20px;margin-bottom:4px;color:#c7bbef}.node span{color:#a9a3bf;font-size:16px}
+.arr{font-size:34px;color:#8b7bbd}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:#1c1927;border-radius:16px;padding:22px;border-top:5px solid #8b7bbd}
+.card.l{border-top-color:#c9876b}.card.n{border-top-color:#6fa8a0}
+h2{margin:0 0 12px;font-size:24px}ul{margin:0;padding-left:20px}li{margin-bottom:8px}
+.foot{margin-top:24px;background:#2a2217;border:2px solid #c9876b;border-radius:14px;padding:16px;color:#f0d9c9}
+</style><body>
+<h1>Trade : à quoi ça sert</h1>
+<div class="sub">Suivre tout son investissement au même endroit, en lecture seule, et l'ajouter au Patrimoine.</div>
+<div class="flow">
+<div class="node"><b>Questrade</b><span>courtier, lecture seule</span></div><div class="arr">→</div>
+<div class="node"><b>Synchronisation</b><span>comptes, positions, soldes, transactions</span></div><div class="arr">→</div>
+<div class="node"><b>Trade</b><span>portefeuille, allocation, historique, comparaison</span></div><div class="arr">→</div>
+<div class="node"><b>Capitale · Patrimoine</b><span>ligne « Investissement »</span></div>
+</div>
+<div class="grid">
+<div class="card"><h2>Objectifs</h2><ul>
+<li>Voir tous ses comptes (CELI, REER, CELIAPP) et ses positions en un coup d'œil</li>
+<li>Comprendre sa répartition par secteur et par compte</li>
+<li>Suivre l'évolution dans le temps</li>
+<li>Se comparer à l'expert</li>
+<li>Alimenter Capitale avec la valeur du portefeuille</li>
+<li>Garder ses données privées (Loi 25)</li></ul></div>
+<div class="card n"><h2>Besoins</h2><ul>
+<li>Un jeton Questrade, chiffré et propre à chaque utilisateur</li>
+<li>Une connexion sécurisée : TOTP, codes de secours</li>
+<li>Une invitation (accès réservé)</li>
+<li>Export et suppression des données</li>
+<li>Montants en cents entiers</li>
+<li>Décision d'Émilien sur DECISIONS.md</li></ul></div>
+<div class="card l"><h2>Limites</h2><ul>
+<li>Lecture seule : aucun achat, aucune vente, aucun ordre</li>
+<li>Un seul courtier : Questrade</li>
+<li>Devise CAD seulement aujourd'hui</li>
+<li>Accès sur invitation, module désactivé par défaut</li>
+<li>Service séparé, avec sa propre base de données</li>
+<li>Pas de code tant que DECISIONS.md n'est pas aligné</li></ul></div>
+</div>
+<div class="foot"><b>Blocage actuel :</b> DECISIONS.md (7 déc.) met Trade de côté. Seule la conception est permise jusqu'à l'accord écrit d'Émilien.</div>
+</body></html>

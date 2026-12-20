@@ -14,3 +14,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - comptabilite | Gaspard | SUR STAGING | ? | lots suivants à faire (OCR, paie, stocks…) ; docs/fonctionnalites/comptabilite.md
 - management | Gaspard | EN COURS | ? | à valider par Émilien ; docs/fonctionnalites/management.md
 - capitale | Gaspard | EN COURS | docs/produit/capitale-fonctionnement.html,maquettes/capitale | fonctionnement global (carte) validé par Émilien le 20 déc. ; maquette non poussée, pas de code ; Trade bloqué par DECISIONS.md (7 déc.)
+- trade-explication | Gaspard | SUR STAGING | docs/trade | image objectifs/besoins/limites validée par Émilien le 20 déc. 2026 14h55 (cité par Gaspard) ; code Trade toujours bloqué : DECISIONS.md non modifié
