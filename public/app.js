@@ -3034,6 +3034,7 @@
   }
   function showChronoBlock(which) {
     var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
+    if (which === 'chronoIdle') { runComptaItems = []; renderRunComptaItems(); } // les saisies affichées sous le Chrono n'existent que le temps du chrono en marche
     var idleSvg = document.querySelector('#statsPie .pieSvg'), runSvg = $('liveRing');
     if (which === 'chronoRunning' && wasIdle) { ringGhost(idleSvg, $('liveRingArea')); playRingFx(chronoRunningActivityColor); }
     else if (which === 'chronoIdle' && wasRunning) { pendingRingGhost = { svg: runSvg.cloneNode(true), t0: Date.now() }; setTimeout(applyPendingRingGhost, 0); }
@@ -3694,7 +3695,22 @@
     if (/-(FR|BE|DE|ES|IT|PT|NL|IE|AT|FI|GR|LU)$/.test(loc) || /^(DE|ES|IT|PT|NL)$/.test(loc)) return 'EUR';
     return 'CAD';
   }
-  function openRunComptaPopup(kind) {
+  // Saisies de ce chrono, affichées sous les deux cases (une ligne par saisie, toucher = modifier). Une seule rentrée ou sortie par enregistrement.
+  var runComptaItems = [];
+  function comptaMontant(c) { return (c / 100).toFixed(2).replace('.', ',') + ' $'; }
+  function renderRunComptaItems() {
+    var box = $('runComptaList'); if (!box) return;
+    box.textContent = '';
+    runComptaItems.forEach(function (it) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'runComptaItem cmpGlass';
+      var l = document.createElement('span'); l.textContent = t(it.kind === 'in' ? 'Rentrée' : 'Sortie');
+      var m = document.createElement('span'); m.textContent = comptaMontant(it.cents);
+      b.appendChild(l); b.appendChild(m);
+      b.addEventListener('click', function () { openRunComptaPopup(it.kind, it); });
+      box.appendChild(b);
+    });
+  }
+  function openRunComptaPopup(kind, edit) {
     var activityId = chronoRunningActivityId, actName = $('runningActivityLabel').textContent;
     var veil = document.createElement('div'); veil.className = 'cmpConfirmVeil';
     var card = document.createElement('div'); card.className = 'cmpConfirmCard cmpGlass'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
@@ -3702,17 +3718,19 @@
     var title = document.createElement('p'); title.className = 'cmpConfirmText runComptaTitle'; title.textContent = t(kind === 'in' ? 'Rentrée' : 'Sortie');
     var x = TMT.ui.closeBtn(null);
     head.appendChild(title); head.appendChild(x);
-    var row = document.createElement('div'); row.className = 'runComptaRow';
-    var amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'decimal'; amount.maxLength = 12; amount.autocomplete = 'off'; amount.placeholder = '0,00'; amount.className = 'cmpConfirmInput'; amount.setAttribute('aria-label', t('Montant'));
-    var cur = document.createElement('select'); cur.className = 'runComptaCur'; cur.setAttribute('aria-label', t('Devise'));
+    var row = document.createElement('div'); row.className = 'runComptaRow'; // une seule bulle rectangulaire : montant + devise
+    var amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'decimal'; amount.maxLength = 12; amount.autocomplete = 'off'; amount.placeholder = '0,00'; amount.setAttribute('aria-label', t('Montant'));
+    if (edit) amount.value = (edit.cents / 100).toFixed(2).replace('.', ',');
+    var cur = document.createElement('select'); cur.setAttribute('aria-label', t('Devise'));
     var def = comptaDeviseDefaut();
     COMPTA_DEVISES.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = (c === 'CAD' ? '$ ' : c === 'USD' ? 'US$ ' : '€ ') + c; if (c === def) o.selected = true; cur.appendChild(o); });
     row.appendChild(amount); row.appendChild(cur);
     var msg = document.createElement('p'); msg.className = 'msg'; msg.setAttribute('role', 'status');
     var save = document.createElement('button'); save.type = 'button'; save.className = 'cmpBtn'; save.textContent = t('Enregistrer'); save.disabled = true;
     function cents() { var s = amount.value.replace(/\s/g, '').replace(',', '.'); if (!s) return 0; if (!/^\d+(\.\d{0,2})?$/.test(s)) return null; var c = Math.round(parseFloat(s) * 100); return c > 0 ? c : 0; }
-    function refresh() { save.disabled = !(cents() > 0); }
+    function refresh() { var c = cents(); save.disabled = !(c > 0) || (!!edit && c === edit.cents); }
     amount.addEventListener('input', refresh);
+    refresh();
     card.appendChild(head); card.appendChild(row); card.appendChild(msg); card.appendChild(save);
     veil.appendChild(card);
     function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
@@ -3720,15 +3738,24 @@
     x.addEventListener('click', close);
     veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
     document.addEventListener('keydown', onKey, true);
-    save.addEventListener('click', function () {
-      var c = cents(); if (!(c > 0)) return;
-      if (cur.value !== 'CAD') { msg.textContent = t('Seul le dollar canadien est enregistré pour l\'instant.'); return; } // la Comptabilité n'a pas de champ devise : jamais de montant étranger enregistré comme canadien
+    function post(c) {
       var body = { activityId: activityId, date: toDateValue(new Date()) };
       if (kind === 'in') { body.type = 'enc'; body.card = c; body.cash = 0; }
       else { body.type = 'ach'; body.supplier = actName || t('Sortie'); body.category = '6400'; body.amount = c; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
+      return fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error('compta'); return r.json(); });
+    }
+    save.addEventListener('click', function () {
+      var c = cents(); if (!(c > 0)) return;
+      if (cur.value !== 'CAD') { msg.textContent = t('Seul le dollar canadien est enregistré pour l\'instant.'); return; } // la Comptabilité n'a pas de champ devise : jamais de montant étranger enregistré comme canadien
       save.disabled = true;
-      fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { if (!r.ok) throw new Error('compta'); close(); })
+      // Modifier = annuler l'ancienne saisie (écriture d'annulation, comme partout dans la Comptabilité) puis enregistrer la nouvelle.
+      var before = edit ? fetch('/api/compta/entries/' + edit.id + '/cancel', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activityId: activityId }) }).then(function (r) { if (!r.ok) throw new Error('compta'); }) : Promise.resolve();
+      before.then(function () { return post(c); })
+        .then(function (e) {
+          var it = { id: e && (e.id || (e.entry && e.entry.id)), kind: kind, cents: c };
+          if (edit) runComptaItems[runComptaItems.indexOf(edit)] = it; else runComptaItems.push(it);
+          renderRunComptaItems(); close();
+        })
         .catch(function () { msg.textContent = t('La saisie de compta a échoué.'); save.disabled = false; });
     });
     document.body.appendChild(veil);
