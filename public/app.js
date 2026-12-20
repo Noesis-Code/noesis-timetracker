@@ -3219,42 +3219,194 @@
   // ENTIER *immédiatement* (comportement inchangé du <select> natif — un pôle
   // reste sélectionnable seul) tout en affichant ses secteurs juste après,
   // pour affiner sans rouvrir le menu.
-  function createCategoryPicker(container, onCommit) {
-    var state = { list: [], current: null };
-    function poleOf(key) {
-      if (!key) return null;
+  function createCategoryPicker(container, onCommit, onVisualiser) {
+    var state = { list: [], current: null, open: false, drill: null };
+
+    function poleOf(secteurKey) {
       for (var i = 0; i < state.list.length; i++) {
-        var c = state.list[i];
-        if (String(c.key) === String(key)) return c;
-        var sec = c.secteurs || [];
-        for (var j = 0; j < sec.length; j++) if (String(sec[j].key) === String(key)) return c;
+        var secteurs = state.list[i].secteurs || [];
+        for (var j = 0; j < secteurs.length; j++) {
+          if (String(secteurs[j].key) === String(secteurKey)) return state.list[i];
+        }
       }
       return null;
     }
-    function commit(key) { state.current = key ? String(key) : null; render(); onCommit(state.current); }
-    // 20 déc. 2026 (Émilien) : une seule ligne par niveau (pôle, puis secteurs du pôle choisi), 3 cases visibles, le reste défile vers la gauche ; même design pour les deux ; plus de menu ni de traits. Toucher la case choisie la défait.
-    function line(items, isOn, onTap) {
-      var row = document.createElement('div'); row.className = 'catChips';
-      items.forEach(function (it) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'catChip cmpGlass' + (isOn(it) ? ' catChip--on' : ''); b.textContent = it.label;
-        b.setAttribute('aria-pressed', isOn(it) ? 'true' : 'false');
-        b.addEventListener('click', function () { onTap(it); });
-        row.appendChild(b);
+
+    function labelFor(key) {
+      if (!key) return null;
+      for (var i = 0; i < state.list.length; i++) {
+        var c = state.list[i];
+        if (String(c.key) === String(key)) return c.label;
+        var secteurs = c.secteurs || [];
+        for (var j = 0; j < secteurs.length; j++) {
+          if (String(secteurs[j].key) === String(key)) return c.label + ' · ' + secteurs[j].label;
+        }
+      }
+      return null;
+    }
+
+    function close() {
+      state.open = false;
+      state.drill = null;
+      render();
+    }
+
+    function commit(key) {
+      state.current = key ? String(key) : null;
+      close();
+      onCommit(state.current);
+    }
+
+
+    // Cliquer un pôle qui a des secteurs : ATTACHE le pôle immédiatement
+    // (même geste qu'avant) ET affiche ses secteurs pour affiner sans
+    // rouvrir le menu.
+    function commitPoleAndDrill(pole) {
+      state.current = String(pole.key);
+      state.drill = pole;
+      onCommit(state.current);
+      render();
+    }
+
+    function buildRow(label, rowValue, secteur, pole) {
+      var row = document.createElement('div');
+      row.className = 'categoryPickerRow';
+      var isSelected = rowValue === null ? state.current === null : state.current === String(rowValue);
+      if (isSelected) row.classList.add('categoryPickerRow--selected');
+
+      var main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'categoryPickerRowMain';
+      main.textContent = label;
+      main.addEventListener('click', function () {
+        if (pole && pole.secteurs && pole.secteurs.length) {
+          commitPoleAndDrill(pole);
+          return;
+        }
+        // 22 septembre 2026, demande d'Emilien : un pôle SANS secteur (donc
+        // affiché ici avec `secteur` = lui-même et son bouton Visualiser, voir
+        // l'appel buildRow(..., c, c) plus bas) doit rester ouvert et se
+        // teinter en violet exactement comme un secteur — pas seulement quand
+        // on est déjà drillé (state.drill).
+        // 30 sept. 2026 (Gaspard CH·04/CH·08) : le choix final referme le menu.
+        commit(rowValue);
       });
+      row.appendChild(main);
+
+      // Le bouton « Visualiser » n'apparaît que si `onVisualiser` est fourni.
+      if (secteur && onVisualiser) {
+        var visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'categoryPickerVisualiserBtn';
+        visBtn.textContent = t('Visualiser');
+        visBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          // 22 septembre 2026, demande d'Emilien : « lorsque l'utilisateur
+          // n'a créé que des pôles [...] et n'a pas créé de secteur [...]
+          // alors automatiquement le bouton visualiser [...] s'applique à
+          // l'identique pour les pôles que pour les secteurs » — deux
+          // contextes possibles ici : drillé sur les secteurs d'un pôle
+          // (state.drill posé, comportement du 21 septembre, inchangé), ou
+          // pôle SANS secteur affiché directement au niveau racine (voir
+          // l'appel buildRow(..., c, c) plus bas) — `pole` porte alors ce
+          // même pôle et sert de repli.
+          var owningPole = state.drill || pole;
+          var poleIndex = state.list.indexOf(owningPole);
+          var poleLabel = owningPole ? owningPole.label : secteur.label;
+          onVisualiser(secteur.key, secteur.label, poleLabel, poleIndex);
+        });
+        row.appendChild(visBtn);
+      }
+
       return row;
     }
+
     function render() {
       container.innerHTML = '';
-      if (!state.list.length) return;
-      var pole = poleOf(state.current);
-      container.appendChild(line(state.list, function (c) { return c === pole; }, function (c) { commit(state.current === String(c.key) ? null : c.key); }));
-      if (pole && pole.secteurs && pole.secteurs.length) {
-        container.appendChild(line(pole.secteurs, function (x) { return state.current === String(x.key); }, function (x) { commit(state.current === String(x.key) ? pole.key : x.key); }));
+
+      // 22 septembre 2026, demande d'Emilien (capture d'écran à l'appui) :
+      // « supprimer la case supérieure avec l'inscription du pôle » — sur
+      // ses deux captures, le libellé du pôle apparaissait À LA FOIS dans ce
+      // bouton fermé ET en surbrillance dans la liste rouverte juste en
+      // dessous (violet plein, voir .categoryPickerRow--selected) : pure
+      // redondance. Ce bouton ne s'affiche donc plus qu'à l'état FERMÉ ; une
+      // fois le panneau ouvert, la liste elle-même (avec sa ligne en
+      // surbrillance et, si drillé, le bouton « ← Tous les pôles ») est le
+      // seul affichage — recliquer la ligne déjà sélectionnée referme
+      // (commit()/close()), exactement comme choisir une nouvelle valeur.
+      if (!state.open) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'categoryPickerBtn';
+        btn.setAttribute('aria-expanded', 'false');
+        var labelSpan = document.createElement('span');
+        labelSpan.textContent = labelFor(state.current) || (container.id === 'chronoCategoryPicker' ? t('Sélectionner un pôle') : t('Aucun pôle sélectionné...'));
+        if (container.id === 'chronoCategoryPicker') btn.classList.add('cmpGlass');
+        btn.appendChild(labelSpan);
+        btn.appendChild(TMT.ui.chev(false));
+        btn.addEventListener('click', function () {
+          // Ouverture : si la sélection en cours est un secteur, entrer
+          // directement dans la liste de ses secteurs (évite un clic
+          // supplémentaire pour revoir sa propre sélection en surbrillance).
+          state.drill = state.current ? poleOf(state.current) : null;
+          state.open = true;
+          render();
+        });
+        container.appendChild(btn);
+        return;
       }
+
+      var panel = document.createElement('div');
+      panel.className = 'categoryPickerPanel' + (container.id === 'chronoCategoryPicker' ? ' cmpGlass' : ''); // menu du Chrono en marche : même verre liquide que les cases (demande d'Émilien, 19 déc. 2026)
+
+      if (state.drill) {
+        var back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'categoryPickerBack';
+        back.textContent = '← ' + t('Tous les pôles');
+        back.addEventListener('click', function () { state.drill = null; render(); });
+        panel.appendChild(back);
+
+        panel.appendChild(buildRow(t('Aucun secteur sélectionné...'), state.drill.key, null));
+        (state.drill.secteurs || []).forEach(function (s) {
+          panel.appendChild(buildRow(s.label, s.key, s));
+        });
+      } else {
+        panel.appendChild(buildRow(t('Aucun pôle sélectionné...'), null, null));
+        state.list.forEach(function (c) {
+          // 22 septembre 2026, demande d'Emilien : « lorsque l'utilisateur
+          // n'a créé que des pôles [...] et n'a pas créé de secteur [...]
+          // alors automatiquement le bouton visualiser et tout le mécanisme
+          // [...] s'applique à l'identique pour les pôles que pour les
+          // secteurs. Si 1 pôle n'a pas de secteur mais que les autres en
+          // ont alors le bouton visualiser apparaît uniquement pour ce
+          // pôle. » — un pôle sans secteur ne drille jamais (ci-dessus,
+          // pole.secteurs vide), ses tâches sont donc directement les
+          // siennes : il reçoit le bouton Visualiser comme une ligne de
+          // secteur (buildRow(..., c, c) — `c` sert à la fois de "secteur"
+          // pour le bouton et de "pole" pour le clic). Un pôle QUI A des
+          // secteurs garde son comportement inchangé (pas de bouton ici, il
+          // drille — le bouton apparaît sur SES secteurs une fois drillé).
+          var hasSecteurs = c.secteurs && c.secteurs.length;
+          panel.appendChild(buildRow(c.label, c.key, hasSecteurs ? null : c, c));
+        });
+      }
+
+      container.appendChild(panel);
     }
+
     return {
-      setList: function (list, current) { state.list = list || []; state.current = current && current.key ? String(current.key) : null; render(); },
-      setCurrentKey: function (key) { state.current = key ? String(key) : null; render(); },
+      setList: function (list, current) {
+        state.list = list || [];
+        state.current = current && current.key ? String(current.key) : null;
+        state.open = false;
+        state.drill = null;
+        render();
+      },
+      setCurrentKey: function (key) {
+        state.current = key ? String(key) : null;
+        if (!state.open) render();
+      },
     };
   }
 
@@ -3277,7 +3429,7 @@
         // vraiment, plutôt que de laisser l'écran mentir sur l'état réel.
         chronoCategoryPicker.setCurrentKey(chronoRunningCategory ? chronoRunningCategory.key : null);
       });
-  }); // 28 septembre 2026 : demande d'Emilien de supprimer entièrement
+  }, null); // 28 septembre 2026 : demande d'Emilien de supprimer entièrement
   // l'option de visualisation des tâches depuis le Chrono (elle avait déjà
   // été retirée de l'étape Arrêt le 22 septembre ; `stopCategoryPicker`
   // passait déjà `null` ici). `buildRow` (createCategoryPicker) ne construit

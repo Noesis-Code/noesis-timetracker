@@ -489,6 +489,7 @@ body { isolation: isolate; }
 :root #chronoRunning { margin-top: 0; padding-top: 12px; }
 @media (max-width: 640px) { #chronoRunning { margin-left: calc(16px - 5vw); margin-right: calc(16px - 5vw); } }
 #chronoRunning .chronoSubProjectWrap { max-width: none; margin: 0 0 12px; text-align: left; }
+#chronoRunning .categoryPickerBtn { min-height: 44px; border-radius: 12px; padding: 0 16px; font-size: 15px; font-weight: 300; color: var(--text); }
 :root:root .limiteAtteinte { display: none; } /* « Ajouter une activité » à 8 activités (js/limites.js) */
 .chronoComptaRow { display: flex; gap: 12px; margin: 0 0 12px; }
 .chronoComptaRow .cmpAdd { flex: 1 1 0; min-width: 0; min-height: 44px; border-radius: 12px; gap: 8px; padding: 0 8px; font-size: 15px; font-weight: 300; }
@@ -498,6 +499,8 @@ body { isolation: isolate; }
 /* Transformation de l'anneau (clic sur une activité / arrêt) : l'ancien anneau s'estompe sur place en 300 ms. */
 .ringGhost { position: absolute; inset: 0; pointer-events: none; animation: ringGhostOut .3s ease forwards; }
 /* Case et menu du pôle : verre standard .cmpGlass (jetons --glass-*), à la place du fond sombre de verre-calme.css */
+:root:root #chronoRunning :is(.categoryPickerBtn, .categoryPickerPanel) { background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+#chronoRunning .categoryPickerPanel { margin-top: 8px; border-radius: 12px; }
 #chronoHistorySection { margin-bottom: calc(var(--bar-h, 52px) + 48px); } /* Historique ne touche jamais la barre flottante du bas, même défilé jusqu'au bout */
 .ringGhost svg { width: 100%; height: 100%; display: block; }
 @keyframes ringGhostOut { to { opacity: 0; } }
@@ -2304,12 +2307,104 @@ button { -webkit-user-select: none; user-select: none; }
   font-size: 16px;
 }
 
-/* ===================== SÉLECTEUR PÔLE / SECTEUR — Chrono (20 déc. 2026, Émilien) : une ligne par niveau, 3 cases visibles, défilement à gauche, même design pour pôles et secteurs ===================== */
-.categoryPicker { width: 100%; }
-.catChips { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 0 8px; }
-.catChips::-webkit-scrollbar { display: none; }
-.catChip { flex: 0 0 calc((100% - 16px) / 3); min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; scroll-snap-align: start; font: inherit; font-size: 15px; font-weight: 300; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.catChip.catChip--on { background: var(--purple); color: var(--on-action); font-weight: 600; }
+/* ===================== SÉLECTEUR PÔLE/SECTEUR — Chrono (21 septembre 2026) ===================== Demande directe d'Emilien : « Je souhaite que ce soit un vrai … */
+.categoryPicker {
+  width: 100%;
+}
+
+.categoryPickerBtn {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Panneau en FLUX NORMAL (pas de position absolue) — c'est ce qui pousse
+   #stopBtn vers le bas quand il s'ouvre, exactement comme demandé. */
+.categoryPickerPanel {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.categoryPickerBack {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  border-bottom: 1px solid var(--sep);
+  background: transparent;
+  color: var(--text-light);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.categoryPickerRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--sep);
+}
+
+.categoryPickerRow:last-child {
+  border-bottom: none;
+}
+
+.categoryPickerRowMain {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* 22 septembre 2026, demande d'Emilien : « toute la case soit coloriée en violet » — remplace l'ancien cadre inséré par un remplissage plein ; le texte et le … */
+.categoryPickerRow--selected {
+  background: var(--purple);
+  border-radius: var(--radius-sm);
+}
+
+.categoryPickerRow--selected .categoryPickerRowMain {
+  color: var(--on-action);
+}
+
+.categoryPickerRow--selected .categoryPickerVisualiserBtn {
+  border-color: var(--on-action);
+  color: var(--on-action);
+}
+
+.categoryPickerVisualiserBtn {
+  flex: none;
+  margin: 0 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--purple);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--purple);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 /* ---- Flux calendrier (4 septembre 2026, discussion "Calendrier des clôtures") Une seule classe propre, préfixée, aucune générique de Design redéfinie. */
 #externalCalendarUrl {
   width: 100%;
