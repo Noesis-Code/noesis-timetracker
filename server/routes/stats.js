@@ -173,10 +173,12 @@ router.get('/stats/today', (req, res) => {
   if (!user) return res.status(404).json({ error: 'Profil introuvable.' });
 
   const today = isoDateOf(new Date(), req.timezone);
+  // 20 déc. 2026 : `date` (AAAA-MM-JJ, jamais dans le futur) affiche un jour antérieur (flèches de la Répartition du Chrono) ; sans lui, aujourd'hui, comme avant.
+  const asked = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) && req.query.date <= today ? req.query.date : today;
   // Forme volontairement identique à celle de GET /stats/timesheet ({ label,
   // breakdown }) pour que le client repeigne le camembert par le même chemin,
   // sans code de rendu en double.
-  res.json({ day: today, label: "Aujourd'hui", breakdown: breakdownForRange(userId, today, today, ownVisibilityExcludedIds(userId, req.query.visibility), undefined, req.timezone) });
+  res.json({ day: asked, label: asked === today ? "Aujourd'hui" : asked, breakdown: breakdownForRange(userId, asked, asked, ownVisibilityExcludedIds(userId, req.query.visibility), undefined, req.timezone) });
 });
 
 // Mode « Semaine » du bouton de la Répartition — semaine calendaire en cours, depuis lundi jusqu'à aujourd'hui.

@@ -45,7 +45,7 @@
   // Couleur de base de l'activité en cours (mémorisée pour le sélecteur pôle/secteur).
   var chronoRunningActivityColor = null;
   // Répartition en haut du Chrono (19 déc. 2026) : période du menu « ⋮ » ('day' | 'week' | 'period' | 'year'), Semaine par défaut ; piePeriodSeq écarte les réponses en retard.
-  var currentPiePeriod = 'week';
+  var currentPiePeriod = 'day';
   var piePeriodSeq = 0;
   var currentHistoryWeekOffset = 0; // idem, pour l'historique modifiable du Chrono (#chronoHistoryPanel)
   // ----- Pincement à deux doigts pour zoomer le Graphique : essayé le
@@ -3027,8 +3027,10 @@
     wave.style.setProperty('--fx', color);
     area.appendChild(wave);
     arc.style.setProperty('--arc', arc.getAttribute('stroke-dasharray').split(' ')[0]);
-    arc.classList.remove('ringFxSeq'); void arc.getBoundingClientRect(); arc.classList.add('ringFxSeq');
-    setTimeout(function () { arc.classList.remove('ringFxSeq'); if (wave.parentNode) wave.parentNode.removeChild(wave); }, 1700);
+    var full = $('liveRingFull');
+    full.setAttribute('stroke', color);
+    arc.classList.remove('ringFxSeq'); full.classList.remove('ringFxFull'); void arc.getBoundingClientRect(); arc.classList.add('ringFxSeq'); full.classList.add('ringFxFull');
+    setTimeout(function () { arc.classList.remove('ringFxSeq'); full.classList.remove('ringFxFull'); if (wave.parentNode) wave.parentNode.removeChild(wave); }, 1700);
   }
   function showChronoBlock(which) {
     var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
@@ -3547,6 +3549,8 @@
     // 23 septembre 2026 : sans réseau, démarrage local (voir CHRONO HORS LIGNE).
     if (navigator.onLine === false) { startOfflineChrono(activity); return; }
     var startSentAt = Date.now();
+    // 20 déc. 2026 (Émilien) : l'onde part dès le toucher, sans attendre le serveur — le chrono s'affiche tout de suite, la réponse corrige l'heure de départ.
+    enterRunning(activity, new Date(startSentAt).toISOString(), null);
     api('POST', '/api/timer/start', { userId: profile.id, activityId: activity.id })
       .then(function (data) {
         noteServerNow(data.serverNow, startSentAt);
@@ -3556,6 +3560,7 @@
       })
       .catch(function (err) {
         if (err.offline) { startOfflineChrono(activity, err.timedOut ? startSentAt : 0); return; }
+        showChronoIdle();
         $('chronoStatus').textContent = err.message;
       });
   }
@@ -3680,6 +3685,57 @@
         $('chronoStatus').textContent = t('Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).', { kind: t(kind === 'in' ? 'Rentrée' : 'Sortie'), amount: (cents / 100).toFixed(2).replace('.', ',') + ' $' });
       });
   }
+
+  // Pop-up « Rentrée » / « Sortie » du Chrono en marche (20 déc. 2026, Émilien) : montant + devise, enregistré tout de suite dans la Comptabilité de l'activité (même route que le récapitulatif de l'arrêt). Devise de départ : région de l'appareil (aucune localisation demandée), modifiable ici.
+  var COMPTA_DEVISES = ['CAD', 'USD', 'EUR'];
+  function comptaDeviseDefaut() {
+    var loc = (navigator.language || 'fr-CA').toUpperCase();
+    if (/-US$|^EN$/.test(loc)) return 'USD';
+    if (/-(FR|BE|DE|ES|IT|PT|NL|IE|AT|FI|GR|LU)$/.test(loc) || /^(DE|ES|IT|PT|NL)$/.test(loc)) return 'EUR';
+    return 'CAD';
+  }
+  function openRunComptaPopup(kind) {
+    var activityId = chronoRunningActivityId, actName = $('runningActivityLabel').textContent;
+    var veil = document.createElement('div'); veil.className = 'cmpConfirmVeil';
+    var card = document.createElement('div'); card.className = 'cmpConfirmCard cmpGlass'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+    var head = document.createElement('div'); head.className = 'cmpConfirmHead';
+    var title = document.createElement('p'); title.className = 'cmpConfirmText runComptaTitle'; title.textContent = t(kind === 'in' ? 'Rentrée' : 'Sortie');
+    var x = TMT.ui.closeBtn(null);
+    head.appendChild(title); head.appendChild(x);
+    var row = document.createElement('div'); row.className = 'runComptaRow';
+    var amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'decimal'; amount.maxLength = 12; amount.autocomplete = 'off'; amount.placeholder = '0,00'; amount.className = 'cmpConfirmInput'; amount.setAttribute('aria-label', t('Montant'));
+    var cur = document.createElement('select'); cur.className = 'runComptaCur'; cur.setAttribute('aria-label', t('Devise'));
+    var def = comptaDeviseDefaut();
+    COMPTA_DEVISES.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = (c === 'CAD' ? '$ ' : c === 'USD' ? 'US$ ' : '€ ') + c; if (c === def) o.selected = true; cur.appendChild(o); });
+    row.appendChild(amount); row.appendChild(cur);
+    var msg = document.createElement('p'); msg.className = 'msg'; msg.setAttribute('role', 'status');
+    var save = document.createElement('button'); save.type = 'button'; save.className = 'cmpBtn'; save.textContent = t('Enregistrer'); save.disabled = true;
+    function cents() { var s = amount.value.replace(/\s/g, '').replace(',', '.'); if (!s) return 0; if (!/^\d+(\.\d{0,2})?$/.test(s)) return null; var c = Math.round(parseFloat(s) * 100); return c > 0 ? c : 0; }
+    function refresh() { save.disabled = !(cents() > 0); }
+    amount.addEventListener('input', refresh);
+    card.appendChild(head); card.appendChild(row); card.appendChild(msg); card.appendChild(save);
+    veil.appendChild(card);
+    function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
+    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+    x.addEventListener('click', close);
+    veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
+    document.addEventListener('keydown', onKey, true);
+    save.addEventListener('click', function () {
+      var c = cents(); if (!(c > 0)) return;
+      if (cur.value !== 'CAD') { msg.textContent = t('Seul le dollar canadien est enregistré pour l\'instant.'); return; } // la Comptabilité n'a pas de champ devise : jamais de montant étranger enregistré comme canadien
+      var body = { activityId: activityId, date: toDateValue(new Date()) };
+      if (kind === 'in') { body.type = 'enc'; body.card = c; body.cash = 0; }
+      else { body.type = 'ach'; body.supplier = actName || t('Sortie'); body.category = '6400'; body.amount = c; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
+      save.disabled = true;
+      fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { if (!r.ok) throw new Error('compta'); close(); })
+        .catch(function () { msg.textContent = t('La saisie de compta a échoué.'); save.disabled = false; });
+    });
+    document.body.appendChild(veil);
+    try { amount.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
+  }
+  $('runComptaIn').addEventListener('click', function () { openRunComptaPopup('in'); });
+  $('runComptaOut').addEventListener('click', function () { openRunComptaPopup('out'); });
 
   function openStopConfirm() {
     $('stopConfirmMsg').textContent = '';
@@ -3807,11 +3863,8 @@
       .catch(function (err) {
         if (err.offline) { stopLocally(); return; }
         $('stopConfirmMsg').textContent = err.message;
-        // Chrono peut-être déjà arrêté depuis un autre appareil : on relit l'état du serveur (le message reste dit dans l'écran d'attente).
-        var shownMsg = err.message;
-        syncChronoStatusFromServer().then(function () {
-          if ($('chronoRunning').classList.contains('hidden')) $('chronoStatus').textContent = shownMsg;
-        });
+        // Chrono peut-être déjà arrêté depuis un autre appareil : on relit l'état du serveur. 20 déc. 2026 (Émilien) : plus de ligne « Aucun chrono en cours » entre les activités et l'Historique ; l'écran se remet simplement à jour.
+        syncChronoStatusFromServer();
       })
       .finally(function () {
         $('stopConfirmBtn').disabled = false;
@@ -4273,30 +4326,55 @@
   var PIE_ORDER = ['day', 'week', 'period', 'year'];
   var pieData = {};
   function pieHasData(p) { var d = pieData[p]; return !!(d && d.breakdown && d.breakdown.totalSeconds > 0); }
-  function showPie() { renderPieBreakdown(pieData[currentPiePeriod]); }
+  // Flèches (20 déc. 2026, Émilien) : ‹ recule d'un jour / d'une semaine (lundi→dimanche) / d'une période / d'une année, › revient vers le présent. Décalage propre à la période affichée ; un toucher sur l'anneau ou le libellé change de période et revient au présent.
+  var pieOffset = 0, pieOffData = null;
+  function pieDayIso(off) { var d = new Date(); d.setDate(d.getDate() - off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function pieUrl(p, off) {
+    var base = '/api/stats/timesheet?userId=' + profile.id + '&period=';
+    if (p === 'day') return '/api/stats/today?userId=' + profile.id + (off ? '&date=' + pieDayIso(off) : '');
+    if (p === 'week') return base + 'week&weekOffset=' + off;
+    if (p === 'period') return base + 'period&periodOffset=' + off;
+    return base + 'year&yearOffset=' + off;
+  }
+  function showPie() {
+    var d = pieOffset ? pieOffData : pieData[currentPiePeriod];
+    if (!d) return;
+    if (pieOffset && currentPiePeriod === 'day') {
+      var when = new Date(pieDayIso(pieOffset) + 'T12:00:00');
+      d = Object.assign({}, d, { label: pieOffset === 1 ? t('Hier') : when.toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short' }) });
+    }
+    renderPieBreakdown(d);
+    $('statsNext').disabled = pieOffset === 0;
+  }
   function loadPie() {
     if (!profile || !$('statsPie')) return;
     var n = ++piePeriodSeq;
-    var base = '/api/stats/timesheet?userId=' + profile.id + '&period=';
-    var urls = { day: '/api/stats/today?userId=' + profile.id, week: base + 'week&weekOffset=0', period: base + 'period&periodOffset=0', year: base + 'year&yearOffset=0' };
-    Promise.all(PIE_ORDER.map(function (p) { return api('GET', urls[p]); })).then(function (res) {
+    Promise.all(PIE_ORDER.map(function (p) { return api('GET', pieUrl(p, 0)); })).then(function (res) {
       if (n !== piePeriodSeq) return;
       PIE_ORDER.forEach(function (p, i) { pieData[p] = res[i]; });
-      if (!pieHasData(currentPiePeriod)) {
-        var first = PIE_ORDER.filter(pieHasData)[0];
-        currentPiePeriod = first || 'year';
-      }
-      showPie();
+      if (pieOffset) { goPie(0); } else { showPie(); }
       applyPendingRingGhost();
     }).catch(function () { /* hors ligne : la Répartition garde son dernier dessin */ });
+  }
+  function goPie(delta) {
+    var target = pieOffset + delta;
+    if (target < 0) return;
+    var n = ++piePeriodSeq;
+    if (target === 0) { pieOffset = 0; pieOffData = null; showPie(); return; }
+    api('GET', pieUrl(currentPiePeriod, target)).then(function (d) {
+      if (n !== piePeriodSeq) return;
+      pieOffset = target; pieOffData = d; showPie();
+    }).catch(function () { /* hors ligne : on reste sur l'affichage actuel */ });
   }
   function nextPie() {
     var i = PIE_ORDER.indexOf(currentPiePeriod);
     for (var k = 1; k < PIE_ORDER.length; k++) {
       var p = PIE_ORDER[(i + k) % PIE_ORDER.length];
-      if (pieHasData(p)) { currentPiePeriod = p; showPie(); return; }
+      if (pieHasData(p)) { currentPiePeriod = p; pieOffset = 0; pieOffData = null; showPie(); return; }
     }
   }
+  $('statsPrev').addEventListener('click', function () { goPie(1); });
+  $('statsNext').addEventListener('click', function () { goPie(-1); });
   ['statsPie', 'statsLabel'].forEach(function (id) {
     $(id).addEventListener('click', nextPie);
   });

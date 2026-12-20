@@ -1,7 +1,11 @@
 /* Répartition en haut du Chrono (19 déc. 2026, Émilien) : anneau seul centré (temps total au centre), sans légende ni carte, à la place du titre « Quelle activité ? ». Même composant que partout (renderPie, app.js) ; seule la taille change ici ; temps et pourcentage par activité = dans les cellules d'activité. */
 .chronoPie { margin: 0 0 12px; text-align: center; }
 .chronoPie .pieWrap { gap: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.chronoPieLabel { display: block; min-width: 44px; min-height: 44px; margin: -12px auto -10px; padding: 0 16px; background: none; border: 0; font: inherit; font-size: 14px; color: var(--grey-violet); cursor: pointer; }
+/* Flèches de période (20 déc. 2026, Émilien) : aux deux bords de la page, loin du libellé, pour qu'on ne les touche pas par erreur. */
+.chronoPieNav { display: flex; align-items: center; justify-content: space-between; margin: -12px 0 -10px; }
+.chronoPieArrow { flex: none; width: 56px; min-height: 44px; background: none; border: 0; font: inherit; font-size: 28px; line-height: 1; color: var(--grey-violet); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chronoPieArrow:disabled { opacity: .25; cursor: default; }
+.chronoPieLabel { display: block; min-width: 44px; min-height: 44px; margin: 0; padding: 0 16px; background: none; border: 0; font: inherit; font-size: 14px; color: var(--grey-violet); cursor: pointer; }
 .chronoPie .pieChartArea { flex: none; width: 200px; margin: 0 auto; }
 .chronoPie .pieCenterValue { font-size: 36px; font-weight: 300; white-space: nowrap; color: var(--grey-violet); } /* temps du centre en gris discret (19 déc. 2026, Émilien), identique aux deux anneaux */
 .runPie { margin-bottom: 17px; }

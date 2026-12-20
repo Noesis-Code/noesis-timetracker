@@ -1275,7 +1275,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <!-- 19 déc. 2026 (Émilien) : la Répartition (anneau + légende, sans carte) est en haut du Chrono, à la place du titre « Quelle activité ? » ; la page Feuille de temps est retirée. -->
         <div id="statsPieBlock" class="chronoPie">
           <div id="statsPie" class="pieWrap" role="button" tabindex="0" aria-label="Changer de période"></div>
-          <button type="button" class="chronoPieLabel" id="statsLabel" aria-label="Changer de période"></button>
+          <div class="chronoPieNav">
+            <button type="button" class="chronoPieArrow" id="statsPrev" aria-label="Période précédente">&#8249;</button>
+            <button type="button" class="chronoPieLabel" id="statsLabel" aria-label="Changer de période"></button>
+            <button type="button" class="chronoPieArrow" id="statsNext" aria-label="Période suivante" disabled>&#8250;</button>
+          </div>
           <p id="statsPieEmptyHint" class="hint cmpEmpty hidden">Rien d'enregistré sur cette période.</p>
         </div>
         <div id="activityButtons" class="activityGrid"></div>
@@ -1289,6 +1293,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
             <div class="pieChartArea" id="liveRingArea">
               <svg id="liveRing" class="pieSvg" viewBox="0 0 100 100" aria-hidden="true">
                 <circle id="liveRingTrack" cx="50" cy="50" r="43.5" fill="none" stroke-width="7" stroke-opacity="0.22"></circle>
+                <circle id="liveRingFull" cx="50" cy="50" r="43.5" fill="none" stroke-width="7"></circle>
                 <circle id="liveRingArc" cx="50" cy="50" r="43.5" fill="none" stroke-width="7" stroke-linecap="butt" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 50 50)"></circle>
               </svg>
               <div class="pieCenter"><span id="liveTimer" class="pieCenterValue" role="timer" aria-live="off" aria-label="Chronomètre">00:00:00</span></div>
@@ -1332,7 +1337,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
           <p id="chronoCategoryMsg" class="msg"></p>
         </div>
 
-        <!-- 19 déc. 2026 (Émilien) : raccourci Temps vers Capital, deux cases « + Rentrée » / « + Sortie » (composant .cmpAdd), seulement si la Comptabilité de l'activité est allumée (comme #stopComptaWrap). Au toucher : à définir par Émilien, aucune action pour l'instant. -->
+        <!-- 19 déc. 2026 (Émilien) : raccourci Temps vers Capital, deux cases « + Rentrée » / « + Sortie » (composant .cmpAdd), seulement si la Comptabilité de l'activité est allumée (comme #stopComptaWrap). Au toucher : pop-up montant + devise (openRunComptaPopup). -->
         <div id="chronoComptaRow" class="chronoComptaRow hidden">
           <button type="button" class="cmpAdd cmpGlass" id="runComptaIn"><b>+</b>Rentrée</button>
           <button type="button" class="cmpAdd cmpGlass" id="runComptaOut"><b>+</b>Sortie</button>
