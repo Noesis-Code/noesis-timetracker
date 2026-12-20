@@ -178,3 +178,20 @@ html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad,
 
 .otPasRow { flex-wrap: wrap; } /* pas (facultatif) de la fréquence : trois choix, à la ligne si l'écran est étroit */
 .otPasRow .otOpt { flex: 1 1 calc(33% - 8px); white-space: nowrap; }
+
+/* Mesures (20 déc. 2026) : lignes à cocher, détail d'une variable, légende du tracé comparatif. Composants communs réutilisés : .cmpSepRow, .cmpChev, .cmpSeg, .cmpAdd. */
+.otMesRow { display: flex; align-items: center; gap: 4px; min-height: 52px; width: 100%; }
+.otMesRow .otCb { margin: 11px; }
+.otMesTxt { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; min-height: 52px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; padding: 0; cursor: pointer; }
+.otMesName { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otMesMeta { font-size: 13px; color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otMesRow .cmpChev { margin-left: 0; }
+.otMesList { margin-bottom: 12px; }
+.otMesField { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.otMesField input, .otMesAdd input { width: 100%; box-sizing: border-box; min-height: 44px; }
+.otMesAdd { display: flex; gap: 8px; margin: 8px 0; }
+.otMesRel { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 15px; }
+.otMesRel span:last-child { color: var(--purple); }
+.otLegend { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 0 16px 8px; text-align: center; font-size: 13px; color: var(--text-light); position: relative; z-index: 2; }
+.otLg { display: inline-flex; align-items: center; gap: 8px; }
+.otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }

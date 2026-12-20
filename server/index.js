@@ -223,6 +223,7 @@ app.use('/api', require('./routes/bilan')); // Bilan : moyenne des tâches réal
 app.use('/api', require('./routes/tachesrangement')); // Rangement des tâches : proposition unique (catégorie, objectif) et correction apprise
 app.use('/api', require('./routes/objectifsretard')); // avant routes/objectifs : « /objectifs/retard » ne doit pas être lu comme un :id
 app.use('/api', require('./routes/objectifs'));
+app.use('/api', require('./routes/mesures'));
 app.use('/api', require('./routes/responsables')); // responsables d'une activité (8 nov. 2026)
 app.use('/api', require('./routes/membres')); // appartenance d'un membre à une catégorie (19 nov. 2026)
 // Pôles/secteurs (gestion des catégories), extraits de routes/goals.js.

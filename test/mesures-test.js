@@ -1,0 +1,28 @@
+// Mesures du Graphique : variables libres (nom, unité, nature, origine), relevés datés, isolation entre comptes, séries « Dans l'app ». Usage : node test/mesures-test.js
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-mesures-');
+process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+const db = require('../server/db');
+require('../server/lib/seed-staging').seedStagingData(db);
+const M = require('../server/lib/mesures');
+let failed = 0;
+const ok = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
+const e = (f) => { try { f(); return null; } catch (x) { return x.statusCode; } };
+const users = db.prepare('SELECT id FROM users LIMIT 2').all();
+const A = users[0].id, B = users[1].id;
+ok(M.lire(A).variables.length === 0, 'aucune variable par défaut');
+const v = M.creer(A, { nom: ' Clients actifs ', unite: 'clients', nature: 'Stock', origine: 'Observée' });
+M.releve(A, v.id, { date: '2026-11-01', valeur: 31 }); M.releve(A, v.id, { date: '2026-10-01', valeur: 18 }); M.releve(A, v.id, { date: '2026-11-01', valeur: 33 });
+const r = M.lire(A).variables[0];
+ok(r.nom === 'Clients actifs' && r.releves.length === 2 && r.releves[0].date === '2026-10-01' && r.releves[1].valeur === 33, 'création, relevés triés, même jour remplacé');
+ok(M.lire(B).variables.length === 0, 'un autre compte ne voit rien');
+ok(e(() => M.creer(A, { nom: '' })) === 400, 'nom vide refusé');
+ok(e(() => M.releve(A, v.id, { date: 'hier', valeur: 1 })) === 400, 'date invalide refusée');
+ok(e(() => M.releve(A, v.id, { date: '2026-12-01', valeur: 'abc' })) === 400, 'valeur non numérique refusée');
+ok(e(() => M.releve(B, v.id, { date: '2026-12-01', valeur: 1 })) === 404, 'relevé chez un autre compte : 404');
+ok(e(() => M.modifier(B, v.id, { nom: 'pirate' })) === 404, 'modifier chez un autre compte : 404');
+M.modifier(A, v.id, { nom: 'Abonnés', unite: '', nature: 'Zzz', origine: 'Hypothèse' });
+const m = M.lire(A).variables[0];
+ok(m.nom === 'Abonnés' && m.nature === 'Stock' && m.origine === 'Hypothèse', 'modification, nature inconnue ramenée à Stock');
+ok(M.lire(A).dansLapp && typeof M.lire(A).dansLapp.taches === 'object' && typeof M.lire(A).dansLapp.argent === 'object', 'séries « Dans l\'app » présentes');
+console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
+process.exit(failed ? 1 : 0);
