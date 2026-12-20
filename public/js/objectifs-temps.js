@@ -221,27 +221,28 @@
       for (var n = 0; n < 40 && cur < e0; n++) {
         var d0 = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()), nx = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1), se = e0 < nx ? e0 : nx;
         var dayAbs = Math.round(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) / DAY), fs = st.scale === 'J' ? dayAbs : Math.round(bucketStart(dayAbs * DAY) / DAY), a = Math.min(24, (cur - d0) / 36e5), b = Math.min(24, (se - d0) / 36e5);
-        out.push({ f: fs - st.today, a: dayAbs - fs + a / 24, b: dayAbs - fs + b / 24, act: r.activityId, pole: r.poleKey, cutT: cur > s0, cutB: se < e0 });
+        out.push({ f: fs - st.today, a: dayAbs - fs + a / 24, b: dayAbs - fs + b / 24, act: r.activityId, pole: r.poleKey, cat: r.categoryKey, cutT: cur > s0, cutB: se < e0 });
         cur = nx;
       }
     });
     st.segs = out; st.segsToday = st.today; st.segsScale = st.scale; return out;
   }
-  function sessCol(actId, poleKey) { // couleur du pôle (nuance de son rang dans l'activité) ; sans pôle : celle de l'activité
+  function sessCol(actId, poleKey, catKey) { // couleur du pôle (nuance de son rang dans l'activité) ; sans pôle : celle de l'activité
     var a = null; st.acts.forEach(function (x) { if (x.id == actId) a = x; }); if (!a) return '';
-    if (poleKey && st.sc[actId] && st.sc[actId].p[poleKey]) { var cs = catsOf(actId); /* la nuance du pôle n'apparaît que si ce pôle est choisi ; sinon, la couleur de l'activité */ for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
+    if (poleKey && st.sc[actId] && (st.sc[actId].p[poleKey] || (catKey && st.sc[actId].s[catKey]))) { var cs = catsOf(actId); /* la nuance du pôle n'apparaît que si ce pôle est choisi ; sinon, la couleur de l'activité */ for (var i = 0; i < cs.length; i++) if (cs[i].key === poleKey) return (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; }
     return a.color || '';
   }
   function sessAxis(yS0, yS1) { // graduations de l'axe vertical : { I, lab : pas d'étiquette (doublé tant que deux étiquettes se toucheraient), pxU : pixels par unité }
     var I = pasInfo(), pxU = (yS0 - yS1) / I.max, lab = I.lab; while (pxU * lab < 16 && lab < I.max) lab *= 2;
     return { I: I, lab: lab, pxU: pxU };
   }
+  function sessIn(g) { if (!st.off[g.act]) return true; var s = st.sc[g.act]; return !!(s && ((g.pole && s.p[g.pole]) || (g.cat && s.s[g.cat]))); } // une séance compte si son activité est choisie, OU son pôle, OU son secteur (choix indépendants, comme les lignes)
   function sessPaint(c) {
     var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .62)), cols = {}, X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit; // cell : la case du pas, en jours
     for (var h = 0; h <= I.max + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
     var vis = [];
     sessSegs().forEach(function (g) {
-      if (st.off[g.act]) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
+      if (!sessIn(g)) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
       vis.push({ g: g, x: x, a2: Math.floor(g.a / cell + 1e-9) * cell, b2: Math.ceil(g.b / cell - 1e-9) * cell, lane: 0, n: 1 }); // les données sont recalculées au pas choisi : chaque session occupe les cases (d'une heure, d'un quart d'heure, d'un jour…) qu'elle touche
     });
     vis.sort(function (p, q) { return p.g.f - q.g.f || p.a2 - q.a2; });
@@ -250,7 +251,7 @@
       for (var k0 = i0; k0 < j0; k0++) vis[k0].n = ends.length; i0 = j0;
     }
     vis.forEach(function (v) {
-      var g = v.g, k = g.act + ':' + (g.pole || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole)), y1 = c.yS(v.b2 / I.unit), y2 = c.yS(v.a2 / I.unit), w = bw / v.n, x0 = v.x - bw / 2 + v.lane * w;
+      var g = v.g, k = g.act + ':' + (g.pole || '') + ':' + (g.cat || ''), col = cols[k] != null ? cols[k] : (cols[k] = sessCol(g.act, g.pole, g.cat)), y1 = c.yS(v.b2 / I.unit), y2 = c.yS(v.a2 / I.unit), w = bw / v.n, x0 = v.x - bw / 2 + v.lane * w;
       out += '<rect x="' + x0 + '" y="' + y1 + '" width="' + Math.max(1, w - (v.n > 1 ? 1 : 0)) + '" height="' + Math.max(1.5, y2 - y1) + '" rx="' + (g.cutT || g.cutB ? Math.min(2, w / 2) : Math.min(5, w / 2)) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;

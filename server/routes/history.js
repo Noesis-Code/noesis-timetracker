@@ -96,7 +96,7 @@ router.get('/chrono-sessions', (req, res) => {
       if (!cache.has(ck)) cache.set(ck, resolveToPole(r.activityId, r.goalCategory));
       pole = cache.get(ck) || null;
     }
-    return { id: r.id, activityId: r.activityId, startTime: r.startTime, endTime: r.endTime, poleKey: pole };
+    return { id: r.id, activityId: r.activityId, startTime: r.startTime, endTime: r.endTime, poleKey: pole, categoryKey: r.goalCategory || null };
   }));
 });
 
