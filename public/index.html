@@ -485,7 +485,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       if (v) for (var k in v) r = r.replace('{' + k + '}', v[k]);
       return r;
     }
-    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsFaceView: 'Connexion rapide avec Face ID', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenu.', bsLockView: 'Bienvenu.' };
+    var VIEWS = { bsChoices: 'Continuer avec', bsEmailView: 'Mon courriel', bsCodeView: 'Entrez le code', bsPhoneView: 'Entrez votre numéro de téléphone', bsPwdNewView: 'Créez votre mot de passe', bsPwdConfView: 'Confirmez votre mot de passe', bsFaceView: 'Connexion rapide avec Face ID', bsLegalView: 'Conditions et politiques', bsPassView: 'Bienvenue.', bsLockView: 'Bienvenue.' };
     function $b(id) { return document.getElementById(id); }
     function view(name, title, noFocus) {
       for (var id in VIEWS) $b(id).hidden = id !== name;
@@ -534,7 +534,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       el.classList.add('bsSheet', 'bsLock'); el.classList.remove('bsUnsheet');
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
       $b('bsLockUser').value = lockInfo.email || ''; $b('bsLockPwd').value = ''; $b('bsLockGo').disabled = true;
-      view('bsLockView', T('Bienvenu {name}.', { name: lockInfo.name || '' }));
+      view('bsLockView', T('Bienvenue {name}.', { name: lockInfo.name || '' }));
       try { window.dispatchEvent(new Event('bsLockShown')); } catch (e) { /* rien */ }
     }
     // Session perdue (ou profil mémorisé sans session valide) : la même feuille, vue « Mon courriel » préremplie, code envoyé aussitôt, puis les 6 cases (11 déc. 2026). Faux si l'accueil est déjà effacé.
@@ -573,7 +573,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
       $b('bsSheet').removeAttribute('inert'); var cta = el.querySelector('.spCta'); if (cta) cta.setAttribute('inert', '');
       try { var pr = window.TMT && TMT.getProfile && TMT.getProfile(); $b('bsUser').value = (pr && pr.email) || bsMail || ''; } catch (e) { /* rien */ } // identifiant lié au mot de passe : le gestionnaire du téléphone propose de l'enregistrer
       bsNoTerms = noTerms === true; bsPwdName = knownName || displayName || '';
-      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; paintRules(''); $b('bsPwdNewGo').disabled = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenu {name}.', { name: knownName }) : title); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
+      $b('bsPwdNew').value = ''; $b('bsPwdConfirm').value = ''; $b('bsTerms').checked = false; paintRules(''); $b('bsPwdNewGo').disabled = true; $b('bsPwdConfGo').disabled = true; $b('bsLegalGo').disabled = true; view('bsPwdNewView', knownName ? T('Bienvenue {name}.', { name: knownName }) : title); if (knownName) $b('bsPwdNew').placeholder = T('Choisissez un mot de passe');
       return true;
     };
     // Écran 3 (ou 2 si déjà accepté / mot de passe oublié) : enregistrement. Les erreurs s'affichent sous le champ de l'écran courant.
@@ -674,7 +674,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
     function showPass(name, legacy) {
       $b('bsPwd').value = ''; $b('bsUserP').value = bsMail; $b('bsPwd').placeholder = T(legacy ? 'Ancien code' : 'Mot de passe');
       var fid = !legacy && typeof window.bsFaceIdAvailable === 'function' && window.bsFaceIdAvailable();
-      view('bsPassView', T('Bienvenu {name}.', { name: name || '' }), fid); passState();
+      view('bsPassView', T('Bienvenue {name}.', { name: name || '' }), fid); passState();
       if (!fid) return;
       var focusPwd = function () { try { $b('bsPwd').focus(); } catch (er) { /* rien */ } };
       setTimeout(function () { window.bsFaceId(function () { removeSplashWhenReady(); }, say, focusPwd); }, 350);
