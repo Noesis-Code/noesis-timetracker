@@ -1361,26 +1361,21 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
              la date une place volontairement plus petite qu'à l'heure (31
              août 2026, demande d'Emilien), ce qu'un champ combiné ne permet
              pas de régler par CSS. -->
-        <div id="stopConfirmPanel" class="hidden" role="dialog" aria-labelledby="stopConfirmTitle">
-          <div class="stopConfirmCard">
+        <div id="stopConfirmPanel" class="hidden" role="dialog" aria-modal="true" aria-label="Arrêter">
+          <div class="stopConfirmCard cmpGlass">
             <button type="button" class="cmpClose" id="stopCloseBtn" aria-label="Fermer">✕</button>
-            <p class="stepLabel" id="stopConfirmTitle">Confirmer l'arrêt</p>
-            <p class="stopFieldLabel">Heure de début</p>
+            <p class="stopFieldLabel">Début</p>
             <div class="stopDateTimeRow">
               <input type="date" id="stopStartDateInput" aria-label="Heure de début" class="stopDateInput">
               <input type="time" id="stopStartTimeInput" aria-label="Heure de début" step="1" class="stopTimeInput">
             </div>
-            <p class="stopFieldLabel">Heure de fin</p>
+            <p class="stopFieldLabel">Fin</p>
             <div class="stopDateTimeRow">
               <input type="date" id="stopEndDateInput" aria-label="Heure de fin" class="stopDateInput">
               <input type="time" id="stopEndTimeInput" aria-label="Heure de fin" step="1" class="stopTimeInput">
             </div>
-            <p id="stopDurationLabel" class="meta"></p>
             <p id="stopConfirmMsg" class="msg" role="alert"></p>
-            <div class="rowActions stopConfirmActions">
-              <button id="stopCancelBtn" class="iconBtn">Annuler</button>
-              <button id="stopConfirmBtn" class="iconBtn">Valider</button>
-            </div>
+            <button id="stopConfirmBtn" class="cmpBtn">Valider</button>
           </div>
         </div>
       </div>

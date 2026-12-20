@@ -3619,24 +3619,12 @@
     var start = stopDateOf('start');
     var end = stopDateOf('end');
     if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
-      $('stopDurationLabel').textContent = t('Durée : —');
       $('stopConfirmMsg').textContent = (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end <= start) ? t('La fin doit suivre le début.') : ''; // 11 : explique le bouton grisé
       $('stopConfirmBtn').disabled = true;
       return;
     }
     $('stopConfirmBtn').disabled = false;
     $('stopConfirmMsg').textContent = '';
-    var totalSeconds = Math.round((end - start) / 1000);
-    var durationLabel;
-    if (totalSeconds < 60) {
-      // Moins d'une minute : afficher les secondes plutôt que "0h00", qui
-      // donnerait l'impression trompeuse qu'aucune durée n'a été enregistrée.
-      durationLabel = totalSeconds + ' s';
-    } else {
-      var totalMinutes = Math.floor(totalSeconds / 60);
-      durationLabel = Math.floor(totalMinutes / 60) + 'h' + pad(totalMinutes % 60);
-    }
-    $('stopDurationLabel').textContent = t('Durée : {duration}', { duration: durationLabel });
   }
 
   // Pop-up « Rentrée » / « Sortie » du Chrono en marche (20 déc. 2026, Émilien) : montant + devise, enregistré tout de suite dans la Comptabilité de l'activité (même route que le récapitulatif de l'arrêt). Devise de départ : région de l'appareil (aucune localisation demandée), modifiable ici.
@@ -3741,7 +3729,6 @@
   $('stopStartTimeInput').addEventListener('input', updateStopDurationLabel);
   $('stopEndDateInput').addEventListener('input', updateStopDurationLabel);
   $('stopEndTimeInput').addEventListener('input', updateStopDurationLabel);
-  $('stopCancelBtn').addEventListener('click', closeStopConfirm);
   $('stopCloseBtn').addEventListener('click', closeStopConfirm);
 
   $('stopConfirmBtn').addEventListener('click', function () {
@@ -3756,7 +3743,6 @@
       return;
     }
     $('stopConfirmBtn').disabled = true;
-    $('stopCancelBtn').disabled = true;
     var stopPayload = {
       userId: profile.id,
       startTime: startDate.toISOString(),
@@ -3785,7 +3771,6 @@
     if (localRec && localRec.origin === 'offline') {
       stopLocally();
       $('stopConfirmBtn').disabled = false;
-      $('stopCancelBtn').disabled = false;
       return;
     }
     api('POST', '/api/timer/stop', stopPayload)
@@ -3812,7 +3797,6 @@
       })
       .finally(function () {
         $('stopConfirmBtn').disabled = false;
-        $('stopCancelBtn').disabled = false;
       });
   });
 

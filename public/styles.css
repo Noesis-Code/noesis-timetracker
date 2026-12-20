@@ -531,22 +531,15 @@ textarea {
 
 /* ===== Envoi "en direct" pendant le Chrono (deux boutons d'audience) ===== */
 
-/* ===== Récapitulatif avant validation du STOP ===== */
-/* Taches 4 et 7 (chantier Chrono) : le récapitulatif REMPLACE le bloc chrono, dans le flux de la page (plus de couche fixe : le menu des pôles déroulé pousse « Historique » vers le bas). */
-#stopConfirmPanel { display: block; box-sizing: border-box; }
-#chronoRunning.stopConfirming { margin-bottom: 8px; }
-#chronoRunning.stopConfirming > :not(#stopConfirmPanel) { display: none; }
-#chronoRunning.stopConfirming + #chronoStatus { min-height: 0; margin: 0; } /* écart Valider / Historique ≈ 10 px */
-/* Carte volontairement étroite (31 août 2026, demande d'Emilien : "que les bords ne dépassent pas l'écran") — 340px de large maximum, et de toute façon jamais … */
-.stopConfirmCard {
-  background: none; width: 100%;
-  padding: 16px 3px 0; text-align: left;
-  box-sizing: border-box; height: auto; min-width: 0;
-}
-.stopConfirmCard { position: relative; }
-#stopCloseBtn { position: absolute; top: 4px; right: 0; }
-.stopConfirmCard > *, .stopConfirmCard .stopDateTimeRow, .stopConfirmCard .categoryPicker { min-width: 0; max-width: 100%; box-sizing: border-box; }
-.stopFieldLabel { font-size: 13px; color: var(--text-light); margin: 10px 0 4px; }
+/* ===== Arrêt du chrono (20 déc. 2026, Émilien) : pop-up centré, serré, le minimum : ✕, début, fin, Valider (verre commun .cmpGlass, voile .cmpConfirmVeil) ===== */
+#stopConfirmPanel { position: fixed; inset: 0; z-index: 500; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: var(--veil, rgba(0, 0, 0, .5)); }
+#stopConfirmPanel.hidden { display: none; }
+.stopConfirmCard { position: relative; width: 100%; max-width: 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--radius-xl); text-align: left; }
+#stopCloseBtn { position: absolute; top: 4px; right: 4px; }
+.stopConfirmCard > *, .stopConfirmCard .stopDateTimeRow { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.stopConfirmCard .msg { margin: 0; min-height: 0; }
+.stopConfirmCard .cmpBtn { margin-top: 8px; }
+.stopFieldLabel { font-size: 13px; color: var(--text-light); margin: 8px 0 4px; }
 /* Heure de début/fin en DEUX champs natifs séparés (date + heure) plutôt qu'un seul <input type="datetime-local"> — voir le commentaire détaillé dans app.js (toDateValue/toTimeValue/combineDateTime). */
 .stopDateTimeRow { display: flex; gap: 6px; }
 .stopDateTimeRow input {
@@ -556,11 +549,6 @@ textarea {
 .stopDateInput { flex: 0.85; }
 .stopTimeInput { flex: 1.15; }
 /* Raccourci compta du récapitulatif : sélecteur commun .cmpSeg + champ montant (même apparence que les champs date/heure). */
-#stopDurationLabel { text-align: left; margin: 10px 0 0; }
-#stopConfirmPanel .rowActions { margin-top: 12px; }
-/* Boutons Annuler/Valider agrandis (31 août 2026, demande d'Emilien) — plus grands que le gabarit générique .iconBtn, propre à ce panneau : ils se partagent … */
-.stopConfirmActions { flex-wrap: nowrap; }
-.stopConfirmActions .iconBtn { flex: 1; padding: 14px 10px; font-size: 15px; font-weight: 600; }
 @media (max-width: 380px) {
   .stopDateTimeRow input { font-size: 12px; padding: 7px 4px; }
 }
