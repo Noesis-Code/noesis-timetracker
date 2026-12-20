@@ -3245,10 +3245,15 @@
       return null;
     }
 
-    function commit(key) {
-      state.current = key ? String(key) : null;
+    function close() {
+      state.open = false;
       state.drill = null;
       render();
+    }
+
+    function commit(key) {
+      state.current = key ? String(key) : null;
+      close();
       onCommit(state.current);
     }
 
@@ -3259,70 +3264,148 @@
     function commitPoleAndDrill(pole) {
       state.current = String(pole.key);
       state.drill = pole;
-      render();
       onCommit(state.current);
+      render();
     }
 
-    // 20 déc. 2026 (Émilien) : le choix du pôle / secteur du Chrono en marche s'ouvre dans un pop-up centré (même pop-up que Rentrée / Sortie : voile, verre commun, ✕), plus de menu déroulant. Un pôle qui a des secteurs s'attache tout de suite et montre ses secteurs dans le même pop-up.
-    function openPopup() {
-      var veil = document.createElement('div'); veil.className = 'cmpConfirmVeil';
-      var card = document.createElement('div'); card.className = 'cmpConfirmCard cmpGlass'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
-      var head = document.createElement('div'); head.className = 'cmpConfirmHead';
-      var x = TMT.ui.closeBtn(null); head.appendChild(x);
-      var list = document.createElement('div'); list.className = 'catPopList';
-      card.appendChild(head); card.appendChild(list); veil.appendChild(card);
-      function closePop() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
-      function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); closePop(); } }
-      x.addEventListener('click', closePop);
-      veil.addEventListener('click', function (e) { if (e.target === veil) closePop(); });
-      document.addEventListener('keydown', onKey, true);
-      function row(label, value, onTap) {
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-        b.className = 'catPopRow cmpGlass' + (value === state.current ? ' catPopRow--on' : '');
-        b.addEventListener('click', onTap); list.appendChild(b);
-      }
-      function paint() {
-        list.innerHTML = '';
-        if (state.drill) {
-          row('← ' + t('Tous les pôles'), undefined, function () { state.drill = null; paint(); });
-          row(t('Aucun secteur sélectionné...'), String(state.drill.key), function () { commit(state.drill.key); closePop(); });
-          (state.drill.secteurs || []).forEach(function (sec) { row(sec.label, String(sec.key), function () { commit(sec.key); closePop(); }); });
-        } else {
-          row(t('Aucun pôle sélectionné...'), undefined, function () { commit(null); closePop(); });
-          state.list.forEach(function (c) {
-            row(c.label, String(c.key), function () {
-              if (c.secteurs && c.secteurs.length) { commitPoleAndDrill(c); paint(); } else { commit(c.key); closePop(); }
-            });
-          });
+    function buildRow(label, rowValue, secteur, pole) {
+      var row = document.createElement('div');
+      row.className = 'categoryPickerRow';
+      var isSelected = rowValue === null ? state.current === null : state.current === String(rowValue);
+      if (isSelected) row.classList.add('categoryPickerRow--selected');
+
+      var main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'categoryPickerRowMain';
+      main.textContent = label;
+      main.addEventListener('click', function () {
+        if (pole && pole.secteurs && pole.secteurs.length) {
+          commitPoleAndDrill(pole);
+          return;
         }
+        // 22 septembre 2026, demande d'Emilien : un pôle SANS secteur (donc
+        // affiché ici avec `secteur` = lui-même et son bouton Visualiser, voir
+        // l'appel buildRow(..., c, c) plus bas) doit rester ouvert et se
+        // teinter en violet exactement comme un secteur — pas seulement quand
+        // on est déjà drillé (state.drill).
+        // 30 sept. 2026 (Gaspard CH·04/CH·08) : le choix final referme le menu.
+        commit(rowValue);
+      });
+      row.appendChild(main);
+
+      // Le bouton « Visualiser » n'apparaît que si `onVisualiser` est fourni.
+      if (secteur && onVisualiser) {
+        var visBtn = document.createElement('button');
+        visBtn.type = 'button';
+        visBtn.className = 'categoryPickerVisualiserBtn';
+        visBtn.textContent = t('Visualiser');
+        visBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          // 22 septembre 2026, demande d'Emilien : « lorsque l'utilisateur
+          // n'a créé que des pôles [...] et n'a pas créé de secteur [...]
+          // alors automatiquement le bouton visualiser [...] s'applique à
+          // l'identique pour les pôles que pour les secteurs » — deux
+          // contextes possibles ici : drillé sur les secteurs d'un pôle
+          // (state.drill posé, comportement du 21 septembre, inchangé), ou
+          // pôle SANS secteur affiché directement au niveau racine (voir
+          // l'appel buildRow(..., c, c) plus bas) — `pole` porte alors ce
+          // même pôle et sert de repli.
+          var owningPole = state.drill || pole;
+          var poleIndex = state.list.indexOf(owningPole);
+          var poleLabel = owningPole ? owningPole.label : secteur.label;
+          onVisualiser(secteur.key, secteur.label, poleLabel, poleIndex);
+        });
+        row.appendChild(visBtn);
       }
-      paint();
-      document.body.appendChild(veil);
+
+      return row;
     }
 
     function render() {
       container.innerHTML = '';
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'categoryPickerBtn cmpGlass';
-      var labelSpan = document.createElement('span');
-      labelSpan.textContent = labelFor(state.current) || t('Sélectionner un pôle');
-      btn.appendChild(labelSpan);
-      btn.appendChild(TMT.ui.chev(false));
-      btn.addEventListener('click', function () { state.drill = state.current ? poleOf(state.current) : null; openPopup(); });
-      container.appendChild(btn);
+
+      // 22 septembre 2026, demande d'Emilien (capture d'écran à l'appui) :
+      // « supprimer la case supérieure avec l'inscription du pôle » — sur
+      // ses deux captures, le libellé du pôle apparaissait À LA FOIS dans ce
+      // bouton fermé ET en surbrillance dans la liste rouverte juste en
+      // dessous (violet plein, voir .categoryPickerRow--selected) : pure
+      // redondance. Ce bouton ne s'affiche donc plus qu'à l'état FERMÉ ; une
+      // fois le panneau ouvert, la liste elle-même (avec sa ligne en
+      // surbrillance et, si drillé, le bouton « ← Tous les pôles ») est le
+      // seul affichage — recliquer la ligne déjà sélectionnée referme
+      // (commit()/close()), exactement comme choisir une nouvelle valeur.
+      if (!state.open) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'categoryPickerBtn';
+        btn.setAttribute('aria-expanded', 'false');
+        var labelSpan = document.createElement('span');
+        labelSpan.textContent = labelFor(state.current) || (container.id === 'chronoCategoryPicker' ? t('Sélectionner un pôle') : t('Aucun pôle sélectionné...'));
+        if (container.id === 'chronoCategoryPicker') btn.classList.add('cmpGlass');
+        btn.appendChild(labelSpan);
+        btn.appendChild(TMT.ui.chev(false));
+        btn.addEventListener('click', function () {
+          // Ouverture : si la sélection en cours est un secteur, entrer
+          // directement dans la liste de ses secteurs (évite un clic
+          // supplémentaire pour revoir sa propre sélection en surbrillance).
+          state.drill = state.current ? poleOf(state.current) : null;
+          state.open = true;
+          render();
+        });
+        container.appendChild(btn);
+        return;
+      }
+
+      var panel = document.createElement('div');
+      panel.className = 'categoryPickerPanel' + (container.id === 'chronoCategoryPicker' ? ' cmpGlass' : ''); // menu du Chrono en marche : même verre liquide que les cases (demande d'Émilien, 19 déc. 2026)
+
+      if (state.drill) {
+        var back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'categoryPickerBack';
+        back.textContent = '← ' + t('Tous les pôles');
+        back.addEventListener('click', function () { state.drill = null; render(); });
+        panel.appendChild(back);
+
+        panel.appendChild(buildRow(t('Aucun secteur sélectionné...'), state.drill.key, null));
+        (state.drill.secteurs || []).forEach(function (s) {
+          panel.appendChild(buildRow(s.label, s.key, s));
+        });
+      } else {
+        panel.appendChild(buildRow(t('Aucun pôle sélectionné...'), null, null));
+        state.list.forEach(function (c) {
+          // 22 septembre 2026, demande d'Emilien : « lorsque l'utilisateur
+          // n'a créé que des pôles [...] et n'a pas créé de secteur [...]
+          // alors automatiquement le bouton visualiser et tout le mécanisme
+          // [...] s'applique à l'identique pour les pôles que pour les
+          // secteurs. Si 1 pôle n'a pas de secteur mais que les autres en
+          // ont alors le bouton visualiser apparaît uniquement pour ce
+          // pôle. » — un pôle sans secteur ne drille jamais (ci-dessus,
+          // pole.secteurs vide), ses tâches sont donc directement les
+          // siennes : il reçoit le bouton Visualiser comme une ligne de
+          // secteur (buildRow(..., c, c) — `c` sert à la fois de "secteur"
+          // pour le bouton et de "pole" pour le clic). Un pôle QUI A des
+          // secteurs garde son comportement inchangé (pas de bouton ici, il
+          // drille — le bouton apparaît sur SES secteurs une fois drillé).
+          var hasSecteurs = c.secteurs && c.secteurs.length;
+          panel.appendChild(buildRow(c.label, c.key, hasSecteurs ? null : c, c));
+        });
+      }
+
+      container.appendChild(panel);
     }
 
     return {
       setList: function (list, current) {
         state.list = list || [];
         state.current = current && current.key ? String(current.key) : null;
+        state.open = false;
         state.drill = null;
         render();
       },
       setCurrentKey: function (key) {
         state.current = key ? String(key) : null;
-        render();
+        if (!state.open) render();
       },
     };
   }
@@ -3563,55 +3646,41 @@
       else { btn.classList.remove('runComptaFilled'); var p = document.createElement('b'); p.textContent = '+'; btn.appendChild(p); btn.appendChild(document.createTextNode(t(d[2]))); }
     });
   }
+  // Rentrée / Sortie EN PLACE (20 déc. 2026, Émilien) : au toucher, la case devient la bulle montant + devise, sur la page, et le clavier s'ouvre sur le montant ; aucun pop-up. Entrée ou sortie du champ avec un montant = enregistré ; vide ou Échap = la case revient.
   function openRunComptaPopup(kind, edit) {
     var activityId = chronoRunningActivityId, actName = $('runningActivityLabel').textContent;
-    var veil = document.createElement('div'); veil.className = 'cmpConfirmVeil';
-    var card = document.createElement('div'); card.className = 'cmpConfirmCard cmpGlass'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
-    var head = document.createElement('div'); head.className = 'cmpConfirmHead';
-    var title = document.createElement('p'); title.className = 'cmpConfirmText runComptaTitle'; title.textContent = t(kind === 'in' ? 'Rentrée' : 'Sortie');
-    var x = TMT.ui.closeBtn(null);
-    head.appendChild(title); head.appendChild(x);
+    var btn = $(kind === 'in' ? 'runComptaIn' : 'runComptaOut');
     var row = document.createElement('div'); row.className = 'runComptaRow'; // une seule bulle rectangulaire : montant + devise
-    var amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'decimal'; amount.maxLength = 12; amount.autocomplete = 'off'; amount.placeholder = '0,00'; amount.setAttribute('aria-label', t('Montant'));
+    var amount = document.createElement('input'); amount.type = 'text'; amount.inputMode = 'decimal'; amount.enterKeyHint = 'done'; amount.maxLength = 12; amount.autocomplete = 'off'; amount.placeholder = '0,00'; amount.setAttribute('aria-label', t('Montant'));
     if (edit) amount.value = (edit.cents / 100).toFixed(2).replace('.', ',');
     var cur = document.createElement('select'); cur.setAttribute('aria-label', t('Devise'));
     var def = comptaDeviseDefaut();
     COMPTA_DEVISES.forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = (c === 'CAD' ? '$ ' : c === 'USD' ? 'US$ ' : '€ ') + c; if (c === def) o.selected = true; cur.appendChild(o); });
     row.appendChild(amount); row.appendChild(cur);
-    var msg = document.createElement('p'); msg.className = 'msg'; msg.setAttribute('role', 'status');
-    var save = document.createElement('button'); save.type = 'button'; save.className = 'cmpBtn'; save.textContent = t('Enregistrer'); save.disabled = true;
-    function cents() { var s = amount.value.replace(/\s/g, '').replace(',', '.'); if (!s) return 0; if (!/^\d+(\.\d{0,2})?$/.test(s)) return null; var c = Math.round(parseFloat(s) * 100); return c > 0 ? c : 0; }
-    function refresh() { var c = cents(); save.disabled = !(c > 0) || (!!edit && c === edit.cents); }
-    amount.addEventListener('input', refresh);
-    refresh();
-    card.appendChild(head); card.appendChild(row); card.appendChild(msg); card.appendChild(save);
-    veil.appendChild(card);
-    function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
-    function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
-    x.addEventListener('click', close);
-    veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
-    document.addEventListener('keydown', onKey, true);
+    function cents() { var v = amount.value.replace(/\s/g, '').replace(',', '.'); if (!v) return 0; if (!/^\d+(\.\d{0,2})?$/.test(v)) return null; var c = Math.round(parseFloat(v) * 100); return c > 0 ? c : 0; }
+    var done = false;
+    function end() { if (done) return; done = true; row.remove(); btn.classList.remove('hidden'); renderRunComptaItems(); }
     function post(c) {
       var body = { activityId: activityId, date: toDateValue(new Date()) };
       if (kind === 'in') { body.type = 'enc'; body.card = c; body.cash = 0; }
       else { body.type = 'ach'; body.supplier = actName || t('Sortie'); body.category = '6400'; body.amount = c; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
       return fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { if (!r.ok) throw new Error('compta'); return r.json(); });
     }
-    save.addEventListener('click', function () {
-      var c = cents(); if (!(c > 0)) return;
-      if (cur.value !== 'CAD') { msg.textContent = t('Seul le dollar canadien est enregistré pour l\'instant.'); return; } // la Comptabilité n'a pas de champ devise : jamais de montant étranger enregistré comme canadien
-      save.disabled = true;
-      // Modifier = annuler l'ancienne saisie (écriture d'annulation, comme partout dans la Comptabilité) puis enregistrer la nouvelle.
+    function save() {
+      if (done) return;
+      var c = cents();
+      if (!(c > 0) || (edit && c === edit.cents)) { end(); return; }
+      if (cur.value !== 'CAD') { $('chronoStatus').textContent = t('Seul le dollar canadien est enregistré pour l\'instant.'); end(); return; } // la Comptabilité n'a pas de champ devise : jamais de montant étranger enregistré comme canadien
       var before = edit ? fetch('/api/compta/entries/' + edit.id + '/cancel', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activityId: activityId }) }).then(function (r) { if (!r.ok) throw new Error('compta'); }) : Promise.resolve();
       before.then(function () { return post(c); })
-        .then(function (e) {
-          var it = { id: e && (e.id || (e.entry && e.entry.id)), kind: kind, cents: c };
-          runComptaItems[kind] = it;
-          renderRunComptaItems(); close();
-        })
-        .catch(function () { msg.textContent = t('La saisie de compta a échoué.'); save.disabled = false; });
-    });
-    document.body.appendChild(veil);
+        .then(function (e) { runComptaItems[kind] = { id: e && (e.id || (e.entry && e.entry.id)), kind: kind, cents: c }; })
+        .catch(function () { $('chronoStatus').textContent = t('La saisie de compta a échoué.'); })
+        .then(end);
+    }
+    amount.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); amount.blur(); } else if (e.key === 'Escape') { e.preventDefault(); amount.value = ''; end(); } });
+    row.addEventListener('focusout', function (e) { if (!row.contains(e.relatedTarget)) save(); });
+    btn.classList.add('hidden');
+    btn.parentNode.insertBefore(row, btn.nextSibling);
     try { amount.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
   }
   $('runComptaIn').addEventListener('click', function () { openRunComptaPopup('in', runComptaItems.in); });

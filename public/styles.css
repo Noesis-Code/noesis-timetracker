@@ -2405,10 +2405,6 @@ button { -webkit-user-select: none; user-select: none; }
   cursor: pointer;
 }
 
-.catPopList { display: flex; flex-direction: column; gap: 8px; max-height: 60dvh; overflow-y: auto; }
-.catPopRow { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--radius-sm); text-align: left; font: inherit; font-size: 15px; font-weight: 300; color: var(--text); cursor: pointer; }
-.catPopRow.catPopRow--on { background: var(--purple); color: var(--on-action); font-weight: 600; }
-
 /* ---- Flux calendrier (4 septembre 2026, discussion "Calendrier des clôtures") Une seule classe propre, préfixée, aucune générique de Design redéfinie. */
 #externalCalendarUrl {
   width: 100%;
@@ -3366,9 +3362,8 @@ html[data-modules-off~="calendar"] .moduleOffNote[data-off="calendar"] { display
 .timesheetNav .cmpNavLabel { min-width: max-content; }
 
 /* Pop-up Rentrée / Sortie du Chrono en marche (20 déc. 2026) : montant à gauche, devise à droite. */
-.runComptaTitle { margin: 0; flex: 1; text-align: left; }
 /* Bulle unique rectangulaire (R40/R17) : le verre est celui de la bulle, montant et devise y restent transparents ; menu déroulant uni (R31). */
-.runComptaRow { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 8px 0 16px; border-radius: var(--radius-sm); background: var(--glass-bg); }
+.runComptaRow { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 16px; border-radius: var(--radius-sm); background: var(--glass-bg); }
 :root:root .runComptaRow :is(input, select) { min-height: 44px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font: inherit; font-size: 16px; color: var(--text); outline: none; }
 :root:root .runComptaRow input { flex: 1 1 auto; min-width: 0; padding: 0; }
 :root:root .runComptaRow select { flex: none; padding: 0 4px; color: var(--grey-violet); }
