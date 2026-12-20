@@ -71,6 +71,8 @@
 .otBrowse, .otResults { display: flex; flex-direction: column; gap: 12px; }
 .otBrowse.hidden, .otResults.hidden { display: none; }
 .otTiles { display: grid; gap: 8px; height: 120px; grid-auto-flow: column; grid-template-rows: repeat(2, 1fr); grid-auto-columns: 1fr; }
+.otTiles.mini { height: auto; grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 44px; }
+.otPoles { display: flex; flex-direction: column; gap: 12px; }
 .otTiles.one { grid-template-rows: 1fr; }
 .otTile { position: relative; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .otTile.odd { grid-row: span 2; }
@@ -78,22 +80,11 @@
 .otTileName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otTileSvg { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px);  }
 .otTileSvg text { font: inherit; font-size: 14px; font-family: inherit; }
-.otPoles { display: flex; flex-direction: column; gap: 8px; }
-.otPoleRow { position: relative; display: flex; align-items: stretch; min-height: 48px; border: 1px solid var(--pc); border-radius: 12px; background: none; }
-.otPoleRow.on .otPole, .otPoleRow.on .otChev { color: transparent; } /* le nom et la flèche sont découpés dans la couleur (svg) */
-.otPole, .otChev { position: relative; z-index: 1; }
-.otPoleSvg { pointer-events: none; }
-.otPole { flex: 1; min-width: 0; padding: 0 16px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; }
-.otPoleName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otChev { flex: none; width: 48px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; transition: transform .2s ease; -webkit-tap-highlight-color: transparent; }
-.otChev.open { transform: rotate(180deg); }
-.otSecRow { min-height: 44px; margin-left: 24px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.otSecRow.on { background: var(--hover-bg); border-color: var(--pc); box-shadow: inset 0 0 12px color-mix(in srgb, var(--pc) 35%, transparent); } /* choisi : liseré et halo de la couleur du pôle ; sinon rien */
 .otResRow { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .otResRow.on { background: var(--hover-bg); border-color: var(--text-light); }
 .otResName { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otResPath { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-light); font-size: 13px; text-align: right; }
-.otTile:focus-visible, .otPole:focus-visible, .otChev:focus-visible, .otSecRow:focus-visible, .otResRow:focus-visible, .otSearch:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otTile:focus-visible, .otResRow:focus-visible, .otSearch:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
 
 /* Feuille Activités (16 déc. 2026) : recherche copiée de la Communauté dans l'en-tête, libellé, séparateur, « Réinitialiser » discret sans fond (le contenu défile dessous) */

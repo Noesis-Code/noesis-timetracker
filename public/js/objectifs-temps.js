@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }; // mesure par défaut : le temps réellement chronométré (heures), par activité
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+    mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, lastPole: null, exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
   var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
@@ -63,7 +63,7 @@
   function firstAct() { for (var i = 0; i < st.acts.length; i++) if (st.items.some(function (o) { return o.activity && o.activity.id === st.acts[i].id; })) return st.acts[i].id; return st.acts[0] ? st.acts[0].id : null; }
   function defaultOff() { var o = {}; if (st.param !== 'chrono') { var f0 = firstAct(); st.acts.forEach(function (a) { if (a.id !== f0) o[a.id] = true; }); } return o; } // Chrono : toutes les activités ; une autre mesure : la première seulement
   function laneOn(L) { if (st.param !== 'chrono') return isOn(L.id); return !!L.sub || !st.off[L.id]; } // Chrono : la ligne d'une activité n'existe que si l'activité est choisie ; ses pôles / secteurs / membres sont des lignes à part
-  function resetSel() { var f0 = firstAct(); st.off = defaultOff(); st.sc = {}; st.exp = {}; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
+  function resetSel() { var f0 = firstAct(); st.off = defaultOff(); st.sc = {}; st.exp = {}; st.lastPole = null; st.q = ''; st.lastAct = f0; if (asx) asx.input.value = ''; applySel(); }
   function prepare() {
     st.today = Math.round(today0() / DAY);
     st.inst = installOff();
@@ -719,8 +719,8 @@
   }
   function scOf(id) { return st.sc[id] || (st.sc[id] = { p: {}, s: {}, l: {} }); }
   function scClean(id) { var s = st.sc[id]; if (s && !Object.keys(s.p).length && !Object.keys(s.s).length) delete st.sc[id]; }
-  function selPole(a, c) { // toucher un pôle : le choisir / le retirer, sans toucher à ses secteurs
-    st.lastAct = a.id;
+  function selPole(a, c) { // toucher un pôle : le choisir / le retirer, sans toucher à ses secteurs ; ses secteurs s'affichent dans la 3e section
+    st.lastAct = a.id; st.lastPole = { act: a.id, key: c.key };
     var s = scOf(a.id); if (s.p[c.key]) { delete s.p[c.key]; } else { s.p[c.key] = 1; s.l[c.key] = c.label; }
     scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel(); // choisir un pôle ne choisit pas l'activité ; il en reste toujours au moins une à l'écran
   }
@@ -731,15 +731,15 @@
     scClean(a.id); if (!nShown()) st.off[a.id] = false; applySel();
   }
   function svgEl(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
-  function tileEl(a, on, odd) {
+  function tileEl(a, on, odd, click) { // a = { id, name, color } : activité, pôle ou secteur (même case)
     var b = el('button', 'otTile' + (on ? ' on' : '') + (odd ? ' odd' : '')); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', a.name);
     if (!on) { var nm = el('span', 'otTileName', a.name); nm.style.color = a.color || ''; b.appendChild(nm); } // non choisie : verre, nom de la couleur de l'activité, aucun contour
     else { b.style.borderColor = a.color || ''; // case pleine de la couleur de l'activité, nom découpé dans la couleur (on voit le fond à travers)
-      var svg = svgEl('svg', { 'class': 'otTileSvg', width: '100%', height: '100%' }), id = 'otm' + a.id, mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' }), tx = svgEl('text', { x: '50%', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' });
+      var svg = svgEl('svg', { 'class': 'otTileSvg', width: '100%', height: '100%' }), id = 'otm' + (a.mid || a.id), mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' }), tx = svgEl('text', { x: '50%', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' });
       mk.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: 'white' })); tx.textContent = a.name; mk.appendChild(tx); svg.appendChild(mk);
       svg.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: a.color || 'white', mask: 'url(#' + id + ')' })); b.appendChild(svg);
     }
-    b.addEventListener('click', function () { togAct(a.id); });
+    b.addEventListener('click', click || function () { togAct(a.id); });
     return b;
   }
   function fitTiles(box) { // noms trop longs : coupés par « … » dans les cases pleines (le texte SVG ne se coupe pas seul)
@@ -752,25 +752,23 @@
     st.acts.forEach(function (a, i) { box.appendChild(tileEl(a, !st.off[a.id], n > 1 && n <= 6 && n % 2 === 1 && i === n - 1)); });
     window.requestAnimationFrame(function () { fitTiles(box); });
   }
-  function renderPoles() {
+  function renderPoles() { // 2e et 3e sections : les pôles de la dernière activité touchée, puis les secteurs du dernier pôle touché (deux niveaux indépendants : toucher une autre activité change les pôles, pas les secteurs)
     var box = asx.poles, a = null; box.textContent = '';
     st.acts.forEach(function (x) { if (x.id === st.lastAct) a = x; }); if (!a) return;
     var cs = catsOf(a.id), s = st.sc[a.id];
-    cs.forEach(function (c, i) {
-      var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || '', on = !!(s && s.p[c.key]), open = !!st.exp[a.id + ':' + c.key], hasS = (c.secteurs || []).length > 0;
-      var row = el('div', 'otPoleRow' + (on ? ' on' : '')), main = el('button', 'otPole'); main.type = 'button'; main.setAttribute('aria-pressed', on ? 'true' : 'false');
-      row.style.setProperty('--pc', col); main.appendChild(el('span', 'otPoleName', c.label));
-      if (on) { // choisi : même rendu que les cases d'activité — plein de la couleur du pôle, nom (et flèche) découpés dans la couleur
-        var svg = svgEl('svg', { 'class': 'otTileSvg otPoleSvg', width: '100%', height: '100%', 'data-pad': hasS ? '72' : '32' }), id = 'otp' + a.id + '_' + i, mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' });
-        mk.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: 'white' }));
-        var t1 = svgEl('text', { x: '16', y: '50%', 'dominant-baseline': 'central', fill: 'black' }); t1.textContent = c.label; mk.appendChild(t1);
-        if (hasS) { var t2 = svgEl('text', { x: '100%', dx: '-24', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' }); t2.textContent = open ? '▴' : '▾'; mk.appendChild(t2); }
-        svg.appendChild(mk); svg.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: col || 'white', mask: 'url(#' + id + ')' })); row.appendChild(svg);
-      } main.addEventListener('click', function () { selPole(a, c); }); row.appendChild(main);
-      if (hasS) { var ch = el('button', 'otChev' + (open ? ' open' : ''), '▾'); ch.type = 'button'; ch.setAttribute('aria-expanded', open ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Secteurs') + ' : ' + c.label); ch.addEventListener('click', function () { st.exp[a.id + ':' + c.key] = !open; renderPoles(); }); row.appendChild(ch); }
-      box.appendChild(row);
-      if (hasS && open) (c.secteurs || []).forEach(function (x) { var son = !!(s && s.s[x.key]), sb = el('button', 'otSecRow' + (son ? ' on' : ''), x.label); sb.style.setProperty('--pc', col); sb.type = 'button'; sb.setAttribute('aria-pressed', son ? 'true' : 'false'); sb.addEventListener('click', function () { selSec(a, c, x); }); box.appendChild(sb); });
-    });
+    function sec(label, tiles) { box.appendChild(el('div', 'otSep')); box.appendChild(el('div', 'otLabel', tr(label))); box.appendChild(tiles); }
+    if (cs.length) {
+      var pt = el('div', 'otTiles mini');
+      cs.forEach(function (c, i) { var col = (TMT.poleColor && a.color ? TMT.poleColor(a.color, i) : a.color) || ''; pt.appendChild(tileEl({ id: c.key, mid: 'p' + a.id + '_' + i, name: c.label, color: col }, !!(s && s.p[c.key]), false, function () { selPole(a, c); })); });
+      sec('Pôles', pt);
+    }
+    var lp = st.lastPole, la = null, lc = null, li = 0;
+    if (lp) { st.acts.forEach(function (x) { if (x.id === lp.act) la = x; }); if (la) catsOf(la.id).forEach(function (c, i) { if (c.key === lp.key) { lc = c; li = i; } }); }
+    if (la && lc && (lc.secteurs || []).length) {
+      var ls = st.sc[la.id], col2 = (TMT.poleColor && la.color ? TMT.poleColor(la.color, li) : la.color) || '', xt = el('div', 'otTiles mini');
+      lc.secteurs.forEach(function (x) { xt.appendChild(tileEl({ id: x.key, mid: 's' + la.id + '_' + x.key, name: x.label, color: col2 }, !!(ls && ls.s[x.key]), false, function () { selSec(la, lc, x); })); });
+      sec('Secteurs', xt);
+    }
     window.requestAnimationFrame(function () { fitTiles(box); });
   }
   function renderResults() {
@@ -816,7 +814,7 @@
   function actSheet() {
     var root = el('div', 'otAS'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
     var hs = headSearch(st.q, tr('Rechercher une activité, un pôle ou un secteur'), function (v) { st.q = v; actRefresh(); }), wrapS = hs.wrap, input = hs.input;
-    browse.appendChild(el('div', 'otLabel', tr('Activités'))); browse.appendChild(tiles); browse.appendChild(el('div', 'otSep')); browse.appendChild(poles); root.appendChild(results); root.appendChild(browse);
+    browse.appendChild(el('div', 'otLabel', tr('Activités'))); browse.appendChild(tiles); browse.appendChild(poles); root.appendChild(results); root.appendChild(browse);
     var rst = el('button', 'otOpt otReset', tr('Réinitialiser')); rst.type = 'button'; rst.addEventListener('click', resetSel);
     asx = { root: root, input: input, results: results, browse: browse, tiles: tiles, poles: poles };
     if (!st.lastAct || !st.acts.some(function (a) { return a.id === st.lastAct; })) { var one = oneShown(); st.lastAct = one ? one.id : (st.acts[0] && st.acts[0].id); }
