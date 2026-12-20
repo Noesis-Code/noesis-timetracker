@@ -671,6 +671,7 @@
     pill.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') { e.preventDefault(); stepParam(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepParam(1); } else if (e.key === 'Enter') { e.preventDefault(); parSheet(); } });
   }
   function setParam(v) {
+    window.setTimeout(renderSeg, 0);
     st.param = v || null; st.pi = Math.max(0, options().indexOf(st.param));
     if (st.param) { st.vparam = st.param; prepare(); } st.ptw = st.param && hasData(st.param) ? 1 : 0; renderPill(); kick(); // une mesure sans valeur : le graphique garde ses traits (aucune courbe inventée)
   }
@@ -918,14 +919,15 @@
     opts.forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cdiv = c[0]; st.selBar = null; st.cross = null; prepare(); parSheet(); draw(); }); row.appendChild(b); });
     return [el('div', 'otLabel', tr('Découper par')), row];
   }
-  function chStyleRow() { // Chrono : lignes par activité ou barres empilées
-    var row = el('div', 'otStyle');
-    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otOpt' + (st.cstyle === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.cstyle === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.vfix = null; st.selBar = null; st.cross = null; parSheet(); schedule(); }); row.appendChild(b); });
-    return [el('div', 'otLabel', tr('Affichage')), row];
+  var segEl = null;
+  function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
+    if (!segEl) return; segEl.textContent = '';
+    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
+    segEl.classList.toggle('hidden', st.param !== 'chrono');
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow().concat(chStyleRow()) : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = voletsHead().concat(st.param === 'chrono' ? chDivRow() : [], [el('div', 'otSub', tr('Mesure') + ' : ' + (pd ? pd.nom : ''))]), prev = st.mode === 'P';
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');
     rows.forEach(function (r) {
@@ -974,6 +976,7 @@
     var frame = el('div', 'otFrame');
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint); tipEl = el('div', 'otTip cmpGlass hidden'); plot.appendChild(tipEl);
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
+    segEl = el('div', 'otSeg cmpGlass'); frame.appendChild(segEl); renderSeg();
     frame.appendChild(plot);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));

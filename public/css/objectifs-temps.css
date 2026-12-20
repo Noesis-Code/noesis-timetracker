@@ -3,6 +3,11 @@
    Aucune couleur nouvelle : jetons de l'app ; la couleur d'une activité est sa couleur de donnée (R16, posée en ligne par le script). Le verre est .cmpGlass (R14/R31) ; les menus restent unis (--pop-bg). Cibles de 44 px, texte de 13 px au moins. */
 .otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 12px max(12px, env(safe-area-inset-right, 0px)) var(--ar-pad, 84px) max(12px, env(safe-area-inset-left, 0px)); touch-action: pan-y; } /* marges publiées par le conteneur du volet (--ar-top, --ar-bot, --ar-pad = hauteur de la barre des volets) */
 .otWrap.hidden { display: none; }
+.otSeg { align-self: center; flex: none; display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 28px; position: relative; z-index: 2; } /* pilule du haut, centrée au-dessus du graphique (à la place de l'ancienne pastille Analyse | Prévision) */
+.otSeg.hidden { display: none; }
+.otSegBtn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otSegBtn.on { background: var(--purple); color: var(--on-action); }
+.otSegBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otFrame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } /* aucun cadre autour du graphique */
 /* Rangée du bas : bulle 1 = activité et temps collés ; bulle 2, séparée = la mesure (glisser à gauche/droite = mesure suivante). */
 .otBub { flex: none; display: flex; gap: 8px; height: var(--bar-h, 52px); }
