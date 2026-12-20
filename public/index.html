@@ -1337,12 +1337,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
           <p id="chronoCategoryMsg" class="msg"></p>
         </div>
 
-        <!-- 19 déc. 2026 (Émilien) : raccourci Temps vers Capital, deux cases « + Rentrée » / « + Sortie » (composant .cmpAdd), seulement si la Comptabilité de l'activité est allumée (comme #stopComptaWrap). Au toucher : pop-up montant + devise (openRunComptaPopup). -->
+        <!-- 19 déc. 2026 (Émilien) : raccourci Temps vers Capital, deux cases « + Rentrée » / « + Sortie » (composant .cmpAdd), seulement si la Comptabilité de l'activité est allumée . Au toucher : pop-up montant + devise (openRunComptaPopup). -->
         <div id="chronoComptaRow" class="chronoComptaRow hidden">
           <button type="button" class="cmpAdd cmpGlass" id="runComptaIn"><b>+</b>Rentrée</button>
           <button type="button" class="cmpAdd cmpGlass" id="runComptaOut"><b>+</b>Sortie</button>
         </div>
-        <div id="runComptaList" class="runComptaList"></div>
 
         <button id="stopBtn" class="chronoBtn chronoBtn-stop">Arrêter</button>
 
@@ -1375,25 +1374,6 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
             <div class="stopDateTimeRow">
               <input type="date" id="stopEndDateInput" aria-label="Heure de fin" class="stopDateInput">
               <input type="time" id="stopEndTimeInput" aria-label="Heure de fin" step="1" class="stopTimeInput">
-            </div>
-            <!-- Dernière chance de corriger la catégorie avant que la
-                 session ne soit enregistrée (demande d'Emilien). Masqué s'il
-                 n'y a rien à proposer — et dans ce cas le STOP n'envoie pas
-                 le champ du tout, pour ne jamais détacher par omission.
-                 17 septembre 2026 : remplace le sous-projet, voir le
-                 commentaire de #chronoCategoryWrap plus haut. -->
-            <div id="stopCategoryWrap" class="hidden">
-              <p class="stopFieldLabel" id="stopCategoryLabel">Pôle ou secteur</p>
-              <div id="stopCategoryPicker" class="categoryPicker" role="group" aria-labelledby="stopCategoryLabel"></div>
-            </div>
-            <!-- Raccourci Temps vers Capital (18 déc. 2026) : ligne facultative, présente seulement si l'activité du chrono a la Comptabilité allumée ; vide = rien n'est enregistré. -->
-            <div id="stopComptaWrap" class="hidden">
-              <p class="stopFieldLabel" id="stopComptaLabel">Compta (facultatif)</p>
-              <div class="cmpSeg" role="group" aria-labelledby="stopComptaLabel">
-                <button type="button" id="stopComptaIn" aria-pressed="false">Rentrée</button>
-                <button type="button" id="stopComptaOut" aria-pressed="false">Sortie</button>
-              </div>
-              <input type="text" id="stopComptaAmount" class="stopComptaInput hidden" inputmode="decimal" maxlength="12" autocomplete="off" aria-label="Montant" placeholder="0,00">
             </div>
             <p id="stopDurationLabel" class="meta"></p>
             <p id="stopConfirmMsg" class="msg" role="alert"></p>

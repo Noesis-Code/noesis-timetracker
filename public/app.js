@@ -3034,7 +3034,7 @@
   }
   function showChronoBlock(which) {
     var wasRunning = !$('chronoRunning').classList.contains('hidden'), wasIdle = !$('chronoIdle').classList.contains('hidden');
-    if (which === 'chronoIdle') { runComptaItems = []; renderRunComptaItems(); } // les saisies affichées sous le Chrono n'existent que le temps du chrono en marche
+    if (which === 'chronoIdle') { runComptaItems = { in: null, out: null }; renderRunComptaItems(); } // les saisies affichées sous le Chrono n'existent que le temps du chrono en marche
     var idleSvg = document.querySelector('#statsPie .pieSvg'), runSvg = $('liveRing');
     if (which === 'chronoRunning' && wasIdle) { ringGhost(idleSvg, $('liveRingArea')); playRingFx(chronoRunningActivityColor); }
     else if (which === 'chronoIdle' && wasRunning) { pendingRingGhost = { svg: runSvg.cloneNode(true), t0: Date.now() }; setTimeout(applyPendingRingGhost, 0); }
@@ -3639,54 +3639,6 @@
     $('stopDurationLabel').textContent = t('Durée : {duration}', { duration: durationLabel });
   }
 
-  // 21 septembre 2026 : même widget que le sélecteur du chrono en cours
-  // (createCategoryPicker), mais son commit ne fait qu'écrire
-  // stopCategoryPickerValue — la valeur choisie n'est envoyée qu'à la
-  // validation du récapitulatif (stopConfirmBtn ci-dessous), jamais tout de
-  // suite, contrairement au sélecteur du chrono en cours qui appelle
-  // /api/timer/category immédiatement.
-  var stopCategoryPickerValue = null;
-  // 22 septembre 2026, demande d'Emilien : plus de bouton/mécanisme
-  // Visualiser à l'étape Arrêt — `onVisualiser` à `null` (voir la garde
-  // correspondante dans buildRow ci-dessus).
-  var stopCategoryPicker = createCategoryPicker($('stopCategoryPicker'), function (value) {
-    stopCategoryPickerValue = value;
-  }, null);
-
-  // Raccourci Temps vers Capital (18 déc. 2026) : « Rentrée » / « Sortie » facultatives, saisies dans le récapitulatif de l'arrêt et enregistrées dans la Comptabilité de l'activité (route /api/compta/entries, la même que l'écran Comptabilité). Ligne absente si l'activité n'a pas la compta allumée.
-  var stopComptaKind = null;
-  function stopComptaPaint() {
-    $('stopComptaIn').setAttribute('aria-pressed', stopComptaKind === 'in' ? 'true' : 'false');
-    $('stopComptaOut').setAttribute('aria-pressed', stopComptaKind === 'out' ? 'true' : 'false');
-    $('stopComptaAmount').classList.toggle('hidden', !stopComptaKind);
-  }
-  function stopComptaPick(kind) {
-    stopComptaKind = stopComptaKind === kind ? null : kind;
-    if (!stopComptaKind) $('stopComptaAmount').value = '';
-    stopComptaPaint();
-    if (stopComptaKind) $('stopComptaAmount').focus();
-  }
-  $('stopComptaIn').addEventListener('click', function () { stopComptaPick('in'); });
-  $('stopComptaOut').addEventListener('click', function () { stopComptaPick('out'); });
-  function stopComptaCents() {
-    var s = $('stopComptaAmount').value.replace(/\s/g, '').replace(',', '.');
-    if (!stopComptaKind || !s) return 0;
-    if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
-    var c = Math.round(parseFloat(s) * 100);
-    return c > 0 ? c : 0;
-  }
-  // Après l'arrêt enregistré : l'entrée de compta, à la date de l'arrêt. Un échec ne défait jamais l'arrêt : message court, montant rappelé.
-  function postStopCompta(activityId, endDate, kind, cents) {
-    var body = { activityId: activityId, date: toDateValue(endDate) };
-    if (kind === 'in') { body.type = 'enc'; body.card = cents; body.cash = 0; }
-    else { body.type = 'ach'; body.supplier = $('runningActivityLabel').textContent || t('Sortie'); body.category = '6400'; body.amount = cents; body.taxMode = 'detaxe'; body.tpsNo = ''; body.tvqNo = ''; body.paid = true; }
-    return fetch('/api/compta/entries', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { if (!r.ok) throw new Error('compta'); })
-      .catch(function () {
-        $('chronoStatus').textContent = t('Arrêt enregistré, mais la saisie de compta a échoué ({kind} {amount}).', { kind: t(kind === 'in' ? 'Rentrée' : 'Sortie'), amount: (cents / 100).toFixed(2).replace('.', ',') + ' $' });
-      });
-  }
-
   // Pop-up « Rentrée » / « Sortie » du Chrono en marche (20 déc. 2026, Émilien) : montant + devise, enregistré tout de suite dans la Comptabilité de l'activité (même route que le récapitulatif de l'arrêt). Devise de départ : région de l'appareil (aucune localisation demandée), modifiable ici.
   var COMPTA_DEVISES = ['CAD', 'USD', 'EUR'];
   function comptaDeviseDefaut() {
@@ -3696,18 +3648,14 @@
     return 'CAD';
   }
   // Saisies de ce chrono, affichées sous les deux cases (une ligne par saisie, toucher = modifier). Une seule rentrée ou sortie par enregistrement.
-  var runComptaItems = [];
+  var runComptaItems = { in: null, out: null }; // une seule rentrée et une seule sortie par chrono : elle s'écrit dans sa propre case
   function comptaMontant(c) { return (c / 100).toFixed(2).replace('.', ',') + ' $'; }
   function renderRunComptaItems() {
-    var box = $('runComptaList'); if (!box) return;
-    box.textContent = '';
-    runComptaItems.forEach(function (it) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'runComptaItem cmpGlass';
-      var l = document.createElement('span'); l.textContent = t(it.kind === 'in' ? 'Rentrée' : 'Sortie');
-      var m = document.createElement('span'); m.textContent = comptaMontant(it.cents);
-      b.appendChild(l); b.appendChild(m);
-      b.addEventListener('click', function () { openRunComptaPopup(it.kind, it); });
-      box.appendChild(b);
+    [['in', 'runComptaIn', 'Rentrée'], ['out', 'runComptaOut', 'Sortie']].forEach(function (d) {
+      var btn = $(d[1]), it = runComptaItems[d[0]]; if (!btn) return;
+      btn.textContent = '';
+      if (it) { btn.classList.add('runComptaFilled'); btn.appendChild(document.createTextNode(t(d[2]) + ' · ' + comptaMontant(it.cents))); }
+      else { btn.classList.remove('runComptaFilled'); var p = document.createElement('b'); p.textContent = '+'; btn.appendChild(p); btn.appendChild(document.createTextNode(t(d[2]))); }
     });
   }
   function openRunComptaPopup(kind, edit) {
@@ -3753,7 +3701,7 @@
       before.then(function () { return post(c); })
         .then(function (e) {
           var it = { id: e && (e.id || (e.entry && e.entry.id)), kind: kind, cents: c };
-          if (edit) runComptaItems[runComptaItems.indexOf(edit)] = it; else runComptaItems.push(it);
+          runComptaItems[kind] = it;
           renderRunComptaItems(); close();
         })
         .catch(function () { msg.textContent = t('La saisie de compta a échoué.'); save.disabled = false; });
@@ -3761,30 +3709,11 @@
     document.body.appendChild(veil);
     try { amount.focus({ preventScroll: true }); } catch (e) { /* ignoré */ }
   }
-  $('runComptaIn').addEventListener('click', function () { openRunComptaPopup('in'); });
-  $('runComptaOut').addEventListener('click', function () { openRunComptaPopup('out'); });
+  $('runComptaIn').addEventListener('click', function () { openRunComptaPopup('in', runComptaItems.in); });
+  $('runComptaOut').addEventListener('click', function () { openRunComptaPopup('out', runComptaItems.out); });
 
   function openStopConfirm() {
     $('stopConfirmMsg').textContent = '';
-    stopComptaKind = null; $('stopComptaAmount').value = ''; stopComptaPaint();
-    var comptaActs = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id === chronoRunningActivityId && a.comptaOn === true; });
-    $('stopComptaWrap').classList.toggle('hidden', !comptaActs.length);
-    // Dernière chance de corriger la catégorie avant d'enregistrer (demande
-    // d'Emilien). Le bloc reste masqué s'il n'y a rien à proposer — et dans ce
-    // cas le STOP n'envoie PAS le champ, pour ne jamais effacer par omission
-    // un rattachement que l'écran n'a pas pu afficher.
-    $('stopCategoryWrap').classList.add('hidden');
-    stopCategoryPickerValue = chronoRunningCategory ? chronoRunningCategory.key : null;
-    if (chronoRunningActivityId) {
-      (function (activityId) {
-        fetchChronoCategories(activityId).then(function (list) {
-          if (chronoRunningActivityId !== activityId) return;
-          if (!list.length && !chronoRunningCategory) return;
-          stopCategoryPicker.setList(list, chronoRunningCategory);
-          $('stopCategoryWrap').classList.remove('hidden');
-        });
-      })(chronoRunningActivityId);
-    }
     $('stopStartDateInput').value = toDateValue(timerStartMs);
     $('stopStartTimeInput').value = toTimeValue(timerStartMs);
     var now = new Date(nowMs());
@@ -3826,9 +3755,6 @@
       $('stopConfirmMsg').textContent = t("L'heure de fin doit être après l'heure de début.");
       return;
     }
-    var comptaCents = $('stopComptaWrap').classList.contains('hidden') ? 0 : stopComptaCents();
-    if (comptaCents === null) { $('stopConfirmMsg').textContent = t('Montant invalide.'); return; }
-    var comptaKind = comptaCents ? stopComptaKind : null, comptaActivityId = chronoRunningActivityId;
     $('stopConfirmBtn').disabled = true;
     $('stopCancelBtn').disabled = true;
     var stopPayload = {
@@ -3836,12 +3762,6 @@
       startTime: startDate.toISOString(),
       endTime: endDate.toISOString(),
     };
-    // Champ envoyé UNIQUEMENT si le sélecteur a pu être affiché. Absent, le
-    // serveur garde la catégorie choisie pendant la session — c'est
-    // volontairement l'inverse d'un `null` implicite, qui détacherait.
-    if (!$('stopCategoryWrap').classList.contains('hidden')) {
-      stopPayload.category = stopCategoryPickerValue || null;
-    }
     // 23 septembre 2026 (chrono hors ligne) : arrêt gardé localement quand
     // le serveur est injoignable (ou que le chrono n'y existe pas encore).
     function stopLocally() {
@@ -3856,12 +3776,10 @@
         };
       }
       rec.stop = { startTime: stopPayload.startTime, endTime: stopPayload.endTime };
-      if (stopPayload.category !== undefined) rec.stop.category = stopPayload.category;
       saveOfflineChrono(rec);
       closeStopConfirm();
       showLocalChrono(rec);
       flushOfflineChrono().then(function (ok) { if (ok) syncChronoStatusFromServer(); });
-      if (comptaKind) postStopCompta(comptaActivityId, endDate, comptaKind, comptaCents);
     }
     var localRec = loadOfflineChrono();
     if (localRec && localRec.origin === 'offline') {
@@ -3885,7 +3803,6 @@
         // enregistrée doit y apparaître immédiatement sans qu'il faille
         // refermer/rouvrir le panneau.
         if (!$('chronoHistoryPanel').classList.contains('hidden')) loadChronoHistory();
-        if (comptaKind) postStopCompta(comptaActivityId, endDate, comptaKind, comptaCents);
       })
       .catch(function (err) {
         if (err.offline) { stopLocally(); return; }
