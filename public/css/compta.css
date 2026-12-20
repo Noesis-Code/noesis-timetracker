@@ -102,3 +102,17 @@
 .comptaExport { display: flex; gap: 8px; }
 :root:root:root .comptaExport .cmpBtn { flex: 1 1 0; width: auto; min-width: 0; padding: 0 8px; }
 .comptaDelta { display: block; font-weight: 600; color: var(--warn-gold); }
+
+/* Pages Patrimoine (20 déc. 2026) : trois panneaux côte à côte (Comptabilité, puis deux pages à droite), glissement commun TMT.slidePager, points comme Horaire et Communauté. */
+.comptaPages { position: relative; }
+.comptaPanel { display: flex; flex-direction: column; gap: 16px; }
+#comptaPageDots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 20; bottom: var(--tabbar-h, 64px); display: flex; gap: 0; }
+#comptaPageDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; box-shadow: 0 0 0 1px var(--veil); }
+#comptaPageDots .goalsDotBtn.on .goalsDot { opacity: 1; }
+.comptaInline { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 16px; }
+.comptaFormCard { border-radius: var(--radius-lg); padding-top: 16px; }
+.comptaList > .comptaInline { padding-top: 16px; }
+.comptaInline > .cmpBtn { align-self: stretch; }
+.comptaPanelPat .comptaFacts { padding: 0; }
+.comptaPanelPat .cmpBlockTitle { margin: 0 0 -8px; } /* R41 : 8 px sous le titre de bloc, 24 px entre deux blocs */
+.comptaPanelPat .cmpBlockTitle:not(:first-child) { margin-top: 8px; }

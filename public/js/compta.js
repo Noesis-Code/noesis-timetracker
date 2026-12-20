@@ -49,6 +49,25 @@
   }
 
   // ---------- activités qui ont la Comptabilité allumée ----------
+  // Panneaux (20 déc. 2026, Émilien) : l'écran Comptabilité existant (4 sous-pages, inchangé) est le panneau 1 ; à sa DROITE (on glisse vers la gauche) deux pages Patrimoine, js/capital-patrimoine.js :
+  // « Comptes et actifs » puis « Partager / Reçus ». Trois points de pagination, glissement commun TMT.slidePager. Rien n'est retiré ni déplacé dans le panneau 1.
+  var pagesHost = el('div', 'comptaPages'), pMain = el('div', 'comptaPanel'), pPatA = el('div', 'comptaPanel comptaPanelPat hidden'), pPatB = el('div', 'comptaPanel comptaPanelPat hidden');
+  var panels = [pMain, pPatA, pPatB], panelNames = ['Comptabilité', 'Comptes et actifs', 'Partager et reçus'], panelAt = 0, dots = el('div', 'comptaPageDots'), pagerBound = false;
+  dots.id = 'comptaPageDots'; dots.setAttribute('role', 'group');
+  panels.forEach(function (p) { pagesHost.appendChild(p); }); root.appendChild(pagesHost); root.appendChild(dots);
+  panelNames.forEach(function (n, k) { var d = el('button', 'goalsDotBtn' + (k ? '' : ' on')); d.type = 'button'; d.setAttribute('aria-label', tr(n)); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPanel(k); }); dots.appendChild(d); });
+  function showPanel(k) {
+    panelAt = k; panels.forEach(function (p, i) { p.classList.toggle('hidden', i !== k); });
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === k); });
+  }
+  function bindPager() {
+    if (pagerBound || !(window.TMT && TMT.slidePager)) return; pagerBound = true;
+    TMT.slidePager({ zone: pagesHost, neighbor: function (dir) {
+      var t = panelAt + dir; if (t < 0 || t >= panels.length) return null;
+      return { cur: panels[panelAt], nb: panels[t], host: pagesHost, commit: function () { showPanel(t); } };
+    } });
+  }
+  if (TMT.patrimoine) TMT.patrimoine.mount(pPatA, pPatB);
   var S = { act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
@@ -91,7 +110,7 @@
 
   // ---------- écran ----------
   function build() {
-    root.textContent = '';
+    pMain.textContent = '';
     if (S.act == null) return;
     var list = acts(), cur = list.filter(function (a) { return a.id === S.act; })[0];
     // En-tête : puce « mois · activité » avec ‹ › (composant .cmpNav--sm, R45) ; le choix d'activité n'existe que s'il y en a plusieurs.
@@ -106,18 +125,18 @@
     head.appendChild(nav);
     if (list.length > 1) head.appendChild(scopeChip(list, cur));
     else lab.appendChild(document.createTextNode(' · ' + (cur ? cur.name : '')));
-    root.appendChild(head);
+    pMain.appendChild(head);
     var tabs = el('div', 'cmpSubTabs comptaTabs'); tabs.setAttribute('role', 'tablist');
     PAGES.forEach(function (p) {
       var b = el('button', S.page === p[0] ? 'on' : '', tr(p[1])); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.page === p[0] ? 'true' : 'false');
       b.addEventListener('click', function () { S.page = p[0]; build(); }); tabs.appendChild(b);
     });
-    root.appendChild(tabs);
-    if (S.error) { root.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
-    if (!S.journal) { root.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
+    pMain.appendChild(tabs);
+    if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
+    if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
     ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats })[S.page](page);
-    root.appendChild(page);
+    pMain.appendChild(page);
   }
 
   // Choix de l'activité (plusieurs activités allumées) : même bouton et même panneau que le filtre de Tâches (classes communes .tasksFilterBtn / .tasksFilterPanel / .tasksChoice).
@@ -505,7 +524,7 @@
   paintTools();
 
   // Ouverture du volet : (re)chargement ; l'état de la barre suit les activités.
-  function onShow() { syncActs(); if (S.act != null) load(); }
+  function onShow() { syncActs(); bindPager(); if (TMT.patrimoine) TMT.patrimoine.load(); if (S.act != null) load(); }
   if (window.MutationObserver) {
     var was = root.classList.contains('hidden');
     new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });

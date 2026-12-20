@@ -358,6 +358,12 @@ function buildUserExport(userId) {
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.
     receipts: has('compta_receipts') ? rows('SELECT activityId, entryId, fileName, mimeType, size, createdAt, data FROM compta_receipts WHERE userId = ? ORDER BY entryId', userId).map((r) => ({ activityId: r.activityId, entryId: r.entryId, fileName: r.fileName, mimeType: r.mimeType, size: r.size, createdAt: r.createdAt, dataBase64: Buffer.from(r.data).toString('base64') })) : [],
   } : null;
+  // Volet Capital, pages Patrimoine : comptes et actifs saisis ou importés, partages donnés (personne, niveau, comptes, date du consentement).
+  const patrimoine = has('patrimoine_accounts') ? {
+    accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
+    shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
+    shareAccounts: rows('SELECT x.shareId, x.accountId FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
+  } : null;
   // Module « Management » : un document JSON par activité (personnel, tâches, objectifs, journal), tel que stocké ; l'ancien document du compte (activityId null) tant qu'il n'a pas été repris.
   const mgmtParse = (r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } return { activityId: r.activityId == null ? null : r.activityId, version: r.version, updatedAt: r.updatedAt, doc }; };
   const management = has('management_act_docs') || has('management_docs')
@@ -510,6 +516,7 @@ function buildUserExport(userId) {
     subscriptions,
     horaire,
     compta,
+    patrimoine,
     management,
   };
 }
