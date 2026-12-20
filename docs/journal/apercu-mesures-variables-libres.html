@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Aperçu : onglet Mesures du Graphique</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/css/composants.css"><link rel="stylesheet" href="/css/objectifs-temps.css"><link rel="stylesheet" href="/css/verre-calme.css">
+<style>
+/* Aperçu seulement : fond du Graphique (tracé sans quadrillage) ; tout le reste vient des classes réelles de l'app. */
+body{margin:0;background:var(--bg);color:var(--text)}
+.apBg{position:fixed;inset:0}.apBg svg{width:100%;height:100%}
+.apRow{display:flex;align-items:center;gap:4px;min-height:52px;width:100%}
+.apRow .otCb{margin:11px;flex:none}
+.apTxt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:52px;background:none;border:0;color:var(--text);font:inherit;text-align:left;padding:0;cursor:pointer}
+.apName{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apMeta{font-size:13px;color:var(--text-light);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apRow .cmpChev{margin-left:0}
+.apField{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.apField input{width:100%;box-sizing:border-box;min-height:44px}
+.apRel{display:flex;justify-content:space-between;min-height:44px;align-items:center;font-size:15px}
+.apRel span:last-child{color:var(--purple)}
+.apList{margin-bottom:12px}
+.apLegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:12px 16px 0;font-size:13px;color:var(--text-light)}
+.apLg{display:inline-flex;align-items:center;gap:6px}.apLg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+</style></head><body>
+<div class="apBg"><div id="leg" class="apLegend"></div><svg id="plot" viewBox="0 0 390 300" preserveAspectRatio="none" style="height:300px"></svg></div>
+<div class="otDim on" id="dim"></div>
+<div class="otSheet cmpGlass cmpSheet on" role="dialog" aria-modal="true" id="sheet" style="height:62%">
+ <div class="cmpSheetHead"><span class="cmpSheetTitle otSheetTitle" id="ttl"></span><button class="cmpClose cmpSheetX" type="button" aria-label="Fermer" id="x">✕</button></div>
+ <div class="cmpSheetBody otSheetBody" id="body"></div><div class="otSheetFoot hidden" id="foot"></div>
+</div>
+<script>
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var APP=[['Temps par activité','heures · calculée par Noèsis',1],['Tâches faites','tâches · calculée par Noèsis',0],['Argent de la Comptabilité','$ · calculée par Noèsis',0]];
+var V=[
+ ['Devise','$','Flux','Observée',1],['Personnes','pers.','Stock','Observée',0],['Volume','u.','Flux','Observée',0],['Taux','%','Taux','Observée',0],
+ ['Partenaires actifs','partenaires','Stock','Observée',1],['Clients actifs','clients','Stock','Observée',1],['Abonnés Expansion','abonnés','Stock','Calculée',0],['Acheteurs de services','acheteurs','Flux','Calculée',0],
+ ['Revenu des abonnements','$','Flux','Calculée',0],['Commissions','$','Flux','Calculée',0],['Revenu total','$','Flux','Calculée',0],['Bénéfice par semaine','$','Flux','Calculée',0],
+ ['Nouveaux partenaires par mois','partenaires','Flux','Hypothèse',0],['Nouveaux clients par partenaire et par mois','clients','Taux','Hypothèse',0],['Maximum de clients par partenaire','clients','Stock','Hypothèse',0],
+ ['Prix d’Expansion par mois','$','Flux','Hypothèse',0],['Part des clients qui prennent Expansion','%','Taux','Hypothèse',0],['Part des clients qui achètent un service','%','Taux','Hypothèse',0],
+ ['Dépense moyenne par acheteur','$','Flux','Hypothèse',0],['Commission sur les achats','%','Taux','Hypothèse',0],['Départ mensuel des partenaires','%','Taux','Hypothèse',0],['Départ mensuel des clients','%','Taux','Hypothèse',0],['Marge sur le revenu','%','Taux','Hypothèse',0]];
+var MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'], CL=[18,31,47,66,88,112,139,167,196,226,257,289];
+var ttl=document.getElementById('ttl'),body=document.getElementById('body'),foot=document.getElementById('foot'),x=document.getElementById('x'),view='list';
+/* Séries mensuelles fictives (formules de la simulation boucle, léger bruit déterministe) */
+var S={},N=12;(function(){var n=function(m,k){return 1+.06*Math.sin(m*2.3+k)},p=[],c=[],np=[],pp=5,cc=0;
+ for(var m=0;m<N;m++){var a=Math.round((4.5*n(m,1)));pp=pp*.97+a;p.push(pp);cc=Math.min(pp*100,cc*.95+pp*4.5*n(m,2));c.push(cc)}
+ var ab=c.map(function(v,m){return v*.05*n(m,3)}),ac=c.map(function(v,m){return v*.4*n(m,4)}),ra=ab.map(function(v){return v*20}),co=ac.map(function(v){return v*50*.02}),rt=ra.map(function(v,m){return v+co[m]}),bf=rt.map(function(v){return v*.7*12/52});
+ S['Partenaires actifs']=p;S['Clients actifs']=c;S['Abonnés Expansion']=ab;S['Acheteurs de services']=ac;S['Revenu des abonnements']=ra;S['Commissions']=co;S['Revenu total']=rt;S['Bénéfice par semaine']=bf;
+ S['Devise']=rt;S['Personnes']=c;S['Volume']=ac;S['Taux']=ac.map(function(v,m){return 100*v/c[m]});
+ S['Temps par activité']=c.map(function(v,m){return 60+m*9*n(m,5)});S['Tâches faites']=c.map(function(v,m){return 40+m*4*n(m,6)});S['Argent de la Comptabilité']=rt.map(function(v,m){return v*.8*n(m,7)});})();
+var TOK=['--purple','--green','--blue','--red','--warn-gold','--live-green'],UN={};
+/* Rendu comparatif : variables cochées tracées ensemble, même axe des mois. Même unité = même échelle ; unités différentes = chaque courbe ramenée à une base 100 (1er mois) */
+function draw(){var sel=[];[].forEach.call(document.querySelectorAll('[data-k]'),function(b){if(b.getAttribute('aria-checked')==='true'&&S[b.dataset.k])sel.push(b.dataset.k)});
+ var svg=document.getElementById('plot'),W=390,H=300,T=40,B=20,out='';var u=sel.map(function(k){return UN[k]}),same=u.every(function(x){return x===u[0]});
+ var vals=sel.map(function(k){var s=S[k];return same?s:s.map(function(v){return 100*v/s[0]})});
+ var lo=Math.min.apply(null,[].concat.apply([],vals)),hi=Math.max.apply(null,[].concat.apply([],vals));if(!isFinite(lo)){svg.innerHTML='';return}
+ var X=function(m){return 12+m*(W-24)/(N-1)},Y=function(v){return T+(H-T-B)*(1-(v-lo)/((hi-lo)||1))};
+ vals.forEach(function(s,i){var col='var('+TOK[i%TOK.length]+')',pts=s.map(function(v,m){return X(m)+','+Y(v)}).join(' ');out+='<polyline fill="none" stroke="'+col+'" stroke-width="1.5" points="'+pts+'"/>';s.forEach(function(v,m){out+='<circle cx="'+X(m)+'" cy="'+Y(v)+'" r="2.5" fill="'+col+'"/>'})});
+ MOIS.forEach(function(t,m){if(m%2==0)out+='<text x="'+X(m)+'" y="'+(H-4)+'" text-anchor="middle" font-size="11" fill="var(--text-light)">'+t+'</text>'});
+ sel.forEach(function(k,i){out+='<circle cx="16" cy="'+(14+i*0)+'" r="0"/>'});
+ svg.innerHTML=out;var lg=document.getElementById('leg');lg.textContent='';sel.forEach(function(k,i){var s=el('span','apLg');var d=el('i');d.style.background='var('+TOK[i%TOK.length]+')';s.appendChild(d);s.appendChild(document.createTextNode(k));lg.appendChild(s)});
+ if(sel.length>1&&!same){var n=el('span','apLg','Unités différentes : courbes ramenées à une base 100 (1er mois)');lg.appendChild(n)}}
+function check(on){return el('span','otCb'+(on?' on':''),on?'✓':'')}
+function row(name,meta,on,open){var r=el('div','apRow cmpSepRow'),b=el('button','apTxt'),cb=el('button','otRowApply');cb.type='button';cb.style.width='auto';cb.setAttribute('role','checkbox');cb.setAttribute('aria-checked',on?'true':'false');cb.setAttribute('aria-label',name);cb.appendChild(check(on));
+ cb.dataset.k=name;UN[name]=meta.split(' · ')[0];
+ cb.addEventListener('click',function(){on=!on;cb.setAttribute('aria-checked',on?'true':'false');cb.firstChild.className='otCb'+(on?' on':'');cb.firstChild.textContent=on?'✓':'';draw();});
+ b.type='button';b.appendChild(el('span','apName',name));b.appendChild(el('span','apMeta',meta));r.appendChild(cb);
+ if(open){b.addEventListener('click',open);r.appendChild(b);r.appendChild(el('span','cmpChev'))}else{b.style.cursor='default';r.appendChild(b)}return r}
+function list(){view='list';ttl.textContent='Mesures';body.textContent='';foot.className='otSheetFoot hidden';
+ body.appendChild(el('div','otSub','Dans l’app'));body.appendChild(el('div','otNote','Calculées par Noèsis : lecture seule, cochez pour les mettre au graphique.'));
+ APP.forEach(function(a){body.appendChild(row(a[0],a[1],!!a[2]))});
+ body.appendChild(el('div','otSub','Mes variables'));var l=el('div','apList');
+ V.forEach(function(v,i){l.appendChild(row(v[0],v[1]+' · '+v[2]+' · '+v[3],!!v[4],function(){detail(i)}))});body.appendChild(l);
+ var add=el('button','cmpAdd otAdd');add.type='button';add.appendChild(el('b',null,'+'));add.appendChild(el('span',null,'Nouvelle variable'));add.addEventListener('click',function(){detail(-1)});body.appendChild(add)}
+function seg(opts,cur){var s=el('div','cmpSeg');opts.forEach(function(o){var b=el('button',o===cur?'on':'',o);b.type='button';b.setAttribute('aria-pressed',o===cur?'true':'false');b.addEventListener('click',function(){[].forEach.call(s.children,function(k){k.className='';k.setAttribute('aria-pressed','false')});b.className='on';b.setAttribute('aria-pressed','true')});s.appendChild(b)});return s}
+function field(lab,val,ph){var f=el('label','apField');f.appendChild(el('span','otLabel',lab));var i=el('input');i.type='text';i.value=val||'';i.placeholder=ph||'';f.appendChild(i);return f}
+function detail(i){view='detail';var v=i>=0?V[i]:['','','Stock','Observée',0];ttl.textContent=i>=0?v[0]:'Nouvelle variable';body.textContent='';
+ body.appendChild(field('Nom',v[0],'Ex. : Abonnés'));body.appendChild(field('Unité',v[1],'Ex. : $, pers., %'));
+ body.appendChild(el('div','otSub','Nature'));body.appendChild(seg(['Stock','Flux','Taux'],v[2]));
+ body.appendChild(el('div','otSub','Origine'));body.appendChild(seg(['Observée','Hypothèse','Calculée'],v[3]));
+ body.appendChild(el('div','otSub','Relevés'));
+ if(i>=0&&v[0]==='Clients actifs'){CL.forEach(function(c,k){var r=el('div','apRel cmpSepRow');r.appendChild(el('span',null,'1er '+MOIS[k]+' 2026'));r.appendChild(el('span',null,String(c)+' clients'));body.appendChild(r)})}
+ else body.appendChild(el('div','otNote','Aucun relevé pour le moment.'));
+ body.appendChild(el('div','otSub','Collecteurs'));
+ [['Saisie à la main','Ajoutez un relevé daté',1],['Import CSV','Un fichier : date et valeur',0],['Feuille de calcul','Lien vers votre feuille',0],['Adresse (webhook)','Une application envoie ses valeurs avec un jeton',i===5]].forEach(function(c){body.appendChild(row(c[0],c[1],!!c[2]))});
+ if(i===5){body.appendChild(el('div','otNote','Adresse : https://web-staging-6d1b.up.railway.app/api/releves/clients-actifs'));body.appendChild(el('div','otNote','Jeton : ••••••••••••'))}
+ foot.className='otSheetFoot';foot.textContent='';var s=el('button','cmpBtn otCta cmpBtnInactif','Enregistrer');s.type='button';s.disabled=true;foot.appendChild(s)}
+x.addEventListener('click',function(){if(view==='detail')list()});
+var q=location.hash;list();draw();if(q==='#detail')detail(5);if(q==='#nouvelle')detail(-1);
+</script></body></html>
