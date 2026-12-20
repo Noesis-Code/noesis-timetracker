@@ -732,7 +732,7 @@
   function svgEl(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
   function tileEl(a, on, odd) {
     var b = el('button', 'otTile' + (on ? ' on' : '') + (odd ? ' odd' : '')); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', a.name);
-    if (!on) { b.style.borderColor = a.color || ''; b.appendChild(el('span', 'otTileName', a.name)); }
+    if (!on) { var nm = el('span', 'otTileName', a.name); nm.style.color = a.color || ''; b.appendChild(nm); } // non choisie : verre, nom de la couleur de l'activité, aucun contour
     else { b.style.borderColor = a.color || ''; // case pleine de la couleur de l'activité, nom découpé dans la couleur (on voit le fond à travers)
       var svg = svgEl('svg', { 'class': 'otTileSvg', width: '100%', height: '100%' }), id = 'otm' + a.id, mk = svgEl('mask', { id: id, maskUnits: 'userSpaceOnUse', x: '0', y: '0', width: '100%', height: '100%' }), tx = svgEl('text', { x: '50%', y: '50%', 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: 'black' });
       mk.appendChild(svgEl('rect', { width: '100%', height: '100%', rx: '12', fill: 'white' })); tx.textContent = a.name; mk.appendChild(tx); svg.appendChild(mk);
@@ -747,7 +747,7 @@
   }
   function renderTiles() {
     var box = asx.tiles, n = st.acts.length; box.textContent = '';
-    box.className = 'otTiles' + (n === 1 ? ' one' : '') + (n > 6 ? ' big' : '');
+    box.className = 'otTiles' + (n === 1 ? ' one' : '');
     st.acts.forEach(function (a, i) { box.appendChild(tileEl(a, !st.off[a.id], n > 1 && n <= 6 && n % 2 === 1 && i === n - 1)); });
     window.requestAnimationFrame(function () { fitTiles(box); });
   }
