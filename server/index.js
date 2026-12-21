@@ -35,6 +35,7 @@ try { require('./lib/stats-demo-staging').seedStatsDemoOnStaging(); } catch (e) 
 // Staging seulement (sauf SEED_OBJECTIFS_DEMO=0) : objectifs de démonstration (arbre des objectifs de la page 1), idempotent.
 try { require('./lib/seed-staging').seedDemoObjectivesOnStaging(); } catch (e) { console.error('[objectifs-demo]', e.message); }
 try { require('./lib/seed-plan-10-ans').appliquer(); } catch (e) { console.error('[plan-10-ans]', e.message); }
+try { require('./lib/seed-activite-fictive').appliquer(); } catch (e) { console.error('[activite-fictive]', e.message); }
 try { require('./lib/seed-staging').seedCompteAOnStaging(); } catch (e) { console.error('[compte-a]', e.message); }
 try { require('./lib/seed-staging').seedCompteBOnStaging(); } catch (e) { console.error('[compte-b]', e.message); }
 try { require('./lib/seed-staging').unlockEmilienOnStaging(); } catch (e) { console.error('[emilien-staging]', e.message); }
