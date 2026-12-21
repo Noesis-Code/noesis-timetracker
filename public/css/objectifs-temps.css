@@ -1,4 +1,4 @@
-:root { --ot-case: color-mix(in srgb, var(--text) 16%, var(--pop-bg, #16141A)); } /* case non choisie : fond plein (plus opaque que le verre) */
+:root { --ot-case: var(--glass-bg); --ot-case-blur: var(--glass-blur); } /* case non choisie : verre de la barre de recherche (jetons --glass-*) */
 /* Volet GRAPHIQUE (js/objectifs-temps.js, maquette v32 validée le 7 déc. 2026) : un cadre (pastille Analyse | Prévision, tracé SVG sans quadrillage, légende dès 2 activités), puis la rangée du bas (bulle [activité | temps] + bulle de la mesure), la barre de puces et les feuilles du bas.
    Aucune couleur nouvelle : jetons de l'app ; la couleur d'une activité est sa couleur de donnée (R16, posée en ligne par le script). Le verre est .cmpGlass (R14/R31) ; les menus restent unis (--pop-bg). Cibles de 44 px, texte de 13 px au moins. */
 .otWrap { position: fixed; top: var(--ar-top, 160px); bottom: var(--ar-bot, 150px); left: 0; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box; padding: 12px max(12px, env(safe-area-inset-right, 0px)) var(--ar-pad, 84px) max(12px, env(safe-area-inset-left, 0px)); touch-action: pan-y; } /* marges publiées par le conteneur du volet (--ar-top, --ar-bot, --ar-pad = hauteur de la barre des volets) */
@@ -6,7 +6,7 @@
 .otSeg { align-self: center; flex: none; display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 28px; position: relative; z-index: 2; } /* pilule du haut, centrée au-dessus du graphique (à la place de l'ancienne pastille Analyse | Prévision) */
 .otSeg.hidden { display: none; }
 .otSegBtn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otSegBtn.on { background: var(--good); color: var(--on-action); }
+.otSegBtn.on { background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text); }
 .otSegBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otFrame { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; } /* aucun cadre autour du graphique */
 /* Rangée du bas : bulle 1 = activité et temps collés ; bulle 2, séparée = la mesure (glisser à gauche/droite = mesure suivante). */
@@ -46,7 +46,7 @@
 .otNote.hidden { display: none; }
 .otChips, .otDays { display: flex; flex-wrap: wrap; gap: 8px; }
 .otDays { flex-wrap: nowrap; gap: 8px; }
-.otOpt { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ot-case); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; }
+.otOpt { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--ot-case); -webkit-backdrop-filter: var(--ot-case-blur); backdrop-filter: var(--ot-case-blur); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; -webkit-tap-highlight-color: transparent; }
 .otOpt.on { background: var(--purple); color: var(--on-action); }
 .otDay { flex: 1 1 0; min-width: 0; padding: 0; justify-content: center; }
 .otPr { padding: 8px 0; }
@@ -80,7 +80,7 @@
 .otTiles::-webkit-scrollbar { display: none; }
 .otTile { scroll-snap-align: start; }
 .otPoles { display: flex; flex-direction: column; gap: 12px; }
-.otTile { position: relative; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; background: var(--ot-case); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.otTile { position: relative; min-width: 0; min-height: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; background: var(--ot-case); -webkit-backdrop-filter: var(--ot-case-blur); backdrop-filter: var(--ot-case-blur); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 .otTile.on { padding: 0; border-color: transparent; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .otTileName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otTileSvg { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px);  }
