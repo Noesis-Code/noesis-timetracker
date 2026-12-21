@@ -16879,7 +16879,14 @@
     // repassent par la branche silencieuse ci-dessus, exactement comme
         // avant.
     // Réseau direct (jamais la copie hors ligne de api()) : une ancienne réponse « c'est bien toi » ferait entrer sans session.
-    apiNetwork('GET', '/api/session/me').then(function (session) {
+    // Retour d'arrière-plan sur téléphone : le réseau n'est souvent pas encore revenu, la 1re vérification échoue. Entrer tout de suite montrerait le Chrono (copie locale) avant l'écran du mot de passe : on réessaie d'abord, le N reste affiché. Vraiment hors ligne (navigator.onLine faux) : pas d'attente.
+    function checkSessionMe(left) {
+      return apiNetwork('GET', '/api/session/me').catch(function (err) {
+        if (left <= 0 || navigator.onLine === false || !(err && err.offline)) throw err;
+        return new Promise(function (resolve) { setTimeout(resolve, 700); }).then(function () { return checkSessionMe(left - 1); });
+      });
+    }
+    checkSessionMe(3).then(function (session) {
       if (session.userId && session.userId === profile.id) {
         // Compte Apple/Google existant sans mot de passe : la vue « Créez votre mot de passe » avant tout (reprise).
         if (profile.needsPassword === true && profile.hasPassword === false && window.bsPwdOpen && window.bsPwdOpen(profile.termsExplicit === true, profile.onboardingStep ? undefined : profile.name)) return;
