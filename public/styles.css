@@ -222,6 +222,8 @@ input[type=time]:focus, select:focus, textarea:focus {
 .themeBtn.active { background: var(--purple); color: var(--on-action); border-color: var(--purple); }
 
 /* ===== Layout app ===== */
+/* Verrou (confidentialité, 21 déc. 2026) : tant que la feuille du mot de passe est à l'écran, rien de l'app ne se voit (Chrono, anneau, temps) : #app est inerte (verrou.js) ou le mode verrou est posé avant le premier rendu. */
+#app[inert], html.bsLockMode:has(#bootSplash) #app { visibility: hidden; }
 /* padding-bottom un peu plus généreux depuis l'ajout du libellé sous les icônes de la barre d'onglets (tabbar plus haute qu'avant). */
 #app {
   min-height: 100vh; /* repli pour les navigateurs sans 100dvh */
