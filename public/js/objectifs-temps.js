@@ -311,7 +311,7 @@
   function sessIn(g) { if (!st.off[g.act]) return true; var s = st.sc[g.act]; return !!(s && ((g.pole && s.p[g.pole]) || (g.cat && s.s[g.cat]))); } // une séance compte si son activité est choisie, OU son pôle, OU son secteur (choix indépendants, comme les lignes)
   function sessPaint(c) { // même lecture que la Feuille de temps, tournée : le temps descend (haut → bas), une colonne par cadre (gauche → droite) ; chaque case du pas prend la couleur de l'activité la plus enregistrée dedans
     var out = '', fl = FL[st.scale] || 1, bw = Math.max(2, Math.min(44, fl * c.pxD * .8)), X = sessAxis(c.yS(0), c.yS(pasInfo().max)), I = X.I, cell = st.scale === 'J' ? I.tick / 24 : I.unit, un = st.scale === 'J' ? 1 / 24 : I.unit, mx = I.max; // cell : la case du pas, en jours ; un : jours par unité de l'axe
-    for (var h = 0; h <= mx + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(mx - h) + '" x2="' + c.xR + '" y2="' + c.yS(mx - h) + '"/>';
+    for (var h = 0; h <= mx + 1e-6; h += X.lab) out += '<line class="otGridH" x1="' + c.pL + '" y1="' + c.yS(h) + '" x2="' + c.xR + '" y2="' + c.yS(h) + '"/>';
     var acc = {}, cols = {};
     sessSegs().forEach(function (g) {
       if (!sessIn(g)) return; var x = c.pos(g.f); if (x < c.pL - bw || x > c.xR + bw) return;
@@ -323,7 +323,7 @@
     });
     Object.keys(acc).forEach(function (id) {
       var cc = acc[id], best = null; Object.keys(cc.by).forEach(function (key) { if (best === null || cc.by[key] > cc.by[best]) best = key; });
-      var cr = cols[best], col = sessCol(cr[0], cr[1], cr[2]), y1 = c.yS(mx - cc.k * cell / un), y2 = c.yS(mx - (cc.k + 1) * cell / un);
+      var cr = cols[best], col = sessCol(cr[0], cr[1], cr[2]), y1 = c.yS((cc.k + 1) * cell / un), y2 = c.yS(cc.k * cell / un);
       out += '<rect x="' + (cc.x - bw / 2) + '" y="' + y1 + '" width="' + bw + '" height="' + Math.max(1.5, y2 - y1 - (y2 - y1 > 4 ? 1 : 0)) + '" rx="' + Math.min(4, bw / 2) + '" style="fill:' + esc(col) + '"/>';
     });
     return out;
@@ -513,7 +513,7 @@
     function Yv(Lk, x) { return lerp(Lk.cc, yS(cv(Lk, x)), pw); }
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
-    if (SS) { var XS = sessAxis(yS(0), yS(vEff)), pS = XS.I.tick, nS = Math.round(vEff / pS), dn = XS.pxU * pS < 3; for (var iS = 0; iS <= nS && iS < 500; iS++) { var vS = iS * pS, yyS = yS(vEff - vS), isL = Math.abs(vS / XS.lab - Math.round(vS / XS.lab)) < 1e-6; if (dn && !isL) continue; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (isL ? 6 : Math.abs(vS - Math.round(vS)) < 1e-6 ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (isL ? .5 : .3) + '"/>'; if (isL && st.scale === 'S') { var dI = vS * XS.I.unit; if (Math.abs(dI - Math.round(dI)) < 1e-6 && dI < 7) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 12) + '" font-size="10">' + tr(['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][Math.round(dI)]) + '</text>'; } else if (isL) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + fmtA(vS) + (st.scale === 'J' ? ' h' : '') + '</text>'; } }
+    if (SS) { var XS = sessAxis(yS(0), yS(vEff)), pS = XS.I.tick, nS = Math.round(vEff / pS), dn = XS.pxU * pS < 3; for (var iS = 0; iS <= nS && iS < 500; iS++) { var vS = iS * pS, yyS = yS(vS), isL = Math.abs(vS / XS.lab - Math.round(vS / XS.lab)) < 1e-6; if (dn && !isL) continue; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yyS + '" x2="' + (xR + (isL ? 6 : Math.abs(vS - Math.round(vS)) < 1e-6 ? 4 : 3)) + '" y2="' + yyS + '" opacity="' + (isL ? .5 : .3) + '"/>'; if (isL && st.scale === 'S') { var dI = vS * XS.I.unit; if (Math.abs(dI - Math.round(dI)) < 1e-6 && dI < 7) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS - 4) + '" font-size="10">' + tr(['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][Math.round(dI)]) + '</text>'; } else if (isL) o += '<text class="otTl" x="' + (xR + 8) + '" y="' + (yyS + 3.5) + '" font-size="10">' + fmtA(vS) + (st.scale === 'J' ? ' h' : '') + '</text>'; } }
     else if (pw > .02 && pd) {
       var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
@@ -899,7 +899,7 @@
   function freqSheet() {
     var f = el('div', 'otStyle'), p = el('div', 'otStyle otPasRow'), cur = st.pas[st.scale];
     SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
-    (PAS[st.scale] || []).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
+    (PAS[st.scale] || []).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale]) { st.cstyle = 'B'; renderSeg(); } if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
     showSheet('time', tr('Fréquence'), [el('div', 'otLabel', tr('Fréquence')), f, el('div', 'otLabel', tr('Pas (facultatif)')), p]);
   }
   // ---------- Modèles (18 déc. 2026) : un modèle = un tableau nommé et enregistré (lignes = sources, pertes… ; points = date + valeur). La bibliothèque s'ouvre depuis la cellule « Modèle » ; « + Nouveau modèle » en crée un. ----------
@@ -988,7 +988,7 @@
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
     if (!segEl) return; segEl.textContent = '';
-    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
+    [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; if (c[0] === 'L') st.pas = {}; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
     segEl.classList.toggle('hidden', st.param !== 'chrono');
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
