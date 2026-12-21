@@ -24,7 +24,7 @@
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }, MESURES = { cle: 'mesures', nom: 'Mesures', unite: '' }, MCOL = ((window.NOESIS_THEME_PALETTES && window.NOESIS_THEME_PALETTES.DARK_PALETTE) || []).slice(2, 8); /* palette de DONNÉES des activités (theme-palette.js) : celle de l'interface est trop proche pour distinguer des courbes */
   var st = { shown: false, born: false, chrono: [], param: null, vparam: null, items: [], valeurs: {}, params: [CHRONO], seq: 0, ls: Math.log(SPAN0), tls: Math.log(SPAN0), tr: 0, yo: 0, pi: 0, off: {}, pw: 0, ptw: 0, today: 0, loaded: false, inst: 0, ys: 1, axHi: false, axHiP: false,
-    mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, lastPole: null, mes: { variables: [], dansLapp: { taches: {}, argent: {} } }, msel: { temps: true }, mesView: '', exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
+    mode: 'A', pas: {}, sess: [], ana: 1, scale: 'P', acts: [], vol: { chrono: true }, vq: '', sc: {}, lastAct: null, lastPole: null, mes: { variables: [], dansLapp: { taches: {}, argent: {} } }, msel: { temps: true }, msub: {}, mesView: '', exp: {}, cats: {}, q: '', draft: {}, init: false, tm: 1, time: { hpw: 40, pau: 45, days: [1, 1, 1, 1, 1, 0, 0], vac: 4 }, sheet: '', cmp: false, cstyle: 'L', selBar: null };
   st.cdiv = 'C'; st.catDays = {}; st.memDays = {}; st.shared = {}; st.pend = {}; // Chrono : « Découper par » (C = catégories, M = membres) ; détails par activité (pôles / secteurs, membres) chargés à la demande ; activités partagées
   var asxP = null, wrap = null, plot = null, host = null, hint = null, pill = null, nameEl = null, bubAct = null, badgeEl = null, actName = null, timeBtn = null, band = null, dim = null, sheet = null, shTitle = null, shBody = null, shFoot = null, anc = null, vel = 0, down = 0, running = false;
   var TM0 = 40 - 45 * 5 / 60; // temps de référence : 40 h par semaine, 45 min de pause par jour, 5 jours (facteur 1 avec les réglages d'origine)
@@ -126,12 +126,13 @@
     });
   }
   // ---------- Mesures (20 déc. 2026) : « Dans l'app » (temps, tâches faites, argent de la Comptabilité) + « Mes variables » (relevés datés) ; plusieurs à la fois, unités différentes ramenées à une base 100 au 1er relevé ----------
+  var MSUB = { taches: { unit: 'tâches', subs: [['faites', 'Tâches faites', 'Flux', 'taches'], ['creees', 'Tâches créées', 'Flux', 'tachesCreees'], ['attente', 'Tâches en attente', 'Stock', 'tachesAttente']] }, argent: { unit: '$', subs: [['net', 'Capital net', 'Flux', 'argent'], ['revenus', 'Revenus', 'Flux', 'argentRevenus'], ['depenses', 'Dépenses', 'Flux', 'argentDepenses']] } }; // sous-mesures : seulement ce que les données de l'app calculent déjà (cf. server/lib/mesures.js)
+  function subOn(k) { var m = st.msub[k] || {}, a = MSUB[k].subs.filter(function (u) { return m[u[0]]; }); return a.length ? a : [MSUB[k].subs[0]]; }
   function mesDefs() { // les mesures cochées : { key, name, unit, nature, pts : [{ t, v }] }
     var out = [], sel = st.msel || {}, dl = st.mes.dansLapp || {};
     function month(o) { return Object.keys(o || {}).sort().map(function (m) { return { t: ms(m + '-01'), v: o[m] }; }); }
     if (sel.temps) { var by = {}; (st.chrono || []).forEach(function (d) { var sec = 0; (d.activities || []).forEach(function (e) { if (isOn(Number(e.activityId))) sec += e.seconds || 0; }); if (sec > 0) by[d.isoDate] = (by[d.isoDate] || 0) + sec / 3600; }); out.push({ key: 'temps', name: tr('Temps'), unit: 'h', nature: 'Flux', pts: Object.keys(by).sort().map(function (k) { return { t: ms(k), v: by[k] }; }) }); }
-    if (sel.taches) out.push({ key: 'taches', name: tr('Tâches faites'), unit: tr('tâches'), nature: 'Flux', pts: month(dl.taches) });
-    if (sel.argent) out.push({ key: 'argent', name: tr('Argent de la Comptabilité'), unit: '$', nature: 'Flux', pts: month(dl.argent) });
+    ['taches', 'argent'].forEach(function (k) { if (!sel[k]) return; subOn(k).forEach(function (u) { out.push({ key: k + ':' + u[0], name: tr(u[1]), unit: MSUB[k].unit, nature: u[2], pts: month(dl[u[3]]) }); }); });
     (st.mes.variables || []).forEach(function (v) { if (sel['v' + v.id]) out.push({ key: 'v' + v.id, name: v.nom, unit: v.unite || '', nature: v.nature, pts: (v.releves || []).map(function (r) { return { t: ms(r.date), v: r.valeur }; }) }); });
     return out;
   }
@@ -161,7 +162,7 @@
     renderSeg(); renderPill(); mesLegend(); st.ptw = 1; prepare(); draw(); kick();
   }
   function fetchMes() { return TMT.api('GET', '/api/mesures').then(function (d) { if (d && d.variables) { st.mes = d; if (st.shown) { mesApply(); if (st.sheet === 'par') parSheet(); } } }).catch(function () { /* repli : aucune variable */ }); }
-  function mesToggle(key) { st.msel[key] = !st.msel[key]; mesApply(); parSheet(); }
+  function mesToggle(key) { st.msel[key] = !st.msel[key]; if (!st.msel[key]) delete st.msub[key]; mesApply(); parSheet(); }
   function mesRow(key, name, meta, openFn) { /* ligne : case à cocher + nom + (flèche vers le détail pour une variable) */
     var on = !!st.msel[key], r = el('div', 'otMesRow cmpSepRow'), cb = el('button', 'otRowApply'), box = el('span', 'otCb' + (on ? ' on' : ''), on ? '✓' : ''), tx = el('button', 'otMesTxt');
     cb.type = 'button'; cb.style.width = 'auto'; cb.setAttribute('role', 'checkbox'); cb.setAttribute('aria-checked', on ? 'true' : 'false'); cb.setAttribute('aria-label', name); cb.appendChild(box); cb.addEventListener('click', function () { mesToggle(key); });
@@ -169,11 +170,29 @@
     if (openFn) { tx.addEventListener('click', openFn); r.appendChild(el('span', 'cmpChev')); } else { tx.style.cursor = 'default'; tx.addEventListener('click', function () { mesToggle(key); }); }
     return r;
   }
+  function mesTiles() { /* tuiles des volets (otTiles vol : icône + nom) : Temps, Tâches, Capital ; une tuile choisie montre dessous ses sous-mesures (otTiles, 3,5 par ligne, comme les activités) */
+    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), out = [box], MODS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg'], ['taches', 'Tâches', '.tabBtn[data-tab="tasks"] svg'], ['argent', 'Capital', '.cmpDrawerMod[data-screen="compta"] svg']];
+    MODS.forEach(function (m) {
+      if (q && norm(tr(m[1])).indexOf(q) < 0) return;
+      var on = !!st.msel[m[0]], b = el('button', 'otTile vol' + (on ? ' on' : '')), src = document.querySelector ? document.querySelector(m[2]) : null;
+      b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', tr(m[1]));
+      if (src && src.cloneNode) { var ic = src.cloneNode(true); ic.setAttribute('class', 'otVolIcon'); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
+      b.appendChild(el('span', 'otTileName', tr(m[1]))); b.addEventListener('click', function () { mesToggle(m[0]); }); box.appendChild(b);
+    });
+    var one = oneShown(), subs = [];
+    if (st.msel.temps && !mesComp()) { var o = [['C', 'Par catégorie']]; if (nShown() === 1 && one && st.shared[one.id]) o.push(['M', 'Par membre']); subs.push(['Temps', o.map(function (c) { return { id: 't' + c[0], name: tr(c[1]), color: MCOL[0], on: (memberOn() ? 'M' : 'C') === c[0], click: function () { st.cdiv = c[0]; st.selBar = null; st.cross = null; prepare(); parSheet(); draw(); } }; })]); }
+    ['taches', 'argent'].forEach(function (k) {
+      if (!st.msel[k]) return; var cur = subOn(k).map(function (u) { return u[0]; }), defs = mesDefs();
+      subs.push([k === 'taches' ? 'Tâches' : 'Capital', MSUB[k].subs.map(function (u) { var i = defs.map(function (d) { return d.key; }).indexOf(k + ':' + u[0]); return { id: k + u[0], name: tr(u[1]), color: MCOL[(i < 0 ? 0 : i) % MCOL.length], on: cur.indexOf(u[0]) >= 0, click: function () { var m = st.msub[k] = {}; cur.forEach(function (x) { m[x] = true; }); if (m[u[0]]) { if (cur.length > 1) delete m[u[0]]; } else m[u[0]] = true; mesApply(); parSheet(); } }; })]);
+    });
+    subs.forEach(function (g) { var row = el('div', 'otTiles'); g[1].forEach(function (t) { row.appendChild(tileEl({ id: t.id, mid: 'mes' + t.id, name: t.name, color: t.color }, t.on, false, t.click)); }); out.push(el('div', 'otLabel otSubLabel', tr(g[0])), row); window.requestAnimationFrame(function () { fitTiles(row); }); });
+    return out;
+  }
   function mesNodes() { /* « Dans l'app » (lecture seule) puis « Mes variables » */
-    var n = [el('div', 'otSub', tr('Dans l’app')), el('div', 'otNote', tr('Calculées par Noèsis : lecture seule, cochez pour les mettre au graphique.'))];
-    n.push(mesRow('temps', tr('Temps'), tr('heures · calculée par Noèsis')), mesRow('taches', tr('Tâches faites'), tr('tâches · calculée par Noèsis')), mesRow('argent', tr('Argent de la Comptabilité'), tr('$ · calculée par Noèsis')));
+    var n = [el('div', 'otSub', tr('Dans l’app')), el('div', 'otNote', tr('Calculées par Noèsis : lecture seule, touchez pour les mettre au graphique.'))];
+    n.push.apply(n, mesTiles());
     n.push(el('div', 'otSub', tr('Mes variables')));
-    var l = el('div', 'otMesList'); (st.mes.variables || []).forEach(function (v) { l.appendChild(mesRow('v' + v.id, v.nom, (v.unite || '—') + ' · ' + tr(v.nature) + ' · ' + tr(v.origine), function () { mesDetail(v.id); })); }); n.push(l);
+    var l = el('div', 'otMesList'); (st.mes.variables || []).forEach(function (v) { if (st.vq && norm(v.nom).indexOf(norm(st.vq).trim()) < 0) return; l.appendChild(mesRow('v' + v.id, v.nom, (v.unite || '—') + ' · ' + tr(v.nature) + ' · ' + tr(v.origine), function () { mesDetail(v.id); })); }); n.push(l);
     var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouvelle variable'))); add.addEventListener('click', function () { mesDetail(0); }); n.push(add);
     return n;
   }
@@ -863,21 +882,6 @@
     input.addEventListener('input', function () { onInput(input.value); });
     wrapS.appendChild(ic); wrapS.appendChild(input); return { wrap: wrapS, input: input };
   }
-  var VOLETS = [['chrono', 'Chrono'], ['objectives', 'Feuille de route'], ['tasks', 'Tâches']]; // les volets de la barre, sans le Graphique
-  function voletsHead() { // feuille Paramètres : même modèle que Activités, les volets à la place des activités (icône de la barre + nom)
-    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), top = el('div', 'otLabelRow');
-    top.appendChild(el('div', 'otLabel', tr('Volets')));
-    VOLETS.forEach(function (v) {
-      if (q && norm(tr(v[1])).indexOf(q) < 0) return;
-      var on = !!st.vol[v[0]], b = el('button', 'otTile vol' + (on ? ' on' : '')), src = document.querySelector ? document.querySelector('.tabBtn[data-tab="' + v[0] + '"] svg') : null;
-      b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', tr(v[1]));
-      if (src && src.cloneNode) { var ic = src.cloneNode(true); ic.setAttribute('class', 'otVolIcon'); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
-      b.appendChild(el('span', 'otTileName', tr(v[1])));
-      b.addEventListener('click', function () { st.vol[v[0]] = !st.vol[v[0]]; if (!st.vol[v[0]]) delete st.vol[v[0]]; parSheet(); });
-      box.appendChild(b);
-    });
-    return [top, box, el('div', 'otSep')];
-  }
   function actSheet() {
     var root = el('div', 'otAS'), results = el('div', 'otResults hidden'), browse = el('div', 'otBrowse'), tiles = el('div', 'otTiles'), poles = el('div', 'otPoles');
     var hs = headSearch(st.q, tr('Rechercher une activité, un pôle ou un secteur'), function (v) { st.q = v; actRefresh(); }), wrapS = hs.wrap, input = hs.input;
@@ -977,13 +981,8 @@
   }
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
   function parShow(nodes, foot) {
-    var hs = headSearch(st.vq, tr('Rechercher un volet'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
+    var hs = headSearch(st.vq, tr('Rechercher une mesure'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
     showSheet('par', '', nodes, foot); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
-  }
-  function chDivRow() { // Chrono : « Découper par » Catégories ou Membres (Membres seulement si l'activité affichée est partagée), au-dessus de « Affichage »
-    var row = el('div', 'otStyle'), cur = memberOn() ? 'M' : 'C', one = oneShown(), opts = [['C', 'Catégories']]; if (nShown() === 1 && one && st.shared[one.id]) opts.push(['M', 'Membres']);
-    opts.forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.cdiv = c[0]; st.selBar = null; st.cross = null; prepare(); parSheet(); draw(); }); row.appendChild(b); });
-    return [el('div', 'otLabel', tr('Découper par')), row];
   }
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
@@ -991,9 +990,9 @@
     [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; if (c[0] === 'L') st.pas = {}; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
     segEl.classList.toggle('hidden', st.param !== 'chrono');
   }
-  function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.vol = { chrono: true }; st.vq = ''; parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
+  function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.msel = { temps: true }; st.msub = {}; st.vq = ''; mesApply(); parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = mesNodes().concat(voletsHead(), st.param === 'chrono' ? chDivRow() : []), prev = st.mode === 'P';
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', nodes = mesNodes(), prev = st.mode === 'P';
     if (st.param === 'chrono' || st.param === 'mesures') { parShow(nodes, [parReset()]); return; }
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
     var rows = paramRows(), list = el('div', 'cmpList');

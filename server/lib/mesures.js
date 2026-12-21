@@ -62,14 +62,20 @@ function releve(userId, id, b) { // un relevé daté ; le même jour remplace le
   return { ok: true };
 }
 function dansLapp(userId) { // séries mensuelles { 'AAAA-MM': valeur } : calculées ici, jamais saisies
-  const out = { taches: {}, argent: {} };
+  const out = { taches: {}, tachesCreees: {}, tachesAttente: {}, argent: {}, argentRevenus: {}, argentDepenses: {} };
   try {
     db.prepare("SELECT substr(doneAt, 1, 7) AS m, COUNT(*) AS n FROM sub_project_items WHERE done = 1 AND doneBy = ? AND doneAt IS NOT NULL GROUP BY m").all(userId).forEach((r) => { if (r.m) out.taches[r.m] = r.n; });
+    const cr = {}, fa = {}; // créées / terminées dans les sous-projets de l'utilisateur ; « en attente » = cumul créées − cumul terminées (stock, un point par mois où ça bouge)
+    db.prepare('SELECT substr(i.createdAt, 1, 7) AS m, COUNT(*) AS n FROM sub_project_items i JOIN sub_projects p ON p.id = i.subProjectId WHERE p.createdBy = ? GROUP BY m').all(userId).forEach((r) => { if (r.m) { out.tachesCreees[r.m] = r.n; cr[r.m] = r.n; } });
+    db.prepare('SELECT substr(i.doneAt, 1, 7) AS m, COUNT(*) AS n FROM sub_project_items i JOIN sub_projects p ON p.id = i.subProjectId WHERE p.createdBy = ? AND i.done = 1 AND i.doneAt IS NOT NULL GROUP BY m').all(userId).forEach((r) => { if (r.m) fa[r.m] = r.n; });
+    let st = 0; Object.keys(Object.assign({}, cr, fa)).sort().forEach((m) => { st += (cr[m] || 0) - (fa[m] || 0); out.tachesAttente[m] = st; });
   } catch (e) { /* table absente : aucune série */ }
   try {
     db.prepare(`SELECT substr(e.date, 1, 7) AS m,
-        SUM(CASE WHEN l.account = '4000' THEN l.credit - l.debit WHEN substr(l.account, 1, 1) IN ('5', '6') THEN l.credit - l.debit ELSE 0 END) AS r
-      FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? GROUP BY m`).all(userId).forEach((r) => { out.argent[r.m] = Math.round(r.r) / 100; });
+        SUM(CASE WHEN l.account = '4000' THEN l.credit - l.debit WHEN substr(l.account, 1, 1) IN ('5', '6') THEN l.credit - l.debit ELSE 0 END) AS r,
+        SUM(CASE WHEN l.account = '4000' THEN l.credit - l.debit ELSE 0 END) AS rev,
+        SUM(CASE WHEN l.account != '4000' AND substr(l.account, 1, 1) IN ('5', '6') THEN l.debit - l.credit ELSE 0 END) AS dep
+      FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? GROUP BY m`).all(userId).forEach((r) => { out.argent[r.m] = Math.round(r.r) / 100; out.argentRevenus[r.m] = Math.round(r.rev) / 100; out.argentDepenses[r.m] = Math.round(r.dep) / 100; });
   } catch (e) { /* table absente : aucune série */ }
   return out;
 }
