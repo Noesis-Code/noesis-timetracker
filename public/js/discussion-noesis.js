@@ -110,7 +110,9 @@
     ui.dots.textContent = '';
     for (var k = 0; k < 2; k++) (function (k) { var d = el('button', 'goalsDotBtn' + (k === Math.min(i, 1) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', tr(['Discussion', 'Modèles'][k])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPage(k); }); ui.dots.appendChild(d); })(k); // 2 points : la fiche d'un modèle est un sous-écran de la page Modèles
   }
-  function paged(on) { // 3 pages seulement dans le Graphique ; les autres volets restent à une page
+  var emb = false;
+  function paged(on) { // 3 pages seulement dans le Graphique ; les autres volets restent à une page ; intégrée à la Bibliothèque, la discussion n'a qu'UNE page (la Bibliothèque est l'autre)
+    if (emb) on = false;
     ui.dots.classList.toggle('hidden', !on); ui.root.classList.toggle('dnPaged', on);
     if (!on) { ui.page = 0; ui.pg.forEach(function (p, k) { p.classList.toggle('hidden', k !== 0); }); ui.root.classList.add('dnP0'); return; }
     if (!modeles && TMT.dnModeles) modeles = TMT.dnModeles.attach({ page: ui.pg[1], go: showPage, close: hide });
@@ -253,7 +255,19 @@
     allerVolet(voletCourant());
   }
   function hide() { if (ui) ui.root.classList.add('hidden'); }
+  // Intégrée à la Bibliothèque du Graphique : la même fenêtre (fil, chips, barre d'écriture) est posée dans la page « Discussion » de la Bibliothèque ; le sélecteur de discussion (tag) passe dans la barre du haut, à la place de la recherche. Une seule discussion, jamais une 2e fenêtre.
+  function mount(host) {
+    if (!ui) build(); emb = true; fermerListe();
+    var card = ui.root.firstChild; ui.card = card; card.classList.add('dnEmb'); host.appendChild(card);
+    origine = 'temps'; allerVolet('graphique');
+    return { tag: ui.tag };
+  }
+  function unmount() {
+    if (!ui || !emb) return; emb = false; fermerListe();
+    var card = ui.card, head = card.querySelector('.dnHead'); card.classList.remove('dnEmb'); if (head) head.insertBefore(ui.tag, head.firstChild);
+    ui.root.insertBefore(card, ui.root.firstChild); ui.root.classList.add('hidden');
+  }
 
   document.addEventListener('click', function (e) { var n = e.target.closest && e.target.closest('#tabbarAi'); if (n) { e.preventDefault(); show(); } });
-  TMT.discussionNoesis = { open: show, close: hide, volet: function () { return volet; } };
+  TMT.discussionNoesis = { mount: mount, unmount: unmount, open: show, close: hide, volet: function () { return volet; } };
 })();

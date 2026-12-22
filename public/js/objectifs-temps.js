@@ -777,17 +777,37 @@
     if (check) bibBarEl.appendChild(el('span', 'otBibBarMk', '✓')); else bibBarEl.appendChild(el('b', null, '+'));
     bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
   }
-  function closeAll() { st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
+  function closeAll() { discReset(); st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
   var bibNEl = null;
   function bibN(on) { // N de la discussion Noèsis, flottant au-dessus de la Bibliothèque (le seul écran qui en porte un) ; même icône que la barre des volets
     if (on && !bibNEl) {
       bibNEl = el('button', 'otBibN'); bibNEl.type = 'button'; bibNEl.setAttribute('aria-label', tr('Noèsis'));
       var src = document.getElementById('tabbarAi'), ic = src && src.querySelector('svg'); if (ic) { var w = el('span', 'otBibNIc'); w.innerHTML = ic.outerHTML.split('tabAiHole').join('bibAiHole'); bibNEl.appendChild(w); }
-      bibNEl.addEventListener('click', function () { if (TMT.discussionNoesis) TMT.discussionNoesis.open(); }); document.body.appendChild(bibNEl);
+      bibNEl.addEventListener('click', function () { discToggle(); }); document.body.appendChild(bibNEl);
     }
     if (bibNEl) bibNEl.classList.toggle('on', !!on); document.documentElement.classList.toggle('otBibOpen', !!on);
   }
-  function closeSheet() { if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
+  // Discussion dans la Bibliothèque : le N fait glisser la vue vers la Discussion (même fenêtre que le pop-up, posée en 2e page) ; 2 points Modèles | Discussion, balayage gauche-droite ; retoucher le N la ferme (les points disparaissent).
+  var disc = null;
+  function discHead(p) { // barre du haut : la recherche des modèles (page 0) ou le sélecteur de discussion (page 1)
+    if (!disc || !disc.open) return; disc.page = p;
+    while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
+    shTitle.appendChild(p === 1 ? disc.tag : (asxP && asxP.wrap));
+    disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
+    if (bibBarEl) bibBarEl.classList.toggle('dis', p === 1);
+  }
+  function discToggle() {
+    if (!TMT.discussionNoesis || !sheet || st.sheet !== 'par') return;
+    if (!disc) { disc = { open: false, page: 0, host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.dotBox);
+      [['Modèles', 0], ['Discussion', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discGo(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
+    if (disc.open) { disc.open = false; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); TMT.discussionNoesis.unmount(); parSheet(); return; }
+    disc.open = true; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.dotBox.classList.remove('hidden');
+    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open) return null; var t = disc.page + dir; if (t < 0 || t > 1) return null; return { cur: disc.page ? disc.host : shBody, nb: t ? disc.host : shBody, host: sheet, commit: function () { discGo(t); } }; } }); }
+    discGo(1);
+  }
+  function discGo(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); }
+  function discReset() { if (disc && disc.open) { disc.open = false; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);

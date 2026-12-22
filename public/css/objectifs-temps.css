@@ -35,7 +35,8 @@
 .otDim { position: fixed; inset: 0; z-index: 200; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .otDim.on { opacity: 1; pointer-events: auto; }
 .otDim.otDimClear { background: transparent; }
-.otSheet { position: fixed; left: 50%; bottom: 0; z-index: 201; height: 62%; transform: translate(-50%, 105%); transition: transform .25s; } /* forme, titre, ✕ et corps : composant .cmpSheet (css/composants.css) */
+.otSheet { position: fixed; left: 50%; bottom: 0; z-index: 201; height: 62%; transform: translate(-50%, 105%); transition: transform .25s; }
+.otSheet.otBib, .otSheet:has(.scTitle) { transition: transform .5s cubic-bezier(.22, .61, .36, 1); } /* la bande du bas monte et s'agrandit en feuille */ /* forme, titre, ✕ et corps : composant .cmpSheet (css/composants.css) */
 .otSheet.on { transform: translate(-50%, 0); }
 .otSheetFoot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 24px; }
 .otSheetFoot.hidden { display: none; }
@@ -217,7 +218,8 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLib { flex-direction: row; gap: 8px; min-width: 0; }
 .otLibIc { flex: none; width: 20px; height: 20px; color: var(--text-light); }
 .otSheet.otBib { height: 75%; bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: 88px; }
-:root.otBibOpen .tabbar { visibility: hidden; pointer-events: none; }
+:root .tabbar { transition: opacity .25s ease; }
+:root.otBibOpen .tabbar { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s ease, visibility 0s .25s; }
 .otBibN { bottom: 16px; }
 :root.otBibOpen .otSheetFoot { padding-right: 84px; }
 .otLibGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
@@ -263,3 +265,12 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }
 :root.otBibOpen .otSheet.on { padding-bottom: 88px; }
 .otLibCard { border: 0; background: var(--glass-calm-bg); }
+
+/* Fond de la Bibliothèque = fond OPAQUE de la Discussion (une seule définition : --fond-opaque, css/discussion-noesis.css) */
+.otSheet.otBib, .otSheet:has(.scTitle) { background: var(--fond-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.otBibBar.dis { display: none; }
+.otDiscPage { flex: 1; min-height: 0; position: relative; margin-bottom: -88px; }
+.otDiscPage.hidden { display: none; }
+.otDiscDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+.otDiscDots.hidden { display: none; }
+.otDiscDots .goalsDotBtn { pointer-events: auto; }

@@ -1,7 +1,8 @@
 /* Discussion avec Noèsis (19 déc. 2026) : pop-up centré, variante A de la maquette (DiscA, DiscOuverture, DiscPasser1/2). Jetons existants seulement.
    EXCEPTION UNIQUE À R31 voulue par Émilien (le FOND du pop-up seulement ; barre d'écriture, trombone et bulles restent en verre) : fond OPAQUE = exactement la couleur des pilules/cellules de l'app (verre --glass-bg posé sur --bg, rendu opaque : on ne voit pas la page derrière), aucune couleur inventée violet foncé (jeton --bg), pas de verre transparent, pour que l'écran derrière ne pollue pas. ✕ = .cmpClose (R29). */
+:root { --fond-opaque: linear-gradient(var(--glass-bg), var(--glass-bg)), var(--bg); } /* UNE définition du fond opaque de la Discussion : la Bibliothèque du Graphique la reprend (objectifs-temps.css) */
 :root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 120; padding: 88px 16px; box-sizing: border-box; align-items: stretch; justify-content: center; }
-:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: linear-gradient(var(--glass-bg), var(--glass-bg)), var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) .dnCard { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px; height: 100%; max-height: none; padding: 0; overflow: hidden; border-radius: 24px; border: 0; background: var(--fond-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dnHead { flex: none; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 14px; }
 :root #noesisDiscussion .dnHead .cmpClose { width: 44px; height: 44px; }
 .dnTag { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; }
@@ -88,8 +89,8 @@
 .dnListRow.off { color: var(--text-light); }
 .dnListTo { color: var(--text-light); text-align: right; }
 .dnBtn:disabled { opacity: .5; }
-.dnDots .goalsDotBtn.on .goalsDot { opacity: 1; }
-.dnDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; }
+.dnDots .goalsDotBtn.on .goalsDot, .otDiscDots .goalsDotBtn.on .goalsDot { opacity: 1; }
+.dnDots .goalsDot, .otDiscDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; }
 .dnPageBox > * { flex: none; } .dnPageBox { padding-bottom: 16px; }
 .dnPt .dnIn { padding: 0 10px; font-size: 15px; } .dnPt .dnIn[type=date] { flex: 1.7; }
 
@@ -97,3 +98,11 @@
 :root #noesisDiscussion.dnKb:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { padding: 12px 16px; }
 /* app native : le bas de la fenêtre se pose au-dessus du clavier (hauteur donnée par l'événement du clavier) */
 :root #noesisDiscussion.dnKbNative:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { padding-bottom: calc(var(--dnKbH, 0px) + 12px); }
+
+/* Discussion intégrée à la Bibliothèque (objectifs-temps.js) : la fenêtre se pose dans la page « Discussion », sans fond propre (celui de la feuille est le même), sans en-tête ; la barre d'écriture laisse la place du N flottant. */
+.dnCard.dnEmb { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: none; }
+.dnCard.dnEmb .dnHead { display: none; }
+.dnCard.dnEmb .dnPages { top: 0; }
+.dnCard.dnEmb .dnBar { right: 76px; bottom: 16px; left: 16px; }
+.dnCard.dnEmb .dnChips { right: 76px; }
+.dnCard.dnEmb .dnMenu { top: 0; }
