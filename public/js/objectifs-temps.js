@@ -121,7 +121,7 @@
     var keys = {}; for (var t = mn; t <= mx; t += DAY) keys[bucketStart(t)] = 1;
     var ks = Object.keys(keys).map(Number).sort(function (a, b) { return a - b; });
     Object.keys(acc).forEach(function (id) {
-      var A = acc[id], m = A.meta, pr = ks.map(function (b) { return { y: gridYear(b), d: Math.round(b / DAY) + half - st.today, own: (A.bk[b] || 0) / 3600, id: null }; });
+      var A = acc[id], m = A.meta, pr = ks.map(function (b) { return { y: gridYear(b), d: Math.min(0, Math.round(b / DAY) + half - st.today), own: (A.bk[b] || 0) / 3600, id: null }; });
       by[id] = { id: m.id, name: m.name || '', color: m.color, ann: {}, pr: pr, tot: pr.length, kind: m.kind, act: m.act, cov: m.cov, sub: m.sub };
     });
   }
@@ -141,12 +141,12 @@
   function mesuresInto(by) {
     var defs = mesDefs(), same = mesSame(defs), half = { J: 0, S: 3, P: 14, A: 182 }[st.scale] || 0;
     defs.forEach(function (D, i) {
-      var pts = D.pts.slice().sort(function (a, b) { return a.t - b.t; }); if (!pts.length) return;
+      var pts = D.pts.filter(function (p) { return p.t <= today0(); }).sort(function (a, b) { return a.t - b.t; }); if (!pts.length) return; /* un relevé daté après aujourd'hui n'est pas une donnée enregistrée */
       var base = 0; if (!same) for (var q = 0; q < pts.length; q++) if (pts[q].v) { base = pts[q].v; break; }
       var bk = {}; pts.forEach(function (p) { var b = bucketStart(p.t), v = same ? p.v : (base ? 100 * p.v / base : 0), A = bk[b] || (bk[b] = { n: 0, s: 0, last: 0 }); A.n += 1; A.s += v; A.last = v; });
       var ks = Object.keys(bk).map(Number).sort(function (x, y) { return x - y; }), keys = [], last = null; /* un point par palier de la première valeur à aujourd'hui : flux = 0 sans relevé ; stock et taux = dernière valeur reportée */
       var seen = {}; for (var t = ks[0]; t <= Math.max(ks[ks.length - 1], today0()); t += DAY) { var kb = bucketStart(t); if (!seen[kb]) { seen[kb] = 1; keys.push(kb); } }
-      var pr = keys.map(function (b) { var A = bk[b], v; if (A) { v = D.nature === 'Flux' ? A.s : D.nature === 'Taux' ? A.s / A.n : A.last; last = v; } else v = D.nature === 'Flux' ? 0 : (last == null ? 0 : last); return { y: gridYear(b), d: Math.round(b / DAY) + half - st.today, own: v, id: null }; });
+      var pr = keys.map(function (b) { var A = bk[b], v; if (A) { v = D.nature === 'Flux' ? A.s : D.nature === 'Taux' ? A.s / A.n : A.last; last = v; } else v = D.nature === 'Flux' ? 0 : (last == null ? 0 : last); return { y: gridYear(b), d: Math.min(0, Math.round(b / DAY) + half - st.today), own: v, id: null }; }); /* donnée enregistrée : jamais après aujourd'hui (le centre du palier en cours est ramené à aujourd'hui) */
       by['m:' + D.key] = { id: 'm:' + D.key, name: D.name, color: MCOL[i % MCOL.length], ann: {}, pr: pr, tot: pr.length, kind: 'mes', act: null, cov: false };
     });
   }
