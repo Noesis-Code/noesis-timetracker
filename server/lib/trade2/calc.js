@@ -154,7 +154,8 @@ function windowReturn(subset, lines, w, freq) {
     flows += c; weighted += D > 0 ? c * (D - t) / D : c;
   }));
   const den = v0 + weighted;
-  return den > 0 ? Math.round((v1 - v0 - flows) / den * 10000) / 100 : null;
+  // Trop peu de temps investi (achats très récents) : le rendement n'aurait aucun sens, on ne l'affiche pas.
+  return den > 0 && den >= 0.1 * (v0 + flows) ? Math.round((v1 - v0 - flows) / den * 10000) / 100 : null;
 }
 function seriesOf(subset, lines, dates) { return dates.map((d) => ({ date: d, valueCents: subset.reduce((t, p) => t + valueAt(p, lines.get(p.symbol), d), 0) })); }
 

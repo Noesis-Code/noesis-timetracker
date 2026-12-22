@@ -24,3 +24,10 @@ Valeur = quantité × dernier prix connu (prix saisi/synchronisé, sinon prix du
 Synchronisation Questrade, experts suivis, interface `public/`, devises autres que CAD.
 
 Test : `node test/trade2-test.js` (dans `test/run-tests.js`).
+
+## Limites connues du lot 1
+- Le rendement (`returnPct`, Dietz modifié) vaut `null` quand les achats sont trop récents pour qu'il ait un sens (poids moyen sous 10 % des apports).
+- La valeur d'une position est la quantité × le dernier prix connu (prix saisi ou prix du dernier achat) : un achat du jour à bas prix remplace le prix saisi de la veille.
+- `PUT` d'une position remplace tout (pas de fusion) ; changer le symbole ne déplace pas les prix saisis.
+- L'historique ne couvre que le courtier : les autres investissements (Patrimoine) n'ont pas de prix datés.
+- Le message « module inactif » de `modulegate.js` est au tutoiement (ancien, hors lot) : à corriger en R57.

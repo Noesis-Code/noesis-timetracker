@@ -180,8 +180,9 @@ function removePurchase(userId, id, now) {
   return posView(userId, cur.positionId, now);
 }
 // Prix saisi à la main pour une valeur que le compte détient (un par symbole et par jour).
-function setPrice(userId, a, now) {
-  const symbol = cleanSymbol((a || {}).symbol);
+function setPrice(userId, a0, now) {
+  const a = a0 || {};
+  const symbol = cleanSymbol(a.symbol);
   if (!db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?').get(userId, symbol)) throw new Trade2Error(404, 'Valeur introuvable.');
   const today = calc.todayMontreal(now);
   if (!calc.isValidDate(a.date) || a.date < '1970-01-01') throw new Trade2Error(400, 'Date invalide.');
