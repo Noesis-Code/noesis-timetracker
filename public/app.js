@@ -1750,6 +1750,9 @@
     // offsetHeight vaut 0 tant que l'écran d'onboarding est affiché.
     syncTabbarHeightVar();
     refreshScrollLock();
+    // Entrée dans l'app (connexion après une déconnexion totale, lancement) : le clavier du champ mot de passe fait défiler la page (iOS) ; le Chrono doit s'ouvrir en haut, anneau et répartition visibles (même correctif que verrou.js).
+    try { var ae0 = document.activeElement; if (ae0 && ae0.blur && ae0 !== document.body) ae0.blur(); } catch (e0) { /* rien */ }
+    var top0 = function () { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }; top0(); requestAnimationFrame(top0); setTimeout(top0, 350); setTimeout(top0, 900);
     $('settingsName').value = profile.name;
     $('settingsLastName').value = profile.lastName || '';
     $('settingsPhone').value = profile.phone || '';
