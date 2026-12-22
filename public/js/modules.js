@@ -214,6 +214,11 @@
         state = d.modules; remember(); apply(); paint(); return { ok: true };
       }).catch(function (e) { paint(); return { ok: false, message: tr(e.message || 'Connexion impossible. Réessayez.') }; });
     },
+    // Un ou plusieurs modules indépendants (lot 5 : « Capitale » et « Trade » des Réglages Capitale) ; renvoie { ok, modules } ou { ok: false, message }.
+    setModule: function (patch) {
+      return call('PUT', { modules: patch }).then(function (d) { state = d.modules; remember(); apply(); paint(); return { ok: true, modules: d.modules }; })
+        .catch(function (e) { paint(); return { ok: false, message: tr(e.message || 'Connexion impossible. Réessayez.') }; });
+    },
     mountChoice: mountChoice
   };
 

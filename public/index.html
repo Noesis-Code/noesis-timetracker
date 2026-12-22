@@ -1111,6 +1111,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/capitale-revenu.css">
 <link rel="stylesheet" href="/css/capitale-paie.css">
 <link rel="stylesheet" href="/css/capitale-patrimoine.css">
+<link rel="stylesheet" href="/css/capitale-reglages.css">
 <link rel="stylesheet" href="/css/management.css">
 <link rel="stylesheet" href="/css/verre-calme.css">
 <link rel="stylesheet" href="/css/barre-volets.css">
@@ -3386,6 +3387,15 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
               </div>
               </div>
             </div>
+<!-- Capitale, lot 5 (22 déc. 2026) : ligne « Capitale » des Paramètres ; le contenu est dessiné par js/capitale-reglages.js (modules, activités rémunératrices, Paramétrage avancé). -->
+<div class="settingsGroup" id="capReglGroup">
+              <button type="button" class="settingsSectionHeader" id="capReglHead" aria-expanded="false">
+                <span class="sectionTitle">Capitale</span>
+                <span class="settingsRowValue">Modules, paramétrage</span>
+                <span class="cmpChev" aria-hidden="true"></span>
+              </button>
+              <div class="settingsGroupBody hidden"><div id="capReglBody" class="capReglBody"></div></div>
+            </div>
             </div>
             <div class="settingsParamsCard cmpList cmpGlass">
 
@@ -4283,6 +4293,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/js/capitale-activite.js"></script>
 <script src="/js/capitale-paie.js"></script>
 <script src="/js/capitale-patrimoine.js"></script>
+<script src="/js/capitale-reglages.js"></script>
 <script src="/js/management.js"></script>
 <script src="/js/barre-volets.js"></script>
 <script src="/js/boucle.js"></script>

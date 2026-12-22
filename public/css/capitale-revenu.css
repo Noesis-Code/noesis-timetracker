@@ -20,7 +20,7 @@
 .capRevRingMid > .capLight { font-size: 14px; white-space: nowrap; } /* « Semaine · confirmé » sur une ligne (37) */
 .capRevLegend { display: flex; flex-direction: column; }
 .capRevLeg { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; font-size: 15px; color: var(--text); }
-.capRevDot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--purple); }
+.capRevDot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cap-tint, var(--purple)); } /* lot 5 : teinte réglée dans Réglages > Capitale */
 .capRevLegName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .capRevLegAmt { flex: none; font-variant-numeric: tabular-nums; }
 .capRevNote { margin: 0; text-align: center; font-size: 15px; line-height: 1.4; color: var(--text-light); }
