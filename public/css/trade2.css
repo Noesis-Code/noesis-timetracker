@@ -126,3 +126,33 @@ button.t2Row:focus-visible, .t2Link:focus-visible, .t2Fab:focus-visible { outlin
 .t2Card .pieLegendRow { min-height: 28px; font-size: 13px; }
 .t2Card .pieLegendValue { font-size: 13px; }
 .t2CardBody .t2ChartCard { background: none; padding: 0; }
+
+/* Experts (lot 6a, 22 déc. 2026) : onglet Expert (menu déroulant si plusieurs), cartes d'écart, partage. Jetons seulement, aucune couleur nouvelle. */
+.t2TabsWrap { position: relative; }
+.trade2Body .t2TabsWrap > .cmpSubTabs { gap: 16px; }
+.trade2Body .t2TabsWrap > .cmpSubTabs > .t2TabMenu { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; } /* le menu prend la place qui reste : un nom long est tronqué, les onglets ne défilent pas */
+.t2TabName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2TabMenu::after { content: '\25BE'; flex: none; color: var(--text-light); }
+.t2Pick.t2TabsWrap.open .t2TabMenu::after { content: '\25B4'; }
+.t2Pick.t2TabsWrap > .t2PickList { left: auto; right: 0; top: calc(100% + 4px); min-width: 190px; max-height: min(50dvh, 320px); overflow-y: auto; } /* par-dessus le contenu, ancrée à droite : jamais coupée ni décalante */
+.t2PickAdd { color: var(--purple); }
+button.t2Tap { width: 100%; box-sizing: border-box; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.t2Tap:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.t2Stack { display: flex; gap: 2px; width: 100%; height: 12px; margin-top: 8px; border-radius: 6px; overflow: hidden; background: var(--sep); }
+.t2Stack > i { display: block; height: 100%; min-width: 2px; }
+.t2StackName { margin-bottom: 4px; }
+.t2Dots { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.t2Dots > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-light); }
+.t2Dots i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.t2Switch { cursor: pointer; }
+.t2Switch .t2Main b { white-space: normal; }
+.t2Switch .toggleSwitch { flex: none; }
+.t2Leave { min-height: 44px; min-width: 44px; padding: 0 0 0 12px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--danger); cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.t2Leave:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.t2Fol { flex-wrap: wrap; }
+.t2Fol .t2Main { flex: 1 1 120px; }
+.t2Acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.t2Consent { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.t2Consent input { flex: none; width: 24px; height: 24px; margin: 10px 0 0; accent-color: var(--purple); cursor: pointer; }
+.t2Consent span { padding: 10px 0; }
+.t2Code { font-size: 17px; overflow-wrap: anywhere; user-select: all; }

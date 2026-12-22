@@ -1,7 +1,7 @@
-/* Module « Trade » (Trade 2, lots 4 et 5 : interface 1 et Historique, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
+/* Module « Trade » (Trade 2, lots 4 à 6 : interface 1, Historique et Experts, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
  * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Fermeture = croix ✕ (R13). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
  * Écrans : mise en route (connexion Questrade par jeton), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Paramètres de Trade
- * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
+ * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur), Partage (option « Me comparer à des experts », experts suivis, devenir expert), onglet Expert (écarts, répartition et achats de l'expert ; maquette C1 à C7). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
  * Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). Composants communs : TMT.ui.closeBtn/confirm/addBtn/editBtn/removeBtn/chev/dockEnregistrer,
  * .cmpSubTabs, .cmpSeg, .cmpBtn, .cmpGlass, .cmpBlockTitle, .cmpSepRow. Le camembert est redessiné ici (donut app.js : cx=cy=50, rayons 46 et 27, classes .pie* de styles.css). */
 (function () {
@@ -14,7 +14,7 @@
   var ACCOUNTS = [['CELI', 'CELI'], ['REER', 'REER'], ['CELIAPP', 'CELIAPP'], ['AUTRE', 'Autre']];
   var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var TOKEN_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
-  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null };
+  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, experts: { experts: [], pending: [] }, sel: '' };
   var live = []; // fenêtres ouvertes : { render } ; redessinées après chaque rechargement des données
   var fab = null, msgTimer = 0;
 
@@ -70,7 +70,7 @@
     h.appendChild(t); h.appendChild(x); card.appendChild(h); card.appendChild(m.body); veil.appendChild(card);
     m.close = function () { var i = live.indexOf(m); if (i >= 0) live.splice(i, 1); veil.remove(); };
     veil.addEventListener('click', function (e) { if (e.target === veil) m.close(); });
-    veil.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); m.close(); } });
+    veil.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); var top = live[live.length - 1] || m; top.close(); } });
     document.body.appendChild(veil); live.push(m);
     return m;
   }
@@ -102,10 +102,13 @@
   function load() {
     return Promise.all([
       call('GET', '/api/trade2/portfolio'), call('GET', '/api/trade2/positions'), call('GET', '/api/trade2/broker/status'),
-      call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account')
+      call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account'), call('GET', '/api/trade2/prefs')
     ]).then(function (r) {
-      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.loaded = true; S.error = '';
-    }, function (e) { S.error = e.message; S.loaded = true; });
+      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.compare = !!(r[5] && r[5].compareEnabled); S.loaded = true; S.error = '';
+    }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
+      if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
+      return call('GET', '/api/trade2/experts').then(function (d) { S.experts = { experts: d.experts || [], pending: d.pending || [] }; }, function () { /* l'onglet Expert dira que la liste est indisponible */ });
+    });
   }
   function refresh2() { return load().then(function () { render(); live.slice().forEach(function (m) { if (m.render) m.render(); }); }); }
   function flash(text, err) {
@@ -166,13 +169,18 @@
       box.appendChild(btn('cmpBtn', 'Réessayer', function () { S.loaded = false; render(); refresh2(); })); body.appendChild(box); return;
     }
     if (onboarding()) { renderWelcome(); return; }
-    var tabs = el('div', 'cmpSubTabs'); tabs.setAttribute('role', 'tablist');
-    [['portefeuille', 'Portefeuille'], ['repartition', 'Répartition'], ['historique', 'Historique']].forEach(function (t) {
+    if (S.tab === 'expert' && !S.compare) S.tab = 'portefeuille';
+    var tabs = el('div', 'cmpSubTabs'), wrap = el('div', 't2TabsWrap'), menuTab = S.compare && S.experts.experts.length > 1; tabs.setAttribute('role', 'tablist');
+    var defs = [['portefeuille', 'Portefeuille'], ['repartition', 'Répartition'], ['historique', 'Historique']];
+    if (S.compare && !menuTab) defs.push(['expert', 'Expert']);
+    defs.forEach(function (t) {
       var b = btn('', t[1], function () { S.tab = t[0]; render(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.tab === t[0] ? 'true' : 'false'); tabs.appendChild(b);
     });
-    body.appendChild(tabs);
+    wrap.appendChild(tabs);
+    if (menuTab) tabs.appendChild(expertMenu(wrap));
+    body.appendChild(wrap);
     if (S.msg) { var m = el('p', 't2Msg' + (S.msgErr ? ' err' : ''), S.msg); m.setAttribute('role', S.msgErr ? 'alert' : 'status'); body.appendChild(m); }
-    if (S.tab === 'portefeuille') renderPortfolio(); else if (S.tab === 'historique') renderHistory(); else renderAllocation();
+    if (S.tab === 'portefeuille') renderPortfolio(); else if (S.tab === 'historique') renderHistory(); else if (S.tab === 'expert') renderExpert(); else renderAllocation();
   }
   function row(main, sub, end, endSub, endTone, action, noChev) {
     var r = el(action ? 'button' : 'div', 't2Row cmpSepRow'); if (action) { r.type = 'button'; r.addEventListener('click', action); }
@@ -684,6 +692,7 @@
       l.appendChild(row('Comptes', accs.length ? accs.join(', ') : 'Aucun compte', null, null, null, openAccounts));
       l.appendChild(row('Autres investissements', 'Cash, or, achats physiques', null, null, null, openOthers));
       l.appendChild(row('Synchronisation', S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé', null, null, null, openSync));
+      l.appendChild(row('Partage', S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée', null, null, null, openShare));
       l.appendChild(row('Mes données', 'Ce que Trade conserve', null, null, null, openData));
       m.body.appendChild(l);
     };
@@ -785,6 +794,323 @@
     m.render();
   }
 
+  // ---------- Experts (lot 6a) : option de comparaison, onglet Expert, suivre, devenir expert ----------
+  function pts(d) { var a = Math.round(Math.abs(d) * 10) / 10; return a ? (d > 0 ? '+' : MINUS) + NB + String(a).replace('.', ',') : '0'; }
+  function exName(x) { return (x && x.displayName) || 'Expert'; }
+  function exUrl(x, tail) { return '/api/trade2/experts/' + encodeURIComponent(x.id) + tail; }
+  function errBox(e, retry) {
+    var b = el('div', 't2Group'), m = el('p', 't2Msg err', e.message); m.setAttribute('role', 'alert'); b.appendChild(m);
+    if (retry) b.appendChild(btn('cmpBtn cmpBtnIdle', 'Réessayer', retry));
+    return b;
+  }
+  function copyText(t, done) {
+    function fb() { var a = el('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;opacity:0;top:0;left:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* rien à faire */ } a.remove(); done(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
+  }
+  function curExpert() {
+    var xs = S.experts.experts;
+    for (var i = 0; i < xs.length; i++) if (xs[i].id === S.sel) return xs[i];
+    if (xs.length) { S.sel = xs[0].id; return xs[0]; }
+    return null;
+  }
+  // L'expert n'existe plus pour moi (404 : retiré, partage coupé, module désactivé) : message clair et retrait de ma liste.
+  function expertGone(x) {
+    S.experts.experts = S.experts.experts.filter(function (y) { return y.id !== x.id; }); if (S.sel === x.id) S.sel = '';
+    call('DELETE', exUrl(x, '')).then(null, function () { /* déjà retiré */ });
+    flash(exName(x) + ' ne partage plus ses positions avec vous : cet expert a été retiré de votre liste.', true);
+  }
+  // Onglet Expert devenu menu déroulant (plusieurs experts) : liste posée PAR-DESSUS le contenu, rien ne se décale.
+  function expertMenu(wrap) {
+    var cur = curExpert(), xs = S.experts.experts, open = false, list = el('div', 't2PickList');
+    wrap.classList.add('t2Pick'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Experts suivis'); list.hidden = true;
+    var b = btn('t2TabMenu', ''); b.appendChild(el('span', 't2TabName', exName(cur))); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.tab === 'expert' ? 'true' : 'false');
+    b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Expert : ' + exName(cur));
+    function setOpen(v) { open = v; list.hidden = !v; b.setAttribute('aria-expanded', v ? 'true' : 'false'); wrap.classList.toggle('open', v); }
+    xs.forEach(function (x) {
+      var o = btn('t2PickOpt', exName(x), function () { S.sel = x.id; S.tab = 'expert'; render(); }); o.setAttribute('role', 'option'); o.setAttribute('aria-selected', x.id === cur.id ? 'true' : 'false'); list.appendChild(o);
+    });
+    var add = btn('t2PickOpt t2PickAdd', '＋ Suivre un expert', function () { setOpen(false); b.focus(); openFollow(); }); add.setAttribute('role', 'option'); add.setAttribute('aria-selected', 'false'); list.appendChild(add);
+    b.addEventListener('click', function () {
+      var v = !open; document.querySelectorAll('.t2Pick.open').forEach(function (p) { if (p !== wrap) p._close(); }); setOpen(v);
+      if (v) { var s = list.querySelector('[aria-selected="true"]') || list.firstChild; if (s) s.focus(); }
+    });
+    wrap.addEventListener('keydown', function (e) {
+      if (!open) return;
+      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); b.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var all = Array.prototype.slice.call(list.children), i = all.indexOf(document.activeElement); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+    });
+    wrap._close = function () { setOpen(false); };
+    wrap.appendChild(list);
+    return b;
+  }
+
+  // ---------- Onglet Expert ----------
+  function renderExpert() {
+    var cur = curExpert();
+    if (!cur) {
+      var w = el('div', 't2Welcome'), pend = S.experts.pending;
+      w.appendChild(el('h2', null, 'Comparez-vous à un expert'));
+      w.appendChild(el('p', null, pend.length ? 'Votre demande attend l’accord de l’expert. Elle apparaîtra ici dès qu’il vous aura accepté.' : 'Suivez un expert pour comparer la répartition de vos placements à la sienne. Il vous faut son code ou son identifiant public.'));
+      if (pend.length) { var l = el('div', 't2List cmpGlass'); pend.forEach(function (x) { l.appendChild(row(exName(x), 'En attente d’accord', null)); }); w.appendChild(l); }
+      w.appendChild(btn('cmpBtn', 'Suivre un expert', function () { openFollow(); }));
+      body.appendChild(w); return;
+    }
+    var box = el('div', 't2Group'); box.appendChild(el('p', 't2Loading', 'Chargement…')); body.appendChild(box);
+    call('GET', exUrl(cur, '/compare')).then(function (d) {
+      if (!box.isConnected) return; paintCompare(box, cur, d);
+    }, function (e) {
+      if (!box.isConnected) return;
+      if (e.status === 404) { expertGone(cur); return; }
+      if (e.status === 403 && e.data && e.data.code === 'compare_off') { S.compare = false; render(); return; }
+      box.textContent = ''; box.appendChild(errBox(e, function () { render(); }));
+    });
+  }
+  function paintCompare(box, cur, d) {
+    box.textContent = ''; var nm = exName(cur), secs = d.bySector || [];
+    var hasMine = secs.some(function (s) { return s.myPct > 0; }), hasEx = secs.some(function (s) { return s.expertPct > 0; });
+    if (!hasMine && !hasEx) { box.appendChild(el('p', 't2Empty', 'Ni vous ni ' + nm + ' n’avez de position pour l’instant.')); return; }
+    var top = secs[0], c1 = btn('t2Total t2Tap cmpGlass', '', function () { openGaps(cur, d); });
+    c1.appendChild(el('small', null, 'Écart par secteur ›')); c1.appendChild(el('b', null, Math.abs(top.diffPoints) >= 0.05 ? top.sector + NB + pts(top.diffPoints) : 'Aucun écart'));
+    c1.appendChild(el('small', null, 'Le plus grand écart avec ' + nm)); box.appendChild(c1);
+    var c2 = btn('t2Total t2Tap cmpGlass', '', function () { openExpertPortfolio(cur); });
+    c2.appendChild(el('small', null, 'Écart global avec ' + nm + ' ›')); c2.appendChild(el('b', null, share(d.globalGapPct)));
+    var items = secs.slice(0, 5).map(function (s, i) { return { label: s.sector, me: s.myPct, ex: s.expertPct, color: shade(i) }; });
+    if (secs.length > 5) { var rest = secs.slice(5); items.push({ label: 'Reste', me: rest.reduce(function (t, s) { return t + s.myPct; }, 0), ex: rest.reduce(function (t, s) { return t + s.expertPct; }, 0), color: 'var(--grey-violet)' }); }
+    [['Moi', 'me'], [nm, 'ex']].forEach(function (k) {
+      var st = el('div', 't2Stack'); st.setAttribute('role', 'img'); st.setAttribute('aria-label', k[0] + ' : ' + items.map(function (it) { return it.label + ' ' + share(it[k[1]]); }).join(', '));
+      items.forEach(function (it) { if (it[k[1]] > 0) { var sg = el('i'); sg.style.width = it[k[1]] + '%'; sg.style.background = it.color; st.appendChild(sg); } });
+      c2.appendChild(st); c2.appendChild(el('small', 't2StackName', k[0]));
+    });
+    var lg = el('div', 't2Dots'); items.forEach(function (it) { var s = el('span'), dt = el('i'); dt.style.background = it.color; s.appendChild(dt); s.appendChild(document.createTextNode(it.label)); lg.appendChild(s); }); c2.appendChild(lg);
+    box.appendChild(c2);
+    if (!hasMine) box.appendChild(el('p', 't2Note', 'Vous n’avez pas encore de position : l’écart est de 50 % et vient seulement de la composition de ' + nm + '. Il diminue dès que vous ajoutez vos positions.'));
+    else if (!hasEx) box.appendChild(el('p', 't2Note', nm + ' n’a aucune position pour l’instant : l’écart est de 50 % et diminuera quand il en ajoutera.'));
+    else box.appendChild(el('p', 't2Note', 'Écart global : la part de votre portefeuille à déplacer, secteur par secteur, pour ressembler à celui de ' + nm + '. Toucher une carte ouvre le détail.'));
+  }
+  // Popup 1 : écarts par secteur puis par valeur (seulement celles que je détiens), puis celles que l'expert n'a pas.
+  function openGaps(cur, d) {
+    var nm = exName(cur), m = popup('Écart avec ' + nm);
+    function section(title, rows, label, empty) {
+      var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', title));
+      if (!rows.length) g.appendChild(el('p', 't2Note', empty));
+      else { var l = el('div', 't2List cmpGlass'); rows.forEach(function (r) { l.appendChild(row(label(r), 'Moi ' + share(r.myPct) + ' · ' + nm + ' ' + share(r.expertPct), pts(r.diffPoints))); }); g.appendChild(l); }
+      m.body.appendChild(g);
+    }
+    var vals = d.byValue || [], bySym = function (r) { return r.symbol; };
+    section('Par secteur (pourcentage du portefeuille)', d.bySector || [], function (r) { return r.sector; }, 'Aucun secteur à comparer.');
+    section('Par valeur (les plus proches d’abord)', vals.filter(function (r) { return r.expertHolds; }), bySym, 'Aucune valeur en commun avec ' + nm + '.');
+    var only = vals.filter(function (r) { return !r.expertHolds; });
+    if (only.length) section('Que ' + nm + ' n’a pas', only, bySym, '');
+    m.body.appendChild(el('p', 't2Note', 'Seulement les valeurs que vous détenez. Écart en points de pourcentage : + si vous en avez davantage.'));
+  }
+  // Popup 2 : répartition de l'expert (camembert du lot 4) puis ses valeurs, par poids décroissant.
+  function openExpertPortfolio(cur) {
+    var nm = exName(cur), m = popup('Répartition de ' + nm);
+    m.render = function () {
+      call('GET', exUrl(cur, '/portfolio')).then(function (d) {
+        m.body.textContent = ''; var ps = d.positions || [];
+        if (!ps.length) { m.body.appendChild(el('p', 't2Empty', nm + ' n’a aucune position pour l’instant.')); return; }
+        m.body.appendChild(pie({ totalCents: d.totalCents, groups: (d.sectors || []).map(function (s) { return { label: s.sector, valueCents: s.valueCents, pct: s.pct }; }) }));
+        var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Valeurs, par poids décroissant'));
+        var l = el('div', 't2List cmpGlass');
+        ps.forEach(function (p) { l.appendChild(row(p.symbol + ' · ' + share(p.weightPct), 'Achetée ' + money(p.costCents), money(p.valueCents), pct(p.performancePct), tone(p.performancePct), function () { openExpertBuys(cur, p); })); });
+        g.appendChild(l); m.body.appendChild(g); m.body.appendChild(el('p', 't2Note', 'Toucher une valeur ouvre ses dates d’achat. Lecture seule.'));
+      }, function (e) {
+        if (e.status === 404) { m.close(); expertGone(cur); return; }
+        m.body.textContent = ''; m.body.appendChild(errBox(e, function () { m.render(); }));
+      });
+    };
+    m.render();
+  }
+  // Popup 3 : dates d'achat d'une valeur de l'expert, avec le prix à l'achat.
+  function openExpertBuys(cur, p) {
+    var nm = exName(cur), m = popup(p.symbol + ' · ' + nm);
+    m.render = function () {
+      call('GET', exUrl(cur, '/positions/' + encodeURIComponent(p.symbol))).then(function (d) {
+        m.body.textContent = '';
+        var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Performance totale')); box.appendChild(el('b', tone(d.performancePct).trim(), pct(d.performancePct)));
+        box.appendChild(el('small', null, d.name + ' · ' + (d.sector || 'Autre'))); m.body.appendChild(box);
+        var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Achats'));
+        var bs = d.purchases || [];
+        if (!bs.length) g.appendChild(el('p', 't2Note', 'Aucun achat à afficher.'));
+        else { var l = el('div', 't2List cmpGlass'); bs.forEach(function (u) { l.appendChild(row(dateLong(u.date), 'Prix à l’achat ' + money2(u.priceCents), money(Math.round(u.quantity * u.priceCents)), qty(u.quantity))); }); g.appendChild(l); }
+        m.body.appendChild(g); m.body.appendChild(el('p', 't2Note', 'Lecture seule.'));
+      }, function (e) {
+        if (e.status === 404 && /Position/.test(e.message)) { m.body.textContent = ''; m.body.appendChild(el('p', 't2Empty', nm + ' ne détient plus cette valeur.')); return; }
+        if (e.status === 404) { m.close(); expertGone(cur); return; }
+        m.body.textContent = ''; m.body.appendChild(errBox(e, function () { m.render(); }));
+      });
+    };
+    m.render();
+  }
+
+  // ---------- Partage : option de comparaison, experts suivis, devenir expert ----------
+  function openShare() {
+    var m = popup('Partage'), data = null, mine = null, err = '', note = '', busy = false;
+    m.render = function () {
+      Promise.all([call('GET', '/api/trade2/experts'), call('GET', '/api/trade2/expert/settings').then(null, function () { return null; })]).then(function (r) { data = r[0]; mine = r[1]; err = ''; paint(); }, function (e) { data = null; err = e.message; paint(); });
+    };
+    function leave(x, pending) {
+      var nm = exName(x);
+      TMT.ui.confirm(pending ? 'Annuler votre demande auprès de ' + nm + ' ?' : 'Vous retirer de ' + nm + ' ? Vous ne verrez plus ses positions.', { ok: pending ? 'Annuler la demande' : 'Me retirer', danger: true }).then(function (yes) {
+        if (!yes) return;
+        call('DELETE', exUrl(x, '')).then(function () { if (S.sel === x.id) S.sel = ''; return refresh2(); }, function (e) { if (e.status === 404) return refresh2(); note = e.message; paint(); });
+      });
+    }
+    function followRow(x, pending) {
+      var r = el('div', 't2Row cmpSepRow'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, exName(x)));
+      mm.appendChild(el('span', null, pending ? 'En attente d’accord · demandé le ' + dateLong(x.requestedAt) : 'Suivi depuis le ' + dateLong(x.consentAt || x.requestedAt)));
+      r.appendChild(mm); var b = btn('t2Leave', pending ? 'Annuler' : 'Se retirer', function () { leave(x, pending); }); b.setAttribute('aria-label', (pending ? 'Annuler la demande auprès de ' : 'Se retirer de ') + exName(x)); r.appendChild(b); return r;
+    }
+    function paint() {
+      m.body.textContent = '';
+      var sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, 'Me comparer à des experts')); mm.appendChild(el('span', null, 'Ajoute l’onglet Expert'));
+      var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = S.compare; cb.disabled = busy; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Me comparer à des experts');
+      tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); sw.appendChild(mm); sw.appendChild(tg);
+      cb.addEventListener('change', function () {
+        busy = true; note = ''; cb.disabled = true;
+        call('PUT', '/api/trade2/prefs', { compareEnabled: cb.checked }).then(function () { busy = false; if (S.tab === 'expert' && !cb.checked) S.tab = 'portefeuille'; return refresh2(); }, function (e) { busy = false; note = e.message; paint(); });
+      });
+      var l0 = el('div', 't2List cmpGlass'); l0.appendChild(sw); m.body.appendChild(l0);
+      m.body.appendChild(el('p', 't2Note', S.compare ? 'Vous pouvez suivre des experts et comparer votre répartition à la leur.' : 'Désactivée : aucun onglet Expert et aucune donnée d’expert à l’écran.'));
+      if (note || err) { var w = el('p', 't2Msg err', note || err); w.setAttribute('role', 'alert'); m.body.appendChild(w); }
+      if (S.compare) m.body.appendChild(TMT.ui.addBtn('Suivre un expert', function () { openFollow(); }));
+      if (data && (data.experts.length || data.pending.length)) {
+        var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Experts suivis'));
+        var l = el('div', 't2List cmpGlass'); data.experts.forEach(function (x) { l.appendChild(followRow(x, false)); }); data.pending.forEach(function (x) { l.appendChild(followRow(x, true)); });
+        g.appendChild(l); if (!S.compare) g.appendChild(el('p', 't2Note', 'Vous pouvez vous retirer à tout moment, même si la comparaison est désactivée.')); m.body.appendChild(g);
+      } else if (!data && !err) m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
+      var g2 = el('div', 't2Group'), l2 = el('div', 't2List cmpGlass');
+      l2.appendChild(row('Devenir expert', mine && mine.enabled ? 'Partage actif · ' + (mine.followersCount || 0) + (mine.followersCount > 1 ? ' abonnés' : ' abonné') + (mine.pendingCount ? ' · ' + mine.pendingCount + (mine.pendingCount > 1 ? ' demandes' : ' demande') : '') : 'Partager mes positions avec d’autres', null, null, null, openExpert));
+      g2.appendChild(l2); m.body.appendChild(g2);
+    }
+    m.render(); paint();
+  }
+
+  function consentRow(text, onChange) {
+    var l = el('label', 't2Consent'), c = el('input'); c.type = 'checkbox'; c.addEventListener('change', function () { onChange(c.checked); });
+    l.appendChild(c); l.appendChild(el('span', null, text)); return l;
+  }
+  // Suivre un expert : code ou identifiant public + case de consentement obligatoire.
+  function openFollow() {
+    var F = { code: '', ok: false };
+    return formWindow('Suivre un expert', function (box, refresh) {
+      box.appendChild(el('p', 't2Note', 'Saisissez le code ou l’identifiant public que l’expert vous a remis. Selon son réglage, il vous accepte ou vous laisse entrer avec son code.'));
+      var c = input('', 'TR-XXXX-XXXX-XXXX-XXXX', null, 64); c.setAttribute('autocapitalize', 'characters'); c.spellcheck = false; c.addEventListener('input', function () { F.code = c.value; refresh(); });
+      box.appendChild(field('Code ou identifiant de l’expert', c));
+      box.appendChild(el('p', 't2Note', 'L’expert verra votre prénom. Vous verrez ses positions. Vous pourrez vous retirer à tout moment.'));
+      box.appendChild(consentRow('Vous acceptez que l’expert voie votre prénom.', function (v) { F.ok = v; refresh(); }));
+    }, 'Suivre', function () { return !F.code.trim() ? 'Il manque le code' : !F.ok ? 'Cochez la case pour continuer' : ''; }, function () {
+      var v = F.code.trim(), compact = v.replace(/[\s-]/g, '').toUpperCase(), data = { consent: true };
+      if (/^TR[A-Z0-9]{16}$/.test(compact)) data.code = v; else data.expertId = v;
+      return call('POST', '/api/trade2/experts/follow', data).then(function (r) {
+        var nm = r.displayName || 'l’expert';
+        S.msg = r.status === 'accepted' ? 'Vous suivez ' + nm + '.' : 'Demande envoyée à ' + nm + ' : en attente de son accord.'; S.msgErr = false; clearTimeout(msgTimer); msgTimer = setTimeout(function () { S.msg = ''; render(); }, 6000);
+        if (r.status === 'accepted') { S.tab = 'expert'; S.sel = r.id; }
+      });
+    });
+  }
+
+  // Devenir expert : activation (consentement explicite), réglages, abonnés. Le code n'est montré qu'une fois, dans sa propre fenêtre (jamais rechargé).
+  function openCode(res) {
+    var m = popup('Votre code de partage');
+    function copyBtn(text, label, done, cls) { var b = btn(cls, label, function () { copyText(text, function () { b.textContent = done; setTimeout(function () { b.textContent = label; }, 3000); }); }); return b; }
+    var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Code à communiquer (mode « Avec mon code »)')); box.appendChild(el('b', 't2Code', res.code)); m.body.appendChild(box);
+    m.body.appendChild(copyBtn(res.code, 'Copier le code', 'Code copié', 'cmpBtn'));
+    m.body.appendChild(el('p', 't2Note', 'Ce code ne sera plus jamais affiché : copiez-le maintenant. Vous pourrez en générer un nouveau ; l’ancien et l’identifiant public changeront alors.'));
+    var b2 = el('div', 't2Total cmpGlass'); b2.appendChild(el('small', null, 'Identifiant public (mode « Sur invitation »)')); b2.appendChild(el('b', 't2Code', res.publicId)); m.body.appendChild(b2);
+    m.body.appendChild(copyBtn(res.publicId, 'Copier l’identifiant', 'Identifiant copié', 'cmpBtn cmpBtnIdle'));
+    m.body.appendChild(el('p', 't2Note', 'Vos abonnés voient vos positions et votre nom d’affichage, jamais votre nom de famille ni vos données personnelles.'));
+  }
+  function openExpert() {
+    var m = popup('Devenir expert');
+    function saveBar(label, check, save, done) {
+      var msg = el('p', 't2Msg err'), ok = btn('cmpBtn', label); msg.setAttribute('role', 'alert'); m.body.appendChild(msg); m.body.appendChild(ok);
+      function refresh() { var w = check(); ok.textContent = w || label; ok.disabled = !!w; ok.classList.toggle('cmpBtnInactif', !!w); }
+      TMT.ui.dockEnregistrer(ok, m.veil);
+      ok.addEventListener('click', function () { ok.disabled = true; msg.textContent = ''; save().then(done, function (e) { msg.textContent = e.message; refresh(); }); });
+      refresh(); return refresh;
+    }
+    function modeSeg(F, refresh) {
+      var wrap = el('div', 't2Field'), note = el('p', 't2Note'); wrap.appendChild(el('span', 't2FieldLabel', 'Qui peut me suivre'));
+      function paintNote() { note.textContent = F.mode === 'code' ? 'Quiconque a votre code vous suit d’emblée : le code remis vaut accord.' : 'Vous acceptez ou refusez chaque personne qui demande à vous suivre.'; }
+      wrap.appendChild(seg('Qui peut me suivre', [['invitation', 'Sur invitation'], ['code', 'Avec mon code']], function () { return F.mode; }, function (v) { F.mode = v; paintNote(); refresh(); }));
+      wrap.appendChild(note); paintNote(); return wrap;
+    }
+    function paintForm(cfg) {
+      m.body.textContent = '';
+      var on = !!cfg.enabled; m.render = on ? load1 : null; // activation : jamais de rechargement (le code est affiché dans sa propre fenêtre)
+      var F = { name: on ? cfg.displayName : '', mode: on ? cfg.mode : 'invitation', ok: false }, fields = el('div', 't2Fields'), refresh = function () {};
+      m.body.appendChild(fields);
+      if (!on) fields.appendChild(el('p', 't2Note', 'Devenez expert pour partager vos positions (valeurs, poids, quantités, dates et prix d’achat) avec les personnes de votre choix. Elles ne voient jamais votre nom de famille ni vos autres données.'));
+      var ni = input(F.name, 'Votre prénom ou un pseudo', null, 40); ni.addEventListener('input', function () { F.name = ni.value; refresh(); }); fields.appendChild(field('Nom d’affichage', ni));
+      fields.appendChild(modeSeg(F, function () { refresh(); }));
+      if (!on) fields.appendChild(consentRow('Vous acceptez que les personnes autorisées voient vos positions. Vous pourrez désactiver le partage à tout moment.', function (v) { F.ok = v; refresh(); }));
+      if (on) {
+        var l = el('div', 't2List cmpGlass'), idr = row('Identifiant public', null, cfg.publicId, null, null, function () { copyText(cfg.publicId, function () { var b = idr.querySelector('.t2End b'); b.textContent = 'Copié'; setTimeout(function () { b.textContent = cfg.publicId; }, 2500); }); }, true);
+        l.appendChild(idr);
+        l.appendChild(row('Mes abonnés', (cfg.followersCount || 0) + (cfg.followersCount > 1 ? ' abonnés' : ' abonné') + (cfg.pendingCount ? ' · ' + cfg.pendingCount + (cfg.pendingCount > 1 ? ' demandes' : ' demande') : ''), null, null, null, openFollowers));
+        l.appendChild(row('Régénérer le code', 'L’ancien code et l’identifiant public changent', null, null, null, function () {
+          TMT.ui.confirm('Régénérer le code ? L’ancien code et l’identifiant public ne fonctionneront plus ; vos abonnés actuels restent.', { ok: 'Régénérer', danger: true }).then(function (yes) {
+            if (!yes) return;
+            call('PUT', '/api/trade2/expert/settings', { regenerateCode: true }).then(function (r) { m.close(); openCode(r); return refresh2(); }, function (e) { flash(e.message, true); });
+          });
+        }));
+        fields.appendChild(l);
+        var dr = el('div', 't2Danger'); dr.appendChild(el('span', null, 'Désactiver le partage'));
+        dr.appendChild(TMT.ui.removeBtn(function () {
+          TMT.ui.confirm('Désactiver le partage ? Vos abonnés seront retirés et ne verront plus vos positions.', { ok: 'Désactiver', danger: true }).then(function (yes) {
+            if (!yes) return;
+            call('PUT', '/api/trade2/expert/settings', { enabled: false }).then(function () { m.close(); return refresh2(); }, function (e) { flash(e.message, true); });
+          });
+        }, 'Désactiver le partage'));
+        fields.appendChild(dr);
+        refresh = saveBar('Enregistrer', function () { return !F.name.trim() ? 'Il manque le nom' : (F.name.trim() === cfg.displayName && F.mode === cfg.mode) ? 'Enregistrer' : ''; },
+          function () { return call('PUT', '/api/trade2/expert/settings', { displayName: F.name.trim(), mode: F.mode }); }, function () { m.close(); return refresh2(); });
+      } else {
+        refresh = saveBar('Activer le partage', function () { return !F.name.trim() ? 'Il manque le nom' : !F.ok ? 'Cochez la case pour continuer' : ''; },
+          function () { return call('PUT', '/api/trade2/expert/settings', { enabled: true, consent: true, displayName: F.name.trim(), mode: F.mode }); }, function (r) { m.close(); openCode(r); return refresh2(); });
+      }
+    }
+    function load1() {
+      m.body.textContent = ''; m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
+      call('GET', '/api/trade2/expert/settings').then(paintForm, function (e) { m.body.textContent = ''; m.body.appendChild(errBox(e, load1)); });
+    }
+    load1();
+  }
+  // Mes abonnés (prénom seulement) : accepter, refuser, retirer.
+  function openFollowers() {
+    var m = popup('Mes abonnés'), note = '', last = null;
+    function act(method, url) { return call(method, url).then(function () { note = ''; return refresh2(); }, function (e) { note = e.message; paint(); }); }
+    m.render = function () { call('GET', '/api/trade2/expert/followers').then(function (d) { last = d.followers || []; note = ''; paint(); }, function (e) { m.body.textContent = ''; m.body.appendChild(errBox(e, m.render)); }); };
+    function frow(f, pending) {
+      var r = el('div', 't2Row cmpSepRow t2Fol'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, f.name || 'Abonné'));
+      mm.appendChild(el('span', null, pending ? 'Demande du ' + dateLong(f.requestedAt) : 'Depuis le ' + dateLong(f.consentAt || f.requestedAt))); r.appendChild(mm);
+      var a = el('span', 't2Acts'), base = '/api/trade2/expert/followers/' + encodeURIComponent(f.id);
+      function b(txt, fn) { var x = btn('t2Leave', txt, fn); x.setAttribute('aria-label', txt + ' ' + (f.name || 'l’abonné')); return x; }
+      if (pending) { a.appendChild(b('Accepter', function () { act('POST', base + '/accept'); })); a.appendChild(b('Refuser', function () { act('POST', base + '/refuse'); })); }
+      else a.appendChild(b('Retirer', function () { TMT.ui.confirm('Retirer ' + (f.name || 'cet abonné') + ' ? Cette personne ne verra plus vos positions.', { ok: 'Retirer', danger: true }).then(function (yes) { if (yes) act('DELETE', base); }); }));
+      r.appendChild(a); return r;
+    }
+    function paint() {
+      var list = last || []; m.body.textContent = '';
+      if (note) { var w = el('p', 't2Msg err', note); w.setAttribute('role', 'alert'); m.body.appendChild(w); }
+      var pend = list.filter(function (f) { return f.status === 'pending'; }), acc = list.filter(function (f) { return f.status === 'accepted'; });
+      if (!list.length) m.body.appendChild(el('p', 't2Empty', 'Personne ne vous suit pour l’instant.'));
+      [['Demandes en attente', pend, true], ['Abonnés', acc, false]].forEach(function (s) {
+        if (!s[1].length) return; var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', s[0])); var l = el('div', 't2List cmpGlass'); s[1].forEach(function (f) { l.appendChild(frow(f, s[2])); }); g.appendChild(l); m.body.appendChild(g);
+      });
+      m.body.appendChild(el('p', 't2Note', 'Vos abonnés ne voient que vos positions et votre nom d’affichage. Vous pouvez en retirer à tout moment.'));
+    }
+    m.body.appendChild(el('p', 't2Loading', 'Chargement…')); m.render();
+  }
+  // Échap ferme la fenêtre du dessus (le menu ouvert et les confirmations gardent la priorité).
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || page.classList.contains('hidden') || !live.length) return;
+    if (document.querySelector('.cmpConfirmVeil:not(.t2Veil)') || document.querySelector('.t2Pick.open')) return;
+    live[live.length - 1].close();
+  });
+
   // ---------- ouverture / fermeture ----------
   function buildHeader() {
     head.textContent = '';
@@ -807,7 +1133,7 @@
     page.classList.add('hidden'); clearTimeout(msgTimer); S.msg = '';
     live.slice().forEach(function (m) { m.close(); });
     document.querySelectorAll('.t2Veil').forEach(function (v) { v.remove(); });
-    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; // aucune donnée financière gardée une fois la page fermée
+    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.experts = { experts: [], pending: [] }; S.sel = ''; // aucune donnée financière gardée une fois la page fermée
     body.textContent = '';
   }
   document.addEventListener('click', function (e) { // un volet de la barre ou une autre ligne du tiroir : la page se ferme
