@@ -3239,4 +3239,22 @@ CREATE INDEX IF NOT EXISTS idx_capitale_payout_lines_payout ON capitale_payout_l
 // Total du quart au moment de la validation de la paie : sert à signaler (discrètement, dans l'Historique) un quart modifié APRÈS la paie ; la répartition validée ne change pas.
 if (tableExists('capitale_shifts') && !columnExists('capitale_shifts', 'paidCents')) db.exec('ALTER TABLE capitale_shifts ADD COLUMN paidCents INTEGER');
 
+// 22 déc. 2026 — Capitale, lot 5 « Réglages » (docs/produit/capitale-visuels/, images 25 à 31). Logique : server/lib/capitale-reglages.js. Additif, idempotent.
+// capitale_prefs : réglages PERSONNELS globaux de Capitale (visibilité du revenu, arrondi des heures, période affichée, définition du quart, pourboires, activités liées à Capitale et à Trade, couleur des anneaux).
+// Une activité retirée libère le lien (ON DELETE SET NULL) ; rien d'autre n'est supprimé. La devise reste par activité (capitale_activities.currency).
+db.exec(`
+CREATE TABLE IF NOT EXISTS capitale_prefs (
+  userId TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  revenueVisible INTEGER NOT NULL DEFAULT 1,
+  hoursRounding INTEGER NOT NULL DEFAULT 0,
+  period TEXT NOT NULL DEFAULT 'week',
+  shiftDef TEXT NOT NULL DEFAULT 'punch',
+  tipsEnabled INTEGER NOT NULL DEFAULT 1,
+  capitaleActivityId INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+  tradeActivityId INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+  color TEXT NOT NULL DEFAULT '',
+  updatedAt TEXT NOT NULL
+);
+`);
+
 module.exports = db;

@@ -186,6 +186,7 @@ const SUITE_FILES = [
   'trade2-experts-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-capitale-patrimoine.js',
+  'fonctionnel-capitale-reglages.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
   'fonctionnel-exactitude.js',

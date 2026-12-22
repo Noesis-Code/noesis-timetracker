@@ -4,7 +4,8 @@ const db = require('../db');
 
 // Un seul endroit à changer pour décider quels modules un NOUVEAU compte reçoit (décision d'Émilien en attente : tout actif pour l'instant).
 // Ensembles A et B actifs ; Communauté et Profil (optionnels) inactifs.
-const NEW_ACCOUNT_DEFAULT_MODULES = ['stats', 'stats-tasks', 'roadmap', 'sharing', 'calendar', 'ai', 'notifications'];
+// Capitale (lot 5, 22 déc. 2026) : actif par défaut pour tous, comme avant l'interrupteur (aucun compte existant ne perd l'accès, données conservées même éteint) ; « Trade » (trade2) reste réservé à sa liste d'ids.
+const NEW_ACCOUNT_DEFAULT_MODULES = ['stats', 'stats-tasks', 'roadmap', 'sharing', 'calendar', 'ai', 'notifications', 'capitale'];
 
 // Ensembles (décision d'Émilien, étendue le 26 oct. 2026) : au moins UN des trois doit rester actif (Chrono, dans core, fait partie de A côté produit).
 // A « Chrono » : statistiques du chrono / feuille de temps. B « Feuille de route » : statistiques des tâches + Feuille de route. C « Horaire » : horaires du personnel.
@@ -17,7 +18,7 @@ const BUNDLES = {
 // Repli d'un état stocké sans aucun ensemble actif : on rallume les deux ensembles historiques (Horaire reste un choix explicite).
 const FALLBACK_BUNDLES = ['time', 'tasks'];
 // Optionnels, indépendants des ensembles.
-const OPTIONAL = ['community', 'profile', 'trade', 'trade2'];
+const OPTIONAL = ['community', 'profile', 'trade', 'trade2', 'capitale'];
 // Communauté et Profil vont ensemble (un seul module côté usage) : les deux clés sont toujours égales.
 const LINKED = ['community', 'profile'];
 function linkPair(m, preferred) {
@@ -39,7 +40,8 @@ const MODULES = {
   ai: { label: 'Assistant IA', requires: ['roadmap'] },
   notifications: { label: 'Notifications', requires: [] },
   trade: { label: 'Trade Tracker', requires: [] },
-  trade2: { label: 'Trade', requires: [] },
+  trade2: { label: 'Trade', requires: [] }, // « Trade » de Capitale (lot 5) : indépendant de « Capitale », aucun des deux ne dépend de l'autre
+  capitale: { label: 'Capitale', requires: [] },
   horaire: { label: 'Horaire', requires: [] },
   offer1: { label: 'Offre payante', requires: ['roadmap', 'ai'] },
 };
