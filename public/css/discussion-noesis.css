@@ -107,3 +107,4 @@
 .dnCard.dnEmb .dnBar .cmpSend { width: var(--bar-h, 52px); height: var(--bar-h, 52px); } /* l'envoi prend la place du N : même rond, même position, dans la bulle d'écriture */
 .dnCard.dnEmb .dnChips { right: 16px; }
 .dnCard.dnEmb .dnMenu { top: 0; }
+.dnCard.dnEmb .dnThread { bottom: 104px; padding-bottom: 12px; } /* le fil s'arrête au-dessus de la ligne des deux points et de la barre d'écriture : jamais dessous */
