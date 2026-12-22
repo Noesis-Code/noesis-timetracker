@@ -369,7 +369,10 @@ function buildUserExport(userId) {
   // Capitale, lot 1 : paramétrage de paie par activité et montants des quarts (en centimes).
   const capitale = has('capitale_activities') ? {
     activities: rows('SELECT activityId, enabled, hourlyCents, tipsOn, tipMode, extraOn, currency, sinceDate, updatedAt FROM capitale_activities WHERE userId = ? ORDER BY activityId', userId),
-    shifts: rows('SELECT timeEntryId, activityId, hourlyCents, wageManualCents, wageCents, tipMode, tipInputCents, tipCents, extraCents, currency, status, createdAt, updatedAt FROM capitale_shifts WHERE userId = ? ORDER BY timeEntryId', userId),
+    shifts: rows('SELECT timeEntryId, activityId, hourlyCents, wageManualCents, wageCents, tipMode, tipInputCents, tipCents, extraCents, currency, status, paidCents, createdAt, updatedAt FROM capitale_shifts WHERE userId = ? ORDER BY timeEntryId', userId),
+    paie: rows('SELECT activityId, mode, every, unit, firstDate, per, days, month, dates, doneThrough, updatedAt FROM capitale_paie WHERE userId = ? ORDER BY activityId', userId), // lot 3 : fréquence de paie
+    payouts: rows('SELECT id, activityId, payDate, prevDate, periodFrom, periodTo, currency, status, wageCents, tipCents, extraCents, confirmedAt, createdAt FROM capitale_payouts WHERE userId = ? ORDER BY id', userId),
+    payoutLines: rows('SELECT payoutId, kind, dest, amountCents, units FROM capitale_payout_lines WHERE userId = ? ORDER BY id', userId), // répartition validée de chaque paie
   } : null;
   // Module « Management » : un document JSON par activité (personnel, tâches, objectifs, journal), tel que stocké ; l'ancien document du compte (activityId null) tant qu'il n'a pas été repris.
   const mgmtParse = (r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } return { activityId: r.activityId == null ? null : r.activityId, version: r.version, updatedAt: r.updatedAt, doc }; };
