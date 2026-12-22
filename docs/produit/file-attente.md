@@ -15,3 +15,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - management | Gaspard | EN COURS | ? | à valider par Émilien ; docs/fonctionnalites/management.md
 - capitale | Gaspard | SUR STAGING (22 déc.) | docs/produit/capitale-fonctionnement.html,docs/produit/capitale-visuels | carte + 57 images du parcours (docs seulement, pas de code) ; Émilien valide le principe et l'intégration de Trade (relais Gaspard, 21 déc.) ; DECISIONS.md du 7 déc. à aligner par Émilien
 - trade-explication | Gaspard | SUR STAGING | docs/trade | image objectifs/besoins/limites validée par Émilien le 20 déc. 2026 14h55 (cité par Gaspard) ; code Trade toujours bloqué : DECISIONS.md non modifié
+- trade-maquette | Gaspard | SUR STAGING (22 déc.) | docs/trade | maquette du module Trade (documents seulement, aucun code) ; à valider par Émilien avant tout code ; version commentable : artefact claude.ai
