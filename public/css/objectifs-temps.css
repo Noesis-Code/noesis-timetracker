@@ -179,7 +179,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* Points des courbes (19 déc. 2026) : repris du graphique du temps de main (renderChart) : rayon 4, couleur de la courbe, liseré de 2 px de la couleur du fond de carte. */
 .otDot { stroke: var(--card, var(--bg)); stroke-width: 2; }
 
-/* Mon temps, fréquence Jour (19 déc. 2026) : la seconde barre des pas (1 heure · 30 min · 15 min), même verre (.cmpGlass), posée au-dessus de la rangée du bas ; elle ne répète jamais la fréquence. */
+/* Mon temps, fréquence Jour (19 déc. 2026) : la seconde barre des intervalles (1H · 30M · 15M), même verre (.cmpGlass), posée au-dessus de la rangée du bas ; elle ne répète jamais la fréquence. */
 .otGridH { stroke: var(--text); stroke-opacity: .07; stroke-width: 1; }
 
 .otPasRow { flex-wrap: wrap; } /* pas (facultatif) de la fréquence : trois choix, à la ligne si l'écran est étroit */
@@ -209,7 +209,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibN.on { display: flex; }
 .otBibNIc { display: block; width: 100%; height: 100%; }
 .otBibNIc svg { width: 100%; height: 100%; }
-:root.otBibOpen #noesisDiscussion { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
+:root.otBibOpen #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
 /* Modèle : tableau variables × scénarios et une phrase par scénario */
 .scGrid { margin: 0 0 8px; }
 .scGridRow { display: grid; align-items: center; gap: 8px; min-height: 52px; }
@@ -218,3 +218,12 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scGridName { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otModIn.scCell { min-height: 44px; padding: 0 8px; text-align: center; color: var(--purple); } /* nombre modifiable = violet (R54) */
 .scResLine { margin: 4px 0; }
+
+/* Maquette v4 option C (22 déc. 2026) : rangée [+] [Analyse | Modèle] [lettre de fréquence] [N] ; la feuille s'arrête au-dessus de la barre, qui reste visible et touchable ; le N ouvre la discussion au-dessus de la feuille. */
+.otMode { flex: 1; min-width: 0; height: var(--bar-h, 52px); display: flex; align-items: center; justify-content: center; gap: 0; }
+.otModeBtn { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text-light); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otModeBtn.on { color: var(--text); }
+.otModeBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otTime { min-width: 44px; width: var(--bar-h, 52px); padding: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; }
+.otSheet.otBib { height: calc(75% - var(--tabbar-h, 76px)); bottom: var(--tabbar-h, 76px); border-radius: 24px; }
+.otDim.otDimBib { bottom: var(--tabbar-h, 76px); }

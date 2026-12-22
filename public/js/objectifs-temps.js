@@ -290,10 +290,11 @@
   // ---------- Mon temps (19 déc. 2026) : fréquence Jour = une barre flottante par session du Chrono, posée à l'heure où elle a eu lieu, sur 24 h fixes (minuit en bas) ; une session qui chevauche minuit est coupée en deux ; les secteurs ne s'affichent jamais (la couleur est celle du pôle) ----------
   // pas = [clé, libellé, valeur, repère d'étiquette] : en Jour, la valeur est le pas des graduations (en heures, axe 0→24 h) ; ailleurs, la valeur est la longueur d'UNE unité (en jours) et l'axe va de 0 au nombre d'unités du cadre (semaine 0→7, 0→14, 0→84 ; période 0→4, 0→28, 0→56 ; année 0→13, 0→52, 0→364)
   var PAS = {
-    J: [['H', '1 heure', 1, 3], ['M', '30 min', .5, 3], ['Q', '15 min', .25, 3]],
-    S: [['D', 'par jour', 1, 1], ['M', 'par demi-journée', .5, 2], ['H', 'par 2 heures', 1 / 12, 12]],
-    P: [['S', 'par semaine', 7, 1], ['D', 'par jour', 1, 7], ['M', 'par demi-journée', .5, 14]],
-    A: [['P', 'par période', 28, 1], ['S', 'par semaine', 7, 4], ['D', 'par jour', 1, 28]]
+    // TABLE À CORRIGER ICI : libellés des intervalles (façon TradingView, numéro collé à la lettre : M minutes, H heures, J jour, S semaine, P période) ; affichés du plus court au plus long
+    J: [['H', '1H', 1, 3], ['M', '30M', .5, 3], ['Q', '15M', .25, 3]],
+    S: [['D', '1J', 1, 1], ['M', '1/2J', .5, 2], ['H', '2H', 1 / 12, 12]],
+    P: [['S', '1S', 7, 1], ['D', '1J', 1, 7], ['M', '1/2J', .5, 14]],
+    A: [['P', '1P', 28, 1], ['S', '1S', 7, 4], ['D', '1J', 1, 28]]
   }, FL = { J: 1, S: 7, P: 28, A: 364 }; // durée d'un cadre, en jours
   function isCH() { return st.param === 'chrono' || st.param === 'mesures'; } /* tracé dédié des courbes datées (Chrono, ou Mesures cochées) */
   function sessOn() { return st.param === 'chrono' && !st.model && !!st.pas[st.scale]; } // le pas est facultatif : sans pas, le graphique reste celui d'avant (un point ou une barre agrégé par pas de fréquence)
@@ -717,7 +718,7 @@
   function oneShown() { for (var i = 0; i < st.acts.length; i++) if (isOn(st.acts[i].id)) return st.acts[i]; return null; }
   function renderPill() {
     if (!pill) return;
-    nameEl.textContent = tr('Bibliothèque'); /* un seul bouton sur le graphique : il ouvre la Bibliothèque (variables, modèles) */
+    modeBtns.forEach(function (b) { var on = (st.bib || 'var') === b.getAttribute('data-k'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   }
   function renderBubble() {
     if (!bubAct) return;
@@ -729,7 +730,7 @@
     var r1 = el('span', 'otDotRow'), r2 = top ? el('span', 'otDotRow') : null;
     dots.slice(0, nd).forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
     badgeEl.appendChild(r1); if (r2) badgeEl.appendChild(r2);
-    timeBtn.textContent = tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1]);
+    timeBtn.textContent = st.scale; timeBtn.setAttribute('aria-label', tr('Fréquence') + ' : ' + tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1])); /* une seule lettre (J S P A), comme TradingView */
   }
   function applySel() { // après un changement d'activités affichées
     prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actRefresh(); if (st.sheet === 'par') parSheet(); draw();
@@ -754,9 +755,11 @@
     document.addEventListener('pointerup', fin); document.addEventListener('pointercancel', function () { dn = false; window.clearTimeout(tm); lp = false; });
     bubAct.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
+  var modeBtns = [];
+  function setMode(k) { st.bib = k; scSync(); renderPill(); st.selBar = null; st.cross = null; prepare(); draw(); kick(); } // Analyse : les variables enregistrées cochées ; Modèle : les modèles tracés
   function bindPill() { // une seule mesure (Chrono) : la bulle ne se glisse plus, un toucher ouvre la feuille
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    pill.addEventListener('click', function () { st.bib = st.bib || 'var'; parSheet(); modLoad().then(function () { if (st.sheet === 'par' && st.bib === 'mod') parSheet(); }); });
+    modeBtns.forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-k'); if (k !== (st.bib || 'var')) { setMode(k); if (st.sheet === 'par') parSheet(); return; } parSheet(); modLoad().then(function () { if (st.sheet === 'par' && st.bib === 'mod') parSheet(); }); }); }); // toucher le mode actif ouvre sa feuille, toucher l'autre le choisit
   }
   function setParam(v) {
     window.setTimeout(renderSeg, 0);
@@ -781,7 +784,7 @@
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
     st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
-    var bib = kind === 'par' || kind === 'mes'; sheet.classList.toggle('otBib', bib); bibN(bib); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
+    var bib = kind === 'par' || kind === 'mes'; sheet.classList.toggle('otBib', bib); dim.classList.toggle('otDimBib', bib); bibN(bib); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
     dim.classList.toggle('otDimClear', kind === 'mod'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
@@ -791,7 +794,7 @@
   }
   var bibNEl = null;
   function bibN(on) { // N de la discussion Noèsis, flottant au-dessus de la Bibliothèque (le seul écran qui en porte un) ; même icône que la barre des volets
-    if (on && !bibNEl) {
+    if (false && on && !bibNEl) {
       bibNEl = el('button', 'otBibN'); bibNEl.type = 'button'; bibNEl.setAttribute('aria-label', tr('Noèsis'));
       var src = document.getElementById('tabbarAi'), ic = src && src.querySelector('svg'); if (ic) { var w = el('span', 'otBibNIc'); w.innerHTML = ic.outerHTML.split('tabAiHole').join('bibAiHole'); bibNEl.appendChild(w); }
       bibNEl.addEventListener('click', function () { if (TMT.discussionNoesis) TMT.discussionNoesis.open(); }); document.body.appendChild(bibNEl);
@@ -917,15 +920,15 @@
   }
   function freqSheet() {
     var f = el('div', 'otStyle'), p = el('div', 'otStyle otPasRow'), cur = st.pas[st.scale];
-    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
-    (PAS[st.scale] || []).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale]) { st.cstyle = 'B'; renderSeg(); } if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
-    showSheet('time', tr('Fréquence'), [el('div', 'otLabel', tr('Fréquence')), f, el('div', 'otLabel', tr('Pas (facultatif)')), p]);
+    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), c[0]); b.setAttribute('aria-label', tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
+    (PAS[st.scale] || []).slice().sort(function (x, y) { return x[2] - y[2]; }).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale]) { st.cstyle = 'B'; renderSeg(); } if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
+    showSheet('time', tr('Fréquence'), [el('div', 'otLabel', tr('Fréquence')), f, el('div', 'otLabel', tr('Intervalle (facultatif)')), p]);
   }
   // ---------- Modèles (22 déc. 2026, « Simulation boucle ») : un modèle = des variables sur mesure { nom, formule } calculées mois par mois (boucle.js), sans date. Plusieurs modèles peuvent être tracés ensemble : chacun montre sa courbe choisie. ----------
   var TONES = ['var(--purple)', 'var(--text)', 'var(--text-light)'], DASHES = ['', '7 5', '2 5'];
-  function scSync() { st.model = (st.scenes && st.scenes.length) ? st.scenes : null; }
+  function scSync() { st.model = (st.bib === 'mod' && st.scenes && st.scenes.length) ? st.scenes : null; } // les modèles ne se tracent qu'en mode Modèle
   function scIs(x, m) { return x === m || (!!m.id && x.id === m.id); }
-  function scPut(m) { st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first) { if (st.scale !== 'A') setScale('A'); st.tls = clampLs(Math.max(st.tls, Math.log((m.donnees && m.donnees.mois || 18) * 30.5 / FUT * 1.08))); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ if (st.mode !== 'P') st.ttr = FUT * Math.exp(st.tls); } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
+  function scPut(m) { if (st.bib !== 'mod') { st.bib = 'mod'; renderPill(); } st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first) { if (st.scale !== 'A') setScale('A'); st.tls = clampLs(Math.max(st.tls, Math.log((m.donnees && m.donnees.mois || 18) * 30.5 / FUT * 1.08))); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ if (st.mode !== 'P') st.ttr = FUT * Math.exp(st.tls); } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
   function scDrop(m) { st.scenes = (st.scenes || []).filter(function (x) { return !scIs(x, m); }); scSync(); }
   function scRevert() { // les modèles tracés reviennent à leur version enregistrée ; un modèle jamais enregistré disparaît du tracé
     st.scenes = (st.scenes || []).map(function (x) { return x.id ? (st.modeles || []).filter(function (y) { return y.id === x.id; })[0] || null : null; }).filter(Boolean); scSync();
@@ -954,7 +957,7 @@
     });
     return out;
   }
-  function modLibrary() { st.bib = 'mod'; closeBand(); modLoad().then(function () { parSheet(); }); } // ouvre la Bibliothèque sur l'onglet Modèles
+  function modLibrary() { setMode('mod'); closeBand(); modLoad().then(function () { parSheet(); }); } // ouvre la Bibliothèque sur l'onglet Modèles
   function modEdit(m, base0) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; Enregistrer gris tant que rien n'a changé (R35)
     var sc = TMT.scenarios, base = base0 != null ? base0 : JSON.stringify(sc.corps(m)), msg = el('div', 'otNote hidden'), save = cta(tr('Enregistrer'), 'cmpBtnInactif');
     function changed() { save.classList.toggle('cmpBtnInactif', JSON.stringify(sc.corps(m)) === base); kick(); }
@@ -1017,7 +1020,7 @@
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.msel = { temps: true }; st.msub = {}; st.vq = ''; mesApply(); parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() {
-    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', prev = st.mode === 'P', onMod = st.bib === 'mod', nodes = [bibSeg()].concat(onMod ? modNodes() : mesNodes());
+    var pd = paramDef(), unit = pd && pd.unite ? ' ' + pd.unite : '', prev = st.mode === 'P', onMod = st.bib === 'mod', nodes = onMod ? modNodes() : mesNodes();
     if (onMod) { parShow(nodes, []); return; }
     if (st.param === 'chrono' || st.param === 'mesures') { parShow(nodes, [parReset()]); return; }
     if (nShown() !== 1) { nodes.push(el('div', 'otNote', tr('Choisissez une activité pour régler ses paramètres.'))); parShow(nodes, [parReset()]); return; }
@@ -1075,9 +1078,9 @@
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
     badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);
     timeBtn = el('button', 'otTime cmpGlass'); timeBtn.type = 'button'; timeBtn.setAttribute('aria-label', tr('Fréquence')); timeBtn.addEventListener('click', timeSheet);
-    pill = el('button', 'otMeasure'); pill.type = 'button'; pill.setAttribute('aria-label', tr('Mesure'));
-    nameEl = el('span', 'otMeasureName'); pill.appendChild(nameEl);
-    b1.appendChild(bubAct); b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
+    pill = el('div', 'otMode'); pill.setAttribute('role', 'group'); pill.setAttribute('aria-label', tr('Mode')); nameEl = pill; // sélecteur Analyse | Modèle (maquette v4, option C) : il remplace le bouton « Bibliothèque » ; la bulle des activités ne tient plus dans la rangée
+    modeBtns = [['var', 'Analyse'], ['mod', 'Modèle']].map(function (o) { var b = el('button', 'otModeBtn', tr(o[1])); b.type = 'button'; b.setAttribute('data-k', o[0]); pill.appendChild(b); return b; });
+    b1.appendChild(pill); bub.appendChild(b1); bub.appendChild(timeBtn); // se lit comme une phrase : [activités · mesure] collées, puis la fréquence à droite (16 déc. 2026, Émilien)
     band = el('div', 'otBand cmpGlass');
     bub.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); band.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
     wrap.appendChild(frame);
