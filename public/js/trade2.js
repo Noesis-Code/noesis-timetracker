@@ -1,7 +1,7 @@
-/* Module « Trade » (Trade 2, lot 4 : interface 1, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
- * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Fermeture = croix ✕ (R13). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B4).
+/* Module « Trade » (Trade 2, lots 4 et 5 : interface 1 et Historique, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
+ * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Fermeture = croix ✕ (R13). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
  * Écrans : mise en route (connexion Questrade par jeton), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Paramètres de Trade
- * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
+ * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
  * Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). Composants communs : TMT.ui.closeBtn/confirm/addBtn/editBtn/removeBtn/chev/dockEnregistrer,
  * .cmpSubTabs, .cmpSeg, .cmpBtn, .cmpGlass, .cmpBlockTitle, .cmpSepRow. Le camembert est redessiné ici (donut app.js : cx=cy=50, rayons 46 et 27, classes .pie* de styles.css). */
 (function () {
@@ -167,12 +167,12 @@
     }
     if (onboarding()) { renderWelcome(); return; }
     var tabs = el('div', 'cmpSubTabs'); tabs.setAttribute('role', 'tablist');
-    [['portefeuille', 'Portefeuille'], ['repartition', 'Répartition']].forEach(function (t) {
+    [['portefeuille', 'Portefeuille'], ['repartition', 'Répartition'], ['historique', 'Historique']].forEach(function (t) {
       var b = btn('', t[1], function () { S.tab = t[0]; render(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.tab === t[0] ? 'true' : 'false'); tabs.appendChild(b);
     });
     body.appendChild(tabs);
     if (S.msg) { var m = el('p', 't2Msg' + (S.msgErr ? ' err' : ''), S.msg); m.setAttribute('role', S.msgErr ? 'alert' : 'status'); body.appendChild(m); }
-    if (S.tab === 'portefeuille') renderPortfolio(); else renderAllocation();
+    if (S.tab === 'portefeuille') renderPortfolio(); else if (S.tab === 'historique') renderHistory(); else renderAllocation();
   }
   function row(main, sub, end, endSub, endTone, action, noChev) {
     var r = el(action ? 'button' : 'div', 't2Row cmpSepRow'); if (action) { r.type = 'button'; r.addEventListener('click', action); }
@@ -213,6 +213,13 @@
     body.appendChild(seg('Regroupement', [['sector', 'Par secteur'], ['account', 'Par compte']], function () { return S.by; }, function (v) { S.by = v; render(); }));
     body.appendChild(pie(S.alloc[S.by]));
   }
+  // Teintes du violet cendré par TMT.poleColor (R47), partagées par le camembert et les courbes.
+  function shade(i) {
+    var base = (getComputedStyle(document.documentElement).getPropertyValue('--purple') || '').trim(), rgb = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(base); // --purple est un jeton enregistré : le navigateur le rend en rgb(), TMT.poleColor attend un hexadécimal
+    if (rgb) base = '#' + [1, 2, 3].map(function (k) { return ('0' + (+rgb[k]).toString(16)).slice(-2); }).join('');
+    if (!/^#[0-9a-f]{6}$/i.test(base)) base = '#9C8CC8';
+    return typeof TMT.poleColor === 'function' ? TMT.poleColor(base, i) : base;
+  }
   function slicePath(a0, a1) {
     var cx = 50, cy = 50, ro = 46, ri = 27, big = a1 - a0 > Math.PI ? 1 : 0;
     function pt(r, a) { return (cx + r * Math.cos(a)).toFixed(3) + ' ' + (cy + r * Math.sin(a)).toFixed(3); }
@@ -224,10 +231,7 @@
     if (!groups.length || !total) { wrap.appendChild(el('p', 't2Empty', 'Rien à répartir pour l’instant.')); return wrap; }
     var items = groups.slice(0, 5).map(function (g) { return { label: g.label, value: g.valueCents, pct: g.pct }; });
     if (groups.length > 5) { var rest = groups.slice(5); items.push({ label: 'Reste', value: rest.reduce(function (t, g) { return t + g.valueCents; }, 0), pct: rest.reduce(function (t, g) { return t + g.pct; }, 0), rest: true }); }
-    var base = (getComputedStyle(document.documentElement).getPropertyValue('--purple') || '').trim(), rgb = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(base); // --purple est un jeton enregistré : le navigateur le rend en rgb(), TMT.poleColor attend un hexadécimal
-    if (rgb) base = '#' + [1, 2, 3].map(function (i) { return ('0' + (+rgb[i]).toString(16)).slice(-2); }).join('');
-    if (!/^#[0-9a-f]{6}$/i.test(base)) base = '#9C8CC8';
-    items.forEach(function (it, i) { it.color = it.rest ? 'var(--grey-violet)' : (typeof TMT.poleColor === 'function' ? TMT.poleColor(base, i) : base); });
+    items.forEach(function (it, i) { it.color = it.rest ? 'var(--grey-violet)' : shade(i); });
     var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'pieSvg'); svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Répartition des investissements : ' + items.map(function (it) { return it.label + ' ' + share(it.pct); }).join(', ') + ' — total ' + money(total));
@@ -247,6 +251,291 @@
       r.appendChild(d); r.appendChild(el('span', 'pieLegendLabel', it.label)); r.appendChild(el('span', 'pieLegendValue', share(it.pct))); lg.appendChild(r);
     });
     wrap.appendChild(lg); return wrap;
+  }
+
+  // ---------- Historique : courbes SVG (lot 5) ----------
+  var NS = 'http://www.w3.org/2000/svg';
+  var FREQS = [['court', 'Court · 31 jours'], ['moyen', 'Moyen · 365 jours'], ['long', 'Long · depuis le 1er achat']];
+  var FREQ_SPAN = { court: '31 jours', moyen: '365 jours', long: 'depuis le premier achat' };
+  var BYS = [['sector', 'Secteur'], ['account', 'Moyen d’investissement'], ['value', 'Valeur']];
+  var HOLD_MS = 350, HOLD_SLOP = 8;
+  function svgEl(tag, attrs, text) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+  function dayMon(iso) { var p = String(iso).slice(0, 10).split('-'); return +p[2] + NB + MONTHS[+p[1] - 1]; }
+  function monthYear(iso) { var p = String(iso).slice(0, 10).split('-'); return MONTHS[+p[1] - 1] + NB + p[0]; }
+  function dayNum(iso) { var p = String(iso).slice(0, 10).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5; }
+  function histUrl(freq, by, symbol) { return '/api/trade2/history?freq=' + freq + '&by=' + by + (symbol ? '&symbol=' + encodeURIComponent(symbol) : ''); }
+  function histEmpty(d) { return !d || !d.points || d.points.length < 2 || !d.points.some(function (p) { return p.valueCents > 0; }); }
+  function histEmptyView(box) {
+    box.appendChild(el('p', 't2Empty', 'Aucun historique pour l’instant.'));
+    box.appendChild(el('p', 't2Empty t2EmptyHint', 'L’historique se construit à partir de vos achats : ajoutez une position avec la date de ses achats, ou connectez Questrade.'));
+    box.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); }));
+  }
+  // Échelle à valeurs rondes (en cents, jamais sous 1 $ d'écart) : 1, 2, 2,5 ou 5 fois une puissance de 10.
+  function niceScale(lo, hi) {
+    if (!(hi > lo)) { var c = Math.max(Math.abs(hi), 10000); lo = hi - c * 0.05; hi = hi + c * 0.05; }
+    var raw = (hi - lo) / 3, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), f = raw / mag;
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+    if (step % 100) step = raw <= 100 ? 100 : raw <= 200 ? 200 : 500;
+    var a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, ticks = [];
+    for (var v = a; v <= b + step / 2; v += step) ticks.push(Math.round(v));
+    return { lo: a, hi: b, ticks: ticks };
+  }
+  function sumAt(series, i) { return series.reduce(function (t, s) { return t + s.points[i].valueCents; }, 0); }
+  function chartSummary(series) {
+    var n = series[0].points.length, a = sumAt(series, 0), b = sumAt(series, n - 1);
+    return 'Historique des investissements du ' + dateLong(series[0].points[0].date) + ' au ' + dateLong(series[0].points[n - 1].date) + '. Début : ' + money(a) + '. Fin : ' + money(b) +
+      '. Variation : ' + signed(b - a) + (a > 0 ? ' (' + pct((b - a) / a * 100) + ')' : '') + '.' + (series.length > 1 ? ' Courbes : ' + series.map(function (s) { return s.label; }).join(', ') + '.' : '') +
+      ' Appui long ou flèches gauche et droite pour lire une date.';
+  }
+  function seriesFor(d) {
+    if (d.by === 'value') return [{ label: d.symbol, color: 'var(--purple)', points: d.points }];
+    if (d.series && d.series.length > 1) return d.series.map(function (s, i) { return { label: s.label, color: shade(i), points: s.points }; });
+    return [{ label: 'Total', color: 'var(--purple)', points: d.points }];
+  }
+
+  // Courbe(s) : SVG tracé à la largeur réelle (redessiné si elle change), échelle des montants à droite (marge mesurée, R60), échelle des dates en bas.
+  // Appui long (350 ms) ou maintien à la souris : repère et bulle sous le doigt, qui le suivent ; relâcher les efface. Flèches du clavier = même repère.
+  // cfg : { series: [{ label, color, points: [{ date, valueCents }] }], height, summary, purchases?: [achats], onPurchase?(achat) }
+  function chart(cfg) {
+    var series = cfg.series, n = series[0].points.length, H = cfg.height || 200, W = 0, geo = null, muted = false;
+    var st = { idx: -1, timer: 0, pend: null, on: false };
+    var wrap = el('div', 't2Chart'); wrap.tabIndex = 0; wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-label', cfg.summary); wrap.style.height = H + 'px';
+    var svg = svgEl('svg', { height: H, width: '100%' }); wrap.appendChild(svg);
+    var tip = el('div', 't2Tip'); tip.hidden = true; tip.setAttribute('role', 'status'); wrap.appendChild(tip);
+    var cur = null, dots = [];
+    function draw(labW, retried) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      var all = []; series.forEach(function (s) { s.points.forEach(function (p) { all.push(p.valueCents); }); });
+      var sc = niceScale(Math.min.apply(null, all), Math.max.apply(null, all));
+      labW = labW || Math.max.apply(null, sc.ticks.map(function (t) { return money(t).length; })) * 7.8 + 10;
+      var L = 8, R = Math.max(L + 40, W - labW), T = 16, B = H - 32;
+      function X(i) { return n > 1 ? L + (R - L) * i / (n - 1) : L; }
+      function Y(v) { return B - (v - sc.lo) / (sc.hi - sc.lo) * (B - T); }
+      var maxLab = 0;
+      sc.ticks.forEach(function (t) {
+        svg.appendChild(svgEl('line', { x1: L, x2: R, y1: Y(t).toFixed(1), y2: Y(t).toFixed(1), 'class': t === sc.lo ? 't2Axis' : 't2Grid' }));
+        var tx = svgEl('text', { x: R + 6, y: (Y(t) + 4.5).toFixed(1), 'class': 't2AxisText' }, money(t)); svg.appendChild(tx);
+        maxLab = Math.max(maxLab, tx.getComputedTextLength ? tx.getComputedTextLength() : 0);
+      });
+      if (!retried && maxLab && 6 + maxLab > W - R) { draw(Math.ceil(maxLab) + 10, true); return; } // R60 : un montant n'est jamais coupé, la marge de l'axe s'élargit
+      var d0 = series[0].points[0].date, d1 = series[0].points[n - 1].date, span = dayNum(d1) - dayNum(d0), fmt = span <= 62 ? dayMon : monthYear;
+      var marks = [0, 1, 2];
+      marks.forEach(function (k, j) {
+        var i = Math.round(k * (n - 1) / (marks.length - 1));
+        svg.appendChild(svgEl('text', { x: X(i).toFixed(1), y: H - 8, 'class': 't2AxisText', 'text-anchor': j === 0 ? 'start' : j === marks.length - 1 ? 'end' : 'middle' }, fmt(series[0].points[i].date)));
+      });
+      series.forEach(function (s) {
+        var pts = s.points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.valueCents).toFixed(1); }).join(' ');
+        var ln = svgEl('polyline', { points: pts, 'class': 't2Line', fill: 'none' }); ln.style.stroke = s.color; svg.appendChild(ln);
+        var dot = svgEl('circle', { cx: X(n - 1).toFixed(1), cy: Y(s.points[n - 1].valueCents).toFixed(1), r: 4 }); dot.style.fill = s.color; svg.appendChild(dot);
+      });
+      if (cfg.purchases && cfg.purchases.length) drawPurchases(X, Y, L, R, B, d0, d1);
+      cur = svgEl('line', { y1: T, y2: B, 'class': 't2Cursor' }); cur.style.display = 'none'; svg.appendChild(cur);
+      dots = series.map(function (s) { var c = svgEl('circle', { r: 5, 'class': 't2CursorDot' }); c.style.fill = s.color; c.style.display = 'none'; svg.appendChild(c); return c; });
+      geo = { L: L, R: R, X: X, Y: Y };
+    }
+    // Points d'achat : un cercle par achat ; étiquette (date, parts et prix) posée au-dessus ou en dessous seulement si elle ne recouvre rien.
+    function drawPurchases(X, Y, L, R, B, d0, d1) {
+      var s = series[0], span = Math.max(1, dayNum(d1) - dayNum(d0)), boxes = [], items = [];
+      cfg.purchases.forEach(function (u) {
+        var i = 0; for (var k = 0; k < n; k++) if (s.points[k].date <= u.date) i = k;
+        var x = L + (R - L) * Math.min(1, Math.max(0, (dayNum(u.date) - dayNum(d0)) / span)), y = Y(s.points[i].valueCents);
+        items.push({ u: u, x: x, y: y }); boxes.push({ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9 });
+      });
+      var line = []; // points échantillonnés de la courbe : une étiquette évite de la recouvrir si elle le peut
+      for (var q = 1; q < n; q++) { var ax = X(q - 1), ay = Y(s.points[q - 1].valueCents), bx = X(q), by = Y(s.points[q].valueCents), m = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / 5)); for (var z = 0; z <= m; z++) line.push([ax + (bx - ax) * z / m, ay + (by - ay) * z / m]); }
+      items.forEach(function (it) {
+        var l1 = dateLong(it.u.date), l2 = qty(it.u.quantity) + NB + 'à' + NB + money2(it.u.priceCents), w = Math.max(l1.length, l2.length) * 7.2 + 4;
+        var cands = [['start', 22], ['end', -34], ['end', 22], ['start', -34], ['middle', 22], ['middle', -34], ['end', -74], ['start', -74], ['end', 62], ['start', 62]], tried = [];
+        cands.forEach(function (c) {
+          var tx = it.x + (c[0] === 'start' ? 8 : c[0] === 'end' ? -8 : 0), x0 = c[0] === 'start' ? tx : c[0] === 'end' ? tx - w : tx - w / 2, base = it.y + c[1];
+          var b = { x0: x0, x1: x0 + w, y0: base - 14, y1: base + 21, tx: tx, base: base, anchor: c[0] };
+          if (b.x0 < 0 || b.x1 > R + 2 || b.y0 < 2 || b.y1 > B + 4) return;
+          if (boxes.some(function (o) { return b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0; })) return;
+          b.onLine = line.some(function (pt) { return pt[0] > b.x0 && pt[0] < b.x1 && pt[1] > b.y0 && pt[1] < b.y1; }); tried.push(b);
+        });
+        var pickB = tried.filter(function (b) { return !b.onLine; })[0] || tried[0];
+        if (pickB) {
+          boxes.push(pickB);
+          var t = svgEl('text', { x: pickB.tx.toFixed(1), y: pickB.base.toFixed(1), 'class': 't2BuyText', 'text-anchor': pickB.anchor });
+          t.appendChild(svgEl('tspan', { x: pickB.tx.toFixed(1) }, l1)); t.appendChild(svgEl('tspan', { x: pickB.tx.toFixed(1), dy: 16 }, l2)); svg.appendChild(t);
+        }
+        var g = svgEl('g', { 'class': 't2Buy', tabindex: 0, role: 'button', 'aria-label': 'Achat du ' + dateLong(it.u.date) + ' : ' + l2 });
+        g.appendChild(svgEl('circle', { cx: it.x.toFixed(1), cy: it.y.toFixed(1), r: 22, 'class': 't2BuyHit' }));
+        g.appendChild(svgEl('circle', { cx: it.x.toFixed(1), cy: it.y.toFixed(1), r: 6, 'class': 't2BuyDot' }));
+        function go() { if (!muted && cfg.onPurchase) cfg.onPurchase(it.u); }
+        g.addEventListener('click', go); g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        svg.appendChild(g);
+      });
+    }
+    function show(i, py) {
+      if (!geo) return;
+      i = Math.max(0, Math.min(n - 1, i)); var x = geo.X(i);
+      cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
+      series.forEach(function (s, k) { dots[k].setAttribute('cx', x.toFixed(1)); dots[k].setAttribute('cy', geo.Y(s.points[i].valueCents).toFixed(1)); dots[k].style.display = ''; });
+      tip.textContent = '';
+      tip.appendChild(el('b', null, dateLong(series[0].points[i].date)));
+      series.forEach(function (s) {
+        var r = el('span', 't2TipRow');
+        if (series.length > 1) { var dt = el('span', 't2TipDot'); dt.style.background = s.color; r.appendChild(dt); r.appendChild(el('span', 't2TipLabel', s.label)); }
+        r.appendChild(el('span', 't2TipVal', money(s.points[i].valueCents))); tip.appendChild(r);
+      });
+      tip.hidden = false;
+      var tw = tip.offsetWidth, th = tip.offsetHeight, y = py == null ? geo.Y(series[0].points[i].valueCents) : py;
+      var box = wrap.closest('.trade2Body, .t2CardBody'), room = box ? wrap.getBoundingClientRect().top - box.getBoundingClientRect().top - 4 : 0; // la bulle peut dépasser le haut de la courbe, jamais la zone visible
+      tip.style.left = Math.max(4, Math.min(W - tw - 4, x - tw / 2)) + 'px';
+      tip.style.top = Math.max(-Math.max(0, room), y - th - 20) + 'px';
+      st.idx = i;
+    }
+    function hide() { tip.hidden = true; if (cur) cur.style.display = 'none'; dots.forEach(function (c) { c.style.display = 'none'; }); st.idx = -1; }
+    function at(clientX, clientY) {
+      var r = wrap.getBoundingClientRect(); if (!geo) return;
+      show(Math.round((clientX - r.left - geo.L) / (geo.R - geo.L) * (n - 1)), clientY - r.top);
+    }
+    function stop() {
+      clearTimeout(st.timer); st.timer = 0; st.pend = null;
+      if (st.on) { st.on = false; wrap.classList.remove('t2Holding'); hide(); muted = true; setTimeout(function () { muted = false; }, 80); }
+    }
+    wrap.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      stop(); var p = st.pend = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      st.timer = setTimeout(function () {
+        st.timer = 0; if (st.pend !== p) return; st.on = true; wrap.classList.add('t2Holding');
+        try { wrap.setPointerCapture(p.id); } catch (err) { /* sans capture le repère suit quand même */ }
+        at(p.x, p.y);
+      }, HOLD_MS);
+    });
+    wrap.addEventListener('pointermove', function (e) {
+      if (st.on) { at(e.clientX, e.clientY); return; }
+      if (st.pend && (Math.abs(e.clientX - st.pend.x) > HOLD_SLOP || Math.abs(e.clientY - st.pend.y) > HOLD_SLOP)) { clearTimeout(st.timer); st.timer = 0; st.pend = null; } // le doigt bouge : c'est un défilement, pas un appui long
+    });
+    ['pointerup', 'pointercancel'].forEach(function (ev) { wrap.addEventListener(ev, stop); });
+    wrap.addEventListener('pointerleave', function () { if (!st.on) { clearTimeout(st.timer); st.timer = 0; st.pend = null; } });
+    wrap.addEventListener('touchmove', function (e) { if (st.on) e.preventDefault(); }, { passive: false }); // l'appui long déclenché, le glissement ne fait plus défiler la page
+    wrap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    wrap.addEventListener('keydown', function (e) {
+      if (e.target !== wrap) return;
+      var i = st.idx < 0 ? n - 1 : st.idx, k = e.key;
+      if (k === 'ArrowLeft') i -= e.shiftKey ? 7 : 1; else if (k === 'ArrowRight') i += e.shiftKey ? 7 : 1; else if (k === 'Home') i = 0; else if (k === 'End') i = n - 1;
+      else if (k === 'Escape' && st.idx >= 0) { e.stopPropagation(); hide(); return; } else return;
+      e.preventDefault(); show(i, null);
+    });
+    wrap.addEventListener('blur', hide);
+    function fit() { var w = Math.round(wrap.clientWidth); if (w && w !== W) { W = w; draw(); } }
+    if (typeof ResizeObserver === 'function') { var ro = new ResizeObserver(function () { if (!wrap.isConnected) { ro.disconnect(); return; } fit(); }); ro.observe(wrap); }
+    else requestAnimationFrame(fit);
+    return wrap;
+  }
+
+  // Vue normale : le court terme (31 jours), un seul trait.
+  function renderHistory() {
+    var box = el('div', 't2Group'); box.appendChild(el('p', 't2Loading', 'Chargement…')); body.appendChild(box);
+    call('GET', histUrl('court', 'sector')).then(function (d) {
+      if (!box.isConnected) return; box.textContent = '';
+      if (histEmpty(d)) { histEmptyView(box); return; }
+      var h = el('div', 't2Head'); h.appendChild(el('p', 'cmpBlockTitle', '31 derniers jours'));
+      var fs = btn('t2Link', '⤢ Plein écran', function () { openHistoryFull(); }); fs.setAttribute('aria-label', 'Afficher l’historique en plein écran'); h.appendChild(fs); box.appendChild(h);
+      box.appendChild(el('p', 't2Note', 'Du ' + dateLong(d.from) + ' au ' + dateLong(d.to)));
+      var card = el('div', 't2ChartCard cmpGlass'), ss = seriesFor({ by: 'sector', points: d.points });
+      card.appendChild(chart({ series: ss, height: 200, summary: chartSummary(ss) })); box.appendChild(card);
+      box.appendChild(histTotal(d, 'court'));
+      box.appendChild(el('p', 't2Note', 'Appui long sur la courbe : la date exacte et le montant s’affichent sous le doigt et le suivent.'));
+    }, function (e) { if (!box.isConnected) return; box.textContent = ''; var m = el('p', 't2Msg err', e.message); m.setAttribute('role', 'alert'); box.appendChild(m); });
+  }
+  function histTotal(d, freq) {
+    var t = el('div', 't2Total cmpGlass'), last = d.points[d.points.length - 1];
+    t.appendChild(el('small', null, 'Au ' + dateLong(last.date))); t.appendChild(el('b', null, money(last.valueCents)));
+    if (d.returnPct != null) t.appendChild(el('small', tone(d.returnPct).trim(), pct(d.returnPct) + ' ' + (freq === 'long' ? FREQ_SPAN.long : 'sur ' + FREQ_SPAN[freq]) + ', apports exclus'));
+    if (d.by === 'value' && d.quantity) t.appendChild(el('small', null, qty(d.quantity) + ' · prix moyen ' + (d.avgPriceCents == null ? '—' : money2(d.avgPriceCents))));
+    return t;
+  }
+
+  // Menu déroulant : un bouton, une liste en verre posée PAR-DESSUS la page (position absolue, rien ne se décale).
+  function pick(label, options, get, set) {
+    var w = el('div', 't2Pick'), cap = el('span', 't2FieldLabel', label), b = btn('t2PickBtn', ''), list = el('div', 't2PickList'), open = false;
+    b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', label); list.hidden = true;
+    function name() { for (var i = 0; i < options.length; i++) if (options[i][0] === get()) return options[i][1]; return ''; }
+    function paint() { b.textContent = name(); b.setAttribute('aria-label', label + ' : ' + name()); Array.prototype.forEach.call(list.children, function (x, i) { x.setAttribute('aria-selected', options[i][0] === get() ? 'true' : 'false'); }); }
+    function setOpen(v) { open = v; list.hidden = !v; b.setAttribute('aria-expanded', v ? 'true' : 'false'); w.classList.toggle('open', v); }
+    options.forEach(function (o) {
+      var x = btn('t2PickOpt', o[1], function () { setOpen(false); b.focus(); if (get() !== o[0]) { set(o[0]); paint(); } });
+      x.setAttribute('role', 'option'); list.appendChild(x);
+    });
+    b.addEventListener('click', function () {
+      var v = !open; document.querySelectorAll('.t2Pick.open').forEach(function (p) { p._close(); }); setOpen(v);
+      if (v) { var s = list.querySelector('[aria-selected="true"]') || list.firstChild; if (s) s.focus(); }
+    });
+    w.addEventListener('keydown', function (e) {
+      if (!open) return;
+      if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); b.focus(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var all = Array.prototype.slice.call(list.children), i = all.indexOf(document.activeElement); all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+    });
+    w._close = function () { setOpen(false); };
+    paint(); w.appendChild(cap); w.appendChild(b); w.appendChild(list); return w;
+  }
+  document.addEventListener('click', function (e) { document.querySelectorAll('.t2Pick.open').forEach(function (p) { if (!p.contains(e.target)) p._close(); }); }, true);
+  function symbolsOf() { // positions regroupées par symbole (tous comptes), les plus grosses d'abord
+    var by = {}, order = [];
+    S.positions.forEach(function (p) { if (!by[p.symbol]) { by[p.symbol] = { symbol: p.symbol, name: p.name, value: 0, cost: 0 }; order.push(p.symbol); } by[p.symbol].value += p.valueCents; by[p.symbol].cost += p.costCents; });
+    return order.map(function (k) { return by[k]; }).sort(function (a, b) { return b.value - a.value; });
+  }
+
+  // Plein écran : Fréquence (long par défaut) et Trié par ; « Valeur » demande de choisir la valeur puis montre ses achats.
+  function openHistoryFull() {
+    var m = popup('Historique', 't2Full'), F = { freq: 'long', by: 'sector', symbol: '' }, menus = el('div', 't2Menus'), out = el('div', 't2Group'), seq = 0;
+    m.body.appendChild(menus); m.body.appendChild(out);
+    function menusPaint() {
+      menus.textContent = '';
+      menus.appendChild(pick('Fréquence', FREQS, function () { return F.freq; }, function (v) { F.freq = v; load(); }));
+      menus.appendChild(pick('Trié par', BYS, function () { return F.by; }, function (v) {
+        if (v !== 'value') { F.by = v; menusPaint(); load(); return; }
+       
+        openValuePicker(function (sym) { F.by = 'value'; F.symbol = sym; menusPaint(); load(); }, function () { menusPaint(); });
+      }));
+      if (F.by === 'value') { var v = pick('Valeur', symbolsOf().map(function (s) { return [s.symbol, s.symbol]; }), function () { return F.symbol; }, function (s) { F.symbol = s; load(); }); v.classList.add('t2PickWide'); menus.appendChild(v); }
+    }
+    function load() {
+      var id = ++seq; out.textContent = ''; out.appendChild(el('p', 't2Loading', 'Chargement…'));
+      call('GET', histUrl(F.freq, F.by, F.symbol)).then(function (d) {
+        if (id !== seq || !m.veil.isConnected) return; out.textContent = '';
+        if (histEmpty(d)) { histEmptyView(out); return; }
+        out.appendChild(el('p', 't2Note', 'Du ' + dateLong(d.from) + (F.freq === 'long' ? ' (premier investissement)' : '') + ' au ' + dateLong(d.to)));
+        var ss = seriesFor(d), card = el('div', 't2ChartCard cmpGlass');
+        card.appendChild(chart({ series: ss, height: 240, summary: chartSummary(ss), purchases: d.by === 'value' ? d.purchases : null, onPurchase: function (u) { openBuy(u, d.symbol); } })); out.appendChild(card);
+        if (d.by === 'value') out.appendChild(el('p', 't2Note', d.purchases && d.purchases.length ? 'Toucher un point d’achat ouvre son détail.' : 'Aucun achat sur cette période.'));
+        if (ss.length > 1) {
+          var lg = el('div', 'pieLegend');
+          ss.forEach(function (s) {
+            var r = el('div', 'pieLegendRow'), dt = el('span', 'pieLegendDot'); dt.style.background = s.color;
+            r.appendChild(dt); r.appendChild(el('span', 'pieLegendLabel', s.label)); r.appendChild(el('span', 'pieLegendValue', money(s.points[s.points.length - 1].valueCents))); lg.appendChild(r);
+          });
+          out.appendChild(lg);
+        }
+        out.appendChild(histTotal(d, F.freq));
+      }, function (e) { if (id !== seq || !m.veil.isConnected) return; out.textContent = ''; var x = el('p', 't2Msg err', e.message); x.setAttribute('role', 'alert'); out.appendChild(x); });
+    }
+    m.render = load; menusPaint(); load();
+  }
+  // Choix de la valeur (tri « Valeur ») : une ligne par symbole, avec montant et performance. Fermer sans choisir laisse le tri inchangé.
+  function openValuePicker(onChoose, onCancel) {
+    var m = popup('Choisir une valeur'), done = false, close0 = m.close;
+    m.close = function () { close0(); if (!done) onCancel(); };
+    var list = symbolsOf();
+    if (!list.length) { m.body.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.')); return; }
+    var l = el('div', 't2List cmpGlass');
+    list.forEach(function (v) {
+      var perf = v.cost > 0 ? (v.value - v.cost) / v.cost * 100 : null;
+      l.appendChild(row(v.symbol, v.name, money(v.value), pct(perf), tone(perf), function () { done = true; m.close(); onChoose(v.symbol); }));
+    });
+    m.body.appendChild(l);
+  }
+  // Détail d'un achat (toucher un point de la courbe d'une valeur).
+  function openBuy(u, symbol) {
+    var m = popup('Achat du ' + dateLong(u.date)), l = el('div', 't2List cmpGlass');
+    l.appendChild(row('Valeur', null, symbol)); l.appendChild(row('Date', null, dateLong(u.date))); l.appendChild(row('Quantité', null, qty(u.quantity)));
+    l.appendChild(row('Prix', null, money2(u.priceCents))); l.appendChild(row('Coût', null, money2(Math.round(u.quantity * u.priceCents)))); l.appendChild(row('Compte', null, accountLabel(u.accountType)));
+    m.body.appendChild(l);
   }
 
   // ---------- « Mes investissements » : toutes les positions, rangées par secteur ou par compte ----------
