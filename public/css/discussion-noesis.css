@@ -103,9 +103,8 @@
 .dnCard.dnEmb { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: none; }
 .dnCard.dnEmb .dnHead { display: none; }
 .dnCard.dnEmb .dnPages { top: 0; }
-.dnCard.dnEmb .dnBar { right: 16px; bottom: 16px; left: 16px; align-items: center; gap: 8px; padding: 8px; min-height: 56px; } /* grille 8 : tout centré sur le même axe, marges égales de 8 px */
-.dnCard.dnEmb .dnBar .dnClip, .dnCard.dnEmb .dnBar .cmpSend { width: 40px; height: 40px; margin: 0; } /* l'envoi est plus petit que le N : bonnes proportions dans la bulle */
-:root .dnCard.dnEmb .dnBar .dnText { height: 40px; min-height: 40px; padding: 10px 4px; }
+.dnCard.dnEmb .dnBar { right: 16px; bottom: 16px; left: 16px; padding: 0 0 0 8px; min-height: var(--bar-h, 52px); }
+.dnCard.dnEmb .dnBar .cmpSend { width: var(--bar-h, 52px); height: var(--bar-h, 52px); } /* l'envoi prend la place du N : même rond, même position, dans la bulle d'écriture */
 .dnCard.dnEmb .dnChips { right: 16px; }
 .dnCard.dnEmb .dnMenu { top: 0; }
 .dnCard.dnEmb .dnThread { bottom: 104px; padding-bottom: 12px; } /* le fil s'arrête au-dessus de la ligne des deux points et de la barre d'écriture : jamais dessous */
