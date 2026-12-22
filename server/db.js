@@ -3187,4 +3187,56 @@ CREATE TABLE IF NOT EXISTS capitale_shifts (
 CREATE INDEX IF NOT EXISTS idx_capitale_shifts_user ON capitale_shifts(userId, activityId);
 `);
 
+// 22 déc. 2026 — Capitale, lot 3 « Paie » (docs/produit/capitale-fonctionnement.html, section 6). Logique : server/lib/capitale-paie.js. Additif, idempotent.
+// capitale_paie : fréquence de paie par (compte, activité) — mode intervalle / jour fixe / dates précises ; doneThrough = dernière échéance déjà traitée.
+// capitale_payouts : une paie échue (période de quarts, statut pending -> confirmed, tâche « Paie à répartir ») ; capitale_payout_lines : sa répartition validée (centimes entiers).
+db.exec(`
+CREATE TABLE IF NOT EXISTS capitale_paie (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  mode TEXT NOT NULL DEFAULT 'interval',
+  every INTEGER,
+  unit TEXT,
+  firstDate TEXT,
+  per TEXT,
+  days TEXT,
+  month INTEGER,
+  dates TEXT,
+  doneThrough TEXT,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY (userId, activityId)
+);
+CREATE TABLE IF NOT EXISTS capitale_payouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  payDate TEXT NOT NULL,
+  prevDate TEXT,
+  periodFrom TEXT NOT NULL,
+  periodTo TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  status TEXT NOT NULL DEFAULT 'pending',
+  wageCents INTEGER NOT NULL DEFAULT 0,
+  tipCents INTEGER NOT NULL DEFAULT 0,
+  extraCents INTEGER NOT NULL DEFAULT 0,
+  taskItemId INTEGER REFERENCES sub_project_items(id) ON DELETE SET NULL,
+  confirmedAt TEXT,
+  createdAt TEXT NOT NULL,
+  UNIQUE (userId, activityId, payDate)
+);
+CREATE TABLE IF NOT EXISTS capitale_payout_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  payoutId INTEGER NOT NULL REFERENCES capitale_payouts(id) ON DELETE CASCADE,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  dest TEXT NOT NULL,
+  amountCents INTEGER NOT NULL DEFAULT 0,
+  units INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_capitale_payouts_user ON capitale_payouts(userId, status);
+CREATE INDEX IF NOT EXISTS idx_capitale_payout_lines_payout ON capitale_payout_lines(payoutId);
+`);
+// Total du quart au moment de la validation de la paie : sert à signaler (discrètement, dans l'Historique) un quart modifié APRÈS la paie ; la répartition validée ne change pas.
+if (tableExists('capitale_shifts') && !columnExists('capitale_shifts', 'paidCents')) db.exec('ALTER TABLE capitale_shifts ADD COLUMN paidCents INTEGER');
+
 module.exports = db;

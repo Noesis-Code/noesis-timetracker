@@ -87,6 +87,8 @@
     rate.addEventListener('input', refresh);
     var rows = el('div', 'capList'); // les lignes dans leur propre conteneur : la dernière n'a pas de trait (R51) ; le bouton décollé n'en fait pas partie
     rows.appendChild(rateRow); rows.appendChild(tips.row); rows.appendChild(modeBox); rows.appendChild(extra.row);
+    var paie = TMT.capitalePaie ? TMT.capitalePaie.settingsRow(activity, m.card) : null; // lot 3 : ligne « Paie » (js/capitale-paie.js)
+    if (paie) { rows.appendChild(paie.row); paie.load(); }
     m.body.appendChild(rows); m.body.appendChild(msg);
     m.body.appendChild(save); paint(); refresh();
     TMT.ui.dockEnregistrer(save, m.veil); // R50
@@ -94,6 +96,7 @@
       var c = toCents(rate.value); if (!(c > 0)) return;
       save.disabled = true; msg.textContent = '';
       call('PUT', '/api/capitale/activities/' + activity.id, { enabled: true, hourlyCents: c, tipsOn: F.tipsOn, tipMode: F.tipMode, extraOn: F.extraOn })
+        .then(function (r) { return (paie ? paie.save() : Promise.resolve()).then(function () { return r; }); })
         .then(function (r) { done = true; m.close(); if (opts.onSaved) opts.onSaved(r); })
         .catch(function (e) { msg.textContent = e.message; refresh(); });
     });

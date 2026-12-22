@@ -3890,7 +3890,7 @@
     // mêlée à elle : c'est un classement, pas une mesure. (17 septembre
     // 2026 : remplace le sous-projet, entry.categoryLabel au lieu de
     // entry.subProjectName — voir decorateWithCategory, server/routes/history.js.)
-    metaLine.textContent = (shift && TMT.capitaleRevenu ? TMT.capitaleRevenu.clock(entry.startTime) + ' → ' + TMT.capitaleRevenu.clock(entry.endTime) : timeRangeLabel()) + (entry.categoryLabel ? ' · ' + entry.categoryLabel : '');
+    metaLine.textContent = (shift && TMT.capitaleRevenu ? TMT.capitaleRevenu.clock(entry.startTime) + ' → ' + TMT.capitaleRevenu.clock(entry.endTime) : timeRangeLabel()) + (entry.categoryLabel ? ' · ' + entry.categoryLabel : '') + (shift && shift.afterPayout ? ' · ' + t('modifié après la paie') : '');
     display.appendChild(metaLine);
 
     if (entry.note) {

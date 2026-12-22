@@ -17,7 +17,7 @@
 .capRevRing { width: 100%; height: 100%; display: block; }
 .capRevRingMid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0 28px; text-align: center; }
 .capRevTotal { font-size: 20px; font-weight: 700; line-height: 1.15; color: var(--text); overflow-wrap: anywhere; }
-.capRevRingMid > .capLight { font-size: 15px; }
+.capRevRingMid > .capLight { font-size: 14px; white-space: nowrap; } /* « Semaine · confirmé » sur une ligne (37) */
 .capRevLegend { display: flex; flex-direction: column; }
 .capRevLeg { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; font-size: 15px; color: var(--text); }
 .capRevDot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--purple); }

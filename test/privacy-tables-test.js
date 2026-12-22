@@ -142,6 +142,9 @@ P.trade2_purchases = { cols: [], erase: 'via', exp: 'trade2' }; // achats, suive
 P.trade2_prices = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // prix saisis ou synchronisés du compte
 P.capitale_activities = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 1 : paramétrage de paie par activité (taux, pourboires, devise)
 P.capitale_shifts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // montants d'un quart (salaire, pourboire, exceptionnel), liés à time_entries
+P.capitale_paie = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 3 : fréquence de paie par activité (mode, jours, dates)
+P.capitale_payouts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // une paie échue (période, statut, montants par type)
+P.capitale_payout_lines = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // répartition validée d'une paie (type, destination, montant)
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
 P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
@@ -229,6 +232,8 @@ for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
 // Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
 db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
+// Répartition d'une paie (Capitale, lot 3) : la ligne de B vise la paie de B (celle de A disparaît avec A, ses lignes avec elle : voulu).
+db.prepare('UPDATE capitale_payout_lines SET payoutId = (SELECT id FROM capitale_payouts WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // pièce jointe de discussion de A avec un vrai fichier sur disque
 const filesDir = path.join(process.env.NOESIS_DATA_DIR, 'discussion-files');
 fs.mkdirSync(filesDir, { recursive: true });

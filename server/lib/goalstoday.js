@@ -20,6 +20,7 @@ function validToday(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.t
 // Autre jour : à faire = échéance exactement ce jour-là ; faites = cochées ce jour-là, ou à l'échéance de ce jour (jour futur).
 function tasksToday(userId, todayParam, dayParam) {
   const realToday = validToday(todayParam);
+  try { require('./capitale-paie').syncDue(userId, realToday); } catch (e) { /* jamais bloquant : tâches « Paie à répartir » de Capitale (lot 3) */ }
   const day = typeof dayParam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) ? dayParam : realToday;
   const all = dayParam === 'all'; // vue par défaut : TOUTES les tâches à faire, quelle que soit l'échéance (les faites sont dans l'Archive)
   const other = !all && day !== realToday;

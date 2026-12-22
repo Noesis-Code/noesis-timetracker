@@ -115,6 +115,7 @@
     });
     card.appendChild(leg); sec.appendChild(card);
     if (b.shifts && b.status === 'provisional') sec.appendChild(el('p', 'capRevNote', tr('Montants provisoires jusqu’à la validation de la paie.')));
+    else if (b.paidOn) { var pp = parts(b.paidOn); sec.appendChild(el('p', 'capRevNote', tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) + ' ' + tr('validée : montants confirmés.'))); } // 37
     sec.appendChild(el('p', 'cmpBlockTitle capRevDetailTitle', tr('Détail')));
     var det = el('div', 'capRevDetail');
     det.appendChild(detailRow(tr('Heures payées'), false, m.dur(b.durationSeconds), m.money(b.wageCents, b.currency)));
