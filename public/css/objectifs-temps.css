@@ -274,3 +274,5 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otDiscDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
 .otDiscDots.hidden { display: none; }
 .otDiscDots .goalsDotBtn { pointer-events: auto; }
+.otLibWrap { position: relative; min-width: 0; }
+.otLibWrap > .cmpRemove { position: absolute; top: 8px; right: 8px; } /* zone de toucher 44 px : celle du composant */

@@ -774,7 +774,7 @@
   function bibBar(label, check, fn) { // bouton du bas, à GAUCHE du N : même forme que le bouton « Bibliothèque » (verre, bords arrondis) ; label null = masqué
     if (!bibBarEl) { bibBarEl = el('button', 'otBibBar cmpGlass'); bibBarEl.type = 'button'; document.body.appendChild(bibBarEl); }
     bibBarEl.textContent = ''; bibBarEl.classList.toggle('on', !!label); if (!label) return;
-    if (check) bibBarEl.appendChild(el('span', 'otBibBarMk', '✓')); else bibBarEl.appendChild(el('b', null, '+'));
+    if (check === 'plus') bibBarEl.appendChild(el('b', null, '+'));
     bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
   }
   function closeAll() { discReset(); st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
@@ -899,10 +899,10 @@
     var q = norm(st.q).trim(); asx.results.classList.toggle('hidden', !q); asx.browse.classList.toggle('hidden', !!q);
     if (q) renderResults(); else { renderTiles(); renderPoles(); }
   }
-  function headSearch(val, label, onInput) { // même recherche que la Communauté : loupe à gauche, verre, coins ronds
+  function headSearch(val, label, onInput, ph) { // même recherche que la Communauté : loupe à gauche, verre, coins ronds
     var wrapS = el('div', 'otSearchWrap'), input = el('input', 'otSearch'), ic = svgEl('svg', { 'class': 'communitySearchIcon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
     ic.appendChild(svgEl('circle', { cx: '11', cy: '11', r: '7' })); ic.appendChild(svgEl('path', { d: 'M20 20l-3.5-3.5' }));
-    input.type = 'text'; input.placeholder = tr('Rechercher'); input.value = val; input.setAttribute('aria-label', label); input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
+    input.type = 'text'; input.placeholder = tr(ph || 'Rechercher'); input.value = val; input.setAttribute('aria-label', label); input.setAttribute('autocomplete', 'off'); input.setAttribute('enterkeyhint', 'search');
     input.addEventListener('input', function () { onInput(input.value); });
     wrapS.appendChild(ic); wrapS.appendChild(input); return { wrap: wrapS, input: input };
   }
@@ -973,7 +973,7 @@
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', '', body, null);
     shTitle.classList.add('otTitleSearch'); shTitle.appendChild(ed.titre); // le nom prend la place de la recherche, à gauche de la croix
-    bibBar(tr('Tracer'), true, function () {
+    bibBar(tr('Afficher'), false, function () {
       TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
     });
     changed();
@@ -1041,14 +1041,16 @@
       if (q && norm(m.nom).indexOf(q) < 0) return;
       var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
       card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
-      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
+      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); });
+      var wrap = el('div', 'otLibWrap'); wrap.appendChild(card); // croix rouge officielle en coin haut-droit ; supprimer = le modèle seulement, jamais les données d'origine
+      wrap.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }, tr('Supprimer') + ' ' + (m.nom || tr('Sans nom')))); g.appendChild(wrap);
     });
     if (g.children.length) n.push(g); else n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;
   }
   function parShow(nodes, foot) {
-    var hs = headSearch(st.vq, tr('Rechercher un modèle'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
-    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), false, function () { modEdit(TMT.scenarios.vide()); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
+    var hs = headSearch(st.vq, tr('Rechercher dans la bibliothèque'), function (v) { st.vq = v; parSheet(); }, 'Rechercher dans la bibliothèque'), had = document.activeElement === (asxP && asxP.input);
+    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { modEdit(TMT.scenarios.vide()); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
