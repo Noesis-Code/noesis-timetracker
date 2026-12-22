@@ -51,13 +51,15 @@ const settingsView = (r, activityId) => ({
   currency: r ? r.currency : 'CAD',
   configured: !!r,
 });
+// Lot 5 : l'interrupteur général « Pourboires » (Paramétrage avancé) éteint, aucune activité ne demande de pourboire ; les réglages de chaque activité sont conservés.
+const withGlobalTips = (userId, v) => (require('./capitale-reglages').tipsEnabled(userId) ? v : Object.assign(v, { tipsOn: false }));
 function getSettings(userId, activityId) {
   assertMember(userId, activityId);
-  return settingsView(db.prepare('SELECT * FROM capitale_activities WHERE userId = ? AND activityId = ?').get(userId, activityId), activityId);
+  return withGlobalTips(userId, settingsView(db.prepare('SELECT * FROM capitale_activities WHERE userId = ? AND activityId = ?').get(userId, activityId), activityId));
 }
 function listSettings(userId) {
   return db.prepare('SELECT c.* FROM capitale_activities c JOIN activity_members m ON m.userId = c.userId AND m.activityId = c.activityId JOIN activities a ON a.id = c.activityId AND a.active = 1 WHERE c.userId = ? ORDER BY c.activityId').all(userId)
-    .map((r) => settingsView(r, r.activityId));
+    .map((r) => withGlobalTips(userId, settingsView(r, r.activityId)));
 }
 function saveSettings(userId, activityId, body, tz) {
   assertMember(userId, activityId);
@@ -69,8 +71,9 @@ function saveSettings(userId, activityId, body, tz) {
   };
   if (body.enabled !== undefined) next.enabled = body.enabled ? 1 : 0;
   if (body.hourlyCents !== undefined) next.hourlyCents = cents(body.hourlyCents, 'taux horaire', MAX_HOURLY);
-  if (body.tipsOn !== undefined) next.tipsOn = body.tipsOn ? 1 : 0;
-  if (body.tipMode !== undefined) { if (!TIP_MODES.includes(body.tipMode)) throw new CapitaleError(400, 'Mode de pourboire invalide.'); next.tipMode = body.tipMode; }
+  const tipsGlobal = require('./capitale-reglages').tipsEnabled(userId); // pourboires éteints en général : leurs réglages par activité ne bougent pas
+  if (body.tipsOn !== undefined && tipsGlobal) next.tipsOn = body.tipsOn ? 1 : 0;
+  if (body.tipMode !== undefined && tipsGlobal) { if (!TIP_MODES.includes(body.tipMode)) throw new CapitaleError(400, 'Mode de pourboire invalide.'); next.tipMode = body.tipMode; }
   if (body.extraOn !== undefined) next.extraOn = body.extraOn ? 1 : 0;
   if (body.currency !== undefined) { if (!CURRENCIES.includes(body.currency)) throw new CapitaleError(400, 'Devise invalide.'); next.currency = body.currency; }
   if (next.enabled && !(next.hourlyCents > 0)) throw new CapitaleError(400, 'Indiquez le salaire horaire.');
@@ -82,6 +85,7 @@ function saveSettings(userId, activityId, body, tz) {
               ON CONFLICT(userId, activityId) DO UPDATE SET enabled = excluded.enabled, hourlyCents = excluded.hourlyCents, tipsOn = excluded.tipsOn,
                 tipMode = excluded.tipMode, extraOn = excluded.extraOn, currency = excluded.currency, sinceDate = excluded.sinceDate, updatedAt = excluded.updatedAt`)
     .run(userId, activityId, next.enabled, next.hourlyCents, next.tipsOn, next.tipMode, next.extraOn, next.currency, next.sinceDate, new Date().toISOString());
+  if (prev && prev.currency !== next.currency) require('./capitale-reglages').propagateCurrency(userId, activityId, next.currency); // lot 5 : le symbole change partout
   return getSettings(userId, activityId);
 }
 
@@ -164,7 +168,7 @@ function rangeOf(gran, ref) {
 }
 function revenue(userId, q, tz) {
   q = q || {};
-  const gran = q.gran || 'week';
+  const gran = q.gran || require('./capitale-reglages').getPrefs(userId).period; // lot 5 : période affichée par défaut (Paramétrage avancé)
   if (!GRANS.includes(gran)) throw new CapitaleError(400, 'Période invalide.');
   const ref = q.ref || isoDateOf(new Date(), tz);
   if (!DATE_RE.test(ref) || isNaN(new Date(ref + 'T12:00:00Z')) || new Date(ref + 'T12:00:00Z').toISOString().slice(0, 10) !== ref || ref < '2000-01-01' || ref > '2099-12-31') throw new CapitaleError(400, 'Date invalide.');
@@ -204,7 +208,7 @@ function revenue(userId, q, tz) {
     const a = activities.find((x) => x.id === activityId) || activities[0];
     blocks = [{ currency: a.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipPerHourCents: 0, shifts: 0, status: 'provisional', tipsOn: a.tipsOn, extraOn: a.extraOn, activities: [] }];
   }
-  return { gran, range, activityId, activities, blocks };
+  return { gran, range, activityId, activities, blocks, revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false }; // lot 5 : « Visibilité du revenu » (montants masqués sur la page Revenu si éteint)
 }
 
 function ownedEntry(userId, entryId) {

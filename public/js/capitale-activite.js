@@ -111,6 +111,7 @@
     var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('role', 'switch'); cb.disabled = true;
     sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(word); row.appendChild(sw);
     var note = el('button', 'capNote hidden', tr('Modifications possibles dans Paramétrage avancé de Capitale.')); note.type = 'button';
+    row.setAttribute('data-module', 'capitale'); note.setAttribute('data-module', 'capitale'); // lot 5 : module Capitale éteint, la case et son message quittent le panneau (css/capitale-reglages.css)
     var cur = null;
     function paintNote() { note.classList.toggle('hidden', !cb.checked); }
     call('GET', '/api/capitale/activities/' + a.id).then(function (s) { cur = s; cb.checked = !!s.enabled; cb.disabled = false; paintNote(); }, function () { /* hors ligne : la case reste inactive */ });

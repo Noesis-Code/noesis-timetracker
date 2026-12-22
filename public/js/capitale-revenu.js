@@ -13,7 +13,7 @@
   var DAYS_SHORT = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   var GRANS = [['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']];
   var SHADES = [1, .7, .5, .38, .3, .24, .18, .14]; // nuances de la MÊME teinte (opacité du violet), jamais une autre couleur
-  var R = { gran: 'week', ref: null, act: null, data: null, error: '', loading: false, scopeOpen: false, host: null, seq: 0 };
+  var R = { gran: '', ref: null, act: null, data: null, error: '', loading: false, scopeOpen: false, host: null, seq: 0 };
 
   function C() { return TMT.capitale; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -35,7 +35,7 @@
   function load() {
     if (!R.host) return Promise.resolve();
     var n = ++R.seq; R.loading = true;
-    var q = '?gran=' + R.gran + (R.ref ? '&ref=' + R.ref : '') + (R.act ? '&activityId=' + R.act : '');
+    var q = '?x=1' + (R.gran ? '&gran=' + R.gran : '') + (R.ref ? '&ref=' + R.ref : '') + (R.act ? '&activityId=' + R.act : '');
     return C().call('GET', '/api/capitale/revenue' + q).then(function (d) {
       if (n !== R.seq) return; R.data = d; R.error = ''; R.loading = false; R.ref = R.ref || d.range.from; paint();
     }, function (e) { if (n !== R.seq) return; R.error = e.message; R.loading = false; paint(); });
@@ -78,10 +78,10 @@
   var NS = 'http://www.w3.org/2000/svg';
   function ring(b) {
     var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 140 140'); svg.setAttribute('class', 'capRevRing'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', tr('Revenu') + ' ' + C().money(b.totalCents, b.currency));
+    svg.setAttribute('aria-label', tr('Revenu'));
     var r = 62, len = 2 * Math.PI * r;
     function arc(frac, from, op) {
-      var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 70); c.setAttribute('cy', 70); c.setAttribute('r', r); c.setAttribute('fill', 'none'); c.style.stroke = 'var(--purple)';
+      var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 70); c.setAttribute('cy', 70); c.setAttribute('r', r); c.setAttribute('fill', 'none'); c.style.stroke = 'var(--cap-tint, var(--purple))';
       c.setAttribute('stroke-width', 9); c.setAttribute('opacity', op); c.setAttribute('transform', 'rotate(-90 70 70)');
       var gap = frac < 1 ? 2.5 : 0, seg = Math.max(0.5, frac * len - gap);
       c.setAttribute('stroke-dasharray', seg + ' ' + (len - seg)); c.setAttribute('stroke-dashoffset', -from * len); svg.appendChild(c);
@@ -98,7 +98,7 @@
     return row;
   }
   function block(d, b, first) {
-    var m = C(), sec = el('section', 'capRevBlock');
+    var m = d.revenueVisible === false ? Object.assign({}, C(), { money: function () { return '••••'; } }) : C(), sec = el('section', 'capRevBlock'); // « Visibilité du revenu » éteinte : montants masqués
     var card = el('div', 'capRevCard cmpGlass'), top = el('div', 'capRevCardTop');
     top.appendChild(el('p', 'cmpBlockTitle', tr('Revenu') + (first ? '' : ' · ' + b.currency)));
     if (first) top.appendChild(TMT.ui.dotsMenu(tr('Période'), GRANS.map(function (g) { return { label: tr(g[1]), onClick: function () { R.gran = g[0]; var today = isoOf(new Date()); R.ref = d.range.from <= today && today <= d.range.to ? today : d.range.from; load(); } }; })));
