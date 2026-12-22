@@ -1,0 +1,38 @@
+/* Capitale, lot 1 « Activité rémunératrice » (public/js/capitale-activite.js) : mise en page seulement. Composants partagés de css/composants.css (.cmpConfirmVeil/.cmpConfirmCard, .cmpGlass,
+   .cmpBlockTitle, .cmpSepRow, .cmpSeg, .cmpBtn) et de reglages.css (.activityEditRow). Jetons seulement, aucune couleur nouvelle. Espacements 8/12/16/24, cibles 44 px, texte 13 px minimum. */
+.capCard { max-height: calc(100dvh - 32px - 84px); overflow: hidden; } /* 84 px : l'Enregistrer décollé (R50) prend la place de la barre des volets */
+.capHead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.capHead > .cmpBlockTitle { padding: 0; margin: 0; font-size: 15px; }
+.capHead > .cmpClose { margin-left: auto; }
+.capBody { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
+.capRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; box-sizing: border-box; font-size: 15px; color: var(--text); }
+.capLight { font-size: 13px; color: var(--text-light); }
+.capRow > .capLight { font-size: 15px; }
+:root:root:root .capInput { width: 96px; min-height: 44px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: right; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.capModeBox:empty { display: none; }
+.capModeBox { padding: 4px 0; }
+:root:root:root .capModeBox > .cmpSeg { margin: 0; }
+/* Symbole du pourboire : petit rectangle gris « TIP » après le mot ou le montant (décision d'Émilien, 21 déc. 2026). */
+.capTip { display: inline-block; padding: 2px 6px; border-radius: 4px; background: var(--sep); color: var(--text-light); font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: .04em; vertical-align: middle; }
+/* Fin de quart */
+.capLine { margin: 0; font-size: 15px; color: var(--text-light); }
+.capAct { font-weight: 500; }
+.capField { display: flex; flex-direction: column; gap: 4px; }
+:root:root:root .capFieldInput { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 0; border-radius: var(--radius-sm); box-shadow: none; font: inherit; font-size: 15px; color: var(--text); }
+.capHint { margin: 0; font-size: 15px; color: var(--text-light); }
+/* Montant gagné sur ce quart */
+.capCenter { margin: 0; text-align: center; }
+.capTotal { margin: 8px 0 0; text-align: center; font-size: 32px; font-weight: 700; line-height: 1.15; color: var(--text); }
+.capStatus { display: inline-block; min-height: 24px; padding: 4px 12px; box-sizing: border-box; border: 1px solid var(--sep); border-radius: 999px; font-size: 15px; color: var(--text-light); }
+.capList { display: flex; flex-direction: column; }
+.capSum { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; font-size: 15px; }
+.capSumLeft { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.capSumLeft > .capLight { font-size: 15px; }
+.capSumAmt { flex: none; font-variant-numeric: tabular-nums; }
+.capFoot { margin: 8px 0 0; text-align: center; font-size: 15px; color: var(--text-light); }
+/* Panneau de l'activité > Avancé : message gris sous la case cochée (même look qu'un texte d'aide, touchable pour rouvrir le paramétrage). */
+.capNote { display: block; width: 100%; min-height: 44px; padding: 8px 4px; box-sizing: border-box; background: none; border: 0; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep); color: var(--text-light); font: inherit; font-size: 15px; line-height: 1.45; text-align: left; cursor: pointer; }
+.capNote.hidden { display: none; }
+.capAdvRow { border-top: 0; }
+.capNote.hidden + .activityEditRow { border-top: 1px solid var(--sep); } /* la note masquée casse le « frère adjacent » de reglages.css : le trait entre les deux lignes reste */
+.capBody > .msg:empty { display: none; }

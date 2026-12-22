@@ -3150,4 +3150,41 @@ CREATE TABLE IF NOT EXISTS management_act_docs (
 );
 `);
 
+// 22 déc. 2026 — Capitale, lot 1 « Activité rémunératrice » (docs/produit/capitale-fonctionnement.html). Logique : server/lib/capitale.js. Additif, idempotent.
+// capitale_activities : paramétrage de paie PERSONNEL par (compte, activité), en centimes ; désactiver ne supprime rien (enabled = 0, le reste est conservé).
+// capitale_shifts : montants d'un quart, liés 1-1 à time_entries (les heures restent dans le chrono, source unique) ; le salaire suit toute modification d'heures (recalcul à la lecture).
+db.exec(`
+CREATE TABLE IF NOT EXISTS capitale_activities (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  hourlyCents INTEGER NOT NULL DEFAULT 0,
+  tipsOn INTEGER NOT NULL DEFAULT 0,
+  tipMode TEXT NOT NULL DEFAULT 'hour',
+  extraOn INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  sinceDate TEXT,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY (userId, activityId)
+);
+CREATE TABLE IF NOT EXISTS capitale_shifts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  timeEntryId INTEGER NOT NULL UNIQUE REFERENCES time_entries(id) ON DELETE CASCADE,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL,
+  hourlyCents INTEGER NOT NULL DEFAULT 0,
+  wageManualCents INTEGER,
+  wageCents INTEGER NOT NULL DEFAULT 0,
+  tipMode TEXT NOT NULL DEFAULT 'hour',
+  tipInputCents INTEGER NOT NULL DEFAULT 0,
+  tipCents INTEGER NOT NULL DEFAULT 0,
+  extraCents INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  status TEXT NOT NULL DEFAULT 'provisoire',
+  createdAt TEXT NOT NULL,
+  updatedAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_capitale_shifts_user ON capitale_shifts(userId, activityId);
+`);
+
 module.exports = db;
