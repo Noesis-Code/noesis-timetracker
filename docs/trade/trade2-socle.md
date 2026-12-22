@@ -21,7 +21,7 @@ Module « Trade » (nom provisoire) dans le serveur TMT, distinct de `trade-trac
 Valeur = quantité × dernier prix connu (prix saisi/synchronisé, sinon prix du dernier achat). Coût d'un achat = round(quantité × prix). Un prix saisi l'emporte sur le prix d'un achat le même jour.
 
 ## Reste à faire (lots suivants)
-Synchronisation Questrade, experts suivis, interface `public/`, devises autres que CAD.
+Experts suivis, interface `public/`, devises autres que CAD.
 
 Test : `node test/trade2-test.js` (dans `test/run-tests.js`).
 
@@ -31,3 +31,26 @@ Test : `node test/trade2-test.js` (dans `test/run-tests.js`).
 - `PUT` d'une position remplace tout (pas de fusion) ; changer le symbole ne déplace pas les prix saisis.
 - L'historique ne couvre que le courtier : les autres investissements (Patrimoine) n'ont pas de prix datés.
 - Le message « module inactif » de `modulegate.js` est au tutoiement (ancien, hors lot) : à corriger en R57.
+
+## Courtier Questrade, lecture seule (lot 2, 22 déc. 2026)
+Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonlyguard.js`, `sync.js`). Adapté de `trade-tracker/` (non modifié). Aucune synchro automatique : seulement sur demande de l'utilisateur.
+
+### Routes (session, module `trade2` actif)
+- `POST /api/trade2/broker/token {token}` : 16 à 512 caractères `[A-Za-z0-9._~+/=-]` (sinon 422). Chiffré AES-256-GCM (IV aléatoire, contexte lié au compte), un seul jeton par compte, le nouveau remplace l'ancien. Jamais renvoyé, journalisé ni repris dans une erreur. Sans `TRADE2_TOKEN_KEY` : 503 `broker_unavailable`, rien n'est stocké. Limite de débit : 10 par 10 min et par compte.
+- `GET /api/trade2/broker/status` : `{connected, lastSyncAt, error?, renewToken?}` (`renewToken` : Questrade a refusé le jeton ; levé quand un nouveau jeton est enregistré).
+- `DELETE /api/trade2/broker/token` : supprime pour de bon le jeton ET les positions, achats et prix de source `questrade` du compte. Jamais les saisies manuelles. Idempotent. Le journal est conservé (sans secret).
+- `POST /api/trade2/sync` : une synchro à la fois par compte (409 sinon), 6 par 10 min (429). 409 sans jeton. Échec du courtier : 502 (`renewToken: true` si jeton refusé).
+- `GET /api/trade2/sync-log?limit=50` (max 200, récent d'abord) : `{entries: [{at, kind, status OK|PARTIEL|ECHEC, message, itemsCount}]}`.
+
+### Règles de synchro
+- Comptes Questrade : TFSA = CELI, RRSP = REER, FHSA = CELIAPP, tout autre compte actif = AUTRE. Positions `source = 'questrade'` (lecture seule côté client, 403).
+- Achats : seulement les transactions d'achat (ni ventes ni dividendes), idempotentes par `externalId` (empreinte de la ligne) : une re-synchro ne double rien. Les titres détenus avant la fenêtre récupérée (365 jours) sont complétés par une ligne `reprise` au prix moyen du courtier, recalculée à chaque synchro.
+- Prix : dernier prix du courtier dans `trade2_prices` (colonne `source`) ; un prix saisi à la main n'est jamais remplacé (une saisie manuelle repasse la ligne en `manuel`).
+- Saisies manuelles : jamais écrasées ni supprimées. Une position manuelle de même (symbole, compte) l'emporte, la ligne du courtier est ignorée (statut PARTIEL). Une position synchronisée qui disparaît du courtier (vendue) est retirée.
+- Cents entiers, CAD seulement : USD converti au taux du connecteur ; sans taux (cas de Questrade réel), la ligne est ignorée avec un message au journal (statut PARTIEL).
+- Journal sans secret : seuls les messages construits par le code sont repris, toute autre erreur devient « Erreur inattendue ».
+- Loi 25 : `trade2_broker_tokens` (cascade, jamais exporté) et `trade2_sync_log` (cascade, exporté sous `trade2.syncLog`) classées dans `test/privacy-tables-test.js`.
+
+### Variables d'environnement
+- `TRADE2_TOKEN_KEY` : clé de chiffrement des jetons (>= 16 caractères), à définir sur Railway ; la changer rend les jetons existants illisibles (l'utilisateur recolle le sien).
+- `TRADE2_BROKER` : `demo` (données fictives, aucun réseau) ou `questrade`. Par défaut : Questrade si `NODE_ENV=production` ou sur Railway, démonstration ailleurs (tests, poste de dev). Test : `node test/trade2-questrade-test.js`.

@@ -1,0 +1,188 @@
+// Trade 2, lot 2 : synchronisation Questrade (lecture seule), SEULEMENT sur demande de l'utilisateur (aucune tâche planifiée).
+// Met à jour positions (source 'questrade'), achats (idempotent par externalId) et derniers prix. Jamais d'écrasement ni de suppression d'une saisie
+// manuelle : une position manuelle de même (symbole, compte) est laissée telle quelle ; un prix saisi à la main n'est pas remplacé.
+// Cents entiers, CAD seulement : une position en USD est convertie au taux fourni par le connecteur, sinon ignorée (message au journal).
+// Aucun secret dans le journal ni les réponses. Fiche : docs/trade/trade2-socle.md
+const db = require('../../db');
+const t2 = require('./index');
+const tokens = require('./brokertoken');
+const connectors = require('./connectors');
+const calc = require('./calc');
+
+const { Trade2Error } = t2;
+const running = new Set(); // une synchro à la fois par utilisateur
+const hits = new Map(); // limite de débit : userId -> horodatages
+const RATE = { sync: { max: 6, windowMs: 10 * 60e3 }, token: { max: 10, windowMs: 10 * 60e3 } };
+let connectorOverride = null; // tests : fabrique de connecteur
+const setConnector = (fn) => { connectorOverride = fn; };
+
+function limited(userId, kind, now = Date.now()) {
+  const r = RATE[kind], k = kind + ':' + userId;
+  const list = (hits.get(k) || []).filter((x) => now - x < r.windowMs);
+  if (list.length >= r.max) { hits.set(k, list); return true; }
+  list.push(now); hits.set(k, list);
+  return false;
+}
+const resetLimits = () => hits.clear();
+
+function log(userId, status, message, itemsCount, kind, now) {
+  db.prepare('INSERT INTO trade2_sync_log (userId, at, kind, status, message, itemsCount) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(userId, new Date(now || Date.now()).toISOString(), kind || 'sync', status, String(message).slice(0, 300), itemsCount || 0);
+}
+function syncLog(userId, limit) {
+  const n = limit === undefined ? 50 : limit;
+  if (!Number.isInteger(n) || n < 1 || n > 200) throw new Trade2Error(400, 'Limite invalide (1 à 200).');
+  return { entries: db.prepare('SELECT at, kind, status, message, itemsCount FROM trade2_sync_log WHERE userId = ? ORDER BY id DESC LIMIT ?').all(userId, n) };
+}
+
+// ---- Jeton ----
+function brokerUnavailable() { return new Trade2Error(503, 'Connexion au courtier indisponible : clé de chiffrement non configurée.', 'broker_unavailable'); }
+function saveToken(userId, token) {
+  if (!tokens.hasEncryptionKey()) throw brokerUnavailable();
+  if (!tokens.isValidTokenFormat(token)) throw new Trade2Error(422, 'Jeton invalide : 16 à 512 caractères (lettres, chiffres et . _ ~ + / = -).');
+  tokens.save(userId, token);
+  return { connected: true };
+}
+function status(userId) {
+  const last = db.prepare("SELECT at, status, message FROM trade2_sync_log WHERE userId = ? AND kind = 'sync' ORDER BY id DESC LIMIT 1").get(userId);
+  const ok = db.prepare("SELECT at FROM trade2_sync_log WHERE userId = ? AND kind = 'sync' AND status IN ('OK', 'PARTIEL') ORDER BY id DESC LIMIT 1").get(userId);
+  const out = { connected: tokens.has(userId), lastSyncAt: ok ? ok.at : null };
+  if (out.connected && last && last.status === 'ECHEC') out.error = last.message;
+  if (out.connected && tokens.needsRenew(userId)) out.renewToken = true;
+  return out;
+}
+// Suppression réelle : jeton + données synchronisées (positions et achats en cascade, prix de source questrade). Les saisies manuelles restent. Idempotent.
+function deleteToken(userId) {
+  db.exec('BEGIN');
+  try {
+    tokens.remove(userId);
+    db.prepare("DELETE FROM trade2_positions WHERE userId = ? AND source = 'questrade'").run(userId);
+    db.prepare("DELETE FROM trade2_prices WHERE userId = ? AND source = 'questrade'").run(userId);
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+  return { connected: false };
+}
+
+// ---- Synchronisation ----
+const cents = (dollars, rate) => Math.round(Number(dollars) * rate * 100);
+const okCents = (c) => Number.isInteger(c) && c > 0 && c <= 100000000000;
+
+// Données du connecteur -> lignes internes (cents CAD) ; compte les éléments ignorés.
+function normalize(data) {
+  const skipped = { usd: 0, invalid: 0 };
+  const rate = data.usdCad > 0 ? Number(data.usdCad) : 0;
+  const groups = new Map(); // `${accountType}|${symbol}` -> position agrégée
+  const fx = (cur) => (cur === 'USD' ? rate : cur === 'CAD' || cur === undefined ? 1 : 0);
+  for (const a of data.accounts || []) {
+    const accountType = t2.ACCOUNT_TYPES.includes(a.type) ? a.type : 'AUTRE';
+    for (const p of a.positions || []) {
+      const symbol = typeof p.symbol === 'string' ? p.symbol.trim().toUpperCase() : '';
+      const f = fx(p.currency);
+      if (!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(symbol) || !(p.quantity > 0) || p.quantity > 1e9) { skipped.invalid++; continue; }
+      if (!f) { skipped.usd++; continue; }
+      const g = groups.get(accountType + '|' + symbol) || { symbol, accountType, name: '', sector: '', quantity: 0, costCents: 0, priceCents: null, purchases: [] };
+      g.quantity += p.quantity;
+      g.costCents += Math.round(p.quantity * cents(p.avgCost, f));
+      g.name = g.name || String(p.name || symbol).slice(0, 80);
+      g.sector = g.sector || String(p.sector || '').slice(0, 40);
+      const pc = p.lastPrice == null ? null : cents(p.lastPrice, f);
+      if (okCents(pc)) g.priceCents = pc;
+      groups.set(accountType + '|' + symbol, g);
+    }
+    for (const t of a.transactions || []) {
+      const g = groups.get(accountType + '|' + String(t.symbol || '').toUpperCase());
+      if (!g) continue; // achat d'une valeur qu'on ne détient plus
+      const f = fx(t.currency), priceCents = f ? cents(t.price, f) : 0;
+      if (!f) { skipped.usd++; continue; }
+      if (!calc.isValidDate(t.date) || t.date < '1970-01-01' || !(t.quantity > 0) || !okCents(priceCents) || !t.externalId) { skipped.invalid++; continue; }
+      g.purchases.push({ externalId: a.externalId + ':' + t.externalId, date: t.date, quantity: t.quantity, priceCents });
+    }
+  }
+  return { groups: [...groups.values()], skipped };
+}
+
+function apply(userId, data, now) {
+  const { groups, skipped } = normalize(data);
+  const today = calc.todayMontreal(new Date(now));
+  let items = 0, conflicts = 0;
+  const seen = new Set();
+  db.exec('BEGIN');
+  try {
+    for (const g of groups) {
+      const ex = db.prepare('SELECT id, source FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ?').get(userId, g.symbol, g.accountType);
+      if (ex && ex.source !== 'questrade') { conflicts++; continue; } // la saisie manuelle l'emporte
+      let id;
+      if (ex) { id = ex.id; if (g.sector) db.prepare('UPDATE trade2_positions SET sector = ? WHERE id = ?').run(g.sector, id); }
+      else {
+        if (db.prepare('SELECT COUNT(*) n FROM trade2_positions WHERE userId = ?').get(userId).n >= 500) { skipped.invalid++; continue; }
+        id = Number(db.prepare("INSERT INTO trade2_positions (userId, symbol, name, sector, accountType, currency, source, createdAt) VALUES (?, ?, ?, ?, ?, 'CAD', 'questrade', ?)")
+          .run(userId, g.symbol, g.name || g.symbol, g.sector || 'Autre', g.accountType, new Date(now).toISOString()).lastInsertRowid);
+      }
+      seen.add(id);
+      items++;
+      let sum = 0;
+      for (const u of g.purchases) {
+        if (u.date > today) { skipped.invalid++; continue; }
+        const r = db.prepare("INSERT OR IGNORE INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', ?)").run(id, u.date, u.quantity, u.priceCents, u.externalId);
+        if (Number(r.changes) > 0) items++;
+        sum += u.quantity;
+      }
+      // Titres détenus avant la fenêtre d'historique récupérée : une ligne « reprise » (prix moyen du courtier) complète la quantité, mise à jour à chaque synchro.
+      const gap = Math.round((g.quantity - sum) * 1e6) / 1e6;
+      const avg = Math.round(g.costCents / g.quantity);
+      db.prepare("DELETE FROM trade2_purchases WHERE positionId = ? AND externalId = 'reprise'").run(id);
+      if (gap > 0 && okCents(avg)) {
+        const first = db.prepare('SELECT MIN(date) d FROM trade2_purchases WHERE positionId = ?').get(id).d || today;
+        db.prepare("INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', 'reprise')").run(id, calc.addDays(first, first === today ? 0 : -1), gap, avg);
+      }
+      if (okCents(g.priceCents)) {
+        db.prepare("INSERT INTO trade2_prices (userId, symbol, date, priceCents, source) VALUES (?, ?, ?, ?, 'questrade') ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents WHERE trade2_prices.source = 'questrade'")
+          .run(userId, g.symbol, today, g.priceCents);
+      }
+    }
+    // Reflet du courtier : une position synchronisée qui n'y figure plus (vendue) est retirée, avec ses achats synchronisés.
+    for (const p of db.prepare("SELECT id, symbol FROM trade2_positions WHERE userId = ? AND source = 'questrade'").all(userId)) {
+      if (seen.has(p.id)) continue;
+      db.prepare('DELETE FROM trade2_positions WHERE id = ?').run(p.id);
+      db.prepare('DELETE FROM trade2_prices WHERE userId = ? AND symbol = ? AND source = \'questrade\' AND NOT EXISTS (SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?)').run(userId, p.symbol, userId, p.symbol);
+    }
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+  const notes = [];
+  if (skipped.usd) notes.push(skipped.usd + ' ligne(s) en USD ignorée(s) : aucun taux de change fourni');
+  if (conflicts) notes.push(conflicts + ' position(s) déjà saisie(s) à la main laissée(s) telle(s) quelle(s)');
+  if (skipped.invalid) notes.push(skipped.invalid + ' ligne(s) invalide(s) ignorée(s)');
+  return { items, notes };
+}
+
+async function sync(userId, now) {
+  if (!tokens.hasEncryptionKey()) throw brokerUnavailable();
+  if (!tokens.has(userId)) throw new Trade2Error(409, 'Aucun jeton enregistré : connectez d’abord votre compte Questrade.');
+  if (running.has(userId)) throw new Trade2Error(409, 'Une synchronisation est déjà en cours.');
+  running.add(userId);
+  const t0 = now || Date.now();
+  try {
+    let data;
+    try {
+      data = await (connectorOverride ? connectorOverride() : connectors.getConnector()).fetchPortfolio(userId);
+    } catch (e) {
+      const renew = !!e && e.code === 'TOKEN_RENEW';
+      if (renew) tokens.markRenew(userId);
+      // Seuls les messages construits par notre code (BrokerError) sont repris ; toute autre erreur reste générique (aucun secret possible).
+      const msg = e && e.name === 'BrokerError' ? e.message : 'Erreur inattendue pendant la synchronisation.';
+      log(userId, 'ECHEC', 'Échec de synchro : ' + msg, 0, 'sync', t0);
+      throw Object.assign(new Trade2Error(502, msg, renew ? 'renew_token' : 'sync_failed'), { renewToken: renew });
+    }
+    let r;
+    try { r = apply(userId, data || {}, t0); } catch (e) {
+      log(userId, 'ECHEC', 'Échec de synchro : données du courtier non enregistrées.', 0, 'sync', t0);
+      throw new Trade2Error(500, 'Données du courtier non enregistrées.', 'sync_failed');
+    }
+    const st = r.notes.length ? 'PARTIEL' : 'OK';
+    const message = 'Synchro : ' + r.items + ' élément(s)' + (r.notes.length ? ' ; ' + r.notes.join(' ; ') : '') + '.';
+    log(userId, st, message, r.items, 'sync', t0);
+    return { ok: true, status: st, itemsCount: r.items, message };
+  } finally { running.delete(userId); }
+}
+
+module.exports = { saveToken, status, deleteToken, sync, syncLog, limited, resetLimits, setConnector, brokerUnavailable };

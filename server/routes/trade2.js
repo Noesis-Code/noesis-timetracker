@@ -4,15 +4,25 @@
 const express = require('express');
 const { requireAuth } = require('../lib/session');
 const t = require('../lib/trade2');
+const sync = require('../lib/trade2/sync');
 const router = express.Router();
 
 router.use('/trade2', requireAuth);
 const handle = (res, fn, status) => {
   try { res.set('Cache-Control', 'no-store'); res.status(status || 200).json(fn()); } catch (e) {
-    if (e instanceof t.Trade2Error) return res.status(e.status).json({ error: e.message });
+    if (e instanceof t.Trade2Error) return res.status(e.status).json(Object.assign({ error: e.message }, e.code ? { code: e.code } : {}, e.renewToken ? { renewToken: true } : {}));
     return res.status(500).json({ error: 'Erreur du serveur.' });
   }
 };
+// Async (synchro courtier) : même format d'erreur ; rien de secret dans les messages.
+const handleAsync = async (res, fn) => {
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await fn()); } catch (e) {
+    if (e instanceof t.Trade2Error) return res.status(e.status).json(Object.assign({ error: e.message }, e.code ? { code: e.code } : {}, e.renewToken ? { renewToken: true } : {}));
+    return res.status(500).json({ error: 'Erreur du serveur.' });
+  }
+};
+const tooMany = (res) => res.status(429).json({ error: 'Trop de demandes pour l’instant. Réessayez dans quelques minutes.' });
 const idOf = (v) => (/^\d{1,12}$/.test(String(v)) ? Number(v) : NaN);
 const str = (v) => (typeof v === 'string' ? v : undefined);
 const withId = (req, res, label, fn) => { const id = idOf(req.params.id); if (!Number.isInteger(id)) return res.status(400).json({ error: label + ' invalide.' }); return fn(id); };
@@ -29,5 +39,21 @@ router.post('/trade2/positions/:id/purchases', (req, res) => withId(req, res, 'P
 router.put('/trade2/purchases/:id', (req, res) => withId(req, res, 'Achat', (id) => handle(res, () => t.updatePurchase(req.userId, id, req.body))));
 router.delete('/trade2/purchases/:id', (req, res) => withId(req, res, 'Achat', (id) => handle(res, () => t.removePurchase(req.userId, id))));
 router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.userId, req.body)));
+
+// ---- Courtier Questrade (lecture seule, lot 2) : le jeton n'est jamais renvoyé ----
+router.post('/trade2/broker/token', (req, res) => {
+  if (sync.limited(req.userId, 'token')) return tooMany(res);
+  return handle(res, () => sync.saveToken(req.userId, req.body && req.body.token));
+});
+router.get('/trade2/broker/status', (req, res) => handle(res, () => sync.status(req.userId)));
+router.delete('/trade2/broker/token', (req, res) => handle(res, () => sync.deleteToken(req.userId)));
+router.post('/trade2/sync', (req, res) => {
+  if (sync.limited(req.userId, 'sync')) return tooMany(res);
+  return handleAsync(res, () => sync.sync(req.userId));
+});
+router.get('/trade2/sync-log', (req, res) => {
+  const q = req.query.limit;
+  handle(res, () => sync.syncLog(req.userId, q === undefined ? undefined : (/^\d{1,6}$/.test(String(q)) ? Number(q) : NaN)));
+});
 
 module.exports = router;

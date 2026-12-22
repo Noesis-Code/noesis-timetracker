@@ -36,9 +36,30 @@ CREATE TABLE IF NOT EXISTS trade2_prices (
   priceCents INTEGER NOT NULL,
   PRIMARY KEY (userId, symbol, date)
 );
+CREATE TABLE IF NOT EXISTS trade2_broker_tokens (
+  userId TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  tokenEnc TEXT NOT NULL,
+  needsRenew INTEGER NOT NULL DEFAULT 0,
+  updatedAt TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trade2_sync_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'sync',
+  status TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  itemsCount INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_sync_log_user ON trade2_sync_log(userId, id);
 `);
+// Lot 2 (Questrade) : identifiant externe d'un achat synchronisé (idempotence) et origine d'un prix (un prix synchronisé n'écrase jamais un prix saisi).
+const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((r) => r.name === c);
+if (!hasCol('trade2_purchases', 'externalId')) db.exec('ALTER TABLE trade2_purchases ADD COLUMN externalId TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_purchases_ext ON trade2_purchases(positionId, externalId) WHERE externalId IS NOT NULL');
+if (!hasCol('trade2_prices', 'source')) db.exec("ALTER TABLE trade2_prices ADD COLUMN source TEXT NOT NULL DEFAULT 'manuel'");
 
-class Trade2Error extends Error { constructor(status, message) { super(message); this.status = status; } }
+class Trade2Error extends Error { constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; } }
 const ACCOUNT_TYPES = ['CELI', 'REER', 'CELIAPP', 'AUTRE'];
 const SOURCES = ['manuel', 'questrade'];
 const OTHER_KINDS = ['invest', 'or', 'pieces', 'autre']; // patrimoine_accounts retenus comme « autres investissements » (bank = épargne, hors Trade)
@@ -190,7 +211,7 @@ function setPrice(userId, a0, now) {
   if (!Number.isInteger(a.priceCents) || a.priceCents <= 0 || a.priceCents > MAX_CENTS) throw new Trade2Error(400, 'Prix invalide.');
   const exists = db.prepare('SELECT 1 FROM trade2_prices WHERE userId = ? AND symbol = ? AND date = ?').get(userId, symbol, a.date);
   if (!exists && db.prepare('SELECT COUNT(*) n FROM trade2_prices WHERE userId = ?').get(userId).n >= MAX_PRICES) throw new Trade2Error(409, 'Limite de prix atteinte.');
-  db.prepare('INSERT INTO trade2_prices (userId, symbol, date, priceCents) VALUES (?, ?, ?, ?) ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents').run(userId, symbol, a.date, a.priceCents);
+  db.prepare('INSERT INTO trade2_prices (userId, symbol, date, priceCents) VALUES (?, ?, ?, ?) ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents, source = \'manuel\'').run(userId, symbol, a.date, a.priceCents);
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 

@@ -370,7 +370,9 @@ function buildUserExport(userId) {
   const trade2 = has('trade2_positions') ? {
     positions: rows('SELECT id, symbol, name, sector, accountType, currency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
     purchases: rows('SELECT u.id, u.positionId, u.date, u.quantity, u.priceCents, u.source FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.positionId, u.date, u.id', userId),
-    prices: rows('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date', userId),
+    prices: rows('SELECT symbol, date, priceCents, source FROM trade2_prices WHERE userId = ? ORDER BY symbol, date', userId),
+    syncLog: has('trade2_sync_log') ? rows('SELECT at, kind, status, message, itemsCount FROM trade2_sync_log WHERE userId = ? ORDER BY id', userId) : [],
+    brokerConnected: has('trade2_broker_tokens') ? !!db.prepare('SELECT 1 FROM trade2_broker_tokens WHERE userId = ?').get(userId) : false, // le jeton chiffré n'est jamais exporté
   } : null;
   // Capitale, lot 1 : paramétrage de paie par activité et montants des quarts (en centimes).
   const capitale = has('capitale_activities') ? {
