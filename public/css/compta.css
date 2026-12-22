@@ -104,7 +104,9 @@
 .comptaDelta { display: block; font-weight: 600; color: var(--warn-gold); }
 
 /* Pages Patrimoine (20 déc. 2026) : trois panneaux côte à côte (Comptabilité, puis deux pages à droite), glissement commun TMT.slidePager, points comme Horaire et Communauté. */
-.comptaPages { position: relative; min-height: calc(100dvh - 164px); } /* la zone de balayage (TMT.slidePager) couvre tout l'écran, y compris le vide sous une page courte (Revenu, Comptes, Partager) ; 164 px = en-tête 68 + marge basse 96 de l'onglet */
+.comptaPages { position: relative; flex: 1 0 auto; } /* la zone de balayage (TMT.slidePager) remplit la hauteur libre de l'écran, y compris sous une page courte : #content devient une colonne tant que le volet est affiché, aucune hauteur en dur (les marges de #app / #content / #tab-compta s'ajustent seules), aucun défilement ajouté, une page longue reste défilable */
+#content:has(#tab-compta:not(.hidden)) { display: flex; flex-direction: column; }
+#tab-compta { flex: 1 0 auto; }
 .comptaPanel { display: flex; flex-direction: column; gap: 16px; }
 #comptaPageDots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 20; bottom: var(--tabbar-h, 64px); display: flex; gap: 0; }
 #comptaPageDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; box-shadow: 0 0 0 1px var(--veil); }
