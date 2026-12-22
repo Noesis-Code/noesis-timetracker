@@ -6,6 +6,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `docs/produit/00-index.md` : routeur des fiches courtes (design, 01 compte et connexion, `mis-de-cote/`). À lire avec `DECISIONS.md` avant tout travail.
 
 - `docs/produit/capitale-fonctionnement.html` : carte du fonctionnement global de Capitale (flux, impacts, objectifs, besoins, limites, décisions à trancher), 20 déc. 2026
+- `docs/produit/capitale-visuels/` : images du parcours Capitale appliqué au staging (index.html, 57 images 390 px, legendes.json), 22 déc. 2026
 - `docs/produit/file-attente.md` + `.claude/agents/coordinateur-gaspard.md` : coordinateur de Gaspard (staging seulement, file d'attente par fichiers, garde `scripts/gaspard-garde.js`).
 
 ## Les 6 piliers (à la racine du dépôt, sauf le dernier)

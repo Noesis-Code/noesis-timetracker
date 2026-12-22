@@ -1,0 +1,344 @@
+[
+ {
+  "file": "01-activite-panneau-avance-replie",
+  "etape": "Étape 1 · Paramétrage de l'activité",
+  "titre": "Panneau d'édition d'activité, Avancé replié",
+  "legende": "Vous ouvrez Réglages, touchez le crayon d'« Étude » : le panneau reste celui d'aujourd'hui (nom, Catégories, Membres) avec la ligne « Avancé › » repliée."
+ },
+ {
+  "file": "01b-activite-avance-non-remuneratrice",
+  "etape": "Étape 1 · Paramétrage de l'activité",
+  "titre": "Dans Avancé : activité non rémunératrice",
+  "legende": "Dans Avancé, la case « Activité rémunératrice ? » est la première ligne, décochée : rien d'autre ne s'ajoute, les réglages existants (Public, Arbre des objectifs, Comptabilité…) suivent."
+ },
+ {
+  "file": "02-activite-remuneratrice-service",
+  "etape": "1",
+  "titre": "Avancé : activité rémunératrice (Service)",
+  "legende": "Case « Activité rémunératrice ? » cochée ; dessous, message gris « Modifications possibles dans Paramétrage avancé de Capitale ». Le paramétrage se fait dans un pop-up à l’activation (38a) et se modifie ensuite dans Capitale."
+ },
+ {
+  "file": "03-activite-remuneratrice-bar",
+  "etape": "1",
+  "titre": "Avancé : activité rémunératrice (Bar)",
+  "legende": "Même état pour Bar : case cochée et message gris renvoyant au Paramétrage avancé de Capitale."
+ },
+ {
+  "file": "04-punch-in",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Punch in sur une activité rémunératrice",
+  "legende": "Vous touchez « Service » dans le Chrono : le chrono démarre, rien ne change à l'écran par rapport à aujourd'hui."
+ },
+ {
+  "file": "05-punch-out-arret",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Punch out : fenêtre d'arrêt",
+  "legende": "Vous touchez « Arrêter » : la fenêtre d'arrêt montre le début, la fin (ici 5 h de quart) et « Valider »."
+ },
+ {
+  "file": "06-montants-service",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Pop-up de montants : Service",
+  "legende": "Après « Valider », une seconde fenêtre ne demande que les champs cochés : pourboire par heure (6,80 $/h, soit 34,00 $ pour 5 h) et montant exceptionnel (9,00 $) ; vous touchez Enregistrer. Durées au format 06h00m00s."
+ },
+ {
+  "file": "07-montants-bar",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Pop-up de montants : Bar",
+  "legende": "Pour Bar (pourboire « Total du quart »), la fenêtre demande le pourboire global du quart et le montant exceptionnel ; le salaire du quart est rappelé en haut. Durées au format 06h00m00s."
+ },
+ {
+  "file": "08-arret-sans-montants",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Variante sans pourboire ni exceptionnel",
+  "legende": "Quand aucun champ n'est coché (ou que l'activité n'est pas rémunératrice), « Valider » enregistre le quart sans fenêtre de montants supplémentaire."
+ },
+ {
+  "file": "09-resume-quart",
+  "etape": "Étape 2 · Punch in puis punch out",
+  "titre": "Montant gagné sur ce quart",
+  "legende": "Une dernière fenêtre affiche le total (133,00 $ = 90,00 $ de salaire + 34,00 $ de pourboires + 9,00 $ exceptionnel) ; vous la fermez par la croix, le quart part vers Capital. Durées au format 06h00m00s."
+ },
+ {
+  "file": "10-revenu-semaine",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Capital : Revenu",
+  "legende": "Dans le volet Capital, la page Revenu montre la semaine (‹ période ›), un anneau avec le total 928,50 $ au centre, la légende par activité, le détail ; trois points : Revenu, Patrimoine, Trade. Anneaux en une seule teinte (nuances du violet par défaut, couleur modifiable dans le Paramétrage avancé). À valider par Émilien."
+ },
+ {
+  "file": "11-revenu-menu-activites",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Revenu : choisir une activité",
+  "legende": "Vous touchez « Toutes les activités » : un petit menu discret liste Service et Bar pour isoler une seule activité."
+ },
+ {
+  "file": "12-revenu-acces-historique",
+  "etape": 3,
+  "titre": "Revenu : accès à l’Historique",
+  "legende": "Ligne discrète « Historique » en bas de Revenu : elle ouvre l’historique réel du chrono, où vivent les quarts."
+ },
+ {
+  "file": "13-historique-chrono-semaine",
+  "etape": 3,
+  "titre": "Historique du chrono : quarts et montants",
+  "legende": "Semaine du 14 au 20 déc. : chaque quart affiche son montant ; la somme est celle de Revenu (928,50 $). Heures au format hh.mm.ss ; montants et durées en texte clair. Durées au format 06h00m00s."
+ },
+ {
+  "file": "14-historique-modifier-quart",
+  "etape": 3,
+  "titre": "Historique : modifier un quart",
+  "legende": "Fenêtre aux gabarits de l’app : ✕ gris, total du quart en chiffre dominant (157,80 $), date par sélecteur, début et fin à la seconde (hh.mm.ss, saisie à la seconde près), durées au format 06h00m00s, libellés en gris secondaire et valeurs en texte clair, salaire calculé avec option de correction à la main, pourboire selon le mode de l’activité, montant exceptionnel, un seul bouton Enregistrer détaché."
+ },
+ {
+  "file": "15-historique-apres-modification",
+  "etape": 3,
+  "titre": "Historique après modification",
+  "legende": "Service passé de 5 h à 6 h : le même enregistrement de temps est modifié, les montants sont recalculés. Heures au format hh.mm.ss ; montants et durées en texte clair. Durées au format 06h00m00s."
+ },
+ {
+  "file": "16-revenu-apres-modification",
+  "etape": 3,
+  "titre": "Revenu mis à jour",
+  "legende": "La semaine passe à 953,30 $ : une seule entrée de temps, vue des deux côtés."
+ },
+ {
+  "file": "17-patrimoine",
+  "etape": 3,
+  "titre": "Capital : Patrimoine",
+  "legende": "Un anneau, un total (44 897,30 $) et deux filtres discrets : secteurs et lieux de stockage. Anneaux en une seule teinte (nuances du violet par défaut, couleur modifiable dans le Paramétrage avancé). À valider par Émilien."
+ },
+ {
+  "file": "18-patrimoine-menu-secteurs",
+  "etape": 3,
+  "titre": "Patrimoine : choisir un secteur",
+  "legende": "Liste complète de secteurs généraux (Matières premières, Technologie, Minier, Énergie, Finance, Santé, Industrie, Consommation, Immobilier, Services publics, Télécommunications) puis « Sans secteur », défilable. Un secteur n’apparaît que si au moins un investissement en fait partie ; ici, liste complète pour le test. Ordre alphabétique (accents ignorés), « Sans secteur » en dernier."
+ },
+ {
+  "file": "19-patrimoine-secteur-choisi",
+  "etape": 3,
+  "titre": "Patrimoine : secteur choisi",
+  "legende": "Anneau, total et liste recalculés pour le secteur (positions et actifs physiques du secteur)."
+ },
+ {
+  "file": "19b-patrimoine-menu-lieux",
+  "etape": 3,
+  "titre": "Patrimoine : choisir un lieu de stockage",
+  "legende": "Second filtre « Tous les lieux » : Physique, CELI, REER (libellé « CELI » comme dans l’app)."
+ },
+ {
+  "file": "19c-patrimoine-lieu-choisi",
+  "etape": 3,
+  "titre": "Patrimoine : lieu choisi",
+  "legende": "Lieu CELI : anneau et total recalculés (7 930,00 $)."
+ },
+ {
+  "file": "20-trade-provisoire",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Capital : Trade (provisoire)",
+  "legende": "Dernière page : synthèse du portefeuille de Trade (valeur totale 16 827,30 $, encaisse, rendement, meilleures positions).md du 7 déc. : nom et contenu provisoires. PROPOSITION : la pastille « Ajouter un actif » n'apparaît que sur les pages Trade."
+ },
+ {
+  "file": "21-trade-investissements-physiques",
+  "etape": 3,
+  "titre": "Trade : investissements physiques",
+  "legende": "Chaque ligne physique : valeur du jour, prix d’achat, écart (gain ou perte) et « Mis à jour aujourd’hui ». À valider : source des cours (or, argent) non définie, rien de technique n’est supposé."
+ },
+ {
+  "file": "22-trade-ajout-physique",
+  "etape": 3,
+  "titre": "Trade : ajouter un investissement physique",
+  "legende": "Type, nom, poids facultatif (à valider), « Valeur à l’achat », date d’achat, secteur ; un seul Enregistrer. Entrée par la pastille « Ajouter un actif » (proposition). Zone de choix du secteur agrandie de 50 %."
+ },
+ {
+  "file": "23-trade-physique-resultat",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Trade : résultat de l'ajout",
+  "legende": "Le lingot apparaît dans « Investissements physiques » (total 11 750,00 $) ; la valeur du portefeuille du courtier reste 16 827,30 $."
+ },
+ {
+  "file": "24-patrimoine-apres-ajout",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Patrimoine après l'ajout",
+  "legende": "Le Patrimoine passe à 45 897,30 $ (44 897,30 + 1 000,00) ; Or passe à 7 200,00 $ ; Investissement reste 16 827,30 $."
+ },
+ {
+  "file": "25-reglages-ligne-capitale",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Réglages : ligne « Capitale »",
+  "legende": "Dans Réglages > Paramètres, une ligne « Capitale » ouvre les réglages du module."
+ },
+ {
+  "file": "26-reglages-capitale-haut",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Réglages Capitale : activités payées et comptes",
+  "legende": "Réglages Capitale : les activités rémunératrices sont en lecture seule (nom, taux par heure, symbole pourboire si l’activité en a), sans bouton « Ajouter » : les activités se créent dans les Réglages de l’app."
+ },
+ {
+  "file": "26b-reglages-trade-desactive",
+  "etape": "4",
+  "titre": "Réglages : Trade désactivé",
+  "legende": "Seul l’interrupteur du module est visible ; aucun réglage Trade."
+ },
+ {
+  "file": "26d-reglages-trade-active-deplie",
+  "etape": "4",
+  "titre": "Réglages : Trade activé",
+  "legende": "Trade activé : les réglages Trade (Courtier, Sécurité, Mes données, Lieux de stockage, Invitations) sont toujours affichés, sans repli ni chevron."
+ },
+ {
+  "file": "27-reglages-capitale-bas",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Réglages Capitale : bas de page",
+  "legende": "Le bas de la sous-page : Actifs, Trade, Partage (1 personne) et « Avancé » fermé par défaut."
+ },
+ {
+  "file": "27b-parametrage-avance-deplie",
+  "etape": "4",
+  "titre": "Réglages Capitale : Paramétrage avancé",
+  "legende": "Section « Actifs » retirée. Paramétrage avancé : Activités rémunératrices, Devise par activité, Pourboires (activation), Visibilité du revenu, Arrondi, Période affichée, Définition du quart, puis tout à la fin « Lier Capitale et Trade à une activité » (Capitale, Trade, Couleur). Le panneau défile (plus de 7 éléments). À valider par Émilien."
+ },
+ {
+  "file": "27c-choix-activite-remuneratrice",
+  "etape": "4",
+  "titre": "Choisir l’activité à paramétrer",
+  "legende": "Les réglages de Capitale sont globaux : on choisit d’abord l’activité (taux par heure et symbole pourboire visibles)."
+ },
+ {
+  "file": "27d-popup-modification-remuneratrice",
+  "etape": "4",
+  "titre": "Pop-up de modification (Service)",
+  "legende": "Le même pop-up de paramétrage, ouvert pour modifier l’activité choisie."
+ },
+ {
+  "file": "27e-devise-par-activite",
+  "etape": "4",
+  "titre": "Devise par activité",
+  "legende": "Choix de la devise de chaque activité : $ CA, $ US, €, £, CHF. À valider par Émilien."
+ },
+ {
+  "file": "27e2-devise-resultat",
+  "etape": "4",
+  "titre": "Devise par activité : résultat",
+  "legende": "Bar en € : « 22,00 €/h » dans la liste des activités rémunératrices ; Service reste en $. À valider par Émilien."
+ },
+ {
+  "file": "27f-lier-activite-couleur",
+  "etape": "4",
+  "titre": "Lier à une activité et couleur",
+  "legende": "Capitale et Trade se lient chacun à une activité ou à « Aucune » ; sans activité liée, ligne « Couleur » avec la palette existante (violet par défaut, une seule couleur pour les anneaux). À valider par Émilien."
+ },
+ {
+  "file": "28-partage",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Partage",
+  "legende": "Pour chaque personne, vous choisissez Invisible, Tel quel ou En pourcentage, puis ce qui est partagé (Revenu, Patrimoine, Trade) ; invisible par défaut."
+ },
+ {
+  "file": "29-pastille-proposition",
+  "etape": "Étape 3 · Ce que ça donne dans Capital",
+  "titre": "Proposition : pastille « Fin de quart »",
+  "legende": "PROPOSITION (non décidée) : sur la page Revenu, une pastille « Fin de quart » entre le « + » et le bouton de profil rouvre la saisie des montants du dernier quart ; propre à Revenu, elle ne s'affiche pas sur Trade."
+ },
+ {
+  "file": "30-reglages-capitale-seule",
+  "etape": "4",
+  "titre": "Réglages : Capitale seule",
+  "legende": "Deux interrupteurs indépendants, « Capitale » et « Trade ». Capitale activée, Trade désactivé : aucun réglage Trade."
+ },
+ {
+  "file": "31-reglages-trade-seul",
+  "etape": "4",
+  "titre": "Réglages : Trade seul",
+  "legende": "Capitale désactivée, Trade activé : seuls les réglages Trade sont affichés (toujours ouverts)."
+ },
+ {
+  "file": "33-revenu-provisoire",
+  "etape": "4",
+  "titre": "Revenu : montants provisoires",
+  "legende": "Tant que la paie n’est pas validée, le total est marqué « provisoire » avec une phrase sous la carte."
+ },
+ {
+  "file": "34-resume-quart-provisoire",
+  "etape": "4",
+  "titre": "Résumé du quart : provisoire",
+  "legende": "Le résumé du quart porte une pastille discrète « Provisoire » (bordure fine, aucune couleur nouvelle)."
+ },
+ {
+  "file": "35-tache-paie-a-repartir",
+  "etape": "4",
+  "titre": "Tâche « Paie à répartir »",
+  "legende": "Tâche réelle dans la liste des tâches, à la date de paie (ici le jour même, pour la démonstration)."
+ },
+ {
+  "file": "36-repartition-paie",
+  "etape": "4",
+  "titre": "Fenêtre de répartition de la paie",
+  "legende": "Une destination par type de rémunération (Salaire 664,00 $, Pourboires 224,50 $, Montant exceptionnel 40,00 $) ; Pourboires est divisé : Cash 100,00 $ et Actions (3 actions) 124,50 $. Crayon à droite de « Répartition » pour répartir soi-même. Un seul bouton Valider. À valider par Émilien."
+ },
+ {
+  "file": "36b-repartition-prochaine-paie",
+  "etape": "4",
+  "titre": "Répartition : prochaine paie à fixer",
+  "legende": "Quand il n’existe aucune prochaine échéance, un champ « Prochaine paie » est obligatoire avant Valider (Valider inactif). À valider par Émilien."
+ },
+ {
+  "file": "36c-repartition-modification",
+  "etape": "4",
+  "titre": "Répartition : modification manuelle",
+  "legende": "Après le crayon : destination et montant par ligne, « Diviser », « Ajouter une part ». À valider par Émilien."
+ },
+ {
+  "file": "36d-repartition-erronee",
+  "etape": "4",
+  "titre": "Répartition : montant erroné",
+  "legende": "Si les montants ne balancent pas : « Montant erroné », lien « Recalculer la répartition », Valider inactif. À valider par Émilien."
+ },
+ {
+  "file": "37-revenu-confirme",
+  "etape": "4",
+  "titre": "Revenu : montants confirmés",
+  "legende": "Après validation, « provisoire » devient « confirmé »."
+ },
+ {
+  "file": "38-patrimoine-apres-paie",
+  "etape": "4",
+  "titre": "Patrimoine après la paie",
+  "legende": "La répartition alimente Patrimoine : +704,00 $ au compte chèques, +100,00 $ en cash, +124,50 $ en actions (total 45 825,80 $). Anneaux en une seule teinte (nuances du violet par défaut, couleur modifiable dans le Paramétrage avancé). À valider par Émilien."
+ },
+ {
+  "file": "38a-popup-parametrage-remuneratrice",
+  "etape": "4",
+  "titre": "Pop-up de paramétrage à l’activation",
+  "legende": "Cocher « Activité rémunératrice ? » ouvre ce pop-up : salaire horaire, pourboires (symbole après le mot) et mode, montant exceptionnel, ligne Paie. Un seul bouton Enregistrer."
+ },
+ {
+  "file": "38b-paie-intervalle",
+  "etape": "4",
+  "titre": "Paie : intervalle",
+  "legende": "Mode « Intervalle » : tous les N jours, semaines ou mois, première paie. Un mode visible à la fois (R2), résumé en bas."
+ },
+ {
+  "file": "38c-paie-jour-fixe",
+  "etape": "4",
+  "titre": "Paie : jour fixe",
+  "legende": "Mode « Jour fixe » : un jour précis par semaine, mois ou année (ex. le 20 de chaque mois)."
+ },
+ {
+  "file": "38d-paie-dates-precises",
+  "etape": "4",
+  "titre": "Paie : dates précises",
+  "legende": "Mode « Dates précises » : une ou plusieurs dates, ajout et retrait discrets."
+ },
+ {
+  "file": "39-activite-remuneratrice-desactivee",
+  "etape": "4",
+  "titre": "Activité rémunératrice désactivée",
+  "legende": "Case décochée après paramétrage : les données sont conservées, le bloc se referme."
+ },
+ {
+  "file": "39b-activite-remuneratrice-reactivee",
+  "etape": "4",
+  "titre": "Activité rémunératrice réactivée",
+  "legende": "Données conservées : à la réactivation, message « Modifications possibles dans Paramétrage avancé de Capitale » (pas de pop-up)."
+ }
+]

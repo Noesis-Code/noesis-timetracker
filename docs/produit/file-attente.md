@@ -13,5 +13,5 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - rendez-vous | Gaspard | EN COURS | server/lib/calendarfeed.js,server/routes/calendar.js | serveur sur claude/rdv-serveur, interface à brancher
 - comptabilite | Gaspard | SUR STAGING | ? | lots suivants à faire (OCR, paie, stocks…) ; docs/fonctionnalites/comptabilite.md
 - management | Gaspard | EN COURS | ? | à valider par Émilien ; docs/fonctionnalites/management.md
-- capitale | Gaspard | EN COURS | docs/produit/capitale-fonctionnement.html,maquettes/capitale | fonctionnement global (carte) validé par Émilien le 20 déc. ; maquette non poussée, pas de code ; Trade bloqué par DECISIONS.md (7 déc.)
+- capitale | Gaspard | SUR STAGING (22 déc.) | docs/produit/capitale-fonctionnement.html,docs/produit/capitale-visuels | carte + 57 images du parcours (docs seulement, pas de code) ; Émilien valide le principe et l'intégration de Trade (relais Gaspard, 21 déc.) ; DECISIONS.md du 7 déc. à aligner par Émilien
 - trade-explication | Gaspard | SUR STAGING | docs/trade | image objectifs/besoins/limites validée par Émilien le 20 déc. 2026 14h55 (cité par Gaspard) ; code Trade toujours bloqué : DECISIONS.md non modifié
