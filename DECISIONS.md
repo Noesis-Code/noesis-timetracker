@@ -3,7 +3,7 @@
 **À lire EN PREMIER, avant CLAUDE.md, les règles de design et toute proposition.** Une ligne par décision d'Émilien, datée. Une décision plus récente annule l'ancienne (« annule : … »). En cas de conflit avec un autre document, ce fichier gagne. Chaque décision se note ICI dans le tour même où Émilien la donne.
 
 ## Mis de côté — ne jamais mentionner ni proposer
-- **Trade Tracker** : mis de côté POUR L'INSTANT, peut-être gardé plus tard (7 déc. 2026). Ne pas en parler, ne pas le lister ni le proposer, ne rien y toucher et ne rien supprimer à son sujet.
+- **Trade Tracker** : RÉINTÉGRÉ le 22 déc. 2026 sur ordre d'Émilien. Gaspard peut développer Trade (module indépendant de Capital, dont « Trade 2 ») sur staging, sans autre accord. Annule la mise de côté du 7 déc. 2026.
 
 - **Compte Entreprise** et **choix des modules** (ajouter/enlever) : mis de côté le 8 déc. 2026 pour simplifier ; interface retirée seulement quand Émilien le demande, code gardé. Fiches : `docs/produit/mis-de-cote/`.
 
