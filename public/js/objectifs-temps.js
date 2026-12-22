@@ -265,6 +265,12 @@
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   // ---------- Mon temps (19 déc. 2026) : fréquence Jour = une barre flottante par session du Chrono, posée à l'heure où elle a eu lieu, sur 24 h fixes (minuit en bas) ; une session qui chevauche minuit est coupée en deux ; les secteurs ne s'affichent jamais (la couleur est celle du pôle) ----------
   // pas = [clé, libellé, valeur, repère d'étiquette] : en Jour, la valeur est le pas des graduations (en heures, axe 0→24 h) ; ailleurs, la valeur est la longueur d'UNE unité (en jours) et l'axe va de 0 au nombre d'unités du cadre (semaine 0→7, 0→14, 0→84 ; période 0→4, 0→28, 0→56 ; année 0→13, 0→52, 0→364)
+  // UN SEUL affichage des libellés de fréquence et d'intervalle (R29) : « 1J », « 30M », et la demi-unité « 1/2J » en vraie fraction (1 petit en haut, 2 petit en bas, puis la lettre).
+  function freqLab(node, txt) {
+    node.textContent = ''; var m = /^1\/2(.*)$/.exec(txt);
+    if (m) { var fr = el('span', 'otFrac'); fr.appendChild(el('sup', null, '1')); fr.appendChild(el('sub', null, '2')); var w = el('span', 'otFreqTxt'); w.appendChild(fr); w.appendChild(document.createTextNode(m[1])); node.appendChild(w); } else node.textContent = txt;
+    return node;
+  }
   var PAS = {
     // TABLE À CORRIGER ICI : libellés des intervalles (façon TradingView, numéro collé à la lettre : M minutes, H heures, J jour, S semaine, P période) ; affichés du plus court au plus long
     J: [['H', '1H', 1, 3], ['M', '30M', .5, 3], ['Q', '15M', .25, 3]],
@@ -710,7 +716,7 @@
     var r1 = el('span', 'otDotRow'), r2 = top ? el('span', 'otDotRow') : null;
     dots.slice(0, nd).forEach(function (a, i) { var d = el('i', 'dot'); d.style.background = a.color || ''; (r2 && i >= top ? r2 : r1).appendChild(d); });
     badgeEl.appendChild(r1); if (r2) badgeEl.appendChild(r2);
-    timeBtn.textContent = st.scale; timeBtn.setAttribute('aria-label', tr('Fréquence') + ' : ' + tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1])); /* une seule lettre (J S P A), comme TradingView */
+    freqLab(timeBtn, '1' + st.scale); timeBtn.setAttribute('aria-label', tr('Fréquence') + ' : ' + tr(SCALES.filter(function (c) { return c[0] === st.scale; })[0][1])); /* une seule lettre (J S P A), comme TradingView */
   }
   function applySel() { // après un changement d'activités affichées
     prepare(); renderBubble(); if (band && band.classList.contains('on')) bandHtml(); if (st.sheet === 'act') actRefresh(); if (st.sheet === 'par') parSheet(); draw();
@@ -937,8 +943,8 @@
   }
   function freqSheet() {
     var f = el('div', 'otStyle'), p = el('div', 'otStyle otPasRow'), cur = st.pas[st.scale];
-    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : ''), c[0]); b.setAttribute('aria-label', tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
-    (PAS[st.scale] || []).slice().sort(function (x, y) { return x[2] - y[2]; }).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : ''), c[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale]) { st.cstyle = 'B'; renderSeg(); } if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
+    SCALES.forEach(function (c) { var b = el('button', 'otOpt' + (st.scale === c[0] ? ' on' : '')); freqLab(b, '1' + c[0]); b.setAttribute('aria-label', tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', st.scale === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { setScale(c[0]); freqSheet(); }); f.appendChild(b); });
+    (PAS[st.scale] || []).slice().sort(function (x, y) { return x[2] - y[2]; }).forEach(function (c) { var b = el('button', 'otOpt' + (cur === c[0] ? ' on' : '')); freqLab(b, c[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur === c[0] ? 'true' : 'false'); b.addEventListener('click', function () { st.pas[st.scale] = cur === c[0] ? null : c[0]; if (st.pas[st.scale]) { st.cstyle = 'B'; renderSeg(); } if (st.pas[st.scale] && st.param === 'chrono') applyView(false); st.selBar = null; st.cross = null; st.vfix = null; if (st.param === 'chrono') prepare(); freqSheet(); kick(); }); p.appendChild(b); });
     showSheet('time', tr('Fréquence'), [el('div', 'otLabel', tr('Fréquence')), f, el('div', 'otLabel', tr('Intervalle (facultatif)')), p]);
   }
   // ---------- Modèles (22 déc. 2026, « Simulation boucle ») : un modèle = des variables sur mesure { nom, formule } calculées mois par mois (boucle.js), sans date. Plusieurs modèles peuvent être tracés ensemble : chacun montre sa courbe choisie. ----------
