@@ -1780,6 +1780,7 @@
     "Toujours en attente de confirmation du représentant légal.": "Still waiting for the legal guardian's confirmation.",
     "Abonnement à Expansion activé. Merci !": "Expansion subscription activated. Thank you!",
     "Paiement annulé — aucun abonnement créé.": "Payment cancelled — no subscription created.",
+    "modifié après la paie": "edited after payroll",
     "— Nouvelle activité —": "— New activity —",
     "Chargement…": "Loading…",
     "Ton profil doit avoir un email et un téléphone renseignés avant de t'abonner.": "Your profile must have an email and a phone number before you subscribe.",
