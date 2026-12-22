@@ -12,7 +12,7 @@ process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
 const db = require('../server/db');
 const libDir = path.join(__dirname, '..', 'server', 'lib');
 for (const f of fs.readdirSync(libDir)) if (f.endsWith('.js')) { try { require(path.join(libDir, f)); } catch (e) { /* module optionnel */ } }
-require('../server/lib/trade2'); // sous-dossier : non couvert par la boucle ci-dessus
+require('../server/lib/trade2'); require('../server/lib/trade2/experts'); // sous-dossier : non couvert par la boucle ci-dessus
 require('../server/lib/seed-staging').seedStagingData(db);
 const { deleteAccountData, PERSONAL_NO_FK } = require('../server/lib/accountdeletion');
 const { buildUserExport } = require('../server/lib/dataexport');
@@ -142,6 +142,9 @@ P.trade2_purchases = { cols: [], erase: 'via', exp: 'trade2' }; // achats, suive
 P.trade2_prices = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // prix saisis ou synchronisés du compte
 P.trade2_broker_tokens = { cols: ['userId'], erase: 'cascade', exp: 'NON: jeton courtier chiffré (secret), jamais exporté ; supprimé avec le compte ou via DELETE /api/trade2/broker/token' };
 P.trade2_sync_log = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // journal des synchronisations Questrade (sans secret)
+P.trade2_prefs = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // option de comparaison avec des experts
+P.trade2_experts = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // partage expert (nom d'affichage, mode) ; l'empreinte du code n'est jamais exportée
+P.trade2_follows = { cols: ['expertId', 'followerId'], erase: 'cascade', exp: 'trade2' }; // abonnements aux experts (consentement daté), effacés des deux côtés
 P.capitale_activities = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 1 : paramétrage de paie par activité (taux, pourboires, devise)
 P.capitale_shifts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // montants d'un quart (salaire, pourboire, exceptionnel), liés à time_entries
 P.capitale_paie = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 3 : fréquence de paie par activité (mode, jours, dates)

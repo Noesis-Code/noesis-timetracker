@@ -5,6 +5,7 @@ const express = require('express');
 const { requireAuth } = require('../lib/session');
 const t = require('../lib/trade2');
 const sync = require('../lib/trade2/sync');
+const ex = require('../lib/trade2/experts');
 const router = express.Router();
 
 router.use('/trade2', requireAuth);
@@ -55,5 +56,25 @@ router.get('/trade2/sync-log', (req, res) => {
   const q = req.query.limit;
   handle(res, () => sync.syncLog(req.userId, q === undefined ? undefined : (/^\d{1,6}$/.test(String(q)) ? Number(q) : NaN)));
 });
+
+// ---- Experts (lot 3) : option de comparaison, partage expert, abonnements. Voir server/lib/trade2/experts.js ----
+router.get('/trade2/prefs', (req, res) => handle(res, () => ex.getPrefs(req.userId)));
+router.put('/trade2/prefs', (req, res) => handle(res, () => ex.setPrefs(req.userId, req.body)));
+router.get('/trade2/expert/settings', (req, res) => handle(res, () => ex.getExpertSettings(req.userId)));
+router.put('/trade2/expert/settings', (req, res) => handle(res, () => ex.putExpertSettings(req.userId, req.body)));
+router.get('/trade2/expert/followers', (req, res) => handle(res, () => ex.listFollowers(req.userId)));
+router.post('/trade2/expert/followers/:id/accept', (req, res) => withId(req, res, 'Abonné', (id) => handle(res, () => ex.acceptFollower(req.userId, id))));
+router.post('/trade2/expert/followers/:id/refuse', (req, res) => withId(req, res, 'Abonné', (id) => handle(res, () => ex.refuseFollower(req.userId, id))));
+router.delete('/trade2/expert/followers/:id', (req, res) => withId(req, res, 'Abonné', (id) => handle(res, () => ex.removeFollower(req.userId, id))));
+router.get('/trade2/experts', (req, res) => handle(res, () => ex.listExperts(req.userId)));
+router.post('/trade2/experts/follow', (req, res) => {
+  if (ex.limited(req.userId, 'follow')) return tooMany(res);
+  return handle(res, () => ex.follow(req.userId, req.body));
+});
+const expertId = (req, res, fn) => (/^[\w.-]{1,64}$/.test(req.params.id) ? fn(req.params.id) : handle(res, () => { throw new t.Trade2Error(404, 'Expert introuvable.'); }));
+router.delete('/trade2/experts/:id', (req, res) => expertId(req, res, (id) => handle(res, () => ex.unfollow(req.userId, id))));
+router.get('/trade2/experts/:id/portfolio', (req, res) => expertId(req, res, (id) => handle(res, () => ex.expertPortfolio(req.userId, id))));
+router.get('/trade2/experts/:id/positions/:symbol', (req, res) => expertId(req, res, (id) => handle(res, () => ex.expertPosition(req.userId, id, req.params.symbol))));
+router.get('/trade2/experts/:id/compare', (req, res) => expertId(req, res, (id) => handle(res, () => ex.compare(req.userId, id))));
 
 module.exports = router;

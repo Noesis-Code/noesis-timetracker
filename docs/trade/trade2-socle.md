@@ -21,7 +21,7 @@ Module « Trade » (nom provisoire) dans le serveur TMT, distinct de `trade-trac
 Valeur = quantité × dernier prix connu (prix saisi/synchronisé, sinon prix du dernier achat). Coût d'un achat = round(quantité × prix). Un prix saisi l'emporte sur le prix d'un achat le même jour.
 
 ## Reste à faire (lots suivants)
-Experts suivis, interface `public/`, devises autres que CAD.
+Interface `public/` (lots 4 à 6), devises autres que CAD. (Experts : fait au lot 3, ci-dessous.)
 
 Test : `node test/trade2-test.js` (dans `test/run-tests.js`).
 
@@ -59,3 +59,23 @@ Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonl
 - Le journal de synchro est conservé après la suppression du jeton (sans secret, exporté sous `trade2.syncLog`, supprimé avec le compte).
 - Limites de débit et verrou « une synchro à la fois » : en mémoire du processus, donc valables pour UNE seule instance du serveur.
 - Les requêtes vers Questrade n'acceptent aucune redirection (`redirect: 'error'`, l'URL de renouvellement contient le jeton). La session d'accès en mémoire est vidée à chaque enregistrement ou suppression de jeton.
+
+## Experts (lot 3, 22 déc. 2026)
+Code : `server/lib/trade2/experts.js` ; routes sous `/api/trade2` (session, module actif) ; test : `node test/trade2-experts-test.js`.
+
+**Règles de partage**
+- La comparaison est une OPTION personnelle, désactivée par défaut (`PUT /prefs {compareEnabled}`, `GET /prefs`). Désactivée : toute route côté abonné (`/experts*`) répond 403 `compare_off`, même pour un abonnement déjà accepté. Les routes côté expert (`/expert/*`) ne dépendent pas de l'option.
+- Un « expert » est un utilisateur qui active le partage (`PUT /expert/settings {enabled:true, consent:true, displayName, mode}`) ; désactiver (`enabled:false`) efface aussi ses abonnés. On peut suivre plusieurs experts (50 au plus ; 500 abonnés et demandes par expert).
+- L'expert choisit le mode : `invitation` (il accepte chaque demande, `consentAt` = date d'acceptation) ou `code` (quiconque a le code est accepté d'emblée, `consentAt` = date de l'adhésion ; le code remis vaut consentement). Il peut changer de mode, régénérer le code (`regenerateCode:true` ; l'ancien devient invalide, les abonnés actuels restent), voir ses abonnés (nom du profil, statut, dates), accepter, refuser (la demande est supprimée) ou retirer un abonné : l'accès est coupé immédiatement. Un abonné se retire par `DELETE /experts/:id`.
+- Code : `TR-XXXX-XXXX-XXXX-XXXX` (16 caractères sur 32 symboles = 80 bits, aléatoire fort). Stocké sous forme d'empreinte SHA-256 seulement, comparé à temps constant sur toutes les empreintes, jamais exporté ; renvoyé en clair UNE SEULE fois (création ou régénération). Casse, espaces et tirets tolérés à la saisie. Essais limités à 10 par 10 minutes et par personne (429, y compris pour le bon code pendant le blocage ; en mémoire du processus : une seule instance). Code inconnu, mode `invitation`, ou code de soi-même : même réponse 404 « Code inconnu ou invalide. ».
+- Ce que voit un abonné accepté : les POSITIONS de l'expert, une ligne par symbole tous comptes confondus (symbole, nom, secteur, poids en % des positions, montant, quantité, prix, prix moyen, coût, gain, performance), la répartition par secteur, et pour chaque valeur ses dates et prix d'achat. Jamais : identité autre que le nom d'affichage, type de compte, origine des données, autres investissements Patrimoine, jeton, synchronisation, journal. Les pourcentages viennent de `calc.percentages` (somme = 100).
+- Aucune fuite : non-abonné, demande en attente, expert inexistant, expert dont le module est désactivé, ou abonnement retiré = même 404 « Expert introuvable. ». On ne peut pas se suivre soi-même.
+
+**Routes**
+`GET|PUT /prefs` ; `GET|PUT /expert/settings` ; `GET /expert/followers` ; `POST /expert/followers/:id/(accept|refuse)` ; `DELETE /expert/followers/:id` (`:id` = numéro de l'abonnement) ; `GET /experts` (suivis + demandes en attente) ; `POST /experts/follow {code}` ou `{expertId}` (invitation ; réponse `status` `accepted` ou `pending`) ; `DELETE /experts/:id` ; `GET /experts/:id/portfolio` ; `GET /experts/:id/positions/:symbol` ; `GET /experts/:id/compare`.
+
+**Écarts** (`compare`) : `globalGapPct` = demi-somme des écarts absolus par secteur (50/50 contre 35/65 = 15) ; `bySector` : % de moi et de l'expert, différence en points, triés par écart décroissant ; `byValue` : seulement les valeurs que JE détiens, % des deux côtés, triées par écart absolu croissant (les plus proches d'abord), puis celles que l'expert n'a pas (`expertHolds:false`). Seules les positions comptent (pas les autres investissements).
+
+**Données** (cents entiers, cascade, Loi 25) : `trade2_prefs`, `trade2_experts` (userId, displayName, mode, codeHash, createdAt), `trade2_follows` (expertId, followerId, status, consentAt, UNIQUE). Exportées sous `trade2` (`prefs`, `expert`, `expertFollowers`, `expertsFollowed`), jamais le code ni son empreinte. La suppression d'un compte efface ses abonnements des deux côtés.
+
+**Limites** : l'identifiant d'expert (`:id`) est l'identifiant du compte, à communiquer hors application en mode invitation ; la limite d'essais est en mémoire ; les prix sont ceux saisis ou synchronisés par l'expert (sa dernière synchro), non temps réel.

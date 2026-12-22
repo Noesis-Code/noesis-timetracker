@@ -183,6 +183,7 @@ const SUITE_FILES = [
   'fonctionnel-patrimoine.js',
   'trade2-test.js',
   'trade2-questrade-test.js',
+  'trade2-experts-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
@@ -665,6 +666,9 @@ async function main() {
 
   try { await runChild('trade2-questrade-test.js'); assert(true, 'Trade 2 : courtier Questrade, synchro, journal (test/trade2-questrade-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 Questrade (test/trade2-questrade-test.js) échoue'); }
+
+  try { await runChild('trade2-experts-test.js'); assert(true, 'Trade 2 : experts, comparaison, codes, consentement (test/trade2-experts-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 experts (test/trade2-experts-test.js) échoue'); }
 
   try { await childTrade(); assert(true, 'Trade Tracker (trade-tracker/test/run.js) passe'); }
   catch (e) { assert(false, 'Trade Tracker (trade-tracker/test/run.js) échoue'); }
