@@ -1,0 +1,48 @@
+/* Classes communes de la famille « compta* » (22 déc. 2026) : servent à la Comptabilité (js/compta.js), au volet Capital (Revenu js/capitale-revenu.js, Patrimoine js/capital-patrimoine.js)
+   et à Management ; sorties de compta.css pour que la Comptabilité puisse quitter le volet Capital sans rien casser. Jetons seulement, aucune couleur nouvelle. Espacements 8/12/16/24. */
+.comptaList { border-radius: var(--radius-lg); overflow: hidden; }
+#tab-compta, #tab-capital { display: flex; flex-direction: column; gap: 16px; padding-bottom: 96px; font-size: 14px; color: var(--text); }
+#tab-compta.hidden, #tab-capital.hidden { display: none; }
+.comptaScope { align-self: center; }
+.comptaScopePanel { margin-top: 8px; }
+.comptaMsg { margin: 0; }
+.comptaEmpty { margin: 0; padding: 24px 0; text-align: center; color: var(--text-light); }
+.comptaFacts { display: flex; flex-direction: column; }
+.comptaRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; }
+.comptaRow.strong { font-weight: 600; }
+.comptaFiltersScroll { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.comptaFiltersScroll::-webkit-scrollbar { display: none; }
+:root:root:root .comptaFiltersScroll > .cmpSeg { width: max-content; min-width: 100%; margin: 0; }
+:root:root:root .comptaFiltersScroll > .cmpSeg > * { flex: 0 0 auto; white-space: nowrap; overflow: visible; text-overflow: clip; padding: 0 12px; }
+.comptaLine { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.comptaLine.cancelled { opacity: .55; text-decoration: line-through; }
+.comptaLineMain { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.comptaLineMain b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comptaLineSub { font-size: 13px; color: var(--text-light); }
+.comptaAmount { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.comptaFormFields { display: flex; flex-direction: column; gap: 16px; }
+.comptaDetailSub { margin: 0; font-size: 13px; color: var(--text-light); }
+.comptaField { display: flex; flex-direction: column; gap: 4px; }
+.comptaFieldLabel { font-size: 13px; color: var(--text-light); }
+.comptaField input, .comptaField select, .comptaDate input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); }
+/* Facture importée : un bouton « Importer » (.cmpBtn) puis une ligne fichier (miniature, nom, taille, Retirer / Voir). */
+.comptaFileBlock { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.comptaImport { display: flex; }
+.comptaImportBtn { gap: 10px; }
+.comptaFacts .comptaRow { padding: 0; min-height: 36px; align-items: flex-start; }
+.comptaFacts .comptaRow b { font-size: 13px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+/* Pages Patrimoine (20 déc. 2026) : trois panneaux côte à côte (Comptabilité, puis deux pages à droite), glissement commun TMT.slidePager, points comme Horaire et Communauté. */
+.comptaPages { position: relative; flex: 1 0 auto; } /* la zone de balayage (TMT.slidePager) remplit la hauteur libre de l'écran, y compris sous une page courte : #content devient une colonne tant que le volet est affiché, aucune hauteur en dur (les marges de #app / #content / #tab-compta s'ajustent seules), aucun défilement ajouté, une page longue reste défilable */
+#content:has(:is(#tab-compta, #tab-capital):not(.hidden)) { display: flex; flex-direction: column; }
+#tab-compta, #tab-capital { flex: 1 0 auto; }
+.comptaPanel { display: flex; flex-direction: column; gap: 16px; }
+#capitalPageDots { position: fixed; left: 50%; transform: translateX(-50%); z-index: 20; bottom: var(--tabbar-h, 64px); display: flex; gap: 0; }
+#capitalPageDots .goalsDot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); opacity: .35; transition: opacity .2s; box-shadow: 0 0 0 1px var(--veil); }
+#capitalPageDots .goalsDotBtn.on .goalsDot { opacity: 1; }
+.comptaInline { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 24px 16px 16px; }
+.comptaFormCard { border-radius: var(--radius-lg); padding-top: 16px; }
+.comptaList > .comptaInline { padding-top: 16px; }
+.comptaInline > .cmpBtn { align-self: stretch; }
+.comptaPanelPat .comptaFacts { padding: 0; }
+.comptaPanelPat .cmpBlockTitle { margin: 0 0 -8px; } /* R41 : 8 px sous le titre de bloc, 24 px entre deux blocs */
+.comptaPanelPat .cmpBlockTitle:not(:first-child) { margin-top: 8px; }

@@ -89,6 +89,15 @@ function saveSettings(userId, activityId, body, tz) {
   return getSettings(userId, activityId);
 }
 
+// Type d'activité « Salarié » : allume l'activité rémunératrice sans toucher au taux déjà saisi (taux à indiquer ensuite dans Revenu).
+function enablePaid(userId, activityId, tz) {
+  const prev = db.prepare('SELECT * FROM capitale_activities WHERE userId = ? AND activityId = ?').get(userId, activityId);
+  if (prev && prev.enabled) return;
+  const since = prev && prev.sinceDate ? prev.sinceDate : isoDateOf(new Date(Date.now() - 48 * 3600 * 1000), tz);
+  db.prepare(`INSERT INTO capitale_activities (userId, activityId, enabled, sinceDate, updatedAt) VALUES (?, ?, 1, ?, ?)
+              ON CONFLICT(userId, activityId) DO UPDATE SET enabled = 1, sinceDate = excluded.sinceDate, updatedAt = excluded.updatedAt`).run(userId, activityId, since, new Date().toISOString());
+}
+
 // ---- Quarts ----
 // Rapproche les entrées de temps des activités rémunératrices actives avec leurs lignes de montants : crée les lignes manquantes,
 // suit un changement d'activité, recalcule salaire et pourboire « par heure » depuis la durée actuelle de l'entrée.
@@ -263,4 +272,4 @@ function editShift(userId, entryId, body, tz) {
 
 // Export Loi 25 : lu directement par server/lib/dataexport.js (clé « capitale »).
 
-module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, syncShifts, listShifts, revenue, getShift, saveAmounts, editShift };
+module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, enablePaid, syncShifts, listShifts, revenue, getShift, saveAmounts, editShift };

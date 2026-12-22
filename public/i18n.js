@@ -429,7 +429,7 @@
     'Replier': 'Collapse',
     'Arbre des objectifs': 'Objectives tree',
     // Module Comptabilité (15 déc. 2026)
-    'Comptabilité': 'Accounting',
+    'Comptabilité': 'Accounting', 'Perso': 'Personal', 'Salarié': 'Employee', 'Projet': 'Project', 'Quel est le type de chaque activité ?': 'What is the type of each activity?', 'Quel est le type de cette activité ?': 'What is the type of this activity?',
     'Saisies': 'Entries',
     'Journal': 'Journal',
     'Résultats': 'Results',

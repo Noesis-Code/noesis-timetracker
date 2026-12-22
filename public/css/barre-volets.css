@@ -166,7 +166,7 @@
 #tab-chrono { margin-top: 0; }
 :root #chronoIdle { margin-top: 0; padding-top: 12px; } /* titre de 26 px + 12 px : les activités gardent 12 px sous « Quelle activité ? » */
 /* Points de pagination (Communauté, Horaire) : sous la barre des volets, dans l'espace en dessous d'elle. */
-:root :is(#communityPageDots, #horairePageDots, #horaireParamDots, #comptaPageDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
+:root :is(#communityPageDots, #horairePageDots, #horaireParamDots, #capitalPageDots) { bottom: calc(max(16px, env(safe-area-inset-bottom)) / 2 - 11.5px); }
 
 /* Chrono sans défilement : la réserve du bas (dock) ne dépasse plus l'écran. Sur iPhone, `overflow:hidden` n'empêche pas le doigt de faire défiler la page quand le document dépasse d'à peine 26 px (relevé du 18 déc. 2026 : scrollY 26 → les activités montaient de 26 px au balayage). Sans dépassement, il n'y a plus rien à défiler. */
 html.noScrollNeeded #app { padding-bottom: 0; }
@@ -176,7 +176,7 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .tabFab[aria-expanded="true"] svg { transform: rotate(45deg); }
 @media (prefers-reduced-motion: reduce) { .tabFab svg { transition: none; } }
 .tabAi svg { width: 22px; height: 22px; } /* le N de l'assistant : même verre, même taille et mêmes marges que le « + » ; sous le voile du tiroir (z-index par défaut), donc atténué avec le reste */
-:root:has(.tabBtn.active[data-tab="tasks"]), :root:has(#tab-community:not(.hidden)), :root:has(.tabBtn.active[data-tab="objectives"]):not(:has(#tab-compta:not(.hidden))) { --tabbar-ai: none; } /* marqueur unique : le N n'apparaît ni sur Tâches, ni sur Client, ni sur Objectifs (Capital, qui allume Objectifs dans la barre, le garde) (19 déc. 2026, Émilien) */
+:root:has(.tabBtn.active[data-tab="tasks"]), :root:has(#tab-community:not(.hidden)), :root:has(.tabBtn.active[data-tab="objectives"]):not(:has(:is(#tab-compta, #tab-capital):not(.hidden))) { --tabbar-ai: none; } /* marqueur unique : le N n'apparaît ni sur Tâches, ni sur Client, ni sur Objectifs (Capital, qui allume Objectifs dans la barre, le garde) (19 déc. 2026, Émilien) */
 .tabbar #tabbarAi { background: none; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; display: var(--tabbar-ai, flex); } /* le N : disque blanc cassé plein (currentColor = --text) dont le N est un TROU (masque SVG) ; seul #tabbarAi, jamais .tabAi (le bouton Modèle garde son format) */
 .tabbar #tabbarAi svg { width: 100%; height: 100%; }
 /* Bouton N (18 déc. 2026, Émilien) : dans la rangée du bas, à DROITE, sur la même ligne que le « + » ; la place de la pilule (.tabbarSlot) se réduit d'autant. Seul le volet Position (Graphique) remonte sa barre activité/mesure/fréquence d'une rangée, 8 px au-dessus de la rangée du bas, sur toute la largeur ; le tracé laisse la place (réserve du bas). */
@@ -190,7 +190,7 @@ html.noScrollNeeded #app { padding-bottom: 0; }
 .cmpDrawer button.cmpDrawerRow > svg { flex: none; width: 22px; height: 22px; margin: 0 1px; }
 :root[data-theme] .cmpDrawer button.cmpDrawerMod { min-height: 52px; padding-left: 16px; } /* Capital et Team (18 déc. 2026, Émilien) : lignes cliquables ; icône 24 + 16 d'écart = texte aligné sur celui des volets */
 :root[data-theme] .cmpDrawer button.cmpDrawerMod.on { color: var(--purple, #9C8CC8); }
-:root[data-theme]:has(#tab-compta:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active, :root[data-theme]:has(#tab-compta:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active .tabLabel { color: var(--tab-idle, #A59E96); font-weight: 400; } /* Comptabilité et Management gardent Objectifs / Communauté « actifs » dans la barre : une seule ligne violette dans le tiroir, celle de l'écran affiché */
+:root[data-theme]:has(#tab-compta:not(.hidden), #tab-capital:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active, :root[data-theme]:has(#tab-compta:not(.hidden), #tab-capital:not(.hidden), #tab-management:not(.hidden)) .tabbar .cmpDrawer .tabBtn:is([data-tab="objectives"], [data-tab="community"]).active .tabLabel { color: var(--tab-idle, #A59E96); font-weight: 400; } /* Comptabilité et Management gardent Objectifs / Communauté « actifs » dans la barre : une seule ligne violette dans le tiroir, celle de l'écran affiché */
 /* Profil et réglages (18 déc. 2026, Émilien) : deux icônes SANS texte, côte à côte, dans UNE pilule de verre (.tasksFilterRow, même verre calme que « profil | Tous ») ; tailles d'avant leur passage dans le tiroir : avatar 36 px (police 15/600), engrenage 18 px dans un bouton de 36 px agrandi à 44 px de zone de toucher (R7). */
 :root .cmpDrawer .tasksFilterRow.cmpDrawerId:not(.comptaPill):not(.mgmtPill) { position: relative; top: 0; flex: none; align-self: flex-start; width: auto; max-width: none; height: auto; padding: 0 4px; gap: 0; margin-bottom: 16px; }
 .cmpDrawerId > button { flex: none; width: 44px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; color: var(--text); cursor: pointer; touch-action: manipulation; }

@@ -1107,6 +1107,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/trade.css">
 <link rel="stylesheet" href="/css/trade2.css">
 <link rel="stylesheet" href="/css/horaire.css">
+<link rel="stylesheet" href="/css/compta-commun.css">
 <link rel="stylesheet" href="/css/compta.css">
 <link rel="stylesheet" href="/css/capitale-activite.css">
 <link rel="stylesheet" href="/css/capitale-revenu.css">
@@ -2023,6 +2024,10 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 
     <!-- ---------- ONGLET COMPTABILITÉ (15 déc. 2026) : contenu construit par public/js/compta.js (css/compta.css) ; visible si une activité l'a allumée ---------- -->
     <section id="tab-compta" class="tab hidden">
+    </section>
+
+    <!-- ---------- ONGLET CAPITAL (22 déc. 2026) : Revenu, Comptes et actifs, Partage ; contenu construit par public/js/capital.js (css/compta-commun.css) ---------- -->
+    <section id="tab-capital" class="tab hidden">
     </section>
 
     <!-- ---------- ONGLET MANAGEMENT (déc. 2026) : contenu construit par public/js/management.js (css/management.css) ---------- -->
@@ -3466,6 +3471,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         </div>
         <div class="activitySettingsPanel">
           <div id="newActivitySwatches" class="colorSwatches hidden"></div>
+          <div id="newActivityType"></div>
           <div class="rowActions">
             <button id="newActivitySave" class="iconBtn btnBrique">Enregistrer</button>
           </div>
@@ -4296,6 +4302,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/js/horaire.js"></script>
 <script src="/js/capital-patrimoine.js"></script>
 <script src="/js/capitale-revenu.js"></script>
+<script src="/js/capital.js"></script>
 <script src="/js/compta.js"></script>
 <script src="/js/capitale-activite.js"></script>
 <script src="/js/capitale-paie.js"></script>

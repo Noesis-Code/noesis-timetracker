@@ -9,7 +9,7 @@
   // UN SEUL mapping des icônes de discussion (pastille d'en-tête et liste) : l'icône du MODULE, celle du tiroir (R15, jamais redessinée), en TROU dans un rond blanc cassé
   // (même technique de masque que le bouton N). Source = le SVG du bouton de volet ou de la ligne du tiroir ; sans source, le N.
   // 'capital' et 'temps' sont les deux moitiés de la discussion partagée : l'en-tête montre le volet d'où on l'a ouverte, la liste montre Temps.
-  var ICONE_MODULE = { temps: '.tabbar .tabBtn[data-tab="chrono"] svg', capital: '.cmpDrawerMod[data-screen="compta"] svg', graphique: '.tabbar .tabBtn[data-tab="bilan"] svg', objectifs: '.tabbar .tabBtn[data-tab="objectives"] svg', taches: '.tabbar .tabBtn[data-tab="tasks"] svg', client: '.tabbar .tabBtn[data-tab="community"] svg', team: '.cmpDrawerMod[data-screen="management"] svg' };
+  var ICONE_MODULE = { temps: '.tabbar .tabBtn[data-tab="chrono"] svg', capital: '.cmpDrawerMod[data-screen="capital"] svg', graphique: '.tabbar .tabBtn[data-tab="bilan"] svg', objectifs: '.tabbar .tabBtn[data-tab="objectives"] svg', taches: '.tabbar .tabBtn[data-tab="tasks"] svg', client: '.tabbar .tabBtn[data-tab="community"] svg', team: '.cmpDrawerMod[data-screen="management"] svg' };
   var nSeq = 0;
   function iconeN(size) { // repli : le N en trou dans un rond (même dessin que le bouton N de la barre)
     var id = 'dnHole' + (++nSeq), s = document.createElement('span'); s.className = 'dnIcon'; s.style.width = s.style.height = size + 'px';
@@ -38,7 +38,7 @@
   // Volet courant : une clé par discussion (Temps et Capital ensemble).
   function voletCourant() {
     if (document.querySelector('.otWrap:not(.hidden)')) return 'graphique';
-    if (shown('tab-compta')) return 'temps-capital';
+    if ((shown('tab-capital') || shown('tab-compta'))) return 'temps-capital';
     var b = document.querySelector('.tabbar .tabBtn.active'), t = b ? b.getAttribute('data-tab') : 'chrono';
     return { chrono: 'temps-capital', bilan: 'graphique', objectives: 'objectifs', tasks: 'taches', community: 'client' }[t] || 'team';
   }
@@ -251,7 +251,7 @@
   function show() {
     if (!ui) build();
     fermerListe(); ui.root.classList.remove('hidden');
-    origine = shown('tab-compta') ? 'capital' : 'temps';
+    origine = (shown('tab-capital') || shown('tab-compta')) ? 'capital' : 'temps';
     allerVolet(voletCourant());
   }
   function hide() { if (ui) ui.root.classList.add('hidden'); }

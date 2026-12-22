@@ -64,10 +64,11 @@
 
   var extras = []; // intitulés et lignes grisées (non-boutons) du tiroir
   function mkEl(tag, cls, txt) { var e = document.createElement(tag); e.className = cls; e.textContent = txt; extras.push(e); return e; }
-  // Ligne du tiroir qui ouvre un écran sans volet propre (Comptabilité, Management) : même chemin que les pilules d'accès (TMT.switchTab) ; sans activité qui l'allume, l'écran montre son état vide.
+  // Ligne du tiroir qui ouvre un écran sans volet propre (Capital, Comptabilité, Management) : même chemin que les pilules d'accès (TMT.switchTab) ; sans activité qui l'allume, l'écran montre son état vide.
   // Icônes des lignes Capital et Team (19 déc. 2026, Émilien) : seule définition, même gabarit SVG trait que les volets (viewBox 24, trait 2, bouts ronds). Client = bonhomme cerclé, dans index.html.
   var MOD_ICONS = {
-    compta: '<circle cx="12" cy="12" r="9"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.3 0-2.2-.5-2.6-1.4"/><path d="M12 6.5V8m0 8v1.5"/>',
+    capital: '<circle cx="12" cy="12" r="9"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.3 0-2.2-.5-2.6-1.4"/><path d="M12 6.5V8m0 8v1.5"/>',
+    compta: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>', // Comptabilité : un registre (même gabarit trait que les autres)
     management: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/>',
     trade2: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
   };
@@ -89,7 +90,8 @@
       list0.appendChild(mkEl('div', 'cmpDrawerGroup', tr(g[0])));
       g[1].forEach(function (tab) {
         if (tab === 'capital') {
-          list0.appendChild(modRow('Capital', 'compta')); // 18 déc. 2026 (Émilien) : Capital ouvre la Comptabilité (js/compta.js), Horaire et Trade restent listés dessous
+          if (!(mods() && mods().isOn && !mods().isOn('capitale'))) list0.appendChild(modRow('Capital', 'capital')); // 22 déc. 2026 : Capital ouvre Revenu, Comptes et actifs, Partage (js/capital.js) ; sa ligne quitte le tiroir si « Capitale » est éteint
+          if (TMT.compta && TMT.compta.hasAny && TMT.compta.hasAny()) list0.appendChild(modRow('Comptabilité', 'compta')); // volet à part (js/compta.js), seulement si une activité est de type Projet (ou a la Comptabilité allumée tant que son type n'est pas choisi)
           capSub.forEach(function (t) { list0.appendChild(btnOf(t)); });
           if (mods() && mods().isOn && mods().isOn('trade2')) list0.appendChild(modRow('Trade', 'trade2')); // module Trade (Trade 2) : ligne visible seulement s'il est actif
         } else if (tab === 'producteur') list0.appendChild(modRow('Team', 'management')); // Team ouvre Management (js/management.js)
@@ -179,7 +181,7 @@
   document.addEventListener('tmt:composer', syncAction);
   if (window.MutationObserver) {
     var mo = new MutationObserver(syncAction);
-    [document.documentElement, list0, byId('tab-goals'), byId('tab-compta'), byId('tab-management'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
+    [document.documentElement, list0, byId('tab-goals'), byId('tab-compta'), byId('tab-capital'), byId('tab-management'), byId('goalsTodayView'), byId('goalsActivitiesView'), byId('goalsDetailPage')].forEach(function (n) {
       if (n) mo.observe(n, { attributes: true, attributeFilter: ['class', 'style'], subtree: n === list0 });
     });
   }
@@ -225,6 +227,6 @@
   }
   TMT.navBar = { action: act, firstTab: firstTab, refresh: refresh, order: visibleOrder, setOrder: setOrder, addable: addable, add: addTab, remove: removeTab, mayRemove: mayRemove };
 
-  document.addEventListener('tmt:modules', refresh);
+  document.addEventListener('tmt:modules', refresh); document.addEventListener('tmt:activites', refresh);
   refresh();
 })();

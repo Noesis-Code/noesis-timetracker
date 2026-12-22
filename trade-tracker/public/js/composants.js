@@ -9,6 +9,8 @@
   // opts.input (29 oct. 2026) : { placeholder, maxLength, label } ajoute UN champ texte ; la promesse rend alors le texte saisi (ou false).
   // opts.choices (29 oct. 2026) : [{ value, label, danger, quiet }] remplace le bouton principal par plusieurs boutons, l'un sous l'autre
   // (danger : rouge ; quiet : gris, ex. « Annuler » qui rend false) ; la promesse rend la valeur choisie (avec un champ : { value, text }).
+  // opts.segRows (22 déc. 2026) : [{ id, label, color, options: [{ value, label }] }] ajoute UNE ligne par élément (point de couleur, nom, sélecteur .cmpSeg) ; le bouton
+  // principal reste inactif tant que rien n'est choisi et la promesse rend alors { id: valeur } pour les lignes choisies (false si ✕).
   function confirmBox(message, opts) {
     opts = opts || {};
     return new Promise(function (resolve) {
@@ -20,6 +22,7 @@
       head.appendChild(x);
       var p = document.createElement('p'); p.className = 'cmpConfirmText';
       String(message).split('\n').forEach(function (line, i) { if (i) p.appendChild(document.createElement('br')); p.appendChild(document.createTextNode(line)); });
+      var segBox = null, segPicked = {};
       var ok = btn('cmpBtn' + (opts.danger ? ' cmpBtnDanger' : ''), '', null); ok.textContent = opts.ok || 'Confirmer';
       var field = null;
       if (opts.input) {
@@ -32,7 +35,27 @@
         b.addEventListener('click', function () { finish(c.value === false ? false : (field ? { value: c.value, text: field.value } : c.value)); });
         return b;
       });
-      card.appendChild(head); if (String(message)) card.appendChild(p); if (field) card.appendChild(field);
+      if (opts.segRows) {
+        segBox = document.createElement('div'); segBox.className = 'cmpConfirmRows';
+        ok.disabled = true; ok.classList.add('cmpBtnInactif');
+        opts.segRows.forEach(function (r) {
+          var line = document.createElement('div'); line.className = 'cmpConfirmRow';
+          var lab = document.createElement('div'); lab.className = 'cmpConfirmRowLabel';
+          var dot = document.createElement('span'); dot.className = 'dot'; if (r.color) dot.style.background = r.color;
+          var nm = document.createElement('span'); nm.textContent = r.label; lab.appendChild(dot); lab.appendChild(nm);
+          var seg = document.createElement('div'); seg.className = 'cmpSeg';
+          r.options.forEach(function (o) {
+            var b = btn('', '', null); b.textContent = (typeof window.t === 'function' ? window.t(o.label) : o.label);
+            b.addEventListener('click', function () {
+              segPicked[r.id] = o.value; Array.prototype.forEach.call(seg.children, function (c) { c.classList.toggle('active', c === b); c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+              ok.disabled = false; ok.classList.remove('cmpBtnInactif');
+            });
+            seg.appendChild(b);
+          });
+          line.appendChild(lab); line.appendChild(seg); segBox.appendChild(line);
+        });
+      }
+      card.appendChild(head); if (String(message)) card.appendChild(p); if (segBox) card.appendChild(segBox); if (field) card.appendChild(field);
       if (picks.length) picks.forEach(function (b) { card.appendChild(b); }); else card.appendChild(ok);
       veil.appendChild(card);
       var from = document.activeElement, done = false;
@@ -47,7 +70,7 @@
         else if (e.key === 'Tab') { e.preventDefault(); var ring = (field ? [field] : []).concat(picks.length ? picks : [ok], [x]); ring[(ring.indexOf(document.activeElement) + 1) % ring.length].focus(); }
       }
       x.addEventListener('click', function () { finish(false); });
-      ok.addEventListener('click', function () { finish(field ? field.value : true); });
+      ok.addEventListener('click', function () { finish(segBox ? segPicked : field ? field.value : true); });
       veil.addEventListener('click', function (e) { if (e.target === veil) finish(false); });
       document.addEventListener('keydown', onKey, true);
       document.body.appendChild(veil);
@@ -160,6 +183,18 @@
     toggleLabel: function (btn, label, open) { btn.textContent = ''; btn.classList.add('cmpToggle'); var s = document.createElement('span'); s.textContent = label; btn.appendChild(s); btn.appendChild(ui.chev(open)); },
     setChev: function (el, open) { if (el) el.classList.toggle('open', !!open); },
     confirm: confirmBox,
+    // Choix du type d'activité (22 déc. 2026) : UN .cmpSeg à trois valeurs, utilisé par la fiche d'activité, la création et la question aux activités sans type. onPick(valeur).
+    TYPES: [{ value: 'perso', label: 'Perso' }, { value: 'salarie', label: 'Salarié' }, { value: 'projet', label: 'Projet' }],
+    typeSeg: function (current, onPick) {
+      var T = typeof window.t === 'function' ? window.t : function (x) { return x; };
+      var seg = document.createElement('div'); seg.className = 'cmpSeg'; seg.setAttribute('role', 'group');
+      ui.TYPES.forEach(function (o) {
+        var b = btn('', '', null); b.textContent = T(o.label); b.setAttribute('aria-pressed', current === o.value ? 'true' : 'false'); if (current === o.value) b.classList.add('active');
+        b.addEventListener('click', function () { Array.prototype.forEach.call(seg.children, function (c) { var on = c === b; c.classList.toggle('active', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); }); onPick(o.value); });
+        seg.appendChild(b);
+      });
+      return seg;
+    },
     // « Objectif atteint ? » / « Rouvrir l'objectif ? » (20 nov. 2026) : la réponse d'une tâche cochée porte objectifQuestion quand le serveur propose la question (responsable seulement) ; la fenêtre standard la pose, la réponse est enregistrée.
     objectifQuestion: function (res) {
       var q = res && res.objectifQuestion; if (!q) return Promise.resolve(null);

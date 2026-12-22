@@ -37,7 +37,7 @@
     if (tab === 'community') return on('community');
     if (tab === 'trade') return !!state && state.trade === true;
     if (tab === 'horaire') return !!state && state.horaire === true;
-    if (tab === 'compta' || tab === 'management') return true; // 18 déc. 2026 (Émilien) : les lignes Capital et Team du tiroir (barre-volets.js) y mènent toujours ; sans activité qui l'allume, l'écran montre son état vide (js/compta.js, js/management.js) ; aucun volet dans la barre ni interrupteur ici
+    if (tab === 'compta' || tab === 'capital' || tab === 'management') return true; // 18 déc. 2026 (Émilien) : les lignes Capital et Team du tiroir (barre-volets.js) y mènent toujours ; sans activité qui l'allume, l'écran montre son état vide (js/compta.js, js/management.js) ; aucun volet dans la barre ni interrupteur ici
     return true;
   }
   function apply() {

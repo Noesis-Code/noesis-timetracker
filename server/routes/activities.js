@@ -19,8 +19,15 @@ function membershipCount(activityId) {
   return db.prepare('SELECT COUNT(*) AS n FROM activity_members WHERE activityId = ?').get(activityId).n;
 }
 
+const ACTIVITY_TYPES = ['perso', 'salarie', 'projet'];
+// Un type allume le module qui lui correspond et éteint la Comptabilité sinon ; éteindre ne supprime aucune donnée (les écritures, quarts et paies restent).
+function applyActivityType(userId, activityId, type, tz) {
+  db.prepare('UPDATE activity_members SET activityType = ?, comptaOn = ?, comptaSet = 1 WHERE activityId = ? AND userId = ?').run(type, type === 'projet' ? 1 : 0, activityId, userId);
+  if (type === 'salarie') require('../lib/capitale').enablePaid(userId, activityId, tz);
+}
+
 function serializeActivity(a, userId) {
-  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden, comptaOn, managementOn FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
+  var membership = db.prepare('SELECT color, notifyEnabled, confidential, treeHidden, comptaOn, managementOn, activityType FROM activity_members WHERE activityId = ? AND userId = ?').get(a.id, userId);
   var owner = a.ownerId ? db.prepare('SELECT name FROM users WHERE id = ?').get(a.ownerId) : null;
   return {
     id: a.id,
@@ -43,6 +50,7 @@ function serializeActivity(a, userId) {
     confidential: membership ? !!membership.confidential : false,
     treeHidden: membership ? !!membership.treeHidden : false, // masquée de l'arbre des objectifs (personnel ; les objectifs restent)
     managementOn: membership ? !!membership.managementOn : false, // module Management activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les données restent si éteint)
+    activityType: membership && membership.activityType ? membership.activityType : null, // 'perso' | 'salarie' | 'projet' ; null = pas encore choisi (personnel, un seul par activité)
     comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les écritures restent si éteint)
   };
 }
@@ -108,11 +116,13 @@ router.post('/activities', (req, res) => {
   const requiresNote = req.body.requiresNote ? 1 : 0;
   const now = new Date().toISOString();
 
+  const wantedType = ACTIVITY_TYPES.includes(req.body.activityType) ? req.body.activityType : null;
   const info = db.prepare('INSERT INTO activities (name, requiresNote, active, ownerId, createdAt) VALUES (?, ?, 1, ?, ?)')
     .run(name, requiresNote, userId, now);
 
   db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)')
     .run(info.lastInsertRowid, userId, color, now);
+  if (wantedType) applyActivityType(userId, info.lastInsertRowid, wantedType, req.timezone);
 
   const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(info.lastInsertRowid);
   res.status(201).json(serializeActivity(activity, userId));
@@ -209,6 +219,12 @@ router.put('/activities/:id', (req, res) => {
 
   // Comptabilité : même chemin que l'arbre (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
   if (req.body.comptaOn !== undefined) db.prepare('UPDATE activity_members SET comptaOn = ?, comptaSet = 1 WHERE activityId = ? AND userId = ?').run(req.body.comptaOn ? 1 : 0, activity.id, userId);
+
+  // Type d'activité : un seul (perso | salarie | projet), personnel ; il règle les modules (projet = Comptabilité, salarie = activité rémunératrice de Capitale).
+  if (req.body.activityType !== undefined) {
+    if (!ACTIVITY_TYPES.includes(req.body.activityType)) return res.status(400).json({ error: "Type d'activité invalide." });
+    applyActivityType(userId, activity.id, req.body.activityType, req.timezone);
+  }
 
   // Management : même chemin que Comptabilité (personnel, pour MOI et CETTE activité) ; éteindre ne supprime rien.
   if (req.body.managementOn !== undefined) db.prepare('UPDATE activity_members SET managementOn = ?, managementSet = 1 WHERE activityId = ? AND userId = ?').run(req.body.managementOn ? 1 : 0, activity.id, userId);
