@@ -156,9 +156,21 @@
     var open = ui.root.classList.contains('dnKb');
     if (!open) kbBase = Math.max(kbBase, window.innerHeight, vv.height); // hauteur sans clavier (sur Android la fenêtre elle-même rétrécit : on garde la plus grande vue)
     open = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen');
+    if (nativeKb > 0) open = true; // app native : la hauteur vient de l'événement du clavier, pas de visualViewport
     ui.root.classList.toggle('dnKb', open); // la position et la hauteur suivent la zone visible via le pincement continu de app.js (#noesisDiscussion), le même que les autres fenêtres
     if (open) scrollEnd();
   }
+  // App native (Capacitor, Keyboard resize « none ») : la page ne rétrécit pas et visualViewport ne bouge pas. Même technique que les feuilles d'accueil (index.html, bsKb) : la hauteur du clavier vient des événements keyboardWillShow / keyboardDidShow / keyboardWillHide.
+  var nativeKb = 0;
+  function nativeKbSet(h) {
+    h = h > 0 ? Math.round(h) : 0; if (h === nativeKb) return; nativeKb = h;
+    if (!ui) return;
+    ui.root.style.setProperty('--dnKbH', h + 'px'); ui.root.classList.toggle('dnKbNative', h > 0); ui.root.classList.toggle('dnKb', h > 0);
+    if (h > 0) { scrollEnd(); window.setTimeout(scrollEnd, 120); }
+  }
+  window.addEventListener('keyboardWillShow', function (e) { nativeKbSet(e && e.keyboardHeight); });
+  window.addEventListener('keyboardDidShow', function (e) { nativeKbSet(e && e.keyboardHeight); });
+  window.addEventListener('keyboardWillHide', function () { nativeKbSet(0); });
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   function draw(list) {
     ui.thread.textContent = '';
