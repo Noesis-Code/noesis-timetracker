@@ -19,3 +19,6 @@ Maquette de référence : `docs/trade/module-complet-maquette.html` (écrans A �
 6. **Interface 3** : onglet Expert (menu déroulant si plusieurs), popups d'écarts, Autres investissements, lien avec la ligne Investissement de Patrimoine (Capitale), Mes données (export et suppression).
 
 Chaque lot : tests, relecteur ; pour `public/` : demande de fusion avec checklist R1 à R57 et captures à 390 et 360 px.
+
+## État au 22 déc. 2026
+Lots 1 à 6 livrés sur staging (6 = experts, autres investissements, export). DECISIONS.md aligné par Émilien le 22 déc. À faire : validation d'Émilien sur staging (menus déroulants, bouton flottant, appui long) ; suppression globale des données Trade (décision réservée) ; ligne Investissement du Patrimoine (fichiers Capitale) ; positions en USD (taux de change non fourni par Questrade).
