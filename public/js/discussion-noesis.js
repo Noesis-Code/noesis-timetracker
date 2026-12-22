@@ -131,7 +131,7 @@
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
     if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
     var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : p.type === 'aller' ? 'Aller à' : 'Contenu'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
-    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Ajouté à la fiche (non enregistré) : balayez vers la gauche' : 'Enregistré'))); return box; }
+    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Modèle enregistré : balayez vers la gauche pour le voir' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
     var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
     ok.type = 'button'; no.type = 'button';
@@ -226,7 +226,7 @@
     ui.text.value = ''; fit(); files = []; drawChips();
     TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: (volet === 'graphique' && modeles) ? modeles.snapshot() : undefined }).then(function (r) {
       wait.remove();
-      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && modeles) modeles.applique(p.data); }); } // la fiche se remplit tout de suite ; rien n'est enregistré
+      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && modeles) modeles.applique(p.data); }); } // le modèle est créé/modifié et enregistré tout de suite
       else if (r.messages && r.messages[0]) { /* pas de réponse : l'avis s'affiche */ }
       if (r.notice) notice(r.notice);
     }, function (e) { wait.remove(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); })

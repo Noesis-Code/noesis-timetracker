@@ -36,11 +36,13 @@
       box.appendChild(add);
     }
     function nouveau() { draft = vide(); base = JSON.stringify(vide()) + 'neuf'; view = 'fiche'; msg = ''; exp = null; both = false; page3(); host.go(1); }
-    // Noèsis remplit la fiche ouverte (ou en ouvre une) : rien n'est enregistré, l'utilisateur garde la main et enregistre lui-même.
+    // Noèsis crée le modèle (ou modifie celui qui est ouvert) et l'ENREGISTRE tout de suite, sans fiche ouverte au préalable ; l'utilisateur le voit dans la fiche et peut le modifier ou le supprimer.
     function applique(d) {
+      if (d.nouveau) draft = null;
       var lignes = (d.lignes || []).map(function (l) { return { nom: l.nom || '', points: (l.points && l.points.length ? l.points : [{ d: '', v: '' }]).map(function (p) { return { d: p.d, v: p.v }; }) }; });
       if (!draft) { draft = vide(); base = JSON.stringify(vide()) + 'neuf'; }
       draft.nom = d.nom || draft.nom; draft.donnees = { lignes: lignes }; view = 'fiche'; msg = ''; exp = null; both = false; page3();
+      return save().then(function () { msg = tr('Modèle enregistré.'); page3(); }, fail);
     }
     function snapshot() { return view !== 'liste' && draft ? payload() : null; }
 
