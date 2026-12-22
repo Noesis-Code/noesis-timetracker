@@ -23,6 +23,7 @@
 /* Lignes : un verre, des traits pleine largeur (R22), la dernière sans trait (R51) */
 .t2Status b { font-size: 20px; }
 .t2List { display: flex; flex-direction: column; border-radius: var(--radius-lg); overflow: hidden; }
+.t2List > * { flex: none; } /* les lignes gardent leur hauteur (sous-titre sur 2 lignes) au lieu de se comprimer dans une fenêtre à hauteur limitée */
 .t2Row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; box-sizing: border-box; padding: 8px 16px; margin: 0; background: none; border: 0; border-radius: 0; font: inherit; color: var(--text); text-align: left; }
 button.t2Row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button.t2Row:focus-visible, .t2Link:focus-visible, .t2Fab:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
