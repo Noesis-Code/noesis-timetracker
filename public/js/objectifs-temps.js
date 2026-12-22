@@ -1042,8 +1042,7 @@
       var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
       card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
       card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); });
-      var wrap = el('div', 'otLibWrap'); wrap.appendChild(card); // croix rouge officielle en coin haut-droit ; supprimer = le modèle seulement, jamais les données d'origine
-      wrap.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }, tr('Supprimer') + ' ' + (m.nom || tr('Sans nom')))); g.appendChild(wrap);
+      g.appendChild(card);
     });
     if (g.children.length) n.push(g); else n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;

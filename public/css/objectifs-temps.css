@@ -259,7 +259,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scDetail .scCell { min-height: 36px; }
 .scDetail .scName { color: var(--text-light); }
 /* barre du bas de la Bibliothèque : le bouton (à gauche du N) a la forme du bouton « Bibliothèque » */
-.otBibBar { position: fixed; left: 16px; bottom: 16px; z-index: 202; display: none; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otBibBar { position: fixed; left: 16px; right: 84px; bottom: 16px; z-index: 202; display: none; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otBibBar.on { display: flex; }
 .otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }
@@ -274,5 +274,3 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otDiscDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
 .otDiscDots.hidden { display: none; }
 .otDiscDots .goalsDotBtn { pointer-events: auto; }
-.otLibWrap { position: relative; min-width: 0; }
-.otLibWrap > .cmpRemove { position: absolute; top: 8px; right: 8px; } /* zone de toucher 44 px : celle du composant */
