@@ -50,6 +50,7 @@ assert(ex.capitale && Array.isArray(ex.capitale.prefs) && ex.capitale.prefs.leng
     assert(r.status === 200 && d.revenueVisible === true && d.hoursRounding === 0 && d.period === 'week' && d.shiftDef === 'punch' && d.tipsEnabled === true && d.capitaleActivityId === null && d.tradeActivityId === null && d.color === '', 'réglages par défaut (rien de lié, violet)');
     // Enregistrement partiel, valeurs conservées
     r = await c.put('/api/capitale/prefs', { hoursRounding: 15, period: 'month', shiftDef: 'day', revenueVisible: false });
+    assert((await c.get('/api/capitale/revenue?gran=week')).body.revenueVisible === false, 'visibilité du revenu éteinte : la page Revenu le sait (montants masqués)');
     assert(r.status === 200 && r.body.prefs.hoursRounding === 15 && r.body.prefs.period === 'month' && r.body.prefs.shiftDef === 'day' && r.body.prefs.revenueVisible === false && r.body.prefs.tipsEnabled === true, 'réglages enregistrés');
     r = await c.put('/api/capitale/prefs', { hoursRounding: 5 });
     assert(r.body.prefs.hoursRounding === 5 && r.body.prefs.period === 'month', 'un envoi partiel ne touche pas le reste');
