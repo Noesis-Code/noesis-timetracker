@@ -1105,6 +1105,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/activite-stats-taches.css">
 <link rel="stylesheet" href="/css/connexion-ia.css">
 <link rel="stylesheet" href="/css/trade.css">
+<link rel="stylesheet" href="/css/trade2.css">
 <link rel="stylesheet" href="/css/horaire.css">
 <link rel="stylesheet" href="/css/compta.css">
 <link rel="stylesheet" href="/css/capitale-activite.css">
@@ -2572,6 +2573,11 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
         <p class="tradeState" id="tradeState"></p>
         <iframe id="tradeFrame" class="hidden" title="Trade Tracker" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer-when-downgrade" allow="clipboard-write; publickey-credentials-get *; publickey-credentials-create *"></iframe>
       </div>
+    </div>
+    <!-- 22 déc. 2026 : module « Trade » (Trade 2, lot 4) en page plein écran sous la barre des volets, fermeture ✕ (public/js/trade2.js, css/trade2.css). -->
+    <div id="trade2Page" class="hidden" role="dialog" aria-modal="true" aria-label="Trade">
+      <div class="subpageHeader trade2Header" id="trade2Header"></div>
+      <div class="trade2Body" id="trade2Body"></div>
     </div>
     <div id="profilePage" class="communityMembersModal cmpHalo hidden">
       <div class="communityMembersModalCard">
@@ -4286,6 +4292,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/js/modules.js"></script>
 <script src="/app.js"></script>
 <script src="/js/trade.js"></script>
+<script src="/js/trade2.js"></script>
 <script src="/js/horaire.js"></script>
 <script src="/js/capital-patrimoine.js"></script>
 <script src="/js/capitale-revenu.js"></script>
