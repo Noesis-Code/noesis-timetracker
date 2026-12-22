@@ -12,4 +12,10 @@ ok(fin(0) < fin(1) && fin(1) < fin(2), 'Prudent < Réaliste < Ambitieux sur le c
 ok(S.vue(m3, 1).donnees.variables.every((v, i) => v.formule === B.EXEMPLE_FINANCES[i].formule), 'un scénario sans nombre imposé garde les formules du modèle');
 ok(/%$/.test(S.vue(m3, 2).donnees.variables.find((v) => v.nom === rend.nom).formule) === /%\s*$/.test(rend.formule), 'un taux en % reste un taux en %');
 ok(S.corps(m3).donnees.scenarios.length === 3, 'le corps envoyé garde les scénarios');
+// dates : une variable vaut à partir de sa date ; une 2e ligne plus tardive la remplace ; un montant exceptionnel n'arrive qu'une fois
+const d1 = new Date(), iso = (n) => { const x = new Date(d1.getFullYear(), d1.getMonth() + n, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-01'; };
+const md = { nom: 'D', donnees: { variables: [{ nom: 'Apport', formule: '' }, { nom: 'Apport', formule: '' }, { nom: 'Bonus', formule: '', src: { d: 'capital', k: 'exceptionnel' } }, { nom: 'Total', formule: 'Apport + Bonus' }], mois: 8, trace: 'Total', scenarios: [{ nom: 'Réaliste', valeurs: { Apport: 100, 'Apport#2': 300, Bonus: 1000 }, dates: { Apport: iso(1), 'Apport#2': iso(4), Bonus: iso(2) } }] } };
+const sr = S.calcul(S.vue(md, 0)).series; ok(sr.Apport[0] === 0 && sr.Apport[1] === 100 && sr.Apport[3] === 100 && sr.Apport[4] === 300 && sr.Apport[7] === 300, 'une 2e ligne plus tardive remplace la première à partir de sa date (' + sr.Apport.join(',') + ')');
+ok(sr.Bonus.filter((x) => x === 1000).length === 1 && sr.Bonus[2] === 1000, 'un montant exceptionnel arrive une seule fois, à sa date (' + sr.Bonus.join(',') + ')');
+ok(S.corps(md).donnees.scenarios[0].dates['Apport#2'] === iso(4), 'le corps envoyé garde les dates');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

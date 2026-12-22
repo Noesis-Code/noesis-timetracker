@@ -231,10 +231,10 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* Page d'un modèle : le nom est le titre (champ en place) ; le tableau reprend les classes .horaireSheet* du module Horaire (R29), seul le gabarit des colonnes change. */
 .scEd input.scTitle { backdrop-filter: none; -webkit-backdrop-filter: none; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 8px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; }
 .scEd input.scTitle:focus { outline: 0; border-bottom: 1px solid var(--purple); }
-.scTable.horaireSheet { min-width: 0; grid-template-columns: minmax(96px, 1.5fr) repeat(3, minmax(0, 1fr)) 44px; margin-bottom: 8px; }
+.scTable.horaireSheet { min-width: 0; grid-template-columns: minmax(96px, 1.5fr) repeat(3, minmax(0, 1fr)) 32px 44px; margin-bottom: 8px; }
 .scTable .horaireSheetCell:first-child { justify-content: flex-start; padding: 0 12px; }
 .scTable .horaireSheetCell { padding: 0 8px; }
-.scTable .scHead { justify-content: flex-end; font-weight: 600; font-size: 12px; padding: 0 4px; }
+.scTable .scHead { justify-content: flex-end; font-weight: 600; font-size: 11px; padding: 0 2px; }
 .scDash { color: var(--text-light); opacity: .5; }
 .scTable .horaireSheetRemove { padding: 0; justify-content: center; }
 .scResLine { margin-top: 4px; }
@@ -243,3 +243,10 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scPanel { margin: 8px 0; }
 .otTile.vol.dis { opacity: .45; cursor: default; }
 .otTileSoon { display: block; font-size: 11px; color: var(--text-light); }
+.scChevCell { justify-content: center; padding: 0; }
+.scChevBtn { width: 32px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-light); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.scChevBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+/* détails d'une variable : en retrait, fond plus léger, texte plus petit (ce ne sont pas des variables) */
+.scTable .scDetail { background: rgba(243, 238, 232, .03); font-size: 12px; color: var(--text-light); }
+.scTable .scDetail .horaireSheetCell { min-height: 36px; }
+.scTable .scDetail .scDetailLbl { padding-left: 24px; }

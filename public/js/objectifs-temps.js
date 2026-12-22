@@ -951,7 +951,7 @@
   var CAPV = [['net', 'Capital net', false], ['revenus', 'Revenus', true], ['depenses', 'Dépenses', true], ['exceptionnel', 'Montant exceptionnel', false]];
   function domainesPanel(box, add, pris) {
     var S = { d: null, k: null, act: null, pole: null, sec: null };
-    function uniq(n) { var b = n, i = 2; while (pris.indexOf(n) >= 0) n = b + ' ' + (i++); return n; }
+    function uniq(n) { return n; } // la même variable peut revenir sur une autre ligne (autre date) : même nom
     function draw() {
       box.textContent = ''; var row = el('div', 'otTiles vol');
       DOMS.forEach(function (m) {

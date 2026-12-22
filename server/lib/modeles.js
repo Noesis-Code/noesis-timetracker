@@ -65,7 +65,7 @@ function nettoyer(body, ancien) {
   const mois = Math.round(Number(d.mois)); if (mois >= 1 && mois <= 360 && mois !== boucle.MOIS) donnees.mois = mois;
   if (d.seuil !== '' && d.seuil != null && Number.isFinite(Number(d.seuil))) donnees.seuil = Number(d.seuil);
   if (Array.isArray(d.scenarios)) { // jusqu'à 3 scénarios (Prudent / Réaliste / Ambitieux…) : chacun impose ses nombres aux variables numériques
-    const sc = []; d.scenarios.slice(0, 3).forEach((s) => { const n = String((s && s.nom) || '').trim().slice(0, 30); if (!n) return; const val = {}; Object.keys((s && s.valeurs) || {}).forEach((k) => { const x = Number(s.valeurs[k]); if (s.valeurs[k] !== '' && s.valeurs[k] != null && Number.isFinite(x) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k))) val[k] = x; }); sc.push({ nom: n, valeurs: val }); });
+    const sc = []; d.scenarios.slice(0, 3).forEach((s) => { const n = String((s && s.nom) || '').trim().slice(0, 30); if (!n) return; const val = {}; Object.keys((s && s.valeurs) || {}).forEach((k) => { const x = Number(s.valeurs[k]); if (s.valeurs[k] !== '' && s.valeurs[k] != null && Number.isFinite(x) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k.replace(/#\d+$/, '')))) val[k] = x; }); const dts = {}; Object.keys((s && s.dates) || {}).forEach((k) => { if (/^\d{4}-\d{2}-\d{2}$/.test(String(s.dates[k])) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k.replace(/#\d+$/, '')))) dts[k] = s.dates[k]; }); const o = { nom: n, valeurs: val }; if (Object.keys(dts).length) o.dates = dts; sc.push(o); });
     if (sc.length) donnees.scenarios = sc;
   }
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
