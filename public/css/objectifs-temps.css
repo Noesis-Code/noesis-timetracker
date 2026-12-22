@@ -201,3 +201,20 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLegend { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 0 16px 8px; text-align: center; font-size: 13px; color: var(--text-light); position: relative; z-index: 2; }
 .otLg { display: inline-flex; align-items: center; gap: 8px; }
 .otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Bibliothèque (22 déc. 2026) : la feuille des variables et des modèles monte aux 3/4 de l'écran (exception à R13, comme la feuille Mesures) ; le N de Noèsis flotte au-dessus d'elle, seulement ici. */
+.otSheet.otBib { height: 75%; }
+.otBibSeg { margin: 0 0 12px; }
+.otBibN { position: fixed; right: 16px; bottom: calc(75% + 12px); z-index: 202; display: none; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
+.otBibN.on { display: flex; }
+.otBibNIc { display: block; width: 100%; height: 100%; }
+.otBibNIc svg { width: 100%; height: 100%; }
+:root.otBibOpen #noesisDiscussion { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
+/* Modèle : tableau variables × scénarios et une phrase par scénario */
+.scGrid { margin: 0 0 8px; }
+.scGridRow { display: grid; align-items: center; gap: 8px; min-height: 52px; }
+.scGridHead { min-height: 32px; font-size: 13px; color: var(--text-light); text-align: center; }
+.scGridHead span:first-child { text-align: left; }
+.scGridName { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otModIn.scCell { min-height: 44px; padding: 0 8px; text-align: center; color: var(--purple); } /* nombre modifiable = violet (R54) */
+.scResLine { margin: 4px 0; }

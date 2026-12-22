@@ -131,7 +131,7 @@
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
     if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
     var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : p.type === 'aller' ? 'Aller à' : 'Contenu'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
-    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Scénario enregistré : balayez vers la gauche pour le voir' : 'Enregistré'))); return box; }
+    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Modèle enregistré : balayez vers la gauche pour le voir' : p.type === 'variable' ? 'Variable créée : elle est dans la Bibliothèque' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
     var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
     ok.type = 'button'; no.type = 'button';
@@ -226,13 +226,19 @@
     ui.text.value = ''; fit(); files = []; drawChips();
     TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: (volet === 'graphique' && modeles) ? modeles.snapshot() : undefined }).then(function (r) {
       wait.remove();
-      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && modeles) modeles.applique(p.data); }); } // le modèle est créé/modifié et enregistré tout de suite
+      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && modeles) modeles.applique(p.data); if (p.type === 'variable' && p.data) creerVariable(p.data); }); } // le modèle est créé/modifié et enregistré tout de suite
       else if (r.messages && r.messages[0]) { /* pas de réponse : l'avis s'affiche */ }
       if (r.notice) notice(r.notice);
     }, function (e) { wait.remove(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); })
       .then(function () { busy = false; ui.send.disabled = false; });
   }
 
+  // Noèsis crée une variable de la Bibliothèque (nom, unité, valeur d'aujourd'hui) : enregistrée tout de suite, comme à la main.
+  function creerVariable(d) {
+    return TMT.api('POST', '/api/mesures/variables', { nom: d.nom, unite: d.unite || '', nature: 'Stock', origine: 'Hypothèse' }).then(function (r) {
+      return d.valeur != null && r && r.id ? TMT.api('POST', '/api/mesures/variables/' + r.id + '/releves', { date: new Date().toISOString().slice(0, 10), valeur: d.valeur }) : null;
+    }).then(function () { if (TMT.objectifsTemps && TMT.objectifsTemps.rafraichir) TMT.objectifsTemps.rafraichir(); }).catch(function () { notice(tr('Variable non enregistrée.')); });
+  }
   // Pastille déroulante : passer à la discussion d'un autre volet (la même Noèsis, un fil par volet).
   function allerVolet(k) {
     volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k === 'temps-capital' ? origine : k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));

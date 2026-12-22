@@ -35,5 +35,8 @@ const brut = JSON.parse(db.prepare('SELECT donnees FROM graph_modeles WHERE id =
 ok(mod.donnees.variables[0].formule === '30' && brut.lignes && brut.lignes[0].points.length === 2, 'modifier un ancien modèle : les anciennes lignes datées restent en base (rien perdu)');
 const fi = M.creer(A, { nom: 'Finances', donnees: { variables: boucle.EXEMPLE_FINANCES, trace: 'Capital', mois: 240, seuil: 1000000 } });
 ok(fi.donnees.mois === 240 && fi.donnees.seuil === 1000000, 'durée et seuil enregistrés');
+const sc = M.creer(A, { nom: 'Trois scénarios', donnees: { variables: [{ nom: 'Rendement', formule: '6%' }, { nom: 'Taux', formule: '26' }], scenarios: [{ nom: 'Prudent', valeurs: { Rendement: 3, Inconnue: 9 } }, { nom: 'Réaliste', valeurs: {} }, { nom: 'Ambitieux', valeurs: { Rendement: 10, Taux: '' } }, { nom: 'Quatrième', valeurs: {} }] } });
+ok(sc.donnees.scenarios.length === 3 && sc.donnees.scenarios[0].valeurs.Rendement === 3 && sc.donnees.scenarios[0].valeurs.Inconnue === undefined && sc.donnees.scenarios[2].valeurs.Taux === undefined, 'trois scénarios au plus, nombres imposés gardés, variable inconnue et case vide écartées');
+ok(M.creer(A, { nom: 'Sans scénario', donnees: { variables: [{ nom: 'Prix', formule: '25' }] } }).donnees.scenarios === undefined, 'un modèle sans scénario reste sans scénario (anciens modèles intacts)');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

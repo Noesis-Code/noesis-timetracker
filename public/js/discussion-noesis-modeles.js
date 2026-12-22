@@ -22,8 +22,8 @@
     function page2() {
       var p = host.page; p.textContent = '';
       var box = el('div', 'dnPageBox'); p.appendChild(box);
-      box.appendChild(el('div', 'dnPageTitle', tr('Scénarios')));
-      if (draft && !draft.id) { var cur = el('button', 'dnRow on'); cur.type = 'button'; var ct = el('span', 'dnRowTxt'); ct.appendChild(el('span', 'dnRowTitle', draft.nom || tr('Nouveau scénario'))); ct.appendChild(el('span', 'dnRowSub', tr('Non enregistré'))); cur.appendChild(ct); cur.appendChild(el('span', 'dnDot')); cur.addEventListener('click', function () { view = 'fiche'; page3(); }); box.appendChild(cur); }
+      box.appendChild(el('div', 'dnPageTitle', tr('Modèles')));
+      if (draft && !draft.id) { var cur = el('button', 'dnRow on'); cur.type = 'button'; var ct = el('span', 'dnRowTxt'); ct.appendChild(el('span', 'dnRowTitle', draft.nom || tr('Nouveau modèle'))); ct.appendChild(el('span', 'dnRowSub', tr('Non enregistré'))); cur.appendChild(ct); cur.appendChild(el('span', 'dnDot')); cur.addEventListener('click', function () { view = 'fiche'; page3(); }); box.appendChild(cur); }
       if (!models.length && !draft) box.appendChild(el('p', 'hint dnNotice', tr('Aucun scénario pour l’instant.')));
       models.forEach(function (m) {
         var b = el('button', 'dnRow' + (draft && draft.id === m.id ? ' on' : '')); b.type = 'button';
@@ -32,7 +32,7 @@
         b.addEventListener('click', function () { select(m); });
         box.appendChild(b);
       });
-      var add = el('button', 'dnBtn dnBtnWide', '+ ' + tr('Nouveau scénario')); add.type = 'button'; add.addEventListener('click', function () { nouveau(); });
+      var add = el('button', 'dnBtn dnBtnWide', '+ ' + tr('Nouveau modèle')); add.type = 'button'; add.addEventListener('click', function () { nouveau(); });
       box.appendChild(add);
     }
     function nouveau() { draft = S().vide(); base = JSON.stringify(S().corps(draft)) + 'neuf'; view = 'fiche'; msg = ''; page3(); host.go(1); }
@@ -41,11 +41,11 @@
       if (d.nouveau) draft = null;
       if (!draft) { draft = S().vide(); base = JSON.stringify(S().corps(draft)) + 'neuf'; }
       draft.nom = d.nom || draft.nom; draft.donnees = { variables: (d.variables || []).map(function (v) { return { nom: v.nom || '', formule: v.formule || '' }; }) };
-      if (d.trace) draft.donnees.trace = d.trace; if (d.mois) draft.donnees.mois = d.mois; if (d.seuil != null) draft.donnees.seuil = d.seuil;
+      if (d.scenarios) draft.donnees.scenarios = d.scenarios; if (d.trace) draft.donnees.trace = d.trace; if (d.mois) draft.donnees.mois = d.mois; if (d.seuil != null) draft.donnees.seuil = d.seuil;
       view = 'fiche'; msg = ''; page3();
-      return save().then(function () { msg = tr('Scénario enregistré.'); page3(); }, fail);
+      return save().then(function () { msg = tr('Modèle enregistré.'); page3(); }, fail);
     }
-    function snapshot() { if (view === 'liste' || !draft) return null; var c = S().corps(draft); return { id: draft.id || undefined, nom: c.nom, variables: c.donnees.variables, trace: c.donnees.trace, mois: c.donnees.mois, seuil: c.donnees.seuil }; }
+    function snapshot() { if (view === 'liste' || !draft) return null; var c = S().corps(draft); return { id: draft.id || undefined, nom: c.nom, variables: c.donnees.variables, scenarios: c.donnees.scenarios, trace: c.donnees.trace, mois: c.donnees.mois, seuil: c.donnees.seuil }; }
 
     // ---------- Page 3 : fiche ----------
     function refreshBtns() { if (saveBtn) saveBtn.disabled = !dirty(); }
@@ -60,11 +60,11 @@
       var p = host.page; p.textContent = ''; saveBtn = null;
       var box = el('div', 'dnPageBox'); p.appendChild(box);
       if (!draft) { view = 'liste'; page2(); return; }
-      var top = el('button', 'dnMini', '‹ ' + tr('Scénarios')); top.type = 'button'; top.addEventListener('click', function () { view = 'liste'; page2(); }); box.appendChild(top);
+      var top = el('button', 'dnMini', '‹ ' + tr('Modèles')); top.type = 'button'; top.addEventListener('click', function () { view = 'liste'; page2(); }); box.appendChild(top);
       box.appendChild(S().editor(draft, refreshBtns).node);
       if (msg) box.appendChild(el('p', 'hint dnNotice', msg));
       var sv = el('button', 'dnBtn dnBtnWide', tr('Enregistrer')); sv.type = 'button'; sv.disabled = !dirty();
-      sv.addEventListener('click', function () { sv.disabled = true; msg = ''; save().then(function () { msg = tr('Scénario enregistré.'); page3(); }, fail); });
+      sv.addEventListener('click', function () { sv.disabled = true; msg = ''; save().then(function () { msg = tr('Modèle enregistré.'); page3(); }, fail); });
       saveBtn = sv; box.appendChild(sv);
       var acts = el('div', 'dnActs');
       var gr = el('button', 'dnBtn', tr('Afficher au graphique')); gr.type = 'button';
@@ -75,8 +75,8 @@
       acts.appendChild(cp);
       box.appendChild(acts);
       if (draft.id) {
-        var del = el('button', 'dnMini', tr('Supprimer ce scénario')); del.type = 'button';
-        del.addEventListener('click', function () { TMT.ui.confirm(tr('Supprimer ce scénario ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + draft.id).then(function () { draft = null; base = ''; view = 'liste'; return load(); }).then(function () { page2(); host.go(1); }, fail); }); });
+        var del = el('button', 'dnMini', tr('Supprimer ce modèle')); del.type = 'button';
+        del.addEventListener('click', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + draft.id).then(function () { draft = null; base = ''; view = 'liste'; return load(); }).then(function () { page2(); host.go(1); }, fail); }); });
         box.appendChild(del);
       }
     }

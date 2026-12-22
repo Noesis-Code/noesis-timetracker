@@ -1,6 +1,6 @@
 // MODÈLES du graphique (22 déc. 2026, « Simulation boucle ») : un modèle = un nom + des variables sur mesure { nom, formule } calculées mois par mois (public/js/boucle.js, même fichier que le navigateur).
 // Aucune date, aucune valeur par défaut : un modèle n'existe que si la personne l'a créé. Données privées (effacées avec le compte, exportées avec ses données).
-// Forme : { variables: [{ nom, formule }], trace?: 'nom de la variable tracée', mois?: 18 (jusqu'à 360), seuil?: nombre (« vous atteignez … en … ») }.
+// Forme : { variables: [{ nom, formule }], scenarios?: [{ nom, valeurs: { variable: nombre } }] (3 au plus), trace?: 'nom de la variable tracée', mois?: 18 (jusqu'à 360), seuil?: nombre (« vous atteignez … en … ») }.
 // Anciens modèles (18 déc.) { lignes: [{ nom, points: [{ d, v }] }] } : jamais perdus — la ligne `lignes` reste telle quelle en base et la lecture en tire des variables (valeur du dernier point).
 const crypto = require('crypto');
 const db = require('../db');
@@ -43,7 +43,7 @@ function nettoyerLignes(src) { // format d'avant (encore accepté d'un ancien é
 }
 function nettoyer(body, ancien) {
   const nom = String((body && body.nom) || '').trim().slice(0, 60);
-  if (!nom) throw bad('Donnez un nom au scénario.');
+  if (!nom) throw bad('Donnez un nom au modèle.');
   const d = (body && body.donnees) || {};
   if (!Array.isArray(d.variables)) { const o = { lignes: nettoyerLignes(Array.isArray(d.lignes) ? d.lignes : []) }; return { nom, donnees: o }; }
   if (d.variables.length > boucle.MAX_VARIABLES) throw bad('Trop de variables.');
@@ -59,6 +59,10 @@ function nettoyer(body, ancien) {
   const tr = String(d.trace || '').trim(); if (tr && variables.some((v) => boucle.norm(v.nom) === boucle.norm(tr))) donnees.trace = tr;
   const mois = Math.round(Number(d.mois)); if (mois >= 1 && mois <= 360 && mois !== boucle.MOIS) donnees.mois = mois;
   if (d.seuil !== '' && d.seuil != null && Number.isFinite(Number(d.seuil))) donnees.seuil = Number(d.seuil);
+  if (Array.isArray(d.scenarios)) { // jusqu'à 3 scénarios (Prudent / Réaliste / Ambitieux…) : chacun impose ses nombres aux variables numériques
+    const sc = []; d.scenarios.slice(0, 3).forEach((s) => { const n = String((s && s.nom) || '').trim().slice(0, 30); if (!n) return; const val = {}; Object.keys((s && s.valeurs) || {}).forEach((k) => { const x = Number(s.valeurs[k]); if (s.valeurs[k] !== '' && s.valeurs[k] != null && Number.isFinite(x) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k))) val[k] = x; }); sc.push({ nom: n, valeurs: val }); });
+    if (sc.length) donnees.scenarios = sc;
+  }
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }
@@ -66,19 +70,19 @@ const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d); ret
 
 function lister(userId) { return db.prepare('SELECT * FROM graph_modeles WHERE userId = ? ORDER BY updatedAt DESC').all(userId).map(sortie); }
 function creer(userId, body) {
-  if (db.prepare('SELECT COUNT(*) n FROM graph_modeles WHERE userId = ?').get(userId).n >= MAX_MODELES) throw bad('Trop de scénarios.');
+  if (db.prepare('SELECT COUNT(*) n FROM graph_modeles WHERE userId = ?').get(userId).n >= MAX_MODELES) throw bad('Trop de modèles.');
   const m = nettoyer(body), id = crypto.randomUUID(), now = new Date().toISOString();
   db.prepare('INSERT INTO graph_modeles (id, userId, nom, donnees, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)').run(id, userId, m.nom, JSON.stringify(m.donnees), now, now);
   return sortie(db.prepare('SELECT * FROM graph_modeles WHERE id = ?').get(id));
 }
 function modifier(userId, id, body) {
-  if (!db.prepare('SELECT 1 FROM graph_modeles WHERE id = ? AND userId = ?').get(id, userId)) throw Object.assign(new Error('Scénario introuvable.'), { statusCode: 404 });
+  if (!db.prepare('SELECT 1 FROM graph_modeles WHERE id = ? AND userId = ?').get(id, userId)) throw Object.assign(new Error('Modèle introuvable.'), { statusCode: 404 });
   const m = nettoyer(body, JSON.parse(db.prepare('SELECT donnees FROM graph_modeles WHERE id = ?').get(id).donnees));
   db.prepare('UPDATE graph_modeles SET nom = ?, donnees = ?, updatedAt = ? WHERE id = ? AND userId = ?').run(m.nom, JSON.stringify(m.donnees), new Date().toISOString(), id, userId);
   return sortie(db.prepare('SELECT * FROM graph_modeles WHERE id = ?').get(id));
 }
 function supprimer(userId, id) {
-  if (!db.prepare('DELETE FROM graph_modeles WHERE id = ? AND userId = ?').run(id, userId).changes) throw Object.assign(new Error('Scénario introuvable.'), { statusCode: 404 });
+  if (!db.prepare('DELETE FROM graph_modeles WHERE id = ? AND userId = ?').run(id, userId).changes) throw Object.assign(new Error('Modèle introuvable.'), { statusCode: 404 });
   return { ok: true };
 }
 
