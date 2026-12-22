@@ -6,6 +6,7 @@ const { requireAuth } = require('../lib/session');
 const t = require('../lib/trade2');
 const sync = require('../lib/trade2/sync');
 const ex = require('../lib/trade2/experts');
+const dump = require('../lib/trade2/exportdata');
 const router = express.Router();
 
 router.use('/trade2', requireAuth);
@@ -39,6 +40,14 @@ router.delete('/trade2/positions/:id', (req, res) => withId(req, res, 'Position'
 router.post('/trade2/positions/:id/purchases', (req, res) => withId(req, res, 'Position', (id) => handle(res, () => t.addPurchase(req.userId, id, req.body, 'manuel'), 201)));
 router.put('/trade2/purchases/:id', (req, res) => withId(req, res, 'Achat', (id) => handle(res, () => t.updatePurchase(req.userId, id, req.body))));
 router.delete('/trade2/purchases/:id', (req, res) => withId(req, res, 'Achat', (id) => handle(res, () => t.removePurchase(req.userId, id))));
+// Export Loi 25 (lot 6b) : téléchargement JSON des données Trade du compte connecté, sans jeton, code ni empreinte.
+router.get('/trade2/export', (req, res) => {
+  handle(res, () => {
+    const out = dump.exportTrade(req.userId);
+    res.set('Content-Disposition', 'attachment; filename="trade-donnees-' + new Date().toISOString().slice(0, 10) + '.json"');
+    return out;
+  });
+});
 router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.userId, req.body)));
 
 // ---- Courtier Questrade (lecture seule, lot 2) : le jeton n'est jamais renvoyé ----

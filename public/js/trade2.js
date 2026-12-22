@@ -1,4 +1,4 @@
-/* Module « Trade » (Trade 2, lots 4 à 6 : interface 1, Historique et Experts, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
+/* Module « Trade » (Trade 2, lots 4 à 6 : interface 1, Historique, Experts, Autres investissements et Mes données, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
  * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Fermeture = croix ✕ (R13). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
  * Écrans : mise en route (connexion Questrade par jeton), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Paramètres de Trade
  * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur), Partage (option « Me comparer à des experts », experts suivis, devenir expert), onglet Expert (écarts, répartition et achats de l'expert ; maquette C1 à C7). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
@@ -710,22 +710,104 @@
     };
     m.render();
   }
+  // ---------- Autres investissements (lot 6b) : mêmes données que Patrimoine (patrimoine_accounts), via /api/patrimoine ----------
+  var OTHER_TYPES = [['cash', 'Cash liquide'], ['or', 'Or ou argent physique'], ['pieces', 'Achat physique'], ['crypto', 'Crypto'], ['actions', 'Actions'], ['invest', 'Placement'], ['autre', 'Autre']];
+  function otherLabel(k) { for (var i = 0; i < OTHER_TYPES.length; i++) if (OTHER_TYPES[i][0] === k) return OTHER_TYPES[i][1]; return 'Autre'; }
+  function isOtherKind(k) { for (var i = 0; i < OTHER_TYPES.length; i++) if (OTHER_TYPES[i][0] === k) return true; return false; }
   function openOthers() {
-    var m = popup('Autres investissements');
+    var m = popup('Autres investissements'), items = null, err = '';
     m.render = function () {
-      m.body.textContent = '';
-      var items = (S.pf && S.pf.others.items) || [], KIND = { invest: 'Placement', or: 'Or', pieces: 'Pièces et métaux', autre: 'Autre' };
-      if (!items.length) { m.body.appendChild(el('p', 't2Empty', 'Aucun autre investissement. Ils se saisissent dans Patrimoine (Capital).')); return; }
-      var l = el('div', 't2List cmpGlass');
-      items.forEach(function (o) { l.appendChild(row(o.name, KIND[o.kind] || 'Autre', money(o.valueCents))); });
-      l.appendChild(row('Total', null, money(S.pf.others.valueCents)));
-      m.body.appendChild(l); m.body.appendChild(el('p', 't2Note', 'Saisies à la main dans Patrimoine : jamais synchronisés.'));
+      call('GET', '/api/patrimoine/summary').then(function (d) { items = (d.accounts || []).filter(function (a) { return isOtherKind(a.kind); }); err = ''; paint(); }, function (e) { items = null; err = e.message; paint(); });
     };
+    function paint() {
+      m.body.textContent = '';
+      if (err) { m.body.appendChild(errBox({ message: err }, function () { m.render(); })); return; }
+      if (!items) { m.body.appendChild(el('p', 't2Loading', 'Chargement…')); return; }
+      var total = items.reduce(function (t, a) { return t + a.valueCents; }, 0);
+      if (!items.length) {
+        m.body.appendChild(el('p', 't2Empty', 'Aucun autre investissement pour l’instant.'));
+        m.body.appendChild(el('p', 't2Note', 'Cash, or, achats physiques, crypto : saisissez-les à la main pour les compter dans votre total.'));
+      } else {
+        var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Total des autres investissements')); box.appendChild(el('b', null, money(total))); m.body.appendChild(box);
+        var l = el('div', 't2List cmpGlass');
+        items.forEach(function (o) {
+          var sub = otherLabel(o.kind) + (o.qty ? ' · ' + String(o.qty).replace('.', ',') : '') + (o.valueUpdatedAt ? ' · mis à jour le ' + dateLong(o.valueUpdatedAt) : '');
+          l.appendChild(row(o.name, sub, money(o.valueCents), null, null, function () { openOtherForm(o); }));
+        });
+        m.body.appendChild(l);
+      }
+      m.body.appendChild(TMT.ui.addBtn('Ajouter un investissement', function () { openOtherForm(null); }));
+      m.body.appendChild(el('p', 't2Note', 'Vous mettez la valeur à jour vous-même : elle ne change pas toute seule. Ce sont les mêmes données que dans Patrimoine (Capital) : une saisie faite ici apparaît là-bas, et inversement.'));
+    }
     m.render();
   }
+  function openOtherForm(o) {
+    var edit = !!o, F = { kind: edit ? o.kind : 'cash', name: edit ? o.name : '', value: edit ? (o.valueCents / 100).toFixed(2).replace('.', ',') : '', qty: edit && o.qty ? String(o.qty).replace('.', ',') : '' };
+    var holder = {};
+    holder.m = formWindow(edit ? 'Modifier l’investissement' : 'Nouvel investissement', function (box, refresh) {
+      function bind(key, i) { i.addEventListener('input', function () { F[key] = i.value; refresh(); }); return i; }
+      box.appendChild(pick('Type', OTHER_TYPES, function () { return F.kind; }, function (v) { F.kind = v; refresh(); }));
+      box.appendChild(field('Nom', bind('name', input(F.name, 'Pièces d’or Maple Leaf', null, 80))));
+      box.appendChild(field('Valeur actuelle ($ CAD)', bind('value', input(F.value, '0,00', 'decimal', 20))));
+      box.appendChild(field('Quantité (facultatif)', bind('qty', input(F.qty, '0', 'decimal', 20))));
+      box.appendChild(el('p', 't2Note', 'Vous mettez cette valeur à jour vous-même, quand vous le souhaitez.'));
+      if (edit) {
+        var dr = el('div', 't2Danger'), dmsg = el('p', 't2Msg err'); dmsg.setAttribute('role', 'alert'); dr.appendChild(el('span', null, 'Supprimer cet investissement'));
+        dr.appendChild(TMT.ui.removeBtn(function () {
+          TMT.ui.confirm('Supprimer « ' + o.name + ' » ? Il disparaît aussi de Patrimoine (Capital).', { ok: 'Supprimer', danger: true }).then(function (yes) {
+            if (!yes) return;
+            call('DELETE', '/api/patrimoine/accounts/' + o.id).then(function () { holder.m.close(); return refresh2(); }, function (e) { dmsg.textContent = e.message; });
+          });
+        }, 'Supprimer l’investissement'));
+        box.appendChild(dr); box.appendChild(dmsg);
+      }
+    }, 'Enregistrer', function () {
+      if (!F.name.trim()) return 'Il manque le nom';
+      if (!(toCents(F.value) > 0)) return 'Il manque la valeur';
+      if (F.qty.trim() && !(parseNum(F.qty) > 0)) return 'La quantité est invalide';
+      return '';
+    }, function () {
+      var data = { name: F.name.trim(), kind: F.kind, valueCents: toCents(F.value), qty: F.qty.trim() ? parseNum(F.qty) : null };
+      return edit ? call('PUT', '/api/patrimoine/accounts/' + o.id, data) : call('POST', '/api/patrimoine/accounts', data);
+    });
+    return holder.m;
+  }
+
+  // ---------- Mes données (lot 6b) : ce que Trade conserve, export JSON, retraits qui existent déjà ----------
   function openData() {
     var m = popup('Mes données');
-    m.body.appendChild(el('p', 't2Note', 'Vos positions, vos achats et le journal de synchronisation font partie de l’export de votre compte (Réglages). Retirer Questrade supprime pour de bon le jeton et les données qui en viennent ; vos saisies à la main sont conservées.'));
+    var g1 = el('div', 't2Group'); g1.appendChild(el('p', 'cmpBlockTitle', 'Ce que Trade conserve'));
+    var l1 = el('div', 't2List cmpGlass');
+    [['Positions', 'Vos valeurs, saisies à la main ou venues de Questrade, avec leur compte.'],
+     ['Achats', 'La date, la quantité et le prix de chaque achat.'],
+     ['Prix saisis', 'Les prix que vous avez entrés à la main.'],
+     ['Journal de synchronisation', 'La date et le résultat de chaque synchronisation, sans aucun jeton.'],
+     ['Experts suivis', 'Les experts que vous suivez et la date de votre accord.'],
+     ['Préférences', 'Votre choix de vous comparer ou non à des experts.'],
+     ['Jeton Questrade', 'Chiffré, jamais affiché ni exporté ; il ne peut que lire vos comptes.']
+    ].forEach(function (r) { l1.appendChild(row(r[0], r[1])); });
+    g1.appendChild(l1); m.body.appendChild(g1);
+    var ex = el('div', 't2Group'), msg = el('p', 't2Msg'), go = btn('cmpBtn', 'Exporter mes données Trade');
+    msg.setAttribute('role', 'status');
+    go.addEventListener('click', function () {
+      go.disabled = true; go.classList.add('cmpBtnInactif'); msg.className = 't2Msg'; msg.textContent = '';
+      call('GET', '/api/trade2/export').then(function (d) {
+        var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'trade-donnees-' + todayIso() + '.json';
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        msg.textContent = 'Le fichier a été téléchargé.';
+      }, function (e) { msg.className = 't2Msg err'; msg.setAttribute('role', 'alert'); msg.textContent = e.message; }).then(function () { go.disabled = false; go.classList.remove('cmpBtnInactif'); });
+    });
+    ex.appendChild(go); ex.appendChild(msg);
+    ex.appendChild(el('p', 't2Note', 'Un fichier JSON avec ces données et vos autres investissements. Il ne contient jamais le jeton Questrade ni le code d’un expert.'));
+    m.body.appendChild(ex);
+    var g2 = el('div', 't2Group'); g2.appendChild(el('p', 'cmpBlockTitle', 'Retirer des données'));
+    var l2 = el('div', 't2List cmpGlass');
+    l2.appendChild(row('Retirer Questrade', 'Supprime le jeton, les positions, les achats et les prix du courtier.', null, null, null, openBroker));
+    l2.appendChild(row('Supprimer une position', 'Ouvrez une position, puis Modifier.', null, null, null, openAll));
+    l2.appendChild(row('Supprimer un achat', 'Ouvrez une position, puis la croix rouge de l’achat.', null, null, null, openAll));
+    l2.appendChild(row('Se retirer d’un expert', 'Dans Partage, « Se retirer ».', null, null, null, openShare));
+    g2.appendChild(l2); m.body.appendChild(g2);
+    m.body.appendChild(el('p', 't2Note', 'Vos saisies à la main sont conservées quand vous retirez Questrade.'));
   }
 
   // ---------- Courtier Questrade ----------
