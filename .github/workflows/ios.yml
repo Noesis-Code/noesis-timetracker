@@ -69,7 +69,7 @@ jobs:
           # Identifiant posé sur la cible App SEULEMENT (un réglage global à xcodebuild donnait le même identifiant aux frameworks : collision 90685 à l'envoi).
           perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = com.compagnienoesis.app;/PRODUCT_BUNDLE_IDENTIFIER = com.compagnienoesis.app.staging;/' mobile/ios/App/App.xcodeproj/project.pbxproj
           grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.compagnienoesis.app.staging;' mobile/ios/App/App.xcodeproj/project.pbxproj
-          node scripts/icone-staging.js mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          # Bandeau orange sur l'icône retiré à la demande d'Émilien (22 déc. 2026) pour juger l'icône C ; le nom « Noèsis STAGING » et l'identifiant .staging suffisent à ne pas confondre avec la production. Pour le remettre : node scripts/icone-staging.js mobile/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
       - name: Garde-fou identifiant (staging jamais sous l'identifiant de production)
         run: |
           if [ "${{ inputs.cible }}" = "staging" ]; then test "$BUNDLE_ID" = "com.compagnienoesis.app.staging"; else test "$BUNDLE_ID" = "com.compagnienoesis.app"; fi
