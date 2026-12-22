@@ -17,13 +17,13 @@
   // Le modèle vu par UN scénario : mêmes variables, les nombres imposés remplacent les formules numériques.
   function vue(m, i) {
     var d = m.donnees || {}, sc = liste(m)[i] || liste(m)[0], vals = sc.valeurs || {};
-    var vars = (d.variables || []).map(function (v) { var n = String(v.nom || '').trim(), x = vals[n]; if (x == null || x === '' || !estNombre(v.formule)) return v; return { nom: v.nom, formule: /%\s*$/.test(String(v.formule)) ? x + '%' : String(x) }; });
+    var vars = (d.variables || []).map(function (v) { var n = String(v.nom || '').trim(), x = vals[n]; if (x == null || x === '' || !estNombre(v.formule)) return v; return { nom: v.nom, enr: v.enr, formule: /%\s*$/.test(String(v.formule)) ? x + '%' : String(x) }; });
     return { id: m.id, nom: m.nom, scenario: sc.nom || '', donnees: { variables: vars, trace: d.trace, mois: d.mois, seuil: d.seuil } };
   }
   function copie(m) { var c = JSON.parse(JSON.stringify(m)); c.id = null; c.nom = (c.nom || '') + ' ' + tr('(copie)'); delete c.updatedAt; return c; }
   // Corps envoyé au serveur : lignes vides retirées, rien d'autre.
   function corps(m) {
-    var d = m.donnees || {}, o = { variables: (d.variables || []).filter(function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }).map(function (v) { return { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; }) };
+    var d = m.donnees || {}, o = { variables: (d.variables || []).filter(function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; return x; }) };
     if (d.scenarios && d.scenarios.length) o.scenarios = d.scenarios.slice(0, 3).map(function (s) { var v = {}; Object.keys(s.valeurs || {}).forEach(function (k) { var x = s.valeurs[k]; if (x !== '' && x != null && isFinite(Number(x))) v[k] = Number(x); }); return { nom: s.nom, valeurs: v }; });
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
     return { nom: m.nom, donnees: o };
@@ -73,7 +73,7 @@
     }
     function grille() { // variables × scénarios : une case par variable numérique et par scénario ; vide = la valeur du modèle
       gridRef.textContent = ''; var sc = m.donnees.scenarios; if (!sc || !sc.length) return;
-      var nums = vars().filter(function (v) { return String(v.nom || '').trim() && estNombre(v.formule); }); if (!nums.length) return;
+      var nums = vars().filter(function (v) { return !v.enr && String(v.nom || '').trim() && estNombre(v.formule); }); // seules les hypothèses reçoivent un nombre par scénario if (!nums.length) return;
       var cols = '1fr' + sc.map(function () { return ' 72px'; }).join('');
       var hd = el('div', 'scGridRow scGridHead'); hd.style.gridTemplateColumns = cols; hd.appendChild(el('span', null, tr('Variable'))); sc.forEach(function (s) { hd.appendChild(el('span', null, tr(s.nom))); }); gridRef.appendChild(hd);
       nums.forEach(function (v) {
@@ -93,25 +93,30 @@
       sel.addEventListener('change', function () { m.donnees.trace = sel.value; changed(); }); box.appendChild(sel);
       function num(label, key, ph) { var l = el('div', 'otLabel', label); box.appendChild(l); var i = el('input', 'otModIn'); i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.placeholder = ph; i.setAttribute('aria-label', label); i.value = m.donnees[key] == null ? '' : m.donnees[key]; i.addEventListener('input', function () { if (i.value === '') delete m.donnees[key]; else m.donnees[key] = Number(i.value); changed(); }); box.appendChild(i); }
       num(tr('Durée en mois'), 'mois', String(TMT.boucle.MOIS)); num(tr('Montant à atteindre (facultatif)'), 'seuil', '1 000 000');
-      box.appendChild(el('div', 'otLabel', tr('Variables')));
-      vars().forEach(function (v, vi) {
-        var card = el('div', 'otModLine'); card.style.position = 'relative';
-        card.appendChild(field('otModIn', v.nom, tr('Nom de la variable'), function (x) { v.nom = x; grille(); }));
-        card.appendChild(field('otModIn', v.formule, tr('Valeur ou formule'), function (x) { v.formule = x; grille(); }));
-        var note = el('div', 'otNote scNote'); card.appendChild(note); rows.push({ v: v, note: note });
-        if (vars().length > 1) { var rm = el('button', 'cmpRemove cmpRemove--corner'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer')); rm.addEventListener('click', function () { vars().splice(vi, 1); draw(); changed(); }); card.appendChild(rm); }
-        box.appendChild(card);
-      });
-      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
-      add.addEventListener('click', function () { vars().push({ nom: '', formule: '' }); draw(); var ins = box.querySelectorAll('.otModLine .otModIn'); if (ins.length >= 2) ins[ins.length - 2].focus(); changed(); });
-      box.appendChild(add);
-      if (biblio.length) { // une variable de la bibliothèque : son nom et sa valeur d'aujourd'hui entrent dans le modèle
-        var pick = el('select', 'otModIn'); pick.setAttribute('aria-label', tr('Ajouter une variable de la bibliothèque'));
-        var o0 = el('option', null, tr('Depuis la bibliothèque…')); o0.value = ''; pick.appendChild(o0);
+      function cartes(titre, enr) {
+        var list = vars().filter(function (v) { return !!v.enr === enr; }); if (!list.length && enr) return;
+        box.appendChild(el('div', 'otLabel', titre));
+        list.forEach(function (v) {
+          var card = el('div', 'otModLine'); card.style.position = 'relative';
+          card.appendChild(field('otModIn', v.nom, tr('Nom'), function (x) { v.nom = x; grille(); }));
+          card.appendChild(field('otModIn', v.formule, tr(enr ? 'Valeur de départ' : 'Valeur ou formule'), function (x) { v.formule = x; grille(); }));
+          var note = el('div', 'otNote scNote'); card.appendChild(note); rows.push({ v: v, note: note });
+          if (vars().length > 1) { var rm = el('button', 'cmpRemove cmpRemove--corner'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer')); rm.addEventListener('click', function () { vars().splice(vars().indexOf(v), 1); draw(); changed(); }); card.appendChild(rm); }
+          box.appendChild(card);
+        });
+      }
+      cartes(tr('Point de départ'), true);
+      if (biblio.length) { // une variable enregistrée (Capital, Chrono, Tâches…) : son nom et sa valeur d'aujourd'hui entrent dans le modèle comme point de départ
+        var pick = el('select', 'otModIn'); pick.setAttribute('aria-label', tr('Variable enregistrée'));
+        var o0 = el('option', null, '+ ' + tr('Variable enregistrée')); o0.value = ''; pick.appendChild(o0);
         biblio.forEach(function (b, k) { var o = el('option', null, b.nom + (b.unite ? ' (' + b.unite + ')' : '')); o.value = String(k); pick.appendChild(o); });
-        pick.addEventListener('change', function () { var b = biblio[Number(pick.value)]; if (!b) return; var vv = vars(); if (vv.length === 1 && !vv[0].nom && !vv[0].formule) vv.pop(); vv.push({ nom: b.nom, formule: String(b.valeur) }); draw(); changed(); });
+        pick.addEventListener('change', function () { var b = biblio[Number(pick.value)]; if (!b) return; var vv = vars(); if (vv.length === 1 && !vv[0].nom && !vv[0].formule) vv.pop(); vv.push({ nom: b.nom, formule: String(b.valeur), enr: true }); draw(); changed(); });
         box.appendChild(pick);
       }
+      cartes(tr('Hypothèses'), false);
+      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Hypothèse')));
+      add.addEventListener('click', function () { vars().push({ nom: '', formule: '' }); draw(); var ins = box.querySelectorAll('.otModLine .otModIn'); if (ins.length >= 2) ins[ins.length - 2].focus(); changed(); });
+      box.appendChild(add);
       box.appendChild(el('div', 'otLabel', tr('Scénarios')));
       gridRef = el('div', 'scGrid'); box.appendChild(gridRef);
       var sc = m.donnees.scenarios;

@@ -38,5 +38,7 @@ ok(fi.donnees.mois === 240 && fi.donnees.seuil === 1000000, 'durée et seuil enr
 const sc = M.creer(A, { nom: 'Trois scénarios', donnees: { variables: [{ nom: 'Rendement', formule: '6%' }, { nom: 'Taux', formule: '26' }], scenarios: [{ nom: 'Prudent', valeurs: { Rendement: 3, Inconnue: 9 } }, { nom: 'Réaliste', valeurs: {} }, { nom: 'Ambitieux', valeurs: { Rendement: 10, Taux: '' } }, { nom: 'Quatrième', valeurs: {} }] } });
 ok(sc.donnees.scenarios.length === 3 && sc.donnees.scenarios[0].valeurs.Rendement === 3 && sc.donnees.scenarios[0].valeurs.Inconnue === undefined && sc.donnees.scenarios[2].valeurs.Taux === undefined, 'trois scénarios au plus, nombres imposés gardés, variable inconnue et case vide écartées');
 ok(M.creer(A, { nom: 'Sans scénario', donnees: { variables: [{ nom: 'Prix', formule: '25' }] } }).donnees.scenarios === undefined, 'un modèle sans scénario reste sans scénario (anciens modèles intacts)');
+const en = M.creer(A, { nom: 'Départ', donnees: { variables: [{ nom: 'Capital', formule: '84000', enr: true }, { nom: 'Rendement', formule: '6%' }] } });
+ok(en.donnees.variables[0].enr === true && en.donnees.variables[1].enr === undefined, 'variable enregistrée (point de départ) distinguée des hypothèses du modèle');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

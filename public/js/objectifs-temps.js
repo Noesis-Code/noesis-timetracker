@@ -192,17 +192,16 @@
     var n = [el('div', 'otSub', tr('Dans l’app')), el('div', 'otNote', tr('Calculées par Noèsis : lecture seule, touchez pour les mettre au graphique.'))];
     n.push.apply(n, mesTiles());
     n.push(el('div', 'otSub', tr('Mes variables')));
-    var l = el('div', 'otMesList'); (st.mes.variables || []).forEach(function (v) { if (st.vq && norm(v.nom).indexOf(norm(st.vq).trim()) < 0) return; l.appendChild(mesRow('v' + v.id, v.nom, ((v.releves || []).length ? fmtA(v.releves[v.releves.length - 1].valeur) + (v.unite ? ' ' + v.unite : '') : (v.unite || '—')) + ' · ' + tr(v.nature) + ' · ' + tr(v.origine), function () { mesDetail(v.id); })); }); n.push(l);
-    var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouvelle variable'))); add.addEventListener('click', function () { mesDetail(0); }); n.push(add);
+    var l = el('div', 'otMesList'); (st.mes.variables || []).forEach(function (v) { if (v.origine === 'Hypothèse') return; /* les hypothèses vivent dans un modèle */ if (st.vq && norm(v.nom).indexOf(norm(st.vq).trim()) < 0) return; l.appendChild(mesRow('v' + v.id, v.nom, ((v.releves || []).length ? fmtA(v.releves[v.releves.length - 1].valeur) + (v.unite ? ' ' + v.unite : '') : (v.unite || '—')) + ' · ' + tr(v.nature) + ' · ' + tr(v.origine), function () { mesDetail(v.id); })); }); n.push(l);
     return n;
   }
   function mesSeg(opts, cur, set) { var s = el('div', 'cmpSeg'); opts.forEach(function (o) { var b = el('button', o === cur ? 'on' : '', tr(o)); b.type = 'button'; b.setAttribute('aria-pressed', o === cur ? 'true' : 'false'); b.addEventListener('click', function () { set(o); [].forEach.call(s.children, function (k, i) { k.className = opts[i] === o ? 'on' : ''; k.setAttribute('aria-pressed', opts[i] === o ? 'true' : 'false'); }); }); s.appendChild(b); }); return s; }
   function mesField(lab, val, ph, set) { var f = el('label', 'otMesField'), i = el('input'); i.type = 'text'; i.value = val || ''; i.placeholder = ph || ''; i.addEventListener('input', function () { set(i.value); }); f.appendChild(el('span', 'otLabel', lab)); f.appendChild(i); return f; }
   function mesDetail(id) { /* nom, unité, nature, origine, relevés datés (saisie à la main) ; Enregistrer : gris tant que rien n'a changé (R35) */
-    var v = (st.mes.variables || []).filter(function (x) { return x.id === id; })[0], d = { nom: v ? v.nom : '', unite: v ? v.unite : '', nature: v ? v.nature : 'Stock', origine: v ? v.origine : 'Hypothèse', val: v && (v.releves || []).length ? String(v.releves[v.releves.length - 1].valeur) : '' }, dirty = !v, save = cta(tr('Enregistrer'), dirty ? '' : 'cmpBtnInactif');
+    var v = (st.mes.variables || []).filter(function (x) { return x.id === id; })[0], d = { nom: v ? v.nom : '', unite: v ? v.unite : '', nature: v ? v.nature : 'Stock', origine: v ? v.origine : 'Observée', val: v && (v.releves || []).length ? String(v.releves[v.releves.length - 1].valeur) : '' }, dirty = !v, save = cta(tr('Enregistrer'), dirty ? '' : 'cmpBtnInactif');
     function touch() { dirty = true; save.classList.remove('cmpBtnInactif'); save.disabled = false; }
     save.disabled = !dirty; st.mesView = 'detail';
-    var nodes = [mesField(tr('Nom'), d.nom, tr('Ex. : Abonnés'), function (x) { d.nom = x; touch(); }), mesField(tr('Unité'), d.unite, tr('Ex. : $, pers., %'), function (x) { d.unite = x; touch(); }), mesField(tr('Valeur d’aujourd’hui'), d.val, tr('Ex. : 6'), function (x) { d.val = x; d.valTouched = true; touch(); }),
+    var nodes = [mesField(tr('Nom'), d.nom, tr('Ex. : Abonnés'), function (x) { d.nom = x; touch(); }), mesField(tr('Unité'), d.unite, tr('Ex. : $, pers., %'), function (x) { d.unite = x; touch(); }),
       el('div', 'otSub', tr('Nature')), mesSeg(['Stock', 'Flux', 'Taux'], d.nature, function (o) { d.nature = o; touch(); }), el('div', 'otSub', tr('Origine')), mesSeg(['Observée', 'Hypothèse', 'Calculée'], d.origine, function (o) { d.origine = o; touch(); }), el('div', 'otSub', tr('Relevés'))];
     if (v) {
       (v.releves || []).slice().reverse().forEach(function (r) { var row = el('div', 'otMesRel cmpSepRow'); row.appendChild(el('span', null, r.date)); row.appendChild(el('span', null, fmtA(r.valeur) + (v.unite ? ' ' + v.unite : ''))); nodes.push(row); });
@@ -966,7 +965,13 @@
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', m.id ? m.nom : tr('Nouveau modèle'), body, [row]); changed();
   }
-  function biblioVars() { return (st.mes.variables || []).map(function (v) { var rl = (v.releves || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }), z = rl.length ? rl[rl.length - 1].valeur : null; return z == null ? null : { nom: v.nom, unite: v.unite, valeur: z }; }).filter(Boolean); } // variables de la Bibliothèque ayant une valeur : elles entrent dans un modèle par leur nom et leur valeur d'aujourd'hui
+  function biblioVars() { // variables ENREGISTRÉES (Analyse) ayant une valeur : elles entrent dans un modèle comme point de départ, par leur nom et leur valeur d'aujourd'hui
+    var out = [], dl = (st.mes && st.mes.dansLapp) || {}, am = Object.keys(dl.argent || {}).sort(), tm = Object.keys(dl.taches || {}).sort();
+    if (am.length) out.push({ nom: tr('Capital'), unite: '$', valeur: Math.round(am.reduce(function (t, k) { return t + dl.argent[k]; }, 0) * 100) / 100 });
+    if (tm.length) out.push({ nom: tr('Tâches faites par mois'), unite: '', valeur: dl.taches[tm[tm.length - 1]] });
+    (st.mes.variables || []).forEach(function (v) { if (v.origine === 'Hypothèse') return; var rl = (v.releves || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }); if (rl.length) out.push({ nom: v.nom, unite: v.unite, valeur: rl[rl.length - 1].valeur }); });
+    return out;
+  }
   function showScenario(m) { scPut(m); kick(); } // « Afficher au graphique » depuis la fenêtre Noèsis
 
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
@@ -979,7 +984,7 @@
   }
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
   function bibSeg() { // sélecteur unique de la Bibliothèque : Variables | Modèles (.cmpSeg, R42)
-    var s = el('div', 'cmpSeg otBibSeg'); [['var', 'Variables'], ['mod', 'Modèles']].forEach(function (o) { var on = (st.bib || 'var') === o[0], b = el('button', on ? 'on' : '', tr(o[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { if (on) return; st.bib = o[0]; if (o[0] === 'mod') modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); parSheet(); }); s.appendChild(b); });
+    var s = el('div', 'cmpSeg otBibSeg'); [['var', 'Analyse'], ['mod', 'Modèle']].forEach(function (o) { var on = (st.bib || 'var') === o[0], b = el('button', on ? 'on' : '', tr(o[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', function () { if (on) return; st.bib = o[0]; if (o[0] === 'mod') modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); parSheet(); }); s.appendChild(b); });
     return s;
   }
   function modNodes() { // les modèles de la Bibliothèque : case = au graphique (avec ses scénarios), ligne = le modifier ; + Modèle crée à la main

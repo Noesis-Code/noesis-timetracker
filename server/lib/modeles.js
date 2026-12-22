@@ -52,7 +52,7 @@ function nettoyer(body, ancien) {
     const n = String((v && v.nom) || '').trim().slice(0, 60), f = String((v && v.formule) == null ? '' : v.formule).trim().slice(0, 300);
     if (!n && !f) return; // ligne laissée vide
     if (!n) throw bad('Chaque variable a un nom.');
-    variables.push({ nom: n, formule: f });
+    variables.push(v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }); // enr : variable enregistrée choisie comme point de départ ; sinon hypothèse du modèle
   });
   const err = boucle.verifier(variables, { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
   const donnees = { variables };
