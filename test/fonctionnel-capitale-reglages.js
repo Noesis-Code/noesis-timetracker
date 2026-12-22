@@ -54,7 +54,7 @@ assert(ex.capitale && Array.isArray(ex.capitale.prefs) && ex.capitale.prefs.leng
     r = await c.put('/api/capitale/prefs', { hoursRounding: 5 });
     assert(r.body.prefs.hoursRounding === 5 && r.body.prefs.period === 'month', 'un envoi partiel ne touche pas le reste');
     // Valeurs invalides
-    const bads = [{ hoursRounding: 7 }, { hoursRounding: '5' }, { period: 'jour' }, { shiftDef: 'x' }, { revenueVisible: 'oui' }, { tipsEnabled: 1 }, { color: 'rouge' }, { color: '#123456' }, { color: 5 }, { capitaleActivityId: 'abc' }, { capitaleActivityId: 0 }, { tradeActivityId: 1.5 }];
+    const bads = [{ capitaleActivityId: true }, { tradeActivityId: [1] }, { hoursRounding: 7 }, { hoursRounding: '5' }, { period: 'jour' }, { shiftDef: 'x' }, { revenueVisible: 'oui' }, { tipsEnabled: 1 }, { color: 'rouge' }, { color: '#123456' }, { color: 5 }, { capitaleActivityId: 'abc' }, { capitaleActivityId: 0 }, { tradeActivityId: 1.5 }];
     for (const b of bads) assert((await c.put('/api/capitale/prefs', b)).status === 400, 'refusé : ' + JSON.stringify(b));
     assert((await c.put('/api/capitale/prefs', [1])).status === 400, 'corps non objet refusé');
     assert((await c.get('/api/capitale/prefs')).body.prefs.hoursRounding === 5, 'les refus ne changent rien');
