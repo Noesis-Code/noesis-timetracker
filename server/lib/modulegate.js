@@ -23,6 +23,7 @@ const RULES = [
   ['sharing', /^\/api\/(invites(\/|$)|community\/(activity-[a-z-]+|unread-messages))/],
   ['community', /^\/api\/(community(\/(shared-feed|following-feed))?|network|follows|blocks|users\/search|polls)(\/|$)/],
   ['trade', /^\/api\/trade(\/|$)/],
+  ['trade2', /^\/api\/trade2(\/|$)/], // module « Trade » (Trade 2, server/routes/trade2.js)
   // module « Horaire » (personnel d'un restaurant), voir server/routes/horaire.js ; un compte non entreprise passe : la route répond elle-même
   // « Réservé aux comptes entreprise. » (403).
   ['horaire', /^\/api\/horaire(\/|$)/, (p, m, u) => !modules.isHoraireAllowed(u)],

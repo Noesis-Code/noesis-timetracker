@@ -17,7 +17,7 @@ const BUNDLES = {
 // Repli d'un état stocké sans aucun ensemble actif : on rallume les deux ensembles historiques (Horaire reste un choix explicite).
 const FALLBACK_BUNDLES = ['time', 'tasks'];
 // Optionnels, indépendants des ensembles.
-const OPTIONAL = ['community', 'profile', 'trade'];
+const OPTIONAL = ['community', 'profile', 'trade', 'trade2'];
 // Communauté et Profil vont ensemble (un seul module côté usage) : les deux clés sont toujours égales.
 const LINKED = ['community', 'profile'];
 function linkPair(m, preferred) {
@@ -39,6 +39,7 @@ const MODULES = {
   ai: { label: 'Assistant IA', requires: ['roadmap'] },
   notifications: { label: 'Notifications', requires: [] },
   trade: { label: 'Trade Tracker', requires: [] },
+  trade2: { label: 'Trade', requires: [] },
   horaire: { label: 'Horaire', requires: [] },
   offer1: { label: 'Offre payante', requires: ['roadmap', 'ai'] },
 };
@@ -51,6 +52,12 @@ function tradeAllowedIds() {
   return String(process.env.TRADE_ALLOWED_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
 function isTradeAllowed(userId) { return !!userId && tradeAllowedIds().includes(String(userId)); }
+
+// Trade 2 (nom provisoire, module « Trade » dans le serveur TMT) : même principe, ids listés dans TRADE2_ALLOWED_USER_IDS (vide = personne).
+function trade2AllowedIds() {
+  return String(process.env.TRADE2_ALLOWED_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+}
+function isTrade2Allowed(userId) { return !!userId && trade2AllowedIds().includes(String(userId)); }
 
 // Horaire (28 oct. 2026, décision d'Émilien) : réservé aux comptes ENTREPRISE (users.accountType = 'entreprise'). Exception hors
 // production seulement : HORAIRE_ALLOW_USER_IDS (ids séparés par des virgules), lue à chaque appel, ignorée quand
@@ -76,7 +83,7 @@ function defaults() {
 // Comptes existants (colonne NULL) : tout actif, comme avant ce socle (sauf Horaire, ajouté le 26 oct. 2026 : il se choisit).
 function legacyDefaults() {
   const out = {};
-  for (const id of Object.keys(MODULES)) out[id] = id !== 'offer1' && id !== 'trade' && id !== 'horaire';
+  for (const id of Object.keys(MODULES)) out[id] = id !== 'offer1' && id !== 'trade' && id !== 'trade2' && id !== 'horaire';
   return out;
 }
 
@@ -96,6 +103,7 @@ function normalize(raw, userId) {
   }
   if (!Object.keys(BUNDLES).some((b) => base[BUNDLES[b].anchor])) FALLBACK_BUNDLES.forEach((b) => BUNDLES[b].all.forEach((id) => { base[id] = true; }));
   if (!isTradeAllowed(userId)) base.trade = false; // jamais actif pour un id non autorisé (même si la colonne dit vrai)
+  if (!isTrade2Allowed(userId)) base.trade2 = false;
   return linkPair(base);
 }
 
@@ -140,6 +148,7 @@ function setModules(userId, patch) {
     if (!MODULES[id]) return { ok: false, status: 400, error: `Module inconnu : ${id}.` };
     if (typeof patch[id] !== 'boolean') return { ok: false, status: 400, error: 'Modules invalides.' };
     if (id === 'trade' && patch[id] && !isTradeAllowed(userId)) return { ok: false, status: 403, error: "Trade Tracker n'est pas disponible pour ce compte." };
+    if (id === 'trade2' && patch[id] && !isTrade2Allowed(userId)) return { ok: false, status: 403, error: "Trade n'est pas disponible pour ce compte." };
     if (id === 'horaire' && patch[id] && !isHoraireAllowed(userId)) return { ok: false, status: 403, error: 'Réservé aux comptes entreprise.' };
     if (NOT_TOGGLEABLE.includes(id)) {
       if (patch[id] !== current[id] && !(id === 'core' && patch[id] === true)) {
@@ -170,7 +179,7 @@ function setModules(userId, patch) {
 
 // `trade` n'est listé que pour les ids autorisés (userId requis).
 function list(userId) {
-  return Object.keys(MODULES).filter((id) => (id !== 'trade' || isTradeAllowed(userId)) && (id !== 'horaire' || isHoraireAllowed(userId))).map((id) => ({ id, bundle: Object.keys(BUNDLES).find((b) => BUNDLES[b].modules.includes(id)) || (OPTIONAL.includes(id) ? 'optional' : null), label: MODULES[id].label, requires: MODULES[id].requires, toggleable: !NOT_TOGGLEABLE.includes(id) }));
+  return Object.keys(MODULES).filter((id) => (id !== 'trade' || isTradeAllowed(userId)) && (id !== 'trade2' || isTrade2Allowed(userId)) && (id !== 'horaire' || isHoraireAllowed(userId))).map((id) => ({ id, bundle: Object.keys(BUNDLES).find((b) => BUNDLES[b].modules.includes(id)) || (OPTIONAL.includes(id) ? 'optional' : null), label: MODULES[id].label, requires: MODULES[id].requires, toggleable: !NOT_TOGGLEABLE.includes(id) }));
 }
 
-module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isHoraireAllowed, getModules, isEnabled, setModules, validate, list };
+module.exports = { BUNDLES, OPTIONAL, MODULES, NEW_ACCOUNT_DEFAULT_MODULES, defaults, isTradeAllowed, isTrade2Allowed, isHoraireAllowed, getModules, isEnabled, setModules, validate, list };

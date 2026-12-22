@@ -35,7 +35,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `audits/audit-design-20-nov-2026.md` : audit design du 20 nov. 2026 (écarts R6/R7/R29/R5/F2 trouvés, en suspens).
 - `ia/` : `ia-appels.md`, document IA unique (appels, modèles, budget, échecs, coûts) ; `objectifs-durees.md`, base de durées des objectifs (date butoir proposée sans IA) ; `durees-taches.md`, durée d'une tâche (fourchette stockée, micro-étapes, plan en 3 phases) ; `rangement-taches.md`, rangement des tâches dans les objectifs (modèle, choix, apprentissage, consentement).
 - `expansion/` : offre payante (accès, résiliation, courriels, Stripe, taxes, parcours commercial) ; `connecteur-ia-libre.md` (outils d'écriture du connecteur IA, gratuits) ; `lecture-organisation-ia-cadrage.md` (lecture anonyme de l'organisation IA, à trancher).
-- `trade/` : Trade Tracker (connexion, délais, intégration).
+- `trade/` : Trade Tracker (connexion, délais, intégration) ; `trade2-socle.md` (module Trade 2, socle serveur).
 - `basic/` : offre gratuite (contrastes) ; `module-horaire.md` (module « Horaire » : horaires du personnel d'un restaurant, backend).
 - `precision/` : génération et estimation des tâches, tri.
 - `questions/` : `questions-emilien.md`, fichier unique des questions à Émilien.

@@ -181,6 +181,7 @@ const SUITE_FILES = [
   'fonctionnel-modules.js',
   'fonctionnel-compta.js',
   'fonctionnel-patrimoine.js',
+  'trade2-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
@@ -657,6 +658,9 @@ async function main() {
 
   try { await runChild('relecture-ecarts-test.js'); assert(true, 'Drive ajoutées par activité + roadmap par membre (test/relecture-ecarts-test.js) passe'); }
   catch (e) { assert(false, 'Drive ajoutées par activité + roadmap par membre (test/relecture-ecarts-test.js) échoue'); }
+
+  try { await runChild('trade2-test.js'); assert(true, 'Trade 2 : calculs, validation, module, isolement (test/trade2-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 (test/trade2-test.js) échoue'); }
 
   try { await childTrade(); assert(true, 'Trade Tracker (trade-tracker/test/run.js) passe'); }
   catch (e) { assert(false, 'Trade Tracker (trade-tracker/test/run.js) échoue'); }

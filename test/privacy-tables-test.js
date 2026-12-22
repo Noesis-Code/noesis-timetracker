@@ -12,6 +12,7 @@ process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
 const db = require('../server/db');
 const libDir = path.join(__dirname, '..', 'server', 'lib');
 for (const f of fs.readdirSync(libDir)) if (f.endsWith('.js')) { try { require(path.join(libDir, f)); } catch (e) { /* module optionnel */ } }
+require('../server/lib/trade2'); // sous-dossier : non couvert par la boucle ci-dessus
 require('../server/lib/seed-staging').seedStagingData(db);
 const { deleteAccountData, PERSONAL_NO_FK } = require('../server/lib/accountdeletion');
 const { buildUserExport } = require('../server/lib/dataexport');
@@ -136,6 +137,9 @@ P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // fa
 P.patrimoine_accounts = { cols: ['userId'], erase: 'cascade', exp: 'patrimoine' }; // comptes et actifs personnels du volet Capital
 P.patrimoine_shares = { cols: ['ownerId', 'toUserId'], erase: 'cascade', exp: 'patrimoine' }; // partages (consentement daté), exportés côté propriétaire
 P.patrimoine_share_accounts = { cols: [], erase: 'via', exp: 'patrimoine' };
+P.trade2_positions = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // module Trade (Trade 2) : positions du compte
+P.trade2_purchases = { cols: [], erase: 'via', exp: 'trade2' }; // achats, suivent leur position
+P.trade2_prices = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // prix saisis ou synchronisés du compte
 P.capitale_activities = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 1 : paramétrage de paie par activité (taux, pourboires, devise)
 P.capitale_shifts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // montants d'un quart (salaire, pourboire, exceptionnel), liés à time_entries
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)

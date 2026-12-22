@@ -1,0 +1,196 @@
+// Trade 2 (nom provisoire ; module « Trade » du serveur TMT, lot 1 = socle serveur, 22 déc. 2026). Fiche : docs/trade/trade2-socle.md
+// Données PERSONNELLES du compte (userId) : positions, achats et prix saisis ou synchronisés. Tout en cents entiers, CAD seulement.
+// Les « autres investissements » (cash, or, argent, achats physiques) ne sont PAS dupliqués : ils viennent de patrimoine_accounts (kinds invest/or/pieces/autre).
+// Rien n'est journalisé (Loi 25). Calculs purs : ./calc.js.
+const db = require('../../db');
+const patrimoine = require('../patrimoine'); // crée patrimoine_accounts
+const calc = require('./calc');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS trade2_positions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  symbol TEXT NOT NULL,
+  name TEXT NOT NULL,
+  sector TEXT NOT NULL DEFAULT 'Autre',
+  accountType TEXT NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  source TEXT NOT NULL DEFAULT 'manuel',
+  createdAt TEXT NOT NULL,
+  UNIQUE (userId, symbol, accountType)
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_positions_user ON trade2_positions(userId);
+CREATE TABLE IF NOT EXISTS trade2_purchases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  positionId INTEGER NOT NULL REFERENCES trade2_positions(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  quantity REAL NOT NULL,
+  priceCents INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'manuel'
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_purchases_position ON trade2_purchases(positionId);
+CREATE TABLE IF NOT EXISTS trade2_prices (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  symbol TEXT NOT NULL,
+  date TEXT NOT NULL,
+  priceCents INTEGER NOT NULL,
+  PRIMARY KEY (userId, symbol, date)
+);
+`);
+
+class Trade2Error extends Error { constructor(status, message) { super(message); this.status = status; } }
+const ACCOUNT_TYPES = ['CELI', 'REER', 'CELIAPP', 'AUTRE'];
+const SOURCES = ['manuel', 'questrade'];
+const OTHER_KINDS = ['invest', 'or', 'pieces', 'autre']; // patrimoine_accounts retenus comme « autres investissements » (bank = épargne, hors Trade)
+const MAX_CENTS = 100000000000; // 1 G$
+const MAX_POSITIONS = 500;
+const MAX_PURCHASES = 1000;
+const MAX_PRICES = 20000;
+
+function tx(fn) {
+  db.exec('BEGIN');
+  try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+const noCtl = (s) => !/[\u0000-\u001f\u007f]/.test(s);
+
+// ---- Validation ----
+function cleanSymbol(v) {
+  const s = typeof v === 'string' ? v.trim().toUpperCase() : '';
+  if (!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s)) throw new Trade2Error(400, 'Symbole invalide.');
+  return s;
+}
+function cleanPosition(a, isUpdate) {
+  const symbol = cleanSymbol(a.symbol);
+  let name = a.name === undefined || a.name === null || a.name === '' ? symbol : a.name;
+  if (typeof name !== 'string') throw new Trade2Error(400, 'Nom invalide.');
+  name = name.trim();
+  if (!name || name.length > 80 || !noCtl(name)) throw new Trade2Error(400, 'Nom invalide.');
+  let sector = a.sector === undefined || a.sector === null || a.sector === '' ? 'Autre' : a.sector;
+  if (typeof sector !== 'string') throw new Trade2Error(400, 'Secteur invalide.');
+  sector = sector.trim();
+  if (!sector || sector.length > 40 || !noCtl(sector)) throw new Trade2Error(400, 'Secteur invalide.');
+  if (!ACCOUNT_TYPES.includes(a.accountType)) throw new Trade2Error(400, 'Type de compte invalide.');
+  if (a.currency !== undefined && a.currency !== null && a.currency !== 'CAD') throw new Trade2Error(400, 'Devise invalide : CAD seulement pour l’instant.');
+  return { symbol, name, sector, accountType: a.accountType, currency: 'CAD' };
+}
+function cleanPurchase(a, today) {
+  if (!calc.isValidDate(a.date) || a.date < '1970-01-01') throw new Trade2Error(400, 'Date invalide.');
+  if (a.date > today) throw new Trade2Error(400, 'La date ne peut pas être dans le futur.');
+  const quantity = typeof a.quantity === 'number' ? a.quantity : NaN;
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9) throw new Trade2Error(400, 'Quantité invalide.');
+  if (!Number.isInteger(a.priceCents) || a.priceCents <= 0 || a.priceCents > MAX_CENTS) throw new Trade2Error(400, 'Prix invalide.');
+  return { date: a.date, quantity, priceCents: a.priceCents };
+}
+const srcOf = (s) => (s === 'questrade' ? 'questrade' : 'manuel');
+
+// ---- Lecture ----
+function loadPositions(userId) {
+  const ps = db.prepare('SELECT * FROM trade2_positions WHERE userId = ? ORDER BY id').all(userId);
+  const byPos = new Map(ps.map((p) => [p.id, []]));
+  db.prepare('SELECT u.* FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.date, u.id').all(userId)
+    .forEach((u) => byPos.get(u.positionId).push({ id: u.id, date: u.date, quantity: u.quantity, priceCents: u.priceCents, source: u.source }));
+  return ps.map((p) => ({ id: p.id, symbol: p.symbol, name: p.name, sector: p.sector, accountType: p.accountType, currency: p.currency, source: p.source, purchases: byPos.get(p.id) }));
+}
+const loadPrices = (userId) => db.prepare('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date').all(userId);
+const loadOthers = (userId) => patrimoine.listAccounts(userId).filter((a) => OTHER_KINDS.includes(a.kind)).map((a) => ({ id: a.id, name: a.name, kind: a.kind, qty: a.qty, valueCents: a.valueCents }));
+
+function getPortfolio(userId, now) { return calc.portfolio(loadPositions(userId), loadPrices(userId), loadOthers(userId), calc.todayMontreal(now)); }
+function listPositions(userId, now) { return calc.allStats(loadPositions(userId), loadPrices(userId), calc.todayMontreal(now)); }
+function getPosition(userId, id, now) {
+  const pos = loadPositions(userId).find((p) => p.id === id);
+  if (!pos) throw new Trade2Error(404, 'Position introuvable.');
+  const line = calc.timelines([pos], loadPrices(userId)).get(pos.symbol);
+  return calc.positionDetail(pos, line, calc.todayMontreal(now));
+}
+function getAllocation(userId, by, now) {
+  if (by !== 'sector' && by !== 'account') throw new Trade2Error(400, 'Regroupement invalide.');
+  return calc.allocation(loadPositions(userId), loadPrices(userId), loadOthers(userId), by, calc.todayMontreal(now));
+}
+function getHistory(userId, q, now) {
+  const freq = q.freq === undefined ? 'court' : q.freq, by = q.by === undefined ? 'sector' : q.by;
+  if (!calc.FREQS.includes(freq)) throw new Trade2Error(400, 'Fréquence invalide.');
+  if (!['sector', 'account', 'value'].includes(by)) throw new Trade2Error(400, 'Regroupement invalide.');
+  let symbol = null;
+  if (by === 'value') symbol = cleanSymbol(q.symbol);
+  const positions = loadPositions(userId);
+  if (by === 'value' && !positions.some((p) => p.symbol === symbol)) throw new Trade2Error(404, 'Valeur introuvable.');
+  return calc.history(positions, loadPrices(userId), { freq, by, symbol, today: calc.todayMontreal(now) });
+}
+
+// ---- Écriture (saisie manuelle ; une ligne venue du courtier est en lecture seule) ----
+const posView = (userId, id, now) => getPosition(userId, id, now);
+function ownPosition(userId, id) {
+  const r = db.prepare('SELECT * FROM trade2_positions WHERE id = ? AND userId = ?').get(id, userId);
+  if (!r) throw new Trade2Error(404, 'Position introuvable.');
+  return r;
+}
+function ownPurchase(userId, id) {
+  const r = db.prepare('SELECT u.*, p.userId AS userId, p.source AS posSource FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE u.id = ? AND p.userId = ?').get(id, userId);
+  if (!r) throw new Trade2Error(404, 'Achat introuvable.');
+  return r;
+}
+const readOnly = () => new Trade2Error(403, 'Donnée du courtier : lecture seule.');
+function addPosition(userId, a, source, now) {
+  const c = cleanPosition(a || {});
+  if (db.prepare('SELECT COUNT(*) n FROM trade2_positions WHERE userId = ?').get(userId).n >= MAX_POSITIONS) throw new Trade2Error(409, 'Limite de ' + MAX_POSITIONS + ' positions atteinte.');
+  if (db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ?').get(userId, c.symbol, c.accountType)) throw new Trade2Error(409, 'Cette valeur existe déjà dans ce compte.');
+  const info = db.prepare('INSERT INTO trade2_positions (userId, symbol, name, sector, accountType, currency, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, c.symbol, c.name, c.sector, c.accountType, c.currency, srcOf(source), new Date().toISOString());
+  return posView(userId, Number(info.lastInsertRowid), now);
+}
+function updatePosition(userId, id, a, now) {
+  const cur = ownPosition(userId, id);
+  if (cur.source !== 'manuel') throw readOnly();
+  const c = cleanPosition(a || {});
+  if (db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ? AND id <> ?').get(userId, c.symbol, c.accountType, id)) throw new Trade2Error(409, 'Cette valeur existe déjà dans ce compte.');
+  tx(() => {
+    db.prepare('UPDATE trade2_positions SET symbol = ?, name = ?, sector = ?, accountType = ?, currency = ? WHERE id = ? AND userId = ?').run(c.symbol, c.name, c.sector, c.accountType, c.currency, id, userId);
+  });
+  return posView(userId, id, now);
+}
+function removePosition(userId, id) {
+  const cur = ownPosition(userId, id);
+  if (cur.source !== 'manuel') throw readOnly();
+  tx(() => {
+    db.prepare('DELETE FROM trade2_positions WHERE id = ? AND userId = ?').run(id, userId); // achats en cascade
+    // Prix saisis orphelins : plus aucune position ne porte ce symbole
+    db.prepare('DELETE FROM trade2_prices WHERE userId = ? AND symbol = ? AND NOT EXISTS (SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?)').run(userId, cur.symbol, userId, cur.symbol);
+  });
+  return { ok: true };
+}
+function addPurchase(userId, positionId, a, source, now) {
+  const pos = ownPosition(userId, positionId);
+  if (pos.source !== 'manuel' && source !== 'questrade') throw readOnly();
+  const c = cleanPurchase(a || {}, calc.todayMontreal(now));
+  if (db.prepare('SELECT COUNT(*) n FROM trade2_purchases WHERE positionId = ?').get(positionId).n >= MAX_PURCHASES) throw new Trade2Error(409, 'Limite de ' + MAX_PURCHASES + ' achats atteinte.');
+  db.prepare('INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source) VALUES (?, ?, ?, ?, ?)').run(positionId, c.date, c.quantity, c.priceCents, srcOf(source));
+  return posView(userId, positionId, now);
+}
+function updatePurchase(userId, id, a, now) {
+  const cur = ownPurchase(userId, id);
+  if (cur.source !== 'manuel') throw readOnly();
+  const c = cleanPurchase(a || {}, calc.todayMontreal(now));
+  db.prepare('UPDATE trade2_purchases SET date = ?, quantity = ?, priceCents = ? WHERE id = ?').run(c.date, c.quantity, c.priceCents, id);
+  return posView(userId, cur.positionId, now);
+}
+function removePurchase(userId, id, now) {
+  const cur = ownPurchase(userId, id);
+  if (cur.source !== 'manuel') throw readOnly();
+  db.prepare('DELETE FROM trade2_purchases WHERE id = ?').run(id);
+  return posView(userId, cur.positionId, now);
+}
+// Prix saisi à la main pour une valeur que le compte détient (un par symbole et par jour).
+function setPrice(userId, a, now) {
+  const symbol = cleanSymbol((a || {}).symbol);
+  if (!db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?').get(userId, symbol)) throw new Trade2Error(404, 'Valeur introuvable.');
+  const today = calc.todayMontreal(now);
+  if (!calc.isValidDate(a.date) || a.date < '1970-01-01') throw new Trade2Error(400, 'Date invalide.');
+  if (a.date > today) throw new Trade2Error(400, 'La date ne peut pas être dans le futur.');
+  if (!Number.isInteger(a.priceCents) || a.priceCents <= 0 || a.priceCents > MAX_CENTS) throw new Trade2Error(400, 'Prix invalide.');
+  const exists = db.prepare('SELECT 1 FROM trade2_prices WHERE userId = ? AND symbol = ? AND date = ?').get(userId, symbol, a.date);
+  if (!exists && db.prepare('SELECT COUNT(*) n FROM trade2_prices WHERE userId = ?').get(userId).n >= MAX_PRICES) throw new Trade2Error(409, 'Limite de prix atteinte.');
+  db.prepare('INSERT INTO trade2_prices (userId, symbol, date, priceCents) VALUES (?, ?, ?, ?) ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents').run(userId, symbol, a.date, a.priceCents);
+  return { symbol, date: a.date, priceCents: a.priceCents };
+}
+
+module.exports = { Trade2Error, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, calc, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };

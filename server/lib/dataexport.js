@@ -366,6 +366,12 @@ function buildUserExport(userId) {
     shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
     shareAccounts: rows('SELECT x.shareId, x.accountId FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
   } : null;
+  // Module « Trade » (Trade 2) : positions, achats et prix du compte (cents, CAD). Les autres investissements sont déjà dans « patrimoine ».
+  const trade2 = has('trade2_positions') ? {
+    positions: rows('SELECT id, symbol, name, sector, accountType, currency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
+    purchases: rows('SELECT u.id, u.positionId, u.date, u.quantity, u.priceCents, u.source FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.positionId, u.date, u.id', userId),
+    prices: rows('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date', userId),
+  } : null;
   // Capitale, lot 1 : paramétrage de paie par activité et montants des quarts (en centimes).
   const capitale = has('capitale_activities') ? {
     activities: rows('SELECT activityId, enabled, hourlyCents, tipsOn, tipMode, extraOn, currency, sinceDate, updatedAt FROM capitale_activities WHERE userId = ? ORDER BY activityId', userId),
@@ -526,6 +532,7 @@ function buildUserExport(userId) {
     horaire,
     compta,
     patrimoine,
+    trade2,
     capitale,
     management,
   };
