@@ -52,6 +52,10 @@
 	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Noèsis utilise Face ID pour déverrouiller l’application sur cet appareil.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Noèsis utilise l’appareil photo pour joindre une photo à une discussion ou à une facture.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Noèsis accède à vos photos pour joindre une image à une discussion ou à une facture.</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
