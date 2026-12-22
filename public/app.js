@@ -3765,6 +3765,7 @@
     }
     api('POST', '/api/timer/stop', stopPayload)
       .then(function (data) {
+        if (TMT.capitale && data && data.entryId) TMT.capitale.afterStop(data.entryId, chronoRunningActivityId, chronoRunningActivityColor); // Capitale lot 1 : pop-up de montants si l'activité est rémunératrice
         saveOfflineChrono(null);
         stopLiveTimer();
         chronoRunningActivityId = null;
@@ -14853,6 +14854,7 @@
     // 14 déc. 2026 (Émilien) : tout à plat, sans « Avancé » ; le tri final viendra plus tard (même fiche à l'arrivée et en Réglages).
     var adv = document.createElement('div');
     adv.className = 'activityEditAdv hidden';
+    if (TMT.capitale) TMT.capitale.advRows(a).forEach(function (n) { adv.appendChild(n); }); // Capitale lot 1 : « Activité rémunératrice ? » en tête d'Avancé (js/capitale-activite.js)
     var visRow = document.createElement('label');
     visRow.className = 'activityEditRow activityEditVis';
     var visWord = document.createElement('span');

@@ -181,6 +181,7 @@ const SUITE_FILES = [
   'fonctionnel-modules.js',
   'fonctionnel-compta.js',
   'fonctionnel-patrimoine.js',
+  'fonctionnel-capitale.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
   'fonctionnel-exactitude.js',
