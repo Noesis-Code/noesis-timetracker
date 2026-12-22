@@ -265,7 +265,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }
 :root.otBibOpen .otSheet.on { padding-bottom: 88px; }
-.otLibCard { border: 0; background: var(--glass-calm-bg); }
+.otLibCard { border: 0; border-radius: var(--radius-xl); background: var(--glass-calm-bg); }
 
 /* Fond de la Bibliothèque = fond OPAQUE de la Discussion (une seule définition : --fond-opaque, css/discussion-noesis.css) */
 .otSheet.otBib, .otSheet:has(.scTitle) { background: var(--fond-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }

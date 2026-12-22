@@ -970,7 +970,6 @@
         out += '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:' + col + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' points="' + q.map(function (a) { return a[0].toFixed(1) + ',' + a[1].toFixed(1); }).join(' ') + '"/>';
         var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + '</text>';
       }
-      out += '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 12 + 16 * i) + '" font-size="11" style="fill:' + col + '">' + esc((x.sc.nom || tr('Sans nom')) + (x.snom ? ' · ' + tr(x.snom) : ' · ' + x.nom) + (TMT.scenarios.phrase(x.sc) ? ' · ' + TMT.scenarios.phrase(x.sc).replace(/\.$/, '').replace(/^Vous atteignez /, '').replace(/^Le montant de .*$/, tr('non atteint')) : '')) + '</text>';
     });
     return out;
   }
