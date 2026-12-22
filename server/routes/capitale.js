@@ -19,6 +19,8 @@ router.get('/capitale/activities', (req, res) => handle(res, () => ({ activities
 router.get('/capitale/activities/:id', (req, res) => { const id = idOf(req.params.id); if (!Number.isInteger(id)) return bad(res, 'Activité invalide.'); handle(res, () => c.getSettings(req.userId, id)); });
 router.put('/capitale/activities/:id', (req, res) => { const id = idOf(req.params.id); if (!Number.isInteger(id)) return bad(res, 'Activité invalide.'); handle(res, () => c.saveSettings(req.userId, id, req.body, req.timezone)); });
 router.get('/capitale/shifts', (req, res) => handle(res, () => c.listShifts(req.userId, { from: req.query.from, to: req.query.to, activityId: req.query.activityId })));
+// Revenu : agrégat d'une semaine, d'un mois ou d'une année (un bloc par devise), filtre facultatif par activité.
+router.get('/capitale/revenue', (req, res) => handle(res, () => c.revenue(req.userId, { gran: req.query.gran, ref: req.query.ref, activityId: req.query.activityId }, req.timezone)));
 router.get('/capitale/shifts/:entryId', (req, res) => { const id = idOf(req.params.entryId); if (!Number.isInteger(id)) return bad(res, 'Quart invalide.'); handle(res, () => c.getShift(req.userId, id)); });
 // Montants d'un quart (à l'arrêt du chrono) ; idempotent : rejouer la même requête donne le même état.
 router.put('/capitale/shifts/:entryId/amounts', (req, res) => { const id = idOf(req.params.entryId); if (!Number.isInteger(id)) return bad(res, 'Quart invalide.'); handle(res, () => c.saveAmounts(req.userId, id, req.body)); });

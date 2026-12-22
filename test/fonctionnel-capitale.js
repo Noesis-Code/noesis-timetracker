@@ -81,6 +81,27 @@ assert(c3.wageCents === 10000 && c3.totalCents === 10000, 'salaire corrigé à l
     const B = (await c.post('/api/activities', { name: 'Libre' })).body.id;
     const e3 = (await c.post('/api/history', { activityId: B, startTime: iso(now - 5 * H * 1000), endTime: iso(now - 4 * H * 1000) })).body.id;
     assert((await c.get('/api/capitale/shifts/' + e3)).status === 404, 'activité non rémunératrice : pas de quart');
+    // Revenu (lot 2) : agrégat par période, un bloc par devise, filtre par activité, statut provisoire
+    const today = new Date().toISOString().slice(0, 10);
+    r = await c.get('/api/capitale/revenue?gran=year&ref=' + today);
+    const blk = r.body.blocks && r.body.blocks[0];
+    assert(r.status === 200 && r.body.blocks.length === 1 && blk.currency === 'EUR' && blk.shifts >= 2, 'revenu : un bloc dans la devise de l’activité');
+    assert(blk.totalCents === blk.wageCents + blk.tipCents + blk.extraCents && blk.wageCents >= 9000 + 3600 && blk.tipCents >= 3500, 'revenu : total = heures payées + pourboires + exceptionnel');
+    assert(blk.status === 'provisional' && blk.activities.length === 1 && blk.activities[0].activityId === A && blk.activities[0].totalCents === blk.totalCents, 'revenu : provisoire, une ligne par activité');
+    assert(blk.tipPerHourCents > 0 && blk.durationSeconds >= 7 * H, 'revenu : pourboire moyen par heure et durée payée');
+    assert(JSON.stringify((await c.get('/api/capitale/revenue?gran=month&ref=' + today + '&activityId=' + A)).body.blocks) !== '[]', 'revenu : filtre par activité rémunératrice');
+    assert((await c.get('/api/capitale/revenue?gran=month&activityId=' + B)).status === 404, 'revenu : activité non rémunératrice refusée');
+    assert((await c.get('/api/capitale/revenue?gran=jour')).status === 400 && (await c.get('/api/capitale/revenue?ref=hier')).status === 400, 'revenu : période ou date invalide refusée');
+    assert((await o.c.get('/api/capitale/revenue?gran=year')).body.blocks.length === 0 && (await client(s.base).get('/api/capitale/revenue')).status === 401, 'revenu : isolé par compte, session obligatoire');
+    assert((await c.get('/api/capitale/revenue?ref=2020-02-30')).status === 400 && (await c.get('/api/capitale/revenue?ref=0000-01-01')).status === 400 && (await c.get('/api/capitale/revenue?gran=week&ref=9999-12-31')).status === 400, 'revenu : date débordante ou hors bornes refusée');
+    r = await c.get('/api/capitale/revenue?gran=week&ref=2020-01-01');
+    assert(r.body.range.from === '2019-12-30' && r.body.range.to === '2020-01-05' && r.body.blocks[0].totalCents === 0, 'revenu : semaine du lundi au dimanche, période vide = bloc à zéro');
+    assert((await c.get('/api/capitale/revenue?gran=month&ref=2024-02-10')).body.range.to === '2024-02-29', 'revenu : fin de mois (année bissextile)');
+    const B2 = (await c.post('/api/activities', { name: 'Autre devise' })).body.id;
+    await c.put('/api/capitale/activities/' + B2, { enabled: true, hourlyCents: 1000, currency: 'USD' });
+    await c.post('/api/history', { activityId: B2, startTime: iso(now - 3 * H * 1000), endTime: iso(now - 2 * H * 1000) });
+    r = await c.get('/api/capitale/revenue?gran=year&ref=' + today);
+    assert(r.body.blocks.length === 2 && r.body.blocks.find((b) => b.currency === 'USD').totalCents === 1000 && r.body.blocks.find((b) => b.currency === 'EUR').totalCents === blk.totalCents + 0, 'revenu : deux devises = deux totaux, jamais additionnés');
     // Export Loi 25
     const ex = (await c.get('/api/profile/' + u.id + '/export')).body;
     if (ex && ex.capitale) assert(ex.capitale.activities.length >= 1 && ex.capitale.shifts.length >= 2, 'export : paramétrage et quarts');

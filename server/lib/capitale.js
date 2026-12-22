@@ -149,6 +149,62 @@ function listShifts(userId, q) {
   shifts.forEach((s) => { totals[s.currency] = (totals[s.currency] || 0) + s.totalCents; });
   return { shifts, totals };
 }
+// ---- Revenu (lecture agrégée) ----
+// Une période (semaine, mois ou année) ; un bloc PAR DEVISE (jamais d'addition de devises différentes) ; filtre facultatif par activité.
+// Statut : « confirmed » seulement si tous les quarts du bloc sont confirmés (la validation de la paie est le lot 3), sinon « provisional ».
+const GRANS = ['week', 'month', 'year'];
+function rangeOf(gran, ref) {
+  const [y, m, d] = ref.split('-').map(Number);
+  const iso = (t) => new Date(t).toISOString().slice(0, 10);
+  if (gran === 'year') return { from: y + '-01-01', to: y + '-12-31' };
+  if (gran === 'month') return { from: ref.slice(0, 7) + '-01', to: iso(Date.UTC(y, m, 0)) };
+  const t = Date.UTC(y, m - 1, d), back = (new Date(t).getUTCDay() + 6) % 7; // lundi au dimanche
+  return { from: iso(t - back * 86400000), to: iso(t + (6 - back) * 86400000) };
+}
+function revenue(userId, q, tz) {
+  q = q || {};
+  const gran = q.gran || 'week';
+  if (!GRANS.includes(gran)) throw new CapitaleError(400, 'Période invalide.');
+  const ref = q.ref || isoDateOf(new Date(), tz);
+  if (!DATE_RE.test(ref) || isNaN(new Date(ref + 'T12:00:00Z')) || new Date(ref + 'T12:00:00Z').toISOString().slice(0, 10) !== ref || ref < '2000-01-01' || ref > '2099-12-31') throw new CapitaleError(400, 'Date invalide.');
+  const activityId = q.activityId ? activityIdOf(q.activityId) : null;
+  const range = rangeOf(gran, ref);
+  const settings = listSettings(userId).filter((s) => s.enabled);
+  const names = {};
+  db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id AND m.userId = ? WHERE a.active = 1').all(userId).forEach((a) => { names[a.id] = a.name; });
+  const activities = settings.map((s) => ({ id: s.activityId, name: names[s.activityId] || '', currency: s.currency, tipsOn: s.tipsOn, extraOn: s.extraOn }));
+  if (activityId && !activities.some((a) => a.id === activityId)) throw new CapitaleError(404, 'Activité rémunératrice introuvable.');
+  syncShifts(userId, { from: range.from, to: range.to, activityId });
+  const where = ['s.userId = ?', 'e.isoDate >= ?', 'e.isoDate <= ?']; const args = [userId, range.from, range.to];
+  if (activityId) { where.push('e.activityId = ?'); args.push(activityId); }
+  const shifts = db.prepare(`${shiftSql} WHERE ${where.join(' AND ')} ORDER BY e.startTime, s.id`).all(...args).map(shiftView);
+  const byCur = {};
+  shifts.forEach((s) => {
+    const b = byCur[s.currency] || (byCur[s.currency] = { currency: s.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipSeconds: 0, shifts: 0, confirmed: 0, byActivity: {} });
+    b.totalCents += s.totalCents; b.wageCents += s.wageCents; b.tipCents += s.tipCents; b.extraCents += s.extraCents; b.durationSeconds += s.durationSeconds;
+    if (s.tipCents > 0) b.tipSeconds += s.durationSeconds;
+    b.shifts += 1; if (s.status === 'confirme' || s.status === 'confirmed') b.confirmed += 1;
+    const a = b.byActivity[s.activityId] || (b.byActivity[s.activityId] = { activityId: s.activityId, name: s.activityName, totalCents: 0 });
+    a.totalCents += s.totalCents;
+  });
+  let blocks = Object.keys(byCur).sort().map((k) => {
+    const b = byCur[k];
+    return {
+      currency: b.currency, totalCents: b.totalCents, wageCents: b.wageCents, tipCents: b.tipCents, extraCents: b.extraCents, durationSeconds: b.durationSeconds,
+      tipPerHourCents: b.tipSeconds ? Math.round((b.tipCents * 3600) / b.tipSeconds) : 0, shifts: b.shifts,
+      status: b.shifts > 0 && b.confirmed === b.shifts ? 'confirmed' : 'provisional',
+      tipsOn: activities.some((a) => a.currency === b.currency && a.tipsOn && (!activityId || a.id === activityId)) || b.tipCents > 0,
+      extraOn: activities.some((a) => a.currency === b.currency && a.extraOn && (!activityId || a.id === activityId)) || b.extraCents > 0,
+      activities: Object.values(b.byActivity).sort((x, y) => y.totalCents - x.totalCents),
+    };
+  });
+  if (!blocks.length && activities.length) { // période vide : un bloc à zéro dans la devise de l'activité choisie (ou de la première)
+    const a = activities.find((x) => x.id === activityId) || activities[0];
+    blocks = [{ currency: a.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipPerHourCents: 0, shifts: 0, status: 'provisional', tipsOn: a.tipsOn, extraOn: a.extraOn, activities: [] }];
+  }
+  return { gran, range, activityId, activities, blocks };
+}
+
 function ownedEntry(userId, entryId) {
   const e = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(entryId);
   if (!e || e.userId !== userId) throw new CapitaleError(404, 'Quart introuvable.');
@@ -201,4 +257,4 @@ function editShift(userId, entryId, body, tz) {
 
 // Export Loi 25 : lu directement par server/lib/dataexport.js (clé « capitale »).
 
-module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, syncShifts, listShifts, getShift, saveAmounts, editShift };
+module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, syncShifts, listShifts, revenue, getShift, saveAmounts, editShift };
