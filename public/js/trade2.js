@@ -490,7 +490,7 @@
       menus.appendChild(pick('Fréquence', FREQS, function () { return F.freq; }, function (v) { F.freq = v; load(); }));
       menus.appendChild(pick('Trié par', BYS, function () { return F.by; }, function (v) {
         if (v !== 'value') { F.by = v; menusPaint(); load(); return; }
-        var was = F.by; F.by = was;
+       
         openValuePicker(function (sym) { F.by = 'value'; F.symbol = sym; menusPaint(); load(); }, function () { menusPaint(); });
       }));
       if (F.by === 'value') { var v = pick('Valeur', symbolsOf().map(function (s) { return [s.symbol, s.symbol]; }), function () { return F.symbol; }, function (s) { F.symbol = s; load(); }); v.classList.add('t2PickWide'); menus.appendChild(v); }

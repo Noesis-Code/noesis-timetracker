@@ -1,6 +1,6 @@
 # Trade 2, lot 5 (Historique) : checklist R1 à R57 et captures
 
-Branche `claude/trade2-ui2`. Fichiers : `public/js/trade2.js` (onglet Historique, courbes SVG, plein écran, menus, choix d'une valeur, détail d'un achat), `public/css/trade2.css`, `public/sw.js` (CACHE_VERSION seule), ce document et `docs/trade/captures/ui2-*`. Aucun code ajouté à `app.js`, `styles.css`, `i18n.js` ni au serveur (route `GET /api/trade2/history` du lot 1, inchangée).
+Branche `claude/trade2-ui2b`. Fichiers : `public/js/trade2.js` (onglet Historique, courbes SVG, plein écran, menus, choix d'une valeur, détail d'un achat), `public/css/trade2.css`, `public/sw.js` (CACHE_VERSION seule), ce document et `docs/trade/captures/ui2-*`. Aucun code ajouté à `app.js`, `styles.css`, `i18n.js` ni au serveur (route `GET /api/trade2/history` du lot 1, inchangée).
 
 Captures (avant : l'onglet n'existait pas ; après, 390 et 360 px) : `docs/trade/captures/ui2-*-390.png` et `ui2-*-360.png` : normal, normal-bas-fab (fin de page avec le bouton de synchronisation), appui-long, plein-long-secteur, plein-appui-long-souris, menu-trie-ouvert, menu-frequence-ouvert, plein-par-compte, popup-choix-valeur, valeur-points-achat, detail-achat, vide, clavier.
 
