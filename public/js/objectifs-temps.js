@@ -272,6 +272,9 @@
     P: [['S', '1S', 7, 1], ['D', '1J', 1, 7], ['M', '1/2J', .5, 14]],
     A: [['P', '1P', 28, 1], ['S', '1S', 7, 4], ['D', '1J', 1, 28]]
   }, FL = { J: 1, S: 7, P: 28, A: 364 }; // durée d'un cadre, en jours
+  // Plafond du dézoom vertical en Chrono (heures) : le nombre d'heures RÉEL d'une case de la fréquence — jour 24 h, semaine 168 h, période 672 h, année 8 760 h (8 784 si bissextile, selon l'année affichée) ; le plancher est 0, le zoom max ne change pas.
+  function hoursCap() { var h = { J: 24, S: 168, P: 672 }[st.scale]; if (h) return h; var y = new Date((st.today + Math.round(st.tr || 0)) * DAY).getUTCFullYear(); return (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 8784 : 8760; }
+  function ysMin() { return st.param === 'chrono' && geoV > 0 ? Math.min(1, geoV / hoursCap()) : YS_MIN; }
   function isCH() { return st.param === 'chrono' || st.param === 'mesures'; } /* tracé dédié des courbes datées (Chrono, ou Mesures cochées) */
   function sessOn() { return st.param === 'chrono' && !st.model && !!st.pas[st.scale]; } // le pas est facultatif : sans pas, le graphique reste celui d'avant (un point ou une barre agrégé par pas de fréquence)
   function pasInfo() { // { unit : jours par unité de l'axe vertical, tick : écart des graduations (unités), max : haut de l'axe (unités), lab : repère d'étiquette (unités) }
@@ -426,6 +429,7 @@
     if (isCH() && st.vfix > 0) vEff = st.vfix;
     if (SS) vEff = pasInfo().max; // axe vertical fixe : le nombre d'unités du cadre (24 h pour un jour, minuit en bas)
     geoV = vEff;
+    if (!SS && st.param === 'chrono') { var mn = ysMin(); if (st.ys < mn) { st.ys = ys = mn; st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); } } // un changement de fréquence ne laisse jamais l'axe au-dessus des heures réelles d'une case
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
     function pos(t) { return pL + Lm - (trr - t) * Lm / span; }
@@ -660,7 +664,7 @@
       if (n() === 1) {
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
-        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), YS_MIN, YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
+        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
         else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
       } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
       kick();
