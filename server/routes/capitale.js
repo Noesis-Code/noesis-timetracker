@@ -6,6 +6,7 @@ const c = require('../lib/capitale');
 const router = express.Router();
 
 router.use('/capitale', requireAuth);
+router.use(require('./capitale-paie')); // lot 3 : fréquence de paie, paies à répartir
 const handle = (res, fn) => {
   try { res.json(fn()); } catch (e) {
     if (e instanceof c.CapitaleError) return res.status(e.status).json({ error: e.message });

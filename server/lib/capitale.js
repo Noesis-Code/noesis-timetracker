@@ -131,6 +131,7 @@ function shiftView(r) {
     timeEntryId: r.timeEntryId, activityId: r.activityId, activityName: r.activityName, date: r.isoDate, startTime: r.startTime, endTime: r.endTime,
     durationSeconds: r.durationSeconds, hourlyCents: r.hourlyCents, wageManual: r.wageManualCents != null, tipMode: r.tipMode, tipInputCents: r.tipInputCents,
     wageCents: c.wageCents, tipCents: c.tipCents, extraCents: c.extraCents, totalCents: c.totalCents, currency: r.currency, status: r.status,
+    afterPayout: r.status === 'confirme' && r.paidCents != null && r.paidCents !== c.totalCents, // modifié après la validation de la paie (la répartition validée ne change pas)
   };
 }
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -196,6 +197,7 @@ function revenue(userId, q, tz) {
       tipsOn: activities.some((a) => a.currency === b.currency && a.tipsOn && (!activityId || a.id === activityId)) || b.tipCents > 0,
       extraOn: activities.some((a) => a.currency === b.currency && a.extraOn && (!activityId || a.id === activityId)) || b.extraCents > 0,
       activities: Object.values(b.byActivity).sort((x, y) => y.totalCents - x.totalCents),
+      paidOn: b.shifts > 0 && b.confirmed === b.shifts ? require('./capitale-paie').paidOn(userId, range, activityId, b.currency) : null, // lot 3 : « Paie du … validée »
     };
   });
   if (!blocks.length && activities.length) { // période vide : un bloc à zéro dans la devise de l'activité choisie (ou de la première)
