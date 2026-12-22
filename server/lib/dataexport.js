@@ -375,8 +375,8 @@ function buildUserExport(userId) {
     // Experts (lot 3) : préférence, partage expert (jamais le code ni son empreinte), abonnés et experts suivis (nom d'affichage, consentement daté).
     prefs: has('trade2_prefs') ? rows('SELECT compareEnabled, updatedAt FROM trade2_prefs WHERE userId = ?', userId) : [],
     expert: has('trade2_experts') ? rows('SELECT displayName, mode, createdAt FROM trade2_experts WHERE userId = ?', userId) : [],
-    expertFollowers: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.createdAt, u.name AS person FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id', userId) : [],
-    expertsFollowed: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.createdAt, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id', userId) : [],
+    expertFollowers: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, u.name AS person FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id', userId) : [],
+    expertsFollowed: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id', userId) : [],
     brokerConnected: has('trade2_broker_tokens') ? !!db.prepare('SELECT 1 FROM trade2_broker_tokens WHERE userId = ?').get(userId) : false, // le jeton chiffré n'est jamais exporté
   } : null;
   // Capitale, lot 1 : paramétrage de paie par activité et montants des quarts (en centimes).

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS trade2_experts (
   displayName TEXT NOT NULL,
   mode TEXT NOT NULL DEFAULT 'invitation',
   codeHash TEXT NOT NULL,
+  publicId TEXT,
   createdAt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS trade2_follows (
@@ -28,11 +29,29 @@ CREATE TABLE IF NOT EXISTS trade2_follows (
   followerId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   status TEXT NOT NULL,
   consentAt TEXT,
+  followerConsentAt TEXT,
   createdAt TEXT NOT NULL,
   UNIQUE (expertId, followerId)
 );
 CREATE INDEX IF NOT EXISTS idx_trade2_follows_follower ON trade2_follows(followerId);
 `);
+
+// Migrations additives (tables créées avant publicId / followerConsentAt).
+const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((r) => r.name === c);
+if (!hasCol('trade2_experts', 'publicId')) db.exec('ALTER TABLE trade2_experts ADD COLUMN publicId TEXT');
+if (!hasCol('trade2_follows', 'followerConsentAt')) db.exec('ALTER TABLE trade2_follows ADD COLUMN followerConsentAt TEXT');
+const PUB_ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+function newPublicId() {
+  for (;;) {
+    const b = crypto.randomBytes(12);
+    let id = '';
+    for (let i = 0; i < 12; i++) id += PUB_ALPHA[b[i] % PUB_ALPHA.length];
+    if (!db.prepare('SELECT 1 FROM trade2_experts WHERE publicId = ?').get(id)) return id;
+  }
+}
+db.prepare('SELECT userId FROM trade2_experts WHERE publicId IS NULL').all().forEach((r) => db.prepare('UPDATE trade2_experts SET publicId = ? WHERE userId = ?').run(newPublicId(), r.userId));
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_experts_public ON trade2_experts(publicId)');
+const expertByPublic = (pid) => db.prepare('SELECT userId, displayName, mode FROM trade2_experts WHERE publicId = ?').get(typeof pid === 'string' ? pid : '');
 
 const MODES = ['invitation', 'code'];
 const MAX_FOLLOWS = 50; // experts suivis par personne
@@ -41,6 +60,7 @@ const RATE = { follow: { max: 10, windowMs: 10 * 60e3 } };
 const hits = new Map();
 function limited(userId, kind, now = Date.now()) {
   const r = RATE[kind], k = kind + ':' + userId;
+  for (const [key, l] of hits) if (!l.some((x) => now - x < r.windowMs)) hits.delete(key); // purge des clés expirées
   const list = (hits.get(k) || []).filter((x) => now - x < r.windowMs);
   if (list.length >= r.max) { hits.set(k, list); return true; }
   list.push(now); hits.set(k, list);
@@ -89,10 +109,10 @@ function cleanName(v) {
   return s;
 }
 function settingsView(userId, code) {
-  const e = db.prepare('SELECT displayName, mode, createdAt FROM trade2_experts WHERE userId = ?').get(userId);
+  const e = db.prepare('SELECT displayName, mode, publicId, createdAt FROM trade2_experts WHERE userId = ?').get(userId);
   if (!e) return { enabled: false };
   const c = (st) => db.prepare('SELECT COUNT(*) AS n FROM trade2_follows WHERE expertId = ? AND status = ?').get(userId, st).n;
-  const out = { enabled: true, displayName: e.displayName, mode: e.mode, followersCount: c('accepted'), pendingCount: c('pending') };
+  const out = { enabled: true, publicId: e.publicId, displayName: e.displayName, mode: e.mode, followersCount: c('accepted'), pendingCount: c('pending') };
   if (code) out.code = code; // en clair une seule fois (création ou régénération)
   return out;
 }
@@ -114,18 +134,18 @@ function putExpertSettings(userId, b) {
     if (b.enabled !== true) throw new Trade2Error(400, 'Activez d’abord le partage expert.');
     if (b.consent !== true) throw new Trade2Error(400, 'Le consentement est requis pour partager vos positions.');
     const name = cleanName(b.displayName), code = newCode();
-    db.prepare('INSERT INTO trade2_experts (userId, displayName, mode, codeHash, createdAt) VALUES (?, ?, ?, ?, ?)').run(userId, name, b.mode || 'invitation', hashCode(code), nowIso());
+    db.prepare('INSERT INTO trade2_experts (userId, displayName, mode, codeHash, publicId, createdAt) VALUES (?, ?, ?, ?, ?, ?)').run(userId, name, b.mode || 'invitation', hashCode(code), newPublicId(), nowIso());
     return settingsView(userId, code);
   }
   let code = null;
   if (b.displayName !== undefined) db.prepare('UPDATE trade2_experts SET displayName = ? WHERE userId = ?').run(cleanName(b.displayName), userId);
   if (b.mode !== undefined) db.prepare('UPDATE trade2_experts SET mode = ? WHERE userId = ?').run(b.mode, userId);
-  if (b.regenerateCode === true) { code = newCode(); db.prepare('UPDATE trade2_experts SET codeHash = ? WHERE userId = ?').run(hashCode(code), userId); }
+  if (b.regenerateCode === true) { code = newCode(); db.prepare('UPDATE trade2_experts SET codeHash = ?, publicId = ? WHERE userId = ?').run(hashCode(code), newPublicId(), userId); }
   return settingsView(userId, code);
 }
 function listFollowers(userId) {
-  return { followers: db.prepare(`SELECT f.id, f.status, f.consentAt, f.createdAt, u.name, u.lastName FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id`).all(userId)
-    .map((r) => ({ id: r.id, status: r.status, name: [r.name, r.lastName].filter(Boolean).join(' '), consentAt: r.consentAt, requestedAt: r.createdAt })) };
+  return { followers: db.prepare(`SELECT f.id, f.status, f.consentAt, f.followerConsentAt, f.createdAt, u.name FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id`).all(userId)
+    .map((r) => ({ id: r.id, status: r.status, name: r.name, consentAt: r.consentAt, followerConsentAt: r.followerConsentAt, requestedAt: r.createdAt })) };
 }
 function ownFollow(expertId, id) {
   const r = db.prepare('SELECT id, status FROM trade2_follows WHERE id = ? AND expertId = ?').get(id, expertId);
@@ -148,14 +168,16 @@ function removeFollower(expertId, id) { ownFollow(expertId, id); db.prepare('DEL
 // ---- Côté abonné ----
 const expertActive = (expertId) => { try { return modules.isEnabled(expertId, 'trade2'); } catch (e) { return false; } };
 function listExperts(userId) {
-  requireCompare(userId);
-  const rows = db.prepare(`SELECT f.status, f.consentAt, f.createdAt, e.userId AS expertId, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id`).all(userId);
-  const map = (r) => ({ id: r.expertId, displayName: r.displayName, consentAt: r.consentAt, requestedAt: r.createdAt });
-  return { experts: rows.filter((r) => r.status === 'accepted' && expertActive(r.expertId)).map(map), pending: rows.filter((r) => r.status === 'pending').map(map) };
+  const on = getPrefs(userId).compareEnabled;
+  const rows = db.prepare(`SELECT f.status, f.consentAt, f.createdAt, e.userId AS expertId, e.publicId, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id`).all(userId);
+  // Option désactivée : seulement l'identifiant et les dates (pour pouvoir se retirer), aucune donnée d'expert.
+  const map = (r) => (on ? { id: r.publicId, displayName: r.displayName, consentAt: r.consentAt, requestedAt: r.createdAt } : { id: r.publicId, consentAt: r.consentAt, requestedAt: r.createdAt });
+  return { experts: rows.filter((r) => r.status === 'accepted' && (!on || expertActive(r.expertId))).map(map), pending: rows.filter((r) => r.status === 'pending').map(map) };
 }
 function follow(userId, b) {
   requireCompare(userId);
   b = b || {};
+  if (b.consent !== true) throw new Trade2Error(400, 'Votre consentement est requis pour suivre un expert.');
   const count = db.prepare('SELECT COUNT(*) AS n FROM trade2_follows WHERE followerId = ?').get(userId).n;
   let expert = null;
   if (typeof b.code === 'string') {
@@ -163,36 +185,36 @@ function follow(userId, b) {
     for (const e of db.prepare('SELECT userId, mode, codeHash FROM trade2_experts').all()) if (codeMatches(e.codeHash, b.code) && !expert) expert = e;
     if (!expert || expert.mode !== 'code' || expert.userId === userId || !expertActive(expert.userId)) throw unknownCode();
   } else if (typeof b.expertId === 'string' && /^[\w.-]{1,64}$/.test(b.expertId)) {
-    expert = db.prepare('SELECT userId, mode FROM trade2_experts WHERE userId = ?').get(b.expertId);
+    expert = expertByPublic(b.expertId);
     if (!expert || expert.mode !== 'invitation' || expert.userId === userId || !expertActive(expert.userId)) throw notFound();
   } else throw new Trade2Error(400, 'Indiquez un code ou un expert.');
   const cur = db.prepare('SELECT status FROM trade2_follows WHERE expertId = ? AND followerId = ?').get(expert.userId, userId);
   const accepted = expert.mode === 'code'; // le code remis par l'expert vaut son consentement ; en invitation, il accepte lui-même
   if (!cur) {
     if (count >= MAX_FOLLOWS) throw new Trade2Error(400, 'Nombre maximal d’experts suivis atteint.');
-    if (db.prepare('SELECT COUNT(*) AS n FROM trade2_follows WHERE expertId = ?').get(expert.userId).n >= MAX_FOLLOWERS) throw unknownCode();
+    if (db.prepare('SELECT COUNT(*) AS n FROM trade2_follows WHERE expertId = ?').get(expert.userId).n >= MAX_FOLLOWERS) throw (expert.mode === 'code' ? unknownCode() : notFound());
     const t = nowIso();
-    db.prepare('INSERT INTO trade2_follows (expertId, followerId, status, consentAt, createdAt) VALUES (?, ?, ?, ?, ?)').run(expert.userId, userId, accepted ? 'accepted' : 'pending', accepted ? t : null, t);
+    db.prepare('INSERT INTO trade2_follows (expertId, followerId, status, consentAt, followerConsentAt, createdAt) VALUES (?, ?, ?, ?, ?, ?)').run(expert.userId, userId, accepted ? 'accepted' : 'pending', accepted ? t : null, t, t);
   } else if (cur.status === 'pending' && accepted) {
     db.prepare("UPDATE trade2_follows SET status = 'accepted', consentAt = ? WHERE expertId = ? AND followerId = ?").run(nowIso(), expert.userId, userId);
   }
   const st = db.prepare('SELECT status FROM trade2_follows WHERE expertId = ? AND followerId = ?').get(expert.userId, userId).status;
-  const e = db.prepare('SELECT displayName FROM trade2_experts WHERE userId = ?').get(expert.userId);
-  return { id: expert.userId, displayName: e.displayName, status: st };
+  const e = db.prepare('SELECT displayName, publicId FROM trade2_experts WHERE userId = ?').get(expert.userId);
+  return { id: e.publicId, displayName: e.displayName, status: st };
 }
-function unfollow(userId, expertId) {
-  requireCompare(userId);
-  const r = db.prepare('DELETE FROM trade2_follows WHERE expertId = ? AND followerId = ?').run(expertId, userId);
+function unfollow(userId, publicId) { // toujours permis, même option désactivée (Loi 25)
+  const e = expertByPublic(publicId);
+  const r = e ? db.prepare('DELETE FROM trade2_follows WHERE expertId = ? AND followerId = ?').run(e.userId, userId) : { changes: 0 };
   if (!r.changes) throw notFound();
   return listExperts(userId);
 }
 // Accès : option activée, abonnement ACCEPTÉ, expert toujours actif. Tout le reste = 404 uniforme (aucun indice sur l'existence).
-function access(userId, expertId) {
+function access(userId, publicId) {
   requireCompare(userId);
-  const f = db.prepare("SELECT 1 FROM trade2_follows WHERE expertId = ? AND followerId = ? AND status = 'accepted'").get(expertId, userId);
-  const e = f && db.prepare('SELECT displayName FROM trade2_experts WHERE userId = ?').get(expertId);
-  if (!e || !expertActive(expertId)) throw notFound();
-  return e;
+  const e = expertByPublic(publicId);
+  const f = e && db.prepare("SELECT 1 FROM trade2_follows WHERE expertId = ? AND followerId = ? AND status = 'accepted'").get(e.userId, userId);
+  if (!f || !expertActive(e.userId)) throw notFound();
+  return { userId: e.userId, publicId, displayName: e.displayName };
 }
 
 // ---- Données d'un portefeuille (positions seulement, une ligne par symbole tous comptes confondus) ----
@@ -225,28 +247,28 @@ function holdings(userId, now) {
 const pub = (r) => ({ symbol: r.symbol, name: r.name, sector: r.sector, weightPct: r.weightPct, valueCents: r.valueCents, quantity: r.quantity, priceCents: r.priceCents,
   avgPriceCents: r.avgPriceCents, costCents: r.costCents, gainCents: r.gainCents, performancePct: r.performancePct });
 
-function expertPortfolio(userId, expertId, now) {
-  const e = access(userId, expertId);
-  const h = holdings(expertId, now);
-  return { expert: { id: expertId, displayName: e.displayName }, currency: 'CAD', asOf: h.asOf, totalCents: h.totalCents, sectors: h.sectors, positions: h.rows.map(pub) };
+function expertPortfolio(userId, publicId, now) {
+  const e = access(userId, publicId);
+  const h = holdings(e.userId, now);
+  return { expert: { id: publicId, displayName: e.displayName }, currency: 'CAD', asOf: h.asOf, totalCents: h.totalCents, sectors: h.sectors, positions: h.rows.map(pub) };
 }
-function expertPosition(userId, expertId, symbol, now) {
-  const e = access(userId, expertId);
+function expertPosition(userId, publicId, symbol, now) {
+  const e = access(userId, publicId);
   const sym = typeof symbol === 'string' ? symbol.trim().toUpperCase() : '';
-  const h = holdings(expertId, now);
+  const h = holdings(e.userId, now);
   const r = /^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(sym) && h.rows.find((x) => x.symbol === sym);
   if (!r) throw new Trade2Error(404, 'Position introuvable.');
   const today = h.asOf;
-  return Object.assign({ expert: { id: expertId, displayName: e.displayName } }, pub(r), {
+  return Object.assign({ expert: { id: publicId, displayName: e.displayName } }, pub(r), {
     purchases: r._pos.purchases.filter((u) => u.date <= today).map((u) => ({ date: u.date, quantity: u.quantity, priceCents: u.priceCents })),
   });
 }
 
 // ---- Comparaison : moi (userId) contre l'expert ----
 const r2 = (x) => Math.round(x * 100) / 100;
-function compare(userId, expertId, now) {
-  const e = access(userId, expertId);
-  const me = holdings(userId, now), ex = holdings(expertId, now);
+function compare(userId, publicId, now) {
+  const e = access(userId, publicId);
+  const me = holdings(userId, now), ex = holdings(e.userId, now);
   const secs = [...new Set([...me.sectors.map((s) => s.sector), ...ex.sectors.map((s) => s.sector)])];
   const pctOf = (h, k) => (h.sectors.find((s) => s.sector === k) || { pct: 0 }).pct;
   const bySector = secs.map((k) => ({ sector: k, myPct: pctOf(me, k), expertPct: pctOf(ex, k), diffPoints: r2(pctOf(me, k) - pctOf(ex, k)) }))
@@ -259,7 +281,7 @@ function compare(userId, expertId, now) {
   });
   const both = mine.filter((r) => r.expertHolds).sort((a, b) => Math.abs(a.diffPoints) - Math.abs(b.diffPoints) || (a.symbol < b.symbol ? -1 : 1));
   const only = mine.filter((r) => !r.expertHolds).sort((a, b) => b.myPct - a.myPct || (a.symbol < b.symbol ? -1 : 1));
-  return { expert: { id: expertId, displayName: e.displayName }, asOf: me.asOf, globalGapPct: gap, bySector, byValue: both.concat(only) };
+  return { expert: { id: publicId, displayName: e.displayName }, asOf: me.asOf, globalGapPct: gap, bySector, byValue: both.concat(only) };
 }
 
 module.exports = { MODES, newCode, hashCode, limited, resetLimits, getPrefs, setPrefs, getExpertSettings, putExpertSettings, listFollowers, acceptFollower, refuseFollower, removeFollower,
