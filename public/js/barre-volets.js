@@ -68,12 +68,13 @@
   // Icônes des lignes Capital et Team (19 déc. 2026, Émilien) : seule définition, même gabarit SVG trait que les volets (viewBox 24, trait 2, bouts ronds). Client = bonhomme cerclé, dans index.html.
   var MOD_ICONS = {
     compta: '<circle cx="12" cy="12" r="9"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.3 0-2.2-.5-2.6-1.4"/><path d="M12 6.5V8m0 8v1.5"/>',
-    management: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/>'
+    management: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/>',
+    trade2: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'
   };
   function modRow(label, screen) {
     var row = mkEl('button', 'cmpDrawerRow cmpDrawerMod', tr(label)); row.type = 'button'; row.setAttribute('data-screen', screen);
     if (MOD_ICONS[screen]) row.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + MOD_ICONS[screen] + '</svg>');
-    row.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(screen); setOpen(false); });
+    row.addEventListener('click', function () { if (screen === 'trade2') { if (typeof TMT.openTrade2 === 'function') TMT.openTrade2(); } else if (typeof TMT.switchTab === 'function') TMT.switchTab(screen); setOpen(false); });
     return row;
   }
   function paintMods() { // la ligne de l'écran affiché est en violet comme les autres volets
@@ -90,6 +91,7 @@
         if (tab === 'capital') {
           list0.appendChild(modRow('Capital', 'compta')); // 18 déc. 2026 (Émilien) : Capital ouvre la Comptabilité (js/compta.js), Horaire et Trade restent listés dessous
           capSub.forEach(function (t) { list0.appendChild(btnOf(t)); });
+          if (mods() && mods().isOn && mods().isOn('trade2')) list0.appendChild(modRow('Trade', 'trade2')); // module Trade (Trade 2) : ligne visible seulement s'il est actif
         } else if (tab === 'producteur') list0.appendChild(modRow('Team', 'management')); // Team ouvre Management (js/management.js)
         else { var b = btnOf(tab); if (b) list0.appendChild(b); }
       });
