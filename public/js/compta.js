@@ -62,10 +62,14 @@
     Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === k); });
     if (tools) tools.classList.toggle('capRevOff', k === 0); // la pilule « Outils » est celle de la Comptabilité : absente de la page Revenu
   }
+  // Lot 5 : « Capitale » éteint dans Réglages > Capitale, les pages Revenu et Patrimoine (0, 2, 3) quittent le volet et ses points ; la Comptabilité reste.
+  function panelOn(k) { return k === 1 || !(TMT.modules && TMT.modules.isOn) || TMT.modules.isOn('capitale'); }
+  function syncPanels() { Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('hidden', !panelOn(i)); }); if (!panelOn(panelAt)) showPanel(1); }
+  document.addEventListener('tmt:modules', syncPanels);
   function bindPager() {
     if (pagerBound || !(window.TMT && TMT.slidePager)) return; pagerBound = true;
     TMT.slidePager({ zone: pagesHost, neighbor: function (dir) {
-      var t = panelAt + dir; if (t < 0 || t >= panels.length) return null;
+      var t = panelAt + dir; while (t >= 0 && t < panels.length && !panelOn(t)) t += dir; if (t < 0 || t >= panels.length) return null;
       return { cur: panels[panelAt], nb: panels[t], host: pagesHost, commit: function () { showPanel(t); } };
     } });
   }
@@ -527,7 +531,7 @@
   paintTools();
 
   // Ouverture du volet : (re)chargement ; l'état de la barre suit les activités.
-  function onShow() { syncActs(); bindPager(); if (TMT.patrimoine) TMT.patrimoine.load(); if (TMT.capitaleRevenu) TMT.capitaleRevenu.load(); if (S.act != null) load(); }
+  function onShow() { syncActs(); bindPager(); syncPanels(); if (TMT.patrimoine) TMT.patrimoine.load(); if (TMT.capitaleRevenu) TMT.capitaleRevenu.load(); if (S.act != null) load(); }
   if (window.MutationObserver) {
     var was = root.classList.contains('hidden');
     new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });

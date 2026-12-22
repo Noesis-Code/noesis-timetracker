@@ -1,0 +1,36 @@
+/* Capitale, lot 5 « Réglages » (public/js/capitale-reglages.js) : mise en page seulement. Composants partagés de css/composants.css (.cmpGlass, .cmpBlockTitle, .cmpSepRow, .cmpSeg, .cmpChev, .cmpBtn)
+   et de css/capitale-activite.css (.capRow, .capList, .capLight). Jetons seulement, aucune couleur nouvelle. Espacements 8/12/16/24, cibles 44 px, texte 13 px minimum. */
+/* Module « Capitale » éteint : tout ce qui est marqué data-module="capitale" disparaît (rien n'est supprimé). */
+html[data-modules-off~="capitale"] [data-module~="capitale"] { display: none !important; }
+/* Teinte unique des anneaux (Revenu, Patrimoine) : --cap-tint est posée par le JS (activité liée ou couleur choisie), violet par défaut. */
+.capReglBody { display: flex; flex-direction: column; padding: 0 0 24px; }
+.capReglBody > .cmpBlockTitle { margin-top: 24px; padding: 0 0 8px; }
+.capReglBody > .cmpBlockTitle:first-child { margin-top: 8px; }
+.capReglMods { padding: 0; }
+.capReglCard { display: block; width: 100%; box-sizing: border-box; padding: 0 16px; border-radius: var(--radius-lg); text-align: left; }
+.capReglCard > .capList > :last-child { border-bottom: 0; }
+.capReglEmpty { margin: 0; padding: 16px 0; font-size: 15px; }
+.capReglFoot { margin: 8px 0 0; font-size: 15px; }
+.capReglMsg { margin: 8px 0 0; }
+.capReglAct { gap: 12px; }
+.capReglActLeft { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.capReglActName { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capReglDot { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+.capReglRowRight { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.capReglRate, .capReglVal { color: var(--purple); font-variant-numeric: tabular-nums; font-weight: 600; } /* R54 : valeur modifiable en violet */
+:root:root button.capRow { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: left; } /* lignes cliquables : boutons sans aspect propre */
+.capReglRowLabel { font-weight: 600; }
+.capReglCheck { flex: none; color: var(--purple); font-size: 18px; }
+.capReglColorVal { display: inline-flex; align-items: center; gap: 8px; }
+.capReglIntro { margin: 0; font-size: 15px; }
+.capReglShare { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 8px 16px; background-clip: padding-box; border: 0; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.capReglShareTxt { display: flex; flex-direction: column; gap: 4px; }
+.capReglAdv { margin-top: 24px; }
+.capReglAdvHead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.capReglSegBox { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; }
+.capReglSegBox > .cmpSeg { width: 100%; }
+.capReglLinkTitle { margin: 0; padding: 16px 0 4px; font-size: 15px; font-weight: 600; color: var(--text); }
+:root:root .capReglSelect { width: auto; min-width: 132px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); font: inherit; font-size: 15px; color: var(--text); text-align: right; }
+/* La ligne « Capitale » de Réglages ouvre une sous-page sans titre ni carte autour (images 26 à 31) : le verre est porté par chaque bloc, jamais une carte dans une carte (R6). */
+#profileSettingsPanel.settingsDrill #settingsParamsCard #capReglGroup > .settingsGroupBody { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+#profileSettingsPanel #settingsSubTitle:empty { display: none; }
