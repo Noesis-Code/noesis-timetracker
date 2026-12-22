@@ -168,7 +168,7 @@ assert(paie.rangeLabel('2026-12-14', '2026-12-20') === '14 au 20 déc.' && paie.
     assert((await c.get('/api/capitale/shifts/' + pe1)).body.status === 'confirme' && (await c.get('/api/capitale/shifts/' + pe2)).body.status === 'confirme', 'paie : les quarts de la période passent de provisoire à confirmé');
     let acc = (await c.get('/api/patrimoine')).body.accounts;
     const accOf = (n) => acc.find((a) => a.name === n);
-    assert(accOf('Compte bancaire').valueCents === wageT + extraT && accOf('Compte bancaire').kind === 'bank' && accOf('Cash').valueCents === 2000 && accOf('Actions').valueCents === tipT - 2000 && accOf('Actions').qty === 3 && accOf('Actions').kind === 'invest', 'paie : le Patrimoine existant reçoit bancaire, cash et actions (3 actions)');
+    assert(accOf('Compte bancaire').valueCents === wageT + extraT && accOf('Compte bancaire').kind === 'bank' && accOf('Cash').valueCents === 2000 && accOf('Actions').valueCents === tipT - 2000 && accOf('Actions').qty === 3 && accOf('Actions').kind === 'actions' && accOf('Cash').kind === 'cash', 'paie : le Patrimoine existant reçoit bancaire, cash et actions (3 actions)');
     r = await V({ lines: [L('wage', 'cash', wageT), L('tip', 'cash', tipT), L('extra', 'cash', extraT)] });
     acc = (await c.get('/api/patrimoine')).body.accounts;
     assert(r.status === 200 && r.body.lines.length === 4 && acc.length === 3 && accOf('Compte bancaire').valueCents === wageT + extraT && accOf('Cash').valueCents === 2000, 'paie : valider deux fois ne double rien (répartition et Patrimoine inchangés)');

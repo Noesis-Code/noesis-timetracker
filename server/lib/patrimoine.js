@@ -101,7 +101,8 @@ function clean(a, cur) {
   if (purchaseCents !== null && (!Number.isInteger(purchaseCents) || purchaseCents < 0 || purchaseCents > MAX_CENTS)) throw new PatrimoineError(400, 'Valeur à l’achat invalide.');
   let purchasedAt = pick('purchasedAt'); if (purchasedAt === undefined || purchasedAt === '') purchasedAt = null;
   if (purchasedAt !== null) {
-    const ok = typeof purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(purchasedAt) && new Date(purchasedAt + 'T00:00:00Z').toISOString().slice(0, 10) === purchasedAt && purchasedAt >= '1900-01-01' && purchasedAt <= new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const dt = typeof purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(purchasedAt) ? new Date(purchasedAt + 'T00:00:00Z') : null;
+    const ok = !!dt && !isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === purchasedAt && purchasedAt >= '1900-01-01' && purchasedAt <= new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     if (!ok) throw new PatrimoineError(400, 'Date d’achat invalide.');
   }
   return { name, kind: a.kind, qty, valueCents: v, sector, place, purchaseCents, purchasedAt };

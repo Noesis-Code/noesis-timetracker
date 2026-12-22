@@ -3,7 +3,7 @@
 .capPatFilters { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .capPatFilter { position: relative; }
 .capPatFilter .capRevScopeBtn { padding: 0 4px; color: var(--text-light); }
-.capRevScopePanel.capPatPanel { transform: none; min-width: 220px; max-width: calc(100vw - 32px); max-height: 56vh; overflow-y: auto; }
+.capRevScopePanel.capPatPanel { background: color-mix(in srgb, var(--black) 97%, transparent); transform: none; min-width: 220px; max-width: calc(100vw - 32px); max-height: 56vh; overflow-y: auto; }
 .capPatFilter--sector .capRevScopePanel.capPatPanel { left: 0; right: auto; }
 .capPatFilter--place .capRevScopePanel.capPatPanel { left: auto; right: 0; }
 .capPatCard { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radius-lg); margin-bottom: 8px; }
@@ -16,6 +16,12 @@
 .capPatVal > .capLight { font-size: 14px; }
 .capPatCat .capPatVal { flex-direction: row; }
 .capRevChev.capPatChevOpen { transform: rotate(90deg); }
-.capPatInner { padding: 0 0 8px 24px; }
+.capPatInner { padding: 0 0 8px 12px; }
 .capPatInner .capPatRow { min-height: 56px; }
 .capPatItem { display: flex; flex-direction: column; }
+
+.capPatPanel .tasksChoice { border-bottom: 0; } /* menu sans filets, comme les maquettes 18 et 19b */
+.capPatCard .capRevRingWrap { width: 172px; height: 172px; }
+.capPatCard .capRevRingMid { padding: 0 20px; }
+.capPatCard .capRevTotal { font-size: 19px; white-space: nowrap; }
+.capPatInner .capPatRow { padding-left: 0; }

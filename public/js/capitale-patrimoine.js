@@ -66,7 +66,7 @@
 
   function accountRow(a, i, ctx, withKind) {
     var open = ctx.openId() === a.id, wrap = el('div', 'capPatItem');
-    var b = el('button', 'capPatRow cmpSepRow'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var b = el('button', 'capPatRow'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
     var dot = el('span', 'capRevDot'); dot.style.opacity = shade(i); b.appendChild(dot);
     var m = el('span', 'capPatMain'), place = a.place ? nameOf(PLACES, a.place) : '';
     m.appendChild(el('b', null, a.name + (place && S.place ? ' · ' + place : '')));
@@ -75,8 +75,8 @@
     if (a.qty) sub.push(String(a.qty).replace('.', ','));
     if (place && !S.place) sub.push(place);
     if (a.sector) sub.push(tr(nameOf(SECTORS, a.sector)));
-    if (a.purchaseCents != null) sub.push(tr('achat') + ' ' + money(a.purchaseCents));
     if (sub.length) m.appendChild(el('span', 'capLight', sub.join(' · ')));
+    if (a.purchaseCents != null) m.appendChild(el('span', 'capLight', tr('achat') + ' ' + money(a.purchaseCents)));
     if (a.kind === 'or' || a.kind === 'pieces' || a.kind === 'crypto') { var up = updatedLabel(a.valueUpdatedAt); if (up) m.appendChild(el('span', 'capLight', up)); }
     b.appendChild(m);
     var v = el('span', 'capPatVal'); v.appendChild(el('b', null, money(a.valueCents)));
@@ -117,7 +117,7 @@
       else if (filtered) d.accounts.forEach(function (a, i) { leg.appendChild(accountRow(a, i, ctx, true)); });
       else d.categories.forEach(function (c, i) {
         var open = S.openKind === c.kind || d.accounts.some(function (a) { return a.kind === c.kind && ctx.openId() === a.id; });
-        var b = el('button', 'capPatRow cmpSepRow capPatCat'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var b = el('button', 'capPatRow capPatCat'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
         var dot = el('span', 'capRevDot'); dot.style.opacity = shade(i); b.appendChild(dot);
         b.appendChild(el('b', 'capPatMain', tr(c.label))); b.appendChild(el('b', 'capPatVal', money(c.valueCents))); b.appendChild(el('span', 'capRevChev' + (open ? ' capPatChevOpen' : ''), '›'));
         b.addEventListener('click', function () { S.openKind = open ? null : c.kind; if (open) ctx.setOpen(null); ctx.repaint(); });
@@ -137,9 +137,10 @@
     var w = el('label', 'comptaField'); w.appendChild(el('span', 'comptaFieldLabel', tr(label))); w.appendChild(s); return w;
   }
   function initF(acc) {
-    return { sector: acc && acc.sector ? acc.sector : '', place: acc && acc.place ? acc.place : '', purchase: acc && acc.purchaseCents != null ? (acc.purchaseCents / 100).toFixed(2).replace('.', ',') : '', purchasedAt: acc && acc.purchasedAt ? acc.purchasedAt : '' };
+    return { sector: acc && acc.sector ? acc.sector : '', place: acc && acc.place ? acc.place : '', placeSet: !!acc, purchase: acc && acc.purchaseCents != null ? (acc.purchaseCents / 100).toFixed(2).replace('.', ',') : '', purchasedAt: acc && acc.purchasedAt ? acc.purchasedAt : '' };
   }
   function toCents(str) { var s = String(str || '').replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d{0,2})?$/.test(s)) return null; return Math.round(parseFloat(s) * 100); }
+  function placeOf(F) { return F.placeSet ? F.place : (['or', 'pieces', 'cash', 'autre'].indexOf(F.kind) >= 0 ? 'physique' : ''); } // même défaut que le serveur tant que le lieu n'est pas choisi
   function fields(F, parent, onChange) {
     if (PURCHASE.indexOf(F.kind) >= 0) {
       var p = el('input'); p.type = 'text'; p.inputMode = 'decimal'; p.maxLength = 14; p.autocomplete = 'off'; p.placeholder = '0,00'; p.value = F.purchase;
@@ -149,13 +150,13 @@
       d.addEventListener('change', function () { F.purchasedAt = d.value; onChange(); });
       var w2 = el('label', 'comptaField'); w2.appendChild(el('span', 'comptaFieldLabel', tr('Date d’achat'))); w2.appendChild(d); parent.appendChild(w2);
     }
-    parent.appendChild(select('Lieu', [['', 'Aucun lieu']].concat(PLACES), function () { return F.place; }, function (v) { F.place = v; onChange(); }));
+    parent.appendChild(select('Lieu', [['', 'Aucun lieu']].concat(PLACES), function () { return placeOf(F); }, function (v) { F.place = v; F.placeSet = true; onChange(); }));
     parent.appendChild(select('Secteur', [['', 'Sans secteur']].concat(SECTORS), function () { return F.sector; }, function (v) { F.sector = v; onChange(); }));
   }
   function valid(F) { return PURCHASE.indexOf(F.kind) < 0 || F.purchase === '' || toCents(F.purchase) != null; }
   function body(F, acc, b) {
     b.sector = F.sector || null;
-    if (F.place !== '' || acc) b.place = F.place || null; // nouveau compte sans lieu choisi : le serveur met « Physique » aux actifs physiques
+    b.place = placeOf(F) || null;
     if (PURCHASE.indexOf(F.kind) >= 0) { b.purchaseCents = F.purchase === '' ? null : toCents(F.purchase); b.purchasedAt = F.purchasedAt || null; }
     else { b.purchaseCents = null; b.purchasedAt = null; }
     return b;

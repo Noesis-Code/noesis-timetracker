@@ -185,6 +185,7 @@ const SUITE_FILES = [
   'trade2-questrade-test.js',
   'trade2-experts-test.js',
   'fonctionnel-capitale.js',
+  'fonctionnel-capitale-patrimoine.js',
   'fonctionnel-secteurs.js',
   'fonctionnel-stats.js',
   'fonctionnel-exactitude.js',

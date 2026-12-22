@@ -362,7 +362,7 @@ function buildUserExport(userId) {
   } : null;
   // Volet Capital, pages Patrimoine : comptes et actifs saisis ou importés, partages donnés (personne, niveau, comptes, date du consentement).
   const patrimoine = has('patrimoine_accounts') ? {
-    accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
+    accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
     shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
     shareAccounts: rows('SELECT x.shareId, x.accountId FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
   } : null;
