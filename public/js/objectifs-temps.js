@@ -265,10 +265,10 @@
   function patch(hostEl, root) { var cur = hostEl.firstElementChild; if (cur && same(cur, root)) return; hostEl.replaceChildren(document.importNode(root, true)); }
   // ---------- Mon temps (19 déc. 2026) : fréquence Jour = une barre flottante par session du Chrono, posée à l'heure où elle a eu lieu, sur 24 h fixes (minuit en bas) ; une session qui chevauche minuit est coupée en deux ; les secteurs ne s'affichent jamais (la couleur est celle du pôle) ----------
   // pas = [clé, libellé, valeur, repère d'étiquette] : en Jour, la valeur est le pas des graduations (en heures, axe 0→24 h) ; ailleurs, la valeur est la longueur d'UNE unité (en jours) et l'axe va de 0 au nombre d'unités du cadre (semaine 0→7, 0→14, 0→84 ; période 0→4, 0→28, 0→56 ; année 0→13, 0→52, 0→364)
-  // UN SEUL affichage des libellés de fréquence et d'intervalle (R29) : « 1J », « 30M », et la demi-unité « 1/2J » en vraie fraction (1 petit en haut, 2 petit en bas, puis la lettre).
+  // UN SEUL affichage des libellés de fréquence et d'intervalle (R29) : « 1J », « 30M », et la demi-unité « 1/2J » en vraie fraction (1 petit en haut à gauche, barre oblique, 2 petit en bas à droite, puis la lettre).
   function freqLab(node, txt) {
     node.textContent = ''; var m = /^1\/2(.*)$/.exec(txt);
-    if (m) { var fr = el('span', 'otFrac'); fr.appendChild(el('sup', null, '1')); fr.appendChild(el('sub', null, '2')); var w = el('span', 'otFreqTxt'); w.appendChild(fr); w.appendChild(document.createTextNode(m[1])); node.appendChild(w); } else node.textContent = txt;
+    if (m) { var fr = el('span', 'otFrac'); fr.appendChild(el('sup', null, '1')); fr.appendChild(document.createTextNode('\u2044')); fr.appendChild(el('sub', null, '2')); var w = el('span', 'otFreqTxt'); w.appendChild(fr); w.appendChild(document.createTextNode(m[1])); node.appendChild(w); } else node.textContent = txt;
     return node;
   }
   var PAS = {

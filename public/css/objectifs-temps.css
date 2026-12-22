@@ -275,9 +275,10 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otDiscDots .goalsDotBtn { pointer-events: auto; }
 .otBibN.dis { display: none; }
 .otDiscPage { bottom: 0; }
-.otFrac { display: inline-flex; flex-direction: column; align-items: center; line-height: .85; font-size: .6em; margin-right: 1px; font-variant-numeric: tabular-nums; } /* demi-unité : 1 en haut, 2 en bas */
-.otFrac sup, .otFrac sub { position: static; vertical-align: baseline; font-size: 1em; line-height: .95; }
-.otFrac sup { border-bottom: 1px solid currentColor; padding: 0 1px; }
+.otFrac { display: inline-flex; align-items: baseline; margin-right: 1px; line-height: 1; font-variant-numeric: tabular-nums; } /* demi-unité en diagonale : 1 haut-gauche, barre, 2 bas-droite */
+.otFrac sup, .otFrac sub { position: static; vertical-align: baseline; font-size: .62em; line-height: 1; }
+.otFrac sup { transform: translateY(-.45em); }
+.otFrac sub { transform: translateY(.3em); }
 .otFreqTxt { display: inline-flex; align-items: center; gap: 1px; }
 .scName { gap: 0; }
 .scNm { min-width: 0; flex: 0 1 auto; display: block; }
