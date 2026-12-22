@@ -441,7 +441,7 @@
     if (raf) { window.cancelAnimationFrame(raf); raf = 0; } // un seul dessin par image (le geste et la mise à jour différée ne se doublent pas)
     if (!st.shown || !plot || !host) return;
     clampTr(); st.ana = cl(1 - st.tr / (FUT * Math.exp(st.ls)), 0, 1); st.mode = st.ana < .5 ? 'P' : 'A'; // Analyse (1) ↔ Prévision (0) : suit la position de défilement
-    var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, 38, pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
+    var W = plot.clientWidth || 320, H = plot.clientHeight || 300, span = Math.exp(st.ls), pL = 6, pw = st.pw, trr = st.tr, pR = lerp(6, Math.max(38, st.axNeed || 38), pw), Lm = W - pL - pR, xR = pL + Lm, Lc = H - 26, lanesTop = 8, yTop = 14, y0 = Lc;
     var vis = st.model ? [] : lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, SS = sessOn(), ys = SS ? 1 : st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     if (SS) { st.ys = 1; st.yo = 0; } else st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
@@ -619,6 +619,10 @@
     }
     lastSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(tr('Arbre dans le temps')) + '">' + o + '</svg>'; // noms d'activité et couleurs échappés (esc) ; le reste = nombres calculés
     if (typeof DOMParser !== 'undefined') { var doc = new DOMParser().parseFromString(lastSvg, 'image/svg+xml'); patch(host, doc.documentElement); } // analyse XML (pas d'innerHTML) : seuls des nombres et des textes échappés (esc) y sont écrits
+    try { // règle : une étiquette de l'axe des valeurs n'est jamais coupée ; si elle s'allonge, la marge de droite s'élargit (les courbes se décalent vers la gauche)
+      var need = 38, tl = host.querySelectorAll('text.otTl'); for (var ti = 0; ti < tl.length; ti++) { var tx = parseFloat(tl[ti].getAttribute('x')); if (tx >= xR && tl[ti].getComputedTextLength) need = Math.max(need, Math.ceil(tx - xR + tl[ti].getComputedTextLength() + 6)); }
+      if (Math.abs(need - (st.axNeed || 38)) > 1) { st.axNeed = need; schedule(); }
+    } catch (e) { /* mesure indisponible : marge par défaut */ }
     placeTip();
     hint.classList.toggle('hidden', !!st.items.length || !st.loaded || !!st.model || (SS && st.sess.length > 0) || (st.param === 'mesures' && hasData('mesures')));
     if (!st.items.length) hint.textContent = tr('Aucun objectif.');
