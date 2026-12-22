@@ -184,6 +184,11 @@ assert(paie.rangeLabel('2026-12-14', '2026-12-20') === '14 au 20 déc.' && paie.
     await c.put('/api/capitale/shifts/' + pe1 + '/amounts', { extraCents: 2500 });
     r = await c.get('/api/capitale/payouts/' + po.id);
     assert((await c.get('/api/capitale/shifts/' + pe1)).body.afterPayout === true && r.body.totals.extra === extraT && r.body.lines.length === 4 && (await c.get('/api/patrimoine')).body.accounts.find((a) => a.name === 'Compte bancaire').valueCents === wageT + extraT, 'paie : quart modifié après la paie signalé, répartition et Patrimoine inchangés');
+    // Quart ajouté APRÈS la validation, daté dans la période déjà payée : repris par la paie suivante (jamais orphelin)
+    const peLate = (await c.post('/api/history', { activityId: P, startTime: iso(now - 31 * H * 1000), endTime: iso(now - 30 * H * 1000) })).body.id;
+    assert((await c.get('/api/capitale/shifts/' + peLate)).body.status === 'provisoire', 'paie : quart ajouté après la validation reste provisoire');
+    const lateIn = ((await c.get('/api/capitale/payouts?today=' + addIso(pd, 15))).body.payouts || []).some((x) => x.activityId === P && x.status === 'pending');
+    assert(lateIn, 'paie : le quart orphelin crée une paie à répartir (jamais oublié)');
     // Paie à intervalle : se crée sans intervention, une période sans quart ne crée rien
     const Q = (await c.post('/api/activities', { name: 'Paie vide' })).body.id;
     await c.put('/api/capitale/activities/' + Q, { enabled: true, hourlyCents: 1500 });

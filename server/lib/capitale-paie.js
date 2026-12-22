@@ -118,12 +118,12 @@ function savePaie(userId, activityId, body, today) {
 }
 
 // ---- Quarts d'une période ----
-// Quarts de l'activité dans ]prev, payDate], dans la devise la plus récente de la période (jamais d'addition de devises).
+// Quarts de l'activité dans ]prev, payDate] (+ les quarts encore provisoires datés avant, ajoutés après une paie validée : jamais orphelins), dans la devise la plus récente de la période (jamais d'addition de devises).
 function periodShifts(userId, activityId, prev, payDate) {
   cap.syncShifts(userId, { activityId, to: payDate });
   const rows = db.prepare(`SELECT s.timeEntryId, s.hourlyCents, s.wageManualCents, s.tipMode, s.tipInputCents, s.extraCents, s.currency, s.status, e.durationSeconds, e.isoDate, e.startTime
     FROM capitale_shifts s JOIN time_entries e ON e.id = s.timeEntryId JOIN capitale_activities c ON c.userId = s.userId AND c.activityId = e.activityId AND c.enabled = 1
-    WHERE s.userId = ? AND e.activityId = ? AND e.isoDate <= ?${prev ? ' AND e.isoDate > ?' : ''} ORDER BY e.startTime`).all(...[userId, activityId, payDate].concat(prev ? [prev] : []));
+    WHERE s.userId = ? AND e.activityId = ? AND e.isoDate <= ?${prev ? " AND (e.isoDate > ? OR s.status <> 'confirme')" : ''} ORDER BY e.startTime`).all(...[userId, activityId, payDate].concat(prev ? [prev] : []));
   if (!rows.length) return { shifts: [], currency: null };
   const currency = rows[rows.length - 1].currency;
   const shifts = rows.filter((r) => r.currency === currency).map((r) => {
