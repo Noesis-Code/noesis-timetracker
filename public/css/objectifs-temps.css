@@ -284,3 +284,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scName { gap: 0; }
 .scNm { min-width: 0; flex: 0 1 auto; display: block; }
 .scName .scChevBtn { flex: none; }
+.otBibBar.cmpBtn { width: auto; min-height: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0 22px; border-radius: calc(var(--bar-h, 52px) / 2); } /* bouton violet standard (R35) posé à gauche du N */
+.otBibBar.cmpBtn .otBibBarMk { color: inherit; }
+.otLibGrid + .otLabel { padding-top: 16px; }

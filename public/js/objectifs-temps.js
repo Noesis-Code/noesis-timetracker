@@ -777,9 +777,9 @@
     if (kind === 'mod') { kick(); window.setTimeout(kick, 320); }
   }
   var bibBarEl = null;
-  function bibBar(label, check, fn) { // bouton du bas, à GAUCHE du N : même forme que le bouton « Bibliothèque » (verre, bords arrondis) ; label null = masqué
+  function bibBar(label, check, fn, violet) { // bouton du bas, à GAUCHE du N : même forme que le bouton « Bibliothèque » (verre, bords arrondis) ; label null = masqué
     if (!bibBarEl) { bibBarEl = el('button', 'otBibBar cmpGlass'); bibBarEl.type = 'button'; document.body.appendChild(bibBarEl); }
-    bibBarEl.textContent = ''; bibBarEl.classList.toggle('on', !!label); if (!label) return;
+    bibBarEl.textContent = ''; bibBarEl.classList.toggle('on', !!label); bibBarEl.classList.toggle('cmpGlass', !violet); bibBarEl.classList.toggle('cmpBtn', !!violet); bibBarEl.classList.remove('cmpBtnInactif'); if (!label) return;
     if (check === 'plus') bibBarEl.appendChild(el('b', null, '+'));
     bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
   }
@@ -984,7 +984,8 @@
   function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
     var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
-    function changed() { kick(); }
+    function hasVal() { return (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; }); }
+    function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', !hasVal()); kick(); }
     scPut(m);
     var ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true });
     var body = [ed.node, msg];
@@ -992,8 +993,9 @@
     showSheet('mod', '', body, null);
     shTitle.classList.add('otTitleSearch'); shTitle.appendChild(ed.titre); // le nom prend la place de la recherche, à gauche de la croix
     bibBar(tr('Afficher'), false, function () {
+      if (!hasVal()) return; // rien dans le tableau : bouton grisé (R35)
       TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
-    });
+    }, true);
     changed();
   }
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
@@ -1053,16 +1055,23 @@
     return out;
   }
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
-  function modNodes() { // la Bibliothèque : des carrés, deux par ligne (mini-graphique des 3 courbes, titre, nombre de scénarios), puis « + Modèle »
-    var n = [], g = el('div', 'otLibGrid'), q = norm(st.vq).trim(), SC = TMT.scenarios;
+  function modNodes() { // la Bibliothèque : deux sections, « Analyse » (aucune case de scénario remplie) puis « Prévision » ; cartes carrées, deux par ligne (mini-graphique, titre, nombre de scénarios)
+    var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, grp = { analyse: [], prevision: [] };
     (st.modeles || []).forEach(function (m) {
       if (q && norm(m.nom).indexOf(q) < 0) return;
-      var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
-      card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
-      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); });
-      g.appendChild(card);
+      var prev = (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; });
+      grp[prev ? 'prevision' : 'analyse'].push(m);
     });
-    if (g.children.length) n.push(g); else n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
+    [['analyse', 'Analyse'], ['prevision', 'Prévision']].forEach(function (c) {
+      if (!grp[c[0]].length) return; var g = el('div', 'otLibGrid');
+      grp[c[0]].forEach(function (m) {
+        var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
+        card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
+        card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
+      });
+      n.push(el('div', 'otLabel', tr(c[1]))); n.push(g);
+    });
+    if (!n.length) n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;
   }
   function parShow(nodes, foot) {
