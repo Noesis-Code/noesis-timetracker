@@ -3829,7 +3829,7 @@
   // moment" de Communauté (voir styles.css, ~ligne 886) — un autre
   // appelant, un autre territoire.
 
-  function buildChronoHistoryEntry(entry, onChanged) {
+  function buildChronoHistoryEntry(entry, onChanged, shift) { // shift : montants Capitale du quart (activité rémunératrice), sinon absent
     var row = document.createElement('div');
     row.className = 'historyEntryCompact';
 
@@ -3866,6 +3866,10 @@
     var duration = document.createElement('span');
     duration.className = 'meta';
     duration.textContent = formatHM(entry.durationSeconds);
+    if (shift && TMT.capitale) { // Capitale lot 2 : durée à la seconde, montant du quart, TIP s'il y a pourboire
+      duration.textContent = TMT.capitale.dur(entry.durationSeconds) + ' · ' + TMT.capitale.money(shift.totalCents, shift.currency);
+      if (shift.tipCents > 0) { duration.appendChild(document.createTextNode(' ')); duration.appendChild(TMT.capitale.tip()); }
+    }
     top.appendChild(duration);
 
     var editBtn = document.createElement('button');
@@ -3886,7 +3890,7 @@
     // mêlée à elle : c'est un classement, pas une mesure. (17 septembre
     // 2026 : remplace le sous-projet, entry.categoryLabel au lieu de
     // entry.subProjectName — voir decorateWithCategory, server/routes/history.js.)
-    metaLine.textContent = timeRangeLabel() + (entry.categoryLabel ? ' · ' + entry.categoryLabel : '');
+    metaLine.textContent = (shift && TMT.capitaleRevenu ? TMT.capitaleRevenu.clock(entry.startTime) + ' → ' + TMT.capitaleRevenu.clock(entry.endTime) : timeRangeLabel()) + (entry.categoryLabel ? ' · ' + entry.categoryLabel : '');
     display.appendChild(metaLine);
 
     if (entry.note) {
@@ -3955,6 +3959,7 @@
     var categorySelect = editFields.querySelector('.historyEditCategory');
 
     editBtn.addEventListener('click', function () {
+      if (shift && TMT.capitaleRevenu) { TMT.capitaleRevenu.openShift(entry.id, onChanged); return; } // quart rémunéré : fenêtre « Quart du … » (heures et montants ensemble)
       editMsg.textContent = '';
       startInput.value = toDatetimeLocalValue(entry.startTime);
       endInput.value = toDatetimeLocalValue(entry.endTime);
@@ -4059,7 +4064,10 @@
     var ref = new Date();
     ref.setDate(ref.getDate() - currentHistoryWeekOffset * 7);
     var isoRef = ref.getFullYear() + '-' + pad(ref.getMonth() + 1) + '-' + pad(ref.getDate());
-    api('GET', '/api/history?userId=' + profile.id + '&period=week&date=' + isoRef).then(renderChronoHistory);
+    api('GET', '/api/history?userId=' + profile.id + '&period=week&date=' + isoRef).then(function (entries) {
+      var withShifts = TMT.capitaleRevenu ? TMT.capitaleRevenu.shiftsFor(entries) : Promise.resolve({}); // montants Capitale des quarts rémunérés (js/capitale-revenu.js)
+      return withShifts.then(function (shifts) { renderChronoHistory(entries, shifts); });
+    });
   }
 
   // 28 septembre 2026 (suite, même jour) — demande directe d'Emilien : même
@@ -4071,7 +4079,7 @@
   // (toujours renseigné par le serveur, voir server/routes/history.js) —
   // l'ordre des groupes suit l'ordre d'arrivée des entrées, déjà trié par
   // le serveur (ORDER BY t.startTime DESC), donc déjà par jour décroissant.
-  function renderChronoHistory(entries) {
+  function renderChronoHistory(entries, shifts) {
     var box = $('historyList');
     box.innerHTML = '';
     var groups = [];
@@ -4092,7 +4100,7 @@
       box.appendChild(header);
       var list = document.createElement('div');
       list.className = 'historyDayList';
-      group.entries.forEach(function (entry) { list.appendChild(buildChronoHistoryEntry(entry, loadChronoHistory)); });
+      group.entries.forEach(function (entry) { list.appendChild(buildChronoHistoryEntry(entry, loadChronoHistory, shifts && shifts[entry.id])); });
       box.appendChild(list);
     });
     $('historyEmptyHint').classList.toggle('hidden', entries.length > 0);

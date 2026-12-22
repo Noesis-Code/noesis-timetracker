@@ -193,7 +193,7 @@
     }
     if (s.extraOn) line(el('b', null, tr('Montant exceptionnel')), '', shift.extraCents);
     m.body.appendChild(list);
-    m.body.appendChild(el('p', 'capFoot', tr('Ajouté à Capitale (Revenu et Par jour).')));
+    m.body.appendChild(el('p', 'capFoot', tr('Ajouté à Capitale (Revenu).')));
   }
   // Appelé par app.js après l'enregistrement de l'arrêt du chrono (entryId = time_entries.id renvoyé par POST /api/timer/stop).
   function afterStop(entryId, activityId, color) {
@@ -208,5 +208,5 @@
     }).catch(function () { /* hors ligne ou non rémunérée : rien à afficher, le salaire est calculé par le serveur */ });
   }
 
-  TMT.capitale = { advRows: advRows, afterStop: afterStop, openSettings: openSettings, money: money, dur: dur, toCents: toCents };
+  TMT.capitale = { advRows: advRows, afterStop: afterStop, openSettings: openSettings, money: money, dur: dur, toCents: toCents, plain: plain, tip: tip, modal: modal, toggle: toggle, call: call, symbol: function (cur) { return SYMBOL[cur] || '$'; } }; // le lot 2 (capitale-revenu.js) réutilise ces composants, jamais recopiés
 })();
