@@ -156,7 +156,7 @@
     var open = ui.root.classList.contains('dnKb');
     if (!open) kbBase = Math.max(kbBase, window.innerHeight, vv.height); // hauteur sans clavier (sur Android la fenêtre elle-même rétrécit : on garde la plus grande vue)
     open = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen');
-    ui.root.style.top = open ? vv.offsetTop + 'px' : ''; ui.root.style.height = open ? vv.height + 'px' : ''; ui.root.classList.toggle('dnKb', open);
+    ui.root.classList.toggle('dnKb', open); // la position et la hauteur suivent la zone visible via le pincement continu de app.js (#noesisDiscussion), le même que les autres fenêtres
     if (open) scrollEnd();
   }
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }

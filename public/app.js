@@ -1478,7 +1478,9 @@
   if (_isCoarsePointer && window.visualViewport) {
     (function () {
       var pinBars = document.querySelectorAll('#topbar');
-      var pinPages = document.querySelectorAll('#activityPage, #goalsDetailPage, #communityGroupCreateModal'); // la fenêtre « Créer une communauté » suit la zone visible (clavier ouvert) au lieu de faire remonter toute l'app
+      var pinPagesSel = '#activityPage, #goalsDetailPage, #communityGroupCreateModal, #noesisDiscussion'; // #noesisDiscussion : construite à la demande, donc relue à chaque image (bulle de discussion Noèsis)
+      var pinPages = { get length() { return document.querySelectorAll(pinPagesSel).length; } };
+      function pagesNow() { return document.querySelectorAll(pinPagesSel); } // la fenêtre « Créer une communauté » suit la zone visible (clavier ouvert) au lieu de faire remonter toute l'app
       // 27 septembre 2026 (Design) : .tabbar rejoint ce pincement continu, en
       // remplacement du masquage complet (.tabbarHidden, retiré ci-dessus) —
       // ancrée en BAS (pas en haut comme #topbar), sa formule de compensation
@@ -1527,10 +1529,11 @@
         for (var i = 0; i < pinBars.length; i++) {
           if (pinBars[i].getClientRects().length) pinBars[i].style.transform = yT;
         }
-        for (var i = 0; i < pinPages.length; i++) {
-          if (pinPages[i].getClientRects().length) {
-            pinPages[i].style.transform = yT;
-            pinPages[i].style.height = h;
+        var pp = pagesNow();
+        for (var i = 0; i < pp.length; i++) {
+          if (pp[i].getClientRects().length) {
+            pp[i].style.transform = yT;
+            pp[i].style.height = h;
           }
         }
         if (pinBottomBars.length) {
@@ -1574,9 +1577,10 @@
           if (_isTextInputEl(document.activeElement)) return;
           pinned = false;
           for (var i = 0; i < pinBars.length; i++) pinBars[i].style.transform = '';
-          for (var i = 0; i < pinPages.length; i++) {
-            pinPages[i].style.transform = '';
-            pinPages[i].style.height = '';
+          var pq = pagesNow();
+          for (var i = 0; i < pq.length; i++) {
+            pq[i].style.transform = '';
+            pq[i].style.height = '';
           }
           // Filet de sécurité : si la boucle s'arrête pendant que .tabbar est
           // masquée (ex. clavier fermé au même instant que le blur), la
