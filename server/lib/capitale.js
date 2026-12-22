@@ -166,7 +166,7 @@ function revenue(userId, q, tz) {
   const gran = q.gran || 'week';
   if (!GRANS.includes(gran)) throw new CapitaleError(400, 'Période invalide.');
   const ref = q.ref || isoDateOf(new Date(), tz);
-  if (!DATE_RE.test(ref) || isNaN(new Date(ref + 'T12:00:00Z'))) throw new CapitaleError(400, 'Date invalide.');
+  if (!DATE_RE.test(ref) || isNaN(new Date(ref + 'T12:00:00Z')) || new Date(ref + 'T12:00:00Z').toISOString().slice(0, 10) !== ref || ref < '2000-01-01' || ref > '2099-12-31') throw new CapitaleError(400, 'Date invalide.');
   const activityId = q.activityId ? activityIdOf(q.activityId) : null;
   const range = rangeOf(gran, ref);
   const settings = listSettings(userId).filter((s) => s.enabled);

@@ -93,6 +93,7 @@ assert(c3.wageCents === 10000 && c3.totalCents === 10000, 'salaire corrigé à l
     assert((await c.get('/api/capitale/revenue?gran=month&activityId=' + B)).status === 404, 'revenu : activité non rémunératrice refusée');
     assert((await c.get('/api/capitale/revenue?gran=jour')).status === 400 && (await c.get('/api/capitale/revenue?ref=hier')).status === 400, 'revenu : période ou date invalide refusée');
     assert((await o.c.get('/api/capitale/revenue?gran=year')).body.blocks.length === 0 && (await client(s.base).get('/api/capitale/revenue')).status === 401, 'revenu : isolé par compte, session obligatoire');
+    assert((await c.get('/api/capitale/revenue?ref=2020-02-30')).status === 400 && (await c.get('/api/capitale/revenue?ref=0000-01-01')).status === 400 && (await c.get('/api/capitale/revenue?gran=week&ref=9999-12-31')).status === 400, 'revenu : date débordante ou hors bornes refusée');
     r = await c.get('/api/capitale/revenue?gran=week&ref=2020-01-01');
     assert(r.body.range.from === '2019-12-30' && r.body.range.to === '2020-01-05' && r.body.blocks[0].totalCents === 0, 'revenu : semaine du lundi au dimanche, période vide = bloc à zéro');
     assert((await c.get('/api/capitale/revenue?gran=month&ref=2024-02-10')).body.range.to === '2024-02-29', 'revenu : fin de mois (année bissextile)');
