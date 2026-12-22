@@ -13,6 +13,6 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - rendez-vous | Gaspard | EN COURS | server/lib/calendarfeed.js,server/routes/calendar.js | serveur sur claude/rdv-serveur, interface à brancher
 - comptabilite | Gaspard | SUR STAGING | ? | lots suivants à faire (OCR, paie, stocks…) ; docs/fonctionnalites/comptabilite.md
 - management | Gaspard | EN COURS | ? | à valider par Émilien ; docs/fonctionnalites/management.md
-- capitale | Gaspard | SUR STAGING (22 déc.) | docs/produit/capitale-fonctionnement.html,docs/produit/capitale-visuels | carte + 57 images du parcours (docs seulement, pas de code) ; Émilien valide le principe et l'intégration de Trade (relais Gaspard, 21 déc.) ; DECISIONS.md du 7 déc. à aligner par Émilien
+- capitale | Gaspard | SUR STAGING (22 déc.) | docs/produit/capitale-fonctionnement.html,docs/produit/capitale-visuels | carte + 57 images du parcours (docs seulement, pas de code) ; Émilien valide TOUT (feu vert relayé par Gaspard, 22 déc.) ; reste : DECISIONS.md du 7 déc. à aligner par Émilien, Loi 25 avant tout code de données
 - trade-explication | Gaspard | SUR STAGING | docs/trade | image objectifs/besoins/limites validée par Émilien le 20 déc. 2026 14h55 (cité par Gaspard) ; code Trade toujours bloqué : DECISIONS.md non modifié
 - trade-maquette | Gaspard | SUR STAGING (22 déc.) | docs/trade | maquette du module Trade (documents seulement, aucun code) ; à valider par Émilien avant tout code ; version commentable : artefact claude.ai
