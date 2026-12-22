@@ -232,7 +232,7 @@ function cleanLines(lines, totals) {
   }
   return [].concat(by.wage, by.tip, by.extra);
 }
-const PATRIMOINE = { bank: ['Compte bancaire', 'bank'], cash: ['Cash', 'autre'], crypto: ['Crypto', 'autre'], stocks: ['Actions', 'invest'], other: ['Autre', 'autre'] };
+const PATRIMOINE = { bank: ['Compte bancaire', 'bank'], cash: ['Cash', 'cash'], crypto: ['Crypto', 'crypto'], stocks: ['Actions', 'actions'], other: ['Autre', 'autre'] };
 // Alimente le Patrimoine EXISTANT (server/lib/patrimoine.js, mêmes comptes et mêmes règles) : un compte par destination, le montant s'y AJOUTE.
 function feedPatrimoine(userId, lines) {
   const pat = require('./patrimoine');

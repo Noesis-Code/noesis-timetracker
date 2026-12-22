@@ -8,7 +8,8 @@
   'use strict';
   var TMT = window.TMT = window.TMT || {};
   var tr = function (s) { return typeof window.t === 'function' ? window.t(s) : s; };
-  var KINDS = [['bank', 'Banque'], ['invest', 'Placement'], ['or', 'Or'], ['pieces', 'Pièces'], ['autre', 'Autre']];
+  var KINDS = [['bank', 'Banque'], ['invest', 'Placement'], ['actions', 'Actions'], ['or', 'Or'], ['pieces', 'Pièces'], ['cash', 'Cash'], ['crypto', 'Crypto'], ['autre', 'Autre']]; // lot 4 : actions, cash et crypto ont leur propre type
+  function hasQty(k) { return k !== 'bank' && k !== 'invest' && k !== 'cash'; } // quantité : nombre d'actions, onces, pièces, unités
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var P = { accounts: [], shares: [], people: [], received: [], loaded: false, error: '', openA: null, openS: null, openR: null, host: null };
 
@@ -24,7 +25,7 @@
         function () { throw new Error(tr('Connexion impossible. Réessayez.')); });
   }
   function load() {
-    return call('GET', '/api/patrimoine').then(function (d) { P.accounts = d.accounts; P.shares = d.shares; P.people = d.people; P.received = d.received; P.loaded = true; P.error = ''; paint(); },
+    return call('GET', '/api/patrimoine').then(function (d) { P.accounts = d.accounts; P.shares = d.shares; P.people = d.people; P.received = d.received; P.loaded = true; P.error = ''; if (TMT.capitalePatrimoine) TMT.capitalePatrimoine.invalidate(); paint(); },
       function (e) { P.error = e.message; paint(); });
   }
   function reload(msgEl) { return load().then(null, function (e) { if (msgEl) msgEl.textContent = e.message; }); }
@@ -55,6 +56,15 @@
   function paintA(box) {
     var total = P.accounts.reduce(function (t, a) { return t + a.valueCents; }, 0);
     box.appendChild(el('p', 'comptaDetailSub', P.accounts.length + ' ' + tr(P.accounts.length > 1 ? 'comptes et actifs' : 'compte ou actif') + ' · ' + money(total)));
+    if (TMT.capitalePatrimoine) { // lot 4 : anneau, filtres secteur et lieu, une ligne par type (js/capitale-patrimoine.js) ; la liste ci-dessous reste le repli
+      box.textContent = '';
+      if (!P.accounts.length && P.openA !== 'new') box.appendChild(el('p', 'comptaEmpty', tr('Aucun compte ni actif pour l’instant.')));
+      TMT.capitalePatrimoine.paint(box, { accounts: P.accounts, openId: function () { return P.openA; }, setOpen: function (id) { P.openA = id; }, accForm: accForm, repaint: paint });
+      box.appendChild(TMT.ui.addBtn(tr('Ajouter un actif'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
+      if (P.openA === 'new') { var nf0 = accForm(null); nf0.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(nf0); }
+      box.appendChild(importBlock());
+      return;
+    }
     box.appendChild(TMT.ui.addBtn(tr('Ajouter'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
     if (P.openA === 'new') { var nf = accForm(null); nf.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(nf); }
     box.appendChild(importBlock());
@@ -71,10 +81,11 @@
   // Formulaire d'un compte ou actif : se déroule sur place (R36). Un seul formulaire pour la saisie manuelle, l'or, les pièces et les autres actifs.
   function accForm(acc) {
     var F = acc ? { name: acc.name, kind: acc.kind, qty: acc.qty == null ? '' : String(acc.qty).replace('.', ','), value: (acc.valueCents / 100).toFixed(2).replace('.', ',') } : { name: '', kind: 'bank', qty: '', value: '' };
+    var X = TMT.capitalePatrimoine; if (X) { var xf = X.initF(acc); for (var xk in xf) F[xk] = xf[xk]; }
     var describe = '', helpMsg = '';
     var card = el('div', 'comptaInline');
     var msg = el('p', 'msg comptaMsg');
-    function ok() { var v = toCents(F.value || '0'); return F.name.trim().length > 0 && v != null && (F.qty === '' || /^\d+([.,]\d+)?$/.test(F.qty)); }
+    function ok() { var v = toCents(F.value || '0'); return F.name.trim().length > 0 && v != null && (F.qty === '' || /^\d+([.,]\d+)?$/.test(F.qty)) && (!X || X.valid(F)); }
     function paintForm() {
       card.textContent = '';
       var fs = el('div', 'comptaFormFields');
@@ -94,8 +105,9 @@
       var n = input(F.name, 'Nom', null, 80); n.addEventListener('input', function () { F.name = n.value; refresh(); });
       fs.appendChild(field('Nom', n));
       fs.appendChild(seg('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); }));
-      if (F.kind !== 'bank' && F.kind !== 'invest') { var q = input(F.qty, '', 'decimal', 12); q.addEventListener('input', function () { F.qty = q.value.trim(); refresh(); }); fs.appendChild(field('Quantité', q)); }
-      var v = input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(field('Valeur ($)', v));
+      if (hasQty(F.kind)) { var q = input(F.qty, '', 'decimal', 12); q.addEventListener('input', function () { F.qty = q.value.trim(); refresh(); }); fs.appendChild(field(F.kind === 'actions' ? 'Nombre d’actions' : 'Quantité', q)); }
+      var v = input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(field(X && X.physical(F.kind) ? 'Valeur du jour ($)' : 'Valeur ($)', v));
+      if (X) X.fields(F, fs, refresh);
       card.appendChild(fs); card.appendChild(msg);
       card.appendChild(save);
       if (acc) card.appendChild(removeCorner(function () {
@@ -108,7 +120,8 @@
     function refresh() { var g = ok(); save.disabled = !g; save.classList.toggle('cmpBtnInactif', !g); }
     save.addEventListener('click', function () {
       var body = { name: F.name.trim(), kind: F.kind, valueCents: toCents(F.value || '0') };
-      if (F.kind !== 'bank' && F.kind !== 'invest' && F.qty !== '') body.qty = Number(F.qty.replace(',', '.'));
+      if (hasQty(F.kind) && F.qty !== '') body.qty = Number(F.qty.replace(',', '.'));
+      if (X) X.body(F, acc, body);
       save.disabled = true; msg.textContent = '';
       call(acc ? 'PUT' : 'POST', '/api/patrimoine/accounts' + (acc ? '/' + acc.id : ''), body).then(function () { P.openA = null; return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
@@ -208,7 +221,7 @@
     var save = saveBtn('Enregistrer', false);
     function ok() { return !!F.to && F.ids.length > 0; }
     function refresh() { var g = ok(); save.disabled = !g; save.classList.toggle('cmpBtnInactif', !g); }
-    function preset() { var inv = P.accounts.filter(function (a) { return a.kind === 'invest'; }).map(function (a) { return a.id; }), bk = P.accounts.filter(function (a) { return a.kind === 'bank'; }).map(function (a) { return a.id; }); return { invest: inv, bank: bk }; }
+    function preset() { var inv = P.accounts.filter(function (a) { return a.kind === 'invest' || a.kind === 'actions'; }).map(function (a) { return a.id; }), bk = P.accounts.filter(function (a) { return a.kind === 'bank'; }).map(function (a) { return a.id; }); return { invest: inv, bank: bk }; }
     function cur() { var p = preset(), same = function (x) { return x.length > 0 && x.length === F.ids.length && x.every(function (i) { return F.ids.indexOf(i) >= 0; }); }; return same(p.invest) ? 'invest' : same(p.bank) ? 'bank' : 'sel'; }
     function paintForm() {
       card.textContent = ''; var fs = el('div', 'comptaFormFields');
@@ -252,5 +265,5 @@
     if (!P.loaded) { P.host.a.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
     paintA(P.host.a); paintB(P.host.b);
   }
-  TMT.patrimoine = { mount: function (a, b) { P.host = { a: a, b: b }; paint(); }, load: load };
+  TMT.patrimoine = { mount: function (a, b) { P.host = { a: a, b: b }; paint(); }, load: load, repaint: paint };
 })();

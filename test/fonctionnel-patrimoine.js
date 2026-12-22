@@ -13,7 +13,7 @@ const T = makeCounter(); const assert = T.assert;
     const i2 = (await n.c.post('/api/patrimoine/accounts', { name: 'Compagnie B', kind: 'invest', valueCents: 20000 })).body;
     const or = (await n.c.post('/api/patrimoine/accounts', { name: 'Maple Leaf 1 oz', kind: 'pieces', qty: 10, valueCents: 0 })).body;
     assert(b1.id && or.qty === 10 && or.kind === 'pieces', 'comptes et actif libre créés');
-    assert((await n.c.post('/api/patrimoine/accounts', { name: '', kind: 'bank' })).status === 400 && (await n.c.post('/api/patrimoine/accounts', { name: 'x', kind: 'crypto' })).status === 400, 'nom vide ou type inconnu refusés');
+    assert((await n.c.post('/api/patrimoine/accounts', { name: '', kind: 'bank' })).status === 400 && (await n.c.post('/api/patrimoine/accounts', { name: 'x', kind: 'bitcoin' })).status === 400, 'nom vide ou type inconnu refusés');
     assert((await n.c.post('/api/patrimoine/accounts', { name: 'x', kind: 'bank', valueCents: -1 })).status === 400, 'valeur négative refusée');
     const sg = (await n.c.post('/api/patrimoine/suggest', { text: "10 pièces d'or Maple Leaf 1 oz" })).body;
     assert(sg.kind === 'pieces' && sg.qty === 10 && sg.valueCents === null && /Maple Leaf/.test(sg.name), 'aide à la saisie : type et quantité proposés, valeur jamais inventée');
