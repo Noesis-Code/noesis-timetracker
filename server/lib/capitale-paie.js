@@ -253,6 +253,7 @@ function validate(userId, id, body, today) {
   const r0 = payoutRow(userId, id);
   if (r0.status === 'confirmed') return payoutView(userId, r0); // idempotent : déjà validée, rien n'est doublé
   const live = periodShifts(userId, r0.activityId, r0.prevDate, r0.payDate);
+  if (!live.shifts.length) throw new CapitaleError(409, 'Aucun quart rémunéré à confirmer pour cette paie.'); // activité devenue non rémunératrice, quarts supprimés
   const t = sums(live.shifts);
   const lines = cleanLines(body.lines, t);
   const paie = db.prepare('SELECT * FROM capitale_paie WHERE userId = ? AND activityId = ?').get(userId, r0.activityId);

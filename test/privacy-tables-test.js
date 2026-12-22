@@ -228,6 +228,8 @@ for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
 // Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
 db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
+// Répartition d'une paie (Capitale, lot 3) : la ligne de B vise la paie de B (celle de A disparaît avec A, ses lignes avec elle : voulu).
+db.prepare('UPDATE capitale_payout_lines SET payoutId = (SELECT id FROM capitale_payouts WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // pièce jointe de discussion de A avec un vrai fichier sur disque
 const filesDir = path.join(process.env.NOESIS_DATA_DIR, 'discussion-files');
 fs.mkdirSync(filesDir, { recursive: true });
