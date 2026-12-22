@@ -92,24 +92,24 @@
     function table() {
       tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
       var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable')));
-      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', tr(s.nom))); }); hd.appendChild(el('span', 'scCell')); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
+      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', tr(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
-        var c0 = el('span', 'scCell scName'); edit(c0, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); row.appendChild(c0);
+        var c0 = el('span', 'scCell scName'), nm = el('span', 'scNm'); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); c0.appendChild(nm);
+        var cb = el('button', 'scChevBtn'); cb.type = 'button'; cb.setAttribute('aria-label', tr('Détails')); cb.setAttribute('aria-expanded', ouvert.indexOf(v) >= 0 ? 'true' : 'false'); cb.appendChild(el('span', 'cmpChev' + (ouvert.indexOf(v) >= 0 ? ' open' : ''))); cb.addEventListener('click', function () { var p = ouvert.indexOf(v); if (p >= 0) ouvert.splice(p, 1); else ouvert.push(v); table(); }); c0.appendChild(cb); row.appendChild(c0); // flèche (R21) collée au nom : la ligne se déroule sur place (R36)
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
           edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true);
           row.appendChild(c);
         });
-        var cv = el('span', 'scCell scChevCell'), cb = el('button', 'scChevBtn'); cb.type = 'button'; cb.setAttribute('aria-label', tr('Détails')); cb.setAttribute('aria-expanded', ouvert.indexOf(v) >= 0 ? 'true' : 'false'); cb.appendChild(el('span', 'cmpChev' + (ouvert.indexOf(v) >= 0 ? ' open' : ''))); cb.addEventListener('click', function () { var p = ouvert.indexOf(v); if (p >= 0) ouvert.splice(p, 1); else ouvert.push(v); table(); }); cv.appendChild(cb); row.appendChild(cv); // flèche à droite (R21) : la ligne se déroule sur place (R36)
         var rc = el('span', 'scCell scRemoveCell'); // retrait comme partout : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; vars().splice(vars().indexOf(v), 1); table(); changed(); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
         if (ouvert.indexOf(v) >= 0) { // détail unique, plus discret : la date à partir de laquelle la variable porte sa valeur, propre à chaque scénario ; tiret = le scénario ne la change pas
           var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date')));
           sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
-          dr.appendChild(el('span', 'scCell')); dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
+          dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
     }
