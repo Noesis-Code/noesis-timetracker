@@ -184,6 +184,7 @@ const SUITE_FILES = [
   'trade2-test.js',
   'trade2-questrade-test.js',
   'trade2-experts-test.js',
+  'trade2-export-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-capitale-patrimoine.js',
   'fonctionnel-capitale-reglages.js',
@@ -671,6 +672,9 @@ async function main() {
 
   try { await runChild('trade2-experts-test.js'); assert(true, 'Trade 2 : experts, comparaison, codes, consentement (test/trade2-experts-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 experts (test/trade2-experts-test.js) échoue'); }
+
+  try { await runChild('trade2-export-test.js'); assert(true, 'Trade 2 : export des données, isolement, aucun secret (test/trade2-export-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 export (test/trade2-export-test.js) échoue'); }
 
   try { await childTrade(); assert(true, 'Trade Tracker (trade-tracker/test/run.js) passe'); }
   catch (e) { assert(false, 'Trade Tracker (trade-tracker/test/run.js) échoue'); }
