@@ -762,7 +762,7 @@
     buildSheet(); closeBand();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
     st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
-    var bib = kind === 'par' || kind === 'mod'; sheet.classList.toggle('otBib', kind === 'par'); bibN(bib); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
+    var bib = kind === 'par' || kind === 'mod'; sheet.classList.toggle('otBib', kind === 'par'); bibN(bib); if (!bib) bibBar(null); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
     dim.classList.toggle('otDimClear', kind === 'mod'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
     nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
@@ -770,6 +770,14 @@
     sheet.classList.add('on'); dim.classList.add('on'); shBody.scrollTop = keep;
     if (kind === 'mod') { kick(); window.setTimeout(kick, 320); }
   }
+  var bibBarEl = null;
+  function bibBar(label, check, fn) { // bouton du bas, à GAUCHE du N : même forme que le bouton « Bibliothèque » (verre, bords arrondis) ; label null = masqué
+    if (!bibBarEl) { bibBarEl = el('button', 'otBibBar cmpGlass'); bibBarEl.type = 'button'; document.body.appendChild(bibBarEl); }
+    bibBarEl.textContent = ''; bibBarEl.classList.toggle('on', !!label); if (!label) return;
+    if (check) bibBarEl.appendChild(el('span', 'otBibBarMk', '✓')); else bibBarEl.appendChild(el('b', null, '+'));
+    bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
+  }
+  function closeAll() { st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
   var bibNEl = null;
   function bibN(on) { // N de la discussion Noèsis, flottant au-dessus de la Bibliothèque (le seul écran qui en porte un) ; même icône que la barre des volets
     if (on && !bibNEl) {
@@ -779,7 +787,7 @@
     }
     if (bibNEl) bibNEl.classList.toggle('on', !!on); document.documentElement.classList.toggle('otBibOpen', !!on);
   }
-  function closeSheet() { if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
+  function closeSheet() { if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
@@ -935,20 +943,20 @@
     });
     return out;
   }
-  function modLibrary() { closeBand(); modLoad().then(function () { parSheet(); }); } // ouvre la Bibliothèque des modèles
-  function modEdit(m, base0) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; Enregistrer gris tant que rien n'a changé (R35)
-    var sc = TMT.scenarios, base = base0 != null ? base0 : JSON.stringify(sc.corps(m)), msg = el('div', 'otNote hidden'), save = cta(tr('Enregistrer'), 'cmpBtnInactif');
-    function changed() { save.classList.toggle('cmpBtnInactif', JSON.stringify(sc.corps(m)) === base); kick(); }
+  function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
+  function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
+    var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
+    function changed() { kick(); }
     scPut(m);
-    var ed = sc.editor(m, changed, { domaines: domainesPanel });
-    save.addEventListener('click', function () {
-      if (save.classList.contains('cmpBtnInactif')) return;
-      TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } modLibrary(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
-    });
-    var row = el('div', 'otFootRow'); row.appendChild(save); row.appendChild(cta(tr('Copier'), '', function () { modEdit(sc.copie(m), ''); })); // Enregistrer et Copier sur une ligne : le corps garde la place des variables
+    var ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true });
     var body = [ed.node, msg];
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
-    showSheet('mod', '', body, [row]); changed();
+    showSheet('mod', '', body, null);
+    shTitle.classList.add('otTitleSearch'); shTitle.appendChild(ed.titre); // le nom prend la place de la recherche, à gauche de la croix
+    bibBar(tr('Tracer'), true, function () {
+      TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
+    });
+    changed();
   }
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
   var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="compta"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];
@@ -1016,12 +1024,11 @@
       card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
     });
     if (g.children.length) n.push(g); else n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
-    var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Modèle'))); add.addEventListener('click', function () { modEdit(SC.vide()); }); n.push(add);
     return n;
   }
   function parShow(nodes, foot) {
-    var hs = headSearch(st.vq, tr('Rechercher une mesure'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
-    showSheet('par', '', nodes, foot); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
+    var hs = headSearch(st.vq, tr('Rechercher un modèle'), function (v) { st.vq = v; parSheet(); }), had = document.activeElement === (asxP && asxP.input);
+    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), false, function () { modEdit(TMT.scenarios.vide()); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres

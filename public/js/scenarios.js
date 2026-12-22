@@ -69,80 +69,62 @@
     if (!(hi > lo)) hi = lo + 1;
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + ser.map(function (x) { var n = x.p.length, d = x.p.map(function (y, k) { return (k / (n - 1) * (W - 4) + 2).toFixed(1) + ',' + (H - 3 - (H - 6) * ((y - lo) / (hi - lo))).toFixed(1); }).join(' '); return '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke:' + (TONE[x.nom] || 'var(--text-light)') + '" points="' + d + '"/>'; }).join('') + '</svg>';
   }
-  // Éditeur d'un modèle : le NOM est le titre (champ en place), puis UN tableau variables × Prudent/Réaliste/Ambitieux au design du module Horaire (classes .horaireSheet*, R29) ; case vide = tiret pâle = simple analyse, case remplie = prévision.
-  // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.ajout(addVar) : appelé pour brancher « + Variable » (lot suivant) ; renvoie { node, refresh }.
+  // Éditeur d'un modèle (maquette v15, « bulles ») : le NOM est le titre (champ en place ; opts.titreHors = le titre vit dans la barre du haut de la page), puis UN tableau variables × Prudent/Réaliste/Ambitieux en lignes de verre arrondies ; les valeurs à écrire sont en violet, sans contour ni case ; case vide = tiret pâle = simple analyse, case remplie = prévision.
+  // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.domaines(panneau, ajouter, noms) : branche « + Variable » ; renvoie { node, refresh, titre }.
   function editor(m, onChange, opts) {
-    var box = el('div', 'scEd'), ouvert = [], sel = null, resRef = null, tblRef = null;
+    var box = el('div', 'scEd'), ouvert = [], tblRef = null, titre = null;
     function vars() { return m.donnees.variables; }
     function scs() { if (!m.donnees.scenarios || !m.donnees.scenarios.length) m.donnees.scenarios = NOMS.map(function (n) { return { nom: n, valeurs: {} }; }); return m.donnees.scenarios; }
-    function changed() { refresh(); if (onChange) onChange(); }
-    function field(cls, val, ph, set, label) {
-      var i = el('input', cls); i.type = 'text'; i.value = val == null ? '' : val; i.placeholder = ph || ''; i.setAttribute('autocomplete', 'off'); i.setAttribute('autocapitalize', 'off'); i.spellcheck = false;
-      if (label) i.setAttribute('aria-label', label);
-      i.addEventListener('input', function () { set(i.value); changed(); }); return i;
-    }
-    function refresh() {
-      var r = calcul(m), tn = TMT.boucle.tracee(m);
-      if (resRef) { resRef.textContent = ''; phrases(m).forEach(function (p) { if (p.texte) resRef.appendChild(el('div', 'scResLine', (p.nom ? p.nom + ' : ' : '') + p.texte)); }); }
-      if (sel) { var names = vars().map(function (v) { return String(v.nom || '').trim(); }).filter(Boolean); sel.textContent = ''; names.forEach(function (n) { var o = el('option', null, n); o.value = n; sel.appendChild(o); }); sel.value = tn || ''; sel.disabled = !names.length; }
-      void r;
-    }
-    function edit(cell, get, ph, set, numeric, kind) { // modification en place : le texte devient un champ, Entrée ou la sortie du champ valide (comme les tableaux du module Horaire)
-      cell.classList.add('horaireSheetEdit');
+    function changed() { if (onChange) onChange(); }
+    function edit(cell, get, ph, set, numeric, kind) { // modification en place : le texte devient un champ sans contour, Entrée ou la sortie du champ valide
+      cell.classList.add('scEdit');
       function show() { cell.classList.remove('editing'); cell.textContent = ''; var v = get(), aff = v === '' ? ph : (kind === 'date' ? new Date(v + 'T00:00:00').toLocaleDateString('fr-CA', { month: 'short', year: '2-digit' }) : v); cell.appendChild(el('span', v === '' ? 'scDash' : null, aff)); }
       cell.addEventListener('click', function () {
         if (cell.classList.contains('editing')) return; cell.classList.add('editing'); cell.textContent = '';
-        var i = el('input', 'horaireSheetInput'); i.type = kind === 'date' ? 'date' : 'text'; if (numeric) i.inputMode = 'decimal'; i.value = get(); i.setAttribute('autocomplete', 'off'); i.spellcheck = false;
+        var i = el('input', 'scIn'); i.type = kind === 'date' ? 'date' : 'text'; if (numeric) i.inputMode = 'decimal'; i.value = get(); i.setAttribute('autocomplete', 'off'); i.spellcheck = false;
         i.addEventListener('input', function () { set(i.value, true); });
         i.addEventListener('blur', function () { set(i.value); show(); changed(); });
         i.addEventListener('keydown', function (e) { if (e.key === 'Enter') i.blur(); });
-        cell.appendChild(i); i.focus(); i.select();
+        cell.appendChild(i); i.focus(); if (i.select) i.select();
       });
       show();
     }
     function table() {
       tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
-      var hd = el('div', 'horaireSheetRow horaireSheetHead'); hd.appendChild(el('span', 'horaireSheetCell', tr('Variable')));
-      sc.forEach(function (s) { var h = el('span', 'horaireSheetCell scHead', tr(s.nom)); h.style.color = TONE[s.nom] || ''; hd.appendChild(h); }); hd.appendChild(el('span', 'horaireSheetCell')); hd.appendChild(el('span', 'horaireSheetCell')); tblRef.appendChild(hd);
+      var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable')));
+      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', tr(s.nom))); }); hd.appendChild(el('span', 'scCell')); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
-        var row = el('div', 'horaireSheetRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
-        var c0 = el('span', 'horaireSheetCell'); edit(c0, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); row.appendChild(c0);
+        var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
+        var c0 = el('span', 'scCell scName'); edit(c0, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); row.appendChild(c0);
         sc.forEach(function (s) {
-          var c = el('span', 'horaireSheetCell horaireSheetNum');
+          var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
           edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true);
           row.appendChild(c);
         });
-        var cv = el('span', 'horaireSheetCell scChevCell'), cb = el('button', 'scChevBtn'); cb.type = 'button'; cb.setAttribute('aria-label', tr('Détails')); cb.setAttribute('aria-expanded', ouvert.indexOf(v) >= 0 ? 'true' : 'false'); cb.appendChild(el('span', 'cmpChev' + (ouvert.indexOf(v) >= 0 ? ' open' : ''))); cb.addEventListener('click', function () { var p = ouvert.indexOf(v); if (p >= 0) ouvert.splice(p, 1); else ouvert.push(v); table(); }); cv.appendChild(cb); row.appendChild(cv); // flèche à droite (R21) : la ligne se déroule sur place (R36)
-        var rc = el('span', 'horaireSheetCell horaireSheetRemove'); // même retrait que les tableaux du module Horaire : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
+        var cv = el('span', 'scCell scChevCell'), cb = el('button', 'scChevBtn'); cb.type = 'button'; cb.setAttribute('aria-label', tr('Détails')); cb.setAttribute('aria-expanded', ouvert.indexOf(v) >= 0 ? 'true' : 'false'); cb.appendChild(el('span', 'cmpChev' + (ouvert.indexOf(v) >= 0 ? ' open' : ''))); cb.addEventListener('click', function () { var p = ouvert.indexOf(v); if (p >= 0) ouvert.splice(p, 1); else ouvert.push(v); table(); }); cv.appendChild(cb); row.appendChild(cv); // flèche à droite (R21) : la ligne se déroule sur place (R36)
+        var rc = el('span', 'scCell scRemoveCell'); // retrait comme partout : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; vars().splice(vars().indexOf(v), 1); table(); changed(); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
-        if (ouvert.indexOf(v) >= 0) { // détail unique : la date à partir de laquelle la variable porte sa valeur, propre à chaque scénario ; tiret = le scénario ne la change pas
-          var dr = el('div', 'horaireSheetRow scDetail'); dr.appendChild(el('span', 'horaireSheetCell scDetailLbl', tr('À partir de')));
-          sc.forEach(function (s) {
-            var c = el('span', 'horaireSheetCell horaireSheetNum');
-            edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c);
-          }); dr.appendChild(el('span', 'horaireSheetCell')); dr.appendChild(el('span', 'horaireSheetCell')); tblRef.appendChild(dr);
+        if (ouvert.indexOf(v) >= 0) { // détail unique, plus discret : la date à partir de laquelle la variable porte sa valeur, propre à chaque scénario ; tiret = le scénario ne la change pas
+          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('À partir de')));
+          sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
+          dr.appendChild(el('span', 'scCell')); dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
     }
     function draw() {
       box.textContent = '';
-      box.appendChild(field('scTitle', m.nom, tr('Nom du modèle'), function (v) { m.nom = v; }, tr('Nom du modèle')));
-      tblRef = el('div', 'horaireSheet scTable'); box.appendChild(tblRef); table();
+      var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom du modèle'); t.setAttribute('aria-label', tr('Nom du modèle')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
+      t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
+      tblRef = el('div', 'scTable'); box.appendChild(tblRef); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
       var panel = el('div', 'scPanel hidden');
-      add.addEventListener('click', function () { if (opts && opts.domaines) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); })); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); var ins = tblRef.querySelectorAll('.horaireSheetRow:last-child .horaireSheetCell:first-child'); if (ins.length) ins[ins.length - 1].click(); });
+      add.addEventListener('click', function () { if (opts && opts.domaines) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); })); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); });
       box.appendChild(add); box.appendChild(panel); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
-      box.appendChild(el('div', 'otLabel', tr('Courbe tracée')));
-      sel = el('select', 'otModIn'); sel.setAttribute('aria-label', tr('Courbe tracée')); sel.addEventListener('change', function () { m.donnees.trace = sel.value; changed(); }); box.appendChild(sel);
-      function num(label, key, ph) { box.appendChild(el('div', 'otLabel', label)); var i = el('input', 'otModIn'); i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.placeholder = ph; i.setAttribute('aria-label', label); i.value = m.donnees[key] == null ? '' : m.donnees[key]; i.addEventListener('input', function () { if (i.value === '') delete m.donnees[key]; else m.donnees[key] = Number(i.value); changed(); }); box.appendChild(i); }
-      num(tr('Durée en mois'), 'mois', String(TMT.boucle.MOIS)); num(tr('Montant à atteindre (facultatif)'), 'seuil', '1 000 000');
-      var res = el('div', 'otNote scRes'); box.appendChild(res); resRef = res;
-      refresh();
     }
     draw();
-    return { node: box, refresh: refresh };
+    return { node: box, refresh: function () {}, titre: titre };
   }
   TMT.scenarios = { cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

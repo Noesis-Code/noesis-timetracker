@@ -209,7 +209,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibNIc svg { width: 100%; height: 100%; }
 :root.otBibOpen #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
 /* Modèle : tableau variables × scénarios et une phrase par scénario */
-.scResLine { margin: 4px 0; }
 
 /* Maquette v4 option C (22 déc. 2026) : rangée [+] [Analyse | Modèle] [lettre de fréquence] [N] ; la feuille s'arrête au-dessus de la barre, qui reste visible et touchable ; le N ouvre la discussion au-dessus de la feuille. */
 .otTime { min-width: 44px; width: var(--bar-h, 52px); padding: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; }
@@ -229,24 +228,38 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLibName { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otLibMeta { font-size: 13px; color: var(--text-light); }
 /* Page d'un modèle : le nom est le titre (champ en place) ; le tableau reprend les classes .horaireSheet* du module Horaire (R29), seul le gabarit des colonnes change. */
-.scEd input.scTitle { backdrop-filter: none; -webkit-backdrop-filter: none; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 8px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; }
-.scEd input.scTitle:focus { outline: 0; border-bottom: 1px solid var(--purple); }
-.scTable.horaireSheet { min-width: 0; grid-template-columns: minmax(96px, 1.5fr) repeat(3, minmax(0, 1fr)) 32px 44px; margin-bottom: 8px; }
-.scTable .horaireSheetCell:first-child { justify-content: flex-start; padding: 0 12px; }
-.scTable .horaireSheetCell { padding: 0 8px; }
-.scTable .scHead { justify-content: flex-end; font-weight: 600; font-size: 11px; padding: 0 2px; }
-.scDash { color: var(--text-light); opacity: .5; }
-.scTable .horaireSheetRemove { padding: 0; justify-content: center; }
-.scResLine { margin-top: 4px; }
 
 /* « + Variable » : les cases de domaine apparaissent juste dessous ; Client et Team grisés « Bientôt » (pas de données). */
 .scPanel { margin: 8px 0; }
 .otTile.vol.dis { opacity: .45; cursor: default; }
 .otTileSoon { display: block; font-size: 11px; color: var(--text-light); }
-.scChevCell { justify-content: center; padding: 0; }
+
+/* Page d'un modèle, design « bulles » (maquette v15, 22 déc. 2026) : lignes de verre arrondies ; les valeurs à écrire sont en violet, sans contour ni case ; en-têtes blancs (rouge/blanc/vert seulement sur les courbes du graphique). */
+.otSheet.otBib .cmpSheetBody { border-top: 0; }
+:root .otSheet .otTitleSearch input.scTitle { background: transparent; width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; }
+:root .otSheet .otTitleSearch input.scTitle:focus { outline: 0; }
+.scTable { display: grid; grid-template-columns: minmax(100px, 1.7fr) repeat(3, minmax(0, .9fr)) 28px 40px; row-gap: 8px; margin-bottom: 12px; }
+.scRow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 48px; border-radius: 16px; background: var(--glass-calm-bg); }
+.scHeadRow { background: none; min-height: 32px; font-size: 11px; font-weight: 600; color: var(--text); }
+.scCell { min-width: 0; min-height: 44px; padding: 0 4px; display: flex; align-items: center; box-sizing: border-box; }
+.scName { padding-left: 14px; overflow-wrap: anywhere; line-height: 1.2; color: var(--text); overflow: hidden; }
+.scNum { justify-content: flex-end; font-variant-numeric: tabular-nums; color: var(--purple); }
+.scHead { justify-content: flex-end; color: var(--text); }
+.scEdit { cursor: text; }
+:root .scTable .scIn { background: transparent; min-width: 0; width: 100%; height: 36px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: inherit; font-size: 15px; color: var(--purple); text-align: right; color-scheme: dark; }
+.scName .scIn { text-align: left; color: var(--text); }
+.scIn:focus { outline: 0; }
+.scDash { color: var(--text-light); opacity: .55; }
+.scChevCell, .scRemoveCell { justify-content: center; padding: 0; }
 .scChevBtn { width: 32px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-light); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .scChevBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-/* détails d'une variable : en retrait, fond plus léger, texte plus petit (ce ne sont pas des variables) */
-.scTable .scDetail { background: rgba(243, 238, 232, .03); font-size: 12px; color: var(--text-light); }
-.scTable .scDetail .horaireSheetCell { min-height: 36px; }
-.scTable .scDetail .scDetailLbl { padding-left: 24px; }
+.scDetail { margin-left: 12px; min-height: 36px; background: rgba(243, 238, 232, .03); font-size: 12px; color: var(--text-light); } /* détails de la variable : en retrait, fond plus léger, texte plus petit */
+.scDetail .scCell { min-height: 36px; }
+.scDetail .scName { color: var(--text-light); }
+/* barre du bas de la Bibliothèque : le bouton (à gauche du N) a la forme du bouton « Bibliothèque » */
+.otBibBar { position: fixed; left: 16px; bottom: 16px; z-index: 202; display: none; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otBibBar.on { display: flex; }
+.otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
+.otBibBarMk { color: var(--purple); font-weight: 700; }
+:root.otBibOpen .otSheet.on { padding-bottom: 88px; }
+.otLibCard { border: 0; background: var(--glass-calm-bg); }
