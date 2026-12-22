@@ -936,7 +936,7 @@
     var sc = TMT.scenarios, base = base0 != null ? base0 : JSON.stringify(sc.corps(m)), msg = el('div', 'otNote hidden'), save = cta(tr('Enregistrer'), 'cmpBtnInactif');
     function changed() { save.classList.toggle('cmpBtnInactif', JSON.stringify(sc.corps(m)) === base); kick(); }
     scPut(m);
-    var ed = sc.editor(m, changed);
+    var ed = sc.editor(m, changed, { domaines: domainesPanel });
     save.addEventListener('click', function () {
       if (save.classList.contains('cmpBtnInactif')) return;
       TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } modLibrary(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
@@ -945,6 +945,52 @@
     var body = [ed.node, msg];
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', '', body, [row]); changed();
+  }
+  // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
+  var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="compta"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];
+  var CAPV = [['net', 'Capital net', false], ['revenus', 'Revenus', true], ['depenses', 'Dépenses', true], ['exceptionnel', 'Montant exceptionnel', false]];
+  function domainesPanel(box, add, pris) {
+    var S = { d: null, k: null, act: null, pole: null, sec: null };
+    function uniq(n) { var b = n, i = 2; while (pris.indexOf(n) >= 0) n = b + ' ' + (i++); return n; }
+    function draw() {
+      box.textContent = ''; var row = el('div', 'otTiles vol');
+      DOMS.forEach(function (m) {
+        var b = el('button', 'otTile vol' + (S.d === m[0] ? ' on' : '') + (m[3] ? '' : ' dis')), src = document.querySelector(m[2]); b.type = 'button'; b.setAttribute('aria-pressed', S.d === m[0] ? 'true' : 'false'); b.setAttribute('aria-label', tr(m[1]));
+        if (!m[3]) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+        if (src && src.cloneNode) { var ic = src.cloneNode(true); ic.setAttribute('class', 'otVolIcon'); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
+        b.appendChild(el('span', 'otTileName', tr(m[1]))); if (!m[3]) b.appendChild(el('span', 'otTileSoon', tr('Bientôt')));
+        b.addEventListener('click', function () { S = { d: m[0], k: m[0] === 'temps' ? 'heures' : null, act: null, pole: null, sec: null }; draw(); }); row.appendChild(b);
+      });
+      box.appendChild(row); if (!S.d) return;
+      var portee = S.d === 'temps' || (S.d === 'capital' && S.k && CAPV.filter(function (c) { return c[0] === S.k; })[0][2]);
+      if (S.d === 'capital') {
+        var vt = el('div', 'otTiles'); CAPV.forEach(function (c, i) { vt.appendChild(tileEl({ id: 'cv' + c[0], mid: 'cv' + c[0], name: tr(c[1]), color: MCOL[i % MCOL.length] }, S.k === c[0], false, function () { S.k = c[0]; if (!c[2]) { S.act = S.pole = S.sec = null; } draw(); })); });
+        box.appendChild(el('div', 'otLabel otSubLabel', tr('Capital'))); box.appendChild(vt); window.requestAnimationFrame(function () { fitTiles(vt); });
+      }
+      if (portee) {
+        var at = el('div', 'otTiles'), a0 = null; st.acts.forEach(function (a) { if (a.id === S.act) a0 = a; });
+        st.acts.forEach(function (a) { at.appendChild(tileEl({ id: a.id, mid: 'da' + a.id, name: a.name, color: a.color }, S.act === a.id, false, function () { S.act = S.act === a.id ? null : a.id; S.pole = S.sec = null; draw(); })); });
+        box.appendChild(el('div', 'otLabel otSubLabel', tr('Activités'))); box.appendChild(at); window.requestAnimationFrame(function () { fitTiles(at); });
+        var cs = a0 ? catsOf(a0.id) : [], c0 = null;
+        if (cs.length) {
+          var pt = el('div', 'otTiles'); cs.forEach(function (c, i) { if (c.key === S.pole) c0 = c; var col = (TMT.poleColor && a0.color ? TMT.poleColor(a0.color, i) : a0.color) || ''; pt.appendChild(tileEl({ id: c.key, mid: 'dp' + a0.id + '_' + i, name: c.label, color: col }, S.pole === c.key, false, function () { S.pole = S.pole === c.key ? null : c.key; S.sec = null; draw(); })); });
+          box.appendChild(el('div', 'otLabel otSubLabel', tr('Pôles'))); box.appendChild(pt); window.requestAnimationFrame(function () { fitTiles(pt); });
+        }
+        if (c0 && (c0.secteurs || []).length) {
+          var xt = el('div', 'otTiles'); c0.secteurs.forEach(function (x) { xt.appendChild(tileEl({ id: x.key, mid: 'ds' + a0.id + '_' + x.key, name: x.label, color: a0.color }, S.sec === x.key, false, function () { S.sec = S.sec === x.key ? null : x.key; draw(); })); });
+          box.appendChild(el('div', 'otLabel otSubLabel', tr('Secteurs'))); box.appendChild(xt); window.requestAnimationFrame(function () { fitTiles(xt); });
+        }
+      }
+      if (!S.k) return;
+      var go = cta(tr('Ajouter'), '', function () {
+        var base = S.d === 'temps' ? tr('Heures') : tr(CAPV.filter(function (c) { return c[0] === S.k; })[0][1]), a1 = null, p1 = null, x1 = null;
+        st.acts.forEach(function (a) { if (a.id === S.act) a1 = a; }); if (a1) catsOf(a1.id).forEach(function (c) { if (c.key === S.pole) { p1 = c; (c.secteurs || []).forEach(function (x) { if (x.key === S.sec) x1 = x; }); } });
+        var nom = uniq(base + (a1 ? ' — ' + a1.name : '') + (p1 ? ' — ' + p1.label : '') + (x1 ? ' — ' + x1.label : '')), src = { d: S.d, k: S.k }; if (S.act != null) src.act = S.act; if (S.pole) src.pole = S.pole; if (S.sec) src.sec = S.sec;
+        add({ nom: nom, formule: '', src: src });
+      });
+      box.appendChild(go);
+    }
+    draw();
   }
   function showScenario(m) { scPut(m); kick(); } // « Afficher au graphique » depuis la fenêtre Noèsis
 

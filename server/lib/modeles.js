@@ -52,9 +52,14 @@ function nettoyer(body, ancien) {
     const n = String((v && v.nom) || '').trim().slice(0, 60), f = String((v && v.formule) == null ? '' : v.formule).trim().slice(0, 300);
     if (!n && !f) return; // ligne laissée vide
     if (!n) throw bad('Chaque variable a un nom.');
-    variables.push(v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }); // enr : variable enregistrée choisie comme point de départ ; sinon hypothèse du modèle
+    const o = v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }; // enr : ancienne variable « point de départ »
+    const sr = v && v.src; // variable venue d'un volet (Temps, Capital) : on ne garde que le domaine, la variable, l'activité, le pôle et le secteur choisis
+    if (sr && typeof sr === 'object' && ['temps', 'capital'].includes(sr.d) && /^[a-z]{2,20}$/.test(String(sr.k || ''))) {
+      o.src = { d: sr.d, k: String(sr.k) }; if (Number.isInteger(sr.act)) o.src.act = sr.act; if (sr.pole) o.src.pole = String(sr.pole).slice(0, 60); if (sr.sec) o.src.sec = String(sr.sec).slice(0, 60);
+    }
+    variables.push(o);
   });
-  const err = boucle.verifier(variables, { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
+  const err = boucle.verifier(variables.filter((v) => v.formule || !v.src), { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
   const donnees = { variables };
   const tr = String(d.trace || '').trim(); if (tr && variables.some((v) => boucle.norm(v.nom) === boucle.norm(tr))) donnees.trace = tr;
   const mois = Math.round(Number(d.mois)); if (mois >= 1 && mois <= 360 && mois !== boucle.MOIS) donnees.mois = mois;

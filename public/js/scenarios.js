@@ -23,7 +23,7 @@
   function copie(m) { var c = JSON.parse(JSON.stringify(m)); c.id = null; c.nom = (c.nom || '') + ' ' + tr('(copie)'); delete c.updatedAt; return c; }
   // Corps envoyé au serveur : lignes vides retirées, rien d'autre.
   function corps(m) {
-    var d = m.donnees || {}, o = { variables: (d.variables || []).filter(function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; return x; }) };
+    var d = m.donnees || {}, o = { variables: (d.variables || []).filter(function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; if (v.src) x.src = v.src; return x; }) };
     if (d.scenarios && d.scenarios.length) o.scenarios = d.scenarios.slice(0, 3).map(function (s) { var v = {}; Object.keys(s.valeurs || {}).forEach(function (k) { var x = s.valeurs[k]; if (x !== '' && x != null && isFinite(Number(x))) v[k] = Number(x); }); return { nom: s.nom, valeurs: v }; });
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
     return { nom: m.nom, donnees: o };
@@ -107,8 +107,9 @@
       box.appendChild(field('scTitle', m.nom, tr('Nom du modèle'), function (v) { m.nom = v; }, tr('Nom du modèle')));
       tblRef = el('div', 'horaireSheet scTable'); box.appendChild(tblRef); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
-      add.addEventListener('click', function () { if (opts && opts.ajout) { opts.ajout(function (v) { vars().push(v); table(); changed(); }); return; } vars().push({ nom: '', formule: '' }); table(); changed(); var ins = tblRef.querySelectorAll('.horaireSheetRow:last-child .horaireSheetCell:first-child'); if (ins.length) ins[ins.length - 1].click(); });
-      box.appendChild(add);
+      var panel = el('div', 'scPanel hidden');
+      add.addEventListener('click', function () { if (opts && opts.domaines) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); })); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); var ins = tblRef.querySelectorAll('.horaireSheetRow:last-child .horaireSheetCell:first-child'); if (ins.length) ins[ins.length - 1].click(); });
+      box.appendChild(add); box.appendChild(panel); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
       box.appendChild(el('div', 'otLabel', tr('Courbe tracée')));
       sel = el('select', 'otModIn'); sel.setAttribute('aria-label', tr('Courbe tracée')); sel.addEventListener('change', function () { m.donnees.trace = sel.value; changed(); }); box.appendChild(sel);
       function num(label, key, ph) { box.appendChild(el('div', 'otLabel', label)); var i = el('input', 'otModIn'); i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.placeholder = ph; i.setAttribute('aria-label', label); i.value = m.donnees[key] == null ? '' : m.donnees[key]; i.addEventListener('input', function () { if (i.value === '') delete m.donnees[key]; else m.donnees[key] = Number(i.value); changed(); }); box.appendChild(i); }

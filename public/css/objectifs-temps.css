@@ -238,3 +238,8 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scDash { color: var(--text-light); opacity: .5; }
 .scTable .horaireSheetRemove { padding: 0; justify-content: center; }
 .scResLine { margin-top: 4px; }
+
+/* « + Variable » : les cases de domaine apparaissent juste dessous ; Client et Team grisés « Bientôt » (pas de données). */
+.scPanel { margin: 8px 0; }
+.otTile.vol.dis { opacity: .45; cursor: default; }
+.otTileSoon { display: block; font-size: 11px; color: var(--text-light); }
