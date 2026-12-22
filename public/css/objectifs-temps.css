@@ -266,7 +266,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLibCard { border: 0; border-radius: var(--radius-xl); background: var(--glass-calm-bg); }
 
 /* Fond de la Bibliothèque = fond OPAQUE de la Discussion (une seule définition : --fond-opaque, css/discussion-noesis.css) */
-.otSheet.otBib, .otSheet:has(.scTitle) { background: var(--fond-opaque); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.otSheet.otBib, .otSheet:has(.scTitle) { background: var(--fond-opaque); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } /* exactement le fond du pop-up de la Discussion : même jeton, ni ombre, ni bordure, ni flou */
 .otBibBar.dis { display: none; }
 .otDiscPage { flex: 1; min-height: 0; position: relative; margin-bottom: -88px; }
 .otDiscPage.hidden { display: none; }
