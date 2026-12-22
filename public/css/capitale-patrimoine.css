@@ -1,0 +1,21 @@
+/* Capitale, lot 4 « Patrimoine » (public/js/capitale-patrimoine.js) : mise en page seulement. Composants partagés : .capRev* (anneau, légende, filtre) de capitale-revenu.css, .cmpGlass, .cmpSepRow,
+   .tasksFilter*, .comptaField. Jetons seulement (--purple en nuances d'opacité : UNE teinte), aucune couleur nouvelle. Espacements 8/12/16/24, cibles 44 px, texte 13 px minimum. */
+.capPatFilters { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.capPatFilter { position: relative; }
+.capPatFilter .capRevScopeBtn { padding: 0 4px; color: var(--text-light); }
+.capRevScopePanel.capPatPanel { transform: none; min-width: 220px; max-width: calc(100vw - 32px); max-height: 56vh; overflow-y: auto; }
+.capPatFilter--sector .capRevScopePanel.capPatPanel { left: 0; right: auto; }
+.capPatFilter--place .capRevScopePanel.capPatPanel { left: auto; right: 0; }
+.capPatCard { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radius-lg); margin-bottom: 8px; }
+.capPatTitle { margin: 0; padding: 0; }
+.capPatList { display: flex; flex-direction: column; }
+.capPatRow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px; box-sizing: border-box; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
+.capPatMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.capPatMain > .capLight { font-size: 14px; font-weight: 400; }
+.capPatVal { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.capPatVal > .capLight { font-size: 14px; }
+.capPatCat .capPatVal { flex-direction: row; }
+.capRevChev.capPatChevOpen { transform: rotate(90deg); }
+.capPatInner { padding: 0 0 8px 24px; }
+.capPatInner .capPatRow { min-height: 56px; }
+.capPatItem { display: flex; flex-direction: column; }

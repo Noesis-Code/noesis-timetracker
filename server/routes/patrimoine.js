@@ -15,6 +15,7 @@ const handle = (res, fn) => {
 const idOf = (req) => (/^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : NaN);
 
 router.get('/patrimoine', (req, res) => handle(res, () => ({ accounts: p.listAccounts(req.userId), shares: p.ownShares(req.userId), people: p.people(req.userId), received: p.received(req.userId) })));
+router.get('/patrimoine/summary', (req, res) => handle(res, () => p.summary(req.userId, { sector: req.query.sector, place: req.query.place })));
 router.post('/patrimoine/accounts', (req, res) => handle(res, () => p.addAccount(req.userId, req.body || {}, 'manuel')));
 router.post('/patrimoine/import', (req, res) => handle(res, () => p.importRows(req.userId, (req.body || {}).rows)));
 router.post('/patrimoine/suggest', (req, res) => handle(res, () => p.suggest((req.body || {}).text)));

@@ -12,7 +12,7 @@
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var DAYS_SHORT = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   var GRANS = [['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']];
-  var SHADES = [1, .7, .5, .38, .3]; // nuances de la MÊME teinte (opacité du violet), jamais une autre couleur
+  var SHADES = [1, .7, .5, .38, .3, .24, .18, .14]; // nuances de la MÊME teinte (opacité du violet), jamais une autre couleur
   var R = { gran: 'week', ref: null, act: null, data: null, error: '', loading: false, scopeOpen: false, host: null, seq: 0 };
 
   function C() { return TMT.capitale; }
@@ -144,7 +144,7 @@
     hist.addEventListener('click', openHistory); h.appendChild(hist);
   }
   document.addEventListener('click', function () { if (R.scopeOpen) { R.scopeOpen = false; paint(); } });
-  TMT.capitaleRevenu = { mount: function (host) { R.host = host; paint(); }, load: load };
+  TMT.capitaleRevenu = { mount: function (host) { R.host = host; paint(); }, load: load, ring: ring, shades: SHADES }; // ring et shades : réutilisés par l'anneau du Patrimoine (lot 4)
 
   // ---------- Fenêtre « Quart du … » (14) ----------
   function localParts(iso) { var d = new Date(iso); return { date: isoOf(d), t: pad(d.getHours()) + '.' + pad(d.getMinutes()) + '.' + pad(d.getSeconds()) }; }

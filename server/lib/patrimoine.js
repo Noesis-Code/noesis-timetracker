@@ -34,19 +34,52 @@ CREATE TABLE IF NOT EXISTS patrimoine_share_accounts (
 );
 `);
 
+// Capitale lot 4 (22 déc. 2026) : colonnes ADDITIVES (secteur, lieu, achat, date d'achat, mise à jour de la valeur) et types propres (cash, crypto, actions).
+// Migration idempotente : les colonnes ne sont ajoutées qu'une fois ; les comptes « Cash », « Crypto » et « Actions » créés par la répartition de paie (lot 3)
+// ne changent de type qu'à ce moment-là, sans toucher ni à leur nom, ni à leur montant, ni à leur quantité.
+{
+  const cols = db.prepare('PRAGMA table_info(patrimoine_accounts)').all().map((c) => c.name);
+  if (!cols.includes('sector')) {
+    db.exec('BEGIN');
+    try {
+      db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN sector TEXT');
+      db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN place TEXT');
+      db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN purchaseCents INTEGER');
+      db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN purchasedAt TEXT');
+      db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN valueUpdatedAt TEXT');
+      db.exec("UPDATE patrimoine_accounts SET kind = 'cash' WHERE kind = 'autre' AND name = 'Cash'");
+      db.exec("UPDATE patrimoine_accounts SET kind = 'crypto' WHERE kind = 'autre' AND name = 'Crypto'");
+      db.exec("UPDATE patrimoine_accounts SET kind = 'actions' WHERE kind = 'invest' AND name = 'Actions'");
+      db.exec("UPDATE patrimoine_accounts SET place = 'physique' WHERE kind IN ('or', 'pieces', 'cash', 'autre')");
+      db.exec('UPDATE patrimoine_accounts SET valueUpdatedAt = createdAt');
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+  }
+}
+
 function tx(fn) {
   db.exec('BEGIN');
   try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 class PatrimoineError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const KINDS = ['bank', 'invest', 'or', 'pieces', 'autre'];
+const KINDS = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'autre'];
+const PHYSICAL = ['or', 'pieces', 'cash', 'autre']; // lieu « Physique » par défaut
+// Secteurs généraux (11) et lieux de stockage : listes fermées, libellés affichés tels quels (« CELI »).
+const SECTORS = { consommation: 'Consommation', energie: 'Énergie', finance: 'Finance', immobilier: 'Immobilier', industrie: 'Industrie', matieres: 'Matières premières', minier: 'Minier',
+  sante: 'Santé', services: 'Services publics', technologie: 'Technologie', telecom: 'Télécommunications' };
+const PLACES = { physique: 'Physique', celi: 'CELI', reer: 'REER', cri: 'CRI', reee: 'REEE' };
+const KIND_ORDER = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'autre'];
+const KIND_LABELS = { bank: 'Compte bancaire', invest: 'Investissement', actions: 'Actions', or: 'Or', pieces: 'Pièces', cash: 'Cash', crypto: 'Crypto', autre: 'Autres' };
+const coll = new Intl.Collator('fr', { sensitivity: 'base' }); // ordre alphabétique, accents ignorés
 const MAX_CENTS = 100000000000; // 1 G$
 const MAX_ACCOUNTS = 200;
 
-const view = (r) => ({ id: r.id, name: r.name, kind: r.kind, qty: r.qty, valueCents: r.valueCents, source: r.source });
+const view = (r) => ({ id: r.id, name: r.name, kind: r.kind, qty: r.qty, valueCents: r.valueCents, source: r.source,
+  sector: r.sector || null, place: r.place || null, purchaseCents: r.purchaseCents == null ? null : r.purchaseCents, purchasedAt: r.purchasedAt || null, valueUpdatedAt: r.valueUpdatedAt || null });
 function listAccounts(userId) { return db.prepare('SELECT * FROM patrimoine_accounts WHERE userId = ? ORDER BY id').all(userId).map(view); }
 
-function clean(a) {
+// `cur` = le compte actuel (modification) : un champ ABSENT de la demande garde sa valeur (la répartition de paie ne touche que le montant et la quantité).
+function clean(a, cur) {
   const name = typeof a.name === 'string' ? a.name.trim() : '';
   if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) throw new PatrimoineError(400, 'Nom invalide.');
   if (!KINDS.includes(a.kind)) throw new PatrimoineError(400, 'Type invalide.');
@@ -57,13 +90,28 @@ function clean(a) {
     qty = Number(a.qty);
     if (!Number.isFinite(qty) || qty <= 0 || qty > 1e9) throw new PatrimoineError(400, 'Quantité invalide.');
   }
-  return { name, kind: a.kind, qty, valueCents: v };
+  const given = (k) => a[k] !== undefined;
+  const pick = (k) => (given(k) ? a[k] : (cur ? cur[k] : undefined));
+  let sector = pick('sector'); if (sector === '' || sector === undefined) sector = null;
+  if (sector !== null && !Object.prototype.hasOwnProperty.call(SECTORS, sector)) throw new PatrimoineError(400, 'Secteur invalide.');
+  let place = pick('place'); if (place === '') place = null;
+  if (place === undefined) place = PHYSICAL.includes(a.kind) ? 'physique' : null;
+  if (place !== null && !Object.prototype.hasOwnProperty.call(PLACES, place)) throw new PatrimoineError(400, 'Lieu invalide.');
+  let purchaseCents = pick('purchaseCents'); if (purchaseCents === undefined || purchaseCents === '') purchaseCents = null;
+  if (purchaseCents !== null && (!Number.isInteger(purchaseCents) || purchaseCents < 0 || purchaseCents > MAX_CENTS)) throw new PatrimoineError(400, 'Valeur à l’achat invalide.');
+  let purchasedAt = pick('purchasedAt'); if (purchasedAt === undefined || purchasedAt === '') purchasedAt = null;
+  if (purchasedAt !== null) {
+    const ok = typeof purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(purchasedAt) && new Date(purchasedAt + 'T00:00:00Z').toISOString().slice(0, 10) === purchasedAt && purchasedAt >= '1900-01-01' && purchasedAt <= new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    if (!ok) throw new PatrimoineError(400, 'Date d’achat invalide.');
+  }
+  return { name, kind: a.kind, qty, valueCents: v, sector, place, purchaseCents, purchasedAt };
 }
 function addAccount(userId, a, source) {
   if (db.prepare('SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n >= MAX_ACCOUNTS) throw new PatrimoineError(409, 'Limite de ' + MAX_ACCOUNTS + ' comptes atteinte.');
   const c = clean(a);
-  const info = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(userId, c.name, c.kind, c.qty, c.valueCents, source === 'import' ? 'import' : 'manuel', new Date().toISOString());
+  const now = new Date().toISOString();
+  const info = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, c.name, c.kind, c.qty, c.valueCents, source === 'import' ? 'import' : 'manuel', now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now);
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(Number(info.lastInsertRowid)));
 }
 function importRows(userId, rows) {
@@ -71,21 +119,44 @@ function importRows(userId, rows) {
   const cleaned = rows.map(clean); // tout ou rien : une ligne invalide refuse l'ensemble
   const n = db.prepare('SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n;
   if (n + cleaned.length > MAX_ACCOUNTS) throw new PatrimoineError(409, 'Limite de ' + MAX_ACCOUNTS + ' comptes atteinte.');
-  const ins = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt) VALUES (?, ?, ?, ?, ?, \'import\', ?)');
+  const ins = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt) VALUES (?, ?, ?, ?, ?, \'import\', ?, ?, ?, ?, ?, ?)');
   const now = new Date().toISOString();
-  tx(() => cleaned.forEach((c) => ins.run(userId, c.name, c.kind, c.qty, c.valueCents, now)));
+  tx(() => cleaned.forEach((c) => ins.run(userId, c.name, c.kind, c.qty, c.valueCents, now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now)));
   return listAccounts(userId);
 }
 function updateAccount(userId, id, a) {
-  const c = clean(a);
-  const r = db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = ?, valueCents = ? WHERE id = ? AND userId = ?').run(c.name, c.kind, c.qty, c.valueCents, id, userId);
-  if (!r.changes) throw new PatrimoineError(404, 'Compte introuvable.');
+  const cur = db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ? AND userId = ?').get(id, userId);
+  if (!cur) throw new PatrimoineError(404, 'Compte introuvable.');
+  const c = clean(a, cur);
+  const stamp = c.valueCents !== cur.valueCents || !cur.valueUpdatedAt ? new Date().toISOString() : cur.valueUpdatedAt; // « Mis à jour » : la date de la dernière saisie de la valeur
+  db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = ?, valueCents = ?, sector = ?, place = ?, purchaseCents = ?, purchasedAt = ?, valueUpdatedAt = ? WHERE id = ? AND userId = ?')
+    .run(c.name, c.kind, c.qty, c.valueCents, c.sector, c.place, c.purchaseCents, c.purchasedAt, stamp, id, userId);
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(id));
 }
 function removeAccount(userId, id) {
   const r = db.prepare('DELETE FROM patrimoine_accounts WHERE id = ? AND userId = ?').run(id, userId); // le retrait sort aussi le compte de tout partage (cascade)
   if (!r.changes) throw new PatrimoineError(404, 'Compte introuvable.');
   return { ok: true };
+}
+
+// ---- Vue Patrimoine (anneau + filtres secteur et lieu) ----
+// Les menus ne proposent que les secteurs et lieux qui ont au moins un compte ou actif ; « Sans secteur » toujours en dernier. Sans filtre : une ligne par type ; avec un filtre : les comptes eux-mêmes.
+function summary(userId, q) {
+  q = q || {};
+  const all = listAccounts(userId);
+  const sectorId = (a) => a.sector || 'none';
+  const sectors = [...new Set(all.map(sectorId))].filter((k) => k !== 'none').sort((x, y) => coll.compare(SECTORS[x], SECTORS[y])).map((k) => ({ id: k, label: SECTORS[k] }));
+  if (all.some((a) => !a.sector)) sectors.push({ id: 'none', label: 'Sans secteur' });
+  const placeIds = [...new Set(all.map((a) => a.place).filter(Boolean))];
+  const places = Object.keys(PLACES).filter((k) => placeIds.includes(k)).map((k) => ({ id: k, label: PLACES[k] }));
+  const sector = typeof q.sector === 'string' && sectors.some((s) => s.id === q.sector) ? q.sector : '';
+  const place = typeof q.place === 'string' && places.some((p) => p.id === q.place) ? q.place : '';
+  const accounts = all.filter((a) => (!sector || sectorId(a) === sector) && (!place || a.place === place));
+  const categories = KIND_ORDER.map((k) => {
+    const mine = accounts.filter((a) => a.kind === k);
+    return { kind: k, label: KIND_LABELS[k], count: mine.length, valueCents: mine.reduce((t, a) => t + a.valueCents, 0) };
+  }).filter((c) => c.count > 0);
+  return { sector, place, sectors, places, totalCents: accounts.reduce((t, a) => t + a.valueCents, 0), categories, accounts };
 }
 
 // ---- Aide « Noèsis » à la saisie d'un actif libre : proposition locale (aucun appel externe), jamais enregistrée sans validation. ----
@@ -160,4 +231,4 @@ function received(userId) {
   });
 }
 
-module.exports = { PatrimoineError, KINDS, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received };
+module.exports = { PatrimoineError, KINDS, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received };
