@@ -7,11 +7,11 @@
   else (root.TMT = root.TMT || {}).boucle = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var MAX_VARIABLES = 60, MAX_FORMULE = 300, MOIS = 18, MOIS_MAX = 120;
+  var MAX_VARIABLES = 60, MAX_FORMULE = 300, MOIS = 18, MOIS_MAX = 360;
 
   function norm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\u2212/g, '-').replace(/\s+/g, ' ').trim(); }
   var isAlnum = function (c) { return !!c && /[a-z0-9_]/.test(c); };
-  var FONCTIONS = { arrondi: 'round', round: 'round', min: 'min', max: 'max' };
+  var FONCTIONS = { arrondi: 'round', round: 'round', min: 'min', max: 'max', si: 'if', if: 'if' };
 
   function arrondi(x, n) { var k = Math.pow(10, n || 0), s = x < 0 ? -1 : 1; return s * Math.round(Math.abs(x) * k + 1e-9) / k; } // comme le tableur : la moitié s'arrondit vers l'extérieur
 
@@ -22,7 +22,13 @@
     if (e.length > MAX_FORMULE) return { erreur: 'Formule trop longue.' };
     function ws() { while (e[i] === ' ') i++; }
     function fail(m) { var x = new Error(m); x.bad = true; throw x; }
-    function expr() {
+    function expr() { // comparaison (> < >= <= =) : 1 si vraie, 0 sinon ; sert dans SI(condition; alors; sinon)
+      var a = add(); ws();
+      var m = /^(>=|<=|>|<|=)/.exec(e.slice(i));
+      if (m) { i += m[0].length; a = { t: m[0], a: a, b: add() }; }
+      return a;
+    }
+    function add() {
       var a = term(); ws();
       while (e[i] === '+' || e[i] === '-') { var op = e[i++], b = term(); a = { t: op, a: a, b: b }; ws(); }
       return a;
@@ -39,6 +45,7 @@
       if (i >= e.length) fail('Formule incomplète.');
       if (e[i] === '(') { i++; var a = expr(); ws(); if (e[i] !== ')') fail('Parenthèse fermante manquante.'); i++; return a; }
       var k, m;
+      if (/^mois(?![a-z0-9_])/.test(e.slice(i)) && names.indexOf('mois') < 0) { i += 4; return { t: 'mois' }; } // « mois » = le numéro du mois (1, 2, 3…), sauf si la personne a sa propre variable de ce nom
       for (k = 0; k < sorted.length; k++) { // nom de variable : le plus long d'abord
         var n = sorted[k]; if (!n || e.substr(i, n.length) !== n || isAlnum(e[i + n.length])) continue;
         if (isAlnum(e[i - 1]) && isAlnum(n[0])) continue;
@@ -49,13 +56,14 @@
         var f = FONCTIONS[m[0]]; i += m[0].length; ws(); i++; var args = []; ws();
         if (e[i] !== ')') { for (;;) { args.push(expr()); ws(); if (e[i] === ';') { i++; continue; } break; } }
         ws(); if (e[i] !== ')') fail('Parenthèse fermante manquante.'); i++;
+        if (f === 'if' && args.length !== 3) fail('SI(condition; alors; sinon) attend 3 éléments.');
         if (f === 'round' && (args.length < 1 || args.length > 2)) fail('ARRONDI(valeur;décimales) attend 1 ou 2 éléments.');
         if ((f === 'min' || f === 'max') && args.length < 1) fail(m[0].toUpperCase() + ' attend au moins une valeur.');
         return { t: 'fn', f: f, args: args };
       }
       m = /^\d+([.,]\d+)?|^[.,]\d+/.exec(e.slice(i));
       if (m) { i += m[0].length; return { t: 'num', v: parseFloat(m[0].replace(',', '.')) }; }
-      m = /^[^\s+\-*\/()%;\u00d7\u00f7]+(?: [^\s+\-*\/()%;\u00d7\u00f7]+)*/.exec(e.slice(i));
+      m = /^[^\s+\-*\/()%;<>=\u00d7\u00f7]+(?: [^\s+\-*\/()%;<>=\u00d7\u00f7]+)*/.exec(e.slice(i));
       fail('Nom inconnu : « ' + (m ? m[0].split(' ').slice(0, 3).join(' ') : e[i]) + ' ».');
     }
     try { var ast = expr(); ws(); if (i < e.length) fail('Je ne comprends pas « ' + e.slice(i, i + 12) + ' ».'); return { ast: ast, refs: refs }; }
@@ -66,6 +74,12 @@
     switch (n.t) {
       case 'num': return n.v;
       case 'var': return n.n === self ? prev[n.n] : cur[n.n];
+      case 'mois': return cur.__m;
+      case '>': return ev(n.a, cur, prev, self) > ev(n.b, cur, prev, self) ? 1 : 0;
+      case '<': return ev(n.a, cur, prev, self) < ev(n.b, cur, prev, self) ? 1 : 0;
+      case '>=': return ev(n.a, cur, prev, self) >= ev(n.b, cur, prev, self) ? 1 : 0;
+      case '<=': return ev(n.a, cur, prev, self) <= ev(n.b, cur, prev, self) ? 1 : 0;
+      case '=': return Math.abs(ev(n.a, cur, prev, self) - ev(n.b, cur, prev, self)) < 1e-9 ? 1 : 0;
       case 'neg': return -ev(n.a, cur, prev, self);
       case '%': return ev(n.a, cur, prev, self) / 100;
       case '+': return ev(n.a, cur, prev, self) + ev(n.b, cur, prev, self);
@@ -73,6 +87,7 @@
       case '*': return ev(n.a, cur, prev, self) * ev(n.b, cur, prev, self);
       case '/': var d = ev(n.b, cur, prev, self); return d === 0 ? NaN : ev(n.a, cur, prev, self) / d;
       case 'fn':
+        if (n.f === 'if') return ev(n.args[0], cur, prev, self) ? ev(n.args[1], cur, prev, self) : ev(n.args[2], cur, prev, self);
         var v = n.args.map(function (a) { return ev(a, cur, prev, self); });
         if (n.f === 'round') return arrondi(v[0], v[1]);
         return n.f === 'min' ? Math.min.apply(null, v) : Math.max.apply(null, v);
@@ -107,7 +122,7 @@
     ordre = ordre.filter(function (k) { return !byNorm[k].ko; }); // une boucle repérée après coup retire ses membres
     var prev = {}; names.forEach(function (k) { prev[k] = 0; res.series[byNorm[k].nom] = []; });
     for (var m = 0; m < N; m++) {
-      var cur = {};
+      var cur = { __m: m + 1 };
       ordre.forEach(function (k) { var x = ev(byNorm[k].ast, cur, prev, k); cur[k] = Number.isFinite(x) ? x : NaN; });
       names.forEach(function (k) { var ok = !byNorm[k].ko && Number.isFinite(cur[k]); res.series[byNorm[k].nom].push(ok ? cur[k] : null); prev[k] = ok ? cur[k] : NaN; });
     }
@@ -127,6 +142,13 @@
     if (!vs.length) return null;
     var t = sc.donnees.trace && vs.filter(function (v) { return norm(v.nom) === norm(sc.donnees.trace); })[0];
     return (t || vs[vs.length - 1]).nom;
+  }
+  // Premier mois où la courbe tracée atteint le seuil : { i, date } ou null (seuil absent, jamais atteint).
+  function atteint(sc, calc) {
+    var d = (sc && sc.donnees) || {}, seuil = Number(d.seuil), nom = tracee(sc), s = nom && calc && calc.series[nom];
+    if (!s || d.seuil == null || d.seuil === '' || !Number.isFinite(seuil)) return null;
+    for (var k = 0; k < s.length; k++) if (s[k] != null && s[k] >= seuil) return { i: k + 1, date: dates(s.length)[k] };
+    return null;
   }
   // Vérifie un modèle : renvoie le premier message d'erreur « Variable : message » ou null.
   function verifier(variables, opts) {
@@ -158,5 +180,18 @@
     { nom: 'Bénéfice par semaine', formule: 'ARRONDI(Revenu total \u00d7 Marge \u00d7 12 \u00f7 52; 0)' }
   ];
 
-  return { calculer: calculer, compiler: compiler, dates: dates, tracee: tracee, verifier: verifier, norm: norm, EXEMPLE_NOESIS: EXEMPLE_NOESIS, MAX_VARIABLES: MAX_VARIABLES, MOIS: MOIS };
+  // Exemple de finances personnelles (chiffres inventés, à remplacer) : capital qui rend un %, shifts qui diminuent, Noèsis qui monte.
+  var EXEMPLE_FINANCES = [
+    { nom: 'Capital de départ', formule: '50000' },
+    { nom: 'Rendement par an', formule: '7%' },
+    { nom: 'Taux horaire des shifts', formule: '25' },
+    { nom: 'Taux horaire de Noèsis', formule: '40' },
+    { nom: 'Dépenses par mois', formule: '3000' },
+    { nom: 'Heures par semaine sur les shifts', formule: 'SI(mois = 1; 35; MAX(0; Heures par semaine sur les shifts \u2212 0,5))' },
+    { nom: 'Heures par semaine sur Noèsis', formule: 'SI(mois = 1; 5; MIN(40; Heures par semaine sur Noèsis + 0,5))' },
+    { nom: 'Revenu des shifts par mois', formule: 'Heures par semaine sur les shifts \u00d7 Taux horaire des shifts \u00d7 52 \u00f7 12' },
+    { nom: 'Revenu de Noèsis par mois', formule: 'Heures par semaine sur Noèsis \u00d7 Taux horaire de Noèsis \u00d7 52 \u00f7 12' },
+    { nom: 'Capital', formule: 'SI(mois = 1; Capital de départ; Capital \u00d7 (1 + Rendement par an \u00f7 12)) + Revenu des shifts par mois + Revenu de Noèsis par mois \u2212 Dépenses par mois' }
+  ];
+  return { atteint: atteint, EXEMPLE_FINANCES: EXEMPLE_FINANCES, calculer: calculer, compiler: compiler, dates: dates, tracee: tracee, verifier: verifier, norm: norm, EXEMPLE_NOESIS: EXEMPLE_NOESIS, MAX_VARIABLES: MAX_VARIABLES, MOIS: MOIS };
 });

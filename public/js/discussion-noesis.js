@@ -131,7 +131,7 @@
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
     if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
     var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : p.type === 'aller' ? 'Aller à' : 'Contenu'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
-    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Modèle enregistré : balayez vers la gauche pour le voir' : 'Enregistré'))); return box; }
+    if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Scénario enregistré : balayez vers la gauche pour le voir' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
     var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
     ok.type = 'button'; no.type = 'button';

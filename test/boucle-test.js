@@ -42,5 +42,14 @@ ok(B.verifier([{ nom: 'A', formule: '1 +' }]) !== null && B.verifier(B.EXEMPLE_N
 // dates : le premier mois est le mois suivant (janvier 2027 écrit en décembre 2026)
 ok(same(B.dates(3, '2026-12-22'), ['2027-01-01', '2027-02-01', '2027-03-01']), 'dates des mois');
 ok(same(B.dates(2, '2026-11-05'), ['2026-12-01', '2027-01-01']), 'dates : passage d\'année');
+// finances personnelles : capital, rendement, transition des shifts vers Noèsis, seuil
+const fin = B.calculer(B.EXEMPLE_FINANCES, { mois: 240 }), S = fin.series;
+ok(!Object.keys(fin.erreurs).length, 'exemple finances sans erreur');
+ok(S['Heures par semaine sur les shifts'][0] === 35 && S['Heures par semaine sur les shifts'][2] === 34 && S['Heures par semaine sur Noèsis'][2] === 6, 'transition : shifts qui baissent, Noèsis qui monte (SI et mois)');
+ok(Math.abs(S['Capital'][0] - (50000 + 35 * 25 * 52 / 12 + 5 * 40 * 52 / 12 - 3000)) < 1e-6, 'capital du mois 1 = départ + revenus − dépenses');
+const att = B.atteint({ donnees: { variables: B.EXEMPLE_FINANCES, trace: 'Capital', seuil: 1000000 } }, fin);
+ok(att && att.i > 1 && S['Capital'][att.i - 1] >= 1000000 && S['Capital'][att.i - 2] < 1000000, 'premier mois à 1 000 000 $ trouvé');
+ok(B.atteint({ donnees: { variables: B.EXEMPLE_FINANCES, trace: 'Capital', seuil: 1e12 } }, fin) === null && B.atteint({ donnees: { variables: B.EXEMPLE_FINANCES } }, fin) === null, 'seuil jamais atteint ou absent : null');
+ok(same(B.calculer([{ nom: 'A', formule: 'SI(mois >= 3; 10; 1)' }], { mois: 4 }).series.A, [1, 1, 10, 10]), 'SI et comparaisons');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

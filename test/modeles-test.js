@@ -33,5 +33,7 @@ ok(ancien.donnees.variables[0].nom === 'Prix d\'Expansion' && ancien.donnees.var
 const mod = M.modifier(A, ancien.id, { nom: 'Ancien', donnees: { variables: [{ nom: 'Prix d\'Expansion', formule: '30' }] } });
 const brut = JSON.parse(db.prepare('SELECT donnees FROM graph_modeles WHERE id = ?').get(ancien.id).donnees);
 ok(mod.donnees.variables[0].formule === '30' && brut.lignes && brut.lignes[0].points.length === 2, 'modifier un ancien modèle : les anciennes lignes datées restent en base (rien perdu)');
+const fi = M.creer(A, { nom: 'Finances', donnees: { variables: boucle.EXEMPLE_FINANCES, trace: 'Capital', mois: 240, seuil: 1000000 } });
+ok(fi.donnees.mois === 240 && fi.donnees.seuil === 1000000, 'durée et seuil enregistrés');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

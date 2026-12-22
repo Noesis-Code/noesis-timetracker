@@ -640,7 +640,7 @@
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
   var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
-  function clampLs(v) { var b = ZB[st.scale] || [ZMIN, ZMAX]; return cl(v, Math.log(b[0]), Math.log(b[1])); }
+  function clampLs(v) { var b = ZB[st.scale] || [ZMIN, ZMAX]; return cl(v, Math.log(b[0]), Math.log(st.model && st.scale === 'A' ? Math.max(b[1], 26000) : b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
@@ -934,16 +934,16 @@
       var col = TONES[i % TONES.length], dash = DASHES[Math.floor(i / TONES.length) % DASHES.length], q = x.pts.map(function (p) { return [c.pos(p.d), bot - (bot - top) * ((p.v - lo) / (hi - lo))]; });
       if (q.length) {
         out += '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:' + col + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' points="' + q.map(function (a) { return a[0].toFixed(1) + ',' + a[1].toFixed(1); }).join(' ') + '"/>';
-        var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + fmtA(x.pts[x.pts.length - 1].v) + '</text>';
+        var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + '</text>';
       }
-      out += '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 12 + 16 * i) + '" font-size="11" style="fill:' + col + '">' + esc((x.sc.nom || tr('Sans nom')) + ' · ' + x.nom) + '</text>';
+      out += '<text class="otTl" x="' + (c.pL + 4) + '" y="' + (c.yTop + 12 + 16 * i) + '" font-size="11" style="fill:' + col + '">' + esc((x.sc.nom || tr('Sans nom')) + ' · ' + x.nom + (TMT.scenarios.phrase(x.sc) ? ' · ' + TMT.scenarios.phrase(x.sc).replace(/\.$/, '') : '')) + '</text>';
     });
     return out;
   }
   function modLibrary() {
     closeBand();
     modLoad().then(function () {
-      var nodes = [el('div', 'otSub', tr('Modèles'))], list = el('div', 'cmpList');
+      var nodes = [el('div', 'otSub', tr('Scénarios'))], list = el('div', 'cmpList');
       (st.modeles || []).forEach(function (m) {
         var b = el('button', 'otOpt otModRow'); b.type = 'button';
         b.appendChild(el('span', 'otModName', m.nom)); b.appendChild(el('span', 'otNote otModSub', (function (n) { return n + ' ' + tr(n === 1 ? 'variable' : 'variables'); })(((m.donnees && m.donnees.variables) || []).length)));
@@ -952,11 +952,11 @@
         var ed = el('button', 'cmpEdit otModEd'); ed.type = 'button'; ed.setAttribute('aria-label', tr('Modifier')); ed.innerHTML = TMT.ui.editIcon(); ed.addEventListener('click', function (e) { e.stopPropagation(); modEdit(JSON.parse(JSON.stringify(m))); });
         b.appendChild(ed); list.appendChild(b);
       });
-      if ((st.modeles || []).length) nodes.push(list); else nodes.push(el('div', 'otNote', tr('Aucun modèle. Crée le premier.')));
-      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau modèle')));
+      if ((st.modeles || []).length) nodes.push(list); else nodes.push(el('div', 'otNote', tr('Aucun scénario. Créez le premier.')));
+      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Nouveau scénario')));
       add.addEventListener('click', function () { modEdit(TMT.scenarios.vide()); });
       nodes.push(add);
-      showSheet('mod', tr('Modèles'), nodes, []);
+      showSheet('mod', tr('Scénarios'), nodes, []);
     });
   }
   function modEdit(m, base0) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; Enregistrer gris tant que rien n'a changé (R35)
@@ -970,8 +970,8 @@
     });
     var row = el('div', 'otFootRow'); row.appendChild(save); row.appendChild(cta(tr('Copier'), '', function () { modEdit(sc.copie(m), ''); })); // Enregistrer et Copier sur une ligne : le corps garde la place des variables
     var body = [ed.node, msg];
-    if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
-    showSheet('mod', m.id ? m.nom : tr('Nouveau modèle'), body, [row]); changed();
+    if (m.id) body.push(cta(tr('Supprimer ce scénario'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce scénario ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
+    showSheet('mod', m.id ? m.nom : tr('Nouveau scénario'), body, [row]); changed();
   }
   function showScenario(m) { scPut(m); kick(); } // « Afficher au graphique » depuis la fenêtre Noèsis
 
