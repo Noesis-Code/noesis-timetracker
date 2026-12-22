@@ -1,0 +1,85 @@
+/* Module « Trade » (Trade 2, lot 4, 22 déc. 2026) : page plein écran #trade2Page (public/js/trade2.js). Composants partagés de css/composants.css (.cmpClose, .cmpSubTabs, .cmpSeg, .cmpBtn,
+   .cmpAdd, .cmpRemove, .cmpGlass, .cmpBlockTitle, .cmpSepRow, .cmpChev, .cmpConfirmVeil/.cmpConfirmCard, TMT.ui.confirm) et camembert .pie* de styles.css ; ici seulement la mise en page.
+   Jetons seulement, aucune couleur en dur (gain = --good-text, perte = --danger, R12). Espacements 8/12/16/24. Sous la barre des volets (z-index 40 < 50) : elle reste visible. */
+#trade2Page { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+#trade2Page.hidden { display: none; }
+#trade2Page .hidden { display: none; }
+.trade2Header { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; padding: var(--top-inset) 16px 8px; }
+.trade2Header .menuBtn { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
+.trade2Header .menuBtn svg { width: 22px; height: 22px; }
+.trade2Body { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 8px 16px calc(52px + max(16px, env(safe-area-inset-bottom)) + 12px + 52px + 24px); } /* bas : barre des volets (52 px) + bouton de synchronisation (52 px) + marges, rien ne passe dessous */
+.trade2Body > * { flex-shrink: 0; } /* le corps défile : aucune section ne s'écrase (les onglets défilants .cmpSubTabs tombaient à 0 px) */
+.t2Loading, .t2Empty { margin: 0; padding: 24px 0; text-align: center; color: var(--text-light); }
+.t2Msg { margin: 0; font-size: 13px; color: var(--text-light); }
+.t2Msg.err { color: var(--danger); }
+.trade2Body .cmpSubTabs, .trade2Body .cmpSeg { margin: 0; }
+:root:root:root .trade2Body .cmpSeg { margin: 0; }
+
+/* Total : grand chiffre (Oura) sur un verre calme */
+.t2Total { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--radius-lg); }
+.t2Total small { font-size: 13px; color: var(--text-light); }
+.t2Total b { font-size: 28px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* Lignes : un verre, des traits pleine largeur (R22), la dernière sans trait (R51) */
+.t2Status b { font-size: 20px; }
+.t2List { display: flex; flex-direction: column; border-radius: var(--radius-lg); overflow: hidden; }
+.t2Row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; box-sizing: border-box; padding: 8px 16px; margin: 0; background: none; border: 0; border-radius: 0; font: inherit; color: var(--text); text-align: left; }
+button.t2Row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.t2Row:focus-visible, .t2Link:focus-visible, .t2Fab:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.t2Main, .t2End { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.t2Main b, .t2End b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2Main span, .t2End span { font-size: 13px; color: var(--text-light); }
+.t2End { align-items: flex-end; flex: none; text-align: right; }
+.t2Row > .cmpChev { flex: none; }
+.t2Row .t2Main { flex: 1; }
+.t2Pos { color: var(--good-text) !important; }
+.t2Neg { color: var(--danger) !important; }
+.t2Group { display: flex; flex-direction: column; gap: 8px; }
+.t2Group > .cmpBlockTitle { padding-bottom: 0; }
+
+/* Répartition : aperçu des trois plus grosses positions, puis camembert au design de l'app (.pie*, styles.css) */
+.t2Head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.t2Head > .cmpBlockTitle { padding: 0; }
+.t2Link { min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--link-blue); cursor: pointer; white-space: nowrap; }
+#trade2Page .pieWrap, .t2Card .pieWrap { gap: 16px; }
+#trade2Page .pieChartArea { max-width: 220px; }
+#trade2Page .pieCenterLabel { font-size: 13px; }
+#trade2Page .pieLegendValue, #trade2Page .pieLegendRow { font-size: 13px; }
+#trade2Page .pieLegendRow { min-height: 28px; }
+
+/* Mise en route */
+.t2Welcome { display: flex; flex-direction: column; gap: 16px; }
+.t2Welcome h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.t2Welcome p { margin: 0; color: var(--text-light); line-height: 1.45; }
+
+/* Champs et fenêtres (pop-ups centrés à ✕, R13/R18 ; Enregistrer décollé, R50) */
+.t2Card { max-height: calc(100dvh - 32px - 84px); overflow: hidden; }
+.t2CardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.t2CardHead > .cmpBlockTitle { flex: 1; padding: 0; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2CardHead > .cmpClose { margin-left: auto; }
+.t2CardHead .cmpEdit { flex: none; }
+.t2CardBody { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; }
+.t2CardBody .cmpGlass { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; } /* jamais une carte dans une carte (R6) : dans la fenêtre, lignes et chiffres reposent sur son verre */
+.t2CardBody .t2Total { padding: 0; }
+.t2CardBody .t2Row { padding-left: 0; padding-right: 0; }
+.t2CardBody .t2PurchaseRow > .t2Row { padding-right: 12px; }
+.t2Field { display: flex; flex-direction: column; gap: 4px; }
+.t2FieldLabel { font-size: 13px; color: var(--text-light); }
+.t2Field input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 0; border-radius: var(--radius-md); font: inherit; font-size: 15px; color: var(--text); }
+.t2Fields { display: flex; flex-direction: column; gap: 16px; }
+.t2Fields > .cmpSeg { margin: 0; }
+.t2Note { margin: 0; font-size: 13px; color: var(--text-light); line-height: 1.45; }
+.t2Danger { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--danger); }
+.t2PurchaseRow { display: flex; align-items: center; }
+.t2PurchaseRow > .t2Row { flex: 1; min-width: 0; }
+.t2PurchaseRow > .cmpRemove { margin: 0 24px 0 0; }
+
+/* Bouton flottant de synchronisation : en bas à gauche, AU-DESSUS de la barre des volets (52 px + marge) ; jamais sur la barre ni sur le bouton de l'assistant (à droite de la barre) */
+.t2Fab { position: fixed; z-index: 41; left: 16px; bottom: calc(52px + max(16px, env(safe-area-inset-bottom)) + 12px); width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--purple); color: var(--on-action); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.t2Fab[hidden] { display: none; }
+.t2Fab svg { width: 24px; height: 24px; }
+.t2Fab.busy svg { animation: t2Spin 1s linear infinite; }
+.t2Fab:disabled { background: var(--btn-idle-bg); color: var(--btn-idle-fg); cursor: default; }
+@keyframes t2Spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .t2Fab.busy svg { animation: none; } }
+.modulesNoHandle { visibility: hidden; } /* ligne « Trade » de Réglages > Modules : même colonne que les volets, sans poignée */

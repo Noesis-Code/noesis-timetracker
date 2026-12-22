@@ -6,7 +6,7 @@
   'use strict';
   var TMT = window.TMT = window.TMT || {};
   var tr = function (s) { return typeof window.t === 'function' ? window.t(s) : s; };
-  var state = null, loadedFor = null, tradeAllowed = false, horaireAllowed = false; // Horaire : refusé tant que le serveur n'a pas répondu (jamais proposé par défaut à un compte individuel)
+  var state = null, loadedFor = null, tradeAllowed = false, trade2Allowed = false, horaireAllowed = false; // Horaire : refusé tant que le serveur n'a pas répondu (jamais proposé par défaut à un compte individuel)
   var CACHE_KEY = 'noesis_modules';
   // Dernier état connu (démarrage hors ligne / avant la réponse du serveur) : évite un flash d'interface masquée ou non.
   // Un état où ni Chrono (stats), ni Feuille de route (roadmap), ni Horaire n'est actif n'est jamais valide (le serveur le refuse) : traité comme « tout actif ».
@@ -27,7 +27,7 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(tr(d.error || 'Erreur.')); throw e; } return d; }); },
         function (e) { try { e.message = tr('Connexion impossible. Réessayez.'); } catch (e2) {} throw e; }); // coupure réseau : plus de « Load failed » brut
   }
-  function on(id) { return id === 'core' || !state || state[id] !== false; }
+  function on(id) { if (id === 'trade2') return !!state && state.trade2 === true; return id === 'core' || !state || state[id] !== false; } // Trade (trade2) : éteint par défaut, jamais actif sans réponse du serveur
   // Onglets de la barre du bas : Activité = noyau ; ensemble « Temps » = onglets Chrono ET Stats ensemble ; le reste = son module.
   function tabOn(tab) {
     if (tab === 'chrono') return on('stats');
@@ -135,6 +135,16 @@
         onMoveTo: function () {}
       });
     });
+    if (trade2Allowed) { // module « Trade » (Trade 2) : réservé aux comptes autorisés ; l'interrupteur l'allume, sa ligne apparaît alors dans le tiroir (barre-volets.js)
+      var t2 = document.createElement('div'); t2.className = 'notifRow';
+      var t2h = document.createElement('span'); t2h.className = 'activityDragHandle modulesNoHandle'; t2h.textContent = '≡'; t2h.setAttribute('aria-hidden', 'true'); // même colonne que les autres lignes, sans glisser (Trade n'est pas un volet de la barre)
+      var t2l = document.createElement('span'); t2l.className = 'notifRowLabel modulesRowLabel'; t2l.textContent = tr('Trade');
+      var t2s = document.createElement('label'); t2s.className = 'toggleSwitch';
+      var t2i = document.createElement('input'); t2i.type = 'checkbox'; t2i.checked = on('trade2'); t2i.setAttribute('role', 'switch'); t2i.setAttribute('aria-label', tr('Trade'));
+      var t2t = document.createElement('span'); t2t.className = 'toggleSwitchTrack';
+      t2i.addEventListener('change', function () { setMsg(''); TMT.modules.setTrade2(t2i.checked).then(function (r) { if (!r.ok) setMsg(r.message); }); });
+      t2s.appendChild(t2i); t2s.appendChild(t2t); t2.appendChild(t2h); t2.appendChild(t2l); t2.appendChild(t2s); rows.appendChild(t2);
+    }
     box.appendChild(rows);
   }
 
@@ -168,7 +178,7 @@
     var id = pid();
     // Toujours rafraîchi depuis le serveur, même avec un cache. Réponse inutilisable (tout coupé) = tout actif ; échec = on garde le dernier état valide et on réessaie.
     return call('GET').then(function (d) {
-      state = usable(d.modules) ? d.modules : null; tradeAllowed = !!d.tradeAllowed; horaireAllowed = d.horaireAllowed === true; loadedFor = id; loadFails = 0; remember(); apply(); openFirstTab(); paint(); return state;
+      state = usable(d.modules) ? d.modules : null; tradeAllowed = !!d.tradeAllowed; trade2Allowed = Array.isArray(d.list) && d.list.some(function (m) { return m && m.id === 'trade2'; }); horaireAllowed = d.horaireAllowed === true; loadedFor = id; loadFails = 0; remember(); apply(); openFirstTab(); paint(); return state;
     }).catch(function () { if (loadFails++ < 30) setTimeout(function () { if (loadedFor !== pid()) load(); }, Math.min(2000 * loadFails, 6000)); return null; }); // serveur indisponible (déploiement) : on réessaie pendant ~3 min, la barre se complète dès la réponse
   }
   var loadFails = 0;
@@ -189,6 +199,20 @@
     // Horaire : comptes entreprise seulement (réponse du serveur ; inconnu = permis jusqu'au chargement).
     horaireAllowed: function () { return horaireAllowed; },
     tradeOn: function () { return !!state && state.trade === true; },
+    trade2Allowed: function () { return trade2Allowed; },
+    // Allume / éteint le module « Trade » (Trade 2) ; éteint : la page se ferme, les données sont conservées. Même retour que setTrade.
+    setTrade2: function (v) {
+      return call('PUT', { modules: { trade2: !!v } }).then(function (d) {
+        state = d.modules; remember(); apply();
+        if (!v && typeof TMT.closeTrade2 === 'function') TMT.closeTrade2();
+        paint(); return { ok: true };
+      }).catch(function (e) {
+        paint();
+        var offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        var net = !e || e instanceof TypeError || !e.message;
+        return { ok: false, message: offline ? tr('Hors ligne — connectez-vous à internet pour continuer.') : net ? tr('Trade est indisponible.') : tr(e.message) };
+      });
+    },
     // Connecte / déconnecte l'extension Trade Tracker (retrait : la page Trade se ferme, ses données sont conservées).
     // Renvoie { ok } ou { ok: false, message } (message clair : hors ligne, réseau, refus du serveur) ; l'appelant l'affiche, rien ne bloque.
     setTrade: function (v) {
@@ -230,7 +254,7 @@
   var loading = false;
   setInterval(function () {
     var p = pid();
-    if (!p) { if (loadedFor) { loadedFor = null; state = null; horaireAllowed = false; tradeAllowed = false; openedFirst = false; apply(); } return; }
+    if (!p) { if (loadedFor) { loadedFor = null; state = null; horaireAllowed = false; tradeAllowed = false; trade2Allowed = false; openedFirst = false; apply(); } return; }
     if (loadedFor === p || loading) return;
     loading = true; load().then(function () { loading = false; }, function () { loading = false; });
   }, 1000);
