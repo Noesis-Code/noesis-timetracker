@@ -148,7 +148,7 @@
     row.appendChild(ok); row.appendChild(no); box.appendChild(row); return box;
   }
   // Zone d'écriture : le texte grandit vers le haut jusqu'à 120 px, puis défile dans la cellule.
-  function fit() { var t = ui.text; t.style.height = 'auto'; var h = Math.min(t.scrollHeight, 120); t.style.height = Math.max(36, h) + 'px'; t.style.overflowY = t.scrollHeight > 120 ? 'auto' : 'hidden'; }
+  function fit() { var t = ui.text; t.style.height = 'auto'; var h = Math.min(t.scrollHeight, 120); t.style.height = Math.max(emb ? 40 : 36, h) + 'px'; t.style.overflowY = t.scrollHeight > 120 ? 'auto' : 'hidden'; }
   // Clavier ouvert : la fenêtre se cale sur la zone visible, la barre d'écriture reste au-dessus du clavier.
   var kbBase = 0, kbW = 0;
   function kb() {
