@@ -98,7 +98,8 @@
           edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; var n0 = String(v.nom || '').trim(); if (t === '' || !isFinite(Number(t))) delete s.valeurs[n0]; else s.valeurs[n0] = Number(t); if (live) changed(); }, true);
           row.appendChild(c);
         });
-        var rc = el('span', 'horaireSheetCell horaireSheetRemove'), rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer')); rm.addEventListener('click', function () { vars().splice(vars().indexOf(v), 1); table(); changed(); }); rc.appendChild(rm); row.appendChild(rc);
+        var rc = el('span', 'horaireSheetCell horaireSheetRemove'); // même retrait que les tableaux du module Horaire : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
+        rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; vars().splice(vars().indexOf(v), 1); table(); changed(); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
       });
     }
