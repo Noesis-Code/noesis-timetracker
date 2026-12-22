@@ -150,6 +150,7 @@ P.capitale_shifts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // 
 P.capitale_paie = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 3 : fréquence de paie par activité (mode, jours, dates)
 P.capitale_payouts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // une paie échue (période, statut, montants par type)
 P.capitale_payout_lines = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // répartition validée d'une paie (type, destination, montant)
+P.capitale_prefs = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 5 : réglages globaux (arrondi, période, couleur, activités liées)
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
 P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
