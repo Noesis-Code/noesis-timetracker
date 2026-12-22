@@ -1,8 +1,10 @@
-// MODÈLES du graphique Position (18 déc. 2026, décision d'Émilien) : un modèle = un tableau nommé et enregistré (lignes = sources de revenus, pertes…, points = date + valeur), projeté en courbes dans le volet Graphique.
-// Aucune valeur par défaut : un modèle n'existe que si la personne l'a créé. Données privées de la personne (effacées avec le compte, exportées avec ses données).
-// Forme : { lignes: [{ nom, points: [{ d: 'AAAA-MM-JJ', v: nombre }] }] }. Les leviers de la Prévision viendront dans un lot ultérieur.
+// MODÈLES du graphique (22 déc. 2026, « Simulation boucle ») : un modèle = un nom + des variables sur mesure { nom, formule } calculées mois par mois (public/js/boucle.js, même fichier que le navigateur).
+// Aucune date, aucune valeur par défaut : un modèle n'existe que si la personne l'a créé. Données privées (effacées avec le compte, exportées avec ses données).
+// Forme : { variables: [{ nom, formule }], trace?: 'nom de la variable tracée', mois?: 18 }.
+// Anciens modèles (18 déc.) { lignes: [{ nom, points: [{ d, v }] }] } : jamais perdus — la ligne `lignes` reste telle quelle en base et la lecture en tire des variables (valeur du dernier point).
 const crypto = require('crypto');
 const db = require('../db');
+const boucle = require('../../public/js/boucle');
 
 db.exec(`CREATE TABLE IF NOT EXISTS graph_modeles (
   id TEXT PRIMARY KEY,
@@ -17,12 +19,16 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_graph_modeles_user ON graph_modeles (use
 const MAX_MODELES = 50, MAX_LIGNES = 30, MAX_POINTS = 400;
 const bad = (msg) => Object.assign(new Error(msg), { statusCode: 400 });
 
-function nettoyer(body) {
-  const nom = String((body && body.nom) || '').trim().slice(0, 60);
-  if (!nom) throw bad('Donne un nom au modèle.');
-  const src = body && body.donnees && Array.isArray(body.donnees.lignes) ? body.donnees.lignes : [];
+function variablesDe(donnees) {
+  if (Array.isArray(donnees.variables)) return donnees.variables;
+  return (Array.isArray(donnees.lignes) ? donnees.lignes : []).map((l) => { // ancien modèle : une ligne = une variable à valeur fixe (son dernier point)
+    const pts = (l.points || []).slice().sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+    return { nom: l.nom, formule: pts.length ? String(pts[pts.length - 1].v) : '0' };
+  });
+}
+function nettoyerLignes(src) { // format d'avant (encore accepté d'un ancien écran en cache)
   if (src.length > MAX_LIGNES) throw bad('Trop de lignes.');
-  const lignes = src.map((l) => {
+  return src.map((l) => {
     const n = String((l && l.nom) || '').trim().slice(0, 60);
     if (!n) throw bad('Chaque ligne a un nom.');
     const pts = Array.isArray(l.points) ? l.points : [];
@@ -34,9 +40,28 @@ function nettoyer(body) {
     }).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     return { nom: n, points };
   });
-  return { nom, donnees: { lignes } };
 }
-const sortie = (r) => ({ id: r.id, nom: r.nom, donnees: JSON.parse(r.donnees), updatedAt: r.updatedAt });
+function nettoyer(body, ancien) {
+  const nom = String((body && body.nom) || '').trim().slice(0, 60);
+  if (!nom) throw bad('Donne un nom au modèle.');
+  const d = (body && body.donnees) || {};
+  if (!Array.isArray(d.variables)) { const o = { lignes: nettoyerLignes(Array.isArray(d.lignes) ? d.lignes : []) }; return { nom, donnees: o }; }
+  if (d.variables.length > boucle.MAX_VARIABLES) throw bad('Trop de variables.');
+  const variables = [];
+  d.variables.forEach((v) => {
+    const n = String((v && v.nom) || '').trim().slice(0, 60), f = String((v && v.formule) == null ? '' : v.formule).trim().slice(0, 300);
+    if (!n && !f) return; // ligne laissée vide
+    if (!n) throw bad('Chaque variable a un nom.');
+    variables.push({ nom: n, formule: f });
+  });
+  const err = boucle.verifier(variables); if (err) throw bad(err);
+  const donnees = { variables };
+  const tr = String(d.trace || '').trim(); if (tr && variables.some((v) => boucle.norm(v.nom) === boucle.norm(tr))) donnees.trace = tr;
+  const mois = Math.round(Number(d.mois)); if (mois >= 1 && mois <= 120 && mois !== boucle.MOIS) donnees.mois = mois;
+  if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
+  return { nom, donnees };
+}
+const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d); return { id: r.id, nom: r.nom, donnees: Object.assign({}, d, { variables: v }), updatedAt: r.updatedAt }; };
 
 function lister(userId) { return db.prepare('SELECT * FROM graph_modeles WHERE userId = ? ORDER BY updatedAt DESC').all(userId).map(sortie); }
 function creer(userId, body) {
@@ -47,7 +72,7 @@ function creer(userId, body) {
 }
 function modifier(userId, id, body) {
   if (!db.prepare('SELECT 1 FROM graph_modeles WHERE id = ? AND userId = ?').get(id, userId)) throw Object.assign(new Error('Modèle introuvable.'), { statusCode: 404 });
-  const m = nettoyer(body);
+  const m = nettoyer(body, JSON.parse(db.prepare('SELECT donnees FROM graph_modeles WHERE id = ?').get(id).donnees));
   db.prepare('UPDATE graph_modeles SET nom = ?, donnees = ?, updatedAt = ? WHERE id = ? AND userId = ?').run(m.nom, JSON.stringify(m.donnees), new Date().toISOString(), id, userId);
   return sortie(db.prepare('SELECT * FROM graph_modeles WHERE id = ?').get(id));
 }

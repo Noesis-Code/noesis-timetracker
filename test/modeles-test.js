@@ -21,5 +21,17 @@ ok(M.modifier(A, m.id, { nom: 'Renommé', donnees: { lignes: [] } }).nom === 'Re
 ok(e(() => M.supprimer(B, m.id)) === 404, 'supprimer chez un autre compte : 404');
 M.supprimer(A, m.id);
 ok(M.lister(A).length === 0, 'suppression');
+// « Simulation boucle » (22 déc. 2026) : variables sur mesure, sans date ; anciens modèles conservés
+const boucle = require('../public/js/boucle');
+const n1 = M.creer(A, { nom: 'Boucle', donnees: { variables: boucle.EXEMPLE_NOESIS, trace: 'Clients actifs' } });
+ok(n1.donnees.variables.length === boucle.EXEMPLE_NOESIS.length && n1.donnees.trace === 'Clients actifs', 'modèle à variables enregistré (sans date), courbe choisie gardée');
+ok(e(() => M.creer(A, { nom: 'x', donnees: { variables: [{ nom: 'A', formule: 'B + 1' }] } })) === 400, 'formule avec nom inconnu refusée');
+ok(e(() => M.creer(A, { nom: 'x', donnees: { variables: [{ nom: '', formule: '5' }] } })) === 400, 'variable sans nom refusée');
+ok(M.creer(A, { nom: 'Vide', donnees: { variables: [{ nom: '', formule: '' }, { nom: 'Prix', formule: '25' }] } }).donnees.variables.length === 1, 'ligne laissée vide ignorée');
+const ancien = M.creer(A, { nom: 'Ancien', donnees: { lignes: [{ nom: 'Prix d\'Expansion', points: [{ d: '2026-12-01', v: 20 }, { d: '2026-12-20', v: 25 }] }] } });
+ok(ancien.donnees.variables[0].nom === 'Prix d\'Expansion' && ancien.donnees.variables[0].formule === '25', 'ancien modèle lu comme variable (valeur du dernier point)');
+const mod = M.modifier(A, ancien.id, { nom: 'Ancien', donnees: { variables: [{ nom: 'Prix d\'Expansion', formule: '30' }] } });
+const brut = JSON.parse(db.prepare('SELECT donnees FROM graph_modeles WHERE id = ?').get(ancien.id).donnees);
+ok(mod.donnees.variables[0].formule === '30' && brut.lignes && brut.lignes[0].points.length === 2, 'modifier un ancien modèle : les anciennes lignes datées restent en base (rien perdu)');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

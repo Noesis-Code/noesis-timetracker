@@ -34,6 +34,7 @@
 /* Feuilles du bas (exception décidée par Émilien le 7 déc. 2026, valable pour les paramètres du graphique) : verre commun .cmpGlass, titre centré, ✕ rond en haut à droite, gros bouton en bas, sans poignée. */
 .otDim { position: fixed; inset: 0; z-index: 200; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .otDim.on { opacity: 1; pointer-events: auto; }
+.otDim.otDimClear { background: transparent; }
 .otSheet { position: fixed; left: 50%; bottom: 0; z-index: 201; height: 62%; transform: translate(-50%, 105%); transition: transform .25s; } /* forme, titre, ✕ et corps : composant .cmpSheet (css/composants.css) */
 .otSheet.on { transform: translate(-50%, 0); }
 .otSheetFoot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 24px; }
@@ -164,8 +165,13 @@ html:has(.otWrap:not(.hidden)) body .otWrap { padding-bottom: calc(var(--ar-pad,
 .otModIn::placeholder { color: var(--text-light); }
 .otModIn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otModLine { padding: 16px 0 8px; border-top: 1px solid var(--sep); }
-.otModPt { display: flex; align-items: center; gap: 8px; }
-.otModPt .otModIn { flex: 1; min-width: 0; }
+.otFootRow { display: flex; gap: 8px; width: 100%; }
+.otFootRow .otCta { flex: 1; min-width: 0; width: auto; }
+.scEd ~ .otCta { margin-top: 16px; }
+.scNote { margin: 0 0 8px; min-height: 0; } /* valeur calculée ou erreur sous chaque variable (scenarios.js) */
+.scNote:empty { display: none; }
+select.otModIn { appearance: none; -webkit-appearance: none; }
+.otModRow.on .otNote, .otModRow.on .cmpEdit { color: inherit; opacity: .8; } /* modèle tracé : texte lisible sur la bulle violette */
 .otModRow .otModEd { margin-left: auto; flex: none; position: relative; z-index: 1; } /* ✎ à droite (R21) */
 
 /* Fréquence (19 déc. 2026) : la barre de choix occupe la ligne de la rangée, à la place de l'activité et de la mesure ; la cellule fréquence reste à droite. Choix actif = bulle de verre neutre comme l'onglet actif des volets (jamais violet), inactifs sans fond. */

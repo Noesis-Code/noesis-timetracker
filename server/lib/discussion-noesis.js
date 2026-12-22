@@ -4,6 +4,7 @@
 const db = require('../db');
 const aibudget = require('./aibudget');
 const aimodels = require('./aimodels');
+const boucle = require('../../public/js/boucle');
 const goals = require('./goals');
 const compta = require('./compta');
 const goalstasks = require('./goalstasks');
@@ -88,7 +89,7 @@ const PROTOCOLE = [
   '{"type":"objectif","activityId":N,"niveau":"pole|secteur","pole":"pôle","secteur":"secteur si niveau secteur","titre":"…","fin":"AAAA-MM-JJ","heures_par_semaine":null} — NOUVEL objectif de l\'arbre (case libre seulement ; échéance future, 15 ans au plus) ;',
   '{"type":"objectif_echeance","objectifId":N,"fin":"AAAA-MM-JJ"} — change l\'échéance d\'un objectif existant de la liste ci-dessus (objectifId) ;',
   '{"type":"aller","cible":"temps|graphique|modeles|nouveau_modele|objectifs|taches"} — conduire l\'utilisateur à l\'écran voulu (modeles = bibliothèque des modèles du Graphique ; nouveau_modele = ouvre la fiche vide d\'un nouveau modèle). Disponible depuis n\'importe quel volet.',
-  '{"type":"modele","nouveau":true,"nom":"…","lignes":[{"nom":"…","points":[{"d":"AAAA-MM-JJ","v":25}]}]} — (volet Graphique, aussi sans fiche ouverte) CRÉE un modèle (nouveau:true) ou MODIFIE le modèle ouvert (nouveau:false, seulement s\'il y a une fiche ouverte) : il est enregistré et affiché tout de suite, SANS validation ; l\'utilisateur peut le modifier ou le supprimer ensuite. Donnez le modèle COMPLET (lignes = sources, prix, pertes… ; points = date + valeur, 8 lignes et 24 points par ligne au plus). Pour « crée un modèle avec Expansion à 25 $ » : une ligne « Prix d\'Expansion » avec la date du jour et la valeur 25, sans rien demander. Si une valeur est ambiguë, prenez l\'interprétation la plus probable et dites-la en une ligne (ex. « J\'ai pris 25 $ comme prix d\'Expansion »). Dites que le modèle est créé et enregistré, ne refusez jamais. N\'inventez aucun chiffre non demandé ;',
+  '{"type":"modele","nouveau":true,"nom":"…","variables":[{"nom":"Prix d\'Expansion","formule":"25"}],"trace":"nom de la variable à tracer (facultatif ; sinon la dernière)"} — (volet Graphique, aussi sans fiche ouverte) CRÉE un modèle (nouveau:true) ou MODIFIE le modèle ouvert (nouveau:false, seulement s\'il y a une fiche ouverte) : il est enregistré et tracé tout de suite, SANS validation ; l\'utilisateur peut le modifier ou le supprimer ensuite. Un modèle = des variables SUR MESURE, sans aucune date : chaque variable a un nom et une formule = un nombre (25, 5%) ou une expression avec + − × ÷, parenthèses, %, ARRONDI(x;0), MIN(a;b), MAX(a;b) et les NOMS des autres variables (leur valeur du même mois). Le nom de la variable ELLE-MÊME dans sa formule = sa valeur du mois précédent (0 le premier mois) : c\'est la boucle, ex. « Clients actifs = ARRONDI(Clients actifs × (1 − Départ) + Nouveaux; 0) ». Calcul mois par mois sur 18 mois à partir du mois prochain. Donnez le modèle COMPLET (60 variables au plus, noms uniques, aucune référence à une variable inexistante). Si l\'utilisateur demande la simulation de la boucle de Noèsis, donnez cet exemple tel quel (chiffres inventés, à remplacer par les siens) : ' + JSON.stringify({ variables: boucle.EXEMPLE_NOESIS }) + '. Pour « crée un modèle avec Expansion à 25 $ » : une variable « Prix d\'Expansion » = 25, sans rien demander. Si une valeur est ambiguë, prenez l\'interprétation la plus probable et dites-la en une ligne (ex. « J\'ai pris 25 $ comme prix d\'Expansion »). Dites que le modèle est créé et enregistré, ne refusez jamais. N\'inventez aucun chiffre non demandé ;',
   'Dans le volet Objectifs, discutez de la planification avec l\'utilisateur (but, échéances, charge) avant de proposer ; au plus 3 éléments ACTIONS par réponse. Pour « la dernière session de l\'activité X », utilisez la date et l\'heure du jour et demandez la précision si vous ne pouvez pas la déduire. Dans le texte, dites seulement que vous PROPOSEZ ; l\'utilisateur valide.',
 ].join('\n');
 function objectifsCtx(userId) {
@@ -134,16 +135,18 @@ async function callModel(userId, system, messages) {
   } finally { clearTimeout(timer); }
 }
 
-function cleanModele(a) { // valide un modèle (fiche) : texte court, dates ISO, nombres finis
+function cleanModele(a) { // valide un modèle (fiche) : variables { nom, formule } en texte court ; null si rien ; { erreur } si une formule est fausse
   if (!a || typeof a !== 'object') return null;
-  const nom = String(a.nom == null ? '' : a.nom).trim().slice(0, 80), lignes = [];
-  (Array.isArray(a.lignes) ? a.lignes : []).slice(0, 8).forEach((l) => {
-    if (!l || typeof l !== 'object') return;
-    const pts = [];
-    (Array.isArray(l.points) ? l.points : []).slice(0, 24).forEach((p) => { if (p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.d)) && Number.isFinite(Number(p.v))) pts.push({ d: String(p.d), v: Number(p.v) }); });
-    lignes.push({ nom: String(l.nom == null ? '' : l.nom).trim().slice(0, 80), points: pts });
+  const nom = String(a.nom == null ? '' : a.nom).trim().slice(0, 80), variables = [];
+  (Array.isArray(a.variables) ? a.variables : []).slice(0, boucle.MAX_VARIABLES).forEach((v) => {
+    if (!v || typeof v !== 'object') return;
+    const n = String(v.nom == null ? '' : v.nom).trim().slice(0, 60), f = String(v.formule == null ? '' : v.formule).trim().slice(0, 300);
+    if (n || f) variables.push({ nom: n, formule: f });
   });
-  return lignes.length ? { nom, lignes } : null;
+  if (!variables.length) return null;
+  const erreur = variables.some((v) => !v.nom) ? 'chaque variable a un nom' : boucle.verifier(variables); if (erreur) return { erreur };
+  const out = { nom, variables }, tr = String(a.trace || '').trim().slice(0, 60); if (tr) out.trace = tr;
+  return out;
 }
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const ALLER = ['temps', 'graphique', 'modeles', 'nouveau_modele', 'objectifs', 'taches'];
@@ -162,11 +165,11 @@ function parseActions(userId, raw, tz) {
   if (!m) return { text: raw, proposals: null };
   const text = raw.slice(0, m.index).trim(); let arr;
   try { arr = JSON.parse(m[1]); } catch (e) { return { text, proposals: null }; }
-  const out = [];
+  const out = [], notes = [];
   (Array.isArray(arr) ? arr : []).slice(0, 3).forEach((a) => {
     try {
       if (!a || typeof a !== 'object') return;
-      if (a.type === 'modele') { const mo = cleanModele(a); if (mo) out.push({ type: 'modele', status: 'done', titre: a.nouveau === false ? 'Modèle modifié' : 'Modèle créé', apres: (mo.nom || 'Sans nom') + ' · ' + mo.lignes.length + ' ligne(s) · ' + mo.lignes.reduce((n, l) => n + l.points.length, 0) + ' point(s)', data: Object.assign({ nouveau: a.nouveau !== false }, mo) }); return; }
+      if (a.type === 'modele') { const mo = cleanModele(a); if (mo && mo.erreur) notes.push('Le modèle n’a pas été créé : ' + mo.erreur.replace(/\.$/, '') + '.'); else if (mo) out.push({ type: 'modele', status: 'done', titre: a.nouveau === false ? 'Modèle modifié' : 'Modèle créé', apres: (mo.nom || 'Sans nom') + ' · ' + mo.variables.length + ' variable(s)', data: Object.assign({ nouveau: a.nouveau !== false }, mo) }); return; }
       if (a.type === 'aller') { if (ALLER.includes(a.cible)) out.push({ type: 'aller', cible: a.cible, status: 'pending', titre: 'Ouvrir l’écran', apres: { temps: 'Temps', graphique: 'Graphique', modeles: 'Bibliothèque des modèles', nouveau_modele: 'Nouveau modèle', objectifs: 'Objectifs', taches: 'Tâches' }[a.cible] }); return; }
       if (a.type === 'objectif_echeance') {
         const o = objectifs.liste(userId, 'en_cours').find((x) => x.id === Number(a.objectifId)); if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(String(a.fin)) || a.fin === o.endDate) return;
@@ -203,7 +206,7 @@ function parseActions(userId, raw, tz) {
       }
     } catch (e) { /* proposition écartée */ }
   });
-  return { text, proposals: out.length ? out : null };
+  return { text: notes.length ? (text + ' ' + notes.join(' ')).trim() : text, proposals: out.length ? out : null };
 }
 
 // Valide (ou refuse) UNE proposition d'un message de Noèsis : seul moment où quelque chose est écrit, au nom du compte, par les routes et fonctions de l'app.
@@ -269,24 +272,4 @@ async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
 }
 
 
-// Cadre d'un export de modèle : activités du compte avec leurs pôles (l'utilisateur choisit où poser les objectifs).
-function cadre(userId) { return activitiesOf(userId).map((a) => ({ id: a.id, name: a.name, poles: (goals.categoriesForActivity(a.id) || []).map((p) => ({ key: p.key, label: p.label })) })); }
-// Export d'un modèle vers les objectifs : une ligne du tableau = un objectif de pôle, échéance = date de son dernier point. apply=false : aperçu (rien d'écrit) ; apply=true : crée seulement les lignes libres, après validation de l'utilisateur.
-function exportModele(userId, b, apply) {
-  const m = require('./modeles').lister(userId).find((x) => x.id === String(b.modelId)); if (!m) throw bad('Modèle introuvable.', 404);
-  const act = member(userId, b.activityId); if (!act) throw bad('Activité introuvable.', 403);
-  const pole = resolveCat(act.id, b.poleKey); if (!pole) throw bad('Pôle introuvable.', 404);
-  const rows = [];
-  ((m.donnees && m.donnees.lignes) || []).forEach((l) => {
-    const pts = (l.points || []).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(String(p.d)) && Number.isFinite(Number(p.v))).sort((x, y) => String(x.d).localeCompare(String(y.d)));
-    if (!pts.length) return;
-    const last = pts[pts.length - 1], titre = String(l.nom || m.nom || '').trim().slice(0, 120); if (!titre) return;
-    const body = { activityId: act.id, title: titre, level: 'pole', poleKey: pole.key, categoryKey: null, endDate: last.d, dateFixe: true, hoursPerWeek: null, sansIA: true };
-    let raison = null;
-    try { objectifs.checkEcheance(body, null, true); const occ = objectifs.occupant(userId, body); if (occ) raison = 'Case occupée par « ' + occ.title + ' »'; } catch (e) { raison = e && e.message ? String(e.message).slice(0, 120) : 'Échéance refusée'; }
-    rows.push({ titre, fin: last.d, valeur: Number(last.v), blocked: !!raison, raison, body });
-  });
-  if (apply) rows.forEach((x) => { if (x.blocked) return; try { objectifs.creer(userId, x.body); x.done = true; } catch (e) { x.blocked = true; x.raison = e && e.message ? String(e.message).slice(0, 120) : 'Refusé'; } });
-  return { modele: m.nom, activite: act.name, pole: pole.label, lignes: rows.map(({ body, ...o }) => o) };
-}
-module.exports = { cadre, exportModele, list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
+module.exports = { list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
