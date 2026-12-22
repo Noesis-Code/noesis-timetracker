@@ -32,7 +32,7 @@ function bool(v, name) { if (typeof v !== 'boolean') throw err(400, 'Réglage in
 function linkOf(userId, v) {
   if (v === null) return null;
   const id = Number(v);
-  if (!Number.isInteger(id) || id < 1 || typeof v === 'string') throw err(400, 'Activité invalide.');
+  if (typeof v !== 'number' || !Number.isInteger(id) || id < 1) throw err(400, 'Activité invalide.');
   const ok = db.prepare('SELECT 1 FROM activity_members m JOIN activities a ON a.id = m.activityId WHERE m.userId = ? AND m.activityId = ? AND a.active = 1').get(userId, id);
   if (!ok) throw err(404, 'Activité introuvable.');
   return id;
