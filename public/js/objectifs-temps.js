@@ -796,17 +796,28 @@
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
     if (bibBarEl) bibBarEl.classList.toggle('dis', p === 1);
   }
-  function discToggle() {
+  function discToggle() { // le N de la Bibliothèque : glisse vers la Discussion (le N disparaît sur cette page : l'envoi prend sa place) ; on revient par le balayage inverse ou le point
     if (!TMT.discussionNoesis || !sheet || st.sheet !== 'par') return;
-    if (!disc) { disc = { open: false, page: 0, host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.dotBox);
-      [['Modèles', 0], ['Discussion', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discGo(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
-    if (disc.open) { disc.open = false; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); TMT.discussionNoesis.unmount(); parSheet(); return; }
-    disc.open = true; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.dotBox.classList.remove('hidden');
-    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open) return null; var t = disc.page + dir; if (t < 0 || t > 1) return null; return { cur: disc.page ? disc.host : shBody, nb: t ? disc.host : shBody, host: sheet, commit: function () { discGo(t); } }; } }); }
-    discGo(1);
+    if (!disc) { disc = { open: false, page: 0, busy: false, host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.dotBox);
+      [['Modèles', 0], ['Discussion', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discSlide(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
+    if (!disc.open) { disc.open = true; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.dotBox.classList.remove('hidden'); disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === 0); }); }
+    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > 1) return null; return { cur: disc.page ? disc.host : shBody, nb: t ? disc.host : shBody, host: sheet, commit: function () { discSet(t); } }; } }); }
+    discSlide(1);
   }
-  function discGo(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); }
-  function discReset() { if (disc && disc.open) { disc.open = false; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function discSet(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); if (bibNEl) bibNEl.classList.toggle('dis', p === 1); }
+  function discSlide(p) { // même glissement que le balayage de l'app : les deux pages se déplacent ensemble
+    if (!disc || !disc.open || disc.busy || p === disc.page) return;
+    var cur = disc.page ? disc.host : shBody, nb = p ? disc.host : shBody, dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
+    disc.busy = true; nb.classList.remove('hidden');
+    nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
+    sheet.style.overflowX = 'hidden'; void nb.offsetWidth;
+    cur.style.transition = ease; nb.style.transition = ease; cur.style.transform = 'translateX(' + (-dir * w) + 'px)'; nb.style.transform = 'translateX(0)';
+    window.setTimeout(function () {
+      [cur, nb].forEach(function (v) { v.style.transition = ''; v.style.transform = ''; }); ['position', 'left', 'top', 'width', 'pointerEvents'].forEach(function (k) { nb.style[k] = ''; });
+      sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p);
+    }, 300);
+  }
+  function discReset() { if (disc && disc.open) { disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (bibNEl) bibNEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite

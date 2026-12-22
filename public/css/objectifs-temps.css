@@ -36,7 +36,8 @@
 .otDim.on { opacity: 1; pointer-events: auto; }
 .otDim.otDimClear { background: transparent; }
 .otSheet { position: fixed; left: 50%; bottom: 0; z-index: 201; height: 62%; transform: translate(-50%, 105%); transition: transform .25s; }
-.otSheet.otBib, .otSheet:has(.scTitle) { transition: transform .5s cubic-bezier(.22, .61, .36, 1); } /* la bande du bas monte et s'agrandit en feuille */ /* forme, titre, ✕ et corps : composant .cmpSheet (css/composants.css) */
+.otSheet.otBib, .otSheet:has(.scTitle) { transform: translate(-50%, 0); clip-path: inset(100% 0 0 0 round 24px 24px 0 0); transition: clip-path .4s cubic-bezier(.22, .61, .36, 1); } /* la feuille se déroule vers le haut depuis le bas (une seule animation) */
+.otSheet.otBib.on, .otSheet.on:has(.scTitle) { clip-path: inset(0 0 0 0 round 24px 24px 0 0); } /* forme, titre, ✕ et corps : composant .cmpSheet (css/composants.css) */
 .otSheet.on { transform: translate(-50%, 0); }
 .otSheetFoot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 24px; }
 .otSheetFoot.hidden { display: none; }
@@ -274,3 +275,5 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otDiscDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
 .otDiscDots.hidden { display: none; }
 .otDiscDots .goalsDotBtn { pointer-events: auto; }
+.otBibN.dis { display: none; }
+.otDiscPage { bottom: 0; }
