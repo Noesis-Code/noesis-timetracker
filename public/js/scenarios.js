@@ -17,7 +17,7 @@
   // Le modèle vu par UN scénario : mêmes variables, les nombres imposés remplacent les formules numériques.
   function vue(m, i) {
     var d = m.donnees || {}, sc = liste(m)[i] || liste(m)[0], vals = sc.valeurs || {};
-    var vars = (d.variables || []).map(function (v) { var n = String(v.nom || '').trim(), x = vals[n]; if (x == null || x === '' || !estNombre(v.formule)) return v; return { nom: v.nom, enr: v.enr, formule: /%\s*$/.test(String(v.formule)) ? x + '%' : String(x) }; });
+    var vars = []; (d.variables || []).forEach(function (v) { var n = String(v.nom || '').trim(), x = vals[n], vide = !String(v.formule == null ? '' : v.formule).trim(); if (x == null || x === '' || !(vide || estNombre(v.formule))) { if (!vide) vars.push(v); return; } vars.push({ nom: v.nom, enr: v.enr, formule: /%\s*$/.test(String(v.formule)) ? x + '%' : String(x) }); }); // une case vide = simple analyse : sans nombre ni formule, la variable ne se prolonge pas dans le futur
     return { id: m.id, nom: m.nom, scenario: sc.nom || '', donnees: { variables: vars, trace: d.trace, mois: d.mois, seuil: d.seuil } };
   }
   function copie(m) { var c = JSON.parse(JSON.stringify(m)); c.id = null; c.nom = (c.nom || '') + ' ' + tr('(copie)'); delete c.updatedAt; return c; }
@@ -45,94 +45,79 @@
   }
   // Une phrase par scénario : [{ nom, texte }] ('' sans seuil). Un modèle sans scénario nommé n'a qu'une phrase, sans nom.
   function phrases(m) { return liste(m).map(function (s, i) { return { nom: s.nom, texte: phrase(vue(m, i)) }; }); }
-  // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.biblio : variables de la bibliothèque [{ nom, valeur }] ; renvoie { node, refresh }.
+  // Mini-graphique d'un modèle (carte de la Bibliothèque) : les courbes de ses scénarios sur une échelle commune ; Prudent rouge, Réaliste blanc, Ambitieux vert (jetons --danger, --text, --good).
+  var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--text)', Ambitieux: 'var(--good)' };
+  function mini(m) {
+    var W = 120, H = 56, ser = [], lo = Infinity, hi = -Infinity;
+    liste(m).forEach(function (x, i) { var v = vue(m, i), nom = TMT.boucle.tracee(v), r = calcul(v), s = nom && r.series[nom]; if (!s) return; var p = s.filter(function (y) { return y != null && isFinite(y); }); if (p.length < 2) return; p.forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); ser.push({ nom: x.nom, p: p }); });
+    if (!ser.length) return '';
+    if (!(hi > lo)) hi = lo + 1;
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + ser.map(function (x) { var n = x.p.length, d = x.p.map(function (y, k) { return (k / (n - 1) * (W - 4) + 2).toFixed(1) + ',' + (H - 3 - (H - 6) * ((y - lo) / (hi - lo))).toFixed(1); }).join(' '); return '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke:' + (TONE[x.nom] || 'var(--text-light)') + '" points="' + d + '"/>'; }).join('') + '</svg>';
+  }
+  // Éditeur d'un modèle : le NOM est le titre (champ en place), puis UN tableau variables × Prudent/Réaliste/Ambitieux au design du module Horaire (classes .horaireSheet*, R29) ; case vide = tiret pâle = simple analyse, case remplie = prévision.
+  // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.ajout(addVar) : appelé pour brancher « + Variable » (lot suivant) ; renvoie { node, refresh }.
   function editor(m, onChange, opts) {
-    var box = el('div', 'scEd'), rows = [], sel = null, resRef = null, gridRef = null, biblio = (opts && opts.biblio) || [];
+    var box = el('div', 'scEd'), sel = null, resRef = null, tblRef = null;
     function vars() { return m.donnees.variables; }
+    function scs() { if (!m.donnees.scenarios || !m.donnees.scenarios.length) m.donnees.scenarios = NOMS.map(function (n) { return { nom: n, valeurs: {} }; }); return m.donnees.scenarios; }
     function changed() { refresh(); if (onChange) onChange(); }
-    function field(cls, val, ph, set, extra) {
+    function field(cls, val, ph, set, label) {
       var i = el('input', cls); i.type = 'text'; i.value = val == null ? '' : val; i.placeholder = ph || ''; i.setAttribute('autocomplete', 'off'); i.setAttribute('autocapitalize', 'off'); i.spellcheck = false;
-      if (extra) i.setAttribute('aria-label', extra);
+      if (label) i.setAttribute('aria-label', label);
       i.addEventListener('input', function () { set(i.value); changed(); }); return i;
     }
     function refresh() {
       var r = calcul(m), tn = TMT.boucle.tracee(m);
-      rows.forEach(function (x) {
-        var v = x.v, nom = String(v.nom || '').trim(), e = r.erreurs[nom], s = r.series[nom];
-        if (!nom && !String(v.formule || '').trim()) { x.note.textContent = ''; return; }
-        if (e) { x.note.textContent = tr('Erreur') + ' : ' + tr(e); return; }
-        if (!s || s[0] == null) { x.note.textContent = ''; return; }
-        var a = s[0], z = s[s.length - 1];
-        x.note.textContent = (a === z ? nb(a) : nb(a) + ' → ' + nb(z));
-      });
       if (resRef) { resRef.textContent = ''; phrases(m).forEach(function (p) { if (p.texte) resRef.appendChild(el('div', 'scResLine', (p.nom ? p.nom + ' : ' : '') + p.texte)); }); }
-      if (sel) { // choix de la courbe : les noms des variables
-        var cur = tn || '', names = vars().map(function (v) { return String(v.nom || '').trim(); }).filter(Boolean);
-        sel.textContent = ''; names.forEach(function (n) { var o = el('option', null, n); o.value = n; sel.appendChild(o); }); sel.value = cur; sel.disabled = !names.length;
-      }
+      if (sel) { var names = vars().map(function (v) { return String(v.nom || '').trim(); }).filter(Boolean); sel.textContent = ''; names.forEach(function (n) { var o = el('option', null, n); o.value = n; sel.appendChild(o); }); sel.value = tn || ''; sel.disabled = !names.length; }
+      void r;
     }
-    function grille() { // variables × scénarios : une case par variable numérique et par scénario ; vide = la valeur du modèle
-      gridRef.textContent = ''; var sc = m.donnees.scenarios; if (!sc || !sc.length) return;
-      var nums = vars().filter(function (v) { return !v.enr && String(v.nom || '').trim() && estNombre(v.formule); }); // seules les hypothèses reçoivent un nombre par scénario if (!nums.length) return;
-      var cols = '1fr' + sc.map(function () { return ' 72px'; }).join('');
-      var hd = el('div', 'scGridRow scGridHead'); hd.style.gridTemplateColumns = cols; hd.appendChild(el('span', null, tr('Variable'))); sc.forEach(function (s) { hd.appendChild(el('span', null, tr(s.nom))); }); gridRef.appendChild(hd);
-      nums.forEach(function (v) {
-        var nom = String(v.nom).trim(), row = el('div', 'scGridRow cmpSepRow'); row.style.gridTemplateColumns = cols; row.appendChild(el('span', 'scGridName', nom));
+    function edit(cell, get, ph, set, numeric) { // modification en place : le texte devient un champ, Entrée ou la sortie du champ valide (comme les tableaux du module Horaire)
+      cell.classList.add('horaireSheetEdit');
+      function show() { cell.classList.remove('editing'); cell.textContent = ''; var v = get(); cell.appendChild(el('span', v === '' ? 'scDash' : null, v === '' ? ph : v)); }
+      cell.addEventListener('click', function () {
+        if (cell.classList.contains('editing')) return; cell.classList.add('editing'); cell.textContent = '';
+        var i = el('input', 'horaireSheetInput'); i.type = 'text'; if (numeric) i.inputMode = 'decimal'; i.value = get(); i.setAttribute('autocomplete', 'off'); i.spellcheck = false;
+        i.addEventListener('input', function () { set(i.value, true); });
+        i.addEventListener('blur', function () { set(i.value); show(); changed(); });
+        i.addEventListener('keydown', function (e) { if (e.key === 'Enter') i.blur(); });
+        cell.appendChild(i); i.focus(); i.select();
+      });
+      show();
+    }
+    function table() {
+      tblRef.textContent = ''; var sc = scs();
+      var hd = el('div', 'horaireSheetRow horaireSheetHead'); hd.appendChild(el('span', 'horaireSheetCell', tr('Variable')));
+      sc.forEach(function (s) { var h = el('span', 'horaireSheetCell scHead', tr(s.nom)); h.style.color = TONE[s.nom] || ''; hd.appendChild(h); }); hd.appendChild(el('span', 'horaireSheetCell')); tblRef.appendChild(hd);
+      vars().forEach(function (v) {
+        var row = el('div', 'horaireSheetRow'), nom = String(v.nom || '').trim(), num = !String(v.formule || '').trim() || estNombre(v.formule);
+        var c0 = el('span', 'horaireSheetCell'); edit(c0, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); row.appendChild(c0);
         sc.forEach(function (s) {
-          var i = el('input', 'otModIn scCell'); i.type = 'text'; i.inputMode = 'decimal'; i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', nom + ' — ' + tr(s.nom)); i.placeholder = String(nombreDe(v.formule)); i.value = s.valeurs && s.valeurs[nom] != null ? s.valeurs[nom] : '';
-          i.addEventListener('input', function () { s.valeurs = s.valeurs || {}; var t = i.value.replace(',', '.').trim(); if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); changed(); });
-          row.appendChild(i);
-        }); gridRef.appendChild(row);
+          var c = el('span', 'horaireSheetCell horaireSheetNum');
+          if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
+          edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; var n0 = String(v.nom || '').trim(); if (t === '' || !isFinite(Number(t))) delete s.valeurs[n0]; else s.valeurs[n0] = Number(t); if (live) changed(); }, true);
+          row.appendChild(c);
+        });
+        var rc = el('span', 'horaireSheetCell horaireSheetRemove'), rm = el('button', 'cmpRemove'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer')); rm.addEventListener('click', function () { vars().splice(vars().indexOf(v), 1); table(); changed(); }); rc.appendChild(rm); row.appendChild(rc);
+        tblRef.appendChild(row);
       });
     }
     function draw() {
-      box.textContent = ''; rows = [];
-      box.appendChild(field('otModIn', m.nom, tr('Nom du modèle'), function (v) { m.nom = v; }, tr('Nom du modèle')));
-      var lab = el('div', 'otLabel', tr('Courbe tracée')); box.appendChild(lab);
-      sel = el('select', 'otModIn'); sel.setAttribute('aria-label', tr('Courbe tracée'));
-      sel.addEventListener('change', function () { m.donnees.trace = sel.value; changed(); }); box.appendChild(sel);
-      function num(label, key, ph) { var l = el('div', 'otLabel', label); box.appendChild(l); var i = el('input', 'otModIn'); i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.placeholder = ph; i.setAttribute('aria-label', label); i.value = m.donnees[key] == null ? '' : m.donnees[key]; i.addEventListener('input', function () { if (i.value === '') delete m.donnees[key]; else m.donnees[key] = Number(i.value); changed(); }); box.appendChild(i); }
-      num(tr('Durée en mois'), 'mois', String(TMT.boucle.MOIS)); num(tr('Montant à atteindre (facultatif)'), 'seuil', '1 000 000');
-      function cartes(titre, enr) {
-        var list = vars().filter(function (v) { return !!v.enr === enr; }); if (!list.length && enr) return;
-        box.appendChild(el('div', 'otLabel', titre));
-        list.forEach(function (v) {
-          var card = el('div', 'otModLine'); card.style.position = 'relative';
-          card.appendChild(field('otModIn', v.nom, tr('Nom'), function (x) { v.nom = x; grille(); }));
-          card.appendChild(field('otModIn', v.formule, tr(enr ? 'Valeur de départ' : 'Valeur ou formule'), function (x) { v.formule = x; grille(); }));
-          var note = el('div', 'otNote scNote'); card.appendChild(note); rows.push({ v: v, note: note });
-          if (vars().length > 1) { var rm = el('button', 'cmpRemove cmpRemove--corner'); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer')); rm.addEventListener('click', function () { vars().splice(vars().indexOf(v), 1); draw(); changed(); }); card.appendChild(rm); }
-          box.appendChild(card);
-        });
-      }
-      cartes(tr('Point de départ'), true);
-      if (biblio.length) { // une variable enregistrée (Capital, Chrono, Tâches…) : son nom et sa valeur d'aujourd'hui entrent dans le modèle comme point de départ
-        var pick = el('select', 'otModIn'); pick.setAttribute('aria-label', tr('Variable enregistrée'));
-        var o0 = el('option', null, '+ ' + tr('Variable enregistrée')); o0.value = ''; pick.appendChild(o0);
-        biblio.forEach(function (b, k) { var o = el('option', null, b.nom + (b.unite ? ' (' + b.unite + ')' : '')); o.value = String(k); pick.appendChild(o); });
-        pick.addEventListener('change', function () { var b = biblio[Number(pick.value)]; if (!b) return; var vv = vars(); if (vv.length === 1 && !vv[0].nom && !vv[0].formule) vv.pop(); vv.push({ nom: b.nom, formule: String(b.valeur), enr: true }); draw(); changed(); });
-        box.appendChild(pick);
-      }
-      cartes(tr('Hypothèses'), false);
-      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Hypothèse')));
-      add.addEventListener('click', function () { vars().push({ nom: '', formule: '' }); draw(); var ins = box.querySelectorAll('.otModLine .otModIn'); if (ins.length >= 2) ins[ins.length - 2].focus(); changed(); });
+      box.textContent = '';
+      box.appendChild(field('scTitle', m.nom, tr('Nom du modèle'), function (v) { m.nom = v; }, tr('Nom du modèle')));
+      tblRef = el('div', 'horaireSheet scTable'); box.appendChild(tblRef); table();
+      var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
+      add.addEventListener('click', function () { if (opts && opts.ajout) { opts.ajout(function (v) { vars().push(v); table(); changed(); }); return; } vars().push({ nom: '', formule: '' }); table(); changed(); var ins = tblRef.querySelectorAll('.horaireSheetRow:last-child .horaireSheetCell:first-child'); if (ins.length) ins[ins.length - 1].click(); });
       box.appendChild(add);
-      box.appendChild(el('div', 'otLabel', tr('Scénarios')));
-      gridRef = el('div', 'scGrid'); box.appendChild(gridRef);
-      var sc = m.donnees.scenarios;
-      if (!sc || sc.length < 3) {
-        var ad = el('button', 'cmpAdd otAdd'); ad.type = 'button'; ad.appendChild(el('b', null, '+')); ad.appendChild(el('span', null, tr('Scénario')));
-        ad.addEventListener('click', function () {
-          if (!m.donnees.scenarios || !m.donnees.scenarios.length) m.donnees.scenarios = [{ nom: NOMS[1], valeurs: {} }]; // le modèle d'avant devient « Réaliste »
-          var used = m.donnees.scenarios.map(function (s) { return s.nom; }), nom = NOMS.filter(function (n) { return used.indexOf(n) < 0; })[0]; if (!nom) return;
-          m.donnees.scenarios.push({ nom: nom, valeurs: {} }); m.donnees.scenarios.sort(function (a, b) { return NOMS.indexOf(a.nom) - NOMS.indexOf(b.nom); }); draw(); changed();
-        }); box.appendChild(ad);
-      }
-      var res = el('div', 'otNote scRes'); box.appendChild(res); resRef = res; // résultat : une phrase par scénario
-      grille(); refresh();
+      box.appendChild(el('div', 'otLabel', tr('Courbe tracée')));
+      sel = el('select', 'otModIn'); sel.setAttribute('aria-label', tr('Courbe tracée')); sel.addEventListener('change', function () { m.donnees.trace = sel.value; changed(); }); box.appendChild(sel);
+      function num(label, key, ph) { box.appendChild(el('div', 'otLabel', label)); var i = el('input', 'otModIn'); i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.placeholder = ph; i.setAttribute('aria-label', label); i.value = m.donnees[key] == null ? '' : m.donnees[key]; i.addEventListener('input', function () { if (i.value === '') delete m.donnees[key]; else m.donnees[key] = Number(i.value); changed(); }); box.appendChild(i); }
+      num(tr('Durée en mois'), 'mois', String(TMT.boucle.MOIS)); num(tr('Montant à atteindre (facultatif)'), 'seuil', '1 000 000');
+      var res = el('div', 'otNote scRes'); box.appendChild(res); resRef = res;
+      refresh();
     }
     draw();
     return { node: box, refresh: refresh };
   }
-  TMT.scenarios = { phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

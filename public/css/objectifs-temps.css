@@ -203,27 +203,38 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
 /* Bibliothèque (22 déc. 2026) : la feuille des variables et des modèles monte aux 3/4 de l'écran (exception à R13, comme la feuille Mesures) ; le N de Noèsis flotte au-dessus d'elle, seulement ici. */
-.otSheet.otBib { height: 75%; }
-.otBibSeg { margin: 0 0 12px; }
-.otBibN { position: fixed; right: 16px; bottom: calc(75% + 12px); z-index: 202; display: none; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
+.otBibN { position: fixed; right: 16px; bottom: 16px; z-index: 202; display: none; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
 .otBibN.on { display: flex; }
 .otBibNIc { display: block; width: 100%; height: 100%; }
 .otBibNIc svg { width: 100%; height: 100%; }
 :root.otBibOpen #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
 /* Modèle : tableau variables × scénarios et une phrase par scénario */
-.scGrid { margin: 0 0 8px; }
-.scGridRow { display: grid; align-items: center; gap: 8px; min-height: 52px; }
-.scGridHead { min-height: 32px; font-size: 13px; color: var(--text-light); text-align: center; }
-.scGridHead span:first-child { text-align: left; }
-.scGridName { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.otModIn.scCell { min-height: 44px; padding: 0 8px; text-align: center; color: var(--purple); } /* nombre modifiable = violet (R54) */
 .scResLine { margin: 4px 0; }
 
 /* Maquette v4 option C (22 déc. 2026) : rangée [+] [Analyse | Modèle] [lettre de fréquence] [N] ; la feuille s'arrête au-dessus de la barre, qui reste visible et touchable ; le N ouvre la discussion au-dessus de la feuille. */
-.otMode { flex: 1; min-width: 0; height: var(--bar-h, 52px); display: flex; align-items: center; justify-content: center; gap: 0; }
-.otModeBtn { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text-light); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.otModeBtn.on { color: var(--text); }
-.otModeBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .otTime { min-width: 44px; width: var(--bar-h, 52px); padding: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; }
-.otSheet.otBib { height: calc(75% - var(--tabbar-h, 76px)); bottom: var(--tabbar-h, 76px); border-radius: 24px; }
-.otDim.otDimBib { bottom: var(--tabbar-h, 76px); }
+
+/* Bibliothèque des modèles (22 déc. 2026) : un seul bouton « loupe + Bibliothèque » dans la barre ; feuille aux 3/4 ; la barre disparaît et seule la bulle N (flottante, en bas à droite) reste. */
+.otLib { flex-direction: row; gap: 8px; min-width: 0; }
+.otLibIc { flex: none; width: 20px; height: 20px; color: var(--text-light); }
+.otSheet.otBib { height: 75%; bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: 88px; }
+:root.otBibOpen .tabbar { visibility: hidden; pointer-events: none; }
+.otBibN { bottom: 16px; }
+:root.otBibOpen .otSheetFoot { padding-right: 84px; }
+.otLibGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.otLibCard { aspect-ratio: 1; min-width: 0; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--sep); border-radius: var(--radius-md, 16px); background: var(--glass-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otLibCard:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.otLibGr { flex: 1 1 auto; min-height: 0; display: block; }
+.otLibGr svg { width: 100%; height: 100%; display: block; }
+.otLibName { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.otLibMeta { font-size: 13px; color: var(--text-light); }
+/* Page d'un modèle : le nom est le titre (champ en place) ; le tableau reprend les classes .horaireSheet* du module Horaire (R29), seul le gabarit des colonnes change. */
+.scEd input.scTitle { backdrop-filter: none; -webkit-backdrop-filter: none; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 8px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; text-align: center; }
+.scEd input.scTitle:focus { outline: 0; border-bottom: 1px solid var(--purple); }
+.scTable.horaireSheet { min-width: 0; grid-template-columns: minmax(96px, 1.5fr) repeat(3, minmax(0, 1fr)) 44px; margin-bottom: 8px; }
+.scTable .horaireSheetCell:first-child { justify-content: flex-start; padding: 0 12px; }
+.scTable .horaireSheetCell { padding: 0 8px; }
+.scTable .scHead { justify-content: flex-end; font-weight: 600; font-size: 12px; padding: 0 4px; }
+.scDash { color: var(--text-light); opacity: .5; }
+.scTable .horaireSheetRemove { padding: 0; justify-content: center; }
+.scResLine { margin-top: 4px; }
