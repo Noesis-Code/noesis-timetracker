@@ -44,6 +44,9 @@
     var app = $('app'); if (app) app.removeAttribute('inert');
     $('bsLockPwd').value = ''; say('');
     if (typeof window.bsLockClose === 'function') window.bsLockClose();
+    // Le clavier du champ mot de passe fait défiler la page sous la feuille (iOS) : à l'ouverture de l'app le Chrono doit être en haut, anneau complet.
+    try { var ae = document.activeElement; if (ae && ae.blur) ae.blur(); } catch (e) { /* rien */ }
+    var top0 = function () { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }; top0(); requestAnimationFrame(top0); setTimeout(top0, 350);
     var cb = afterUnlock; afterUnlock = null; if (cb) cb(); // connexion Apple/Google : la suite du parcours seulement après le mot de passe
   }
   // Lancement à froid seulement : app.js appelle engage(profil, true) au démarrage ; tout autre appel (retour au premier plan) est ignoré.
