@@ -1,5 +1,5 @@
 // Routes du module « Trade » (Trade 2, /api/trade2/...) : validation d'entrée et codes HTTP seulement, la logique vit dans server/lib/trade2/.
-// Session obligatoire, données du seul compte connecté (req.userId). Module inactif : 403 module_off (modulegate.js). Rien n'est journalisé (Loi 25).
+// Session obligatoire, données du seul compte connecté (req.userId). Module inactif : 403 module_off (modulegate.js). Seul le journal de synchro du courtier (sans secret) est conservé.
 // Fiche : docs/trade/trade2-socle.md
 const express = require('express');
 const { requireAuth } = require('../lib/session');

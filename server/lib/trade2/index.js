@@ -1,7 +1,7 @@
 // Trade 2 (nom provisoire ; module « Trade » du serveur TMT, lot 1 = socle serveur, 22 déc. 2026). Fiche : docs/trade/trade2-socle.md
 // Données PERSONNELLES du compte (userId) : positions, achats et prix saisis ou synchronisés. Tout en cents entiers, CAD seulement.
 // Les « autres investissements » (cash, or, argent, achats physiques) ne sont PAS dupliqués : ils viennent de patrimoine_accounts (kinds invest/or/pieces/autre).
-// Rien n'est journalisé (Loi 25). Calculs purs : ./calc.js.
+// Aucun journal de contenu (Loi 25) ; seul le journal de synchronisation du courtier (trade2_sync_log, sans secret) existe. Calculs purs : ./calc.js.
 const db = require('../../db');
 const patrimoine = require('../patrimoine'); // crée patrimoine_accounts
 const calc = require('./calc');

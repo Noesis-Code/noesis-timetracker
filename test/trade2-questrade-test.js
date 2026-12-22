@@ -166,6 +166,54 @@ const dump = () => JSON.stringify([db.prepare('SELECT * FROM trade2_broker_token
     assert(xd.purchases.filter((u) => u.date === '2026-05-01').length === 1 && xd.purchases.length === 1, 'Questrade : seuls les achats sont repris (ni vente ni dividende)');
     let blocked = 0; for (const x of [{ url: 'https://api01.iq.questrade.com/v1/accounts/1/orders', method: 'GET' }, { url: 'https://api01.iq.questrade.com/v1/accounts', method: 'POST' }, { url: 'https://evil.example.com/v1/accounts' }]) { try { guard.assertReadOnlyRequest(x); } catch (e) { blocked++; } }
     assert(blocked === 3, 'garde-fou : écriture, chemin et hôte hors liste refusés');
+    // ---- Quantité = celle du courtier (achat sorti de la fenêtre, vente partielle, idempotence) ----
+    const sdata = (qty, txs) => ({ accounts: [{ externalId: 'Z', type: 'CELI', positions: [{ symbol: 'ABC', currency: 'CAD', quantity: qty, avgCost: 10, lastPrice: 12 }], transactions: txs }] });
+    const buy = (id, date, q) => ({ externalId: id, date, symbol: 'ABC', quantity: q, price: 10, currency: 'CAD' });
+    const abc = async () => { const l = (await call('q1', 'GET', '/api/trade2/positions')).body.positions.find((p) => p.symbol === 'ABC'); return l; };
+    let feed = sdata(100, [buy('b1', '2026-03-01', 100)]);
+    S.setConnector(() => ({ fetchPortfolio: async () => JSON.parse(JSON.stringify(feed)) }));
+    await call('q1', 'POST', '/api/trade2/sync');
+    let a1 = await abc();
+    assert(a1.quantity === 100 && a1.costCents === 100000, 'quantité = achats (100)');
+    await call('q1', 'POST', '/api/trade2/sync');
+    const a1b = await abc();
+    assert(a1b.quantity === 100 && a1b.costCents === 100000 && a1b.purchasesCount === a1.purchasesCount, 'idempotence : re-synchro identique');
+    feed = sdata(100, []); // l'achat est sorti de la fenêtre de 365 jours
+    await call('q1', 'POST', '/api/trade2/sync');
+    const a2 = await abc();
+    assert(a2.quantity === 100 && a2.costCents === 100000, 'achat sorti de la fenêtre : pas de double comptage (100, pas 200)');
+    feed = sdata(60, []); // 40 vendus
+    await call('q1', 'POST', '/api/trade2/sync');
+    const a3 = await abc();
+    assert(a3.quantity === 60 && a3.costCents === 60000, 'vente partielle : 100 achetés puis 40 vendus = 60 (coût au prix moyen)');
+    await call('q1', 'POST', '/api/trade2/sync');
+    const a3b = await abc();
+    assert(a3b.quantity === 60 && a3b.purchasesCount === a3.purchasesCount, 'vente partielle : idempotent');
+    feed = sdata(100, [buy('b1', '2026-03-01', 100)]);
+    await call('q1', 'POST', '/api/trade2/sync');
+    assert((await abc()).quantity === 100, 'quantité remontée de nouveau à 100');
+    // ---- Session d'accès jamais réutilisée après suppression / remplacement du jeton ----
+    let logins = 0;
+    const fake2 = async (req) => {
+      if (req.url.startsWith('https://login.questrade.com/')) { logins++; return { status: 200, headers: {}, body: { access_token: 'AT' + logins, refresh_token: 'RT-rotated-' + logins + '-0123456789', api_server: 'https://api01.iq.questrade.com/', expires_in: 1800 } }; }
+      if (/v1\/accounts$/.test(req.url)) return { status: 200, headers: {}, body: { accounts: [] } };
+      return { status: 404, headers: {}, body: null };
+    };
+    const qc = K.createQuestradeConnector({ http: fake2, sleep: async () => {} });
+    S.setConnector(() => qc);
+    await call('q1', 'POST', '/api/trade2/broker/token', { token: 'token-A-abcdefghij0123456' });
+    await call('q1', 'POST', '/api/trade2/sync'); await call('q1', 'POST', '/api/trade2/sync');
+    assert(logins === 1, 'session d’accès réutilisée tant que le jeton ne change pas');
+    await call('q1', 'DELETE', '/api/trade2/broker/token');
+    await call('q1', 'POST', '/api/trade2/broker/token', { token: 'token-B-abcdefghij0123456' });
+    await call('q1', 'POST', '/api/trade2/sync');
+    assert(logins === 2, 'après suppression puis nouveau jeton : nouvelle session (ancienne oubliée)');
+    await call('q1', 'POST', '/api/trade2/broker/token', { token: 'token-C-abcdefghij0123456' });
+    await call('q1', 'POST', '/api/trade2/sync');
+    assert(logins === 3, 'après remplacement du jeton : nouvelle session');
+    let forb = null; try { K.getConnector({ NODE_ENV: 'production', TRADE2_BROKER: 'demo' }); } catch (e) { forb = e; }
+    assert(forb && /interdit en production/.test(forb.message), 'mode démonstration refusé en production');
+    await call('q1', 'POST', '/api/trade2/broker/token', { token: SECRET });
     S.setConnector(null);
     // ---- Suppression réelle ----
     await call('q2', 'POST', '/api/trade2/broker/token', { token: 'q2-token-abcdefghij0123456' });

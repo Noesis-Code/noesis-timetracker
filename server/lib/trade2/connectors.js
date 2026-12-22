@@ -29,7 +29,7 @@ function createFetchHttp({ fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {
   return async function http({ url, method = 'GET', headers = {} }) {
     assertReadOnlyRequest({ url, method });
     let res;
-    try { res = await fetchImpl(url, { method, headers: Object.assign({ Accept: 'application/json' }, headers), signal: AbortSignal.timeout(timeoutMs) }); }
+    try { res = await fetchImpl(url, { method, redirect: 'error', headers: Object.assign({ Accept: 'application/json' }, headers), signal: AbortSignal.timeout(timeoutMs) }); }
     catch (e) { throw new BrokerError('Questrade injoignable (' + (e && e.name === 'TimeoutError' ? 'délai dépassé' : 'erreur réseau') + ').', 'NETWORK'); }
     let body = null;
     try { body = await res.json(); } catch (e) { /* corps vide ou non JSON */ }
@@ -106,6 +106,7 @@ function createQuestradeConnector({ http, env = process.env, now = () => Date.no
   const list = (body, key, what) => { if (!body || !Array.isArray(body[key])) throw new BrokerError('Réponse Questrade vide ou invalide (' + what + ').', 'BAD_RESPONSE'); return body[key]; };
   return {
     name: 'questrade',
+    forget(userId) { sessions.delete(userId); },
     // Tout ou rien : une erreur sur un compte fait échouer la synchro (une synchro « réussie » incomplète effacerait des positions valides).
     async fetchPortfolio(userId) {
       const accounts = [];
@@ -151,8 +152,12 @@ function connectorMode(env = process.env) {
 }
 let questrade = null;
 function getConnector(env = process.env) {
-  if (connectorMode(env) === 'demo') return createDemoConnector();
+  if (connectorMode(env) === 'demo') {
+    if (env.NODE_ENV === 'production') throw new BrokerError('Le mode démonstration est interdit en production : définissez TRADE2_BROKER=questrade.', 'DEMO_FORBIDDEN');
+    return createDemoConnector();
+  }
   return questrade || (questrade = createQuestradeConnector({ http: createFetchHttp(), env }));
 }
 
-module.exports = { BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, connectorMode, getConnector, mapBuys, mapAccount, dateWindows };
+const forget = (userId) => { if (questrade) questrade.forget(userId); };
+module.exports = { forget, BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, connectorMode, getConnector, mapBuys, mapAccount, dateWindows };

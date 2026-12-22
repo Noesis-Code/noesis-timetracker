@@ -37,10 +37,16 @@ function syncLog(userId, limit) {
 
 // ---- Jeton ----
 function brokerUnavailable() { return new Trade2Error(503, 'Connexion au courtier indisponible : clé de chiffrement non configurée.', 'broker_unavailable'); }
+// Vide la session d'accès (mémoire) du courtier pour ce compte : jamais réutilisée après un changement ou une suppression de jeton.
+function forget(userId) {
+  try { const c = connectorOverride ? connectorOverride() : connectors.getConnector(); if (c && typeof c.forget === 'function') c.forget(userId); } catch (e) { /* mode indisponible : aucune session à vider */ }
+  try { connectors.forget(userId); } catch (e) { /* idem */ }
+}
 function saveToken(userId, token) {
   if (!tokens.hasEncryptionKey()) throw brokerUnavailable();
   if (!tokens.isValidTokenFormat(token)) throw new Trade2Error(422, 'Jeton invalide : 16 à 512 caractères (lettres, chiffres et . _ ~ + / = -).');
   tokens.save(userId, token);
+  forget(userId);
   return { connected: true };
 }
 function status(userId) {
@@ -60,6 +66,7 @@ function deleteToken(userId) {
     db.prepare("DELETE FROM trade2_prices WHERE userId = ? AND source = 'questrade'").run(userId);
     db.exec('COMMIT');
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+  forget(userId);
   return { connected: false };
 }
 
@@ -120,20 +127,22 @@ function apply(userId, data, now) {
       }
       seen.add(id);
       items++;
-      let sum = 0;
       for (const u of g.purchases) {
         if (u.date > today) { skipped.invalid++; continue; }
         const r = db.prepare("INSERT OR IGNORE INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', ?)").run(id, u.date, u.quantity, u.priceCents, u.externalId);
         if (Number(r.changes) > 0) items++;
-        sum += u.quantity;
       }
-      // Titres détenus avant la fenêtre d'historique récupérée : une ligne « reprise » (prix moyen du courtier) complète la quantité, mise à jour à chaque synchro.
-      const gap = Math.round((g.quantity - sum) * 1e6) / 1e6;
-      const avg = Math.round(g.costCents / g.quantity);
+      // Quantité détenue = celle du courtier. Les achats déjà en base (y compris sortis de la fenêtre de 365 jours) sont comptés depuis la base ;
+      // l'écart est porté par une ligne « reprise », recalculée à chaque synchro : positive (titres détenus avant l'historique, au prix moyen du courtier)
+      // ou négative (ventes, non reprises une à une : elle réduit la quantité et le coût au prix moyen des achats).
       db.prepare("DELETE FROM trade2_purchases WHERE positionId = ? AND externalId = 'reprise'").run(id);
-      if (gap > 0 && okCents(avg)) {
-        const first = db.prepare('SELECT MIN(date) d FROM trade2_purchases WHERE positionId = ?').get(id).d || today;
-        db.prepare("INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', 'reprise')").run(id, calc.addDays(first, first === today ? 0 : -1), gap, avg);
+      const agg = db.prepare('SELECT COALESCE(SUM(quantity), 0) q, COALESCE(SUM(quantity * priceCents), 0) c, MIN(date) mn FROM trade2_purchases WHERE positionId = ?').get(id);
+      const gap = Math.round((g.quantity - agg.q) * 1e6) / 1e6;
+      if (gap > 0) {
+        const avg = Math.round(g.costCents / g.quantity);
+        if (okCents(avg)) db.prepare("INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', 'reprise')").run(id, agg.mn ? calc.addDays(agg.mn, -1) : today, gap, avg);
+      } else if (gap < 0 && agg.q > 0 && okCents(Math.round(agg.c / agg.q))) {
+        db.prepare("INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', 'reprise')").run(id, today, gap, Math.round(agg.c / agg.q));
       }
       if (okCents(g.priceCents)) {
         db.prepare("INSERT INTO trade2_prices (userId, symbol, date, priceCents, source) VALUES (?, ?, ?, ?, 'questrade') ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents WHERE trade2_prices.source = 'questrade'")

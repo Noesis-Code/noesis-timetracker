@@ -44,13 +44,18 @@ Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonl
 
 ### Règles de synchro
 - Comptes Questrade : TFSA = CELI, RRSP = REER, FHSA = CELIAPP, tout autre compte actif = AUTRE. Positions `source = 'questrade'` (lecture seule côté client, 403).
-- Achats : seulement les transactions d'achat (ni ventes ni dividendes), idempotentes par `externalId` (empreinte de la ligne) : une re-synchro ne double rien. Les titres détenus avant la fenêtre récupérée (365 jours) sont complétés par une ligne `reprise` au prix moyen du courtier, recalculée à chaque synchro.
+- Achats : seulement les transactions d'achat (ni ventes ni dividendes), idempotentes par `externalId` (empreinte de la ligne) : une re-synchro ne double rien. La quantité finale est toujours celle du courtier : la somme des achats est lue en base (jamais seulement la fenêtre de 365 jours), et l'écart est porté par une ligne `reprise` recalculée à chaque synchro (positive au prix moyen du courtier pour des titres détenus avant l'historique ; négative au prix moyen des achats pour des ventes : 100 achetés puis 40 vendus = 60). Les ventes ne sont pas reprises une à une.
 - Prix : dernier prix du courtier dans `trade2_prices` (colonne `source`) ; un prix saisi à la main n'est jamais remplacé (une saisie manuelle repasse la ligne en `manuel`).
-- Saisies manuelles : jamais écrasées ni supprimées. Une position manuelle de même (symbole, compte) l'emporte, la ligne du courtier est ignorée (statut PARTIEL). Une position synchronisée qui disparaît du courtier (vendue) est retirée.
+- Saisies manuelles : jamais écrasées ni supprimées. Une position manuelle de même (symbole, compte) l'emporte, la ligne du courtier est ignorée (statut PARTIEL). Une position synchronisée qui disparaît du courtier (vendue) est retirée, y compris une position USD déjà importée dont le taux n'est plus fourni (retirée à la synchro suivante).
 - Cents entiers, CAD seulement : USD converti au taux du connecteur ; sans taux (cas de Questrade réel), la ligne est ignorée avec un message au journal (statut PARTIEL).
 - Journal sans secret : seuls les messages construits par le code sont repris, toute autre erreur devient « Erreur inattendue ».
 - Loi 25 : `trade2_broker_tokens` (cascade, jamais exporté) et `trade2_sync_log` (cascade, exporté sous `trade2.syncLog`) classées dans `test/privacy-tables-test.js`.
 
 ### Variables d'environnement
 - `TRADE2_TOKEN_KEY` : clé de chiffrement des jetons (>= 16 caractères), à définir sur Railway ; la changer rend les jetons existants illisibles (l'utilisateur recolle le sien).
-- `TRADE2_BROKER` : `demo` (données fictives, aucun réseau) ou `questrade`. Par défaut : Questrade si `NODE_ENV=production` ou sur Railway, démonstration ailleurs (tests, poste de dev). Test : `node test/trade2-questrade-test.js`.
+- `TRADE2_BROKER` : valeur explicite recommandée en production : `questrade`. Le mode `demo` est refusé quand `NODE_ENV=production` (erreur claire). Valeurs : `demo` (données fictives, aucun réseau) ou `questrade`. Par défaut : Questrade si `NODE_ENV=production` ou sur Railway, démonstration ailleurs (tests, poste de dev). Test : `node test/trade2-questrade-test.js`.
+
+### Exploitation et limites
+- Le journal de synchro est conservé après la suppression du jeton (sans secret, exporté sous `trade2.syncLog`, supprimé avec le compte).
+- Limites de débit et verrou « une synchro à la fois » : en mémoire du processus, donc valables pour UNE seule instance du serveur.
+- Les requêtes vers Questrade n'acceptent aucune redirection (`redirect: 'error'`, l'URL de renouvellement contient le jeton). La session d'accès en mémoire est vidée à chaque enregistrement ou suppression de jeton.
