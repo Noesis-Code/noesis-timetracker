@@ -62,7 +62,7 @@ if (!hasCol('trade2_prices', 'source')) db.exec("ALTER TABLE trade2_prices ADD C
 class Trade2Error extends Error { constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; } }
 const ACCOUNT_TYPES = ['CELI', 'REER', 'CELIAPP', 'AUTRE'];
 const SOURCES = ['manuel', 'questrade'];
-const OTHER_KINDS = ['invest', 'or', 'pieces', 'autre']; // patrimoine_accounts retenus comme « autres investissements » (bank = épargne, hors Trade)
+const OTHER_KINDS = ['invest', 'or', 'pieces', 'autre', 'actions', 'cash', 'crypto']; // patrimoine_accounts retenus comme « autres investissements » (bank = épargne, hors Trade)
 const MAX_CENTS = 100000000000; // 1 G$
 const MAX_POSITIONS = 500;
 const MAX_PURCHASES = 1000;

@@ -6,6 +6,8 @@ const path = require('path');
 const { startServer, client, makeCounter, newUser } = require('./fonctionnel-lib');
 const T = makeCounter(); const assert = T.assert;
 const mkTmp = require('./lib/tmpdir').mkTmp;
+// Trade 2 reprend toujours Cash, Crypto et Actions parmi les « autres investissements » (types retypés par ce lot)
+assert(['actions', 'cash', 'crypto'].every((k) => require('../server/lib/trade2').OTHER_KINDS.includes(k)), 'Trade 2 : les types cash, crypto et actions restent des autres investissements');
 
 // ---- Migration : base « lot 3 » (ancien schéma, sans nouvelles colonnes), ouverte deux fois ----
 const dir = mkTmp('tmt-capat-');
