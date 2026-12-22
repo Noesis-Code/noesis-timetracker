@@ -78,7 +78,7 @@
   var NS = 'http://www.w3.org/2000/svg';
   function ring(b) {
     var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 140 140'); svg.setAttribute('class', 'capRevRing'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', tr('Revenu') + ' ' + C().money(b.totalCents, b.currency));
+    svg.setAttribute('aria-label', tr('Revenu'));
     var r = 62, len = 2 * Math.PI * r;
     function arc(frac, from, op) {
       var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', 70); c.setAttribute('cy', 70); c.setAttribute('r', r); c.setAttribute('fill', 'none'); c.style.stroke = 'var(--cap-tint, var(--purple))';
@@ -98,7 +98,7 @@
     return row;
   }
   function block(d, b, first) {
-    var m = C(), sec = el('section', 'capRevBlock');
+    var m = d.revenueVisible === false ? Object.assign({}, C(), { money: function () { return '••••'; } }) : C(), sec = el('section', 'capRevBlock'); // « Visibilité du revenu » éteinte : montants masqués
     var card = el('div', 'capRevCard cmpGlass'), top = el('div', 'capRevCardTop');
     top.appendChild(el('p', 'cmpBlockTitle', tr('Revenu') + (first ? '' : ' · ' + b.currency)));
     if (first) top.appendChild(TMT.ui.dotsMenu(tr('Période'), GRANS.map(function (g) { return { label: tr(g[1]), onClick: function () { R.gran = g[0]; var today = isoOf(new Date()); R.ref = d.range.from <= today && today <= d.range.to ? today : d.range.from; load(); } }; })));

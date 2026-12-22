@@ -208,7 +208,7 @@ function revenue(userId, q, tz) {
     const a = activities.find((x) => x.id === activityId) || activities[0];
     blocks = [{ currency: a.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipPerHourCents: 0, shifts: 0, status: 'provisional', tipsOn: a.tipsOn, extraOn: a.extraOn, activities: [] }];
   }
-  return { gran, range, activityId, activities, blocks };
+  return { gran, range, activityId, activities, blocks, revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false }; // lot 5 : « Visibilité du revenu » (montants masqués sur la page Revenu si éteint)
 }
 
 function ownedEntry(userId, entryId) {
