@@ -52,7 +52,7 @@ function saveToken(userId, token) {
 function status(userId) {
   const last = db.prepare("SELECT at, status, message FROM trade2_sync_log WHERE userId = ? AND kind = 'sync' ORDER BY id DESC LIMIT 1").get(userId);
   const ok = db.prepare("SELECT at FROM trade2_sync_log WHERE userId = ? AND kind = 'sync' AND status IN ('OK', 'PARTIEL') ORDER BY id DESC LIMIT 1").get(userId);
-  const out = { connected: tokens.has(userId), lastSyncAt: ok ? ok.at : null };
+  const out = { connected: tokens.has(userId), lastSyncAt: tokens.has(userId) && ok ? ok.at : null };
   if (out.connected && last && last.status === 'ECHEC') out.error = last.message;
   if (out.connected && tokens.needsRenew(userId)) out.renewToken = true;
   return out;
@@ -137,7 +137,7 @@ function apply(userId, data, now) {
       // ou négative (ventes, non reprises une à une : elle réduit la quantité et le coût au prix moyen des achats).
       db.prepare("DELETE FROM trade2_purchases WHERE positionId = ? AND externalId = 'reprise'").run(id);
       const agg = db.prepare('SELECT COALESCE(SUM(quantity), 0) q, COALESCE(SUM(quantity * priceCents), 0) c, MIN(date) mn FROM trade2_purchases WHERE positionId = ?').get(id);
-      const gap = Math.round((g.quantity - agg.q) * 1e6) / 1e6;
+      const gap = Number((g.quantity - agg.q).toFixed(6));
       if (gap > 0) {
         const avg = Math.round(g.costCents / g.quantity);
         if (okCents(avg)) db.prepare("INSERT INTO trade2_purchases (positionId, date, quantity, priceCents, source, externalId) VALUES (?, ?, ?, ?, 'questrade', 'reprise')").run(id, agg.mn ? calc.addDays(agg.mn, -1) : today, gap, avg);
