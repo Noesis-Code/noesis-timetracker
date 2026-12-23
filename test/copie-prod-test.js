@@ -107,6 +107,26 @@ const O = copie.ID_OFFSET;
   ins(dst, 'activities', { id: 5, name: 'Ancienne donnée staging', ownerId: 'sE', createdAt: now });
   run.copyFromFile(prodFile, dst, { dstUserId: 'sE', apply: true, reset: true });
   assert(count('activities', 'id = 5') === 0 && count('activities', 'id = ' + (O + 1)) === 1, 'reset : anciennes données du compte supprimées, copie refaite');
+  // 6. Gardes de la sauvegarde choisie
+  assert(sim.sourceCounts && sim.sourceCounts.activites === 2 && sim.sourceCounts.entreesDeTemps === 2 && /Compte source : 2 activités/.test(copie.formatReport(sim)), 'simulation : comptages du compte source affichés');
+  const emptyP = path.join(dir, 'vide.db'); dst.exec("VACUUM INTO '" + emptyP.replace(/\\/g, '/') + "'");
+  const E = new DatabaseSync(emptyP); ins(E, 'users', { id: 'pE', name: 'Emilien', lastName: 'Morel', createdAt: now }); E.close();
+  try { run.copyFromFile(emptyP, dst, { dstUserId: 'sE' }); assert(false, 'refus sans activité'); } catch (e) { assert(/aucune activité/.test(e.message), 'sauvegarde sans activité du compte source refusée'); }
+  const noUser = path.join(dir, 'sansuser.db'); dst.exec("VACUUM INTO '" + noUser.replace(/\\/g, '/') + "'");
+  try { run.copyFromFile(noUser, dst, { dstUserId: 'sE' }); assert(false, 'refus sans compte'); } catch (e) { assert(/Emilien morel|Compte source/i.test(e.message), 'sauvegarde sans le compte « Emilien Morel » refusée'); }
+  // 7. Choix du fichier : --apres, nom forcé, taille minimale (faux client S3, lecture seule)
+  const zlib = require('zlib'), crypto = require('crypto');
+  const key = crypto.randomBytes(32), { decryptBuffer } = require('../server/lib/backup');
+  const enc = (buf) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv), ct = Buffer.concat([c.update(zlib.gzipSync(buf)), c.final()]); return Buffer.concat([Buffer.from('NOBK1'), iv, c.getAuthTag(), ct]); };
+  const big = crypto.randomBytes(300 * 1024), small = Buffer.from('petit');
+  const files = { 'noesis-backups/2026-12-20T01-00-00Z.db.gz.enc': enc(big), 'noesis-backups/2026-12-23T16-52-27Z.db.gz.enc': enc(small) };
+  const fake = { prefix: 'noesis-backups/', key, client: { listObjects: async () => Object.keys(files).map((k) => ({ key: k, size: files[k].length, lastModified: k.match(/\d{4}-\d\d-\d\d/)[0] + 'T12:00:00.000Z' })), getObject: async (k) => files[k], putObject: () => { throw new Error('écriture interdite'); } } };
+  try { await run.fetchLatestBackup(fake, {}); assert(false, 'petite sauvegarde refusée'); } catch (e) { assert(/anormalement petite/.test(e.message), 'sauvegarde < 200 ko (la plus récente) refusée, dite clairement'); }
+  const okB = await run.fetchLatestBackup(fake, { name: '2026-12-20T01-00-00Z.db.gz.enc' });
+  assert(okB.key.endsWith('2026-12-20T01-00-00Z.db.gz.enc') && okB.rawBytes === big.length, 'fichier forcé par son nom');
+  try { await run.fetchLatestBackup(fake, { after: '2026-12-24' }); assert(false, 'après sans résultat'); } catch (e) { assert(/Aucune sauvegarde/.test(e.message), '--apres : aucune sauvegarde postérieure signalée'); }
+  const okA = await run.fetchLatestBackup(fake, { after: '2026-12-10', name: undefined }).catch((e) => e);
+  assert(okA instanceof Error && /anormalement petite/.test(okA.message), '--apres garde la plus récente postérieure (ici la petite, refusée)');
   console.log(failed ? '\n' + failed + ' échec(s)' : '\nTous les tests passent');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

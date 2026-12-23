@@ -24,3 +24,6 @@ Refus si `RAILWAY_ENVIRONMENT_NAME` ≠ `staging`.
 
 ## Limites connues
 Les ids écrits dans du JSON (ex. modèles du graphique) ne sont pas réécrits ; les colonnes `*Id` sans table reconnue sont copiées telles quelles et listées en « Attention » dans la simulation ; les tables sans AUTOINCREMENT sont signalées. Les entrées de temps sur des activités d'un autre compte ne sont pas copiées.
+
+## Choix de la sauvegarde (23 déc. 2026)
+Prod et staging écrivaient dans le même préfixe : mettre `NOESIS_BACKUP_PREFIX=noesis-staging-backups/` sur staging. La simulation affiche le fichier choisi (nom, date, tailles) et les comptages du compte source (activités, tâches, entrées de temps, objectifs). `--sauvegarde <nom-de-fichier>` force un fichier ; `--apres <date ISO>` ignore les plus anciennes. Refus (dit clairement) si la base fait moins de 200 ko, ne contient pas « Emilien Morel » ou si ce compte n'a aucune activité.

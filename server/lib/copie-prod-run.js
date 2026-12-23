@@ -27,17 +27,32 @@ function readProdConfig(env = process.env) {
 }
 
 // Télécharge + déchiffre la sauvegarde (la plus récente, ou `key`) vers un fichier temporaire. Lecture seule : seuls list/get sont appelés.
-async function fetchLatestBackup(cfg, key) {
-  let k = key;
-  if (!k) {
-    const objs = (await cfg.client.listObjects(cfg.prefix)).sort((a, b) => (a.key < b.key ? 1 : -1));
-    if (!objs.length) throw new Error('Aucune sauvegarde de la production trouvée dans le bucket.');
-    k = objs[0].key;
+const MIN_BACKUP_BYTES = 200 * 1024; // en dessous : sauvegarde suspecte (base presque vide), refusée
+
+// `opts.name` : fichier précis (nom ou clé complète) ; `opts.after` : date ISO, ignore les sauvegardes antérieures.
+async function fetchLatestBackup(cfg, opts = {}) {
+  if (typeof opts === 'string') opts = { name: opts };
+  const objs = await cfg.client.listObjects(cfg.prefix);
+  let meta;
+  if (opts.name) {
+    const k = opts.name.includes('/') ? opts.name : cfg.prefix + opts.name;
+    meta = objs.find((o) => o.key === k) || { key: k, size: 0, lastModified: '' };
+  } else {
+    let list = objs.slice();
+    if (opts.after) {
+      const t = Date.parse(opts.after);
+      if (Number.isNaN(t)) throw new Error('--apres : date ISO invalide.');
+      list = list.filter((o) => Date.parse(o.lastModified) > t);
+    }
+    list.sort((a, b) => (a.key < b.key ? 1 : -1));
+    if (!list.length) throw new Error('Aucune sauvegarde de la production trouvée' + (opts.after ? ' après ' + opts.after : '') + '.');
+    meta = list[0];
   }
-  const raw = zlib.gunzipSync(decryptBuffer(await cfg.client.getObject(k), cfg.key));
+  const raw = zlib.gunzipSync(decryptBuffer(await cfg.client.getObject(meta.key), cfg.key));
+  if (raw.length < MIN_BACKUP_BYTES) throw new Error('Sauvegarde refusée : base de ' + Math.round(raw.length / 1024) + ' ko (< 200 ko), anormalement petite — probablement pas celle de la production (' + meta.key + ').');
   const file = path.join(os.tmpdir(), 'prod-copy-' + Date.now() + '.db');
   fs.writeFileSync(file, raw);
-  return { file, key: k };
+  return { file, key: meta.key, size: meta.size, lastModified: meta.lastModified, rawBytes: raw.length };
 }
 
 function cleanup(file) { for (const s of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + s); } catch (_) { /* absent */ } } }
@@ -53,6 +68,8 @@ function copyFromFile(srcFile, dst, opts, env = process.env) {
       const cands = dst.prepare('SELECT id, name, lastName FROM users ORDER BY name').all().map((u) => u.id + ' = ' + u.name + (u.lastName ? ' ' + u.lastName : ''));
       throw new Error('PROD_COPY_TARGET_USER_ID manquant. Comptes staging : ' + cands.join(' ; '));
     }
+    // Garde : la sauvegarde doit contenir le compte source ET au moins une activité (sinon ce n'est pas la prod).
+    if (!src.prepare('SELECT 1 FROM activities WHERE ownerId = ? LIMIT 1').get(srcUser.id)) throw new Error('Sauvegarde refusée : le compte « ' + srcUser.name + ' » n\'a aucune activité dans cette base (probablement une sauvegarde de staging ou vide).');
     const report = copie.syncAccount(src, dst, { srcUserId: srcUser.id, dstUserId, apply: !!opts.apply, reset: !!opts.reset, keepStagingOnly: opts.keepStagingOnly });
     report.source = srcUser.name + (srcUser.lastName ? ' ' + srcUser.lastName : '');
     return report;
@@ -63,10 +80,10 @@ async function runOnce(dst, opts = {}, env = process.env) {
   copie.assertStaging(env);
   const cfg = readProdConfig(env);
   if (!cfg.ok) throw new Error(cfg.badKey ? 'PROD_BACKUP_KEY invalide (64 caractères hexadécimaux).' : 'Variables manquantes : ' + cfg.missing.join(', '));
-  const { file, key } = await fetchLatestBackup(cfg, opts.backupKey);
+  const { file, key, size, lastModified, rawBytes } = await fetchLatestBackup(cfg, { name: opts.backupKey, after: opts.after });
   try {
     const report = copyFromFile(file, dst, opts, env);
-    report.backup = key;
+    report.backup = key; report.backupInfo = { key, size, lastModified, rawBytes };
     return report;
   } finally { cleanup(file); }
 }
@@ -94,4 +111,4 @@ function startCopieSchedule(logger = console, env = process.env) {
   if (h.unref) h.unref();
 }
 
-module.exports = { readProdConfig, fetchLatestBackup, copyFromFile, runOnce, startCopieSchedule };
+module.exports = { MIN_BACKUP_BYTES, readProdConfig, fetchLatestBackup, copyFromFile, runOnce, startCopieSchedule };

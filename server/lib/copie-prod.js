@@ -203,6 +203,8 @@ function syncAccount(src, dst, opts) {
     const inScope = srcScope[m.name].size;
     report.tables[m.name] = { prod: inScope, add: 0, overwrite: 0, unchanged: 0, delete: 0, kept: 0, ignoredOthers: m.userCols.length || Object.keys(m.refCols).length ? total - inScope : 0 };
   }
+  const cnt = (t) => (srcScope[t] ? srcScope[t].size : 0);
+  report.sourceCounts = { activites: cnt('activities'), taches: cnt('sub_project_items'), entreesDeTemps: cnt('time_entries'), objectifs: cnt('goal_periods') + cnt('goal_weekly') };
   // Colonnes *Id non résolues (à relire à la main) dans les tables qui ont des lignes en portée.
   const unresolved = [];
   for (const m of Object.values(metas)) {
@@ -333,6 +335,7 @@ function formatReport(r) {
   const L = [];
   L.push((r.applied ? 'COPIE APPLIQUÉE' : 'SIMULATION (rien n\'est écrit)') + ' — ajoutés ' + r.totals.add + ', écrasés (prod gagne) ' + r.totals.overwrite + ', supprimés ' + r.totals.delete + ', inchangés ' + r.totals.unchanged + ', gardés (staging seulement) ' + r.totals.kept + ', ignorés (autres comptes) ' + r.totals.ignoredOtherAccount);
   for (const [t, v] of Object.entries(r.tables)) L.push('  ' + t + ' : prod ' + v.prod + ' | +' + v.add + ' ~' + v.overwrite + ' -' + v.delete + ' =' + v.unchanged + (v.kept ? ' gardés ' + v.kept : ''));
+  if (r.sourceCounts) L.push('Compte source : ' + r.sourceCounts.activites + ' activités, ' + r.sourceCounts.taches + ' tâches, ' + r.sourceCounts.entreesDeTemps + ' entrées de temps, ' + r.sourceCounts.objectifs + ' objectifs (périodes + hebdomadaires).');
   const ex = Object.keys(r.excluded);
   L.push('Tables jamais copiées (' + ex.length + ') : ' + ex.join(', '));
   for (const [t, why] of Object.entries(r.skipped)) L.push('Table ignorée ' + t + ' : ' + why);
