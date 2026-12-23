@@ -51,9 +51,19 @@ function newPublicId() {
 }
 db.prepare('SELECT userId FROM trade2_experts WHERE publicId IS NULL').all().forEach((r) => db.prepare('UPDATE trade2_experts SET publicId = ? WHERE userId = ?').run(newPublicId(), r.userId));
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_experts_public ON trade2_experts(publicId)');
+// Lot 7a (23 déc. 2026) : mode expert contrôlé. Colonnes additives et idempotentes ; les valeurs par défaut sont les plus sûres (rien de masqué par liste, pourcentages seulement, 24 h de délai).
+for (const [c, def] of [['hiddenSymbols', "TEXT NOT NULL DEFAULT '[]'"], ['hiddenSectors', "TEXT NOT NULL DEFAULT '[]'"], ['showAmounts', 'INTEGER NOT NULL DEFAULT 0'],
+  ['delayHours', 'INTEGER NOT NULL DEFAULT 24'], ['exposureAckAt', 'TEXT'], ['exposureAckVersion', 'INTEGER']]) {
+  if (!hasCol('trade2_experts', c)) db.exec('ALTER TABLE trade2_experts ADD COLUMN ' + c + ' ' + def);
+}
 const expertByPublic = (pid) => db.prepare('SELECT userId, displayName, mode FROM trade2_experts WHERE publicId = ?').get(typeof pid === 'string' ? pid : '');
 
 const MODES = ['invitation', 'code'];
+// Version du texte d'avertissement affiché avant tout partage plus exposé ; la changer exige une nouvelle reconnaissance de chaque expert.
+const EXPOSURE_ACK_VERSION = 1;
+const MAX_HIDDEN = 200; // symboles ou secteurs masqués, par liste
+const MAX_DELAY_HOURS = 720;
+const DEFAULT_DELAY_HOURS = 24;
 const MAX_FOLLOWS = 50; // experts suivis par personne
 const MAX_FOLLOWERS = 500; // abonnés + demandes par expert
 const RATE = { follow: { max: 10, windowMs: 10 * 60e3 } };
@@ -108,18 +118,46 @@ function cleanName(v) {
   if (!s || s.length > 40 || /[\u0000-\u001f\u007f]/.test(s)) throw new Trade2Error(400, 'Nom d’affichage invalide (1 à 40 caractères).');
   return s;
 }
+const parseList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch (e) { return []; } };
+const key = (v) => String(v).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // insensible à la casse ET aux accents (« Energie » masque « Énergie »)
+function cleanHidden(v, kind) {
+  if (!Array.isArray(v) || v.length > MAX_HIDDEN) throw new Trade2Error(400, kind === 'symbol' ? 'Liste de positions masquées invalide (200 au plus).' : 'Liste de secteurs masqués invalide (200 au plus).');
+  const seen = new Set(), out = [];
+  for (const x of v) {
+    let s;
+    if (kind === 'symbol') s = T.cleanSymbol(x);
+    else {
+      s = typeof x === 'string' ? x.trim() : '';
+      if (!s || s.length > 40 || /[\u0000-\u001f\u007f]/.test(s)) throw new Trade2Error(400, 'Secteur masqué invalide.');
+    }
+    if (!seen.has(key(s))) { seen.add(key(s)); out.push(s); }
+  }
+  return out;
+}
+const cleanDelay = (v) => {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > MAX_DELAY_HOURS) throw new Trade2Error(400, 'Le délai doit être un nombre entier d’heures, de 0 à 720.');
+  return v;
+};
+// Réglages d'exposition EFFECTIFS : sans reconnaissance de la version courante, valeurs sûres (pourcentages seulement, délai d'au moins 24 h) ; les masquages restent appliqués.
+const ackValid = (e) => !!e.exposureAckAt && e.exposureAckVersion === EXPOSURE_ACK_VERSION;
+function effective(e) {
+  const ok = ackValid(e);
+  return { hiddenSymbols: parseList(e.hiddenSymbols), hiddenSectors: parseList(e.hiddenSectors), showAmounts: ok && !!e.showAmounts, delayHours: ok ? e.delayHours : Math.max(e.delayHours, DEFAULT_DELAY_HOURS) };
+}
 function settingsView(userId, code) {
-  const e = db.prepare('SELECT displayName, mode, publicId, createdAt FROM trade2_experts WHERE userId = ?').get(userId);
-  if (!e) return { enabled: false };
+  const e = db.prepare('SELECT displayName, mode, publicId, createdAt, hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion FROM trade2_experts WHERE userId = ?').get(userId);
+  if (!e) return { enabled: false, exposureAckVersion: EXPOSURE_ACK_VERSION };
   const c = (st) => db.prepare('SELECT COUNT(*) AS n FROM trade2_follows WHERE expertId = ? AND status = ?').get(userId, st).n;
-  const out = { enabled: true, publicId: e.publicId, displayName: e.displayName, mode: e.mode, followersCount: c('accepted'), pendingCount: c('pending') };
+  const out = { enabled: true, publicId: e.publicId, displayName: e.displayName, mode: e.mode, followersCount: c('accepted'), pendingCount: c('pending'),
+    hiddenSymbols: parseList(e.hiddenSymbols), hiddenSectors: parseList(e.hiddenSectors), showAmounts: !!e.showAmounts, delayHours: e.delayHours,
+    exposureAckVersion: EXPOSURE_ACK_VERSION, acknowledgedVersion: e.exposureAckVersion, acknowledgedAt: e.exposureAckAt, ackRequired: !ackValid(e), effectiveShowAmounts: effective(e).showAmounts, effectiveDelayHours: effective(e).delayHours };
   if (code) out.code = code; // en clair une seule fois (création ou régénération)
   return out;
 }
 function getExpertSettings(userId) { return settingsView(userId); }
 function putExpertSettings(userId, b) {
   b = b || {};
-  const cur = db.prepare('SELECT mode FROM trade2_experts WHERE userId = ?').get(userId);
+  const cur = db.prepare('SELECT mode, showAmounts, delayHours FROM trade2_experts WHERE userId = ?').get(userId);
   if (b.enabled === false) {
     db.exec('BEGIN');
     try {
@@ -127,20 +165,41 @@ function putExpertSettings(userId, b) {
       db.prepare('DELETE FROM trade2_experts WHERE userId = ?').run(userId);
       db.exec('COMMIT');
     } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
-    return { enabled: false };
+    return { enabled: false, exposureAckVersion: EXPOSURE_ACK_VERSION };
   }
   if (b.mode !== undefined && !MODES.includes(b.mode)) throw new Trade2Error(400, 'Mode invalide.');
+  if (b.showAmounts !== undefined && typeof b.showAmounts !== 'boolean') throw new Trade2Error(400, 'Valeur invalide pour l’affichage des montants.');
+  const hs = b.hiddenSymbols !== undefined ? cleanHidden(b.hiddenSymbols, 'symbol') : undefined;
+  const hc = b.hiddenSectors !== undefined ? cleanHidden(b.hiddenSectors, 'sector') : undefined;
+  const delay = b.delayHours !== undefined ? cleanDelay(b.delayHours) : undefined;
+  // Reconnaissance : validée dès qu'elle est fournie, exigée pour tout ce qui expose davantage.
+  const ackGiven = b.exposureAck === true && b.exposureAckVersion === EXPOSURE_ACK_VERSION;
+  if ((b.exposureAck !== undefined || b.exposureAckVersion !== undefined) && !ackGiven) throw new Trade2Error(400, 'Reconnaissance invalide : cochez l’avertissement affiché (version ' + EXPOSURE_ACK_VERSION + ').', 'exposure_ack');
+  const needsAck = !cur || (b.mode === 'code' && cur.mode !== 'code') || (b.showAmounts === true && !cur.showAmounts) || (delay !== undefined && delay < cur.delayHours);
+  if (needsAck && !ackGiven) throw new Trade2Error(400, 'Vous devez d’abord reconnaître l’avertissement sur ce que vos abonnés pourront voir (version ' + EXPOSURE_ACK_VERSION + ') pour activer ou élargir le partage.', 'exposure_ack');
   if (!cur) {
     if (b.enabled !== true) throw new Trade2Error(400, 'Activez d’abord le partage expert.');
     if (b.consent !== true) throw new Trade2Error(400, 'Le consentement est requis pour partager vos positions.');
     const name = cleanName(b.displayName), code = newCode();
-    db.prepare('INSERT INTO trade2_experts (userId, displayName, mode, codeHash, publicId, createdAt) VALUES (?, ?, ?, ?, ?, ?)').run(userId, name, b.mode || 'invitation', hashCode(code), newPublicId(), nowIso());
+    db.prepare('INSERT INTO trade2_experts (userId, displayName, mode, codeHash, publicId, createdAt, hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, name, b.mode || 'invitation', hashCode(code), newPublicId(), nowIso(), JSON.stringify(hs || []), JSON.stringify(hc || []), b.showAmounts === true ? 1 : 0, delay === undefined ? DEFAULT_DELAY_HOURS : delay, nowIso(), EXPOSURE_ACK_VERSION);
     return settingsView(userId, code);
   }
   let code = null;
-  if (b.displayName !== undefined) db.prepare('UPDATE trade2_experts SET displayName = ? WHERE userId = ?').run(cleanName(b.displayName), userId);
-  if (b.mode !== undefined) db.prepare('UPDATE trade2_experts SET mode = ? WHERE userId = ?').run(b.mode, userId);
-  if (b.regenerateCode === true) { code = newCode(); db.prepare('UPDATE trade2_experts SET codeHash = ?, publicId = ? WHERE userId = ?').run(hashCode(code), newPublicId(), userId); }
+  const name = b.displayName !== undefined ? cleanName(b.displayName) : undefined;
+  db.exec('BEGIN');
+  try {
+    const up = (col, val) => db.prepare('UPDATE trade2_experts SET ' + col + ' = ? WHERE userId = ?').run(val, userId);
+    if (name !== undefined) up('displayName', name);
+    if (b.mode !== undefined) up('mode', b.mode);
+    if (hs !== undefined) up('hiddenSymbols', JSON.stringify(hs));
+    if (hc !== undefined) up('hiddenSectors', JSON.stringify(hc));
+    if (b.showAmounts !== undefined) up('showAmounts', b.showAmounts ? 1 : 0);
+    if (delay !== undefined) up('delayHours', delay);
+    if (ackGiven) db.prepare('UPDATE trade2_experts SET exposureAckAt = ?, exposureAckVersion = ? WHERE userId = ?').run(nowIso(), EXPOSURE_ACK_VERSION, userId);
+    if (b.regenerateCode === true) { code = newCode(); db.prepare('UPDATE trade2_experts SET codeHash = ?, publicId = ? WHERE userId = ?').run(hashCode(code), newPublicId(), userId); }
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
   return settingsView(userId, code);
 }
 function listFollowers(userId) {
@@ -214,12 +273,18 @@ function access(userId, publicId) {
   const e = expertByPublic(publicId);
   const f = e && db.prepare("SELECT 1 FROM trade2_follows WHERE expertId = ? AND followerId = ? AND status = 'accepted'").get(e.userId, userId);
   if (!f || !expertActive(e.userId)) throw notFound();
-  return { userId: e.userId, publicId, displayName: e.displayName };
+  const cfg = effective(db.prepare('SELECT hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion FROM trade2_experts WHERE userId = ?').get(e.userId));
+  return Object.assign({ userId: e.userId, publicId, displayName: e.displayName }, cfg);
 }
+// Date limite de la vue retardée (America/Montreal, granularité au JOUR). Règle PRUDENTE : le délai réel est TOUJOURS d'au moins delayHours (un achat n'a qu'une date, pas d'heure) ;
+// on prend donc le jour qui précède le jour de « maintenant moins delayHours heures » (délai 24 h : un achat du jour D devient visible le jour D+2 à 00 h, soit entre 24 h et 48 h). Délai 0 : vue actuelle.
+const limitDate = (delayHours, now) => { const d = calc.todayMontreal(new Date((now ? now.getTime() : Date.now()) - delayHours * 3600e3)); return delayHours > 0 ? calc.addDays(d, -1) : d; };
+const scopeOf = (cfg, now) => ({ asOf: limitDate(cfg.delayHours, now), hiddenSymbols: new Set(cfg.hiddenSymbols.map(key)), hiddenSectors: new Set(cfg.hiddenSectors.map(key)) });
 
 // ---- Données d'un portefeuille (positions seulement, une ligne par symbole tous comptes confondus) ----
-function holdings(userId, now) {
-  const today = calc.todayMontreal(now);
+// `scope` (optionnel) : { asOf, hiddenSymbols:Set, hiddenSectors:Set } ; positions masquées exclues AVANT tout calcul, pourcentages sur la seule partie visible.
+function holdings(userId, now, scope) {
+  const today = scope ? scope.asOf : calc.todayMontreal(now);
   const poss = db.prepare('SELECT id, symbol, name, sector FROM trade2_positions WHERE userId = ? ORDER BY id').all(userId);
   const buys = db.prepare('SELECT u.positionId, u.date, u.quantity, u.priceCents FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.date, u.id').all(userId);
   const prices = db.prepare('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date').all(userId);
@@ -228,7 +293,7 @@ function holdings(userId, now) {
     if (!merged.has(p.symbol)) merged.set(p.symbol, { id: p.id, symbol: p.symbol, name: p.name, sector: p.sector || 'Autre', accountType: '', currency: 'CAD', source: '', purchases: [] });
     buys.filter((u) => u.positionId === p.id).forEach((u) => merged.get(p.symbol).purchases.push({ id: 0, date: u.date, quantity: u.quantity, priceCents: u.priceCents, source: '' }));
   }
-  const list = [...merged.values()];
+  const list = [...merged.values()].filter((m) => !scope || !(scope.hiddenSymbols.has(key(m.symbol)) || scope.hiddenSectors.has(key(m.sector))));
   list.forEach((m) => m.purchases.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)));
   const lines = calc.timelines(list, prices);
   const stats = list.filter((m) => m.purchases.some((u) => u.date <= today)).map((m) => ({ pos: m, s: calc.positionStats(m, lines.get(m.symbol), today) })).filter((x) => x.s.valueCents > 0);
@@ -244,23 +309,26 @@ function holdings(userId, now) {
   const sectors = secList.map((x, i) => ({ sector: x[0], valueCents: x[1], pct: sp[i] }));
   return { asOf: today, totalCents, rows, sectors };
 }
-const pub = (r) => ({ symbol: r.symbol, name: r.name, sector: r.sector, weightPct: r.weightPct, valueCents: r.valueCents, quantity: r.quantity, priceCents: r.priceCents,
-  avgPriceCents: r.avgPriceCents, costCents: r.costCents, gainCents: r.gainCents, performancePct: r.performancePct });
+// Vue publique d'une ligne : en mode pourcentages, AUCUN montant, quantité, prix ni coût (seulement le poids et la performance en %).
+const pub = (r, amounts) => (amounts
+  ? { symbol: r.symbol, name: r.name, sector: r.sector, weightPct: r.weightPct, valueCents: r.valueCents, quantity: r.quantity, priceCents: r.priceCents, avgPriceCents: r.avgPriceCents, costCents: r.costCents, gainCents: r.gainCents, performancePct: r.performancePct }
+  : { symbol: r.symbol, name: r.name, sector: r.sector, weightPct: r.weightPct, performancePct: r.performancePct });
 
 function expertPortfolio(userId, publicId, now) {
   const e = access(userId, publicId);
-  const h = holdings(e.userId, now);
-  return { expert: { id: publicId, displayName: e.displayName }, currency: 'CAD', asOf: h.asOf, totalCents: h.totalCents, sectors: h.sectors, positions: h.rows.map(pub) };
+  const h = holdings(e.userId, now, scopeOf(e, now));
+  // Aucun total du portefeuille réel : ni total, ni reste. Les % portent sur la seule partie visible.
+  return { expert: { id: publicId, displayName: e.displayName }, currency: 'CAD', asOf: h.asOf, delayHours: e.delayHours, showAmounts: e.showAmounts,
+    sectors: h.sectors.map((s) => (e.showAmounts ? s : { sector: s.sector, pct: s.pct })), positions: h.rows.map((r) => pub(r, e.showAmounts)) };
 }
 function expertPosition(userId, publicId, symbol, now) {
   const e = access(userId, publicId);
   const sym = typeof symbol === 'string' ? symbol.trim().toUpperCase() : '';
-  const h = holdings(e.userId, now);
+  const h = holdings(e.userId, now, scopeOf(e, now));
   const r = /^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(sym) && h.rows.find((x) => x.symbol === sym);
   if (!r) throw new Trade2Error(404, 'Position introuvable.');
-  const today = h.asOf;
-  return Object.assign({ expert: { id: publicId, displayName: e.displayName } }, pub(r), {
-    purchases: r._pos.purchases.filter((u) => u.date <= today).map((u) => ({ date: u.date, quantity: u.quantity, priceCents: u.priceCents })),
+  return Object.assign({ expert: { id: publicId, displayName: e.displayName }, asOf: h.asOf, delayHours: e.delayHours, showAmounts: e.showAmounts }, pub(r, e.showAmounts), {
+    purchases: r._pos.purchases.filter((u) => u.date <= h.asOf).map((u) => (e.showAmounts ? { date: u.date, quantity: u.quantity, priceCents: u.priceCents } : { date: u.date })),
   });
 }
 
@@ -268,7 +336,9 @@ function expertPosition(userId, publicId, symbol, now) {
 const r2 = (x) => Math.round(x * 100) / 100;
 function compare(userId, publicId, now) {
   const e = access(userId, publicId);
-  const me = holdings(userId, now), ex = holdings(e.userId, now);
+  // Même périmètre des deux côtés : mes positions masquées par l'expert sont exclues, sinon « il n'en détient pas » laisserait deviner ce qu'il cache. Ma vue est actuelle, la sienne retardée.
+  const sc = scopeOf(e, now);
+  const me = holdings(userId, now, { asOf: calc.todayMontreal(now), hiddenSymbols: sc.hiddenSymbols, hiddenSectors: sc.hiddenSectors }), ex = holdings(e.userId, now, sc);
   const secs = [...new Set([...me.sectors.map((s) => s.sector), ...ex.sectors.map((s) => s.sector)])];
   const pctOf = (h, k) => (h.sectors.find((s) => s.sector === k) || { pct: 0 }).pct;
   const bySector = secs.map((k) => ({ sector: k, myPct: pctOf(me, k), expertPct: pctOf(ex, k), diffPoints: r2(pctOf(me, k) - pctOf(ex, k)) }))
@@ -281,8 +351,8 @@ function compare(userId, publicId, now) {
   });
   const both = mine.filter((r) => r.expertHolds).sort((a, b) => Math.abs(a.diffPoints) - Math.abs(b.diffPoints) || (a.symbol < b.symbol ? -1 : 1));
   const only = mine.filter((r) => !r.expertHolds).sort((a, b) => b.myPct - a.myPct || (a.symbol < b.symbol ? -1 : 1));
-  return { expert: { id: publicId, displayName: e.displayName }, asOf: me.asOf, globalGapPct: gap, bySector, byValue: both.concat(only) };
+  return { expert: { id: publicId, displayName: e.displayName }, asOf: me.asOf, expertAsOf: ex.asOf, delayHours: e.delayHours, scope: 'visible', globalGapPct: gap, bySector, byValue: both.concat(only) };
 }
 
-module.exports = { MODES, newCode, hashCode, limited, resetLimits, getPrefs, setPrefs, getExpertSettings, putExpertSettings, listFollowers, acceptFollower, refuseFollower, removeFollower,
+module.exports = { MODES, EXPOSURE_ACK_VERSION, newCode, hashCode, limited, resetLimits, getPrefs, setPrefs, getExpertSettings, putExpertSettings, listFollowers, acceptFollower, refuseFollower, removeFollower,
   listExperts, follow, unfollow, expertPortfolio, expertPosition, compare };

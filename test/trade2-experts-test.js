@@ -57,9 +57,9 @@ const near = (a, b) => Math.abs(a - b) < 0.011;
     }
 
     // ---- Devenir expert (mode code) ----
-    assert((await call('e1', 'PUT', '/expert/settings', { enabled: true, displayName: 'Lea' })).status === 400, 'consentement requis pour devenir expert');
-    assert((await call('e1', 'PUT', '/expert/settings', { enabled: true, consent: true, displayName: '  ' })).status === 400, 'nom d’affichage requis');
-    let r = await call('e1', 'PUT', '/expert/settings', { enabled: true, consent: true, displayName: 'Léa Bourse', mode: 'code' });
+    assert((await call('e1', 'PUT', '/expert/settings', { enabled: true, exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION, showAmounts: true, delayHours: 0, displayName: 'Lea' })).status === 400, 'consentement requis pour devenir expert');
+    assert((await call('e1', 'PUT', '/expert/settings', { enabled: true, exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION, showAmounts: true, delayHours: 0, consent: true, displayName: '  ' })).status === 400, 'nom d’affichage requis');
+    let r = await call('e1', 'PUT', '/expert/settings', { enabled: true, exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION, showAmounts: true, delayHours: 0, consent: true, displayName: 'Léa Bourse', mode: 'code' });
     const code1 = r.body.code;
     assert(r.status === 200 && /^TR-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code1) && r.body.mode === 'code' && r.body.enabled, 'expert créé, code renvoyé une fois (80 bits)');
     assert(!('code' in (await call('e1', 'GET', '/expert/settings')).body), 'le code en clair n’est plus renvoyé ensuite');
@@ -109,7 +109,7 @@ const near = (a, b) => Math.abs(a - b) < 0.011;
     assert(r.status === 200 && r.body.experts.length === 1 && r.body.experts[0].id === pid('e1') && r.body.pending.length === 0, 'liste des experts suivis');
     r = await call('f1', 'GET', '/experts/' + pid('e1') + '/portfolio');
     const pf = r.body;
-    assert(r.status === 200 && pf.expert.displayName === 'Léa Bourse' && pf.totalCents === 1000000, 'portefeuille de l’expert : total des positions');
+    assert(r.status === 200 && pf.expert.displayName === 'Léa Bourse' && !('totalCents' in pf), 'portefeuille de l’expert : aucun total');
     assert(pf.positions.map((p) => p.symbol).join() === 'BTC,AAPL,MSFT' && pf.positions[0].weightPct === 50 && pf.positions[0].valueCents === 500000 && pf.positions[0].avgPriceCents === 50000 && pf.positions[0].performancePct === 0, 'positions triées par poids décroissant, montant, prix moyen, performance');
     assert(near(pf.positions.reduce((t, p) => t + p.weightPct, 0), 100) && near(pf.sectors.reduce((t, s) => t + s.pct, 0), 100) && pf.sectors[0].sector === 'Crypto' && pf.sectors[0].pct === 50, 'répartition par secteur : somme = 100');
     r = await call('f1', 'GET', '/experts/' + pid('e1') + '/positions/aapl');
@@ -158,7 +158,7 @@ const near = (a, b) => Math.abs(a - b) < 0.011;
     assert((await call('e1', 'POST', '/expert/followers/' + reqX.id + '/refuse')).status === 200 && (await call('x3', 'GET', '/experts/' + pid('e1') + '/portfolio')).status === 404 && db.prepare("SELECT COUNT(*) n FROM trade2_follows WHERE followerId = 'x3'").get().n === 0, 'demande refusée');
 
     // ---- Plusieurs experts, retrait ----
-    await call('e2', 'PUT', '/expert/settings', { enabled: true, consent: true, displayName: 'Marc', mode: 'invitation' });
+    await call('e2', 'PUT', '/expert/settings', { enabled: true, exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION, showAmounts: true, delayHours: 0, consent: true, displayName: 'Marc', mode: 'invitation' });
     await call('f1', 'POST', '/experts/follow', { expertId: pid('e2'), consent: true });
     await call('e2', 'POST', '/expert/followers/' + (await call('e2', 'GET', '/expert/followers')).body.followers[0].id + '/accept');
     assert((await call('f1', 'GET', '/experts')).body.experts.map((e) => e.id).sort().join() === [pid('e1'), pid('e2')].sort().join(), 'plusieurs experts suivis');
@@ -182,7 +182,7 @@ const near = (a, b) => Math.abs(a - b) < 0.011;
     await call('f1', 'PUT', '/prefs', { compareEnabled: true });
 
     // ---- Aucune fuite ----
-    await call('e1', 'PUT', '/expert/settings', { mode: 'code' });
+    await call('e1', 'PUT', '/expert/settings', { mode: 'code', exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION });
     const pubBefore = pid('e1');
     const code3 = (await call('e1', 'PUT', '/expert/settings', { regenerateCode: true })).body.code;
     assert(pid('e1') !== pubBefore, 'régénération : nouvel identifiant public avec le nouveau code');

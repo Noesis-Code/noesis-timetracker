@@ -215,4 +215,4 @@ function setPrice(userId, a0, now) {
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 
-module.exports = { Trade2Error, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, calc, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
+module.exports = { Trade2Error, cleanSymbol, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, calc, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
