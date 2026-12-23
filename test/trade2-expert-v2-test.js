@@ -237,7 +237,7 @@ const delayed = (h) => { const d = calc.todayMontreal(new Date(Date.now() - h * 
     // Activer l'expert (p1 devient expert, p2 s'abonne) : Patrimoine ne change pas d'un octet.
     const snap = async () => JSON.stringify([(await call('p2', 'GET', '', undefined, '/api/patrimoine')).body, (await call('p1', 'GET', '', undefined, '/api/patrimoine')).body, (await call('f1', 'GET', '', undefined, '/api/patrimoine')).body, P.received('p2'), P.ownShares('p1')]);
     const before = await snap();
-    assert(before.includes('Épargne-P1') && !/trade2|expert|AAA/i.test(before), 'Patrimoine : le partage fonctionne, sans rien de Trade');
+    assert(before.includes('Épargne-P1') && !/trade2|expert|AAA/i.test(before.split('"source":"trade2"').join('')), 'Patrimoine : le partage fonctionne, sans rien de Trade (hors la ligne « Trade (courtier) » du lot 8a, source trade2)');
     await put('p1', Object.assign({ enabled: true, consent: true, displayName: 'PeePee', mode: 'code' }, ACK));
     const pc = (await call('p1', 'PUT', '/expert/settings', { regenerateCode: true })).body.code;
     await call('p2', 'POST', '/experts/follow', { code: pc, consent: true });

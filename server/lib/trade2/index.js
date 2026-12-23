@@ -52,11 +52,24 @@ CREATE TABLE IF NOT EXISTS trade2_sync_log (
   itemsCount INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_trade2_sync_log_user ON trade2_sync_log(userId, id);
+-- Lot 8a : taux USD/CAD de la Banque du Canada (table PARTAGÉE, non personnelle : aucun compte) et instantanés quotidiens des « autres investissements » (personnels).
+CREATE TABLE IF NOT EXISTS trade2_fx (
+  date TEXT PRIMARY KEY,
+  rate REAL NOT NULL,
+  fetchedAt TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trade2_snapshots (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  othersCents INTEGER NOT NULL,
+  PRIMARY KEY (userId, date)
+);
 `);
 // Lot 2 (Questrade) : identifiant externe d'un achat synchronisé (idempotence) et origine d'un prix (un prix synchronisé n'écrase jamais un prix saisi).
 const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((r) => r.name === c);
 if (!hasCol('trade2_purchases', 'externalId')) db.exec('ALTER TABLE trade2_purchases ADD COLUMN externalId TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_purchases_ext ON trade2_purchases(positionId, externalId) WHERE externalId IS NOT NULL');
+if (!hasCol('trade2_positions', 'originCurrency')) db.exec('ALTER TABLE trade2_positions ADD COLUMN originCurrency TEXT'); // lot 8a : 'USD' pour une position convertie en CAD (montants toujours en CAD)
 if (!hasCol('trade2_prices', 'source')) db.exec("ALTER TABLE trade2_prices ADD COLUMN source TEXT NOT NULL DEFAULT 'manuel'");
 
 class Trade2Error extends Error { constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; } }
@@ -67,6 +80,9 @@ const MAX_CENTS = 100000000000; // 1 G$
 const MAX_POSITIONS = 500;
 const MAX_PURCHASES = 1000;
 const MAX_PRICES = 20000;
+const LINE_NAME = 'Trade (courtier)'; // ligne unique de Patrimoine tenue par Trade (source 'trade2'), montant seulement
+const LINE_SOURCE = 'trade2';
+const MAX_ACCOUNTS = 200; // même plafond que patrimoine.js
 
 function tx(fn) {
   db.exec('BEGIN');
@@ -110,12 +126,51 @@ function loadPositions(userId) {
   const byPos = new Map(ps.map((p) => [p.id, []]));
   db.prepare('SELECT u.* FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.date, u.id').all(userId)
     .forEach((u) => byPos.get(u.positionId).push({ id: u.id, date: u.date, quantity: u.quantity, priceCents: u.priceCents, source: u.source }));
-  return ps.map((p) => ({ id: p.id, symbol: p.symbol, name: p.name, sector: p.sector, accountType: p.accountType, currency: p.currency, source: p.source, purchases: byPos.get(p.id) }));
+  return ps.map((p) => ({ id: p.id, symbol: p.symbol, name: p.name, sector: p.sector, accountType: p.accountType, currency: p.currency, source: p.source, originCurrency: p.originCurrency || null, purchases: byPos.get(p.id) }));
 }
 const loadPrices = (userId) => db.prepare('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date').all(userId);
-const loadOthers = (userId) => patrimoine.listAccounts(userId).filter((a) => OTHER_KINDS.includes(a.kind)).map((a) => ({ id: a.id, name: a.name, kind: a.kind, qty: a.qty, valueCents: a.valueCents }));
+// La ligne « Trade (courtier) » (source trade2) est exclue : elle reflète le portefeuille courtier de Trade lui-même (jamais de double comptage).
+const loadOthers = (userId) => patrimoine.listAccounts(userId).filter((a) => OTHER_KINDS.includes(a.kind) && a.source !== LINE_SOURCE).map((a) => ({ id: a.id, name: a.name, kind: a.kind, qty: a.qty, valueCents: a.valueCents }));
 
-function getPortfolio(userId, now) { return calc.portfolio(loadPositions(userId), loadPrices(userId), loadOthers(userId), calc.todayMontreal(now)); }
+// ---- Ligne « Investissement » de Patrimoine (lot 8a) : le montant du portefeuille courtier, rien d'autre (ni quantité, ni détail) ----
+// Mise à jour directe en SQL (patrimoine.js n'est pas modifié) : une seule ligne source 'trade2' par compte, supprimée si le portefeuille courtier est vide.
+// Elle n'entre jamais dans les totaux de Trade (loadOthers l'exclut) ; Patrimoine la compte une seule fois, comme n'importe quel placement.
+// Elle ne rejoint AUCUN partage automatiquement (l'inclusion automatique est interne à patrimoine.js) : l'utilisateur la coche s'il le souhaite.
+function syncPatrimoineLine(userId, now) {
+  const today = calc.todayMontreal(now);
+  const value = calc.allStats(loadPositions(userId), loadPrices(userId), today).reduce((t, s) => t + s.valueCents, 0);
+  const rows = db.prepare('SELECT id, valueCents, valueUpdatedAt FROM patrimoine_accounts WHERE userId = ? AND source = ? ORDER BY id').all(userId, LINE_SOURCE);
+  const stamp = new Date(now || Date.now()).toISOString();
+  tx(() => {
+    if (!(value > 0)) { rows.forEach((r) => db.prepare('DELETE FROM patrimoine_accounts WHERE id = ? AND userId = ?').run(r.id, userId)); return; }
+    rows.slice(1).forEach((r) => db.prepare('DELETE FROM patrimoine_accounts WHERE id = ? AND userId = ?').run(r.id, userId)); // une seule ligne, jamais deux
+    if (rows.length) {
+      db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = NULL, valueCents = ?, valueUpdatedAt = ? WHERE id = ? AND userId = ?')
+        .run(LINE_NAME, 'invest', value, rows[0].valueCents !== value || !rows[0].valueUpdatedAt ? stamp : rows[0].valueUpdatedAt, rows[0].id, userId);
+    } else if (db.prepare('SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n < MAX_ACCOUNTS) {
+      db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, valueUpdatedAt) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)').run(userId, LINE_NAME, 'invest', value, LINE_SOURCE, stamp, stamp);
+    }
+  });
+}
+// Instantané du jour des « autres investissements » : une ligne par jour et par compte (le dernier montant du jour l'emporte). Rien n'est écrit tant que le compte n'a
+// aucun autre investissement et aucun instantané antérieur ; jamais de reconstitution du passé.
+function recordSnapshot(userId, now) {
+  const today = calc.todayMontreal(now);
+  const cents = loadOthers(userId).reduce((t, o) => t + o.valueCents, 0);
+  const cur = db.prepare('SELECT othersCents FROM trade2_snapshots WHERE userId = ? AND date = ?').get(userId, today);
+  if (cur) { if (cur.othersCents !== cents) db.prepare('UPDATE trade2_snapshots SET othersCents = ? WHERE userId = ? AND date = ?').run(cents, userId, today); return; }
+  if (!(cents > 0) && !db.prepare('SELECT 1 FROM trade2_snapshots WHERE userId = ? LIMIT 1').get(userId)) return;
+  db.prepare('INSERT INTO trade2_snapshots (userId, date, othersCents) VALUES (?, ?, ?)').run(userId, today, cents);
+}
+const loadSnapshots = (userId) => db.prepare('SELECT date, othersCents FROM trade2_snapshots WHERE userId = ? ORDER BY date').all(userId);
+// Entretien après toute lecture ou écriture : ne casse jamais la réponse principale.
+function housekeeping(userId, now) {
+  try { syncPatrimoineLine(userId, now); } catch (e) { /* la ligne sera remise à jour au prochain passage */ }
+  try { recordSnapshot(userId, now); } catch (e) { /* idem */ }
+}
+function touchLine(userId, now) { try { syncPatrimoineLine(userId, now); } catch (e) { /* idem */ } }
+
+function getPortfolio(userId, now) { housekeeping(userId, now); return calc.portfolio(loadPositions(userId), loadPrices(userId), loadOthers(userId), calc.todayMontreal(now)); }
 function listPositions(userId, now) { return calc.allStats(loadPositions(userId), loadPrices(userId), calc.todayMontreal(now)); }
 function getPosition(userId, id, now) {
   const pos = loadPositions(userId).find((p) => p.id === id);
@@ -135,11 +190,12 @@ function getHistory(userId, q, now) {
   if (by === 'value') symbol = cleanSymbol(q.symbol);
   const positions = loadPositions(userId);
   if (by === 'value' && !positions.some((p) => p.symbol === symbol)) throw new Trade2Error(404, 'Valeur introuvable.');
-  return calc.history(positions, loadPrices(userId), { freq, by, symbol, today: calc.todayMontreal(now) });
+  try { recordSnapshot(userId, now); } catch (e) { /* lecture seule en cas d'échec */ }
+  return calc.history(positions, loadPrices(userId), { freq, by, symbol, today: calc.todayMontreal(now), snapshots: loadSnapshots(userId) });
 }
 
 // ---- Écriture (saisie manuelle ; une ligne venue du courtier est en lecture seule) ----
-const posView = (userId, id, now) => getPosition(userId, id, now);
+const posView = (userId, id, now) => { touchLine(userId, now); return getPosition(userId, id, now); };
 function ownPosition(userId, id) {
   const r = db.prepare('SELECT * FROM trade2_positions WHERE id = ? AND userId = ?').get(id, userId);
   if (!r) throw new Trade2Error(404, 'Position introuvable.');
@@ -177,6 +233,7 @@ function removePosition(userId, id) {
     // Prix saisis orphelins : plus aucune position ne porte ce symbole
     db.prepare('DELETE FROM trade2_prices WHERE userId = ? AND symbol = ? AND NOT EXISTS (SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?)').run(userId, cur.symbol, userId, cur.symbol);
   });
+  touchLine(userId, undefined);
   return { ok: true };
 }
 function addPurchase(userId, positionId, a, source, now) {
@@ -212,7 +269,8 @@ function setPrice(userId, a0, now) {
   const exists = db.prepare('SELECT 1 FROM trade2_prices WHERE userId = ? AND symbol = ? AND date = ?').get(userId, symbol, a.date);
   if (!exists && db.prepare('SELECT COUNT(*) n FROM trade2_prices WHERE userId = ?').get(userId).n >= MAX_PRICES) throw new Trade2Error(409, 'Limite de prix atteinte.');
   db.prepare('INSERT INTO trade2_prices (userId, symbol, date, priceCents) VALUES (?, ?, ?, ?) ON CONFLICT(userId, symbol, date) DO UPDATE SET priceCents = excluded.priceCents, source = \'manuel\'').run(userId, symbol, a.date, a.priceCents);
+  touchLine(userId, now);
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 
-module.exports = { Trade2Error, cleanSymbol, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, calc, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
+module.exports = { Trade2Error, cleanSymbol, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };

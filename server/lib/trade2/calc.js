@@ -68,7 +68,7 @@ function positionStats(pos, line, today) {
   const valueCents = quantity > 0 && price !== null ? Math.round(quantity * price) : 0;
   const gainCents = valueCents - costCents;
   return {
-    id: pos.id, symbol: pos.symbol, name: pos.name, sector: pos.sector, accountType: pos.accountType, currency: pos.currency, source: pos.source,
+    id: pos.id, symbol: pos.symbol, name: pos.name, sector: pos.sector, accountType: pos.accountType, currency: pos.currency, originCurrency: pos.originCurrency || null, source: pos.source,
     quantity, avgPriceCents: quantity > 0 ? Math.round(costCents / quantity) : null, costCents, priceCents: price, valueCents, gainCents,
     performancePct: pct2(gainCents, costCents), purchasesCount: purchases.length,
   };
@@ -126,12 +126,13 @@ function allocation(positions, prices, others, by, today) {
 }
 
 // ---- Historique ----
-function windowFor(freq, positions, today) {
+function windowFor(freq, positions, today, extraDates) {
   if (!FREQS.includes(freq)) throw new RangeError('freq');
   if (freq === 'court') return { from: addDays(today, -(SHORT_DAYS - 1)), to: today, step: 1 };
   if (freq === 'moyen') return { from: addDays(today, -(MEDIUM_DAYS - 1)), to: today, step: 7 };
   const dates = [];
   positions.forEach((p) => p.purchases.forEach((u) => { if (u.date <= today) dates.push(u.date); }));
+  (extraDates || []).forEach((d) => { if (d <= today) dates.push(d); });
   const from = dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : today;
   return { from, to: today, step: Math.max(1, Math.ceil(daysBetween(from, today) / MAX_POINTS)) };
 }
@@ -159,9 +160,17 @@ function windowReturn(subset, lines, w, freq) {
 }
 function seriesOf(subset, lines, dates) { return dates.map((d) => ({ date: d, valueCents: subset.reduce((t, p) => t + valueAt(p, lines.get(p.symbol), d), 0) })); }
 
-function history(positions, prices, { freq, by, symbol, today }) {
+// « Autres investissements » : instantanés quotidiens [{ date, othersCents }] triés. Valeur à une date = dernier instantané à cette date ou avant ; AVANT le premier : aucune valeur
+// (l'historique démarre au premier instantané, rien n'est reconstitué).
+function othersAt(snaps, date) {
+  let r = null;
+  for (const s of snaps) { if (s.date <= date) r = s.othersCents; else break; }
+  return r;
+}
+function history(positions, prices, { freq, by, symbol, today, snapshots }) {
   const lines = timelines(positions, prices);
-  const w = windowFor(freq, positions, today);
+  const snaps = by === 'value' ? [] : (snapshots || []);
+  const w = windowFor(freq, positions, today, snaps.map((s) => s.date));
   const dates = sampleDates(w);
   const head = { freq, by, currency: 'CAD', from: w.from, to: w.to, step: w.step };
   if (by === 'value') {
@@ -175,10 +184,14 @@ function history(positions, prices, { freq, by, symbol, today }) {
       points: seriesOf(subset, lines, dates), purchases, returnPct: windowReturn(subset, lines, w, freq) });
   }
   const keyOf = (p) => (by === 'account' ? p.accountType : p.sector || 'Autre');
-  const total = seriesOf(positions, lines, dates);
+  const brokerTotal = seriesOf(positions, lines, dates);
+  const othersPoints = dates.map((d) => ({ date: d, valueCents: othersAt(snaps, d) })).filter((p) => p.valueCents !== null);
+  const total = brokerTotal.map((p) => { const o = othersAt(snaps, p.date); return o === null ? p : { date: p.date, valueCents: p.valueCents + o }; });
   const keys = [...new Set(positions.map(keyOf))].sort();
   const series = keys.map((k) => { const sub = positions.filter((p) => keyOf(p) === k); return { key: k, label: by === 'account' ? (ACCOUNT_LABELS[k] || k) : k, points: seriesOf(sub, lines, dates), returnPct: windowReturn(sub, lines, w, freq) }; });
-  return Object.assign(head, { points: total, returnPct: windowReturn(positions, lines, w, freq), series });
+  // `points` = courtier + autres investissements (ces derniers seulement à partir du premier instantané) ; `others` = la série seule ; `series` reste celle du courtier.
+  const others = { key: OTHERS_KEY, label: 'Autres investissements', startsAt: snaps.length ? snaps[0].date : null, points: othersPoints };
+  return Object.assign(head, { points: total, returnPct: windowReturn(positions, lines, w, freq), series, others });
 }
 
 module.exports = { TZ, FREQS, ACCOUNT_LABELS, todayMontreal, isValidDate, addDays, daysBetween, percentages, timelines, priceAt, costOf, positionStats, positionDetail, allStats, portfolio, allocation, windowFor, sampleDates, history };

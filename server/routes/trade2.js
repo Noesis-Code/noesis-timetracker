@@ -7,6 +7,7 @@ const t = require('../lib/trade2');
 const sync = require('../lib/trade2/sync');
 const ex = require('../lib/trade2/experts');
 const dump = require('../lib/trade2/exportdata');
+const erase = require('../lib/trade2/erase');
 const router = express.Router();
 
 router.use('/trade2', requireAuth);
@@ -47,6 +48,15 @@ router.get('/trade2/export', (req, res) => {
     res.set('Content-Disposition', 'attachment; filename="trade-donnees-' + new Date().toISOString().slice(0, 10) + '.json"');
     return out;
   });
+});
+// Suppression globale (lot 8a, irréversible) : résumé de ce qui sera effacé, puis effacement avec { confirm: "SUPPRIMER" } exact. Patrimoine et compte conservés (sauf la ligne source trade2).
+router.get('/trade2/data/summary', (req, res) => handle(res, () => erase.summary(req.userId)));
+router.delete('/trade2/data', (req, res) => {
+  if (!req.body || req.body.confirm !== erase.CONFIRM_WORD) {
+    return res.set('Cache-Control', 'no-store').status(400).json({ error: 'Pour confirmer la suppression de toutes vos données Trade, saisissez exactement le mot ' + erase.CONFIRM_WORD + '.', code: 'confirm_required' });
+  }
+  if (sync.limited(req.userId, 'erase')) return tooMany(res);
+  return handle(res, () => erase.deleteAll(req.userId));
 });
 router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.userId, req.body)));
 

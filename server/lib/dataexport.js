@@ -377,12 +377,13 @@ function buildUserExport(userId) {
   } : null;
   // Module « Trade » (Trade 2) : positions, achats et prix du compte (cents, CAD). Les autres investissements sont déjà dans « patrimoine ».
   const trade2 = has('trade2_positions') ? {
-    positions: rows('SELECT id, symbol, name, sector, accountType, currency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
+    positions: rows('SELECT id, symbol, name, sector, accountType, currency, originCurrency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
     purchases: rows('SELECT u.id, u.positionId, u.date, u.quantity, u.priceCents, u.source FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.positionId, u.date, u.id', userId),
     prices: rows('SELECT symbol, date, priceCents, source FROM trade2_prices WHERE userId = ? ORDER BY symbol, date', userId),
     syncLog: has('trade2_sync_log') ? rows('SELECT at, kind, status, message, itemsCount FROM trade2_sync_log WHERE userId = ? ORDER BY id', userId) : [],
     // Experts (lot 3) : préférence, partage expert (jamais le code ni son empreinte), abonnés et experts suivis (nom d'affichage, consentement daté).
-    prefs: has('trade2_prefs') ? rows('SELECT compareEnabled, updatedAt FROM trade2_prefs WHERE userId = ?', userId) : [],
+    prefs: has('trade2_prefs') ? rows('SELECT compareEnabled, autoSync, autoSyncDate, updatedAt FROM trade2_prefs WHERE userId = ?', userId) : [],
+    snapshots: has('trade2_snapshots') ? rows('SELECT date, othersCents FROM trade2_snapshots WHERE userId = ? ORDER BY date', userId) : [], // lot 8a : historique des autres investissements (cents)
     expert: has('trade2_experts') ? rows('SELECT displayName, mode, createdAt, hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion FROM trade2_experts WHERE userId = ?', userId) : [],
     expertFollowers: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, u.name AS person FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id', userId) : [],
     expertsFollowed: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id', userId) : [],

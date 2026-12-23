@@ -56,6 +56,9 @@ for (const [c, def] of [['hiddenSymbols', "TEXT NOT NULL DEFAULT '[]'"], ['hidde
   ['delayHours', 'INTEGER NOT NULL DEFAULT 24'], ['exposureAckAt', 'TEXT'], ['exposureAckVersion', 'INTEGER']]) {
   if (!hasCol('trade2_experts', c)) db.exec('ALTER TABLE trade2_experts ADD COLUMN ' + c + ' ' + def);
 }
+// Lot 8a (24 déc. 2026) : synchronisation automatique quotidienne, OPT-IN (défaut faux) ; `autoSyncDate` = dernier jour (America/Montreal) où la tâche l'a lancée pour ce compte.
+if (!hasCol('trade2_prefs', 'autoSync')) db.exec('ALTER TABLE trade2_prefs ADD COLUMN autoSync INTEGER NOT NULL DEFAULT 0');
+if (!hasCol('trade2_prefs', 'autoSyncDate')) db.exec('ALTER TABLE trade2_prefs ADD COLUMN autoSyncDate TEXT');
 const expertByPublic = (pid) => db.prepare('SELECT userId, displayName, mode FROM trade2_experts WHERE publicId = ?').get(typeof pid === 'string' ? pid : '');
 
 const MODES = ['invitation', 'code'];
@@ -99,13 +102,17 @@ function codeMatches(hashHex, code) {
 
 // ---- Préférence ----
 function getPrefs(userId) {
-  const r = db.prepare('SELECT compareEnabled FROM trade2_prefs WHERE userId = ?').get(userId);
-  return { compareEnabled: !!(r && r.compareEnabled) };
+  const r = db.prepare('SELECT compareEnabled, autoSync FROM trade2_prefs WHERE userId = ?').get(userId);
+  return { compareEnabled: !!(r && r.compareEnabled), autoSync: !!(r && r.autoSync) };
 }
+// Corps : { compareEnabled?: booléen, autoSync?: booléen } ; au moins une clé, chacune booléenne ; une clé absente garde sa valeur.
 function setPrefs(userId, body) {
-  if (!body || typeof body.compareEnabled !== 'boolean') throw new Trade2Error(400, 'Valeur invalide.');
-  db.prepare('INSERT INTO trade2_prefs (userId, compareEnabled, updatedAt) VALUES (?, ?, ?) ON CONFLICT(userId) DO UPDATE SET compareEnabled = excluded.compareEnabled, updatedAt = excluded.updatedAt')
-    .run(userId, body.compareEnabled ? 1 : 0, nowIso());
+  const b = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const hasC = b.compareEnabled !== undefined, hasA = b.autoSync !== undefined;
+  if ((!hasC && !hasA) || (hasC && typeof b.compareEnabled !== 'boolean') || (hasA && typeof b.autoSync !== 'boolean')) throw new Trade2Error(400, 'Valeur invalide.');
+  const cur = getPrefs(userId);
+  db.prepare('INSERT INTO trade2_prefs (userId, compareEnabled, autoSync, updatedAt) VALUES (?, ?, ?, ?) ON CONFLICT(userId) DO UPDATE SET compareEnabled = excluded.compareEnabled, autoSync = excluded.autoSync, updatedAt = excluded.updatedAt')
+    .run(userId, (hasC ? b.compareEnabled : cur.compareEnabled) ? 1 : 0, (hasA ? b.autoSync : cur.autoSync) ? 1 : 0, nowIso());
   return getPrefs(userId);
 }
 function requireCompare(userId) {

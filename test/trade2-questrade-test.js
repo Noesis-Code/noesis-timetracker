@@ -113,6 +113,7 @@ const dump = () => JSON.stringify([db.prepare('SELECT * FROM trade2_broker_token
     r = await call('q1', 'POST', '/api/trade2/sync');
     assert(r.status === 200 && (await call('q1', 'GET', '/api/trade2/positions')).body.positions.every((p) => p.source === 'manuel'), 'position disparue du courtier retirée, saisies manuelles conservées');
     // USD sans taux : ignorée avec message
+    require('../server/lib/trade2/fx').setHttp(async () => { throw new Error('réseau coupé (test)'); }); // aucun appel réseau : Banque du Canada injoignable, aucun taux connu
     S.setConnector(() => ({ fetchPortfolio: async () => ({ accounts: [{ externalId: 'A', type: 'REER', positions: [{ symbol: 'IBM', currency: 'USD', quantity: 5, avgCost: 100, lastPrice: 110 }, { symbol: 'RY.TO', currency: 'CAD', quantity: 5, avgCost: 100, lastPrice: 110 }], transactions: [] }] }) }));
     r = await call('q1', 'POST', '/api/trade2/sync');
     const log = (await call('q1', 'GET', '/api/trade2/sync-log')).body.entries;
