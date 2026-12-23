@@ -22,3 +22,9 @@
 - Pour le jeton système : l'application doit être reliée à notre propre portefeuille d'entreprise, distinct de celui du client ; le client doit avoir ou créer un portefeuille d'entreprise. Il peut couper l'accès à tout moment (Business Manager, Paramètres, Intégrations, Applications connectées) ; jeton d'utilisateur : Facebook, Paramètres, Sécurité, Intégrations d'entreprise.
 - WhatsApp passe par une configuration « Embedded Signup » ; l'accès avancé exige la revue d'application et l'examen continu.
 
+## Suppression des données à la demande de l'utilisateur (page mise à jour le 7 nov. 2025)
+- Obligatoire : la politique de confidentialité doit dire comment demander la suppression, et l'application doit indiquer dans ses réglages soit une **adresse de rappel** (callback), soit une page d'instructions.
+- Rappel : quand l'utilisateur retire l'application dans Facebook et demande la suppression, Meta envoie un POST signé (HMAC-SHA256 avec le secret de l'application ; **la signature doit être vérifiée**) contenant l'identifiant de l'utilisateur propre à l'application. Notre réponse : un JSON avec l'adresse d'une page de suivi lisible et un code de confirmation ; tout refus doit y être justifié. Adresse en https.
+- Il faut donc **conserver, pour chaque connexion Meta, cet identifiant** afin de retrouver et effacer les données synchronisées. Meta envoie aussi tous les 21 jours une liste d'identifiants à supprimer (téléchargeable 60 jours) ; aucune preuve de suppression exigée ; l'inaction n'entraîne pas de désactivation mais Meta attend une suppression rapide.
+- Suppression de données et texte de confidentialité : **décision d'Émilien** avant tout code.
+
