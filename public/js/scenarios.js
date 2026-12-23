@@ -49,6 +49,13 @@
   // ---- Relation (23 déc. 2026) : la formule libre qui combine les variables V1, V2… ; l'analyseur est UN seul code partagé avec le serveur (relation.js) ----
   var REL = function () { return TMT.relation; };
   function uniteVar(m, v) { if (v && v.unite) return ANC[v.unite] || String(v.unite); if (v && v.src) return v.src.d === 'temps' ? 'heures' : '$'; var y = uniteDe(m); return y ? y.u : ''; } // chaque variable garde SA PROPRE unité (celle de sa source ; sinon celle du modèle)
+  var BID = 0;
+  function badge(t) { // numéro VN : cellule violette dont le chiffre est un TROU (masque SVG : on voit le fond de la feuille à travers)
+    var id = 'scBm' + (++BID), n = 'http://www.w3.org/2000/svg', sv = document.createElementNS(n, 'svg'); sv.setAttribute('class', 'scVb'); sv.setAttribute('width', '20'); sv.setAttribute('height', '16'); sv.setAttribute('viewBox', '0 0 20 16'); sv.setAttribute('aria-hidden', 'true');
+    sv.innerHTML = '<mask id="' + id + '"><rect width="20" height="16" fill="#fff"/><text x="10" y="12" text-anchor="middle" font-size="10" font-weight="700" fill="#000" font-family="inherit">' + t + '</text></mask><rect width="20" height="16" rx="6" mask="url(#' + id + ')" class="scVbFill"/>';
+    return sv;
+  }
+  function debutMot(nom, t) { return (' ' + norm0(nom).replace(/[^a-z0-9$%]+/g, ' ')).indexOf(' ' + t) >= 0; } // filtre par DÉBUT DE MOT, sans casse ni accents
   function court(u) { return u === 'heures' ? 'h' : u; } // symbole court affiché (h, $, %, pers.) ; minutes et jours restent en toutes lettres
   function unitDansNom(nom, u) { var w = norm0(nom).split(/[^a-z0-9$%]+/), x = norm0(u).replace(/\.$/, ''); return w.indexOf(x) >= 0; } // « Clients · clients » : l'unité n'est pas répétée quand le nom la dit déjà
   function norm0(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -117,10 +124,7 @@
     var box = el('div', 'scEd'), tblRef = null, titre = null;
     function vars() { return m.donnees.variables; }
     function scs() { if (!m.donnees.scenarios || !m.donnees.scenarios.length) m.donnees.scenarios = NOMS.map(function (n) { return { nom: n, valeurs: {} }; }); return m.donnees.scenarios; }
-    var relRefresh = null, prioOn = false;
-    function butRempli(x) { var b = x.donnees && x.donnees.but; return !!(b && b.cible !== '' && b.cible != null); }
-    var butEnr = butRempli(m); // un but ENREGISTRÉ (présent quand la feuille s'ouvre) : seul cas où les trois barres de classement apparaissent
-    function prioSync() { var on = butEnr && butRempli(m); if (on !== prioOn) { prioOn = on; table(); } } // le but effacé : les barres disparaissent
+    var relRefresh = null;
     function changed() { if (relRefresh) relRefresh(); if (onChange) onChange(); }
     function edit(cell, get, ph, set, numeric, kind, suf) { // modification en place : le texte devient un champ sans contour, Entrée ou la sortie du champ valide
       cell.classList.add('scEdit');
@@ -137,19 +141,18 @@
       });
       show();
     }
-    prioOn = butEnr;
     function table() {
       tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
-      var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable')));
+      var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable'))); hd.appendChild(el('span', 'scCell scChevCell'));
       sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
-        var c0 = el('span', 'scCell scName scVarName'); if (prioOn) { var gp = el('span', 'scHandle', '≡'); gp.setAttribute('aria-label', tr('Déplacer')); gp.setAttribute('data-i', String(vi)); row.setAttribute('data-i', String(vi)); c0.appendChild(gp); }
-        row.appendChild(el('span', 'scVb', 'V' + (vi + 1))); // numéro posé sur le bord gauche de la ligne (moitié dehors), en « trou »
+        var c0 = el('span', 'scCell scName scVarName');
+        row.appendChild(badge('V' + (vi + 1))); // numéro posé sur le bord gauche de la ligne (moitié dehors), en « trou »
          c0.appendChild(el('span', 'scNm', v.nom || '')); // le titre s'affiche EN ENTIER (il passe à la ligne s'il est long)
         var un = uniteVar(m, v); if (un && !unitDansNom(v.nom, court(un))) c0.appendChild(el('span', 'scVu', '(' + court(un) + ')')); // l'unité vient avec la variable du catalogue : minuscule, grise, jamais répétée si le nom la dit déjà
         var ch = el('button', 'scChev'); ch.type = 'button'; ch.setAttribute('aria-expanded', dateOpen.indexOf(v) >= 0 ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Date')); ch.appendChild(TMT.ui.chev(dateOpen.indexOf(v) >= 0)); ch.addEventListener('click', function () { var k = dateOpen.indexOf(v); if (k >= 0) dateOpen.splice(k, 1); else dateOpen.push(v); table(); }); // flèche ▸ : colonne fixe tout à droite (R21), déroule la date de début (facultative)
-        c0.appendChild(ch); row.appendChild(c0); // la flèche ▸ suit le titre (et l'unité)
+        row.appendChild(c0); var cc = el('span', 'scCell scChevCell'); cc.appendChild(ch); row.appendChild(cc); // la flèche ▸ : colonne fixe entre le titre et « Bas », la même sur chaque ligne
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
@@ -160,12 +163,11 @@
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; var k0 = vars().indexOf(v); m.donnees.relation = REL().retirer(relationDe(m), k0 + 1); vars().splice(k0, 1); table(); changed(); if (relRefresh) relRefresh(true); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
         if (dateOpen.indexOf(v) >= 0) { // date de début de la variable, propre à chaque scénario : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
-          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date de début')));
+          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date de début'))); dr.appendChild(el('span', 'scCell scChevCell'));
           sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
           dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
-      if (prioOn) glisser();
     }
     var relBox = null, butBox = null, butUnitOpen = false, adv = null, advOpen = false, dateOpen = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
@@ -194,26 +196,6 @@
       wr.appendChild(pb);
       if (unitMenuOpen) wr.appendChild(unitMenu(cur && cur.u, function (u) { var t = TYPES.filter(function (x) { return x[2].indexOf(u) >= 0; })[0]; d.unites = { y: { t: t[0], u: u } }; unitMenuOpen = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }));
       ub.appendChild(wr); ub.appendChild(el('p', 'scNote', tr('Le temps (jours, semaines…) se règle avec la fréquence du graphique.')));
-    }
-    function glisser() { // classement des paramètres par glisser-déposer, aux trois barres ≡ (les plus importants en haut = ceux à ne pas changer) ; le numéro Vn suit sa variable dans la relation
-      [].slice.call(tblRef.querySelectorAll('.scHandle')).forEach(function (h) {
-        h.addEventListener('pointerdown', function (e) {
-          e.preventDefault(); var from = +h.getAttribute('data-i'), row = h.closest('.scRow'), rows = [].slice.call(tblRef.querySelectorAll('.scRow[data-i]')), cur = from;
-          try { h.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } row.classList.add('drag');
-          function mv(ev) { var tgt = from; rows.forEach(function (r, i) { var bb = r.getBoundingClientRect(); if (ev.clientY > bb.top + bb.height / 2) tgt = i; }); cur = tgt; }
-          function up() {
-            h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); row.classList.remove('drag');
-            if (cur !== from) {
-              var n = vars().length, ord = []; for (var i = 0; i < n; i++) ord.push(i); ord.splice(from, 1); ord.splice(cur, 0, from); // ord[nouvelle position] = ancienne position
-              var carte = []; ord.forEach(function (old, nw) { carte[old] = nw + 1; });
-              m.donnees.relation = REL().renumeroter(relationDe(m), carte); var vs = vars().slice(); m.donnees.variables = ord.map(function (o) { return vs[o]; });
-              m.donnees.priorite = m.donnees.variables.map(function (v) { return String(v.nom || '').trim(); }).filter(Boolean);
-              table(); relRefresh && relRefresh(true); changed();
-            }
-          }
-          h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
-        });
-      });
     }
     // « Relation » : zone de texte libre au-dessus du tableau ; au toucher, le clavier de calculatrice remplace le clavier normal
     var KEYS = [['sin(', 'sin', 'fn'], ['cos(', 'cos', 'fn'], ['tan(', 'tan', 'fn'], ['ln(', 'ln', 'fn'], ['log(', 'log', 'fn'], ['π', 'π', 'fn'], ['e', 'e', 'fn'], ['√(', '√', 'fn'], ['^', '^', 'op'], ['%', '%', 'op'], ['7'], ['8'], ['9'], ['÷', '÷', 'op'], ['⌫', '⌫', 'fn'], ['4'], ['5'], ['6'], ['×', '×', 'op'], ['(', '(', 'op'], ['1'], ['2'], ['3'], ['−', '−', 'op'], [')', ')', 'op'], ['0'], ['.'], ['+', '+', 'op'], ['C', 'C', 'fn'], ['OK', 'OK', 'ok']];
@@ -244,7 +226,7 @@
       var tb = el('div', 'scButTable'), r1 = el('div', 'scButRow'), c1 = el('span', 'scCell scNum scButCible'), c2 = el('span', 'scCell scNum scSpan2'), e1 = el('span', null);
       var n1 = el('span', 'scCell scName scButLab'); n1.appendChild(el('span', 'scNm', tr('But à atteindre'))); r1.appendChild(n1); // l'unité du but : en gris, à droite du libellé, comme celle d'une variable
       function bb() { if (!m.donnees.but) m.donnees.but = { cible: '', date: '' }; return m.donnees.but; }
-      edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; prioSync(); return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); prioSync(); }, !estDate, estDate ? 'date' : null);
+      edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, !estDate, estDate ? 'date' : null);
       c1.appendChild(e1); var ub2 = el('button', 'scVu scVuBtn', u ? '(' + court(u) + ')' : tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); n1.appendChild(ub2);
       if (!estDate) edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
       r1.appendChild(c1); r1.appendChild(c2); tb.appendChild(r1); butBox.appendChild(tb);
@@ -279,9 +261,9 @@
       function show() {
         var t = norm0(qIn.value).trim(), g = '', txt = qIn.value.trim(); list.textContent = '';
         (cat || []).forEach(function (c) {
-          var dl = DOMS.filter(function (x) { return x[0] === c.domaine; })[0]; if (t && norm0(c.nom).indexOf(t) < 0 && norm0(dl[1]).indexOf(t) < 0) return;
+          var dl = DOMS.filter(function (x) { return x[0] === c.domaine; })[0]; if (t && !debutMot(c.nom, t)) return;
           if (c.domaine !== g) { g = c.domaine; list.appendChild(el('div', 'scSrchGrp', tr(dl[1]))); }
-          var d = pris(c.nom), b = el('button', 'scSrchOpt' + (d ? ' dis' : ''), c.nom); b.type = 'button'; b.appendChild(el('small', null, court(c.unite))); if (d) b.disabled = true; else b.addEventListener('click', function () { ajoute(c); }); list.appendChild(b);
+          var d = pris(c.nom), b = el('button', 'scSrchOpt' + (d ? ' dis' : ''), c.nom); b.type = 'button'; b.appendChild(el('small', null, '(' + court(c.unite) + ')')); if (d) b.disabled = true; else b.addEventListener('click', function () { ajoute(c); }); list.appendChild(b);
         });
         if (txt && !(cat || []).some(function (c) { return norm0(c.nom).trim() === t; })) { var cr = el('button', 'scSrchOpt scSrchNew', '+ ' + tr('Créer') + ' « ' + txt + ' »'); cr.type = 'button'; cr.addEventListener('click', function () { creation(txt); }); list.appendChild(cr); }
       }

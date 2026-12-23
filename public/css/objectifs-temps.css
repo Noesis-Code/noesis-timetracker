@@ -238,7 +238,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib .cmpSheetBody { border-top: 0; }
 :root .otSheet .otTitleSearch input.scTitle { background: transparent; width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; }
 :root .otSheet .otTitleSearch input.scTitle:focus { outline: 0; }
-.scTable { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px 44px 32px; row-gap: 8px; margin-bottom: 12px; }
+.scTable { display: grid; grid-template-columns: minmax(0, 1fr) 28px 44px 44px 44px 32px; row-gap: 8px; margin-bottom: 12px; }
 .scRow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 48px; border-radius: 16px; background: var(--glass-calm-bg); }
 .scHeadRow { background: none; min-height: 20px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--text); }
 .scCell { min-width: 0; min-height: 44px; padding: 0 4px; display: flex; align-items: center; box-sizing: border-box; }
@@ -288,8 +288,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib.on { transition: opacity .2s ease, visibility 0s, bottom .25s ease, height .25s ease; }
 /* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
 .scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
-.scHandle { padding: 0 8px 0 0; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; flex: none; } /* les trois barres de classement des paramètres (apparaissent en touchant « But à atteindre ») */
-.scRow.drag { opacity: .7; }
 .scVb { flex: none; min-width: 28px; height: 24px; margin-right: 8px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: rgba(var(--purple-rgb), .22); color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; } /* numéro V1, V2… de la variable */
 .scButTable { margin-top: 8px; margin-bottom: 12px; }
 .scRel { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--glass-calm-bg); border: 1px solid transparent; }
@@ -324,7 +322,8 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scCell.scNum { white-space: nowrap; }
 :root .scRel textarea.scRelIn { white-space: nowrap; overflow-x: auto; overflow-y: hidden; min-height: 24px; height: 24px; line-height: 24px; scrollbar-width: none; } /* la relation tient sur UNE ligne (elle défile de côté si elle est longue) */
 .scVu { flex: none; margin: 0 4px 0 6px; padding: 0; border: 0; background: none; font: inherit; font-size: .72em; color: var(--text-light); white-space: nowrap; cursor: pointer; } /* unité de mesure, en gris, à droite du nom */
-.scChev { flex: none; margin-left: auto; width: 24px; height: 40px; padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; } /* flèche ▸ à droite (R21) */
+.scChev { flex: none; margin: 0; width: 28px; height: 32px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.scChevCell { padding: 0; justify-content: center; }
 .scUnitInline { grid-column: 1 / -1; }
 .scUnitInline .scUnitMenu { position: static; width: auto; margin: 0; }
 .scAdvEnd { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border, rgba(243,238,232,.12)); }
@@ -332,17 +331,17 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scSpan2 { grid-column: span 2; }
 /* ligne de variable (23 déc. 2026) : le titre en entier, l'unité (symbole court) grise à sa droite, la flèche ▸ collée après ; le numéro VN chevauche le bord gauche comme un trou ; la croix reste en dernière colonne */
 .scRow { position: relative; }
-.scVarName { display: block; white-space: normal; padding: 6px 4px 6px 14px; min-height: 48px; overflow: visible; line-height: 1.15; }
+.scVarName { align-self: center; display: block; white-space: normal; padding: 6px 4px 6px 14px; min-height: 48px; overflow: visible; line-height: 1.15; }
 .scVarName > * { vertical-align: middle; margin-right: 5px; }
 .scVarName .scNm { display: inline; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; font-size: 16px; }
-.scVb { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); z-index: 1; min-width: 0; height: 16px; margin: 0; padding: 0 4px; border-radius: 6px; box-sizing: border-box; background: var(--fond-opaque, #201C26); border: 1px solid rgba(243, 238, 232, .12); color: #F3EEE8; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; }
+.scVb { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: block; width: 20px; height: 16px; }
+.scVbFill { fill: rgba(var(--purple-rgb), .22); }
 .scVu { flex: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-light); white-space: nowrap; }
 .scRow .scNum { padding: 0; justify-content: center; }
-.scChev { flex: none; margin: 0 -4px 0 -2px; width: 20px; height: 32px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .scChev .cmpChev, .scChev svg { transform: scale(.65); }
 .scRemoveCell { padding: 0; justify-content: center; }
 .scSrch { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-:root .scSrch input.scSrchIn { height: 52px; border-radius: 16px; border: 0; background: var(--glass-calm-bg); box-shadow: none; color: var(--text); font: inherit; font-size: 16px; padding: 0 16px; outline: none; text-align: center; }
+:root .scSrch input.scSrchIn { height: 52px; border-radius: 16px; border: 0; background: var(--glass-calm-bg); box-shadow: none; color: var(--text); font: inherit; font-size: 16px; padding: 0 16px; outline: none; text-align: left; }
 :root .scSrch input.scSrchIn:focus, :root .scSrch input.scSrchIn:focus-visible { outline: none; border: 0; box-shadow: none; }
 .scSrchList { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; }
 .scSrchGrp { font-size: 12px; color: var(--text-light); padding: 8px 8px 4px; }
@@ -373,4 +372,4 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib .otBibDock > .on { pointer-events: auto; }
 .otKbOn .otSheet.otBib .otBibDock { display: none; }
 .otSheet.otBib .otSheetBody { padding-bottom: 0; }
-.scVarName .scHandle { padding: 0 4px 0 0; font-size: 16px; margin-right: 0; }
+svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }

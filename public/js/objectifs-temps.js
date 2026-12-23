@@ -769,13 +769,18 @@
   var kbH = 0, kbNat = 0, kbBase = 0, kbW = 0;
   function kbPlace(el) { // met le champ en haut de la zone visible de la feuille (la liste de propositions reste dessous)
     if (!el || !shBody || !sheet.contains(el) || kbH <= 0) return;
-    var r = el.getBoundingClientRect(), b = shBody.getBoundingClientRect(); shBody.scrollTop += r.top - b.top - 8;
+    var r = el.getBoundingClientRect(), b = shBody.getBoundingClientRect(); shBody.scrollTop += r.top - b.top - 8; kbList();
+  }
+  function kbList() { // la liste de propositions prend l'espace restant entre le champ et le clavier (elle défile)
+    var ls = sheet && sheet.querySelector('.scSrchList'); if (!ls) return;
+    if (kbH <= 0) { ls.style.maxHeight = ''; return; }
+    var top = ls.getBoundingClientRect().top, bas = window.innerHeight - kbH; ls.style.maxHeight = Math.max(132, Math.floor(bas - top - 8)) + 'px';
   }
   function kbApply() {
     var vv = window.visualViewport, h = kbNat;
     if (!h && vv) { if (window.innerWidth !== kbW) { kbW = window.innerWidth; kbBase = 0; } if (kbH <= 0) kbBase = Math.max(kbBase, window.innerHeight, vv.height); h = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen') ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0; }
     if (!sheet || !sheet.classList.contains('on')) h = 0;
-    if (h === kbH) return; kbH = h;
+    if (h === kbH) return; kbH = h; if (h <= 0) kbList();
     document.documentElement.style.setProperty('--otKb', h + 'px'); document.documentElement.classList.toggle('otKbOn', h > 0);
     if (h > 0) { var fo = document.activeElement; [0, 120, 320].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
   }
