@@ -280,15 +280,24 @@
         });
         if (txt && !(cat || []).some(function (c) { return norm0(c.nom).trim() === t; })) { var cr = el('button', 'scSrchOpt scSrchNew', '+ ' + tr('Créer') + ' « ' + txt + ' »'); cr.type = 'button'; cr.addEventListener('click', function () { creation(txt); }); list.appendChild(cr); }
       }
+      var acts = null; // activités de la personne (menu « Activité » de la création : facultatif, « Toutes » par défaut)
+      function actPicker(cur, onPick) { // même menu déroulant que l'unité (mêmes classes) ; aucun nouveau contrôle
+        var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), open = false;
+        function d() { wr.textContent = ''; var nm = (acts || []).filter(function (a) { return a.id === cur; })[0], pb = el('button', 'aiArrPick ok'); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, nm ? nm.name : tr('Toutes'))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function () { open = !open; d(); }); wr.appendChild(pb);
+          if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); [{ id: null, name: tr('Toutes') }].concat(acts || []).forEach(function (a) { var it = el('button', 'statsPeriodMenuItem' + (a.id === cur ? ' active' : ''), a.name); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', a.id === cur ? 'true' : 'false'); it.addEventListener('click', function () { cur = a.id; open = false; onPick(a.id); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
+        d(); return wr;
+      }
       function creation(nom) { // d'abord le DOMAINE, puis l'UNITÉ (menu déroulant) seulement si le domaine en propose plusieurs
-        qIn.style.display = 'none'; list.style.display = 'none'; mk.style.display = ''; mkDom = null; mkUni = null;
+        qIn.style.display = 'none'; list.style.display = 'none'; mk.style.display = ''; mkDom = null; mkUni = null; var mkAct = null;
+        if (!acts) TMT.api('GET', '/api/activities').then(function (r) { acts = (Array.isArray(r) ? r : []).map(function (a) { return { id: a.id, name: a.name }; }); if (acts.length) dm(); }).catch(function () { acts = []; });
         function dm() {
           mk.textContent = ''; mk.appendChild(el('p', 'scMkP', '« ' + nom + ' »'));
           var sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr('Domaine'));
           DOMS.forEach(function (x) { var bt = el('button', mkDom === x[0] ? 'active' : '', tr(x[1])); bt.type = 'button'; bt.setAttribute('aria-pressed', mkDom === x[0] ? 'true' : 'false'); bt.addEventListener('click', function () { mkDom = x[0]; mkUni = DOMU[x[0]].length === 1 ? DOMU[x[0]][0] : null; dm(); }); sg.appendChild(bt); }); mk.appendChild(sg);
-          if (mkDom && DOMU[mkDom].length > 1) { mk.appendChild(el('p', 'scMkP', tr('Quelle unité voulez-vous ?'))); mk.appendChild(unitPicker(mkUni, function (u) { mkUni = u; ok.classList.toggle('cmpBtnInactif', false); }, DOMU[mkDom])); }
+          if (mkDom && DOMU[mkDom].length > 1) { mk.appendChild(el('p', 'scMkP', tr('Quelle unité voulez-vous ?'))); mk.appendChild(unitPicker(mkUni, function (u) { mkUni = u; dm(); }, DOMU[mkDom])); }
+          if (mkDom && mkUni && acts && acts.length) { mk.appendChild(el('p', 'scMkP', tr('Activité (facultatif)'))); mk.appendChild(actPicker(mkAct, function (a) { mkAct = a; })); }
           var ok = el('button', 'cmpBtn otCta' + (mkDom && mkUni ? '' : ' cmpBtnInactif'), tr('Créer et ajouter')); ok.type = 'button';
-          ok.addEventListener('click', function () { if (!mkDom || !mkUni) return; TMT.api('POST', '/api/objectifs/catalogue', { domaine: mkDom, nom: nom, unite: mkUni }).then(function (c) { if (cat && !cat.some(function (x) { return x.id === c.id; })) cat.push(c); ajoute(c); }).catch(function () { /* refusé : on reste sur la création */ }); });
+          ok.addEventListener('click', function () { if (!mkDom || !mkUni) return; TMT.api('POST', '/api/objectifs/catalogue', { domaine: mkDom, nom: nom, unite: mkUni, activite: mkAct }).then(function (c) { if (cat && !cat.some(function (x) { return x.id === c.id; })) cat.push(c); ajoute(c); }).catch(function () { /* refusé : on reste sur la création */ }); });
           mk.appendChild(ok);
         }
         dm();
