@@ -76,10 +76,13 @@ function nettoyer(body, ancien) {
     if (sc.length) donnees.scenarios = sc;
   }
   const nv = (x) => boucle.norm(String(x || '').replace(/#\d+$/, '')), pris = (nom) => variables.find((v) => nv(v.nom) === nv(nom));
-  const b = d.but; // UN seul but par modèle : une cible (dans l'unité de l'ordonnée) et une date ; les anciens buts gardent leur volet et leur variable
-  if (b && typeof b === 'object' && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
-    donnees.but = { cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
-    if (['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) && pris(b.variable)) { donnees.but.volet = b.volet; donnees.but.variable = pris(b.variable).nom; }
+  const b = d.but; // UN seul but par modèle : une cible, SA PROPRE unité (liste d'unités ou « Date »), une date ; l'unité de l'ordonnée n'est pas imposée (anciens buts : celle de l'ordonnée) ; ancien format : volet et variable gardés
+  if (b && typeof b === 'object') {
+    const toutes = [].concat(...Object.values(TY)), un = b.unite === 'Date' ? 'Date' : (toutes.includes(ANC[b.unite] || b.unite) ? (ANC[b.unite] || b.unite) : null), estDate = un === 'Date', iso = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+    if (estDate ? iso(b.cible) : (Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null)) {
+      donnees.but = { cible: estDate ? String(b.cible) : Number(b.cible) }; if (un) donnees.but.unite = un; if (!estDate && iso(b.date)) donnees.but.date = String(b.date);
+      if (['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) && pris(b.variable)) { donnees.but.volet = b.volet; donnees.but.variable = pris(b.variable).nom; }
+    }
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X

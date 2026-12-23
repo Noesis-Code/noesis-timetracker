@@ -61,5 +61,13 @@ ok(ft.length === 1 && ft[0].donnees.freq === 'J' && ft[0].donnees.pas === 'Q' &&
 ok(M.lister(B2).filter((m) => m.nom === 'Feuille de temps').length === 1, 'créé une seule fois');
 M.supprimer(B2, ft[0].id);
 ok(M.lister(B2).every((m) => m.nom !== 'Feuille de temps'), 'supprimé, il ne revient pas');
+// but : sa propre unité, indépendante de l'ordonnée ; anciens buts sans unité inchangés (S6)
+{ const mk = (but) => M.creer(A, { nom: 'But ' + JSON.stringify(but).length + Math.random(), donnees: { variables: [{ nom: 'X', formule: '1' }], unites: { y: { t: 'devise', u: '$' } }, but } }).donnees.but;
+  const b1 = mk({ cible: 100, unite: 'clients', date: '2027-01-01' }); ok(b1 && b1.cible === 100 && b1.unite === 'clients' && b1.date === '2027-01-01', 'but en clients sur une ordonnée en $ (unités indépendantes)');
+  const b2 = mk({ cible: '2031-06-01', unite: 'Date' }); ok(b2 && b2.cible === '2031-06-01' && b2.unite === 'Date' && !b2.date, 'but daté : la cible est une date');
+  const b3 = mk({ cible: 5000 }); ok(b3 && b3.cible === 5000 && b3.unite === undefined, 'ancien but sans unité : valeurs inchangées (unité de l’ordonnée par défaut)');
+  ok(mk({ cible: 'pas une date', unite: 'Date' }) === undefined, 'but daté avec une cible qui n’est pas une date : refusé');
+  const b5 = mk({ cible: 3, unite: 'kg' }); ok(b5 && b5.cible === 3 && b5.unite === undefined, 'unité de but hors liste : ignorée, la cible reste'); }
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);
+
