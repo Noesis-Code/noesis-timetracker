@@ -3139,6 +3139,8 @@ if (!columnExists('activity_members', 'comptaSet')) {
   db.exec('UPDATE activity_members SET comptaOn = 1, managementOn = 1');
 }
 db.exec(`CREATE TRIGGER IF NOT EXISTS activity_members_modules_on AFTER INSERT ON activity_members BEGIN UPDATE activity_members SET comptaOn = 1, managementOn = 1 WHERE activityId = NEW.activityId AND userId = NEW.userId; END;`);
+// 22 déc. 2026 : type d'activité, UN SEUL par activité et par membre (comme comptaOn) : 'perso' | 'salarie' | 'projet' ; NULL = pas encore choisi (aucun reclassement automatique, les modules déjà allumés restent allumés).
+if (!columnExists('activity_members', 'activityType')) db.exec('ALTER TABLE activity_members ADD COLUMN activityType TEXT');
 db.exec(`
 CREATE TABLE IF NOT EXISTS management_act_docs (
   userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -1,5 +1,5 @@
 /* Module « Comptabilité » (entreprise), lot 1 (15 déc. 2026, Gaspard) : volet #tab-compta. Chaque ACTIVITÉ qui a allumé l'interrupteur « Comptabilité »
- * (fiche de l'activité, app.js ; activities.comptaOn) a SA comptabilité : journal, mois verrouillés et chiffres séparés. Le volet n'existe dans la barre que si au moins
+ * (fiche de l'activité, app.js : type « Projet » ; activities.comptaOn) a SA comptabilité : journal, mois verrouillés et chiffres séparés. Le volet n'existe dans la barre que si au moins
  * une activité l'a allumée (TMT.compta.hasAny, lu par modules.js tabOn) ; avec plusieurs, la puce d'en-tête permet de choisir l'activité, avec une seule rien n'est proposé.
  * Accès (15 déc. 2026, Gaspard) : AUCUN bouton dans la barre des volets ; une pilule (composant .tasksFilterRow de l'onglet Tâches, réduite à l'avatar + un bouton) en haut de l'onglet Objectifs
  * affiche « Comptabilité » et ouvre cet écran ; dans l'écran elle affiche « Objectifs » et ramène à la vue Objectifs (voir « Pilule d'accès » plus bas).
@@ -49,32 +49,9 @@
   }
 
   // ---------- activités qui ont la Comptabilité allumée ----------
-  // Capitale lot 2 (22 déc. 2026) : la page « Revenu » (js/capitale-revenu.js) s'ouvre en PREMIER panneau (maquette 10) ; la Comptabilité devient le panneau 2, inchangée.
-  // Panneaux (20 déc. 2026, Émilien) : l'écran Comptabilité existant (4 sous-pages, inchangé) est le panneau 1 ; à sa DROITE (on glisse vers la gauche) deux pages Patrimoine, js/capital-patrimoine.js :
-  // « Comptes et actifs » puis « Partager / Reçus ». Trois points de pagination, glissement commun TMT.slidePager. Rien n'est retiré ni déplacé dans le panneau 1.
-  var pagesHost = el('div', 'comptaPages'), pRev = el('div', 'comptaPanel'), pMain = el('div', 'comptaPanel hidden'), pPatA = el('div', 'comptaPanel comptaPanelPat hidden'), pPatB = el('div', 'comptaPanel comptaPanelPat hidden');
-  var panels = [pRev, pMain, pPatA, pPatB], panelNames = ['Revenu', 'Comptabilité', 'Comptes et actifs', 'Partager et reçus'], panelAt = 0, dots = el('div', 'comptaPageDots'), pagerBound = false;
-  dots.id = 'comptaPageDots'; dots.setAttribute('role', 'group');
-  panels.forEach(function (p) { pagesHost.appendChild(p); }); root.appendChild(pagesHost); root.appendChild(dots);
-  panelNames.forEach(function (n, k) { var d = el('button', 'goalsDotBtn' + (k ? '' : ' on')); d.type = 'button'; d.setAttribute('aria-label', tr(n)); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPanel(k); }); dots.appendChild(d); });
-  function showPanel(k) {
-    panelAt = k; panels.forEach(function (p, i) { p.classList.toggle('hidden', i !== k); });
-    Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('on', i === k); });
-    if (tools) tools.classList.toggle('capRevOff', k === 0); // la pilule « Outils » est celle de la Comptabilité : absente de la page Revenu
-  }
-  // Lot 5 : « Capitale » éteint dans Réglages > Capitale, les pages Revenu et Patrimoine (0, 2, 3) quittent le volet et ses points ; la Comptabilité reste.
-  function panelOn(k) { return k === 1 || !(TMT.modules && TMT.modules.isOn) || TMT.modules.isOn('capitale'); }
-  function syncPanels() { Array.prototype.forEach.call(dots.children, function (d, i) { d.classList.toggle('hidden', !panelOn(i)); }); if (!panelOn(panelAt)) showPanel(1); }
-  document.addEventListener('tmt:modules', syncPanels);
-  function bindPager() {
-    if (pagerBound || !(window.TMT && TMT.slidePager)) return; pagerBound = true;
-    TMT.slidePager({ zone: pagesHost, neighbor: function (dir) {
-      var t = panelAt + dir; while (t >= 0 && t < panels.length && !panelOn(t)) t += dir; if (t < 0 || t >= panels.length) return null;
-      return { cur: panels[panelAt], nb: panels[t], host: pagesHost, commit: function () { showPanel(t); } };
-    } });
-  }
-  if (TMT.patrimoine) TMT.patrimoine.mount(pPatA, pPatB);
-  if (TMT.capitaleRevenu) TMT.capitaleRevenu.mount(pRev); // Capitale, lot 2 : page « Revenu » en premier panneau (js/capitale-revenu.js)
+  // 22 déc. 2026 : la Comptabilité est un volet à part, une seule page (Accueil, Saisies, Journal, Résultats) ; Revenu, Comptes et actifs, Partage vivent dans le volet Capital (js/capital.js, #tab-capital).
+  var pagesHost = el('div', 'comptaPages'), pMain = el('div', 'comptaPanel');
+  pagesHost.appendChild(pMain); root.appendChild(pagesHost);
   var S = { act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
@@ -462,7 +439,7 @@
 
   // ---------- Outils (17 déc. 2026) : pilule à droite du « + » + carte (comparer, saisie rapide, exporter) ----------
   // La pilule vit dans #tabbarSlot (à la place de la pilule des volets repliée, mode « compta » de barre-volets.js) ; elle n'est affichée que dans l'écran Comptabilité, barre repliée.
-  var toolsOpen = false, tools = el('div', 'tabbarOutils capRevOff'), toolsBtn = el('button', 'tabbarOutilsBtn'), card = el('div', 'comptaTools cmpGlass'), toolsSeg = el('div', 'cmpSeg'), qMsg = el('p', 'comptaDetailSub comptaToolsMsg'), qTimer = 0;
+  var toolsOpen = false, tools = el('div', 'tabbarOutils'), toolsBtn = el('button', 'tabbarOutilsBtn'), card = el('div', 'comptaTools cmpGlass'), toolsSeg = el('div', 'cmpSeg'), qMsg = el('p', 'comptaDetailSub comptaToolsMsg'), qTimer = 0;
   toolsBtn.type = 'button'; toolsBtn.setAttribute('aria-expanded', 'false'); toolsBtn.setAttribute('aria-controls', 'comptaToolsCard');
   toolsBtn.appendChild(el('span', null, tr('Outils')));
   var chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); chev.setAttribute('class', 'tabbarOutilsChev');
@@ -531,7 +508,7 @@
   paintTools();
 
   // Ouverture du volet : (re)chargement ; l'état de la barre suit les activités.
-  function onShow() { syncActs(); bindPager(); syncPanels(); if (TMT.patrimoine) TMT.patrimoine.load(); if (TMT.capitaleRevenu) TMT.capitaleRevenu.load(); if (S.act != null) load(); }
+  function onShow() { syncActs(); if (S.act != null) load(); }
   if (window.MutationObserver) {
     var was = root.classList.contains('hidden');
     new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });

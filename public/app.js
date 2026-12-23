@@ -1799,7 +1799,7 @@
     renderOfflineBanner();
     refreshActivities().catch(function () {}).then(function () {
       return flushOfflineWrites();
-    }).then(function () { setTimeout(preloadOfflineData, 2000); });
+    }).then(function () { setTimeout(preloadOfflineData, 2000); setTimeout(function () { if (TMT.askMissingActivityTypes) TMT.askMissingActivityTypes(); }, 1200); });
     // Ouverture depuis une notification alors que l'app était fermée : on
     // arrive sur /?notif=community ou /?notif=profile (voir server/lib/push.js
     // et notificationclick dans public/sw.js).
@@ -2661,7 +2661,7 @@
     if (TMT.collapseGoalsHistory) TMT.collapseGoalsHistory();
     document.querySelectorAll('.tab').forEach(function (el) { el.classList.add('hidden'); });
     $('tab-' + tab).classList.remove('hidden');
-    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : tab === 'compta' ? 'objectives' : tab === 'management' ? 'community' : tab; /* Management (16 déc. 2026) : idem, on y entre par la pilule de l'onglet Communauté (js/management.js) ; la barre garde Communauté allumé. */ /* Comptabilité (15 déc. 2026) : pas de volet dans la barre, on y entre par la pilule de l'onglet Objectifs (js/compta.js) ; la barre garde Objectifs allumé */
+    var barTab = bilan ? 'bilan' : tab === 'stats' ? 'chrono' : goalsView === 'today' ? 'tasks' : goalsView === 'activities' ? 'objectives' : (tab === 'compta' || tab === 'capital') ? 'objectives' : tab === 'management' ? 'community' : tab; /* Management (16 déc. 2026) : idem, on y entre par la pilule de l'onglet Communauté (js/management.js) ; la barre garde Communauté allumé. */ /* Comptabilité (15 déc. 2026) : pas de volet dans la barre, on y entre par la pilule de l'onglet Objectifs (js/compta.js) ; la barre garde Objectifs allumé */
     tabButtons.forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === barTab);
       if (b.dataset.tab === barTab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); // onglet courant annoncé par les lecteurs d'écran
@@ -2775,6 +2775,24 @@
   }
 
   // ===================== ACTIVITÉS (cache partagé, couleurs personnelles) =====================
+  // Activités sans type (22 déc. 2026) : UNE fenêtre au premier affichage de l'app, une ligne par activité avec les trois choix, fermable par ✕ ; rien n'est reclassé tout seul
+  // et, tant que le type n'est pas choisi, les modules déjà allumés restent allumés. Redemandée au prochain lancement tant qu'il en reste.
+  var typesAsked = false;
+  TMT.askMissingActivityTypes = function () {
+    if (typesAsked || !profile || !TMT.ui || !TMT.ui.confirm) return;
+    var missing = (activitiesCache || []).filter(function (a) { return a && a.active !== false && !a.activityType; });
+    if (!missing.length || document.querySelector('.cmpConfirmVeil')) return;
+    typesAsked = true;
+    TMT.ui.confirm(t(missing.length > 1 ? 'Quel est le type de chaque activité ?' : 'Quel est le type de cette activité ?'), {
+      ok: t('Enregistrer'), closeLabel: t('Fermer'),
+      segRows: missing.map(function (a) { return { id: a.id, label: a.name, color: a.color, options: TMT.ui.TYPES }; })
+    }).then(function (picked) {
+      if (!picked) return;
+      return Promise.all(Object.keys(picked).map(function (id) { return api('PUT', '/api/activities/' + id, { userId: profile.id, activityType: picked[id] }); }))
+        .then(function () { return refreshActivities(); }).then(function () { renderActivityGrid(); loadSettingsActivities(); });
+    }).catch(function () { /* hors ligne : redemandé au prochain lancement */ });
+  };
+
   function refreshActivities() {
     return api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
       activitiesCache = acts;
@@ -14895,15 +14913,12 @@
       tSw.appendChild(tIn); tSw.appendChild(tTrack); tRow.appendChild(tWord); tRow.appendChild(tSw); adv.appendChild(tRow);
       tIn.addEventListener('change', function () { if (!tIn.checked !== !!a.treeHidden) cmpPending.treeHidden = !tIn.checked; else delete cmpPending.treeHidden; markDirty(); });
     })();
-    // « Comptabilité » (15 déc. 2026, Gaspard) : même composant et même chemin que « Arbre des objectifs » ; éteint par défaut, une comptabilité PAR activité (js/compta.js) ; éteindre la masque sans effacer d'écriture.
+    // « Type » (22 déc. 2026, Gaspard) : UN type par activité, remplace l'interrupteur « Comptabilité » ; Projet allume la Comptabilité, Salarié l'activité rémunératrice de Capitale, Perso aucun module financier. Enregistré avec le bouton Enregistrer.
     (function () {
-      var cRow = document.createElement('label'); cRow.className = 'activityEditRow activityEditVis';
-      var cWord = document.createElement('span'); cWord.textContent = t('Comptabilité');
-      var cSw = document.createElement('span'); cSw.className = 'toggleSwitch';
-      var cIn = document.createElement('input'); cIn.type = 'checkbox'; cIn.checked = !!a.comptaOn; cIn.setAttribute('role', 'switch');
-      var cTrack = document.createElement('span'); cTrack.className = 'toggleSwitchTrack';
-      cSw.appendChild(cIn); cSw.appendChild(cTrack); cRow.appendChild(cWord); cRow.appendChild(cSw); adv.appendChild(cRow);
-      cIn.addEventListener('change', function () { if (cIn.checked !== !!a.comptaOn) cmpPending.comptaOn = cIn.checked; else delete cmpPending.comptaOn; markDirty(); });
+      var tyRow = document.createElement('div'); tyRow.className = 'activityEditTypeRow';
+      var tyWord = document.createElement('div'); tyWord.className = 'cmpBlockTitle'; tyWord.textContent = t('Type');
+      tyRow.appendChild(tyWord); tyRow.appendChild(TMT.ui.typeSeg(a.activityType, function (v) { if (v !== a.activityType) cmpPending.activityType = v; else delete cmpPending.activityType; markDirty(); }));
+      adv.appendChild(tyRow);
     })();
     // « Management » (16 déc. 2026, Gaspard) : même composant et même chemin que « Comptabilité » ; éteint par défaut, un Management PAR activité (js/management.js) ; tous les comptes ; éteindre le masque sans effacer de donnée.
     (function () {
@@ -15031,7 +15046,6 @@
         'Public': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
         'Confidentiel': "Choisit si votre temps sur cette activité est visible des autres membres (Public) ou reste le vôtre (Confidentiel).",
         'Arbre des objectifs': "Allumé, l'activité apparaît dans l'arbre des objectifs de la Feuille de route. Éteint, elle est masquée, et ses objectifs sont gardés.",
-        'Comptabilité': "Allumé, l'activité a sa propre comptabilité (journal, saisies, résultats) dans le volet Comptabilité. Éteint, elle est masquée, et ses écritures sont gardées.",
         'Management': "Allumé, l'activité a son propre Management (équipe, tâches, validations, planning) : un bouton « Management » apparaît dans l'onglet Communauté. Éteint, il est masqué, et ses données sont gardées.",
         'Rendez-vous': "Les réglages de prise de rendez-vous de l'activité, repris par ses pôles et secteurs."
       };
@@ -16840,13 +16854,17 @@
     });
   }, true);
 
+  var newActivityType = null; // type choisi à la création (facultatif : sinon la question est posée plus tard)
+  function renderNewActivityType() { newActivityType = null; var h = $('newActivityType'); if (!h) return; h.innerHTML = ''; h.appendChild(TMT.ui.typeSeg(null, function (v) { newActivityType = v; })); }
+  renderNewActivityType();
   $('newActivitySave').addEventListener('click', function () {
     var name = $('newActivityName').value.trim();
     if (!name) return;
     $('newActivitySave').disabled = true;
     api('POST', '/api/activities', {
-      name: name, color: newActivityColor, userId: profile.id,
+      name: name, color: newActivityColor, userId: profile.id, activityType: newActivityType || undefined,
     }).then(function () {
+      renderNewActivityType();
       $('newActivityName').value = '';
       $('newActivityCard').classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
       refreshActivities().then(renderActivityGrid);

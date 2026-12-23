@@ -161,6 +161,11 @@
 }
 .cmpConfirmHead { display: flex; justify-content: flex-end; }
 .cmpConfirmText { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); word-break: break-word; }
+/* Lignes de choix de TMT.ui.confirm (opts.segRows, 22 déc. 2026) : une ligne par élément, nom avec point de couleur (R47) puis sélecteur .cmpSeg (R42) */
+.cmpConfirmRows { display: flex; flex-direction: column; gap: 16px; max-height: 50vh; overflow-y: auto; }
+.cmpConfirmRow .cmpSeg { margin: 0; }
+.cmpConfirmRowLabel { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; color: var(--text); min-width: 0; }
+.cmpConfirmRowLabel span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Champ facultatif de TMT.ui.confirm (opts.input, 29 oct. 2026) : une zone d'écriture, verre de R40 */
 .cmpConfirmInput { width: 100%; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--sep); border-radius: var(--radius-sm); font: inherit; font-size: 15px; color: var(--text); }
 .cmpConfirmInput:focus { outline: none; border-color: var(--purple); }

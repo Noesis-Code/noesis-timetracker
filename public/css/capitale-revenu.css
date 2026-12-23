@@ -38,6 +38,4 @@
 .capSalR { display: flex; align-items: center; justify-content: flex-end; min-width: 96px; }
 :root:root:root .capSalIn { width: 112px; }
 .capHint.hidden { display: none; }
-/* Page Revenu : la pilule « Outils » appartient à la Comptabilité (css/compta.css), elle n'est pas posée ici. */
-.tabbarSlot[data-mode="compta"] > .tabbarOutils.capRevOff { display: none; }
 .capShift .capSumLeft > .capLight { font-size: 13px; }

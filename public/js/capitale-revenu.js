@@ -137,7 +137,7 @@
     if (R.error) { h.appendChild(el('p', 'msg comptaMsg', R.error)); return; }
     if (!R.data) { h.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
     var d = R.data;
-    if (!d.activities.length) { h.appendChild(el('p', 'comptaEmpty', tr('Aucune activité rémunératrice. Activez-la dans la fiche d’une activité, sous Avancé.'))); return; }
+    if (!d.activities.length) { h.appendChild(el('p', 'comptaEmpty', tr('Aucune activité rémunératrice. Choisissez le type Salarié dans la fiche d’une activité.'))); return; }
     h.appendChild(header(d));
     d.blocks.forEach(function (b, i) { h.appendChild(block(d, b, i === 0)); });
     var hist = el('button', 'capRevHist cmpGlass'); hist.type = 'button'; hist.appendChild(el('b', null, tr('Historique'))); hist.appendChild(el('span', 'capRevChev', '›'));

@@ -1,6 +1,6 @@
 # Comptabilité : extraction hors du volet Capital (conception, 22 déc. 2026)
 
-Demande de Gaspard. Statut : CONCEPTION, aucun code. Le code de la Comptabilité est celui de Gaspard (15-17 déc.) ; la disposition actuelle du volet Capital (Comptabilité à côté du Patrimoine) est une décision d'Émilien des 19-20 déc. : son accord écrit est demandé avant tout code.
+Demande de Gaspard. Statut au 22 déc. : LOT 1 CODÉ sur `claude/compta-type-volet` (type d'activité + volet Comptabilité séparé, voir « Lot 1 codé » ci-dessous) ; lots 3 et 4 restent à faire. Le code de la Comptabilité est celui de Gaspard (15-17 déc.).
 
 ## Les trois modules (décidés par Gaspard le 22 déc.)
 - **Capitale** : finances personnelles. Revenu (activités Salarié : taux, pourboires, paie), Patrimoine (Comptes et actifs), Partage du patrimoine. Les sorties de Projet y arrivent en « provisoire ».
@@ -29,3 +29,9 @@ Perso (aucun module financier) | Salarié (active l'activité rémunératrice de
 1. Découpler le CSS commun et le pager (aucun changement visible). 2. Type d'activité (colonne, question à l'utilisateur, fiche d'activité). 3. Volet Comptabilité séparé (tiroir, barre, Outils) et volet Capital réduit à Revenu + Patrimoine + Partage. 4. Sorties de projet vers Capitale (provisoire).
 
 Besoins détaillés par type : `docs/produit/comptabilite-besoins.md`.
+
+## Lot 1 codé (22 déc. 2026, branche `claude/compta-type-volet`)
+- **Type d'activité** : colonne `activity_members.activityType` (NULL = pas choisi), exposée par GET/PUT/POST `routes/activities.js`. Projet = Comptabilité allumée, Salarié = activité rémunératrice de Capitale allumée (taux à indiquer ensuite), Perso = rien ; aucun reclassement automatique, les modules déjà allumés le restent tant que le type n'est pas choisi.
+- **Interface** : `TMT.ui.typeSeg` (`.cmpSeg` Perso / Salarié / Projet) dans la fiche d'activité (remplace l'interrupteur « Comptabilité ») et à la création (Réglages) ; fenêtre unique `TMT.ui.confirm({ segRows })` au premier affichage pour les activités sans type (✕ ferme, redemandée au lancement suivant).
+- **Volets** : `#tab-capital` (`js/capital.js` : Revenu, Comptes et actifs, Partage ; points `#capitalPageDots`) et `#tab-compta` (Comptabilité seule, une page, pilule Outils). Tiroir : ligne « Comptabilité » seulement si une activité a la Comptabilité allumée (Projet, ou type non choisi) ; ligne « Capital » masquée si Capitale est éteint.
+- **CSS** : classes `.compta*` partagées sorties dans `css/compta-commun.css`. Tests : `test/fonctionnel-type-activite.js`. Visuels : `docs/produit/capitale-visuels/type-volet/`.

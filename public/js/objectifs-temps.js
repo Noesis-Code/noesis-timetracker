@@ -171,7 +171,7 @@
     return r;
   }
   function mesTiles() { /* tuiles des volets (otTiles vol : icône + nom) : Temps, Tâches, Capital ; une tuile choisie montre dessous ses sous-mesures (otTiles, 3,5 par ligne, comme les activités) */
-    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), out = [box], MODS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg'], ['taches', 'Tâches', '.tabBtn[data-tab="tasks"] svg'], ['argent', 'Capital', '.cmpDrawerMod[data-screen="compta"] svg']];
+    var q = norm(st.vq).trim(), box = el('div', 'otTiles vol'), out = [box], MODS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg'], ['taches', 'Tâches', '.tabBtn[data-tab="tasks"] svg'], ['argent', 'Capital', '.cmpDrawerMod[data-screen="capital"] svg']];
     MODS.forEach(function (m) {
       if (q && norm(tr(m[1])).indexOf(q) < 0) return;
       var on = !!st.msel[m[0]], b = el('button', 'otTile vol' + (on ? ' on' : '')), src = document.querySelector ? document.querySelector(m[2]) : null;
@@ -999,7 +999,7 @@
     changed();
   }
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
-  var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="compta"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];
+  var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="capital"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];
   var CAPV = [['net', 'Capital net', false], ['revenus', 'Revenus', true], ['depenses', 'Dépenses', true], ['exceptionnel', 'Montant exceptionnel', false]];
   function domainesPanel(box, add, pris) {
     var S = { d: null, k: null, act: null, pole: null, sec: null };

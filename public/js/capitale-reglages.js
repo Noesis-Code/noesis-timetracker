@@ -151,10 +151,10 @@
   function colorModal() {
     choiceModal(tr('Couleur'), COLORS.map(function (c) { return { id: c[0], label: tr(c[1]), color: c[0] }; }), S.prefs.color || '', function (id) { save({ color: id }); }, tr('Une seule couleur pour les anneaux, en nuances.'));
   }
-  function openShare() { // la page « Partager » du volet Capital (4e point), comme depuis le volet
+  function openShare() { // la page « Partage » du volet Capital (3e point), comme depuis le volet
     var x = document.getElementById('settingsCloseBtn'); if (x) x.click();
-    if (typeof TMT.switchTab === 'function') TMT.switchTab('compta');
-    setTimeout(function () { var d = document.querySelectorAll('#comptaPageDots .goalsDotBtn'); if (d[3]) d[3].click(); }, 60);
+    if (typeof TMT.switchTab === 'function') TMT.switchTab('capital');
+    setTimeout(function () { var d = document.querySelectorAll('#capitalPageDots .goalsDotBtn'); if (d[2]) d[2].click(); }, 60);
   }
 
   // ---------- page ----------
