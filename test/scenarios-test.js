@@ -6,6 +6,8 @@ let failed = 0; const ok = (c, m) => { console.log((c ? '  ok  ' : '  ÉCHEC  ')
 const a2 = S.corps({ nom: 'A', donnees: { variables: [{ nom: 'X', formule: '1' }, { nom: 'Y', formule: '2' }] } }), a1 = S.corps({ nom: 'A', donnees: { variables: [{ nom: 'X', formule: '1' }] } });
 ok(a2.donnees.relation === 'V1 + V2' && a1.donnees.relation === 'V1', 'ancien modèle sans relation : somme des variables, ou V1');
 ok(S.corps({ nom: 'A', donnees: { relation: 'V1 × V2 × V3', variables: [{ nom: 'X', formule: '1' }, { nom: '', formule: '' }, { nom: 'Z', formule: '3' }] } }).donnees.relation === 'V1 × V2', 'variable vide retirée : relation renumérotée');
+const cb = S.corps({ nom: 'B', donnees: { variables: [{ nom: 'X', formule: '1' }], unites: { y: { t: 'devise', u: '$' } }, but: { cible: 100, unite: 'clients', date: '2027-01-01' } } }).donnees.but, cd = S.corps({ nom: 'B', donnees: { variables: [{ nom: 'X', formule: '1' }], but: { cible: '2031-06-01', unite: 'Date', date: '2027-01-01' } } }).donnees.but;
+ok(cb && cb.cible === 100 && cb.unite === 'clients' && cb.date === '2027-01-01' && cd.cible === '2031-06-01' && cd.unite === 'Date' && !cd.date, 'le but part avec sa propre unité (clients, ou Date)');
 const m = { id: 'x', nom: 'Million', donnees: { variables: B.EXEMPLE_FINANCES, trace: 'Capital', mois: 240, seuil: 1000000 } };
 ok(S.liste(m).length === 1 && S.liste(m)[0].nom === '', 'un modèle sans scénario : un seul scénario, sans nom');
 const rend = B.EXEMPLE_FINANCES.find((v) => /rendement/i.test(v.nom)); ok(!!rend, 'les finances types ont un rendement (' + (rend && rend.formule) + ')');

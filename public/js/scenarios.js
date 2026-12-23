@@ -76,7 +76,7 @@
     if (tous.length) { var rl = relationDe(m); for (var q = tous.length - 1; q >= 0; q--) if (!garde(tous[q])) rl = REL().retirer(rl, q + 1); if (o.variables.length && rl) o.relation = rl; } // une variable vide qui part emporte son numéro dans la relation
     if (d.scenarios && d.scenarios.length) o.scenarios = d.scenarios.slice(0, 3).map(function (s) { var v = {}; Object.keys(s.valeurs || {}).forEach(function (k) { var x = s.valeurs[k]; if (x !== '' && x != null && isFinite(Number(x))) v[k] = Number(x); }); var dt = {}; Object.keys(s.dates || {}).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(s.dates[k] || '')) dt[k] = s.dates[k]; }); var r = { nom: s.nom, valeurs: v }; if (Object.keys(dt).length) r.dates = dt; return r; });
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
-    var b = d.but; if (b && b.volet && b.variable && b.cible !== '' && b.cible != null && isFinite(Number(b.cible))) { o.but = { volet: b.volet, variable: b.variable, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) o.but.date = b.date; }
+    var b = d.but; if (b && typeof b === 'object') { var estD = b.unite === 'Date', okc = estD ? /^\d{4}-\d{2}-\d{2}$/.test(String(b.cible || '')) : (b.cible !== '' && b.cible != null && isFinite(Number(b.cible))); if (okc) { o.but = { cible: estD ? String(b.cible) : Number(b.cible) }; if (b.unite) o.but.unite = b.unite; if (!estD && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) o.but.date = b.date; if (b.volet && b.variable) { o.but.volet = b.volet; o.but.variable = b.variable; } } } // le but a SA propre unité (menu d'unités ou « Date »)
     if (d.priorite && d.priorite.length) o.priorite = d.priorite.slice();
     var uy = uniteDe(m); if (uy) o.unites = { y: { t: uy.t, u: uy.u } };
     if (d.freq) { o.freq = d.freq; if (d.pas) o.pas = d.pas; if (d.style) o.style = d.style; } // réglages du graphique (fréquence, intervalle, affichage) enregistrés avec le modèle
@@ -138,49 +138,49 @@
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
         var c0 = el('span', 'scCell scName'), nb0 = el('span', 'scNmBox'), nm = el('span', 'scNm'); if (prioOn) { var gp = el('span', 'scHandle', '≡'); gp.setAttribute('aria-label', tr('Déplacer')); gp.setAttribute('data-i', String(vi)); row.setAttribute('data-i', String(vi)); c0.appendChild(gp); } c0.appendChild(el('span', 'scVb', 'V' + (vi + 1))); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; });
-        nb0.appendChild(nm); c0.appendChild(nb0); row.appendChild(c0);
+        nb0.appendChild(nm); c0.appendChild(nb0);
+        var vu = el('button', 'scVu', uniteVar(m, v) || tr('Unité')); vu.type = 'button'; vu.setAttribute('aria-label', tr('Unité de mesure')); vu.addEventListener('click', function () { unitFor = unitFor === v ? null : v; table(); }); c0.appendChild(vu); // l'unité de la variable : en gris, à droite du nom ; un toucher ouvre le menu d'unités
+        var ch = el('button', 'scChev'); ch.type = 'button'; ch.setAttribute('aria-expanded', dateOpen.indexOf(v) >= 0 ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Date')); ch.appendChild(TMT.ui.chev(dateOpen.indexOf(v) >= 0)); ch.addEventListener('click', function () { var k = dateOpen.indexOf(v); if (k >= 0) dateOpen.splice(k, 1); else dateOpen.push(v); table(); }); c0.appendChild(ch); // flèche ▸ à droite : déroule la date de début (facultative)
+        row.appendChild(c0);
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
-          edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true, null, function () { return uniteVar(m, v); });
+          edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true);
           row.appendChild(c);
         });
         var rc = el('span', 'scCell scRemoveCell'); // retrait comme partout : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; var k0 = vars().indexOf(v); m.donnees.relation = REL().retirer(relationDe(m), k0 + 1); vars().splice(k0, 1); table(); changed(); if (relRefresh) relRefresh(true); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
-        { // partie ABSCISSE (X) de la variable : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
+        if (unitFor === v) { var um = el('div', 'scUnitInline'); um.appendChild(unitMenu(uniteVar(m, v), function (u) { v.unite = u; unitFor = null; table(); changed(); if (relRefresh) relRefresh(true); })); tblRef.appendChild(um); }
+        if (dateOpen.indexOf(v) >= 0) { // date de début de la variable, propre à chaque scénario : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
           var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date')));
           sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
           dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
-      if (vars().length) { // ligne « Résultat » : la relation appliquée à Bas / Moyen / Haut
-        var rr = el('div', 'scRow scResRow'); rr.appendChild(el('span', 'scCell scName', tr('Résultat'))); resCells = [];
-        sc.forEach(function () { var c = el('span', 'scCell scNum scRes'); resCells.push(c); rr.appendChild(c); }); rr.appendChild(el('span', 'scCell')); tblRef.appendChild(rr); relRefresh && relRefresh();
-      }
       if (prioOn) glisser();
     }
-    var relBox = null, butBox = null, resCells = [], ub = null, addBtn = null;
+    var relBox = null, butBox = null, butUnitOpen = false, adv = null, advOpen = false, unitFor = null, dateOpen = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
     var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, butBox].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
-    var unitMenu = false;
-    function unitsDraw() { // une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, adv].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    var unitMenuOpen = false;
+    function unitMenu(cur, onPick, avecDate) { // UN seul menu d'unités (Temps, Argent, Nombre ; + « Date » pour un but) : page 1, variables et but
+      var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
+      function item(u, label) { var on = cur === u, it = el('button', 'statsPeriodMenuItem' + (on ? ' active' : ''), tr(label || u)); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', on ? 'true' : 'false'); it.addEventListener('click', function () { onPick(u); }); pm.appendChild(it); }
+      TYPES.forEach(function (t) { pm.appendChild(el('div', 'scUnitG', tr(t[1]))); t[2].forEach(function (u) { item(u); }); });
+      if (avecDate) { pm.appendChild(el('div', 'scUnitG', tr('Date'))); item('Date'); }
+      return pm;
+    }
+    function unitsDraw() { // page 1 : une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
       ub.textContent = ''; var d = m.donnees, cur = uniteDe(m);
       ub.appendChild(el('p', 'scQ', tr('Quelle unité voulez-vous ?')));
-      var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), pb = el('button', 'aiArrPick' + (cur ? ' ok' : '')); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', unitMenu ? 'true' : 'false');
-      pb.appendChild(el('span', null, tr(cur ? cur.u : 'Choisir'))); pb.appendChild(TMT.ui.chev(unitMenu));
-      pb.addEventListener('click', function () { unitMenu = !unitMenu; unitsDraw(); });
+      var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), pb = el('button', 'aiArrPick' + (cur ? ' ok' : '')); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', unitMenuOpen ? 'true' : 'false');
+      pb.appendChild(el('span', null, tr(cur ? cur.u : 'Choisir'))); pb.appendChild(TMT.ui.chev(unitMenuOpen));
+      pb.addEventListener('click', function () { unitMenuOpen = !unitMenuOpen; unitsDraw(); });
       wr.appendChild(pb);
-      if (unitMenu) {
-        var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
-        TYPES.forEach(function (t) {
-          pm.appendChild(el('div', 'scUnitG', tr(t[1])));
-          t[2].forEach(function (u) { var on = cur && cur.u === u, it = el('button', 'statsPeriodMenuItem' + (on ? ' active' : ''), tr(u)); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', on ? 'true' : 'false'); it.addEventListener('click', function () { d.unites = { y: { t: t[0], u: u } }; unitMenu = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }); pm.appendChild(it); });
-        });
-        wr.appendChild(pm);
-      }
+      if (unitMenuOpen) wr.appendChild(unitMenu(cur && cur.u, function (u) { var t = TYPES.filter(function (x) { return x[2].indexOf(u) >= 0; })[0]; d.unites = { y: { t: t[0], u: u } }; unitMenuOpen = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }));
       ub.appendChild(wr); ub.appendChild(el('p', 'scNote', tr('Le temps (jours, semaines…) se règle avec la fréquence du graphique.')));
     }
     function glisser() { // classement des paramètres par glisser-déposer, aux trois barres ≡ (les plus importants en haut = ceux à ne pas changer) ; le numéro Vn suit sa variable dans la relation
@@ -212,7 +212,7 @@
       relBox.textContent = '';
       var lab = el('label', 'scRelLab', tr('Relation')), ta = el('textarea', 'scRelIn'), msg = el('div', 'scRelMsg'), t0 = relationDe(m);
       ta.value = t0; ta.rows = 1; ta.setAttribute('wrap', 'off'); ta.setAttribute('inputmode', 'none'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.spellcheck = false; ta.setAttribute('aria-label', tr('Relation'));
-      function etat() { var e = etatRelation(m); msg.textContent = e ? (e.erreur || e.avert) : ''; msg.classList.toggle('bad', !!(e && e.erreur)); for (var i = 0; i < resCells.length; i++) { var r = resultat(m, i), c = resCells[i]; c.textContent = ''; if (r.v != null) { c.appendChild(el('span', null, nb(r.v))); var y = uniteDe(m); if (y) c.appendChild(el('span', 'scUnit', y.u)); } else c.appendChild(el('span', 'scDash', '–')); } signal(); }
+      function etat() { var e = etatRelation(m); msg.textContent = e ? (e.erreur || e.avert) : ''; msg.classList.toggle('bad', !!(e && e.erreur)); signal(); }
       relRefresh = function (redraw) { if (redraw && ta.value !== relationDe(m)) ta.value = relationDe(m); etat(); };
       ta.addEventListener('input', function () { m.donnees.relation = ta.value; etat(); if (onChange) onChange(); });
       function ouvre() {
@@ -227,15 +227,25 @@
       ta.addEventListener('focus', ouvre); ta.addEventListener('click', function () { if (!kb || !kb.classList.contains('open')) ouvre(); });
       relBox.appendChild(lab); relBox.appendChild(ta); relBox.appendChild(msg); etat();
     }
-    function butDraw() { // « But à atteindre » : une cible dans l'unité de l'ordonnée et une date ; toucher cette case fait apparaître les trois barres de classement des paramètres
-      butBox.textContent = ''; var d = m.donnees, b = d.but || (d.but = null), y = uniteDe(m), u = y ? y.u : '';
-      var tb = el('div', 'scTable scButTable'), r1 = el('div', 'scRow scButRow' + (prioOn ? ' on' : '')), c1 = el('span', 'scCell scNum'), c2 = el('span', 'scCell scNum');
-      r1.appendChild(el('span', 'scCell scName', tr('But à atteindre')));
+    function butUnite() { var b = m.donnees.but, y = uniteDe(m); return (b && b.unite) || (y ? y.u : ''); } // le but a SA PROPRE unité ; anciens buts : celle de l'ordonnée
+    function butDraw() { // « But à atteindre » (dans Avancé) : une cible, SA unité (menu d'unités + « Date ») et une date ; toucher cette case fait apparaître les trois barres de classement des paramètres
+      butBox.textContent = ''; var u = butUnite(), estDate = u === 'Date';
+      var tb = el('div', 'scTable scButTable'), r1 = el('div', 'scRow scButRow' + (prioOn ? ' on' : '')), c1 = el('span', 'scCell scNum scButCible'), c2 = el('span', 'scCell scNum scSpan2'), e1 = el('span', null);
+      var n1 = el('span', 'scCell scName'); n1.appendChild(el('span', 'scNm', tr('But à atteindre'))); r1.appendChild(n1); // l'unité du but : en gris, à droite du libellé, comme celle d'une variable
       function bb() { if (!m.donnees.but) m.donnees.but = { cible: '', date: '' }; return m.donnees.but; }
-      edit(c1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible') + (u ? ' ' + u : ''), function (x, live) { var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, true, null, function () { return u; });
-      edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
+      edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, !estDate, estDate ? 'date' : null);
+      c1.appendChild(e1); var ub2 = el('button', 'scVu', u || tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); n1.appendChild(ub2);
+      if (!estDate) edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
       r1.appendChild(c1); r1.appendChild(c2); r1.appendChild(el('span', 'scCell')); tb.appendChild(r1); butBox.appendChild(tb);
+      if (butUnitOpen) { var um = el('div', 'scUnitInline'); um.appendChild(unitMenu(u, function (v) { var bt = bb(); if (bt.unite !== v) { bt.unite = v; bt.cible = ''; if (v === 'Date') delete bt.date; } butUnitOpen = false; butDraw(); changed(); }, true)); butBox.appendChild(um); }
       r1.addEventListener('pointerdown', function () { setPrio(true); });
+    }
+    function advDraw() { // « Avancé » : fermé par défaut (R8) ; dedans, le but à atteindre (avec le classement des paramètres) puis « Supprimer ce modèle », séparé en bas
+      adv.textContent = ''; var wrap = el('div', 'objField objGuideRow' + (advOpen ? ' open' : '')), head = el('button', 'objGuideHead objAdvHead cmpToggle'); head.type = 'button'; head.setAttribute('aria-expanded', advOpen ? 'true' : 'false');
+      var tx = el('span', 'objGuideTxt'); tx.appendChild(el('span', 'cmpBlockTitle', tr('Avancé'))); head.appendChild(tx); head.appendChild(el('span', 'cmpChev' + (advOpen ? ' open' : '')));
+      head.addEventListener('click', function () { advOpen = !advOpen; if (!advOpen) setPrio(false); advDraw(); }); wrap.appendChild(head); adv.appendChild(wrap); if (!advOpen) return;
+      butBox = el('div', 'scBut'); adv.appendChild(butBox); butDraw();
+      if (opts && opts.avanceFin) { var fin = el('div', 'scAdvEnd'); fin.appendChild(opts.avanceFin); adv.appendChild(fin); }
     }
     function draw() {
       box.textContent = '';
@@ -245,13 +255,11 @@
       relBox = el('div', 'scRel'); box.appendChild(relBox);
       tblRef = el('div', 'scTable'); box.appendChild(tblRef); relDraw(); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
-      var panel = el('div', 'scPanel hidden');
-      function ajoute(v) { // la nouvelle variable est numérotée et ajoutée à la fin de la relation avec « × »
-        var n0 = vars().length, rl = n0 ? relationDe(m).trim() : ''; if (rl && !m.donnees.relation && /[+−-]/.test(rl)) rl = '(' + rl + ')';
-        vars().push(v); m.donnees.relation = rl ? rl + ' × V' + (n0 + 1) : 'V' + (n0 + 1);
-      }
-      add.addEventListener('click', function () { if (opts && opts.domaines) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { ajoute(v); panel.classList.add('hidden'); table(); relRefresh && relRefresh(true); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); }), null); } return; } ajoute({ nom: '', formule: '' }); table(); relRefresh && relRefresh(true); changed(); });
-      addBtn = add; box.appendChild(add); box.appendChild(panel); butBox = el('div', 'scBut'); box.appendChild(butBox); butDraw(); layout(); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
+      add.addEventListener('click', function () { // une nouvelle ligne, son numéro déjà marqué : on écrit le nom, on choisit l'unité ; elle rejoint la fin de la relation avec « × »
+        var n0 = vars().length, rl = n0 ? relationDe(m).trim() : ''; if (rl && !m.donnees.relation && /[+−-]/.test(rl)) rl = '(' + rl + ')'; if (rl && /[+−-]/.test(rl.replace(/\([^)]*\)/g, ''))) rl = '(' + rl + ')';
+        var y = uniteDe(m); vars().push({ nom: '', formule: '', unite: y ? y.u : '' }); m.donnees.relation = rl ? rl + ' × V' + (n0 + 1) : 'V' + (n0 + 1); table(); relRefresh && relRefresh(true); changed();
+      });
+      addBtn = add; box.appendChild(add); adv = el('div', 'tasksAdv scAdvBox'); box.appendChild(adv); advDraw(); layout();
     }
     document.addEventListener('pointerdown', function (e) { // toucher ailleurs : le clavier se ferme et les trois barres disparaissent
       if (!box.isConnected) return;
@@ -259,7 +267,7 @@
       if (prioOn && !(butBox && butBox.contains(e.target)) && !e.target.closest('.scHandle')) setPrio(false);
     }, true);
     draw();
-    return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); butDraw(); layout(); changed(); } } };
+    return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); if (butBox) butDraw(); layout(); changed(); } } };
   }
   TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();
