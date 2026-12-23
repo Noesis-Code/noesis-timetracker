@@ -25,3 +25,12 @@
 .capPatCard .capRevRingMid { padding: 0 20px; }
 .capPatCard .capRevTotal { font-size: 19px; white-space: nowrap; }
 .capPatInner .capPatRow { padding-left: 0; }
+
+/* Lot 10 « Partage du patrimoine » (23 déc. 2026) : un niveau par compte (.cmpSeg Montant | %), types inclus automatiquement (une ligne à interrupteur par type : toggleRow existant),
+   détail reçu : la croix .cmpRemove--corner ne recouvre plus le premier montant, les montants restent sur une ligne. Aucune couleur nouvelle. */
+.capShareAcc { display: flex; flex-direction: column; gap: 8px; }
+.capShareAcc > .comptaFiltersScroll { padding-left: 8px; }
+.comptaList > .comptaInline.capShareDetail { padding-top: 56px; }
+.capShareDetail .comptaRow b { white-space: nowrap; overflow-wrap: normal; }
+.capShareDetail .comptaRow span { min-width: 0; overflow-wrap: anywhere; }
+.capShareDetail .comptaRow { padding-block: 4px; } /* un nom de compte sur deux lignes ne colle pas à la ligne suivante */

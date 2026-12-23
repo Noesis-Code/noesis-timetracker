@@ -185,6 +185,7 @@ const SUITE_FILES = [
   'fonctionnel-compta-budget.js',
   'fonctionnel-type-activite.js',
   'fonctionnel-patrimoine.js',
+  'fonctionnel-patrimoine-partage.js',
   'trade2-test.js',
   'trade2-questrade-test.js',
   'trade2-experts-test.js',

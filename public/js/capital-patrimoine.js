@@ -8,13 +8,13 @@
   'use strict';
   var TMT = window.TMT = window.TMT || {};
   var tr = function (s) { return typeof window.t === 'function' ? window.t(s) : s; };
-  var KINDS = [['bank', 'Banque'], ['invest', 'Placement'], ['actions', 'Actions'], ['or', 'Or'], ['pieces', 'Pièces'], ['cash', 'Cash'], ['crypto', 'Crypto'], ['autre', 'Autre']]; // lot 4 : actions, cash et crypto ont leur propre type
+  var KINDS = [['bank', 'Banque'], ['invest', 'Placement'], ['actions', 'Actions'], ['or', 'Or'], ['pieces', 'Pièces'], ['cash', 'Cash'], ['crypto', 'Crypto'], ['immobilier', 'Immobilier'], ['autre', 'Autre']]; // lot 4 : actions, cash et crypto ont leur propre type
   function hasQty(k) { return k !== 'bank' && k !== 'invest' && k !== 'cash'; } // quantité : nombre d'actions, onces, pièces, unités
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var P = { accounts: [], shares: [], people: [], received: [], loaded: false, error: '', openA: null, openS: null, openR: null, host: null };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-  function money(c) { return (c / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $'; }
+  function money(c) { return (c / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0$'; } // espace insécable : le montant ne passe jamais sur deux lignes
   function toCents(str) { var s = String(str || '').replace(/\s/g, '').replace(',', '.'); if (!/^\d+(\.\d{0,2})?$/.test(s)) return null; return Math.round(parseFloat(s) * 100); }
   function kindName(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return tr(KINDS[i][1]); return ''; }
   function dateLabel(iso) { var d = new Date(iso); return d.getDate() + ' ' + tr(MONTHS_SHORT[d.getMonth()]) + ' ' + d.getFullYear(); }
@@ -80,7 +80,7 @@
   }
   // Formulaire d'un compte ou actif : se déroule sur place (R36). Un seul formulaire pour la saisie manuelle, l'or, les pièces et les autres actifs.
   function accForm(acc) {
-    var F = acc ? { name: acc.name, kind: acc.kind, qty: acc.qty == null ? '' : String(acc.qty).replace('.', ','), value: (acc.valueCents / 100).toFixed(2).replace('.', ',') } : { name: '', kind: 'bank', qty: '', value: '' };
+    var F = acc ? { name: acc.name, kind: acc.kind, qty: acc.qty == null ? '' : String(acc.qty).replace('.', ','), value: (acc.valueCents / 100).toFixed(2).replace('.', ','), note: acc.note || '' } : { name: '', kind: 'bank', qty: '', value: '', note: '' };
     var X = TMT.capitalePatrimoine; if (X) { var xf = X.initF(acc); for (var xk in xf) F[xk] = xf[xk]; }
     var describe = '', helpMsg = '';
     var card = el('div', 'comptaInline');
@@ -106,7 +106,8 @@
       fs.appendChild(field('Nom', n));
       fs.appendChild(seg('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); }));
       if (hasQty(F.kind)) { var q = input(F.qty, '', 'decimal', 12); q.addEventListener('input', function () { F.qty = q.value.trim(); refresh(); }); fs.appendChild(field(F.kind === 'actions' ? 'Nombre d’actions' : 'Quantité', q)); }
-      var v = input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(field(X && X.physical(F.kind) ? 'Valeur du jour ($)' : 'Valeur ($)', v));
+      var v = input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(field(F.kind === 'immobilier' ? 'Valeur actuelle ($)' : X && X.physical(F.kind) ? 'Valeur du jour ($)' : 'Valeur ($)', v));
+      if (F.kind === 'immobilier') { var nt = input(F.note, '', null, 120); nt.addEventListener('input', function () { F.note = nt.value; }); fs.appendChild(field('Adresse ou note (facultatif)', nt)); }
       if (X) X.fields(F, fs, refresh);
       card.appendChild(fs); card.appendChild(msg);
       card.appendChild(save);
@@ -121,6 +122,7 @@
     save.addEventListener('click', function () {
       var body = { name: F.name.trim(), kind: F.kind, valueCents: toCents(F.value || '0') };
       if (hasQty(F.kind) && F.qty !== '') body.qty = Number(F.qty.replace(',', '.'));
+      if (F.kind === 'immobilier') body.note = F.note.trim();
       if (X) X.body(F, acc, body);
       save.disabled = true; msg.textContent = '';
       call(acc ? 'PUT' : 'POST', '/api/patrimoine/accounts' + (acc ? '/' + acc.id : ''), body).then(function () { P.openA = null; return load(); }, function (e) { msg.textContent = e.message; refresh(); });
@@ -130,6 +132,7 @@
   // Import d'un fichier CSV (nom ; type ; valeur) : lu dans l'appareil, envoyé tout ou rien ; aucun relevé n'est conservé.
   function typeOf(s) {
     var w = String(s || '').trim().toLowerCase();
+    if (/immobili|maison|condo|appartement|terrain|chalet|duplex|logement/.test(w)) return 'immobilier';
     if (/banque|bank|compte|ch[eè]que|[ée]pargne|caisse/.test(w)) return 'bank';
     if (/placement|invest|reer|rrsp|celi|tfsa|reee|cri|courtage|action/.test(w)) return 'invest';
     if (/pi[èe]ce/.test(w)) return 'pieces';
@@ -173,8 +176,10 @@
 
   // ---------- Page 2 : Partager et Reçus ----------
   function free() { return P.people.filter(function (p) { return !P.shares.some(function (s) { return s.toUserId === p.userId; }); }); } // un seul partage par personne : on le modifie plutôt que d'en créer un second
+  function levelText(def, levels) { var v = Object.keys(levels || {}).map(function (k) { return levels[k]; }), m = v.indexOf('total') >= 0, p = v.indexOf('pct') >= 0; return tr(m && p ? 'Montants et pourcentages' : (v.length ? (m ? 'Montants' : 'Pourcentages') : (def === 'total' ? 'Montants' : 'Pourcentages'))); }
   function paintB(box) {
-    box.appendChild(el('p', 'cmpBlockTitle', tr('Partager')));
+    box.appendChild(el('p', 'cmpBlockTitle', tr('Partager mon patrimoine')));
+    box.appendChild(el('p', 'comptaDetailSub', tr('Réservé à la personne que vous choisissez. Aucun abonné, aucun code.')));
     if (free().length) box.appendChild(TMT.ui.addBtn(tr('Partager avec une personne'), function () { P.openS = P.openS === 'new' ? null : 'new'; paint(); }));
     else if (!P.people.length) box.appendChild(el('p', 'comptaDetailSub', tr('Aucune personne liée. Liez-vous d’abord à quelqu’un dans Communauté.')));
     if (P.openS === 'new') { var ns = shareForm(null); ns.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(ns); }
@@ -182,7 +187,7 @@
       var list = el('div', 'comptaList cmpGlass');
       P.shares.forEach(function (s) {
         var open = P.openS === s.id, n = s.accountIds.length;
-        list.appendChild(line(s.name, tr(s.level === 'total' ? 'Total' : 'Pourcentages') + ' · ' + n + ' ' + tr(n > 1 ? 'comptes' : 'compte') + ' · ' + dateLabel(s.consentAt), null, function () { P.openS = open ? null : s.id; paint(); }, open));
+        list.appendChild(line(s.name, levelText(s.level, s.levels) + ' · ' + n + ' ' + tr(n > 1 ? 'comptes' : 'compte') + ' · ' + dateLabel(s.consentAt) + (s.linked === false ? ' · ' + tr('lien interrompu') : ''), null, function () { P.openS = open ? null : s.id; paint(); }, open));
         if (open) list.appendChild(shareForm(s));
       });
       box.appendChild(list);
@@ -192,20 +197,21 @@
     var rl = el('div', 'comptaList cmpGlass');
     P.received.forEach(function (r) {
       var open = P.openR === r.id;
-      rl.appendChild(line(r.name, tr(r.level === 'total' ? 'Total' : 'Pourcentages') + ' · ' + dateLabel(r.consentAt), r.level === 'total' ? money(r.total) : pctLabel(r.cashPct) + ' ' + tr('cash'), function () { P.openR = open ? null : r.id; paint(); }, open));
+      rl.appendChild(line(r.name, tr(r.level === 'total' ? 'Montants' : r.level === 'pct' ? 'Pourcentages' : 'Montants et pourcentages') + ' · ' + dateLabel(r.consentAt), r.level === 'total' ? money(r.total) : r.cashPct != null ? pctLabel(r.cashPct) + ' ' + tr('cash') : null, function () { P.openR = open ? null : r.id; paint(); }, open));
       if (open) rl.appendChild(receivedDetail(r));
     });
     box.appendChild(rl);
   }
   function receivedDetail(r) {
-    var d = el('div', 'comptaInline'), facts = el('div', 'comptaFacts');
+    var d = el('div', 'comptaInline capShareDetail'), facts = el('div', 'comptaFacts'), hasPct = false, cashN = 0;
     r.accounts.forEach(function (a) {
       var row = el('div', 'comptaRow'); row.appendChild(el('span', null, a.name + ' · ' + kindName(a.kind)));
-      row.appendChild(el('b', null, r.level === 'total' ? money(a.valueCents) : pctLabel(a.pct))); facts.appendChild(row);
+      row.appendChild(el('b', null, a.level === 'total' ? money(a.valueCents) : pctLabel(a.pct))); facts.appendChild(row);
+      if (a.level === 'pct') { hasPct = true; if (a.kind === 'bank' || a.kind === 'cash') cashN++; }
     });
-    if (r.level === 'pct') { var c = el('div', 'comptaRow'); c.appendChild(el('span', null, tr('Cash'))); c.appendChild(el('b', null, pctLabel(r.cashPct))); facts.appendChild(c); }
+    if (hasPct && cashN !== 1) { var c = el('div', 'comptaRow'); c.appendChild(el('span', null, tr('Cash'))); c.appendChild(el('b', null, pctLabel(r.cashPct))); facts.appendChild(c); } // un seul compte bancaire ou cash : sa ligne dit déjà le %, pas de doublon
     d.appendChild(facts);
-    d.appendChild(el('p', 'comptaDetailSub', tr(r.level === 'total' ? 'Vous voyez tous les montants des comptes partagés.' : 'Vous voyez des pourcentages sur les comptes partagés, aucun montant.')));
+    d.appendChild(el('p', 'comptaDetailSub', tr(r.level === 'total' ? 'Vous voyez tous les montants des comptes partagés.' : r.level === 'pct' ? 'Vous voyez des pourcentages sur les comptes partagés, aucun montant.' : 'Vous voyez des montants sur certains comptes et seulement des pourcentages sur les autres.')));
     var msg = el('p', 'msg comptaMsg'); d.appendChild(msg);
     d.appendChild(removeCorner(function () {
       TMT.ui.confirm(tr('Vous retirer de ce partage ? Vous ne verrez plus ces chiffres.'), { ok: tr('Me retirer'), danger: true }).then(function (y) {
@@ -214,15 +220,27 @@
     }, tr('Me retirer')));
     return d;
   }
-  // Partage : personne + niveau + comptes cochés ; la phrase de consentement dit ce que l'autre voit ; la date du consentement est celle de l'enregistrement.
+  // Partage : personne + niveau par défaut + comptes cochés, chacun à son niveau (Montant ou %) + types inclus automatiquement ; la phrase de consentement dit ce que l'autre voit ; la date est celle de l'enregistrement.
+  function namesOf(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' ' + tr('et') + ' ' + list[list.length - 1] : list[0]; }
   function shareForm(s) {
-    var F = s ? { to: s.toUserId, name: s.name, level: s.level, ids: s.accountIds.slice() } : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', ids: [] };
+    var F = s ? { to: s.toUserId, name: s.name, level: s.level, ids: s.accountIds.slice(), levels: Object.assign({}, s.levels), auto: s.autoKinds.length > 0, kinds: s.autoKinds.slice() }
+      : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', ids: [], levels: {}, auto: false, kinds: [] };
     var card = el('div', 'comptaInline'), msg = el('p', 'msg comptaMsg');
     var save = saveBtn('Enregistrer', false);
     function ok() { return !!F.to && F.ids.length > 0; }
     function refresh() { var g = ok(); save.disabled = !g; save.classList.toggle('cmpBtnInactif', !g); }
+    function add(id) { if (F.ids.indexOf(id) < 0) { F.ids.push(id); F.levels[id] = F.level; } } // un compte coché prend le niveau par défaut du partage
     function preset() { var inv = P.accounts.filter(function (a) { return a.kind === 'invest' || a.kind === 'actions'; }).map(function (a) { return a.id; }), bk = P.accounts.filter(function (a) { return a.kind === 'bank'; }).map(function (a) { return a.id; }); return { invest: inv, bank: bk }; }
     function cur() { var p = preset(), same = function (x) { return x.length > 0 && x.length === F.ids.length && x.every(function (i) { return F.ids.indexOf(i) >= 0; }); }; return same(p.invest) ? 'invest' : same(p.bank) ? 'bank' : 'sel'; }
+    function lvl(id) { return F.levels[id] || F.level; }
+    function consent() {
+      var who = F.name || tr('Cette personne'), am = [], pc = [];
+      P.accounts.forEach(function (a) { if (F.ids.indexOf(a.id) >= 0) (lvl(a.id) === 'total' ? am : pc).push(a.name); });
+      var t = !pc.length ? who + ' ' + tr('verra vos montants.') : !am.length ? who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.')
+        : who + ' ' + tr('verra les montants de') + ' ' + namesOf(am) + ' ' + tr('et seulement les pourcentages de') + ' ' + namesOf(pc) + '.';
+      if (F.auto && F.kinds.length) t += ' ' + tr('Les nouveaux comptes de type') + ' ' + namesOf(F.kinds.map(kindName)) + ' ' + tr('seront inclus automatiquement, au niveau par défaut.');
+      return t;
+    }
     function paintForm() {
       card.textContent = ''; var fs = el('div', 'comptaFormFields');
       if (s) fs.appendChild(el('p', 'comptaDetailSub', s.name));
@@ -232,16 +250,27 @@
         sel.addEventListener('change', function () { F.to = sel.value; var p = free().filter(function (x) { return x.userId === sel.value; })[0]; F.name = p ? p.name : ''; paintForm(); });
         fs.appendChild(field('Personne', sel));
       }
-      fs.appendChild(seg('Niveau', [['total', 'Total'], ['pct', 'Pourcentages']], function () { return F.level; }, function (v) { F.level = v; paintForm(); }));
+      fs.appendChild(el('span', 'comptaFieldLabel', tr('Niveau par défaut')));
+      fs.appendChild(seg('Niveau par défaut', [['total', 'Montant'], ['pct', 'Pourcentage']], function () { return F.level; }, function (v) { F.level = v; paintForm(); }));
       var accs = el('div', 'comptaFormFields');
       fs.appendChild(el('span', 'comptaFieldLabel', tr('Comptes partagés')));
-      fs.appendChild(seg('Comptes', [['invest', 'Placements'], ['bank', 'Banques'], ['sel', 'Sélection']], cur, function (v) { if (v !== 'sel') { F.ids = preset()[v].slice(); paintForm(); } }));
+      fs.appendChild(seg('Comptes', [['invest', 'Placements'], ['bank', 'Banques'], ['sel', 'Sélection']], cur, function (v) { if (v !== 'sel') { F.ids = []; preset()[v].forEach(add); paintForm(); } }));
       P.accounts.forEach(function (a) {
-        accs.appendChild(toggleRow(a.name + ' · ' + kindName(a.kind), F.ids.indexOf(a.id) >= 0, function (on) { var k = F.ids.indexOf(a.id); if (on && k < 0) F.ids.push(a.id); if (!on && k >= 0) F.ids.splice(k, 1); paintForm(); }));
+        var on = F.ids.indexOf(a.id) >= 0, w = el('div', 'capShareAcc');
+        w.appendChild(toggleRow(a.name + ' · ' + kindName(a.kind), on, function (v) { var k = F.ids.indexOf(a.id); if (v) add(a.id); else if (k >= 0) { F.ids.splice(k, 1); delete F.levels[a.id]; } paintForm(); }));
+        if (on) w.appendChild(seg('Niveau de ' + a.name, [['total', 'Montant'], ['pct', '%']], function () { return lvl(a.id); }, function (v) { F.levels[a.id] = v; paintForm(); }));
+        accs.appendChild(w);
       });
       fs.appendChild(accs);
-      var who = F.name || tr('Cette personne');
-      fs.appendChild(el('p', 'comptaDetailSub', F.level === 'total' ? who + ' ' + tr('verra vos montants.') : who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.')));
+      fs.appendChild(toggleRow(tr('Inclure automatiquement les nouveaux comptes de ces types'), F.auto, function (v) {
+        F.auto = v; if (v && !F.kinds.length) P.accounts.forEach(function (a) { if (F.ids.indexOf(a.id) >= 0 && F.kinds.indexOf(a.kind) < 0) F.kinds.push(a.kind); }); paintForm();
+      }));
+      if (F.auto) {
+        KINDS.forEach(function (k) {
+          fs.appendChild(toggleRow(tr(k[1]), F.kinds.indexOf(k[0]) >= 0, function (v) { var n = F.kinds.indexOf(k[0]); if (v && n < 0) F.kinds.push(k[0]); if (!v && n >= 0) F.kinds.splice(n, 1); paintForm(); }));
+        });
+      }
+      fs.appendChild(el('p', 'comptaDetailSub', consent()));
       fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
       card.appendChild(fs); card.appendChild(msg); card.appendChild(save); refresh();
       if (s) card.appendChild(removeCorner(function () {
@@ -252,7 +281,8 @@
     }
     save.addEventListener('click', function () {
       save.disabled = true; msg.textContent = '';
-      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: F.ids, consent: true }).then(function () { P.openS = null; return load(); }, function (e) { msg.textContent = e.message; refresh(); });
+      var lv = {}; F.ids.forEach(function (i) { lv[i] = lvl(i); });
+      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: F.ids, levels: lv, autoKinds: F.auto ? F.kinds : [], consent: true }).then(function () { P.openS = null; return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
     paintForm(); return card;
   }

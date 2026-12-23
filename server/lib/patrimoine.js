@@ -1,7 +1,7 @@
 // Patrimoine (volet Capital, pages « Comptes et actifs » et « Collecter / Partager / Reçus », 20 déc. 2026, décision d'Émilien).
 // Données PERSONNELLES du compte (userId, jamais d'activité) : comptes bancaires, placements et actifs libres (or, pièces, autres),
 // saisis à la main ou importés d'un fichier CSV. Aucune connexion à un agrégateur (aucune dépense décidée).
-// Partage : une personne + un NIVEAU (« total » = tous les chiffres, « pct » = cash et % par compte, AUCUN montant) + les comptes cochés.
+// Partage : une personne + un niveau par défaut + les comptes cochés, chacun à SON niveau (« total » = Montant, « pct » = Pourcentage, AUCUN montant) ; types inclus automatiquement (lot 10).
 // Consentement explicite et daté (consentAt) ; chacun garde le contrôle : le propriétaire change ou retire, le destinataire peut aussi se retirer.
 // Les pourcentages se calculent sur les seuls comptes partagés. Le serveur ne renvoie JAMAIS un montant au niveau « pct ». Rien n'est journalisé (Loi 25).
 const db = require('../db');
@@ -57,25 +57,36 @@ CREATE TABLE IF NOT EXISTS patrimoine_share_accounts (
   }
 }
 
+// Capitale lot 10 (23 déc. 2026) : « Immobilier » (note facultative), un niveau PAR COMPTE partagé (NULL = niveau du partage) et les types de comptes inclus
+// automatiquement dans un partage (liste de types séparés par des virgules ; vide = aucun). Colonnes ADDITIVES, migration idempotente, aucune donnée existante modifiée.
+{
+  const has = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((x) => x.name === c);
+  if (!has('patrimoine_accounts', 'note')) db.exec('ALTER TABLE patrimoine_accounts ADD COLUMN note TEXT');
+  if (!has('patrimoine_share_accounts', 'level')) db.exec('ALTER TABLE patrimoine_share_accounts ADD COLUMN level TEXT');
+  if (!has('patrimoine_shares', 'autoKinds')) db.exec("ALTER TABLE patrimoine_shares ADD COLUMN autoKinds TEXT NOT NULL DEFAULT ''");
+}
+
 function tx(fn) {
   db.exec('BEGIN');
   try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 class PatrimoineError extends Error { constructor(status, message) { super(message); this.status = status; } }
-const KINDS = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'autre'];
+const KINDS = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'immobilier', 'autre'];
+const CASH_KINDS = ['bank', 'cash']; // « cash » d'un partage en pourcentages : comptes bancaires ET cash
+const NOTE_MAX = 120;
 const PHYSICAL = ['or', 'pieces', 'cash', 'autre']; // lieu « Physique » par défaut
 // Secteurs généraux (11) et lieux de stockage : listes fermées, libellés affichés tels quels (« CELI »).
 const SECTORS = { consommation: 'Consommation', energie: 'Énergie', finance: 'Finance', immobilier: 'Immobilier', industrie: 'Industrie', matieres: 'Matières premières', minier: 'Minier',
   sante: 'Santé', services: 'Services publics', technologie: 'Technologie', telecom: 'Télécommunications' };
 const PLACES = { physique: 'Physique', celi: 'CELI', reer: 'REER', cri: 'CRI', reee: 'REEE' };
-const KIND_ORDER = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'autre'];
-const KIND_LABELS = { bank: 'Compte bancaire', invest: 'Investissement', actions: 'Actions', or: 'Or', pieces: 'Pièces', cash: 'Cash', crypto: 'Crypto', autre: 'Autres' };
+const KIND_ORDER = ['bank', 'invest', 'actions', 'or', 'pieces', 'cash', 'crypto', 'immobilier', 'autre'];
+const KIND_LABELS = { bank: 'Compte bancaire', invest: 'Investissement', actions: 'Actions', or: 'Or', pieces: 'Pièces', cash: 'Cash', crypto: 'Crypto', immobilier: 'Immobilier', autre: 'Autres' };
 const coll = new Intl.Collator('fr', { sensitivity: 'base' }); // ordre alphabétique, accents ignorés
 const MAX_CENTS = 100000000000; // 1 G$
 const MAX_ACCOUNTS = 200;
 
 const view = (r) => ({ id: r.id, name: r.name, kind: r.kind, qty: r.qty, valueCents: r.valueCents, source: r.source,
-  sector: r.sector || null, place: r.place || null, purchaseCents: r.purchaseCents == null ? null : r.purchaseCents, purchasedAt: r.purchasedAt || null, valueUpdatedAt: r.valueUpdatedAt || null });
+  sector: r.sector || null, place: r.place || null, purchaseCents: r.purchaseCents == null ? null : r.purchaseCents, purchasedAt: r.purchasedAt || null, valueUpdatedAt: r.valueUpdatedAt || null, note: r.note || null });
 function listAccounts(userId) { return db.prepare('SELECT * FROM patrimoine_accounts WHERE userId = ? ORDER BY id').all(userId).map(view); }
 
 // `cur` = le compte actuel (modification) : un champ ABSENT de la demande garde sa valeur (la répartition de paie ne touche que le montant et la quantité).
@@ -105,14 +116,25 @@ function clean(a, cur) {
     const ok = !!dt && !isNaN(dt.getTime()) && dt.toISOString().slice(0, 10) === purchasedAt && purchasedAt >= '1900-01-01' && purchasedAt <= new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     if (!ok) throw new PatrimoineError(400, 'Date d’achat invalide.');
   }
-  return { name, kind: a.kind, qty, valueCents: v, sector, place, purchaseCents, purchasedAt };
+  let note = pick('note'); if (note === undefined || note === null) note = ''; if (typeof note !== 'string') throw new PatrimoineError(400, 'Note invalide.');
+  note = a.kind === 'immobilier' ? note.trim() : ''; // l'adresse ou la note n'existe que pour un bien immobilier
+  if (note.length > NOTE_MAX || /[\u0000-\u001f\u007f]/.test(note)) throw new PatrimoineError(400, 'Note invalide.');
+  return { name, kind: a.kind, qty, valueCents: v, sector, place, purchaseCents, purchasedAt, note: note || null };
 }
+// Inclusion automatique : un compte NOUVEAU (ou dont le type change) rejoint, au niveau du partage (level NULL), les seuls partages dont ce type est coché. Rien d'autre n'est jamais ajouté seul.
+function autoJoin(userId, accountId, kind) {
+  db.prepare('SELECT id, autoKinds FROM patrimoine_shares WHERE ownerId = ?').all(userId).forEach((s) => {
+    if (kinds(s.autoKinds).includes(kind)) db.prepare('INSERT OR IGNORE INTO patrimoine_share_accounts (shareId, accountId, level) VALUES (?, ?, NULL)').run(s.id, accountId);
+  });
+}
+const kinds = (csv) => String(csv || '').split(',').filter((k) => KINDS.includes(k));
 function addAccount(userId, a, source) {
   if (db.prepare('SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n >= MAX_ACCOUNTS) throw new PatrimoineError(409, 'Limite de ' + MAX_ACCOUNTS + ' comptes atteinte.');
   const c = clean(a);
   const now = new Date().toISOString();
-  const info = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(userId, c.name, c.kind, c.qty, c.valueCents, source === 'import' ? 'import' : 'manuel', now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now);
+  const info = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, c.name, c.kind, c.qty, c.valueCents, source === 'import' ? 'import' : 'manuel', now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now, c.note);
+  autoJoin(userId, Number(info.lastInsertRowid), c.kind);
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(Number(info.lastInsertRowid)));
 }
 function importRows(userId, rows) {
@@ -120,9 +142,9 @@ function importRows(userId, rows) {
   const cleaned = rows.map(clean); // tout ou rien : une ligne invalide refuse l'ensemble
   const n = db.prepare('SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n;
   if (n + cleaned.length > MAX_ACCOUNTS) throw new PatrimoineError(409, 'Limite de ' + MAX_ACCOUNTS + ' comptes atteinte.');
-  const ins = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt) VALUES (?, ?, ?, ?, ?, \'import\', ?, ?, ?, ?, ?, ?)');
+  const ins = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note) VALUES (?, ?, ?, ?, ?, \'import\', ?, ?, ?, ?, ?, ?, ?)');
   const now = new Date().toISOString();
-  tx(() => cleaned.forEach((c) => ins.run(userId, c.name, c.kind, c.qty, c.valueCents, now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now)));
+  tx(() => cleaned.forEach((c) => autoJoin(userId, Number(ins.run(userId, c.name, c.kind, c.qty, c.valueCents, now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now, c.note).lastInsertRowid), c.kind)));
   return listAccounts(userId);
 }
 function updateAccount(userId, id, a) {
@@ -130,8 +152,9 @@ function updateAccount(userId, id, a) {
   if (!cur) throw new PatrimoineError(404, 'Compte introuvable.');
   const c = clean(a, cur);
   const stamp = c.valueCents !== cur.valueCents || !cur.valueUpdatedAt ? new Date().toISOString() : cur.valueUpdatedAt; // « Mis à jour » : la date de la dernière saisie de la valeur
-  db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = ?, valueCents = ?, sector = ?, place = ?, purchaseCents = ?, purchasedAt = ?, valueUpdatedAt = ? WHERE id = ? AND userId = ?')
-    .run(c.name, c.kind, c.qty, c.valueCents, c.sector, c.place, c.purchaseCents, c.purchasedAt, stamp, id, userId);
+  db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = ?, valueCents = ?, sector = ?, place = ?, purchaseCents = ?, purchasedAt = ?, valueUpdatedAt = ?, note = ? WHERE id = ? AND userId = ?')
+    .run(c.name, c.kind, c.qty, c.valueCents, c.sector, c.place, c.purchaseCents, c.purchasedAt, stamp, c.note, id, userId);
+  if (c.kind !== cur.kind) autoJoin(userId, id, c.kind); // changement de type : rejoint les partages dont ce nouveau type est coché (jamais retiré des autres)
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(id));
 }
 function removeAccount(userId, id) {
@@ -167,21 +190,34 @@ function suggest(text) {
   if (!t) throw new PatrimoineError(400, 'Décrivez l’actif.');
   const low = t.toLowerCase();
   let kind = 'autre';
-  if (/pi[èe]ces?|maple|krugerrand|lingotin|monnaie/.test(low)) kind = 'pieces';
+  if (/immobili|maison|condo|appartement|terrain|chalet|duplex|logement/.test(low)) kind = 'immobilier';
+  else if (/pi[èe]ces?|maple|krugerrand|lingotin|monnaie/.test(low)) kind = 'pieces';
   else if (/\bor\b|lingot|gold/.test(low)) kind = 'or';
   const m = t.match(/^\s*(\d+(?:[.,]\d+)?)\s+(?!oz\b|g\b|kg\b)/i);
   const qty = m ? Number(m[1].replace(',', '.')) : null;
   let name = (m ? t.slice(m[0].length) : t).replace(/\s+/g, ' ').trim().slice(0, 80);
   name = name.charAt(0).toUpperCase() + name.slice(1);
-  return { name, kind, qty: qty && qty > 0 ? qty : null, valueCents: null };
+  return { name, kind, qty: kind !== 'immobilier' && qty && qty > 0 ? qty : null, valueCents: null };
 }
 
 // ---- Partage ----
+// Un partage = une personne + un niveau PAR DÉFAUT (« total » = Montant, « pct » = Pourcentage) + des comptes cochés, chacun avec SON niveau (level NULL = niveau du partage).
+const LEVELS = ['total', 'pct'];
+const effective = (x, shareLevel) => (LEVELS.includes(x.level) ? x.level : shareLevel);
 function ownShares(userId) {
-  return db.prepare(`SELECT s.id, s.toUserId, s.level, s.consentAt, u.name, u.lastName FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id`).all(userId).map((s) => ({
-    id: s.id, toUserId: s.toUserId, name: [s.name, s.lastName].filter(Boolean).join(' '), level: s.level, consentAt: s.consentAt,
-    accountIds: db.prepare('SELECT accountId FROM patrimoine_share_accounts WHERE shareId = ? ORDER BY accountId').all(s.id).map((r) => r.accountId),
-  }));
+  return db.prepare(`SELECT s.id, s.toUserId, s.level, s.consentAt, s.autoKinds, u.name, u.lastName FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id`).all(userId).map((s) => {
+    const rows = db.prepare('SELECT accountId, level FROM patrimoine_share_accounts WHERE shareId = ? ORDER BY accountId').all(s.id);
+    const levels = {}; rows.forEach((r) => { levels[r.accountId] = effective(r, s.level); });
+    return { id: s.id, toUserId: s.toUserId, name: [s.name, s.lastName].filter(Boolean).join(' '), level: s.level, consentAt: s.consentAt, linked: isLinked(userId, s.toUserId),
+      accountIds: rows.map((r) => r.accountId), levels, autoKinds: kinds(s.autoKinds) };
+  });
+}
+// Lien vivant entre deux personnes : abonnement accepté dans un sens ou l'autre et aucun blocage dans aucun sens (revérifié à chaque lecture des Reçus).
+function isLinked(a, b) {
+  if (!a || !b || a === b) return false;
+  const f = db.prepare("SELECT 1 FROM follows WHERE status = 'accepted' AND ((followerId = ? AND followeeId = ?) OR (followerId = ? AND followeeId = ?)) LIMIT 1").get(a, b, b, a);
+  const k = db.prepare('SELECT 1 FROM blocks WHERE (blockerId = ? AND blockedId = ?) OR (blockerId = ? AND blockedId = ?) LIMIT 1').get(a, b, b, a);
+  return !!f && !k;
 }
 // Personnes proposées : abonnements acceptés dans les deux sens (mécanisme de Communauté), jamais un bloqué.
 function people(userId) {
@@ -190,23 +226,30 @@ function people(userId) {
     AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blockerId = ? AND b.blockedId = u.id) OR (b.blockerId = u.id AND b.blockedId = ?)) ORDER BY u.name COLLATE NOCASE`)
     .all(userId, userId, userId, userId, userId, userId).map((r) => ({ userId: r.userId, name: [r.name, r.lastName].filter(Boolean).join(' ') }));
 }
+// Corps : { toUserId, level (défaut du partage), accountIds, levels: { [id]: 'total'|'pct' } (facultatif, sinon le défaut), autoKinds: [types], consent: true }.
 function setShare(userId, body) {
   const { toUserId, level, accountIds, consent } = body || {};
   if (consent !== true) throw new PatrimoineError(400, 'Le consentement est requis.');
-  if (level !== 'total' && level !== 'pct') throw new PatrimoineError(400, 'Niveau invalide.');
+  if (!LEVELS.includes(level)) throw new PatrimoineError(400, 'Niveau invalide.');
   if (!Array.isArray(accountIds) || !accountIds.length || accountIds.length > MAX_ACCOUNTS || !accountIds.every((i) => Number.isInteger(i))) throw new PatrimoineError(400, 'Cochez au moins un compte.');
   if (typeof toUserId !== 'string' || !people(userId).some((p) => p.userId === toUserId)) throw new PatrimoineError(400, 'Personne invalide.');
   const mine = new Set(listAccounts(userId).map((a) => a.id));
   const ids = [...new Set(accountIds)];
   if (!ids.every((i) => mine.has(i))) throw new PatrimoineError(400, 'Compte invalide.');
+  const lv = body.levels === undefined || body.levels === null ? {} : body.levels;
+  if (typeof lv !== 'object' || Array.isArray(lv)) throw new PatrimoineError(400, 'Niveau invalide.');
+  for (const k of Object.keys(lv)) if (!ids.includes(Number(k)) || !LEVELS.includes(lv[k])) throw new PatrimoineError(400, 'Niveau invalide.');
+  const ak = body.autoKinds === undefined || body.autoKinds === null ? [] : body.autoKinds;
+  if (!Array.isArray(ak) || ak.length > KINDS.length || !ak.every((k) => KINDS.includes(k))) throw new PatrimoineError(400, 'Type invalide.');
+  const autoKinds = KINDS.filter((k) => ak.includes(k)).join(',');
   const now = new Date().toISOString();
   tx(() => {
     let s = db.prepare('SELECT id, level FROM patrimoine_shares WHERE ownerId = ? AND toUserId = ?').get(userId, toUserId);
-    if (!s) s = { id: Number(db.prepare('INSERT INTO patrimoine_shares (ownerId, toUserId, level, consentAt) VALUES (?, ?, ?, ?)').run(userId, toUserId, level, now).lastInsertRowid) };
-    else db.prepare('UPDATE patrimoine_shares SET level = ?, consentAt = ? WHERE id = ?').run(level, now, s.id); // le consentement est daté de la dernière décision
+    if (!s) s = { id: Number(db.prepare('INSERT INTO patrimoine_shares (ownerId, toUserId, level, consentAt, autoKinds) VALUES (?, ?, ?, ?, ?)').run(userId, toUserId, level, now, autoKinds).lastInsertRowid) };
+    else db.prepare('UPDATE patrimoine_shares SET level = ?, consentAt = ?, autoKinds = ? WHERE id = ?').run(level, now, autoKinds, s.id); // le consentement est daté de la dernière décision
     db.prepare('DELETE FROM patrimoine_share_accounts WHERE shareId = ?').run(s.id);
-    const ins = db.prepare('INSERT INTO patrimoine_share_accounts (shareId, accountId) VALUES (?, ?)');
-    ids.forEach((i) => ins.run(s.id, i));
+    const ins = db.prepare('INSERT INTO patrimoine_share_accounts (shareId, accountId, level) VALUES (?, ?, ?)');
+    ids.forEach((i) => ins.run(s.id, i, lv[i] || null));
   });
   return ownShares(userId);
 }
@@ -216,20 +259,23 @@ function removeShare(userId, id) {
   if (!r.changes) throw new PatrimoineError(404, 'Partage introuvable.');
   return { ok: true };
 }
-// Reçus : « total » = comptes et montants ; « pct » = cash et % de chaque compte sur les seuls comptes partagés, AUCUN montant.
+// Reçus : le lien et le blocage sont revérifiés à CHAQUE lecture (partage d'une personne bloquée ou plus liée : rien). Chaque compte a son niveau :
+// Montant = nom, type, quantité, valeur ; Pourcentage = nom, type, % SEULEMENT. Les % se calculent entre les comptes au niveau Pourcentage (jamais sur un ensemble qui contient des montants :
+// avec les montants et les % d'un même total, la valeur d'un compte en % se déduirait). Le total n'existe que si TOUS les comptes sont au niveau Montant ; « cash » = banque + cash, en %.
 function received(userId) {
-  return db.prepare(`SELECT s.id, s.ownerId, s.level, s.consentAt, u.name, u.lastName FROM patrimoine_shares s JOIN users u ON u.id = s.ownerId WHERE s.toUserId = ? ORDER BY s.id`).all(userId).map((s) => {
-    const accs = db.prepare('SELECT a.* FROM patrimoine_share_accounts x JOIN patrimoine_accounts a ON a.id = x.accountId WHERE x.shareId = ? ORDER BY a.id').all(s.id);
-    const sum = accs.reduce((t, a) => t + a.valueCents, 0);
-    const out = { id: s.id, name: [s.name, s.lastName].filter(Boolean).join(' '), level: s.level, consentAt: s.consentAt };
-    const pct = (v) => (sum > 0 ? Math.round(v / sum * 1000) / 10 : 0);
-    if (s.level === 'total') { out.total = sum; out.accounts = accs.map((a) => ({ name: a.name, kind: a.kind, qty: a.qty, valueCents: a.valueCents })); }
-    else {
-      out.cashPct = pct(accs.filter((a) => a.kind === 'bank').reduce((t, a) => t + a.valueCents, 0));
-      out.accounts = accs.map((a) => ({ name: a.name, kind: a.kind, pct: pct(a.valueCents) }));
-    }
-    return out;
-  });
+  return db.prepare(`SELECT s.id, s.ownerId, s.level, s.consentAt, u.name, u.lastName FROM patrimoine_shares s JOIN users u ON u.id = s.ownerId WHERE s.toUserId = ? ORDER BY s.id`).all(userId)
+    .filter((s) => isLinked(userId, s.ownerId)).map((s) => {
+      const accs = db.prepare('SELECT a.*, x.level AS shareLevel FROM patrimoine_share_accounts x JOIN patrimoine_accounts a ON a.id = x.accountId WHERE x.shareId = ? ORDER BY a.id').all(s.id)
+        .map((a) => ({ a, lv: effective({ level: a.shareLevel }, s.level) }));
+      const amounts = accs.filter((x) => x.lv === 'total'), pcts = accs.filter((x) => x.lv === 'pct');
+      const out = { id: s.id, name: [s.name, s.lastName].filter(Boolean).join(' '), level: !pcts.length ? 'total' : !amounts.length ? 'pct' : 'mixte', consentAt: s.consentAt };
+      const base = pcts.reduce((t, x) => t + x.a.valueCents, 0);
+      const pct = (v) => (base > 0 ? Math.round(v / base * 1000) / 10 : 0);
+      if (!pcts.length) out.total = amounts.reduce((t, x) => t + x.a.valueCents, 0);
+      if (pcts.length) out.cashPct = pct(pcts.filter((x) => CASH_KINDS.includes(x.a.kind)).reduce((t, x) => t + x.a.valueCents, 0));
+      out.accounts = accs.map((x) => (x.lv === 'total' ? { name: x.a.name, kind: x.a.kind, level: 'total', qty: x.a.qty, valueCents: x.a.valueCents } : { name: x.a.name, kind: x.a.kind, level: 'pct', pct: pct(x.a.valueCents) }));
+      return out;
+    });
 }
 
-module.exports = { PatrimoineError, KINDS, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received };
+module.exports = { PatrimoineError, KINDS, isLinked, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received };
