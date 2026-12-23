@@ -6,7 +6,7 @@
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
  * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
  * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
- * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
+ * Sous-pages (texte souligné .cmpSubTabs, R44, rangée qui défile à l'horizontale) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js), Budget (lot 9, js/compta-budget.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
   var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
   var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
-  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation']];
+  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
   var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['nodoc', 'Sans justificatif']];
   var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures' };
 
@@ -117,10 +117,11 @@
       b.addEventListener('click', function () { S.page = p[0]; build(); }); tabs.appendChild(b);
     });
     pMain.appendChild(tabs);
+    var onTab = tabs.querySelector('.on'); if (onTab && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, onTab.offsetLeft - (tabs.clientWidth - onTab.offsetWidth) / 2); // six sous-pages ne tiennent pas à 360 px : la rangée défile et garde l'onglet actif en vue
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
-    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, facturation: pageFacturation })[S.page](page);
+    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, facturation: pageFacturation, budget: pageBudget })[S.page](page);
     pMain.appendChild(page);
   }
 
@@ -263,6 +264,12 @@
   function pageFacturation(box) {
     if (!TMT.comptaFactures) return;
     TMT.comptaFactures.render(box, { act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load });
+  }
+
+  // ----- Budget et prévisions (lot 9, 23 déc. 2026) : budget par catégorie, prévu / réel, trésorerie prévue, seuil de rentabilité ; la page vit dans js/compta-budget.js (mois = celui de la plage affichée) -----
+  function pageBudget(box) {
+    if (!TMT.comptaBudget) return;
+    TMT.comptaBudget.render(box, { act: function () { return S.act; }, month: function () { return S.ref.slice(0, 7); }, el: el, tr: tr, money: money, toCents: toCents, call: call, shortDay: shortDay });
   }
 
   // ----- Détail d'une saisie : écriture D/C, paiement, annulation -----

@@ -23,3 +23,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - capitale-salarie | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Salarié : retenues et net, prévision de paie, heures supplémentaires, congés, banque d'heures
 - compta-facturation | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : factures, clients, soumissions, suivi des paiements ; mentions légales à valider
 - compta-versements | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : versements à soi (salaire, dividende, avance, retrait) vers Revenu de Capitale en provisoire ; traitement comptable à valider
+- compta-budget | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : budget par catégorie, prévu contre réel, trésorerie prévue, seuil de rentabilité (estimations)

@@ -1,0 +1,15 @@
+/* Comptabilité, lot 9 « Budget et prévisions » (23 déc. 2026) : js/compta-budget.js. Tout le reste vient des composants partagés (.cmpSeg, .comptaFiltersScroll, .cmpGlass, .cmpBtn, .comptaFigure(s),
+   .comptaLineMain / .comptaLineSub / .comptaAmount de compta-commun.css, .activityEditRow + .toggleSwitch) ; ici seulement la ligne « libellé | montant à droite » et la rangée de deux boutons.
+   Jetons seulement, aucune couleur nouvelle (écarts en texte neutre). Espacements 8/12/16/24, cibles 44 px, texte 13 px au moins. */
+.cbRow, .cbLine { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; box-sizing: border-box; color: var(--text); font: inherit; }
+.cbRow > span { min-width: 0; overflow-wrap: anywhere; }
+.cbRow > input { flex: 0 0 120px; width: 120px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; border: 0; border-radius: 12px; } /* R59 : champ de verre sans contour */
+.cbReel { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; box-sizing: border-box; color: var(--text); }
+.cbReelTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cbReelTop > b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.cbRight { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; text-align: right; }
+.cbActions { display: flex; gap: 8px; }
+:root:root:root .cbActions > .cmpBtn { flex: 1 1 0; width: auto; min-width: 0; padding: 0 8px; }
+.cbTitle { margin: 0 0 -8px; } /* R41 : 8 px sous le titre de bloc */
+#tab-compta .cbMark { padding: 8px 16px; min-height: 56px; cursor: pointer; }
+.cbMark > .comptaLineMain { flex: 1 1 auto; }
