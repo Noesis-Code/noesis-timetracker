@@ -493,7 +493,7 @@
       function paintTotal() { // Total : Avant = Après quand c'est équilibré ; sinon une phrase (texte seul) dit pourquoi « Suivant » est grisé
         var avant = tpOld() + tpLines().reduce(function (n, l) { return n + l.avantMin; }, 0), apres = tp.valueMin + tpLines().reduce(function (n, l) { return n + tpAfter(l); }, 0);
         tbl.setTotal(avant, apres);
-        note.textContent = apres === avant ? '' : tr(apres > avant ? 'Le total doit rester à {t} : reprends encore {d} sur les lignes du dessus.' : 'Le total doit rester à {t} : remets {d} sur une ligne.', { t: hh(avant), d: hh(Math.abs(apres - avant)) });
+        note.textContent = apres === avant ? '' : tr(apres > avant ? 'Le total doit rester à {t} : reprenez encore {d} sur les lignes du dessus.' : 'Le total doit rester à {t} : remettez {d} sur une ligne.', { t: hh(avant), d: hh(Math.abs(apres - avant)) });
         note.classList.toggle('hidden', apres === avant);
       }
       paintTotal();
@@ -900,7 +900,7 @@
           var apres = tApres = {}, lines = (e.takeLines && e.takeLines.deplacer) || [], rows = [], tbl, note = el('p', 'hint objTNote'), ok = btn('objFootBtn', tr('Valider'), function () { finish({ mode: 'deplacer', apres: apres }); });
           function after(l) { return apres[l.key] === undefined ? l.avantMin : apres[l.key]; }
           function taken() { return lines.reduce(function (n, l) { return n + (l.avantMin - after(l)); }, 0); }
-          function paint() { var bal = lines.length > 0 && taken() === newMin - oldMin; ok.disabled = !bal; var avant = oldMin + lines.reduce(function (n, l) { return n + l.avantMin; }, 0), ap = newMin + lines.reduce(function (n, l) { return n + after(l); }, 0); if (tbl) tbl.setTotal(avant, ap); note.textContent = ap === avant ? '' : tr(ap > avant ? 'Le total doit rester à {t} : reprends encore {d} sur les lignes du dessus.' : 'Le total doit rester à {t} : remets {d} sur une ligne.', { t: hh(avant), d: hh(Math.abs(ap - avant)) }); note.classList.toggle('hidden', ap === avant); }
+          function paint() { var bal = lines.length > 0 && taken() === newMin - oldMin; ok.disabled = !bal; var avant = oldMin + lines.reduce(function (n, l) { return n + l.avantMin; }, 0), ap = newMin + lines.reduce(function (n, l) { return n + after(l); }, 0); if (tbl) tbl.setTotal(avant, ap); note.textContent = ap === avant ? '' : tr(ap > avant ? 'Le total doit rester à {t} : reprenez encore {d} sur les lignes du dessus.' : 'Le total doit rester à {t} : remettez {d} sur une ligne.', { t: hh(avant), d: hh(Math.abs(ap - avant)) }); note.classList.toggle('hidden', ap === avant); }
           rows.push({ label: e.me.label, ref: refOf(e, 'me', e.me.key), chrono: e.me.passeMin, avant: e.me.prevuMin, apres: newMin });
           lines.forEach(function (l) { rows.push({ label: l.key === 'reste' ? tr(l.label) : l.label, ref: refOf(e, 'line', l.key), chrono: l.chronoMin, avant: l.objMin, apres: after(l), edit: { label: tr('Après') + ' : ' + (l.key === 'reste' ? tr(l.label) : l.label), maxMin: l.avantMin, onPick: function (v) { apres[l.key] = v; paint(); } } }); });
           tbl = objTable({ levelLabel: tr(e.level === 'activite' ? 'Activité' : e.level === 'pole' ? 'Pôle' : 'Secteur'), rows: rows, total: true });
@@ -1221,7 +1221,7 @@
           var totalCell = cell(hh(bySum()), 'objDayTotal'), note = el('p', 'hint objTNote');
           function paintNote() {
             var sum = bySum(), want = hoursMin(); totalCell.textContent = hh(sum);
-            note.textContent = sum === want ? '' : tr(sum > want ? 'Le total doit rester à {t} : retire {d} sur un jour.' : 'Le total doit rester à {t} : ajoute {d} sur un jour.', { t: hh(want), d: durSentence(Math.abs(sum - want)) });
+            note.textContent = sum === want ? '' : tr(sum > want ? 'Le total doit rester à {t} : retirez {d} sur un jour.' : 'Le total doit rester à {t} : ajoutez {d} sur un jour.', { t: hh(want), d: durSentence(Math.abs(sum - want)) });
             note.classList.toggle('hidden', sum === want);
           }
           var cells = [cell(tr('Prévu'))];
@@ -1232,7 +1232,7 @@
         dayBox.appendChild(wrap);
       }
       paintDays();
-      var sIn = el('input'); sIn.type = 'text'; sIn.maxLength = 200; sIn.value = form.skill; sIn.setAttribute('aria-label', tr('Ton niveau actuel'));
+      var sIn = el('input'); sIn.type = 'text'; sIn.maxLength = 200; sIn.value = form.skill; sIn.setAttribute('aria-label', tr('Votre niveau actuel'));
       sIn.addEventListener('input', function () { form.skill = sIn.value; sync(); }); /* « Ton niveau actuel » retiré de l'écran (le niveau vit dans Stratégie > Personne > Niveau) ; l'ancien texte reste en base */ advInner.appendChild(accRow(tr('Résumé pour les membres'), function () { return String(form.resume || '').trim() ? '✓' : '—'; }, resumeField(form, sync)));
       // Parts d'un grand objectif (proportionnelles au temps prévu) : MODIFIABLES. Changer une part change le temps du sous-objectif et rééquilibre les autres (total constant) ; l'avant / après est montré
       // sous chaque ligne avant d'enregistrer ; « Enregistrer » applique le tout (serveur : une seule transaction).

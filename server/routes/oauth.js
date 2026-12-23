@@ -14,7 +14,7 @@ const MESSAGES = {
   client_ancien: [409, 'Mise à jour requise : fermez puis rouvrez l’application.'],
   jeton_invalide: [401, 'Connexion refusée. Réessayez.'],
   jeton_expire: [401, 'Connexion expirée. Réessayez.'],
-  courriel_non_verifie: [403, 'Ton courriel n’est pas vérifié chez ce fournisseur.'],
+  courriel_non_verifie: [403, 'Votre courriel n’est pas vérifié chez ce fournisseur.'],
 };
 function fail(res, e) {
   if (e && e.code === 'non_configure') return res.status(503).json({ error: 'non_configure' });

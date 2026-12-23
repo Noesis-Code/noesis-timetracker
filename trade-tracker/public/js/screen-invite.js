@@ -27,7 +27,7 @@
   function submit(el) {
     var input = el.querySelector('#invEmail'), btn = el.querySelector('#invSend'), out = el.querySelector('#invMsg');
     var email = input.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { out.className = 'formMsg error'; out.textContent = 'Entre une adresse courriel valide.'; input.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { out.className = 'formMsg error'; out.textContent = 'Entrez une adresse courriel valide.'; input.focus(); return; }
     btn.disabled = true; out.className = 'formMsg'; out.textContent = 'Envoi…';
     function post() {
       return fetch('/api/invitations', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email, role: role }) })
@@ -38,7 +38,7 @@
           btn.disabled = false;
           if (x.r.ok) { fresh = x.j; list = null; TTApp.refresh(); return; }
           out.className = 'formMsg error';
-          out.textContent = x.r.status === 403 && x.j.error === 'mfa_enroll_required' ? 'Active d’abord la vérification en deux étapes (page Sécurité).' : x.r.status === 403 ? 'Réservé à l’expert.' : x.r.status === 400 || x.r.status === 422 ? 'Invitation refusée : vérifie l’adresse.' : 'Échec de l’envoi (' + x.r.status + ').';
+          out.textContent = x.r.status === 403 && x.j.error === 'mfa_enroll_required' ? 'Activez d’abord la vérification en deux étapes (page Sécurité).' : x.r.status === 403 ? 'Réservé à l’expert.' : x.r.status === 400 || x.r.status === 422 ? 'Invitation refusée : vérifiez l’adresse.' : 'Échec de l’envoi (' + x.r.status + ').';
         }, function () { btn.disabled = false; out.className = 'formMsg error'; out.textContent = 'Hors ligne : l’invitation n’a pas été créée.'; });
     }
     post();
@@ -73,7 +73,7 @@
       var cp = el.querySelector('#invCopy');
       if (cp) cp.addEventListener('click', function () {
         var t = el.querySelector('#invCode').textContent;
-        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cp.textContent = 'Copié'; }, function () { cp.textContent = 'Copie impossible : sélectionne le code'; });
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { cp.textContent = 'Copié'; }, function () { cp.textContent = 'Copie impossible : sélectionnez le code'; });
       });
       if (!list) loadList(el);
     }

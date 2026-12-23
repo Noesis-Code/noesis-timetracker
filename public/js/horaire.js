@@ -54,10 +54,10 @@
         return r.json().then(function (d) { return [true, d]; }, function () { return [false, {}]; }).then(function (x) {
           var d = x[1];
           if (!x[0] && !r.ok && tries-- > 0) return new Promise(function (res) { setTimeout(res, 1500); }).then(go);
-          if (!r.ok) throw new Error(d.error && !/^[a-z0-9_]+$/.test(d.error) ? tr(d.error) : tr(x[0] ? 'Erreur serveur' : 'Serveur en redémarrage. Réessaie dans un instant.'));
+          if (!r.ok) throw new Error(d.error && !/^[a-z0-9_]+$/.test(d.error) ? tr(d.error) : tr(x[0] ? 'Erreur serveur' : 'Serveur en redémarrage. Réessayez dans un instant.'));
           return d;
         });
-      }, function () { throw new Error(tr('Connexion impossible. Réessaie.')); });
+      }, function () { throw new Error(tr('Connexion impossible. Réessayez.')); });
     };
     return go();
   }
@@ -216,7 +216,7 @@
     // Page 3 : Horaire
     var p3 = el('div', 'horairePage');
     genBtn = btn('cmpBtn', 'Générer l’horaire', generate);
-    var bPlan = block('Horaire de la semaine', 'Tel qu’il sera inscrit. Clique un nom pour le changer.');
+    var bPlan = block('Horaire de la semaine', 'Tel qu’il sera inscrit. Cliquez sur un nom pour le changer.');
     planBox = el('div', 'horaireFrame cmpGlass');
     alertsBox = el('div', 'horaireAlerts');
     bPlan.appendChild(planBox); bPlan.appendChild(alertsBox);
@@ -227,7 +227,7 @@
     var p4 = el('div', 'horairePage');
     summaryBox = el('div', 'horaireSummary cmpGlass cmpList');
     p4.appendChild(summaryBox);
-    p4.appendChild(btn('cmpBtn', 'Copier le prompt pour l’IA', function (e) { copyText('weeks/' + S.week + '/prompt', 'Prompt copié : colle-le dans ton IA.', e.currentTarget); }));
+    p4.appendChild(btn('cmpBtn', 'Copier le prompt pour l’IA', function (e) { copyText('weeks/' + S.week + '/prompt', 'Prompt copié : collez-le dans votre IA.', e.currentTarget); }));
 
     pages = [p1, pEv, pGen, p2, p3, p4];
     pagesHost = el('div', 'horairePages');
@@ -302,10 +302,10 @@
   function generate() {
     if (S.busy) return;
     // G6 : aucune disponibilité collée pour la semaine -> rien n'est généré.
-    if (!(S.summary && S.summary.employees)) { S.msg = tr('Colle d’abord les disponibilités de la semaine (Récupération).'); renderMsg(); return; }
+    if (!(S.summary && S.summary.employees)) { S.msg = tr('Collez d’abord les disponibilités de la semaine (Récupération).'); renderMsg(); return; }
     // B4 : un horaire existe déjà -> confirmation (bouton violet), car les modifications manuelles seront remplacées.
     if (S.schedule && !generate.ok) {
-      TMT.ui.confirm(tr('Regénérer ? Tes modifications manuelles seront remplacées.'), { ok: tr('Regénérer') }).then(function (yes) { if (yes) { generate.ok = true; generate(); generate.ok = false; } });
+      TMT.ui.confirm(tr('Regénérer ? Vos modifications manuelles seront remplacées.'), { ok: tr('Regénérer') }).then(function (yes) { if (yes) { generate.ok = true; generate(); generate.ok = false; } });
       return;
     }
     S.busy = true; genBtn.disabled = true; S.msg = '';
@@ -320,7 +320,7 @@
     var text = fetch('/api/horaire/' + url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error ? tr(d.error) : tr('Erreur serveur')); });
       return r.text();
-    }, function () { throw new Error(tr('Connexion impossible. Réessaie.')); });
+    }, function () { throw new Error(tr('Connexion impossible. Réessayez.')); });
     var cb = navigator.clipboard;
     var copy = cb && cb.write && window.ClipboardItem
       ? cb.write([new window.ClipboardItem({ 'text/plain': text.then(function (t) { return new Blob([t], { type: 'text/plain' }); }) })])
@@ -341,7 +341,7 @@
       return;
     }
     if (!/^image\//.test(type)) { importDocText(f, area); return; }
-    S.msg = tr('Donne cette image à ton IA avec le prompt de récupération, puis colle sa réponse ici.');
+    S.msg = tr('Donnez cette image à votre IA avec le prompt de récupération, puis collez sa réponse ici.');
     renderMsg();
   }
   // Étape Événements : Excel, Word ou PDF joint par l'épingle, converti en texte par le serveur (sans IA) et placé dans la zone ;
@@ -381,7 +381,7 @@
       var sk = (d.skipped || []).length;
       if (!d.employees && d.otherWeeks && d.otherWeeks.length) {
         var ow = new Date(d.otherWeeks[0] + 'T00:00:00Z');
-        S.msg = tr('Ces disponibilités sont pour la semaine du') + ' ' + dnum(ow.getUTCDate()) + ' ' + tr(MONTHS_LONG[ow.getUTCMonth()]) + ' : ' + tr('va à cette semaine et colle-les à nouveau.');
+        S.msg = tr('Ces disponibilités sont pour la semaine du') + ' ' + dnum(ow.getUTCDate()) + ' ' + tr(MONTHS_LONG[ow.getUTCMonth()]) + ' : ' + tr('allez à cette semaine et collez-les à nouveau.');
         return loadWeek().then(render);
       }
       // G4 : « 14 employés lus, 3 congés, 1 nom inconnu : Zoé Inconnue. », accordé au singulier ou au pluriel (D1 : plus de « (s) »).
@@ -401,12 +401,12 @@
   function promptPanel(o) {
     var row = el('div', 'horairePromptRow');
     row.appendChild(btn('cmpBtn cmpBtnIdle horairePromptEdit', 'Modifier le prompt', function () { S.promptOpen[o.key] = !S.promptOpen[o.key]; renderPromptEditor(o.key); }));
-    row.appendChild(btn('cmpBtn', o.copyLabel, function (e) { copyText(o.copyUrl(), 'Prompt copié : colle-le dans ton IA.', e.currentTarget); }));
+    row.appendChild(btn('cmpBtn', o.copyLabel, function (e) { copyText(o.copyUrl(), 'Prompt copié : collez-le dans votre IA.', e.currentTarget); }));
     var box = el('div', 'horairePromptBox hidden');
     promptBoxes[o.key] = box;
     var paste = el('div', 'horairePaste');
     var area = el('textarea', 'horaireInput horairePasteArea'); area.rows = 12; area.setAttribute('aria-label', tr(o.areaLabel));
-    area.placeholder = tr('Colle ici le texte rendu par ton IA.');
+    area.placeholder = tr('Collez ici le texte rendu par votre IA.');
     var actions = el('div', 'horairePasteActions');
     var send = el('button', 'cmpSend'); send.type = 'button'; send.setAttribute('aria-label', tr('Envoyer')); // flèche d'envoi standard (R29)
     send.addEventListener('click', function () { o.send(area.value, area); });
@@ -1305,7 +1305,7 @@
         if (save(vals) === false) {
           // Refus de validation : la saisie reste dans la cellule (soulignée) et le motif s'affiche ; rien n'est perdu ni envoyé.
           cell.classList.add('invalid');
-          showCellMsg(cell, tr(cell.dataset.why || 'Valeur refusée : corrige-la ou appuie sur Échap.'));
+          showCellMsg(cell, tr(cell.dataset.why || 'Valeur refusée : corrigez-la ou appuyez sur Échap.'));
           return;
         }
         done = true; showCellMsg(cell, '');
@@ -1422,7 +1422,7 @@
         row.appendChild(name);
         HOURS.forEach(function (hk) {
           var c = el('span', 'horaireSheetCell horaireSheetEdit horaireSheetNum');
-          c.dataset.why = 'Heures : il faut min ≤ max. Corrige la valeur ou appuie sur Échap.';
+          c.dataset.why = 'Heures : il faut min ≤ max. Corrigez la valeur ou appuyez sur Échap.';
           editCell(c, hoursText(e[hk[0]]), [[hk[0], e[hk[0]], hk[1], 'hours']], function (v) {
             var val = hOrNull(v[hk[0]]);
             var cur = S.employees.find(function (x) { return x.id === e.id; }) || e; // valeurs les plus récentes (une autre case a pu changer)
@@ -1632,7 +1632,7 @@
     planBox.textContent = ''; alertsBox.textContent = '';
     if (!sc) {
       var ready = S.employees.length && S.positions.length && S.needs.length;
-      planBox.appendChild(el('p', 'horaireEmpty', ready ? tr('Aucun horaire pour cette semaine. Touche « Générer l’horaire ».') : tr('Ajoute tes employés et tes besoins à l’étape 1.')));
+      planBox.appendChild(el('p', 'horaireEmpty', ready ? tr('Aucun horaire pour cette semaine. Touchez « Générer l’horaire ».') : tr('Ajoutez vos employés et vos besoins à l’étape 1.')));
       return;
     }
     var holes = computeHoles(sc);

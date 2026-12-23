@@ -123,7 +123,7 @@ assert(h.listCategoryRules('uB').length === 0, 'un autre compte ne voit pas les 
   }
   // ---- G6 : générer sans aucune disponibilité de la semaine est bloqué ----
   r = await call('POST', 'weeks/2027-01-04/generate', {}, 'uC');
-  assert(r.status === 409 && /Colle d.abord les disponibilités/.test(r.body.error) && !h.getSchedule('uC', '2027-01-04'), 'G6 : sans disponibilités, rien n’est généré (message clair)');
+  assert(r.status === 409 && /Collez d.abord les disponibilités/.test(r.body.error) && !h.getSchedule('uC', '2027-01-04'), 'G6 : sans disponibilités, rien n’est généré (message clair)');
   // ---- G3 : deux employés du même nom refusés (casse et accents ignorés) ----
   {
     const a = (await call('POST', 'employees', { name: 'Éloïse Fictive' }, 'uC')).body.employee;

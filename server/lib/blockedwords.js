@@ -30,6 +30,6 @@ function containsBlockedWord(text, words) {
   return list.some((w) => hay.includes(' ' + w.replace(/[^a-z0-9]+/g, ' ').trim() + ' '));
 }
 
-const BLOCKED_MESSAGE = "Ce message contient un terme non autorisé dans la Communauté. Reformule-le pour l'envoyer.";
+const BLOCKED_MESSAGE = "Ce message contient un terme non autorisé dans la Communauté. Reformulez-le pour l'envoyer.";
 
 module.exports = { containsBlockedWord, BLOCKED_MESSAGE, norm };

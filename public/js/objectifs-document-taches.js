@@ -100,7 +100,7 @@
       var z = $('docTasksPage');
       if (z && essorOn) { cb(z); return; }
       if (tries-- > 0) setTimeout(wait, 100);
-      else if (onFail) onFail('La zone « Ajouter des tâches » ne s’est pas ouverte : vérifie qu’Expansion est actif sur cette activité, puis réessaie.');
+      else if (onFail) onFail('La zone « Ajouter des tâches » ne s’est pas ouverte : vérifiez qu’Expansion est actif sur cette activité, puis réessayez.');
     })();
   }
   function open() { whenZone(function (z) { z.classList.remove('hidden'); }); }
@@ -460,13 +460,13 @@
           (function wait() {
             if (String(TMT.currentGoalsActivityId) === aid) { if (then) whenZone(then, onFail); else open(); return; }
             if (t2-- > 0) setTimeout(wait, 100);
-            else if (onFail) onFail('La page de l’activité ne s’est pas ouverte : réessaie.');
+            else if (onFail) onFail('La page de l’activité ne s’est pas ouverte : réessayez.');
           })();
         }, 300);
         return;
       }
       if (tries-- > 0) setTimeout(poll, 100);
-      else if (onFail) onFail('Les activités ne sont pas chargées : réessaie dans un instant.');
+      else if (onFail) onFail('Les activités ne sont pas chargées : réessayez dans un instant.');
     })();
   }
   TMT.openDocTasksForActivity = function (aid) { openForActivity(aid); };
@@ -495,7 +495,7 @@
       return '<div class="docTasksWarn">Attention : ' + weekLabel(w.week) + ', ' + w.minutes + ' min proposées pour une capacité de ' + w.capacityMinutes + ' min. Décochez des tâches ou gardez-les en connaissance de cause.</div>';
     }).join('');
     warn += (r.dayWarnings || []).map(function (w) {
-      return '<div class="docTasksWarn">Attention : ' + dayOrWeekLabel({ day: w.day }) + ', ' + w.minutes + ' min pour une capacité de ' + w.capacityMinutes + ' min par jour. Tu peux changer le jour après l\'ajout.</div>';
+      return '<div class="docTasksWarn">Attention : ' + dayOrWeekLabel({ day: w.day }) + ', ' + w.minutes + ' min pour une capacité de ' + w.capacityMinutes + ' min par jour. Vous pouvez changer le jour après l\'ajout.</div>';
     }).join('');
     host.innerHTML = warn + html + '<button type="button" id="docTasksApply" class="docTasksApplyBtn">Ajouter les tâches cochées</button><div class="docTasksCancelRow"><button type="button" id="docTasksCancel" class="docTasksLink">Annuler</button></div>';
     $('docTasksApply').addEventListener('click', apply);
@@ -738,7 +738,7 @@
     var col = p.orph ? '#e8c46a' : poleColor(p.key);
     if (s === 1) {
       var hd = '<div class="ptTopRow"><span class="ptPole" style="--pc:' + esc(col) + '"><span class="ptPdot"></span><strong class="ptTitle">' + esc(p.label) + '</strong></span><span class="ptTotalR">' + esc(totalTxt(p)) + '</span></div>';
-      if (p.orph) return hd + '<p class="ptHelp">' + (isCh() ? 'Ces modifications ne sont rattachées à aucun pôle.' : 'Ces tâches n’ont pas de catégorie valide : choisis-en une pour pouvoir les ajouter.') + '</p>' + p.direct.flat.map(taskHtml).join('');
+      if (p.orph) return hd + '<p class="ptHelp">' + (isCh() ? 'Ces modifications ne sont rattachées à aucun pôle.' : 'Ces tâches n’ont pas de catégorie valide : choisissez-en une pour pouvoir les ajouter.') + '</p>' + p.direct.flat.map(taskHtml).join('');
       hd += allRow(p, 'Tout sélectionner');
       if (!p.slist.length) return hd + weeksHtml(p.direct);
       var cards = (p.direct.flat.length ? [p.direct] : []).concat(p.slist).map(function (g) {

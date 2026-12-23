@@ -38,7 +38,7 @@ try { if (window.parent !== window) document.documentElement.classList.add('fram
     var connected = data.me && data.me.brokerConnected;
     return '<div class="stateScreen"><div class="stateIcon"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 8-10"/><path d="M3 21h18"/></svg></div>' +
       '<div class="stateTitle">' + (noHist ? 'Pas encore d’historique' : 'Aucune position pour l’instant') + '</div>' +
-      '<div class="stateMsg">' + (connected ? 'La première synchro est en cours ou n’a rien trouvé. Reviens dans quelques minutes.' : 'Connecte ton courtier pour voir ton portefeuille ici.') + '</div>' +
+      '<div class="stateMsg">' + (connected ? 'La première synchro est en cours ou n’a rien trouvé. Revenez dans quelques minutes.' : 'Connectez votre courtier pour voir votre portefeuille ici.') + '</div>' +
       (connected ? '' : '<a class="btnPrimary" href="#/broker">Connecter mon courtier</a>') + '</div>';
   }
   function show() {
@@ -72,9 +72,9 @@ try { if (window.parent !== window) document.documentElement.classList.add('fram
     var icon = '<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       (code === 'offline' ? '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>') + '</svg>';
     var title = code === 401 ? 'Accès sur invitation' : code === 'offline' ? 'Hors ligne' : 'Chargement impossible';
-    var msg = code === 401 ? 'Session expirée ou accès sur invitation. Ouvre Trade Tracker depuis TimeTracker.'
-      : code === 'offline' ? 'Aucune connexion et aucune donnée gardée sur cet appareil. Reconnecte-toi puis réessaie.'
-      : 'Le serveur ne répond pas comme prévu. Réessaie dans un instant.';
+    var msg = code === 401 ? 'Session expirée ou accès sur invitation. Ouvrez Trade Tracker depuis TimeTracker.'
+      : code === 'offline' ? 'Aucune connexion et aucune donnée gardée sur cet appareil. Reconnectez-vous puis réessayez.'
+      : 'Le serveur ne répond pas comme prévu. Réessayez dans un instant.';
     return '<div class="stateScreen" role="alert"><div class="stateIcon">' + icon + '</div><div class="stateTitle">' + title + '</div><div class="stateMsg">' + msg + '</div>' +
       (code === 401 ? '<a class="btnPrimary" href="' + tmtHref() + '">Ouvrir TimeTracker</a>' : '<button type="button" class="btnPrimary" data-retry>Réessayer</button>') + '</div>';
   }

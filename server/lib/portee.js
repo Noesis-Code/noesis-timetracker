@@ -158,7 +158,7 @@ function ajouter(userId, activityId, key, targetId) {
   const a = activite(activityId), k = normKey(a, key), n = R().niveauDe(a, k === ACTIVITE ? null : k);
   if (R().rangSur(userId, a, n) <= 0) throw err(403, 'Seul un responsable de cette catégorie (ou d’un niveau au-dessus) peut y ajouter un membre.');
   const t = String(targetId || '');
-  if (!t || (!isMember(t, a.id) && a.ownerId !== t)) throw err(400, 'Cette personne ne fait pas partie de l’activité : invite-la d’abord (invitation avec pôle ou secteur).');
+  if (!t || (!isMember(t, a.id) && a.ownerId !== t)) throw err(400, 'Cette personne ne fait pas partie de l’activité : invitez-la d’abord (invitation avec pôle ou secteur).');
   if (t === a.ownerId) throw err(400, 'Le propriétaire appartient déjà à tout.');
   const sc = scope(t, a.id);
   if (sc.all || sc.has(k)) throw err(409, 'Cette personne appartient déjà à cette catégorie.');
@@ -177,10 +177,10 @@ function retirer(userId, activityId, key, targetId) {
   if (moi <= 0) throw err(403, 'Seul un responsable de cette catégorie (ou d’un niveau au-dessus) peut en retirer un membre.');
   const t = String(targetId || '');
   if (t === a.ownerId) throw err(400, 'Le propriétaire ne se retire jamais.');
-  if (k === ACTIVITE) throw err(400, 'Pour retirer quelqu’un de l’activité entière, utilise l’exclusion de l’activité.');
+  if (k === ACTIVITE) throw err(400, 'Pour retirer quelqu’un de l’activité entière, utilisez l’exclusion de l’activité.');
   const cur = membresDe(userId, a.id, k).members.find((m) => m.id === t);
   if (!cur) throw err(404, 'Cette personne n’appartient pas à cette catégorie.');
-  if (cur.via === 'activite' || cur.via === 'dessus') throw err(400, 'Cette personne appartient à cette catégorie par un niveau au-dessus : retire-la de ce niveau.');
+  if (cur.via === 'activite' || cur.via === 'dessus') throw err(400, 'Cette personne appartient à cette catégorie par un niveau au-dessus : retirez-la de ce niveau.');
   if (!cur.removable) throw err(403, 'Seul un responsable d’un niveau supérieur peut retirer ce membre.');
   db.exec('BEGIN');
   try {
