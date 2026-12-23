@@ -215,6 +215,7 @@ const SUITE_FILES = [
   'fonctionnel-parcours.js',
   'cal-externe-capacite-test.js',
   'cal-externe-ssrf-test.js',
+  'cal-externe-chiffrement-test.js',
   'capture-objectifs-horizon-test.js',
   'categories-visibility-test.js',
   'category-delete-carry-test.js',

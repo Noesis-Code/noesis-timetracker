@@ -8,6 +8,7 @@
 const db = require('../db');
 const dates = require('./dates');
 const safefetch = require('./safefetch');
+const secretbox = require('./secretbox');
 
 function ensureTable() {
   // userId est un identifiant TEXTE (uuid) ; l'ancienne colonne INTEGER refusait toute écriture.
@@ -21,32 +22,68 @@ function ensureTable() {
     icsUrl TEXT NOT NULL,
     updatedAt TEXT NOT NULL
   )`);
-  // PLUSIEURS adresses par personne (une ligne par adresse). L'ancienne table (une adresse) est reprise.
-  db.exec(`CREATE TABLE IF NOT EXISTS external_calendar_urls (
+  // PLUSIEURS adresses par personne (une ligne par adresse). Depuis le 23 déc. 2026 l'adresse (souvent un lien privé) est CHIFFRÉE au repos
+  // (server/lib/secretbox.js) : urlEnc = valeur chiffrée liée au compte, urlHash = index aveugle pour refuser les doublons.
+  const cols = db.prepare('PRAGMA table_info(external_calendar_urls)').all().map((c) => c.name);
+  if (!cols.length) createUrlsTable('external_calendar_urls');
+  else if (!cols.includes('urlEnc')) migrateLegacyUrls();
+  // Ancienne table (une adresse par personne) : reprise chiffrée, puis vidée. Sans clé de chiffrement, elle reste telle quelle.
+  if (!legacyPlain && secretbox.available()) {
+    for (const r of db.prepare('SELECT userId, icsUrl, updatedAt FROM external_calendar_subscriptions').all()) insertSealed(r.userId, r.icsUrl, r.updatedAt);
+    db.exec('DELETE FROM external_calendar_subscriptions');
+  }
+}
+let legacyPlain = false; // vrai seulement si l'ancienne colonne en clair n'a pas pu être migrée (aucune clé sur un serveur hébergé)
+function createUrlsTable(name) {
+  db.exec(`CREATE TABLE ${name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     userId TEXT NOT NULL,
-    icsUrl TEXT NOT NULL,
+    urlEnc TEXT NOT NULL,
+    urlHash TEXT NOT NULL,
     createdAt TEXT NOT NULL,
-    UNIQUE (userId, icsUrl)
+    UNIQUE (userId, urlHash)
   )`);
-  db.exec(`INSERT OR IGNORE INTO external_calendar_urls (userId, icsUrl, createdAt)
-    SELECT userId, icsUrl, updatedAt FROM external_calendar_subscriptions`);
-  db.exec('DELETE FROM external_calendar_subscriptions');
+}
+const aadOf = (userId) => 'ics|' + userId;
+function insertSealed(userId, url, createdAt, id) {
+  const sql = id == null
+    ? 'INSERT OR IGNORE INTO external_calendar_urls (userId, urlEnc, urlHash, createdAt) VALUES (?, ?, ?, ?)'
+    : 'INSERT OR IGNORE INTO external_calendar_urls (id, userId, urlEnc, urlHash, createdAt) VALUES (?, ?, ?, ?, ?)';
+  const vals = [userId, secretbox.seal(url, aadOf(userId)), secretbox.blindIndex(url, 'ics|' + userId), createdAt || new Date().toISOString()];
+  db.prepare(sql).run(...(id == null ? vals : [id, ...vals]));
+}
+function migrateLegacyUrls() {
+  if (!secretbox.available()) { legacyPlain = true; console.warn('[calendrier] adresses non chiffrées : aucune clé de chiffrement configurée (CONNEXIONS_SECRET).'); return; }
+  db.exec('BEGIN');
+  try {
+    const old = db.prepare('SELECT id, userId, icsUrl, createdAt FROM external_calendar_urls ORDER BY id').all();
+    createUrlsTable('external_calendar_urls_v2');
+    db.exec('ALTER TABLE external_calendar_urls RENAME TO external_calendar_urls_old');
+    db.exec('ALTER TABLE external_calendar_urls_v2 RENAME TO external_calendar_urls');
+    for (const r of old) insertSealed(r.userId, r.icsUrl, r.createdAt, r.id);
+    db.exec('DROP TABLE external_calendar_urls_old');
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 ensureTable();
 
 const MAX_URLS = 10;
 
+// [{ id, icsUrl }] déchiffrées (usage serveur et propriétaire seulement). Une adresse illisible (clé changée) reste listée, vide, pour pouvoir être retirée.
 function listUrls(userId) {
-  return db.prepare('SELECT id, icsUrl FROM external_calendar_urls WHERE userId = ? ORDER BY id').all(userId);
+  if (legacyPlain) return db.prepare('SELECT id, icsUrl FROM external_calendar_urls WHERE userId = ? ORDER BY id').all(userId);
+  return db.prepare('SELECT id, urlEnc FROM external_calendar_urls WHERE userId = ? ORDER BY id').all(userId).map((r) => {
+    try { return { id: r.id, icsUrl: secretbox.open(r.urlEnc, aadOf(userId)) }; } catch (e) { return { id: r.id, icsUrl: '', unreadable: true }; }
+  });
 }
 
 function addUrl(userId, icsUrl) {
   if (listUrls(userId).length >= MAX_URLS) {
     throw Object.assign(new Error('Vous pouvez enregistrer ' + MAX_URLS + ' adresses au maximum.'), { statusCode: 400 });
   }
+  if (legacyPlain || !secretbox.available()) throw Object.assign(new Error("Le chiffrement n'est pas configuré sur ce serveur."), { statusCode: 503 });
   clearBusyCache(userId);
-  db.prepare("INSERT OR IGNORE INTO external_calendar_urls (userId, icsUrl, createdAt) VALUES (?, ?, datetime('now'))").run(userId, icsUrl);
+  insertSealed(userId, icsUrl);
 }
 
 function removeUrl(userId, id) {
