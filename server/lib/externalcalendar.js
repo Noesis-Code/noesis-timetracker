@@ -7,6 +7,7 @@
 // nativement.
 const db = require('../db');
 const dates = require('./dates');
+const safefetch = require('./safefetch');
 
 function ensureTable() {
   // userId est un identifiant TEXTE (uuid) ; l'ancienne colonne INTEGER refusait toute écriture.
@@ -217,9 +218,9 @@ async function eventsForUser(userId, from, to, tzOffset) {
   const texts = [];
   for (const u of urls) {
     try {
-      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) texts.push(await res.text());
-    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+      const res = await safefetch.safeGetText(u.icsUrl);
+      if (res.ok) texts.push(res.text);
+    } catch (e) { /* une adresse injoignable ou refusée n'empêche pas les autres */ }
   }
   const own = userEventsInRange(userId, from, to);
   const off = Number.isFinite(tzOffset) && Math.abs(tzOffset) <= 840 ? Math.round(tzOffset) : 0;
@@ -251,9 +252,9 @@ async function busySlotsForUser(userId, isoDate, tzOffset) {
   const texts = [];
   for (const u of urls) {
     try {
-      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) texts.push(await res.text());
-    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+      const res = await safefetch.safeGetText(u.icsUrl);
+      if (res.ok) texts.push(res.text);
+    } catch (e) { /* une adresse injoignable ou refusée n'empêche pas les autres */ }
   }
   return texts.length ? busySlotsForTexts(texts, isoDate, tzOffset) : null;
 }
@@ -270,9 +271,9 @@ async function busyMinutesTodayForUser(userId, isoDate) {
   const texts = [];
   for (const u of urls) {
     try {
-      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) texts.push(await res.text());
-    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+      const res = await safefetch.safeGetText(u.icsUrl);
+      if (res.ok) texts.push(res.text);
+    } catch (e) { /* une adresse injoignable ou refusée n'empêche pas les autres */ }
   }
   return texts.length ? busyMinutesForTexts(texts, isoDate) : null;
 }
@@ -464,9 +465,9 @@ async function refreshTexts(userId) {
   const texts = [];
   for (const u of urls) {
     try {
-      const res = await fetch(u.icsUrl, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) texts.push(await res.text());
-    } catch (e) { /* une adresse injoignable n'empêche pas les autres */ }
+      const res = await safefetch.safeGetText(u.icsUrl);
+      if (res.ok) texts.push(res.text);
+    } catch (e) { /* une adresse injoignable ou refusée n'empêche pas les autres */ }
   }
   if (!texts.length) return null; // jamais bloquant : aucune capacité imposée
   textCache.set(userId, { texts, at: Date.now() });

@@ -21,6 +21,7 @@ const express = require('express');
 const { userMessage } = require('../lib/usermessage');
 const feed = require('../lib/calendarfeed');
 const externalcalendar = require('../lib/externalcalendar');
+const safefetch = require('../lib/safefetch');
 
 const router = express.Router();
 
@@ -213,17 +214,11 @@ router.get('/calendar/external', (req, res) => {
 router.post('/calendar/external', (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });
-  const icsUrl = String(req.body.icsUrl || '').trim();
-  let host = '';
-  try { host = new URL(icsUrl.replace(/^webcal:/i, 'https:')).hostname; } catch (e) { /* URL invalide */ }
-  // Le serveur ira chercher cette adresse : https seulement, jamais une adresse locale/privée.
-  if (/^http:\/\//i.test(icsUrl)) return res.status(400).json({ error: 'Seules les adresses https sont acceptées.' });
-  if (!/^(https|webcal):\/\//i.test(icsUrl) || !host || host === 'localhost' || !host.includes('.')
-    || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(host)) {
-    return res.status(400).json({ error: 'URL invalide.' });
-  }
+  // Le serveur ira chercher cette adresse : https seulement, jamais une adresse locale/privée (server/lib/safefetch.js).
+  let icsUrl;
+  try { icsUrl = safefetch.validateExternalUrl(req.body.icsUrl); } catch (err) { return res.status(400).json({ error: err.message }); }
   try {
-    externalcalendar.addUrl(userId, icsUrl.replace(/^webcal:/i, 'https:'));
+    externalcalendar.addUrl(userId, icsUrl);
     res.status(201).json({ urls: externalcalendar.listUrls(userId) });
   } catch (err) {
     res.status(err.statusCode || 400).json({ error: userMessage(err, 'Erreur serveur') });
