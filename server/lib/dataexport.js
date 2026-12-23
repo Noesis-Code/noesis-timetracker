@@ -370,9 +370,9 @@ function buildUserExport(userId) {
   } : null;
   // Volet Capital, pages Patrimoine : comptes et actifs saisis ou importés, partages donnés (personne, niveau, comptes, date du consentement).
   const patrimoine = has('patrimoine_accounts') ? {
-    accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
-    shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
-    shareAccounts: rows('SELECT x.shareId, x.accountId FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
+    accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
+    shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt, s.autoKinds FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
+    shareAccounts: rows('SELECT x.shareId, x.accountId, x.level FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
   } : null;
   // Module « Trade » (Trade 2) : positions, achats et prix du compte (cents, CAD). Les autres investissements sont déjà dans « patrimoine ».
   const trade2 = has('trade2_positions') ? {
