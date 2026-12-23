@@ -49,6 +49,7 @@
   // ---- Relation (23 déc. 2026) : la formule libre qui combine les variables V1, V2… ; l'analyseur est UN seul code partagé avec le serveur (relation.js) ----
   var REL = function () { return TMT.relation; };
   function uniteVar(m, v) { if (v && v.unite) return ANC[v.unite] || String(v.unite); if (v && v.src) return v.src.d === 'temps' ? 'heures' : '$'; var y = uniteDe(m); return y ? y.u : ''; } // chaque variable garde SA PROPRE unité (celle de sa source ; sinon celle du modèle)
+  function court(u) { return u === 'heures' ? 'h' : u; } // symbole court affiché (h, $, %, pers.) ; minutes et jours restent en toutes lettres
   function unitDansNom(nom, u) { var w = norm0(nom).split(/[^a-z0-9$%]+/), x = norm0(u).replace(/\.$/, ''); return w.indexOf(x) >= 0; } // « Clients · clients » : l'unité n'est pas répétée quand le nom la dit déjà
   function norm0(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function relationDe(m) { var d = (m && m.donnees) || {}; return d.relation != null && String(d.relation).trim() !== '' ? String(d.relation) : (d.variables || []).length ? REL().parDefaut((d.variables || []).length) : ''; } // anciens modèles : somme des variables (V1 + V2…), ou V1
@@ -136,14 +137,15 @@
     function table() {
       tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
       var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable')));
-      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
+      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
         var c0 = el('span', 'scCell scName scVarName'); if (prioOn) { var gp = el('span', 'scHandle', '≡'); gp.setAttribute('aria-label', tr('Déplacer')); gp.setAttribute('data-i', String(vi)); row.setAttribute('data-i', String(vi)); c0.appendChild(gp); }
-        c0.appendChild(el('span', 'scVb', 'V' + (vi + 1))); c0.appendChild(el('span', 'scNm', v.nom || '')); // le titre s'affiche EN ENTIER (il passe à la ligne s'il est long)
-        var un = uniteVar(m, v); if (un && !unitDansNom(v.nom, un)) c0.appendChild(el('span', 'scVu', un)); // l'unité vient avec la variable du catalogue : minuscule, grise, jamais répétée si le nom la dit déjà
+        row.appendChild(el('span', 'scVb', 'V' + (vi + 1))); // numéro posé sur le bord gauche de la ligne (moitié dehors), en « trou »
+         c0.appendChild(el('span', 'scNm', v.nom || '')); // le titre s'affiche EN ENTIER (il passe à la ligne s'il est long)
+        var un = uniteVar(m, v); if (un && !unitDansNom(v.nom, court(un))) c0.appendChild(el('span', 'scVu', court(un))); // l'unité vient avec la variable du catalogue : minuscule, grise, jamais répétée si le nom la dit déjà
         var ch = el('button', 'scChev'); ch.type = 'button'; ch.setAttribute('aria-expanded', dateOpen.indexOf(v) >= 0 ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Date')); ch.appendChild(TMT.ui.chev(dateOpen.indexOf(v) >= 0)); ch.addEventListener('click', function () { var k = dateOpen.indexOf(v); if (k >= 0) dateOpen.splice(k, 1); else dateOpen.push(v); table(); }); // flèche ▸ : colonne fixe tout à droite (R21), déroule la date de début (facultative)
-        row.appendChild(c0);
+        c0.appendChild(ch); row.appendChild(c0); // la flèche ▸ suit le titre (et l'unité)
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
@@ -152,11 +154,11 @@
         });
         var rc = el('span', 'scCell scRemoveCell'); // retrait comme partout : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; var k0 = vars().indexOf(v); m.donnees.relation = REL().retirer(relationDe(m), k0 + 1); vars().splice(k0, 1); table(); changed(); if (relRefresh) relRefresh(true); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
-        row.appendChild(ch); tblRef.appendChild(row);
+        tblRef.appendChild(row);
         if (dateOpen.indexOf(v) >= 0) { // date de début de la variable, propre à chaque scénario : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
-          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date')));
+          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date de début')));
           sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
-          dr.appendChild(el('span', 'scCell')); dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
+          dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
       if (prioOn) glisser();
@@ -242,7 +244,7 @@
       edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, !estDate, estDate ? 'date' : null);
       c1.appendChild(e1); var ub2 = el('button', 'scVu', u || tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); n1.appendChild(ub2);
       if (!estDate) edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
-      r1.appendChild(c1); r1.appendChild(c2); r1.appendChild(el('span', 'scCell')); r1.appendChild(el('span', 'scCell')); tb.appendChild(r1); butBox.appendChild(tb);
+      r1.appendChild(c1); r1.appendChild(c2); r1.appendChild(el('span', 'scCell')); tb.appendChild(r1); butBox.appendChild(tb);
       if (butUnitOpen) { var um = el('div', 'scUnitInline'); um.appendChild(unitMenu(u, function (v) { var bt = bb(); if (bt.unite !== v) { bt.unite = v; bt.cible = ''; if (v === 'Date') delete bt.date; } butUnitOpen = false; butDraw(); changed(); }, true)); butBox.appendChild(um); }
       r1.addEventListener('pointerdown', function () { setPrio(true); });
     }
@@ -263,7 +265,7 @@
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
       var DOMS = [['temps', 'Temps'], ['capital', 'Capital'], ['client', 'Client'], ['team', 'Team']], DOMU = { temps: ['heures'], capital: ['$', '%', 'pers.'], client: ['pers.', '$', '%'], team: ['pers.', '$', '%', 'tâches'] }; // unités permises par domaine (comme le serveur) : Temps = heures seulement
       var srch = el('div', 'scSrch'), qIn = el('input', 'scSrchIn'), list = el('div', 'scSrchList'), mk = el('div', 'scMk'), cat = null, mkDom = null, mkUni = null;
-      srch.style.display = 'none'; qIn.type = 'text'; qIn.placeholder = tr('Rechercher une variable'); qIn.setAttribute('aria-label', tr('Rechercher une variable')); qIn.setAttribute('autocomplete', 'off'); qIn.spellcheck = false; mk.style.display = 'none';
+      srch.style.display = 'none'; qIn.className = 'scSrchIn'; qIn.type = 'text'; qIn.placeholder = tr('Rechercher une variable'); qIn.setAttribute('aria-label', tr('Rechercher une variable')); qIn.setAttribute('autocomplete', 'off'); qIn.spellcheck = false; mk.style.display = 'none';
       srch.appendChild(qIn); srch.appendChild(list); srch.appendChild(mk);
       function pris(n) { return vars().some(function (v) { return norm0(v.nom).trim() === norm0(n).trim(); }); }
       function ajoute(c) { // la variable choisie devient une nouvelle ligne numérotée, ajoutée à la fin de la relation avec « × »
@@ -271,13 +273,13 @@
         var v = { nom: c.nom, formule: '', unite: c.unite }; if (c.src) v.src = c.src; if (c.id) v.cat = c.id; vars().push(v); m.donnees.relation = rl ? rl + ' × V' + (n0 + 1) : 'V' + (n0 + 1);
         fermer(); table(); relRefresh && relRefresh(true); changed();
       }
-      function fermer() { srch.style.display = 'none'; mk.style.display = 'none'; qIn.style.display = ''; list.style.display = ''; qIn.value = ''; }
+      function fermer() { add.style.display = ''; srch.style.display = 'none'; mk.style.display = 'none'; qIn.style.display = ''; list.style.display = ''; qIn.value = ''; }
       function show() {
         var t = norm0(qIn.value).trim(), g = '', txt = qIn.value.trim(); list.textContent = '';
         (cat || []).forEach(function (c) {
           var dl = DOMS.filter(function (x) { return x[0] === c.domaine; })[0]; if (t && norm0(c.nom).indexOf(t) < 0 && norm0(dl[1]).indexOf(t) < 0) return;
           if (c.domaine !== g) { g = c.domaine; list.appendChild(el('div', 'scSrchGrp', tr(dl[1]))); }
-          var d = pris(c.nom), b = el('button', 'scSrchOpt' + (d ? ' dis' : ''), c.nom); b.type = 'button'; b.appendChild(el('small', null, c.unite)); if (d) b.disabled = true; else b.addEventListener('click', function () { ajoute(c); }); list.appendChild(b);
+          var d = pris(c.nom), b = el('button', 'scSrchOpt' + (d ? ' dis' : ''), c.nom); b.type = 'button'; b.appendChild(el('small', null, court(c.unite))); if (d) b.disabled = true; else b.addEventListener('click', function () { ajoute(c); }); list.appendChild(b);
         });
         if (txt && !(cat || []).some(function (c) { return norm0(c.nom).trim() === t; })) { var cr = el('button', 'scSrchOpt scSrchNew', '+ ' + tr('Créer') + ' « ' + txt + ' »'); cr.type = 'button'; cr.addEventListener('click', function () { creation(txt); }); list.appendChild(cr); }
       }
@@ -296,7 +298,7 @@
       }
       qIn.addEventListener('input', show);
       add.addEventListener('click', function () { // « + Variable » : une ligne qui se déroule avec une barre de recherche (le catalogue) ; l'unité vient avec la variable
-        if (srch.style.display !== 'none') { fermer(); return; } srch.style.display = ''; qIn.focus();
+        add.style.display = 'none'; srch.style.display = ''; qIn.focus(); // le bouton devient la zone de recherche, à la même place
         if (cat) show(); else TMT.api('GET', '/api/objectifs/catalogue').then(function (r) { cat = Array.isArray(r) ? r : []; show(); }).catch(function () { cat = []; show(); });
       });
       addBtn = add; box.appendChild(add); box.appendChild(srch); adv = el('div', 'tasksAdv scAdvBox'); box.appendChild(adv); advDraw(); layout();
