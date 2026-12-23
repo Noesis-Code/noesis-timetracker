@@ -794,15 +794,16 @@
     st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     var bib = kind === 'par' || kind === 'mod'; sheet.classList.toggle('otBib', kind === 'par' || kind === 'mod'); bibN(bib); if (!bib) bibBar(null); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
     dim.classList.toggle('otDimClear', kind === 'mod'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
-    nodes.forEach(function (n) { shBody.appendChild(n); }); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
+    nodes.forEach(function (n) { shBody.appendChild(n); }); if (bib) shBody.appendChild(bibDock()); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
     sheet.classList.add('on'); document.documentElement.classList.add('otSheetOpen'); dim.classList.add('on'); shBody.scrollTop = keep;
     if (kind === 'mod') { kick(); window.setTimeout(kick, 320); }
   }
-  var bibBarEl = null;
+  var bibBarEl = null, dockEl = null;
+  function bibDock() { if (!dockEl) { dockEl = el('div', 'otBibDock'); if (shBody) shBody.appendChild(dockEl); } return dockEl; } // « Afficher » et le N sont DANS la page des Modèles (le corps de la feuille) : ils glissent avec elle, rien n'est fixe au-dessus
   function bibBar(label, check, fn, violet) { // bouton du bas, à GAUCHE du N : même forme que le bouton « Bibliothèque » (verre, bords arrondis) ; label null = masqué
-    if (!bibBarEl) { bibBarEl = el('button', 'otBibBar cmpGlass'); bibBarEl.type = 'button'; document.body.appendChild(bibBarEl); }
+    if (!bibBarEl) { bibBarEl = el('button', 'otBibBar cmpGlass'); bibBarEl.type = 'button'; bibDock().insertBefore(bibBarEl, bibDock().firstChild); }
     bibBarEl.textContent = ''; bibBarEl.classList.toggle('on', !!label); bibBarEl.classList.toggle('cmpGlass', !violet); bibBarEl.classList.toggle('cmpBtn', !!violet); bibBarEl.classList.remove('cmpBtnInactif'); if (!label) return;
     if (check === 'plus') bibBarEl.appendChild(el('b', null, '+'));
     bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
@@ -813,7 +814,7 @@
     if (on && !bibNEl) {
       bibNEl = el('button', 'otBibN'); bibNEl.type = 'button'; bibNEl.setAttribute('aria-label', tr('Noèsis'));
       var src = document.getElementById('tabbarAi'), ic = src && src.querySelector('svg'); if (ic) { var w = el('span', 'otBibNIc'); w.innerHTML = ic.outerHTML.split('tabAiHole').join('bibAiHole'); bibNEl.appendChild(w); }
-      bibNEl.addEventListener('click', function () { discToggle(); }); document.body.appendChild(bibNEl);
+      bibNEl.addEventListener('click', function () { discToggle(); }); bibDock().appendChild(bibNEl);
     }
     if (bibNEl) bibNEl.classList.toggle('on', !!on); document.documentElement.classList.toggle('otBibOpen', !!on);
   }
@@ -841,7 +842,7 @@
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
     var cur = disc.page ? disc.host : shBody, nb = p ? disc.host : shBody, dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
     disc.busy = true; nb.classList.remove('hidden');
-    var btns = [bibBarEl, bibNEl].filter(Boolean); // les boutons du bas se décalent avec les pages (un seul bloc, comme le Chrono) : ils sortent d'un côté ou reviennent de l'autre
+    var btns = []; // « Afficher » et le N font partie de la page des Modèles : ils glissent avec elle
     btns.forEach(function (b) { if (p === 0) b.classList.remove('dis'); b.style.transition = 'none'; b.style.transform = p === 0 ? 'translateX(' + dir * w + 'px)' : 'translateX(0)'; });
     nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
     sheet.style.overflowX = 'hidden'; void nb.offsetWidth;

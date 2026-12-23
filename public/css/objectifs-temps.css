@@ -203,7 +203,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
 /* Bibliothèque (22 déc. 2026) : la feuille des variables et des modèles monte aux 3/4 de l'écran (exception à R13, comme la feuille Mesures) ; le N de Noèsis flotte au-dessus d'elle, seulement ici. */
-.otBibN { position: fixed; right: 16px; bottom: var(--bar-bottom); z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
+.otBibN { position: relative; flex: none; margin-left: auto; z-index: 2; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
 .otBibN.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; } /* les boutons du bas changent sans animation de hauteur : simple fondu */
 .otBibNIc { display: block; width: 100%; height: 100%; }
 .otBibNIc svg { width: 100%; height: 100%; }
@@ -216,10 +216,9 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* Bibliothèque des modèles (22 déc. 2026) : un seul bouton « loupe + Bibliothèque » dans la barre ; feuille aux 3/4 ; la barre disparaît et seule la bulle N (flottante, en bas à droite) reste. */
 .otLib { flex-direction: row; gap: 8px; min-width: 0; }
 .otLibIc { flex: none; width: 20px; height: 20px; color: var(--text-light); }
-.otSheet.otBib { height: 75%; bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: 88px; }
+.otSheet.otBib { height: 75%; bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: 0; }
 :root .tabbar { transition: opacity .2s ease; }
 :root.otBibOpen .tabbar, :root.otSheetOpen .tabbar { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.otBibN { bottom: var(--bar-bottom); }
 :root.otBibOpen .otSheetFoot { padding-right: 84px; }
 .otLibGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .otLibCard { aspect-ratio: 1; min-width: 0; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--sep); border-radius: var(--radius-md, 16px); background: var(--glass-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -239,7 +238,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib .cmpSheetBody { border-top: 0; }
 :root .otSheet .otTitleSearch input.scTitle { background: transparent; width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 600; }
 :root .otSheet .otTitleSearch input.scTitle:focus { outline: 0; }
-.scTable { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px 48px 36px; row-gap: 8px; margin-bottom: 12px; }
+.scTable { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px 44px 32px; row-gap: 8px; margin-bottom: 12px; }
 .scRow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 48px; border-radius: 16px; background: var(--glass-calm-bg); }
 .scHeadRow { background: none; min-height: 20px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--text); }
 .scCell { min-width: 0; min-height: 44px; padding: 0 4px; display: flex; align-items: center; box-sizing: border-box; }
@@ -257,17 +256,16 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scDetail .scCell { min-height: 36px; }
 .scDetail .scName { color: var(--text-light); }
 /* barre du bas de la Bibliothèque : le bouton (à gauche du N) a la forme du bouton « Bibliothèque » */
-.otBibBar { position: fixed; left: 16px; right: 84px; bottom: var(--bar-bottom); z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otBibBar { position: relative; flex: 1 1 auto; min-width: 0; margin-right: 8px; z-index: 2; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otBibBar.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; }
 .otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }
-:root.otBibOpen .otSheet.on { padding-bottom: 88px; }
 .otLibCard { border: 0; border-radius: var(--radius-xl); background: var(--glass-calm-bg); }
 
 /* Fond de la Bibliothèque = fond OPAQUE de la Discussion (une seule définition : --fond-opaque, css/discussion-noesis.css) */
 :root .otSheet { background: var(--fond-opaque); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } /* exactement le fond du pop-up de la Discussion : même jeton, ni ombre, ni bordure, ni flou */
 .otBibBar.dis { display: none; }
-.otDiscPage { flex: 1; min-height: 0; position: relative; margin-bottom: -88px; }
+.otDiscPage { flex: 1; min-height: 0; position: relative; margin-bottom: 0; }
 .otDiscPage.hidden { display: none; }
 .otDiscDots { position: absolute; left: 0; right: 0; bottom: 74px; z-index: 3; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
 .otDiscDots.hidden { display: none; }
@@ -294,7 +292,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scRow.drag { opacity: .7; }
 .scVb { flex: none; min-width: 28px; height: 24px; margin-right: 8px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: rgba(var(--purple-rgb), .22); color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; } /* numéro V1, V2… de la variable */
 .scButTable { margin-top: 8px; margin-bottom: 12px; }
-.scButRow.on { box-shadow: inset 0 0 0 1px rgba(var(--purple-rgb), .5); }
 .scRel { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--glass-calm-bg); border: 1px solid transparent; }
 .scRel.focus { border-color: rgba(var(--purple-rgb), .5); }
 .scRelLab { font-size: 13px; color: var(--text-light); }
@@ -341,7 +338,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scVb { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); z-index: 1; min-width: 0; height: 16px; margin: 0; padding: 0 4px; border-radius: 6px; box-sizing: border-box; background: var(--fond-opaque, #201C26); border: 1px solid rgba(243, 238, 232, .12); color: #F3EEE8; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; }
 .scVu { flex: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-light); white-space: nowrap; }
 .scRow .scNum { padding: 0; justify-content: center; }
-.scChev { flex: none; margin: 0; width: 24px; height: 32px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.scChev { flex: none; margin: 0 -4px 0 -2px; width: 20px; height: 32px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .scChev .cmpChev, .scChev svg { transform: scale(.65); }
 .scRemoveCell { padding: 0; justify-content: center; }
 .scSrch { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
@@ -359,3 +356,21 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otKbOn .otSheet.otBib { padding-bottom: 0; }
 .otKbOn .otSheet.otBib .otSheetBody { padding-bottom: 120px; }
 .otKbOn .otSheet.otBib { height: calc(100% - var(--otKb) - 24px); } /* clavier ouvert : la feuille prend toute la zone visible, pour que le champ et au moins 3 propositions restent au-dessus du clavier */
+/* But à atteindre (maquette) : une ligne en verre calme, sans contour ; libellé (unité) à gauche, cible et date à droite */
+.scButRow { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 8px 0 16px; border-radius: 16px; background: var(--glass-calm-bg); box-shadow: none; border: 0; }
+.scButRow .scButLab { flex: 1 1 auto; min-width: 0; display: block; padding: 0; white-space: normal; line-height: 1.15; }
+.scButRow .scButLab > * { vertical-align: middle; }
+.scButRow .scVuBtn { margin: 0 0 0 5px; cursor: pointer; }
+.scButRow .scButCible { flex: none; width: 80px; padding: 0; }
+.scButRow .scSpan2 { flex: none; width: 88px; padding: 0; grid-column: auto; }
+.scVu { margin-left: 0; }
+/* « Afficher » + N : un bloc DANS la page des Modèles (collé en bas du corps de la feuille) ; glisse avec elle ; fond = verre calme des boutons, aucune couche pleine */
+.otSheet.otBib .otSheetBody { display: flex; flex-direction: column; }
+.otSheet.otBib .otSheetBody > * { flex: none; }
+.otBibDock { display: none; }
+.otSheet.otBib .otBibDock { display: flex; align-items: center; position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 var(--bar-bottom); background: none; z-index: 2; pointer-events: none; }
+.otSheet.otBib .otBibDock > * { pointer-events: none; }
+.otSheet.otBib .otBibDock > .on { pointer-events: auto; }
+.otKbOn .otSheet.otBib .otBibDock { display: none; }
+.otSheet.otBib .otSheetBody { padding-bottom: 0; }
+.scVarName .scHandle { padding: 0 4px 0 0; font-size: 16px; margin-right: 0; }
