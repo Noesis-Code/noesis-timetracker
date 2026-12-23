@@ -393,6 +393,7 @@ function buildUserExport(userId) {
     salarie: has('capitale_salarie') ? rows('SELECT activityId, retenues, overtimeMin, overtimeMult, vacationBp, updatedAt FROM capitale_salarie WHERE userId = ? ORDER BY activityId', userId) : [], // lot 6 : retenues, heures supplémentaires, congés payés
     banqueHeures: has('capitale_banque_heures') ? rows('SELECT activityId, date, minutes, note, createdAt FROM capitale_banque_heures WHERE userId = ? ORDER BY id', userId) : [], // lot 6 : banque d'heures
     payoutLines: rows('SELECT payoutId, kind, dest, amountCents, units FROM capitale_payout_lines WHERE userId = ? ORDER BY id', userId), // répartition validée de chaque paie
+    versements: has('capitale_versements') ? rows('SELECT id, activityId, entryId, date, form, cents, currency, note, status, cancelled, lines, confirmedAt, createdAt FROM capitale_versements WHERE userId = ? ORDER BY id', userId) : [], // lot 8 : versements à soi d'un Projet (revenu provisoire puis réparti)
     prefs: has('capitale_prefs') ? rows('SELECT revenueVisible, hoursRounding, period, shiftDef, tipsEnabled, capitaleActivityId, tradeActivityId, color, updatedAt FROM capitale_prefs WHERE userId = ?', userId) : [], // lot 5 : réglages globaux
   } : null;
   // Module « Management » : un document JSON par activité (personnel, tâches, objectifs, journal), tel que stocké ; l'ancien document du compte (activityId null) tant qu'il n'a pas été repris.

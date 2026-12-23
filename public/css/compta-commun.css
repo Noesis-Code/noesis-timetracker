@@ -13,6 +13,7 @@
 .comptaFiltersScroll { overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .comptaFiltersScroll::-webkit-scrollbar { display: none; }
 :root:root:root .comptaFiltersScroll > .cmpSeg { width: max-content; min-width: 100%; margin: 0; }
+.comptaFormFields .comptaFiltersScroll { margin: 0; padding: 0; } /* lot 8 : rangée des types de « Nouvelle saisie » (quatre types, défile) : pas de débord dans la fenêtre */
 :root:root:root .comptaFiltersScroll > .cmpSeg > * { flex: 0 0 auto; white-space: nowrap; overflow: visible; text-overflow: clip; padding: 0 12px; }
 .comptaLine { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .comptaLine.cancelled { opacity: .55; text-decoration: line-through; }

@@ -22,3 +22,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - compta-type-volet | Gaspard | SUR STAGING (23 déc.) | public/, server/ | type d'activité Perso/Salarié/Projet, volet Comptabilité séparé de Capital ; Oui visuel d'Émilien à confirmer
 - capitale-salarie | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Salarié : retenues et net, prévision de paie, heures supplémentaires, congés, banque d'heures
 - compta-facturation | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : factures, clients, soumissions, suivi des paiements ; mentions légales à valider
+- compta-versements | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : versements à soi (salaire, dividende, avance, retrait) vers Revenu de Capitale en provisoire ; traitement comptable à valider

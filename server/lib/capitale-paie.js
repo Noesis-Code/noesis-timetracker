@@ -218,9 +218,9 @@ function listPayouts(userId, q, today) {
   syncDue(userId, today);
   const status = q && q.status === 'confirmed' ? 'confirmed' : 'pending';
   const rows = db.prepare(`SELECT p.*, a.name AS activityName FROM capitale_payouts p JOIN activities a ON a.id = p.activityId WHERE p.userId = ? AND p.status = ? ORDER BY p.payDate, p.id`).all(userId, status);
-  return { payouts: rows.map((r) => payoutView(userId, r, today)) };
+  return { payouts: rows.map((r) => payoutView(userId, r, today)).concat(require('./capitale-versements').list(userId, status)) }; // lot 8 : les versements à soi d'un Projet se répartissent comme une paie (id « v12 »)
 }
-function getPayout(userId, id) { return payoutView(userId, payoutRow(userId, id)); }
+function getPayout(userId, id) { return typeof id === 'string' ? require('./capitale-versements').get(userId, id) : payoutView(userId, payoutRow(userId, id)); }
 
 // ---- Confirmation ----
 // lines : [{ kind, dest, amountCents, units? }] ; chaque type (salaire, pourboires, exceptionnel) doit balancer EXACTEMENT avec son total ; les parts à 0 sont ignorées.
@@ -261,6 +261,7 @@ function feedPatrimoine(userId, lines) {
   }
 }
 function validate(userId, id, body, today) {
+  if (typeof id === 'string') return require('./capitale-versements').validate(userId, id, body);
   body = body || {};
   const r0 = payoutRow(userId, id);
   if (r0.status === 'confirmed') return payoutView(userId, r0); // idempotent : déjà validée, rien n'est doublé
@@ -304,4 +305,4 @@ function paidOn(userId, range, activityId, currency) {
   return r && r.d ? r.d : null;
 }
 
-module.exports = { MODES, DESTS, validIso, matches, occurrences, nextAfter, rangeLabel, periodShifts, getPaie, savePaie, syncDue, listPayouts, getPayout, validate, paidOn };
+module.exports = { MODES, DESTS, validIso, matches, occurrences, nextAfter, rangeLabel, periodShifts, getPaie, savePaie, syncDue, listPayouts, getPayout, validate, paidOn, createTask, cleanLines, feedPatrimoine };

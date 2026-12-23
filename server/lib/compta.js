@@ -71,6 +71,7 @@ const ACCOUNTS = {
   '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre',
   '3000': 'Capital', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse',
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
+  '2300': 'Avances d’actionnaire', '3100': 'Prélèvements du propriétaire', '3500': 'Dividendes déclarés', '6500': 'Salaires', // lot 8 : versements à soi (compta-versements.js)
 };
 // Catégories permises par type de saisie.
 const CATEGORIES = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
@@ -210,6 +211,7 @@ function view(e) {
   };
   if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; }
   if (e.type === 'vte') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; } // vente d'une facture client (compta-factures.js)
+  if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
 }
 
@@ -263,6 +265,7 @@ function cancel(userId, aid, id) {
   return tx(() => {
     const e = loadEntry(userId, aid, id);
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
+    if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
     if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(userId, aid, id); if (p) cancelOne(userId, aid, p); }
     cancelOne(userId, aid, e);
     return view(loadEntry(userId, aid, id));
@@ -383,7 +386,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function exportSaisies(userId, aid, r) {

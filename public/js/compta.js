@@ -19,6 +19,7 @@
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   var CAT = { '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
   var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
+  var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
   var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation']];
   var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['nodoc', 'Sans justificatif']];
@@ -216,7 +217,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -329,6 +330,8 @@
     var m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
     if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
+    var repartit = e.type === 'ver' && e.versement && e.versement.status === 'confirmed'; // déjà réparti dans le Patrimoine : l'annulation est refusée par le serveur
+    if (e.type === 'ver' && e.versement) { var vf = el('div', 'comptaFacts'), vr = el('div', 'comptaRow'); vr.appendChild(el('span', 'comptaDetailSub', tr('Revenu dans Capital'))); vr.appendChild(el('b', null, tr(repartit ? 'Réparti' : e.versement.status === 'cancelled' ? 'Annulé' : 'Provisoire'))); vf.appendChild(vr); m.body.appendChild(vf); }
     if (e.type === 'ach' || e.type === 'chg') {
       var inv = el('div', 'comptaFacts');
       [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : tr('À payer')], ].concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
@@ -349,7 +352,8 @@
       var pay = el('button', 'cmpBtn', tr('Enregistrer le paiement')); pay.type = 'button';
       pay.addEventListener('click', function () { done(call('POST', '/api/compta/entries/' + e.id + '/pay', { activityId: S.act, date: todayIso() })); }); m.body.appendChild(pay);
     }
-    if (!e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
+    if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
+    else if (!e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
       var cx = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
         TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr('Annuler la saisie') }).then(function (ok) {
@@ -362,7 +366,7 @@
 
   // ----- Nouvelle saisie (sans lecture de facture) -----
   function openForm() {
-    var F = { type: 'ach', date: todayIso(), supplier: '', category: '1200', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, file: null, card: '', cash: '' };
+    var F = { type: 'ach', date: todayIso(), supplier: '', category: '1200', form: 'salaire', note: '', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, file: null, card: '', cash: '' };
     var m = modal(tr('Nouvelle saisie')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.card.classList.add('comptaCardSaisie'); // hauteur fixe : la fenêtre ne bouge pas entre Achat, Charge et Encaissement
     m.body.appendChild(b); m.body.appendChild(msg);
@@ -377,6 +381,7 @@
     function missing() { // « Il manque : fournisseur, montant » (libellé de la maquette)
       var m = [];
       if (F.type === 'enc') { var k = toCents(F.card || '0'), h = toCents(F.cash || '0'); if (k == null || h == null || k + h <= 0) m.push('montant'); }
+      else if (F.type === 'ver') { var vc = toCents(F.amount); if (!vc || vc <= 0) m.push('montant'); }
       else { if (!F.supplier.trim()) m.push('fournisseur'); var c = toCents(F.amount); if (!c || c <= 0) m.push('montant'); }
       return m.length ? tr('Il manque') + ' : ' + m.map(tr).join(', ') : '';
     }
@@ -388,11 +393,19 @@
     }
     function paint() {
       b.textContent = ''; recap = null;
-      b.appendChild(seg('Type', [['ach', 'Achat'], ['chg', 'Charge'], ['enc', 'Encaissement']], function () { return F.type; }, function (v) { F.type = v; if (v !== 'enc') F.category = CATS[v][0]; }));
+      var tsc = el('div', 'comptaFiltersScroll'); // quatre types : la rangée défile comme celle des filtres des Saisies (même composant)
+      tsc.appendChild(seg('Type', [['ach', 'Achat'], ['chg', 'Charge'], ['enc', 'Encaissement'], ['ver', 'Versement']], function () { return F.type; }, function (v) { F.type = v; if (CATS[v]) F.category = CATS[v][0]; })); b.appendChild(tsc);
+      var tOn = tsc.querySelector('.on'); if (tOn && tOn.scrollIntoView) tsc.scrollLeft = Math.max(0, tOn.offsetLeft - 16);
       var dr = el('div', 'comptaDate');
       var di = el('input'); di.type = 'date'; di.value = F.date; di.setAttribute('aria-label', tr('Date')); di.addEventListener('change', function () { if (di.value) { F.date = di.value; paint(); } });
       dr.appendChild(seg('Date', [[todayIso(), 'Aujourd’hui'], [addDays(todayIso(), -1), 'Hier']], function () { return F.date; }, function (v) { F.date = v; })); dr.appendChild(di); b.appendChild(dr);
-      if (F.type === 'enc') {
+      if (F.type === 'ver') { // versement à soi : forme, montant, note facultative ; aucun impôt ni retenue calculé
+        var fsel = el('select'); VERS.forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.form === k[0]) o.selected = true; fsel.appendChild(o); }); fsel.addEventListener('change', function () { F.form = fsel.value; });
+        b.appendChild(field('Versement à soi', fsel));
+        b.appendChild(field('Montant', text('amount', '0,00', 'decimal')));
+        b.appendChild(field('Note (facultatif)', text('note', '')));
+        b.appendChild(el('p', 'comptaDetailSub', tr('Un revenu provisoire est créé dans Capital. Aucun impôt ni retenue n’est calculé : à valider avec votre comptable.')));
+      } else if (F.type === 'enc') {
         b.appendChild(field('Carte', text('card', '0,00', 'decimal'))); b.appendChild(field('Comptant', text('cash', '0,00', 'decimal')));
       } else {
         b.appendChild(field('Fournisseur', text('supplier', 'Nom du fournisseur')));
@@ -425,6 +438,11 @@
     m.body.appendChild(save); paint();
     TMT.ui.dockEnregistrer(save, m.veil); // R50 : le bouton remplace la barre des volets tant que la fenêtre est ouverte
     save.addEventListener('click', function () {
+      if (F.type === 'ver') { // versement à soi : une route à part (journal + revenu provisoire de Capital)
+        save.disabled = true;
+        call('POST', '/api/compta/versements', { activityId: S.act, date: F.date, form: F.form, amount: toCents(F.amount), note: F.note.trim() }).then(function () { m.close(); S.page = 'saisies'; return load(); }, function (e) { msg.textContent = e.message; save.disabled = false; });
+        return;
+      }
       var body = F.type === 'enc' ? { type: 'enc', date: F.date, card: toCents(F.card || '0'), cash: toCents(F.cash || '0') }
         : { type: F.type, date: F.date, supplier: F.supplier.trim(), category: F.category, amount: toCents(F.amount), taxMode: F.taxMode, tpsNo: F.tpsNo.trim(), tvqNo: F.tvqNo.trim(), paid: F.paid };
       body.activityId = S.act; save.disabled = true;

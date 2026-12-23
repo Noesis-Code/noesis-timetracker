@@ -14,7 +14,7 @@
   var UNITS = [['day', 'jours'], ['week', 'semaines'], ['month', 'mois']];
   var PERS = [['week', 'semaine'], ['month', 'mois'], ['year', 'année']];
   var DESTS = [['bank', 'Bancaire'], ['cash', 'Cash'], ['crypto', 'Crypto'], ['stocks', 'Actions'], ['other', 'Autre']];
-  var KINDS = [['wage', 'Salaire'], ['tip', 'Pourboires'], ['extra', 'Montant exceptionnel']];
+  var KINDS0 = [['wage', 'Salaire'], ['tip', 'Pourboires'], ['extra', 'Montant exceptionnel']];
   var MAX_PARTS = 8;
 
   function C() { return TMT.capitale; }
@@ -158,11 +158,12 @@
     function build(D) {
       if (D.status === 'confirmed') { return; }
       var cur = D.currency, S = { edit: false, parts: {}, next: '' }, blocks = [];
+      var KINDS = KINDS0.map(function (k) { return D.formLabel && D.totals[k[0]] > 0 ? [k[0], D.formLabel] : k; }); // lot 8 : un versement à soi porte le nom de sa forme (Salaire, Dividende…)
       KINDS.forEach(function (k) { S.parts[k[0]] = [{ dest: 'bank', raw: K.plain(D.totals[k[0]]), units: '' }]; });
       var m = K.modal(tr('Paie à répartir'));
       m.card.classList.add('capPayout');
       m.body.appendChild(el('p', 'capTotal', K.money(D.totals.total, cur)));
-      m.body.appendChild(el('p', 'capLine capCenter', tr('Paie du') + ' ' + dateText(D.payDate, false) + ' · ' + D.label));
+      m.body.appendChild(el('p', 'capLine capCenter', tr(D.formLabel ? 'Versement du' : 'Paie du') + ' ' + dateText(D.payDate, false) + ' · ' + (D.formLabel ? D.formLabel : D.label)));
       if (D.deductionsCents > 0) m.body.appendChild(el('p', 'capLine capCenter', tr('Net') + ' · ' + tr('brut') + ' ' + K.money(D.grossCents, cur) + ' − ' + tr('retenues') + ' ' + K.money(D.deductionsCents, cur))); // lot 6 : la répartition porte sur le NET
       var head = el('div', 'capPayHead'); head.appendChild(el('b', 'cmpBlockTitle', tr('Répartition')));
       var pencil = TMT.ui.editBtn(function () { S.edit = !S.edit; paintAll(); }, tr('Répartir à la main')); head.appendChild(pencil);

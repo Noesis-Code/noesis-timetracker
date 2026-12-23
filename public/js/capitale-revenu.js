@@ -106,7 +106,8 @@
     var wrap = el('div', 'capRevRingWrap'); wrap.appendChild(ring(b));
     var mid = el('div', 'capRevRingMid'); mid.appendChild(el('b', 'capRevTotal', m.money(b.totalCents, b.currency)));
     var gname = ''; GRANS.forEach(function (g) { if (g[0] === d.gran) gname = tr(g[1]); });
-    mid.appendChild(el('span', 'capLight', gname + (b.shifts ? ' · ' + tr(b.status === 'confirmed' ? 'confirmé' : 'provisoire') : '')));
+    var nver = (b.versements || []).length; // lot 8 : versements à soi d'un Projet
+    mid.appendChild(el('span', 'capLight', gname + (b.shifts || nver ? ' · ' + tr(b.status === 'confirmed' ? 'confirmé' : 'provisoire') : '')));
     wrap.appendChild(mid); card.appendChild(wrap);
     var leg = el('div', 'capRevLegend');
     b.activities.forEach(function (a, i) {
@@ -114,15 +115,16 @@
       li.appendChild(dot); li.appendChild(el('span', 'capRevLegName', a.name)); li.appendChild(el('b', 'capRevLegAmt', m.money(a.totalCents, b.currency))); leg.appendChild(li);
     });
     card.appendChild(leg); sec.appendChild(card);
-    if (b.shifts && b.status === 'provisional') sec.appendChild(el('p', 'capRevNote', tr('Montants provisoires jusqu’à la validation de la paie.')));
+    if ((b.shifts || nver) && b.status === 'provisional') sec.appendChild(el('p', 'capRevNote', tr(b.shifts ? 'Montants provisoires jusqu’à la validation de la paie.' : 'Montants provisoires jusqu’à la répartition des versements.')));
     else if (b.paidOn) { var pp = parts(b.paidOn); sec.appendChild(el('p', 'capRevNote', tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) + ' ' + tr('validée : montants confirmés.'))); } // 37
     sec.appendChild(el('p', 'cmpBlockTitle capRevDetailTitle', tr('Détail')));
     var det = el('div', 'capRevDetail');
-    det.appendChild(detailRow(tr('Heures payées'), false, m.dur(b.durationSeconds), m.money(b.wageCents, b.currency)));
+    if (b.shifts || !nver) det.appendChild(detailRow(tr('Heures payées'), false, m.dur(b.durationSeconds), m.money(b.wageCents, b.currency)));
     if (b.tipsOn) det.appendChild(detailRow(tr('Pourboires'), true, m.money(b.tipCents, b.currency), b.tipPerHourCents ? m.money(b.tipPerHourCents, b.currency).replace(/\u00a0(\S+)$/, '\u00a0$1/h') : ''));
     if (b.extraOn) det.appendChild(detailRow(tr('Montant exceptionnel'), false, m.money(b.extraCents, b.currency), ''));
     if (b.overtimeCents > 0) det.appendChild(detailRow(tr('Heures supplémentaires'), false, m.money(b.overtimeCents, b.currency), '')); // lot 6 : réglages Salarié
     if (b.vacationCents > 0) det.appendChild(detailRow(tr('Congés payés'), false, m.money(b.vacationCents, b.currency), ''));
+    (b.versementsByForm || []).forEach(function (f) { det.appendChild(detailRow(tr(f.label), false, m.money(f.cents, b.currency), f.count > 1 ? f.count + ' ' + tr('versements') : '')); }); // lot 8 : une ligne par forme
     if (b.hasDeductions) { // lot 6 : brut, retenues, net (retenues saisies par l'utilisateur)
       det.appendChild(detailRow(tr('Brut'), false, m.money(b.grossCents, b.currency), ''));
       det.appendChild(detailRow(tr('Retenues'), false, '−' + m.money(b.deductionsCents, b.currency), ''));
