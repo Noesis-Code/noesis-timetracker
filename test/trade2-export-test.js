@@ -27,7 +27,7 @@ db.prepare("INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents
 db.prepare("INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt) VALUES ('b1', 'SECRET-OR-DE-B', 'or', 1, 123456, 'manuel', ?)").run(now);
 db.prepare("INSERT INTO trade2_broker_tokens (userId, tokenEnc, needsRenew, updatedAt) VALUES ('a1', 'SECRET-TOKEN-ENC', 0, ?)").run(now);
 db.prepare("INSERT INTO trade2_sync_log (userId, at, status, message) VALUES ('a1', ?, 'OK', 'Synchro de test')").run(now);
-const exp = X.putExpertSettings('a1', { enabled: true, consent: true, displayName: 'Léa Bourse', mode: 'code' });
+const exp = X.putExpertSettings('a1', { enabled: true, exposureAck: true, exposureAckVersion: X.EXPOSURE_ACK_VERSION, consent: true, displayName: 'Léa Bourse', mode: 'code' });
 db.prepare("INSERT OR IGNORE INTO trade2_prefs (userId, compareEnabled, updatedAt) VALUES ('f1', 1, ?)").run(now);
 const codeHash = db.prepare('SELECT codeHash FROM trade2_experts WHERE userId = ?').get('a1').codeHash;
 db.prepare("INSERT INTO trade2_follows (expertId, followerId, status, consentAt, followerConsentAt, createdAt) VALUES ('a1', 'f1', 'accepted', ?, ?, ?)").run(now, now, now);
