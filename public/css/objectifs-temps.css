@@ -293,7 +293,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib.on { transition: opacity .2s ease, visibility 0s, bottom .25s ease, height .25s ease; }
 /* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
 .scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
-.scUnitRow .scUnitSeg { grid-column: 2 / -1; margin: 6px 4px; }
 .scAdvBox { margin-top: 8px; }
 .scAdvBox .cmpSeg { margin: 0 0 8px; }
 .scAdvTable { grid-template-columns: minmax(0, 1fr) auto; }
@@ -303,7 +302,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scPrioRow { display: flex; align-items: center; min-height: 44px; }
 .scPrioRow.drag { opacity: .7; }
 .scHandle { padding: 0 6px 0 14px; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; }
-.scNmBox { min-width: 0; flex: 0 1 auto; display: flex; flex-direction: column; }
-.scNm.editing, .scUnitEd.editing { flex: 1 1 auto; display: block; }
-.scUnitEd { min-width: 0; font-size: 11px; color: var(--text-light); cursor: text; }
-:root .scTable .scUnitEd .scIn { height: 22px; font-size: 12px; color: var(--text-light); text-align: left; }
+.scUnits .cmpSeg { margin: 0 0 8px; } /* unités du modèle : Y puis X, au-dessus du tableau */
+.scNmBox { min-width: 0; flex: 0 1 auto; display: block; }
+.scNm.editing { flex: 1 1 auto; }

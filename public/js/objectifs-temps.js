@@ -969,7 +969,7 @@
       var sc = F.sc, r = SC.calcul(sc), nom = TMT.boucle.tracee(sc), s = nom && r.series[nom]; if (!s) return;
       var ds = TMT.boucle.dates(s.length, today), pts = [];
       s.forEach(function (v, k) { if (v == null) return; if (v > hi) hi = v; if (v < lo) lo = v; var q = ds[k].split('-'); pts.push({ d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, v: v }); });
-      ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: SC.uniteNom(list[F.mi], nom) });
+      ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: SC.uniteNom(list[F.mi]) });
     });
     if (!(hi > lo)) hi = lo + 1;
     var top = c.yTop + 16 * Math.max(1, ser.length) + 8, bot = c.Lc; // la légende occupe le haut, la courbe le reste
@@ -1006,12 +1006,12 @@
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
   var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="capital"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];
   var CAPV = [['net', 'Capital net', false], ['revenus', 'Revenus', true], ['depenses', 'Dépenses', true], ['exceptionnel', 'Montant exceptionnel', false]];
-  function domainesPanel(box, add, pris) {
-    var S = { d: null, k: null, act: null, pole: null, sec: null };
+  function domainesPanel(box, add, pris, seul) { // seul : volet imposé par l'unité de l'ordonnée du modèle (Heure → Temps, Devise → Capital) ; on ne propose QUE les variables de cette unité
+    var S = { d: seul || null, k: seul === 'temps' ? 'heures' : null, act: null, pole: null, sec: null };
     function uniq(n) { return n; } // la même variable peut revenir sur une autre ligne (autre date) : même nom
     function draw() {
       box.textContent = ''; var row = el('div', 'otTiles vol');
-      DOMS.forEach(function (m) {
+      DOMS.filter(function (m) { return !seul || m[0] === seul; }).forEach(function (m) {
         var b = el('button', 'otTile vol' + (S.d === m[0] ? ' on' : '') + (m[3] ? '' : ' dis')), src = document.querySelector(m[2]); b.type = 'button'; b.setAttribute('aria-pressed', S.d === m[0] ? 'true' : 'false'); b.setAttribute('aria-label', tr(m[1]));
         if (!m[3]) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
         if (src && src.cloneNode) { var ic = src.cloneNode(true); ic.setAttribute('class', 'otVolIcon'); ic.setAttribute('aria-hidden', 'true'); b.appendChild(ic); }
