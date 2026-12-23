@@ -1002,15 +1002,21 @@
     st.scenes = (st.scenes || []).map(function (x) { return x.id ? (st.modeles || []).filter(function (y) { return y.id === x.id; })[0] || null : null; }).filter(Boolean); scSync();
   }
   function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
+  function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   function modDraw(list, c) { // trace la courbe choisie de chaque modèle, sur une échelle commune ; mêmes jetons de couleur que le reste, une nuance (puis un pointillé) par modèle
     var today = new Date(st.today * DAY).toISOString().slice(0, 10), ser = [], hi = 0, lo = 0, out = '';
-    var SC = TMT.scenarios, flat = []; list.forEach(function (m, mi) { SC.liste(m).forEach(function (x, i) { flat.push({ mi: mi, sc: SC.vue(m, i), nom: x.nom }); }); }); // un modèle trace un courbe par scénario (3 au plus)
+    var SC = TMT.scenarios, flat = []; list.forEach(function (m, mi) { SC.liste(m).forEach(function (x, i) { flat.push({ mi: mi, i: i, m: m, sc: SC.vue(m, i), nom: x.nom }); }); }); // un modèle trace un courbe par scénario (3 au plus)
     flat.forEach(function (F) {
-      var sc = F.sc, r = SC.calcul(sc), nom = TMT.boucle.tracee(sc), s = nom && r.series[nom]; if (!s) return;
+      var sc = F.sc, md = F.m.donnees || {}, nom, s;
+      if (md.relation != null && String(md.relation).trim() !== '') { // modèle AVEC relation : la courbe est le résultat de la relation, évalué à chaque point du temps (t = périodes écoulées) ; relation invalide ou variable sans valeur (analyse) = pas de courbe
+        var rr = SC.courbeRel(F.m, F.i, tPeriodes(md.freq)); if (!rr.pts) return; s = rr.pts; nom = '';
+      } else { var r = SC.calcul(sc); nom = TMT.boucle.tracee(sc); s = nom && r.series[nom]; if (!s) return; } // anciens modèles sans relation : leur courbe d'origine, inchangée
       var ds = TMT.boucle.dates(s.length, today), pts = [];
       s.forEach(function (v, k) { if (v == null) return; if (v > hi) hi = v; if (v < lo) lo = v; var q = ds[k].split('-'); pts.push({ d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, v: v }); });
       ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: SC.uniteNom(list[F.mi]) });
     });
+    var buts = []; // ligne du but : le but du modèle quand c'est une valeur (pas une date), dans l'unité de l'ordonnée ; elle compte dans l'échelle pour rester visible
+    list.forEach(function (m, mi) { var b = (m.donnees || {}).but, u = SC.uniteNom(m); if (!b || b.unite === 'Date' || b.cible == null || b.cible === '' || !isFinite(Number(b.cible)) || (b.unite && u && b.unite !== u) || !ser.some(function (x) { return x.mi === mi; })) return; var v = Number(b.cible); buts.push({ v: v, u: u, mi: mi }); if (v > hi) hi = v; if (v < lo) lo = v; });
     if (!(hi > lo)) hi = lo + 1;
     var top = c.yTop + 16 * Math.max(1, ser.length) + 8, bot = c.Lc; // la légende occupe le haut, la courbe le reste
     if ((st.sheet === 'mod') && sheet && sheet.classList.contains('on') && host) bot = Math.min(bot, sheet.getBoundingClientRect().top - host.getBoundingClientRect().top - 28); // feuille ouverte : la courbe tient au-dessus d'elle
@@ -1022,6 +1028,7 @@
         var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + (x.u ? ' ' + x.u : '') + '</text>';
       }
     });
+    buts.forEach(function (g) { var yy = bot - (bot - top) * ((g.v - lo) / (hi - lo)); out += '<line class="otGoalLn" x1="' + c.pL.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="4 4" style="stroke:var(--good)"/><text class="otTl" x="' + (c.xR - 4).toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--good)">' + tr('But') + ' ' + (Math.abs(g.v) >= 100 ? Math.round(g.v).toLocaleString('fr-CA') : fmtA(g.v)) + (g.u ? ' ' + String(g.u).replace(/[<>&"]/g, '') : '') + '</text>'; });
     var us = []; ser.forEach(function (x) { if (x.u && us.indexOf(x.u) < 0) us.push(x.u); });
     if (us.length) out += '<text class="otTl" x="' + (c.pL + 4).toFixed(1) + '" y="' + (top - 6).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + us.join(' · ').replace(/[<>&"]/g, '') + '</text>'; // axe Y : l'unité de la variable tracée (l'axe X est le temps)
     return out;

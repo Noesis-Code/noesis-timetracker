@@ -70,6 +70,19 @@
     });
     return out;
   }
+  // Courbe de la RELATION pour le scénario i : la relation est évaluée à chaque point du temps (V1…Vn = leur valeur ce mois-là, t = tDe(k) périodes écoulées).
+  // Renvoie { pts: [valeur|null × mois] } ou { erreur } (relation invalide) ; un scénario dont une variable n'a pas de valeur = analyse : aucune courbe ({ vide: true }).
+  function courbeRel(m, i, tDe) {
+    var d = m.donnees || {}, vs = d.variables || [], n = vs.length; if (!n) return { vide: true };
+    var rel = relationDe(m), v = REL().valider(rel, n); if (!v.ok) return { erreur: v.erreur };
+    var v0 = vue(m, i), r = calcul(v0), N = r.mois, pts = [], pct = vs.map(function (x) { return uniteVar(m, x) === '%'; }), vide = false;
+    for (var k = 0; k < N; k++) {
+      var c = REL().calculer(rel, n, function (q) { var se = r.series[vs[q - 1].nom], x = se ? se[k] : null; return x != null && isFinite(x) ? (pct[q - 1] ? x / 100 : x) : null; }, tDe ? tDe(k) : k + 1);
+      if (c.erreur) { if (/pas de valeur/.test(c.erreur)) { vide = true; pts.push(null); } else return { erreur: c.erreur }; } else pts.push(c.v);
+    }
+    if (vide || pts.every(function (x) { return x == null; })) return { vide: true };
+    return { pts: pts };
+  }
   function resultat(m, i) { var n = (m.donnees.variables || []).length; if (!n) return {}; var vals = valeursRel(m, i); return REL().calculer(relationDe(m), n, function (k) { return vals[k - 1]; }); }
   // État de la relation : { erreur } (bloque l'enregistrement) ou { avert } (unité différente de celle du modèle : message sans blocage) ; null si tout va bien
   function etatRelation(m) {
@@ -210,7 +223,7 @@
       ta.addEventListener('input', function () { m.donnees.relation = ta.value; etat(); if (onChange) onChange(); });
       function ouvre() {
         if (!kb) kb = el('div', 'scKb'); kb.textContent = '';
-        var vr = el('div', 'scKbVars'); vars().forEach(function (v, i) { var b = el('button', 'scKey scKv', 'V' + (i + 1)); b.type = 'button'; b.addEventListener('pointerdown', function (e) { e.preventDefault(); ins('V' + (i + 1)); }); vr.appendChild(b); }); kb.appendChild(vr);
+        var vr = el('div', 'scKbVars'); vars().forEach(function (v, i) { var b = el('button', 'scKey scKv', 'V' + (i + 1)); b.type = 'button'; b.addEventListener('pointerdown', function (e) { e.preventDefault(); ins('V' + (i + 1)); }); vr.appendChild(b); }); var bt = el('button', 'scKey scKv', 't'); bt.type = 'button'; bt.setAttribute('aria-label', tr('Temps écoulé (t)')); bt.addEventListener('pointerdown', function (e) { e.preventDefault(); ins('t'); }); vr.appendChild(bt); kb.appendChild(vr); // t = temps écoulé, en périodes de la fréquence du graphique
         var g = el('div', 'scKbGrid'); KEYS.forEach(function (k) { var b = el('button', 'scKey' + (k[2] ? ' ' + k[2] : ''), k[1] || k[0]); b.type = 'button'; b.setAttribute('aria-label', k[1] || k[0]); b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (k[0] === 'OK') { ta.blur(); kbClose(); } else if (k[0] === 'C') { ta.value = ''; chg(); } else if (k[0] === '⌫') { var p = ta.selectionStart, q = ta.selectionEnd; if (p === q && p > 0) { ta.value = ta.value.slice(0, p - 1) + ta.value.slice(q); ta.setSelectionRange(p - 1, p - 1); } else { ta.value = ta.value.slice(0, p) + ta.value.slice(q); ta.setSelectionRange(p, p); } chg(); } else ins(k[0]); }); g.appendChild(b); }); kb.appendChild(g);
         if (!kb.parentNode) document.body.appendChild(kb);
         kb.classList.add('open'); relBox.classList.add('focus'); box.style.paddingBottom = (kb.offsetHeight + 16) + 'px'; try { ta.scrollIntoView({ block: 'center' }); } catch (x) { /* ignoré */ }
@@ -294,5 +307,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); if (butBox) butDraw(); layout(); changed(); } } };
   }
-  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();
