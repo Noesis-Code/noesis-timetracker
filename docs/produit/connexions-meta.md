@@ -14,3 +14,11 @@
 - Chaque permission demande en revue d'application une vidéo de démonstration et des exemples d'usage ; en choisir trop est une cause fréquente de refus.
 - Une permission inutilisée 90 jours doit être accordée de nouveau ; un « Data Use Checkup » annuel et des questions sur la gestion des données peuvent s'ajouter.
 - Prix WhatsApp, délais et documents des procédures : non lus.
+
+## Facebook Login for Business (page mise à jour le 19 nov. 2026) : la voie « simple » recommandée par Meta
+- Solution préférée de Meta pour un fournisseur technologique (Tech Provider) qui sert d'autres entreprises : on crée dans le tableau de bord une **configuration** (type de jeton, actifs, permissions) ; l'utilisateur la voit et l'accorde en un seul écran, avec un numéro de configuration dans notre code. Toutes les permissions demandées doivent être accordées, sinon aucune ne l'est.
+- Les permissions utiles ci-dessus y sont toutes prises en charge (Pages, Instagram, publicités, WhatsApp). `public_profile` ne se demande jamais seule, et son accès avancé est requis avant la mise en ligne.
+- **Deux types de jeton.** Jeton d'utilisateur : lié au compte Facebook personnel, courte durée, pour les gestes faits en direct. **Jeton d'utilisateur système** (« Business Integration System User ») : lié à l'entreprise cliente, **n'expire pas par défaut** (60 jours possibles), pour les tâches automatiques comme la lecture des statistiques ; flux « code d'autorisation » seulement, web seulement.
+- Pour le jeton système : l'application doit être reliée à notre propre portefeuille d'entreprise, distinct de celui du client ; le client doit avoir ou créer un portefeuille d'entreprise. Il peut couper l'accès à tout moment (Business Manager, Paramètres, Intégrations, Applications connectées) ; jeton d'utilisateur : Facebook, Paramètres, Sécurité, Intégrations d'entreprise.
+- WhatsApp passe par une configuration « Embedded Signup » ; l'accès avancé exige la revue d'application et l'examen continu.
+
