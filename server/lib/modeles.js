@@ -44,6 +44,8 @@ function nettoyerLignes(src) { // format d'avant (encore accepté d'un ancien é
 // Unité du modèle : liste fermée (Temps : heures, minutes, jours ; Argent : $ ; Nombre : %, tâches, clients, personnes). Les anciennes unités abrégées (h, min, j) sont lues comme les nouvelles ; l'ancienne unité X est abandonnée.
 const TY = { heure: ['heures', 'minutes', 'jours'], devise: ['$'], nombre: ['%', 'tâches', 'clients', 'personnes'] }, ANC = { h: 'heures', min: 'minutes', j: 'jours' };
 function uniteOk(z) { if (!z || typeof z !== 'object' || !TY[z.t]) return null; const n = ANC[z.u] || z.u; return TY[z.t].includes(n) ? { t: z.t, u: n } : null; }
+// Réglages du graphique enregistrés avec le modèle (un modèle = des paramétrages retrouvés facilement) : FRÉQUENCE (J, S, P, A), INTERVALLE (pas de la fréquence, mêmes lettres que le volet de fréquence) et AFFICHAGE (B barres, L lignes).
+const FREQ = { J: ['H', 'M', 'Q'], S: ['D', 'M', 'H'], P: ['S', 'D', 'M'], A: ['P', 'S', 'D'] };
 function nettoyer(body, ancien) {
   const nom = String((body && body.nom) || '').trim().slice(0, 60);
   if (!nom) throw bad('Donnez un nom au modèle.');
@@ -80,6 +82,7 @@ function nettoyer(body, ancien) {
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X
+  if (FREQ[d.freq]) { donnees.freq = d.freq; if (FREQ[d.freq].includes(d.pas)) donnees.pas = d.pas; if (d.style === 'B' || d.style === 'L') donnees.style = d.style; } // anciens modèles : rien (le graphique courant fait foi)
   if (donnees.unites) { // seules les variables de la MÊME unité que l'ordonnée (Y) sont acceptées : Heure → Temps, Devise → Capital, Nombre → variables comptées (sans volet)
     const TYN = { heure: 'Heure', devise: 'Devise', nombre: 'Nombre' }, VO = { heure: 'temps', devise: 'capital', nombre: null }, yt = donnees.unites.y.t, brut = {};
     d.variables.forEach((v) => { if (v && v.nom) brut[boucle.norm(v.nom)] = v; });
@@ -93,7 +96,15 @@ function nettoyer(body, ancien) {
 }
 const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d), o = Object.assign({}, d, { variables: v }), u = uniteOk(d.unites && d.unites.y); if (u) o.unites = { y: u }; else delete o.unites; return { id: r.id, nom: r.nom, donnees: o, updatedAt: r.updatedAt }; }; // anciens modèles : unité Y relue au nouveau format (h → heures…), unité X ignorée ; rien n'est supprimé en base avant la prochaine sauvegarde
 
-function lister(userId) { return db.prepare('SELECT * FROM graph_modeles WHERE userId = ? ORDER BY updatedAt DESC').all(userId).map(sortie); }
+// Modèle de base « Feuille de temps » (23 déc. 2026) : présent une fois pour chaque compte (puis la personne le garde, le modifie ou le supprime sans qu'il revienne). Temps de toutes les activités, en heures, par jour, intervalle de 15 minutes, en barres.
+const DEFAUT = { nom: 'Feuille de temps', donnees: { variables: [{ nom: 'Temps', formule: '', src: { d: 'temps', k: 'heures' } }], unites: { y: { t: 'heure', u: 'heures' } }, freq: 'J', pas: 'Q', style: 'B' } };
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'modelesDefautAt')) db.exec('ALTER TABLE users ADD COLUMN modelesDefautAt TEXT');
+function semer(userId) {
+  const u = db.prepare('SELECT modelesDefautAt FROM users WHERE id = ?').get(userId); if (!u || u.modelesDefautAt) return;
+  db.prepare('UPDATE users SET modelesDefautAt = ? WHERE id = ?').run(new Date().toISOString(), userId);
+  try { creer(userId, DEFAUT); } catch (e) { /* trop de modèles : rien */ }
+}
+function lister(userId) { semer(userId); return db.prepare('SELECT * FROM graph_modeles WHERE userId = ? ORDER BY updatedAt DESC').all(userId).map(sortie); }
 function creer(userId, body) {
   if (db.prepare('SELECT COUNT(*) n FROM graph_modeles WHERE userId = ?').get(userId).n >= MAX_MODELES) throw bad('Trop de modèles.');
   const m = nettoyer(body), id = crypto.randomUUID(), now = new Date().toISOString();

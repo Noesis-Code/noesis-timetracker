@@ -53,6 +53,7 @@
     var b = d.but; if (b && b.volet && b.variable && b.cible !== '' && b.cible != null && isFinite(Number(b.cible))) { o.but = { volet: b.volet, variable: b.variable, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) o.but.date = b.date; }
     if (d.priorite && d.priorite.length) o.priorite = d.priorite.slice();
     var uy = uniteDe(m); if (uy) o.unites = { y: { t: uy.t, u: uy.u } };
+    if (d.freq) { o.freq = d.freq; if (d.pas) o.pas = d.pas; if (d.style) o.style = d.style; } // réglages du graphique (fréquence, intervalle, affichage) enregistrés avec le modèle
     return { nom: m.nom, donnees: o };
   }
   // Résultat de calcul du modèle (mis en mémoire tant que les variables ne changent pas : le tracé le redemande à chaque image).

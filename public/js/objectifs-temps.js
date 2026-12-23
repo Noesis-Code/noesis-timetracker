@@ -954,9 +954,17 @@
   }
   // ---------- Modèles (22 déc. 2026, « Simulation boucle ») : un modèle = des variables sur mesure { nom, formule } calculées mois par mois (boucle.js), sans date. Plusieurs modèles peuvent être tracés ensemble : chacun montre sa courbe choisie. ----------
   var TONES = ['var(--purple)', 'var(--text)', 'var(--text-light)'], DASHES = ['', '7 5', '2 5'];
-  function scSync() { st.model = (st.scenes && st.scenes.length) ? st.scenes : null; }
+  function scVal(x) { return ((x.donnees && x.donnees.scenarios) || []).some(function (y) { return Object.keys(y.valeurs || {}).length > 0; }); }
+  function scVue(x) { var d = x.donnees || {}; return !!d.freq && !scVal(x) && (d.variables || []).some(function (v) { return v.src && v.src.d === 'temps'; }); } // modèle de réglages (ex. « Feuille de temps ») : il règle le graphique du Temps, il ne le remplace pas
+  function scSync() { var l = (st.scenes || []).filter(function (x) { return !scVue(x); }); st.model = l.length ? l : null; }
+  function vueCourante() { return { freq: st.scale, pas: st.pas[st.scale] || undefined, style: st.cstyle === 'B' ? 'B' : 'L' }; } // les réglages du graphique à cet instant
+  function vueApplique(m) { // ouvrir un modèle applique ses réglages au graphique ; la personne peut ensuite les changer sans toucher au modèle (seul « Afficher » les enregistre)
+    var d = m && m.donnees; if (!d || !d.freq) return;
+    st.pas = {}; if (d.style === 'L') st.cstyle = 'L'; else { if (d.style === 'B' || d.pas) st.cstyle = 'B'; if (d.pas) st.pas[d.freq] = d.pas; }
+    st.selBar = null; st.cross = null; st.vfix = null; setScale(d.freq); renderSeg();
+  }
   function scIs(x, m) { return x === m || (!!m.id && x.id === m.id); }
-  function scPut(m) { st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first) { if (st.scale !== 'A') setScale('A'); st.tls = clampLs(Math.max(st.tls, Math.log((m.donnees && m.donnees.mois || 18) * 30.5 / FUT * 1.08))); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ if (st.mode !== 'P') st.ttr = FUT * Math.exp(st.tls); } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
+  function scPut(m) { st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first && !scVue(m)) { if (st.scale !== 'A') setScale('A'); st.tls = clampLs(Math.max(st.tls, Math.log((m.donnees && m.donnees.mois || 18) * 30.5 / FUT * 1.08))); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ if (st.mode !== 'P') st.ttr = FUT * Math.exp(st.tls); } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
   function scDrop(m) { st.scenes = (st.scenes || []).filter(function (x) { return !scIs(x, m); }); scSync(); }
   function scRevert() { // les modèles tracés reviennent à leur version enregistrée ; un modèle jamais enregistré disparaît du tracé
     st.scenes = (st.scenes || []).map(function (x) { return x.id ? (st.modeles || []).filter(function (y) { return y.id === x.id; })[0] || null : null; }).filter(Boolean); scSync();
@@ -989,14 +997,15 @@
   function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
     var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
-    function hasVal() { return (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; }); }
+    function hasVal() { return scVal(m) || !!(m.donnees && m.donnees.freq); } // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
     function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); kick(); }
-    scPut(m); var ed = null, etapeBar = 0;
+    scPut(m); vueApplique(m); var ed = null, etapeBar = 0;
     function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
       if (etapeBar === n && bibBarEl && bibBarEl.classList.contains('on')) { changed(); return; } etapeBar = n;
       if (n === 1) bibBar(tr('Suivant'), false, function () { if (ed.unitsOk()) ed.suivant(); }, true);
       else bibBar(tr('Afficher'), false, function () {
         if (!hasVal()) return; // rien dans le tableau : bouton grisé (R35)
+        Object.assign(m.donnees, vueCourante()); // le modèle garde les réglages du graphique au moment de l'enregistrement
         TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
       }, true);
       changed();
@@ -1006,7 +1015,7 @@
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', '', body, null);
     function entete(n) { // page 1 d'un nouveau modèle : l'en-tête dit « Nouveau modèle » et le champ « Nom » est dans la page ; ensuite le nom prend la place de la recherche, à gauche de la croix
-      shTitle.textContent = ''; shTitle.classList.toggle('otTitleSearch', n !== 1);
+      shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); // titre ALIGNÉ À GAUCHE (✕ à droite), comme la Bibliothèque
       if (n === 1) shTitle.textContent = tr('Nouveau modèle'); else shTitle.appendChild(ed.titre);
     }
     entete(ed.etape()); barre(ed.etape());
