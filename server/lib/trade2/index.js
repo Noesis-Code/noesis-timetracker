@@ -160,6 +160,9 @@ function recordSnapshot(userId, now) {
   const cur = db.prepare('SELECT othersCents FROM trade2_snapshots WHERE userId = ? AND date = ?').get(userId, today);
   if (cur) { if (cur.othersCents !== cents) db.prepare('UPDATE trade2_snapshots SET othersCents = ? WHERE userId = ? AND date = ?').run(cents, userId, today); return; }
   if (!(cents > 0) && !db.prepare('SELECT 1 FROM trade2_snapshots WHERE userId = ? LIMIT 1').get(userId)) return;
+  // Premier instantané : seulement si le compte utilise Trade (positions ou jeton) ; après une suppression globale, une simple lecture ne recrée rien.
+  if (!db.prepare('SELECT 1 FROM trade2_snapshots WHERE userId = ? LIMIT 1').get(userId)
+    && !db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? LIMIT 1').get(userId) && !db.prepare('SELECT 1 FROM trade2_broker_tokens WHERE userId = ? LIMIT 1').get(userId)) return;
   db.prepare('INSERT INTO trade2_snapshots (userId, date, othersCents) VALUES (?, ?, ?)').run(userId, today, cents);
 }
 const loadSnapshots = (userId) => db.prepare('SELECT date, othersCents FROM trade2_snapshots WHERE userId = ? ORDER BY date').all(userId);

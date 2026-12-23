@@ -128,3 +128,7 @@ Tests : `node test/trade2-v8-test.js` (dans `test/run-tests.js`). Aucun appel r�
 
 ### Loi 25 (lot 8a)
 `trade2_snapshots` classée PERSONAL (cascade, export `trade2`) et `trade2_fx` NON_PERSONAL dans `test/privacy-tables-test.js` ; `autoSync` et `autoSyncDate` exportés avec les préférences ; `originCurrency` exporté avec les positions. Migrations additives idempotentes (`CREATE TABLE IF NOT EXISTS`, `hasCol`).
+
+### Lot 8a, correctifs de relecture
+- Les GET `/portfolio` et `/history` ÉCRIVENT (ligne Patrimoine « Trade (courtier) », instantané du jour), mais le PREMIER instantané n'est créé que si le compte a des positions ou un jeton Trade : après une suppression globale, une simple lecture ne recrée rien. La ligne Trade est supprimée quand le portefeuille courtier est vide, et RECRÉÉE au passage suivant si elle est supprimée côté Patrimoine alors que des positions existent.
+- Synchro automatique : la réservation du jour est atomique (`UPDATE ... WHERE autoSyncDate IS NULL OR <> jour`, synchro lancée seulement si une ligne change : plusieurs instances Railway, une seule synchro). Jeton et `autoSync` sont revérifiés juste avant de réserver et avant tout journal : si le compte a été supprimé entre-temps, aucune ligne de journal n'est écrite. Pas de rattrapage si le serveur est arrêté à 6 h 30 (prochaine synchro le lendemain).

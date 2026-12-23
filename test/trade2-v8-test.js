@@ -261,6 +261,23 @@ const obs = (pairs) => ({ status: 200, body: { observations: pairs.map(([d, v]) 
     // limite de débit
     S.resetLimits(); let st = []; for (let i = 0; i < 7; i++) { const x = await fetch(base + '/api/trade2/data', { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'x-user': 'd2' }, body: JSON.stringify({ confirm: 'SUPPRIMER' }) }); st.push(x.status); }
     assert(st.slice(0, 5).every((s) => s === 200) && st[5] === 429, 'limite de débit : 5 suppressions par 10 min, puis 429');
+    // ---- Revue : lecture après suppression, réservation atomique, course avec la suppression ----
+    await call('d2', 'GET', '/portfolio'); await call('d2', 'GET', '/history');
+    assert(cnt("SELECT COUNT(*) n FROM trade2_snapshots WHERE userId = 'd2'") === 0 && lines('d2').length === 0 && cnt("SELECT COUNT(*) n FROM patrimoine_accounts WHERE userId = 'd2' AND name = 'Mon or'") === 1, 'après suppression globale : deux lectures ne recréent ni instantané ni ligne trade2');
+    mk('r1'); process.env.TRADE2_ALLOWED_USER_IDS += ',r1'; M.setModules('r1', { trade2: true });
+    await call('r1', 'POST', '/broker/token', { token: 'SECRET-r1-token-0123456789abcdef' }); await call('r1', 'PUT', '/prefs', { autoSync: true });
+    let n = 0; const slow = async (id) => { if (id === 'r1') n++; await new Promise((r) => setTimeout(r, 30)); };
+    await Promise.all([AUTO.runDaily({ syncFn: slow }), AUTO.runDaily({ syncFn: slow })]);
+    await AUTO.runDaily({ syncFn: slow });
+    assert(n === 1, 'deux balayages concurrents puis un troisième : une seule synchro (réservation atomique)');
+    const logsBefore = cnt("SELECT COUNT(*) n FROM trade2_sync_log WHERE userId = 'r1'");
+    db.prepare('UPDATE trade2_prefs SET autoSyncDate = NULL WHERE userId = ?').run('r1');
+    const E = require('../server/lib/trade2/erase');
+    await AUTO.runDaily({ syncFn: async (id) => { E.deleteAll(id); throw new T.Trade2Error(409, 'Aucun jeton enregistré : connectez d’abord votre compte Questrade.'); } });
+    assert(cnt("SELECT COUNT(*) n FROM trade2_sync_log WHERE userId = 'r1'") === 0 && logsBefore >= 0, 'suppression pendant la synchro : aucune ligne de journal recréée');
+    await call('r1', 'POST', '/broker/token', { token: 'SECRET-r1-token-0123456789abcdef' }); await call('r1', 'PUT', '/prefs', { autoSync: true });
+    await AUTO.runDaily({ isEnabled: (id) => { E.deleteAll(id); return true; }, syncFn: async () => { throw new Error('ne doit pas être appelée'); } });
+    assert(cnt("SELECT COUNT(*) n FROM trade2_sync_log WHERE userId = 'r1'") === 0 && cnt("SELECT COUNT(*) n FROM trade2_prefs WHERE userId = 'r1'") === 0, 'suppression entre l’éligibilité et la réservation : rien n’est lancé ni journalisé');
     S.setConnector(null);
   } catch (e) { failed++; console.log('  FAIL exception : ' + (e && e.stack || e)); }
   srv.close();

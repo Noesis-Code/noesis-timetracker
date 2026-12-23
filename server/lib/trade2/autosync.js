@@ -19,6 +19,9 @@ function eligible() {
   return db.prepare('SELECT p.userId, p.autoSyncDate FROM trade2_prefs p JOIN trade2_broker_tokens k ON k.userId = p.userId WHERE p.autoSync = 1 AND k.needsRenew = 0 ORDER BY p.userId').all();
 }
 
+// Jeton ET autoSync toujours présents (revérifié juste avant de réserver et avant tout journal).
+const stillEligible = (userId) => !!db.prepare('SELECT 1 FROM trade2_prefs p JOIN trade2_broker_tokens k ON k.userId = p.userId WHERE p.userId = ? AND p.autoSync = 1').get(userId);
+
 // opts : { now (ms ou fonction), syncFn (défaut sync.sync), isEnabled (défaut modules.isEnabled), env }
 async function runDaily(opts) {
   const o = opts || {};
@@ -29,12 +32,14 @@ async function runDaily(opts) {
   const today = T.calc.todayMontreal(new Date(nowMs));
   const out = { disabled: false, ran: 0, failed: 0, skipped: 0 };
   for (const r of eligible()) {
-    if (r.autoSyncDate === today || !isEnabled(r.userId) || sync.isRunning(r.userId) || sync.limited(r.userId, 'auto', nowMs)) { out.skipped++; continue; }
-    db.prepare('UPDATE trade2_prefs SET autoSyncDate = ? WHERE userId = ?').run(today, r.userId); // retenu avant l'appel : au plus une exécution par jour
+    if (r.autoSyncDate === today || !isEnabled(r.userId) || sync.isRunning(r.userId) || !stillEligible(r.userId) || sync.limited(r.userId, 'auto', nowMs)) { out.skipped++; continue; }
+    // Réservation ATOMIQUE du jour (plusieurs instances) : seule l'instance qui change la ligne lance la synchro ; retenu avant l'appel (au plus une exécution par jour).
+    if (Number(db.prepare('UPDATE trade2_prefs SET autoSyncDate = ? WHERE userId = ? AND autoSync = 1 AND (autoSyncDate IS NULL OR autoSyncDate <> ?)').run(today, r.userId, today).changes) !== 1) { out.skipped++; continue; }
     try { await syncFn(r.userId, nowMs, { kind: 'auto' }); out.ran++; } catch (e) {
       out.failed++;
-      // sync() a déjà journalisé ses échecs de courtier ; les refus en amont (clé absente, jeton retiré) sont journalisés ici, sans détail ni secret.
-      if (!(e && (e.code === 'sync_failed' || e.code === 'renew_token'))) {
+      // sync() a déjà journalisé ses échecs de courtier ; les refus en amont (clé absente) sont journalisés ici, sans détail ni secret.
+      // Jeton ou préférence disparus entre-temps (suppression globale) : AUCUNE ligne de journal pour ce compte.
+      if (stillEligible(r.userId) && !(e && (e.code === 'sync_failed' || e.code === 'renew_token'))) {
         try { sync.log(r.userId, 'ECHEC', 'Échec de synchro automatique : ' + (e instanceof T.Trade2Error ? e.message : generic), 0, 'auto', nowMs); } catch (e2) { /* journal indisponible */ }
       }
     }
