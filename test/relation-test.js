@@ -55,5 +55,17 @@ ok(u('V1 ÷ V2', ['$', 'heures'], '$') === 'autre', '$ ÷ heures');
 ok(u('V1 ÷ V2', ['$', '$'], '%') === 'ok', '$ ÷ $ = sans dimension (%)');
 ok(u('sin(V1)', ['$'], '$') === 'inconnue', 'fonction sur un montant : inconnue');
 ok(u('V1', ['constructor'], '$') === 'inconnue', 'unité inconnue ou piégée : inconnue');
+
+// t = temps écoulé en périodes (nombre ≥ 0, fourni par l'appelant) : même analyseur, jamais eval
+const ct = (txt, a, t) => R.calculer(txt, (a || []).length, val(a || []), t);
+ok(near(ct('V2 × (1 + V3)^t', [0, 400, 0.1], 22), 400 * Math.pow(1.1, 22)), 't : V2 × (1 + V3)^t à t = 22');
+ok(near(ct('V2 × (1 + V3)^t', [0, 400, 0.1], 0), 400) && near(ct('t', [], 0), 0), 't = 0 : l’exposant vaut 1, t seul vaut 0');
+ok(near(ct('V1 − V2 × t', [3000, 100], 5), 2500), 't dans une décroissance linéaire');
+ok(near(ct('2^t', [], 30), Math.pow(2, 30)) && ct('2^t', [], 1e6).erreur, 't grand : calcul exact, ou refus si le résultat n’est plus fini');
+ok(near(ct('(1 + 15%)^t', [], 3), Math.pow(1.15, 3)), 'pourcentage dans l’exposant : 15 % = 0,15');
+ok(ct('t', [], -1).erreur && ct('t', [], NaN).erreur && ct('t', [], Infinity).erreur, 't négatif ou non fini refusé');
+ok(!mal('t2').ok && !mal('T t').ok && !mal('t(1)').ok && !mal('constructor').ok && !mal('alert(t)').ok && !mal('t;1').ok && !mal('(t)()').ok, 't : rien d’autre que le jeton t (injection refusée)');
+ok(near(ct('T + 1', [], 2), 3), 'T majuscule = t');
+ok(!R.uniteDe('V1 × t', 1, ['$']) === false && R.uniteDe('V1 × t', 1, ['$']).dim.$ === 1, 't n’a pas de dimension : $ × t reste en $');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

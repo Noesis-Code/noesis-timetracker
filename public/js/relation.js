@@ -1,6 +1,6 @@
 /* Relation d'un modèle (23 déc. 2026) : une formule libre qui combine les variables V1, V2… du tableau (par ex. « V1 × V2 × (1 − V3) »).
    UN SEUL analyseur, partagé par le serveur (require) et par l'écran (TMT.relation) : jamais eval ni Function. Le texte est découpé en jetons CONNUS seulement
-   (nombres, V<n>, + − × ÷ ^ %, parenthèses, √ sin cos tan ln log, π e), puis lu par descente récursive. Tout autre mot (alert, constructor, __proto__…) est refusé.
+   (nombres, V<n>, t, + − × ÷ ^ %, parenthèses, √ sin cos tan ln log, π e), puis lu par descente récursive. Tout autre mot (alert, constructor, __proto__…) est refusé.
    Un « % » compte comme une fraction (10 % = 0,1). Les angles sont en radians. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -20,6 +20,7 @@
         var w = m[0], lw = w.toLowerCase(), v = /^[Vv](\d+)$/.exec(w);
         if (v) out.push({ t: 'var', i: parseInt(v[1], 10) });
         else if (A(FONCTIONS, lw) && lw !== 'sqrt' && /^\s*\(/.test(s.slice(i + w.length))) out.push({ t: 'fn', f: lw });
+        else if (lw === 't') out.push({ t: 'tps' }); // t = le temps écoulé, en périodes de la fréquence du graphique (nombre ≥ 0, fourni par l'appelant)
         else if (lw === 'e') out.push({ t: 'num', v: Math.E });
         else if (lw === 'pi') out.push({ t: 'num', v: Math.PI });
         else throw erreur('Mot inconnu : « ' + w.slice(0, 12) + ' »');
@@ -58,6 +59,7 @@
         var t = tk[p];
         if (!t) throw erreur('Relation incomplète');
         if (t.t === 'num') { p++; return { t: 'num', v: t.v }; }
+        if (t.t === 'tps') { p++; return { t: 'tps' }; }
         if (t.t === 'var') { p++; if (!(t.i >= 1 && t.i <= nVars)) throw erreur('La variable V' + t.i + ' n’existe pas'); return { t: 'var', i: t.i }; }
         if (t.t === 'fn') {
           p++; var u = tk[p];
@@ -76,9 +78,11 @@
     } catch (e) { if (e && e.rel) return { erreur: e.message }; throw e; }
   }
 
+  var TPS = 0; // valeur de t pendant UN calcul (synchrone, jamais partagée entre deux calculs)
   function ev(n, val) {
     switch (n.t) {
       case 'num': return n.v;
+      case 'tps': return TPS;
       case 'var': { var x = val(n.i); if (x == null || !isFinite(x)) throw erreur('V' + n.i + ' n’a pas de valeur'); return x; }
       case 'neg': return -ev(n.a, val);
       case 'pct': return ev(n.a, val) / 100;
@@ -92,8 +96,10 @@
     throw erreur('Relation incomplète');
   }
   // Calcule la relation : val(i) donne la valeur de Vi (un % déjà en fraction). Renvoie { v } ou { erreur }.
-  function calculer(txt, nVars, val) {
+  function calculer(txt, nVars, val, t) {
     var r = lire(txt, nVars); if (r.erreur) return r;
+    var tt = t == null ? 0 : Number(t); if (!isFinite(tt) || tt < 0) return { erreur: 'Le temps t doit être un nombre positif' };
+    TPS = tt;
     try { var v = ev(r.ast, val); if (!isFinite(v)) return { erreur: 'Résultat non fini' }; return { v: v }; }
     catch (e) { if (e && e.rel) return { erreur: e.message }; throw e; }
   }
@@ -108,7 +114,7 @@
   function constant(n) { if (n.t === 'num') return n.v; if (n.t === 'neg') { var x = constant(n.a); return x == null ? null : -x; } return null; }
   function dimAst(n, dims) {
     switch (n.t) {
-      case 'num': return {};
+      case 'num': case 'tps': return {};
       case 'var': return dimDe(dims[n.i - 1]);
       case 'neg': case 'pct': return dimAst(n.a, dims);
       case '+': case '-': { var a = dimAst(n.a, dims), b = dimAst(n.b, dims); return a && b && egal(a, b) ? a : null; }
