@@ -243,7 +243,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scRow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 48px; border-radius: 16px; background: var(--glass-calm-bg); }
 .scHeadRow { background: none; min-height: 20px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--text); }
 .scCell { min-width: 0; min-height: 44px; padding: 0 4px; display: flex; align-items: center; box-sizing: border-box; }
-.scName { padding-left: 14px; overflow-wrap: anywhere; line-height: 1.2; color: var(--text); overflow: hidden; }
+.scName { padding-left: 14px; white-space: nowrap; line-height: 1.2; color: var(--text); overflow: hidden; }
 .scNum { justify-content: flex-end; font-variant-numeric: tabular-nums; color: var(--purple); }
 .scHead { justify-content: flex-end; color: var(--text); }
 .scEdit { cursor: text; }
@@ -323,3 +323,8 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 :root .otSheet input.scNameIn::placeholder { color: var(--text-light); }
 .scNmBox { min-width: 0; flex: 0 1 auto; display: block; }
 .scNm.editing { flex: 1 1 auto; }
+
+.scNmBox { min-width: 0; overflow: hidden; }
+.scNm { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scCell.scNum { white-space: nowrap; }
+:root .scRel textarea.scRelIn { white-space: nowrap; overflow-x: auto; overflow-y: hidden; min-height: 28px; height: 28px; line-height: 28px; scrollbar-width: none; } /* la relation tient sur UNE ligne (elle défile de côté si elle est longue) */

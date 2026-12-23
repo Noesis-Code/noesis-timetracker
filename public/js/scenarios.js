@@ -211,7 +211,7 @@
     function relDraw() {
       relBox.textContent = '';
       var lab = el('label', 'scRelLab', tr('Relation')), ta = el('textarea', 'scRelIn'), msg = el('div', 'scRelMsg'), t0 = relationDe(m);
-      ta.value = t0; ta.rows = 2; ta.setAttribute('inputmode', 'none'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.spellcheck = false; ta.setAttribute('aria-label', tr('Relation'));
+      ta.value = t0; ta.rows = 1; ta.setAttribute('wrap', 'off'); ta.setAttribute('inputmode', 'none'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.spellcheck = false; ta.setAttribute('aria-label', tr('Relation'));
       function etat() { var e = etatRelation(m); msg.textContent = e ? (e.erreur || e.avert) : ''; msg.classList.toggle('bad', !!(e && e.erreur)); for (var i = 0; i < resCells.length; i++) { var r = resultat(m, i), c = resCells[i]; c.textContent = ''; if (r.v != null) { c.appendChild(el('span', null, nb(r.v))); var y = uniteDe(m); if (y) c.appendChild(el('span', 'scUnit', y.u)); } else c.appendChild(el('span', 'scDash', '–')); } signal(); }
       relRefresh = function (redraw) { if (redraw && ta.value !== relationDe(m)) ta.value = relationDe(m); etat(); };
       ta.addEventListener('input', function () { m.donnees.relation = ta.value; etat(); if (onChange) onChange(); });
