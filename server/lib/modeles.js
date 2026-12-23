@@ -53,6 +53,7 @@ function nettoyer(body, ancien) {
     if (!n && !f) return; // ligne laissée vide
     if (!n) throw bad('Chaque variable a un nom.');
     const o = v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }; // enr : ancienne variable « point de départ »
+    const un = String((v && v.unite) || '').trim().slice(0, 12); if (un) o.unite = un; // unité de mesure choisie (h, $, tâches…), simple libellé
     const sr = v && v.src; // variable venue d'un volet (Temps, Capital) : on ne garde que le domaine, la variable, l'activité, le pôle et le secteur choisis
     if (sr && typeof sr === 'object' && ['temps', 'capital'].includes(sr.d) && /^[a-z]{2,20}$/.test(String(sr.k || ''))) {
       o.src = { d: sr.d, k: String(sr.k) }; if (Number.isInteger(sr.act)) o.src.act = sr.act; if (sr.pole) o.src.pole = String(sr.pole).slice(0, 60); if (sr.sec) o.src.sec = String(sr.sec).slice(0, 60);
@@ -68,6 +69,12 @@ function nettoyer(body, ancien) {
     const sc = []; d.scenarios.slice(0, 3).forEach((s) => { const n = String((s && s.nom) || '').trim().slice(0, 30); if (!n) return; const val = {}; Object.keys((s && s.valeurs) || {}).forEach((k) => { const x = Number(s.valeurs[k]); if (s.valeurs[k] !== '' && s.valeurs[k] != null && Number.isFinite(x) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k.replace(/#\d+$/, '')))) val[k] = x; }); const dts = {}; Object.keys((s && s.dates) || {}).forEach((k) => { if (/^\d{4}-\d{2}-\d{2}$/.test(String(s.dates[k])) && variables.some((v) => boucle.norm(v.nom) === boucle.norm(k.replace(/#\d+$/, '')))) dts[k] = s.dates[k]; }); const o = { nom: n, valeurs: val }; if (Object.keys(dts).length) o.dates = dts; sc.push(o); });
     if (sc.length) donnees.scenarios = sc;
   }
+  const nv = (x) => boucle.norm(String(x || '').replace(/#\d+$/, '')), pris = (nom) => variables.find((v) => nv(v.nom) === nv(nom));
+  const b = d.but; // UN seul but par modèle : volet, variable du modèle, cible, date
+  if (b && typeof b === 'object' && ['temps', 'capital', 'client', 'team'].includes(b.volet) && pris(b.variable) && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
+    donnees.but = { volet: b.volet, variable: pris(b.variable).nom, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
+  }
+  if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }

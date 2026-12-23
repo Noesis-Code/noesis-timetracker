@@ -40,5 +40,10 @@ ok(sc.donnees.scenarios.length === 3 && sc.donnees.scenarios[0].valeurs.Rendemen
 ok(M.creer(A, { nom: 'Sans scénario', donnees: { variables: [{ nom: 'Prix', formule: '25' }] } }).donnees.scenarios === undefined, 'un modèle sans scénario reste sans scénario (anciens modèles intacts)');
 const en = M.creer(A, { nom: 'Départ', donnees: { variables: [{ nom: 'Capital', formule: '84000', enr: true }, { nom: 'Rendement', formule: '6%' }] } });
 ok(en.donnees.variables[0].enr === true && en.donnees.variables[1].enr === undefined, 'variable enregistrée (point de départ) distinguée des hypothèses du modèle');
+// Unité, but unique et priorité (22 déc. 2026)
+const bu = M.creer(A, { nom: 'Avec but', donnees: { variables: [{ nom: 'Heures', formule: '', unite: 'min', src: { d: 'temps', k: 'heures' } }, { nom: 'Capital net', formule: '1', unite: '$' }], but: { volet: 'temps', variable: 'heures', cible: 40, date: '2027-06-01' }, priorite: ['Capital net', 'Inconnue', 'Heures'] } });
+ok(bu.donnees.variables[0].unite === 'min' && bu.donnees.but.variable === 'Heures' && bu.donnees.but.cible === 40 && bu.donnees.but.date === '2027-06-01', 'unité et but enregistrés (UN seul but)');
+ok(JSON.stringify(bu.donnees.priorite) === '["Capital net","Heures"]', 'priorité : ordre gardé, variable inconnue écartée');
+ok(M.creer(A, { nom: 'But faux', donnees: { variables: [{ nom: 'X', formule: '1' }], but: { volet: 'temps', variable: 'Autre', cible: 5 } } }).donnees.but === undefined, 'but sur une variable absente ignoré');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

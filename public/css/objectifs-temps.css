@@ -290,3 +290,15 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 :root { --otKb: 0px; }
 .otSheet.otBib { bottom: var(--otKb); height: min(75%, calc(100% - var(--otKb) - 24px)); transition: clip-path .4s cubic-bezier(.22, .61, .36, 1), visibility 0s .4s, bottom .25s ease, height .25s ease; }
 .otSheet.otBib.on { transition: clip-path .4s cubic-bezier(.22, .61, .36, 1), visibility 0s, bottom .25s ease, height .25s ease; }
+/* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
+.scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
+.scUnitRow .scUnitSeg { grid-column: 2 / -1; margin: 6px 4px; }
+.scAdvBox { margin-top: 8px; }
+.scAdvBox .cmpSeg { margin: 0 0 8px; }
+.scAdvTable { grid-template-columns: minmax(0, 1fr) auto; }
+.scAdvTable .scNum { padding-right: 14px; }
+.scAdvRm { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.scPrio { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.scPrioRow { display: flex; align-items: center; min-height: 44px; }
+.scPrioRow.drag { opacity: .7; }
+.scHandle { padding: 0 6px 0 14px; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; }
