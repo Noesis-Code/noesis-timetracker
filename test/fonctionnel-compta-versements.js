@@ -104,8 +104,12 @@ const T = makeCounter(); const assert = T.assert;
     await c.put('/api/activities/' + A, { userId: u.id, activityType: 'projet' });
 
     // Export Loi 25
-    const ex = await c.get('/api/profile/' + u.id + '/export');
-    if (ex.status === 200 && ex.body && ex.body.capitale) assert(ex.body.capitale.versements.length === 5 && ex.body.capitale.versements.some((v) => v.form === 'salaire' && v.status === 'confirmed' && v.cents === 200000), 'export du compte : les versements sont exportés (clé capitale)');
+    // Vraie route GET /api/profile/export (exige une revérification du mot de passe sur la session) : le bloc ne doit jamais être ignoré en silence.
+    assert((await c.get('/api/profile/export')).status === 403, 'export refusé sans revérification du mot de passe');
+    assert((await c.post('/api/session/reauth', { password: 'Xk9#Longue-2026!' })).status === 200, 'revérification du mot de passe réussie');
+    const ex = await c.get('/api/profile/export');
+    assert(ex.status === 200 && ex.body && ex.body.capitale && Array.isArray(ex.body.capitale.versements), 'export du compte : la clé capitale est présente');
+    assert(ex.body.capitale.versements.length === 5 && ex.body.capitale.versements.some((v) => v.form === 'salaire' && v.status === 'confirmed' && v.cents === 200000), 'export du compte : les versements sont exportés (clé capitale)');
 
     // Aucune régression Salarié : un revenu sans versement garde ses champs et ses totaux
     const sa = await newUser(s.base, 'ver3');
