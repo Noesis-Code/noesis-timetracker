@@ -416,7 +416,7 @@
     ui.exHint = el('p', 'tasksExHint hidden', tr('Appuyez longtemps sur ↑ pour utiliser Expansion')); // sous la barre, seulement si le texte parle de générer et qu'une activité a Expansion
     ui.chips = el('div', 'tasksChips'); ui.msg = el('p', 'tasksMsg'); // jamais de texte sous la barre (20 nov. 2026, Émilien) : ce que le code y écrit s'affiche dans la bulle AU-DESSUS (showToast) et la ligne reste vide
     if (typeof MutationObserver === 'function') new MutationObserver(function () { var m = ui.msg.textContent; if (m) { ui.msg.textContent = ''; showToast(m); } }).observe(ui.msg, { childList: true });
-    ui.toast = el('p', 'tasksToast hidden'); ui.toast.setAttribute('role', 'status');
+    ui.toast = el('p', 'tasksToast cmpGlass hidden'); ui.toast.setAttribute('role', 'status');
     ui.save = el('button', 'tasksSaveBtn', tr('Enregistrer')); ui.save.type = 'button'; // remplace la zone d'écriture à l'étape 2 d'Expansion (liste des tâches à valider)
     ui.save.addEventListener('click', function () { expSave(); });
     box.appendChild(ui.toast); box.appendChild(ui.proposal); box.appendChild(ui.save); box.appendChild(bar); box.appendChild(ui.chips); box.appendChild(ui.msg); box.appendChild(ui.exHint);
