@@ -230,7 +230,7 @@
     // ---- Module Horaire (26 oct. 2026, public/js/horaire.js) ----
     'Générer': 'Generate', 'Paramètres': 'Settings',
     'Semaine du': 'Week of', 'Du': 'From', 'À vérifier': 'To check', 'max': 'max',
-    'Aucun horaire pour cette semaine. Touchez « Générer l’horaire ».': 'No schedule for this week. Tap “Generate schedule”.',
+    'Aucun horaire pour cette semaine. Touchez « Générer l’horaire ».': 'No schedule for this week. Tap “Generate schedule”.',
     'Employés': 'Employees', 'Postes': 'Positions', 'Besoins normaux': 'Usual needs', 'Disponibilités': 'Availability',
  'Nouvel employé': 'New employee', 'Ajouter un employé': 'Add an employee',
  'Importer un document': 'Import a document', 'Importer': 'Import', 'Ajoutés': 'Added', 'Ignorées': 'Skipped', 'ligne': 'line', 'lignes de plus': 'more lines',

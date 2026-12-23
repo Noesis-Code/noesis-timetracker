@@ -1632,7 +1632,7 @@
     planBox.textContent = ''; alertsBox.textContent = '';
     if (!sc) {
       var ready = S.employees.length && S.positions.length && S.needs.length;
-      planBox.appendChild(el('p', 'horaireEmpty', ready ? tr('Aucun horaire pour cette semaine. Touchez « Générer l’horaire ».') : tr('Ajoutez vos employés et vos besoins à l’étape 1.')));
+      planBox.appendChild(el('p', 'horaireEmpty', ready ? tr('Aucun horaire pour cette semaine. Touchez « Générer l’horaire ».') : tr('Ajoutez vos employés et vos besoins à l’étape 1.')));
       return;
     }
     var holes = computeHoles(sc);
