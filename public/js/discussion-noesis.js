@@ -59,12 +59,12 @@
     var text = el('textarea', 'dnText'); text.rows = 1; text.maxLength = 2000; text.placeholder = tr('Message à Noèsis…');
     var send = el('button', 'cmpSend'); send.type = 'button'; send.setAttribute('aria-label', tr('Envoyer'));
     bar.appendChild(clip); bar.appendChild(text); bar.appendChild(send);
-    // Pages : 1 = discussion ; 2 = bibliothèque des modèles ; 3 = fiche du modèle (Graphique seulement). Balayage : TMT.slidePager, points : .goalsDotBtn (composants communs).
-    var pages = el('div', 'dnPages'), p1 = el('div', 'dnPage'), p2 = el('div', 'dnPage hidden'), p3 = el('div', 'dnPage hidden'), dots = el('div', 'dnDots hidden');
-    p1.appendChild(thread); p1.appendChild(chips); p1.appendChild(bar); pages.appendChild(p1); pages.appendChild(p2); pages.appendChild(p3);
+    // Une seule page : la discussion (les modèles sont dans la Bibliothèque du Graphique, à gauche).
+    var pages = el('div', 'dnPages'), p1 = el('div', 'dnPage');
+    p1.appendChild(thread); p1.appendChild(chips); p1.appendChild(bar); pages.appendChild(p1);
     card.appendChild(head); card.appendChild(menu); card.appendChild(pages);
-    root.appendChild(card); root.appendChild(dots); document.body.appendChild(root);
-    ui = { pages: pages, pg: [p1, p2, p3], dots: dots, page: 0, root: root, tag: tag, menu: menu, thread: thread, chips: chips, text: text, send: send, pick: pick };
+    root.appendChild(card); document.body.appendChild(root);
+    ui = { pages: pages, root: root, tag: tag, menu: menu, thread: thread, chips: chips, text: text, send: send, pick: pick };
     tag.addEventListener('click', function () { if (menu.classList.contains('hidden')) ouvrirListe(); else fermerListe(); });
         close.addEventListener('click', hide);
     root.addEventListener('click', function (e) { if (e.target === root) hide(); });
@@ -102,32 +102,11 @@
     return card;
   }
   // Proposition de Noèsis : avant / après, validée ou refusée par l'utilisateur (seul moment où quelque chose est enregistré).
-  // ---- Pages du volet Graphique ----
-  var modeles = null, pagerBound = false;
-  function showPage(i) {
-    ui.page = i; ui.pg.forEach(function (p, k) { p.classList.toggle('hidden', k !== i); });
-    ui.root.classList.toggle('dnP0', i === 0);
-    ui.dots.textContent = '';
-    for (var k = 0; k < 2; k++) (function (k) { var d = el('button', 'goalsDotBtn' + (k === Math.min(i, 1) ? ' on' : '')); d.type = 'button'; d.setAttribute('aria-label', tr(['Discussion', 'Modèles'][k])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { showPage(k); }); ui.dots.appendChild(d); })(k); // 2 points : la fiche d'un modèle est un sous-écran de la page Modèles
-  }
   var emb = false;
-  function paged(on) { // 3 pages seulement dans le Graphique ; les autres volets restent à une page ; intégrée à la Bibliothèque, la discussion n'a qu'UNE page (la Bibliothèque est l'autre)
-    if (emb) on = false;
-    ui.dots.classList.toggle('hidden', !on); ui.root.classList.toggle('dnPaged', on);
-    if (!on) { ui.page = 0; ui.pg.forEach(function (p, k) { p.classList.toggle('hidden', k !== 0); }); ui.root.classList.add('dnP0'); return; }
-    if (!modeles && TMT.dnModeles) modeles = TMT.dnModeles.attach({ page: ui.pg[1], go: showPage, close: hide });
-    if (modeles) modeles.refresh();
-    if (!pagerBound && TMT.slidePager) {
-      pagerBound = true;
-      TMT.slidePager({ zone: ui.pages, neighbor: function (dir) { if (volet !== 'graphique') return null; var t = ui.page + dir; if (t < 0 || t > 1) return null; return { cur: ui.pg[ui.page], nb: ui.pg[t], host: ui.pages, commit: function () { showPage(t); } }; } });
-    }
-    showPage(0);
-  }
   function aller(cible) { // conduit à l'écran voulu, depuis n'importe quel volet
-    if ((cible === 'modeles' || cible === 'nouveau_modele') && volet === 'graphique' && modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else { modeles.bibliotheque(); } return; }
     var tab = { temps: 'chrono', graphique: 'bilan', modeles: 'bilan', objectifs: 'objectives', taches: 'tasks' }[cible], b = tab && document.querySelector('.tabbar .tabBtn[data-tab="' + tab + '"]');
     hide(); if (b) b.click();
-    if (cible === 'modeles' || cible === 'nouveau_modele') window.setTimeout(function () { show(); allerVolet('graphique'); if (modeles) { if (cible === 'nouveau_modele') modeles.nouveau(); else modeles.bibliotheque(); } }, 500); // depuis un autre volet : on passe au Graphique puis la fenêtre s'ouvre sur ses pages
+    if ((cible === 'modeles' || cible === 'nouveau_modele') && TMT.objectifsTemps && TMT.objectifsTemps.openModels) window.setTimeout(function () { TMT.objectifsTemps.openModels(); }, 500); // les modèles vivent dans la Bibliothèque du Graphique (à gauche de la Discussion) : on y conduit
   }
   function proposal(m, p, i) {
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
@@ -249,7 +228,6 @@
   function allerVolet(k) {
     volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k === 'temps-capital' ? origine : k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));
     ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = '';
-    paged(k === 'graphique');
     refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
   }
   function show() {

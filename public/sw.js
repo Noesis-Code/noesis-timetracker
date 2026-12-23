@@ -156,7 +156,7 @@ const SHELL = [
   '/css/reglages.css',
   '/js/barre-volets.js',
   '/js/boucle.js', '/js/scenarios.js',
-  '/js/discussion-noesis-modeles.js', '/js/discussion-noesis.js',
+  '/js/discussion-noesis.js',
   '/i18n.js',
   '/legal-en.js',
   '/qrcode.js',
