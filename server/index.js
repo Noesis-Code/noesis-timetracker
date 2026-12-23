@@ -408,4 +408,6 @@ app.listen(PORT, HOST, () => {
   require('./lib/unfinishedaccounts').startUnfinishedAccountsCron();
   // Annonce programmée (variables NOESIS_ANNOUNCE_*), sans effet si absentes.
   require('./lib/announcementschedule').startAnnouncementSchedule();
+  // Staging seulement : copie nocturne prod → staging du compte d'Émilien (inactive sans PROD_COPY_SCHEDULE=1 ; simulation sans PROD_COPY_APPLY=1). Voir docs/produit/copie-prod-vers-staging.md.
+  require('./lib/copie-prod-run').startCopieSchedule();
 });

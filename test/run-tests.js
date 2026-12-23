@@ -57,6 +57,7 @@ const SUITE_FILES = [
   'limites-caracteres-test.js',
   'innerhtml-statique-test.js',
   'gaspard-garde-test.js',
+  'copie-prod-test.js',
   'chrono-reseau-lent-test.js',
   'isolation-comptes-test.js',
   'confid-acces-test.js',
@@ -512,6 +513,8 @@ async function main() {
   catch (e) { assert(false, 'insertions HTML échappées, garde statique (test/innerhtml-statique-test.js) échoue'); }
   try { await runChild('gaspard-garde-test.js'); assert(true, 'garde de Gaspard : staging seulement, base revérifiée (test/gaspard-garde-test.js) passe'); }
   catch (e) { assert(false, 'garde de Gaspard (test/gaspard-garde-test.js) échoue'); }
+  try { await runChild('copie-prod-test.js'); assert(true, 'copie prod → staging : prod gagne, suppression propagée, exclusions (test/copie-prod-test.js) passe'); }
+  catch (e) { assert(false, 'copie prod → staging (test/copie-prod-test.js) échoue'); }
   try { await runChild('chrono-reseau-lent-test.js'); assert(true, 'chrono sur réseau lent (test/chrono-reseau-lent-test.js) passe'); }
   catch (e) { assert(false, 'chrono sur réseau lent (test/chrono-reseau-lent-test.js) échoue'); }
   try { await runChild('isolation-comptes-test.js'); assert(true, 'isolation entre deux comptes (test/isolation-comptes-test.js) passe'); }

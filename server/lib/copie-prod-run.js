@@ -1,0 +1,97 @@
+// Orchestrateur de la copie prod → staging : télécharge (lecture seule) la dernière sauvegarde R2 de la PRODUCTION,
+// la déchiffre dans un fichier temporaire, puis appelle `syncAccount`. STAGING SEULEMENT.
+// Variables Railway (staging uniquement) — NOMS seulement, jamais de valeurs dans le dépôt :
+//   PROD_BACKUP_R2_ENDPOINT, PROD_BACKUP_R2_REGION, PROD_BACKUP_R2_BUCKET,
+//   PROD_BACKUP_R2_ACCESS_KEY_ID, PROD_BACKUP_R2_SECRET_ACCESS_KEY  (jeton R2 en LECTURE SEULE),
+//   PROD_BACKUP_R2_PREFIX (facultatif, défaut « noesis-backups/ »),
+//   PROD_BACKUP_KEY (clé AES de déchiffrement des sauvegardes de la prod, 64 hex = NOESIS_BACKUP_KEY de la prod),
+//   PROD_COPY_TARGET_USER_ID (compte staging qui reçoit la copie — obligatoire),
+//   PROD_COPY_SOURCE_USER_ID ou PROD_COPY_SOURCE_NAME (défaut « Emilien Morel »),
+//   PROD_COPY_SCHEDULE=1 (active la copie nocturne), PROD_COPY_APPLY=1 (la nocturne écrit ; sinon simulation seulement).
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { DatabaseSync } = require('node:sqlite');
+const { makeClient } = require('./r2client');
+const { decryptBuffer } = require('./backup');
+const copie = require('./copie-prod');
+
+function readProdConfig(env = process.env) {
+  const need = ['PROD_BACKUP_R2_ENDPOINT', 'PROD_BACKUP_R2_REGION', 'PROD_BACKUP_R2_BUCKET', 'PROD_BACKUP_R2_ACCESS_KEY_ID', 'PROD_BACKUP_R2_SECRET_ACCESS_KEY', 'PROD_BACKUP_KEY'];
+  const missing = need.filter((n) => !env[n]);
+  if (missing.length) return { ok: false, missing };
+  if (!/^[0-9a-fA-F]{64}$/.test(env.PROD_BACKUP_KEY)) return { ok: false, missing: [], badKey: true };
+  return { ok: true, key: Buffer.from(env.PROD_BACKUP_KEY, 'hex'), prefix: env.PROD_BACKUP_R2_PREFIX || 'noesis-backups/',
+    client: makeClient({ bucket: env.PROD_BACKUP_R2_BUCKET, accessKeyId: env.PROD_BACKUP_R2_ACCESS_KEY_ID, secretAccessKey: env.PROD_BACKUP_R2_SECRET_ACCESS_KEY, endpoint: env.PROD_BACKUP_R2_ENDPOINT, region: env.PROD_BACKUP_R2_REGION }) };
+}
+
+// Télécharge + déchiffre la sauvegarde (la plus récente, ou `key`) vers un fichier temporaire. Lecture seule : seuls list/get sont appelés.
+async function fetchLatestBackup(cfg, key) {
+  let k = key;
+  if (!k) {
+    const objs = (await cfg.client.listObjects(cfg.prefix)).sort((a, b) => (a.key < b.key ? 1 : -1));
+    if (!objs.length) throw new Error('Aucune sauvegarde de la production trouvée dans le bucket.');
+    k = objs[0].key;
+  }
+  const raw = zlib.gunzipSync(decryptBuffer(await cfg.client.getObject(k), cfg.key));
+  const file = path.join(os.tmpdir(), 'prod-copy-' + Date.now() + '.db');
+  fs.writeFileSync(file, raw);
+  return { file, key: k };
+}
+
+function cleanup(file) { for (const s of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + s); } catch (_) { /* absent */ } } }
+
+// Cœur testable : sauvegarde déjà sur disque (srcFile) → staging (dst).
+function copyFromFile(srcFile, dst, opts, env = process.env) {
+  copie.assertStaging(env);
+  const src = new DatabaseSync(srcFile, { readOnly: true });
+  try {
+    const srcUser = copie.findSourceUser(src, env);
+    const dstUserId = opts.dstUserId || env.PROD_COPY_TARGET_USER_ID;
+    if (!dstUserId) {
+      const cands = dst.prepare('SELECT id, name, lastName FROM users ORDER BY name').all().map((u) => u.id + ' = ' + u.name + (u.lastName ? ' ' + u.lastName : ''));
+      throw new Error('PROD_COPY_TARGET_USER_ID manquant. Comptes staging : ' + cands.join(' ; '));
+    }
+    const report = copie.syncAccount(src, dst, { srcUserId: srcUser.id, dstUserId, apply: !!opts.apply, reset: !!opts.reset, keepStagingOnly: opts.keepStagingOnly });
+    report.source = srcUser.name + (srcUser.lastName ? ' ' + srcUser.lastName : '');
+    return report;
+  } finally { src.close(); }
+}
+
+async function runOnce(dst, opts = {}, env = process.env) {
+  copie.assertStaging(env);
+  const cfg = readProdConfig(env);
+  if (!cfg.ok) throw new Error(cfg.badKey ? 'PROD_BACKUP_KEY invalide (64 caractères hexadécimaux).' : 'Variables manquantes : ' + cfg.missing.join(', '));
+  const { file, key } = await fetchLatestBackup(cfg, opts.backupKey);
+  try {
+    const report = copyFromFile(file, dst, opts, env);
+    report.backup = key;
+    return report;
+  } finally { cleanup(file); }
+}
+
+// Copie nocturne (staging seulement, désactivée tant que PROD_COPY_SCHEDULE≠1). Heure de Montréal, vers 3 h.
+let started = false;
+function startCopieSchedule(logger = console, env = process.env) {
+  if (env.RAILWAY_ENVIRONMENT_NAME !== 'staging' || env.PROD_COPY_SCHEDULE !== '1' || started) return;
+  started = true;
+  const db = require('../db');
+  let lastDay = '';
+  const tick = async () => {
+    try {
+      const now = new Date();
+      const hour = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', hour12: false }).format(now));
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(now);
+      if (hour !== 3 || day === lastDay) return;
+      lastDay = day;
+      const apply = env.PROD_COPY_APPLY === '1';
+      const r = await runOnce(db, { apply }, env);
+      logger.log('[copie-prod] ' + copie.formatReport(r).split('\n')[0] + ' (' + r.backup + ')');
+    } catch (e) { logger.error('[copie-prod] échec :', e.message); }
+  };
+  const h = setInterval(tick, 10 * 60 * 1000);
+  if (h.unref) h.unref();
+}
+
+module.exports = { readProdConfig, fetchLatestBackup, copyFromFile, runOnce, startCopieSchedule };
