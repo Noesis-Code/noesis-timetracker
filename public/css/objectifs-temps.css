@@ -286,3 +286,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibBar.cmpBtn { width: auto; min-height: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0 22px; border-radius: calc(var(--bar-h, 52px) / 2); } /* bouton violet standard (R35) posé à gauche du N */
 .otBibBar.cmpBtn .otBibBarMk { color: inherit; }
 .otLibGrid + .otLabel { padding-top: 16px; }
+/* Clavier ouvert dans la Discussion de la Bibliothèque : la feuille monte de la hauteur du clavier (iPhone) et rétrécit pour rester entière à l'écran */
+:root { --otKb: 0px; }
+.otSheet.otBib { bottom: var(--otKb); height: min(75%, calc(100% - var(--otKb) - 24px)); transition: clip-path .4s cubic-bezier(.22, .61, .36, 1), visibility 0s .4s, bottom .25s ease, height .25s ease; }
+.otSheet.otBib.on { transition: clip-path .4s cubic-bezier(.22, .61, .36, 1), visibility 0s, bottom .25s ease, height .25s ease; }

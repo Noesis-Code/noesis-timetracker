@@ -152,7 +152,7 @@
   // Clavier ouvert : la fenêtre se cale sur la zone visible, la barre d'écriture reste au-dessus du clavier.
   var kbBase = 0, kbW = 0;
   function kb() {
-    if (!ui || ui.root.classList.contains('hidden')) return;
+    if (!ui || (ui.root.classList.contains('hidden') && !emb)) return;
     var vv = window.visualViewport; if (!vv) return;
     if (window.innerWidth !== kbW) { kbW = window.innerWidth; kbBase = 0; }
     var open = ui.root.classList.contains('dnKb');
@@ -160,13 +160,17 @@
     open = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen');
     if (nativeKb > 0) open = true; // app native : la hauteur vient de l'événement du clavier, pas de visualViewport
     ui.root.classList.toggle('dnKb', open); // la position et la hauteur suivent la zone visible via le pincement continu de app.js (#noesisDiscussion), le même que les autres fenêtres
+    if (emb) embKb(open ? (nativeKb > 0 ? nativeKb : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))) : 0); // discussion posée dans la Bibliothèque : c'est la FEUILLE qui monte au-dessus du clavier
     if (open) scrollEnd();
   }
+  // Cause du clavier qui cachait la barre d'écriture dans la Bibliothèque : la discussion y est posée dans la feuille (fixe en bas) et kb() ne s'occupait que de la fenêtre pop-up (cachée) ; la feuille ne bougeait donc jamais. Elle remonte maintenant de la hauteur du clavier (--otKb, objectifs-temps.css).
+  function embKb(h) { document.documentElement.style.setProperty('--otKb', (h > 0 ? h : 0) + 'px'); }
   // App native (Capacitor, Keyboard resize « none ») : la page ne rétrécit pas et visualViewport ne bouge pas. Même technique que les feuilles d'accueil (index.html, bsKb) : la hauteur du clavier vient des événements keyboardWillShow / keyboardDidShow / keyboardWillHide.
   var nativeKb = 0;
   function nativeKbSet(h) {
     h = h > 0 ? Math.round(h) : 0; if (h === nativeKb) return; nativeKb = h;
     if (!ui) return;
+    if (emb) embKb(h);
     ui.root.style.setProperty('--dnKbH', h + 'px'); ui.root.classList.toggle('dnKbNative', h > 0); ui.root.classList.toggle('dnKb', h > 0);
     if (h > 0) { scrollEnd(); window.setTimeout(scrollEnd, 120); }
   }
@@ -263,7 +267,7 @@
     return { tag: ui.tag };
   }
   function unmount() {
-    if (!ui || !emb) return; emb = false; fermerListe();
+    if (!ui || !emb) return; emb = false; embKb(0); fermerListe();
     var card = ui.card, head = card.querySelector('.dnHead'); card.classList.remove('dnEmb'); if (head) head.insertBefore(ui.tag, head.firstChild);
     ui.root.insertBefore(card, ui.root.firstChild); ui.root.classList.add('hidden');
   }
