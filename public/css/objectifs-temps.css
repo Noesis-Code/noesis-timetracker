@@ -288,7 +288,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLibGrid + .otLabel { padding-top: 16px; }
 /* Clavier ouvert dans la Discussion de la Bibliothèque : la feuille monte de la hauteur du clavier (iPhone) et rétrécit pour rester entière à l'écran */
 :root { --otKb: 0px; }
-.otSheet.otBib { bottom: var(--otKb); height: min(75%, calc(100% - var(--otKb) - 24px)); transition: opacity .2s ease, visibility 0s .2s, bottom .25s ease, height .25s ease; }
+.otSheet.otBib { bottom: var(--otKb); height: min(75%, calc(100% - var(--otKb) - 96px)); transition: opacity .2s ease, visibility 0s .2s, bottom .25s ease, height .25s ease; }
 .otSheet.otBib.on { transition: opacity .2s ease, visibility 0s, bottom .25s ease, height .25s ease; }
 /* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
 .scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
