@@ -106,7 +106,8 @@
       byNorm[k] = { nom: v.nom, formule: v.formule }; names.push(k);
     });
     names.forEach(function (k) {
-      var b = byNorm[k], c = compiler(b.formule, names);
+      var b = byNorm[k], c = String(b.formule == null ? '' : b.formule).trim() ? compiler(b.formule, names) : { ast: { t: 'num', v: NaN }, refs: [], vide: true }; // formule vide = valeur à renseigner (analyse) : pas une erreur, la courbe reste vide
+      if (c.vide) b.vide = true;
       if (c.erreur) { res.erreurs[b.nom] = c.erreur; b.ko = true; } else { b.ast = c.ast; b.deps = c.refs.filter(function (r) { return r !== k; }); }
     });
     var ordre = [], etat = {};
@@ -126,7 +127,7 @@
       ordre.forEach(function (k) { var x = ev(byNorm[k].ast, cur, prev, k); cur[k] = Number.isFinite(x) ? x : NaN; });
       names.forEach(function (k) { var ok = !byNorm[k].ko && Number.isFinite(cur[k]); res.series[byNorm[k].nom].push(ok ? cur[k] : null); prev[k] = ok ? cur[k] : NaN; });
     }
-    names.forEach(function (k) { var s = res.series[byNorm[k].nom]; if (!byNorm[k].ko && s.length && s.every(function (x) { return x === null; }) && !res.erreurs[byNorm[k].nom]) res.erreurs[byNorm[k].nom] = 'Le calcul ne donne pas de nombre (division par zéro ?).'; });
+    names.forEach(function (k) { var s = res.series[byNorm[k].nom]; if (!byNorm[k].ko && !byNorm[k].vide && s.length && s.every(function (x) { return x === null; }) && !res.erreurs[byNorm[k].nom]) res.erreurs[byNorm[k].nom] = 'Le calcul ne donne pas de nombre (division par zéro ?).'; });
     return res;
   }
 

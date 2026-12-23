@@ -334,6 +334,7 @@ function buildUserExport(userId) {
     });
   }
   const graphModels = has('graph_modeles') ? rows('SELECT id, nom, donnees, createdAt, updatedAt FROM graph_modeles WHERE userId = ? ORDER BY createdAt', userId) : []; // modèles du graphique Position
+  const variablesCatalogue = has('variables_catalogue') ? rows('SELECT id, domaine, nom, unite, createdAt FROM variables_catalogue WHERE userId = ? ORDER BY id', userId) : []; // catalogue de variables des modèles du graphique
   const mesVariables = has('mes_variables') ? rows('SELECT id, nom, unite, nature, origine, createdAt FROM mes_variables WHERE userId = ? ORDER BY id', userId) : [];
   const mesReleves = has('mes_releves') ? rows('SELECT variableId, date, valeur FROM mes_releves WHERE userId = ? ORDER BY variableId, date', userId) : [];
   const objectiveValues = has('objectif_valeurs') ? rows('SELECT v.objectifId, v.parametre, v.valeur, v.updatedAt FROM objectif_valeurs v WHERE v.userId = ? ORDER BY v.objectifId, v.parametre', userId) : []; // valeurs par paramètre (ex. Bénéfice), vue « dans le temps »
@@ -543,6 +544,7 @@ function buildUserExport(userId) {
     objectives,
     objectiveValues,
     graphModels,
+    variablesCatalogue,
     mesVariables,
     mesReleves,
     objectiveRefusals,

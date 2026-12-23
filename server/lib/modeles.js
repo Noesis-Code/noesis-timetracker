@@ -43,7 +43,7 @@ function nettoyerLignes(src) { // format d'avant (encore accepté d'un ancien é
   });
 }
 // Unité du modèle : liste fermée (Temps : heures, minutes, jours ; Argent : $ ; Nombre : %, tâches, clients, personnes). Les anciennes unités abrégées (h, min, j) sont lues comme les nouvelles ; l'ancienne unité X est abandonnée.
-const TY = { heure: ['heures', 'minutes', 'jours'], devise: ['$'], nombre: ['%', 'tâches', 'clients', 'personnes'] }, ANC = { h: 'heures', min: 'minutes', j: 'jours' };
+const TY = { heure: ['heures', 'minutes', 'jours'], devise: ['$'], nombre: ['%', 'tâches', 'pers.'] }, ANC = { h: 'heures', min: 'minutes', j: 'jours', clients: 'pers.', personnes: 'pers.', 'pers': 'pers.' }; // « pers. » = des individus (le sens vient du domaine) : anciens « clients » et « personnes » relus comme « pers. », valeurs inchangées
 function uniteOk(z) { if (!z || typeof z !== 'object' || !TY[z.t]) return null; const n = ANC[z.u] || z.u; return TY[z.t].includes(n) ? { t: z.t, u: n } : null; }
 // Réglages du graphique enregistrés avec le modèle (un modèle = des paramétrages retrouvés facilement) : FRÉQUENCE (J, S, P, A), INTERVALLE (pas de la fréquence, mêmes lettres que le volet de fréquence) et AFFICHAGE (B barres, L lignes).
 const FREQ = { J: ['H', 'M', 'Q'], S: ['D', 'M', 'H'], P: ['S', 'D', 'M'], A: ['P', 'S', 'D'] };
@@ -59,14 +59,15 @@ function nettoyer(body, ancien) {
     if (!n && !f) return; // ligne laissée vide
     if (!n) throw bad('Chaque variable a un nom.');
     const o = v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }; // enr : ancienne variable « point de départ »
-    const un = String((v && v.unite) || '').trim().slice(0, 12); if (un) o.unite = un; // unité de mesure choisie (h, $, tâches…), simple libellé
+    const un0 = String((v && v.unite) || '').trim().slice(0, 12), un = ANC[un0] || un0; if (un) o.unite = un; // unité de mesure choisie (h, $, tâches…), simple libellé
     const sr = v && v.src; // variable venue d'un volet (Temps, Capital) : on ne garde que le domaine, la variable, l'activité, le pôle et le secteur choisis
+    if (v && typeof v.cat === 'string' && /^(cat|app):[a-z0-9:]{1,30}$/.test(v.cat)) o.cat = v.cat; // la variable vient du catalogue
     if (sr && typeof sr === 'object' && ['temps', 'capital'].includes(sr.d) && /^[a-z]{2,20}$/.test(String(sr.k || ''))) {
       o.src = { d: sr.d, k: String(sr.k) }; if (Number.isInteger(sr.act)) o.src.act = sr.act; if (sr.pole) o.src.pole = String(sr.pole).slice(0, 60); if (sr.sec) o.src.sec = String(sr.sec).slice(0, 60);
     }
     variables.push(o);
   });
-  const err = boucle.verifier(variables.filter((v) => v.formule || !v.src), { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
+  const err = boucle.verifier(variables.map((v) => (v.formule ? v : Object.assign({}, v, { formule: '0' }))), { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
   const donnees = { variables };
   const tr = String(d.trace || '').trim(); if (tr && variables.some((v) => boucle.norm(v.nom) === boucle.norm(tr))) donnees.trace = tr;
   const mois = Math.round(Number(d.mois)); if (mois >= 1 && mois <= 360 && mois !== boucle.MOIS) donnees.mois = mois;
@@ -95,7 +96,7 @@ function nettoyer(body, ancien) {
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }
-const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d), o = Object.assign({}, d, { variables: v }), u = uniteOk(d.unites && d.unites.y); if (u) o.unites = { y: u }; else delete o.unites; return { id: r.id, nom: r.nom, donnees: o, updatedAt: r.updatedAt }; }; // anciens modèles : unité Y relue au nouveau format (h → heures…), unité X ignorée ; rien n'est supprimé en base avant la prochaine sauvegarde
+const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d).map((x) => (x && ANC[x.unite] ? Object.assign({}, x, { unite: ANC[x.unite] }) : x)), o = Object.assign({}, d, { variables: v }), u = uniteOk(d.unites && d.unites.y); if (u) o.unites = { y: u }; else delete o.unites; if (o.but && ANC[o.but.unite]) o.but = Object.assign({}, o.but, { unite: ANC[o.but.unite] }); return { id: r.id, nom: r.nom, donnees: o, updatedAt: r.updatedAt }; }; // anciens modèles : unité Y relue au nouveau format (h → heures…), unité X ignorée ; rien n'est supprimé en base avant la prochaine sauvegarde
 
 // Modèle de base « Feuille de temps » (23 déc. 2026) : présent une fois pour chaque compte (puis la personne le garde, le modifie ou le supprime sans qu'il revienne). Temps de toutes les activités, en heures, par jour, intervalle de 15 minutes, en barres.
 const DEFAUT = { nom: 'Feuille de temps', donnees: { variables: [{ nom: 'Temps', formule: '', src: { d: 'temps', k: 'heures' } }], unites: { y: { t: 'heure', u: 'heures' } }, freq: 'J', pas: 'Q', style: 'B' } };

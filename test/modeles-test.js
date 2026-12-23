@@ -42,7 +42,7 @@ const en = M.creer(A, { nom: 'Départ', donnees: { variables: [{ nom: 'Capital',
 ok(en.donnees.variables[0].enr === true && en.donnees.variables[1].enr === undefined, 'variable enregistrée (point de départ) distinguée des hypothèses du modèle');
 // Unité, but unique et priorité (22 déc. 2026)
 const bu = M.creer(A, { nom: 'Avec but', donnees: { variables: [{ nom: 'Heures', formule: '', unite: 'min', src: { d: 'temps', k: 'heures' } }, { nom: 'Capital net', formule: '1', unite: '$' }], but: { volet: 'temps', variable: 'heures', cible: 40, date: '2027-06-01' }, priorite: ['Capital net', 'Inconnue', 'Heures'] } });
-ok(bu.donnees.variables[0].unite === 'min' && bu.donnees.but.variable === 'Heures' && bu.donnees.but.cible === 40 && bu.donnees.but.date === '2027-06-01', 'unité et but enregistrés (UN seul but)');
+ok(bu.donnees.variables[0].unite === 'minutes' && bu.donnees.but.variable === 'Heures' && bu.donnees.but.cible === 40 && bu.donnees.but.date === '2027-06-01', 'unité et but enregistrés (UN seul but)');
 ok(JSON.stringify(bu.donnees.priorite) === '["Capital net","Heures"]', 'priorité : ordre gardé, variable inconnue écartée');
 { const bf = M.creer(A, { nom: 'But faux', donnees: { variables: [{ nom: 'X', formule: '1' }], but: { volet: 'temps', variable: 'Autre', cible: 5 } } }).donnees.but; ok(bf && bf.cible === 5 && bf.variable === undefined && bf.volet === undefined, 'but : une cible dans l’unité Y ; une variable absente de l’ancien format est ignorée'); }
 const un = M.creer(A, { nom: 'Avec unités', donnees: { variables: [{ nom: 'Heures', formule: '2' }], unites: { y: { t: 'heure', u: 'heures' }, x: { t: 'heure', u: 'j' } } } });
@@ -63,7 +63,7 @@ M.supprimer(B2, ft[0].id);
 ok(M.lister(B2).every((m) => m.nom !== 'Feuille de temps'), 'supprimé, il ne revient pas');
 // but : sa propre unité, indépendante de l'ordonnée ; anciens buts sans unité inchangés (S6)
 { const mk = (but) => M.creer(A, { nom: 'But ' + JSON.stringify(but).length + Math.random(), donnees: { variables: [{ nom: 'X', formule: '1' }], unites: { y: { t: 'devise', u: '$' } }, but } }).donnees.but;
-  const b1 = mk({ cible: 100, unite: 'clients', date: '2027-01-01' }); ok(b1 && b1.cible === 100 && b1.unite === 'clients' && b1.date === '2027-01-01', 'but en clients sur une ordonnée en $ (unités indépendantes)');
+  const b1 = mk({ cible: 100, unite: 'pers.', date: '2027-01-01' }); ok(b1 && b1.cible === 100 && b1.unite === 'pers.' && b1.date === '2027-01-01', 'but en pers. sur une ordonnée en $ (unités indépendantes)');
   const b2 = mk({ cible: '2031-06-01', unite: 'Date' }); ok(b2 && b2.cible === '2031-06-01' && b2.unite === 'Date' && !b2.date, 'but daté : la cible est une date');
   const b3 = mk({ cible: 5000 }); ok(b3 && b3.cible === 5000 && b3.unite === undefined, 'ancien but sans unité : valeurs inchangées (unité de l’ordonnée par défaut)');
   ok(mk({ cible: 'pas une date', unite: 'Date' }) === undefined, 'but daté avec une cible qui n’est pas une date : refusé');
