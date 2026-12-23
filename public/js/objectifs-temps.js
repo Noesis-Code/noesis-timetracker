@@ -990,18 +990,23 @@
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
     var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
     function hasVal() { return (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; }); }
-    function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', !hasVal()); kick(); }
-    scPut(m);
-    var ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true });
+    function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); kick(); }
+    scPut(m); var ed = null, etapeBar = 0;
+    function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
+      if (etapeBar === n && bibBarEl && bibBarEl.classList.contains('on')) { changed(); return; } etapeBar = n;
+      if (n === 1) bibBar(tr('Suivant'), false, function () { if (ed.unitsOk()) ed.suivant(); }, true);
+      else bibBar(tr('Afficher'), false, function () {
+        if (!hasVal()) return; // rien dans le tableau : bouton grisé (R35)
+        TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
+      }, true);
+      changed();
+    }
+    ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true, onEtape: function (n) { if (ed) barre(n); } });
     var body = [ed.node, msg];
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', '', body, null);
     shTitle.classList.add('otTitleSearch'); shTitle.appendChild(ed.titre); // le nom prend la place de la recherche, à gauche de la croix
-    bibBar(tr('Afficher'), false, function () {
-      if (!hasVal()) return; // rien dans le tableau : bouton grisé (R35)
-      TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
-    }, true);
-    changed();
+    barre(ed.etape());
   }
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
   var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="capital"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];

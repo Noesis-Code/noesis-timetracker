@@ -253,8 +253,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scIn:focus { outline: 0; }
 .scDash { color: var(--text-light); opacity: .55; }
 .scChevCell, .scRemoveCell { justify-content: center; padding: 0; }
-.scChevBtn { width: 28px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-light); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.scChevBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .scDetail { margin-left: 12px; min-height: 36px; background: rgba(243, 238, 232, .03); font-size: 12px; color: var(--text-light); } /* détails de la variable : en retrait, fond plus léger, texte plus petit */
 .scDetail .scCell { min-height: 36px; }
 .scDetail .scName { color: var(--text-light); }
@@ -283,7 +281,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otFreqTxt { display: inline-flex; align-items: center; gap: 1px; }
 .scName { gap: 0; }
 .scNm { min-width: 0; flex: 0 1 auto; display: block; }
-.scName .scChevBtn { flex: none; }
 .otBibBar.cmpBtn { width: auto; min-height: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0 22px; border-radius: calc(var(--bar-h, 52px) / 2); } /* bouton violet standard (R35) posé à gauche du N */
 .otBibBar.cmpBtn .otBibBarMk { color: inherit; }
 .otLibGrid + .otLabel { padding-top: 16px; }
