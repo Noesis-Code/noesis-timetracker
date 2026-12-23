@@ -24,6 +24,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 ## Sous-dossiers
 - `regles/` : règles de travail (`regles-rangement`, `brief-chantier`, `boucle-veille`, `modele-tache`, `intentions`) ; `efvp-horaire.md` (projet d'EFVP Loi 25 du module Horaire, à signer).
 - `audits/` : audits, benchmarks, écarts de design, performance, fiabilité, sécurité, accessibilité, fuseaux, PWA.
+- `audits/qualite-staging-2026-12-23.md` : audit de qualité de tous les modules de staging (23 déc. 2026) : arrêts, défauts par gravité, santé des tests, parcours 390/360 px ; synthèse : `produit/qualite-staging.md`.
 - `audits/verification-navigateur-arbre.md` : vérification navigateur (Chrome + CDP) de l’arbre des objectifs : décalage de page, nombre de lignes, semaine courante (scripts `scripts/verif-*.js`).
 - `audits/checklist-feuille-courriel.md` : checklist R1–R36 / F1–F5 de la feuille « Continuer avec » (courriel, code, mot de passe dans la même feuille, 10 déc. 2026), captures dans `audits/captures-feuille-courriel/`.
 - `audits/checklist-connexion-code-courriel.md` : checklist R1–R30 / F1–F5 de la connexion par courriel + code (10 déc. 2026), captures dans `audits/captures-connexion-code/`.
