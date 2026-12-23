@@ -155,6 +155,7 @@ P.capitale_payouts = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; //
 P.capitale_payout_lines = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // répartition validée d'une paie (type, destination, montant)
 P.capitale_salarie = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 6 : retenues, heures supplémentaires, congés payés par activité
 P.capitale_banque_heures = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 6 : banque d'heures (entrées et sorties manuelles)
+P.capitale_versements = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 8 : versements à soi d'un Projet (revenu provisoire, répartition validée), liés à une écriture du journal
 P.capitale_prefs = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 5 : réglages globaux (arrondi, période, couleur, activités liées)
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
 P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
@@ -243,6 +244,8 @@ for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
 // Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
 db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
+// Versement à soi (Capitale, lot 8) : celui de B vise l'écriture de B (celle de A disparaît avec A, son versement avec elle : voulu).
+db.prepare('UPDATE capitale_versements SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // Répartition d'une paie (Capitale, lot 3) : la ligne de B vise la paie de B (celle de A disparaît avec A, ses lignes avec elle : voulu).
 db.prepare('UPDATE capitale_payout_lines SET payoutId = (SELECT id FROM capitale_payouts WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // pièce jointe de discussion de A avec un vrai fichier sur disque
