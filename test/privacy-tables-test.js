@@ -134,6 +134,9 @@ P.compta_entries = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // factures importées (fichier conservé), exportées en base64
+// Comptabilité, lot 7 (facturation) : fiches clients, factures et soumissions, mentions de l'activité ; rien de stocké en fichier (le PDF est généré à la volée).
+for (const t of ['compta_biz', 'compta_clients', 'compta_docs']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
+P.compta_doc_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.patrimoine_accounts = { cols: ['userId'], erase: 'cascade', exp: 'patrimoine' }; // comptes et actifs personnels du volet Capital
 P.patrimoine_shares = { cols: ['ownerId', 'toUserId'], erase: 'cascade', exp: 'patrimoine' }; // partages (consentement daté), exportés côté propriétaire
 P.patrimoine_share_accounts = { cols: [], erase: 'via', exp: 'patrimoine' };

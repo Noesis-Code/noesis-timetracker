@@ -8,14 +8,16 @@ const c = require('../lib/compta');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use('/compta', (req, res, next) => {
+function guard(req, res, next) {
   const raw = req.method === 'GET' ? req.query.activityId : (req.body || {}).activityId !== undefined ? req.body.activityId : req.query.activityId;
   const aid = typeof raw === 'number' ? raw : (/^\d{1,12}$/.test(String(raw)) ? Number(raw) : NaN);
   if (!Number.isInteger(aid) || aid <= 0) return res.status(400).json({ error: 'Activité invalide.' });
   if (!c.activityAllowed(req.userId, aid)) return res.status(403).json({ error: 'La comptabilité n\'est pas activée pour cette activité.', code: 'compta_off' });
   req.aid = aid;
   next();
-});
+}
+router.use('/compta', guard);
+router.guard = guard; // réutilisé par compta-factures.js (mêmes contrôles : activité membre et Comptabilité allumée)
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {

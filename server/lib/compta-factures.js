@@ -1,0 +1,288 @@
+// Comptabilité, lot 7 « Facturation aux clients » (23 déc. 2026) : fiches clients, factures (PDF imprimable), suivi des paiements, soumissions.
+// Logique pure + SQL ; les routes (server/routes/compta-factures.js) valident l'entrée. Tout est filtré par (userId, activityId), montants en cents entiers.
+// Règles : numéro continu par activité et par année (F-AAAA-001 / S-AAAA-001), attribué à l'ÉMISSION, jamais réutilisé (une facture annulée garde son numéro) ;
+// une facture émise ne se modifie plus (correction = annulation + nouvelle facture) ; l'émission inscrit la vente au journal (D 1100 / C 4000, 2200, 2210) avec le
+// même moteur de taxes et les mêmes verrous de mois que compta.js ; une soumission ne touche jamais le journal. Aucun numéro ni texte légal inventé : le PDF ne
+// porte que les mentions saisies par l'utilisateur. Aucun envoi à un tiers (la relance est un texte à copier). Tables : ON DELETE CASCADE vers users (Loi 25).
+const db = require('../db');
+const c = require('./compta');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS compta_biz (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  name TEXT NOT NULL DEFAULT '',
+  address TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  tpsNo TEXT NOT NULL DEFAULT '',
+  tvqNo TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (userId, activityId)
+);
+CREATE TABLE IF NOT EXISTS compta_clients (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  address TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  taxNo TEXT NOT NULL DEFAULT '',
+  archived INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_compta_clients_user ON compta_clients(userId, activityId);
+CREATE TABLE IF NOT EXISTS compta_docs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  clientId INTEGER NOT NULL,
+  number TEXT,
+  year INTEGER,
+  seq INTEGER,
+  status TEXT NOT NULL,
+  date TEXT NOT NULL,
+  dueDate TEXT NOT NULL,
+  taxMode TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  entryId INTEGER,
+  sourceId INTEGER,
+  invoiceId INTEGER,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_compta_docs_user ON compta_docs(userId, activityId, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_compta_docs_seq ON compta_docs(userId, activityId, kind, year, seq) WHERE seq IS NOT NULL;
+CREATE TABLE IF NOT EXISTS compta_doc_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  docId INTEGER NOT NULL REFERENCES compta_docs(id) ON DELETE CASCADE,
+  pos INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  qtyMilli INTEGER NOT NULL,
+  unitCents INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_compta_doc_lines_doc ON compta_doc_lines(docId);
+`);
+
+const fail = c.fail;
+const MAX_LINES = 50;
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+// ----- Mentions de l'activité (nom, adresse, n° TPS / TVQ saisis par l'utilisateur ; rien n'est prérempli) -----
+function getBiz(userId, aid) {
+  const r = db.prepare('SELECT name, address, email, tpsNo, tvqNo FROM compta_biz WHERE userId = ? AND activityId = ?').get(userId, aid);
+  return r ? { name: r.name, address: r.address, email: r.email, tpsNo: r.tpsNo, tvqNo: r.tvqNo } : { name: '', address: '', email: '', tpsNo: '', tvqNo: '' };
+}
+function setBiz(userId, aid, b) {
+  db.prepare(`INSERT INTO compta_biz (userId, activityId, name, address, email, tpsNo, tvqNo) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(userId, activityId) DO UPDATE SET name = excluded.name, address = excluded.address, email = excluded.email, tpsNo = excluded.tpsNo, tvqNo = excluded.tvqNo`)
+    .run(userId, aid, b.name, b.address, b.email, b.tpsNo, b.tvqNo);
+  return getBiz(userId, aid);
+}
+
+// ----- Clients -----
+const clientView = (r) => ({ id: r.id, name: r.name, address: r.address, email: r.email, taxNo: r.taxNo, archived: r.archived === 1, docs: db.prepare('SELECT COUNT(*) AS n FROM compta_docs WHERE userId = ? AND activityId = ? AND clientId = ?').get(r.userId, r.activityId, r.id).n });
+function loadClient(userId, aid, id) {
+  const r = db.prepare('SELECT * FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(id, userId, aid);
+  if (!r) fail(404, 'Client introuvable.');
+  return r;
+}
+function listClients(userId, aid) { return db.prepare('SELECT * FROM compta_clients WHERE userId = ? AND activityId = ? ORDER BY archived, name COLLATE NOCASE, id').all(userId, aid).map(clientView); }
+function createClient(userId, aid, b) {
+  const r = db.prepare('INSERT INTO compta_clients (userId, activityId, name, address, email, taxNo, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, aid, b.name, b.address, b.email, b.taxNo, new Date().toISOString());
+  return clientView(loadClient(userId, aid, Number(r.lastInsertRowid)));
+}
+function updateClient(userId, aid, id, b) {
+  loadClient(userId, aid, id);
+  db.prepare('UPDATE compta_clients SET name = ?, address = ?, email = ?, taxNo = ?, archived = ? WHERE id = ? AND userId = ? AND activityId = ?').run(b.name, b.address, b.email, b.taxNo, b.archived ? 1 : 0, id, userId, aid);
+  return clientView(loadClient(userId, aid, id));
+}
+function deleteClient(userId, aid, id) {
+  const r = loadClient(userId, aid, id);
+  if (clientView(r).docs > 0) fail(409, 'Ce client a des factures ou des soumissions : archivez-le plutôt que de le supprimer.', 'client_utilise');
+  db.prepare('DELETE FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').run(id, userId, aid);
+  return { ok: true };
+}
+
+// ----- Documents (facture « inv » et soumission « quo ») -----
+const lineTotal = (qtyMilli, unit) => Math.floor((qtyMilli * unit * 2 + 1000) / 2000); // demi vers le haut, en entiers
+function docView(d) {
+  const cl = db.prepare('SELECT name FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, d.userId, d.activityId);
+  const lines = db.prepare('SELECT description, qtyMilli, unitCents FROM compta_doc_lines WHERE docId = ? ORDER BY pos').all(d.id)
+    .map((l) => ({ description: l.description, qty: l.qtyMilli / 1000, unit: l.unitCents, total: lineTotal(l.qtyMilli, l.unitCents) }));
+  const subtotal = lines.reduce((s, l) => s + l.total, 0), t = c.taxes(subtotal, d.taxMode);
+  let status = d.status, paidOn = null;
+  if (d.kind === 'inv' && d.status === 'emise') {
+    const p = c.activePayment(d.userId, d.activityId, d.entryId);
+    if (p) { status = 'payee'; paidOn = p.date; } else status = d.dueDate < c.today() ? 'retard' : 'recevoir';
+  } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
+  return { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
+    lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId };
+}
+function loadDoc(userId, aid, id, kind) {
+  const d = db.prepare('SELECT * FROM compta_docs WHERE id = ? AND userId = ? AND activityId = ? AND kind = ?').get(id, userId, aid, kind);
+  if (!d) fail(404, kind === 'inv' ? 'Facture introuvable.' : 'Soumission introuvable.');
+  return d;
+}
+function listDocs(userId, aid, kind) {
+  return db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? ORDER BY date DESC, id DESC').all(userId, aid, kind).map(docView);
+}
+function writeLines(docId, lines) {
+  db.prepare('DELETE FROM compta_doc_lines WHERE docId = ?').run(docId);
+  const ins = db.prepare('INSERT INTO compta_doc_lines (docId, pos, description, qtyMilli, unitCents) VALUES (?, ?, ?, ?, ?)');
+  lines.forEach((l, i) => ins.run(docId, i, l.description, l.qtyMilli, l.unitCents));
+}
+// Le total d'un document doit rester > 0 et sous le plafond d'une saisie (mêmes limites que le journal).
+function checkTotal(lines, taxMode) {
+  const sub = lines.reduce((s, l) => s + lineTotal(l.qtyMilli, l.unitCents), 0);
+  if (sub <= 0) fail(400, 'Le total doit être supérieur à 0.');
+  if (c.taxes(sub, taxMode).total > c.MAX_CENTS) fail(400, 'Ce montant est trop élevé.');
+}
+// b : { clientId, date, dueDate, taxMode, notes, lines:[{ description, qtyMilli, unitCents }] } déjà validé par la route.
+function createDoc(userId, aid, kind, b, extra) { return c.tx(() => insertDoc(userId, aid, kind, b, extra)); }
+function insertDoc(userId, aid, kind, b, extra) {
+  const cl = loadClient(userId, aid, b.clientId);
+  if (cl.archived === 1) fail(409, 'Ce client est archivé.', 'client_archive');
+  checkTotal(b.lines, b.taxMode);
+  {
+    const r = db.prepare('INSERT INTO compta_docs (userId, activityId, kind, clientId, status, date, dueDate, taxMode, notes, sourceId, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, aid, kind, b.clientId, kind === 'inv' ? 'brouillon' : 'envoyee', b.date, b.dueDate, b.taxMode, b.notes, (extra && extra.sourceId) || null, new Date().toISOString());
+    const id = Number(r.lastInsertRowid);
+    writeLines(id, b.lines);
+    if (kind === 'quo') assignNumber(userId, aid, id, 'quo', 'S');
+    return docView(loadDoc(userId, aid, id, kind));
+  }
+}
+function assignNumber(userId, aid, id, kind, prefix) {
+  const d = db.prepare('SELECT date FROM compta_docs WHERE id = ?').get(id), year = Number(d.date.slice(0, 4));
+  const m = db.prepare('SELECT MAX(seq) AS m FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? AND year = ?').get(userId, aid, kind, year).m || 0;
+  const seq = m + 1, number = prefix + '-' + year + '-' + String(seq).padStart(3, '0');
+  db.prepare('UPDATE compta_docs SET year = ?, seq = ?, number = ? WHERE id = ?').run(year, seq, number, id);
+  return number;
+}
+function updateInvoice(userId, aid, id, b) {
+  const d = loadDoc(userId, aid, id, 'inv');
+  if (d.status !== 'brouillon') fail(409, 'Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle.', 'facture_emise');
+  const cl = loadClient(userId, aid, b.clientId);
+  if (cl.archived === 1) fail(409, 'Ce client est archivé.', 'client_archive');
+  checkTotal(b.lines, b.taxMode);
+  return c.tx(() => {
+    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, id);
+    writeLines(id, b.lines);
+    return docView(loadDoc(userId, aid, id, 'inv'));
+  });
+}
+function deleteDraft(userId, aid, id) {
+  const d = loadDoc(userId, aid, id, 'inv');
+  if (d.status !== 'brouillon') fail(409, 'Seul un brouillon se supprime : une facture émise garde son numéro (annulez-la).', 'facture_emise');
+  c.tx(() => {
+    db.prepare('UPDATE compta_docs SET invoiceId = NULL WHERE invoiceId = ? AND userId = ? AND activityId = ?').run(id, userId, aid); // la soumission d'origine peut être transformée de nouveau
+    db.prepare('DELETE FROM compta_docs WHERE id = ?').run(id);
+  });
+  return { ok: true };
+}
+
+// Émission : numéro + vente au journal, dans une seule transaction (un refus, comme un mois verrouillé, ne laisse ni numéro ni écriture).
+function issue(userId, aid, id) {
+  const d = loadDoc(userId, aid, id, 'inv');
+  if (d.status !== 'brouillon') fail(409, 'Cette facture est déjà émise.', 'facture_emise');
+  c.assertOpen(userId, aid, d.date);
+  return c.tx(() => {
+    const v = docView(d), cl = loadClient(userId, aid, d.clientId);
+    if (v.total <= 0) fail(400, 'Le total doit être supérieur à 0.');
+    const number = assignNumber(userId, aid, id, 'inv', 'F');
+    const entryId = c.insertEntry(userId, aid, { date: d.date, label: 'Facture ' + number + ' — ' + cl.name, source: 'saisie', type: 'vte', supplier: cl.name, taxMode: d.taxMode },
+      [{ account: '1100', debit: v.total, credit: 0 }, { account: '4000', debit: 0, credit: v.subtotal }, { account: '2200', debit: 0, credit: v.tps }, { account: '2210', debit: 0, credit: v.tvq }]);
+    db.prepare('UPDATE compta_docs SET status = ?, entryId = ? WHERE id = ?').run('emise', entryId, id);
+    return docView(loadDoc(userId, aid, id, 'inv'));
+  });
+}
+// Paiement : écriture liée D 1010 / C 1100 (même mécanisme que le paiement d'un achat : type « pay », linkId = la vente).
+function markPaid(userId, aid, id, date) {
+  const d = loadDoc(userId, aid, id, 'inv');
+  if (d.status !== 'emise') fail(409, d.status === 'annulee' ? 'Cette facture est annulée.' : 'Émettez la facture avant de l’encaisser.');
+  if (c.activePayment(userId, aid, d.entryId)) fail(409, 'Cette facture est déjà payée.');
+  if (date < d.date) fail(400, 'La date de paiement ne peut pas précéder la facture.');
+  c.assertOpen(userId, aid, date);
+  return c.tx(() => {
+    const v = docView(d);
+    c.insertEntry(userId, aid, { date, label: 'Paiement — Facture ' + d.number, source: 'saisie', type: 'pay', supplier: v.clientName, linkId: d.entryId },
+      [{ account: '1010', debit: v.total, credit: 0 }, { account: '1100', debit: 0, credit: v.total }]);
+    return docView(loadDoc(userId, aid, id, 'inv'));
+  });
+}
+// Annulation : écriture inverse de la vente (et du paiement s'il existe) ; la facture garde son numéro et passe à « annulée ».
+function cancelInvoice(userId, aid, id) {
+  const d = loadDoc(userId, aid, id, 'inv');
+  if (d.status === 'annulee') fail(409, 'Cette facture est déjà annulée.');
+  if (d.status === 'brouillon') fail(409, 'Un brouillon se supprime ; l’annulation concerne une facture émise.');
+  return c.tx(() => {
+    const p = c.activePayment(userId, aid, d.entryId); if (p) c.cancelOne(userId, aid, p);
+    c.cancelOne(userId, aid, c.loadEntry(userId, aid, d.entryId));
+    db.prepare('UPDATE compta_docs SET status = ? WHERE id = ?').run('annulee', id);
+    return docView(loadDoc(userId, aid, id, 'inv'));
+  });
+}
+
+// ----- Soumissions -----
+function setQuoteStatus(userId, aid, id, status) {
+  const d = loadDoc(userId, aid, id, 'quo');
+  if (d.invoiceId) fail(409, 'Cette soumission est déjà transformée en facture.', 'soumission_facturee');
+  db.prepare('UPDATE compta_docs SET status = ? WHERE id = ?').run(status, id);
+  return docView(loadDoc(userId, aid, id, 'quo'));
+}
+// « Transformer en facture » : copie client, taxes et lignes dans un brouillon (aucun numéro, aucune écriture) ; la soumission passe à « Acceptée ».
+function quoteToInvoice(userId, aid, id) {
+  const d = loadDoc(userId, aid, id, 'quo'), v = docView(d);
+  if (d.invoiceId) fail(409, 'Cette soumission est déjà transformée en facture.', 'soumission_facturee');
+  if (v.status === 'refusee' || v.status === 'expiree') fail(409, v.status === 'refusee' ? 'Cette soumission est refusée.' : 'Cette soumission est expirée : créez-en une nouvelle.', 'soumission_inactive');
+  return c.tx(() => {
+    const date = c.today();
+    const inv = insertDoc(userId, aid, 'inv', { clientId: d.clientId, date, dueDate: addDays(date, 30), taxMode: d.taxMode, notes: d.notes,
+      lines: v.lines.map((l) => ({ description: l.description, qtyMilli: Math.round(l.qty * 1000), unitCents: l.unit })) }, { sourceId: id });
+    db.prepare('UPDATE compta_docs SET status = ?, invoiceId = ? WHERE id = ?').run('acceptee', inv.id, id);
+    return { invoice: inv, quote: docView(loadDoc(userId, aid, id, 'quo')) };
+  });
+}
+
+// ----- Relance : texte prêt à copier (aucun envoi) -----
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const dateFr = (iso) => Number(iso.slice(8)) + (iso.slice(8) === '01' ? 'er' : '') + ' ' + MOIS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
+const money = (cents) => (cents < 0 ? '−' : '') + (Math.abs(cents) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+function reminder(userId, aid, id) {
+  const d = loadDoc(userId, aid, id, 'inv'), v = docView(d), biz = getBiz(userId, aid);
+  if (v.status !== 'recevoir' && v.status !== 'retard') fail(409, 'Cette facture n’est pas à recevoir.');
+  const late = v.status === 'retard';
+  const text = 'Bonjour ' + v.clientName + ',\n\n'
+    + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + money(v.total) + ', '
+    + (late ? 'est échue depuis le ' + dateFr(v.dueDate) + ' et n’a pas encore été réglée.' : 'arrive à échéance le ' + dateFr(v.dueDate) + '.') + '\n\n'
+    + 'Pourriez-vous nous confirmer la date de paiement ? Si le paiement est déjà parti, merci de ne pas tenir compte de ce message.\n\n'
+    + 'Cordialement,' + (biz.name ? '\n' + biz.name : '');
+  return { text };
+}
+
+// ----- Page imprimable (facture ou soumission) : HTML sobre, sans script ni ressource externe, comme l'export de compta.js (« Imprimer > Enregistrer en PDF ») -----
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const nl = (s) => esc(s).replace(/\n/g, '<br>');
+function printPage(userId, aid, id, kind) {
+  const d = loadDoc(userId, aid, id, kind), v = docView(d), biz = getBiz(userId, aid), cl = loadClient(userId, aid, d.clientId);
+  const isInv = kind === 'inv', title = (isInv ? 'Facture' : 'Soumission') + (v.number ? ' ' + v.number : ' (brouillon)');
+  const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), annulee: 'Annulée' }[v.status]
+    : { envoyee: '', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' }[v.status];
+  const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3">' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
+  const tpsL = 'TPS' + (biz.tpsNo ? ' (n° ' + biz.tpsNo + ')' : ''), tvqL = 'TVQ' + (biz.tvqNo ? ' (n° ' + biz.tvqNo + ')' : '');
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>'
+    + '<style>body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:24px auto;max-width:760px;padding:0 16px}h1{font-size:22px;margin:0}p{margin:2px 0}.mut{color:#444}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px}'
+    + 'table{width:100%;border-collapse:collapse;margin-top:16px}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{font-size:12px;color:#444}.n{text-align:right;white-space:nowrap}.t td{font-weight:700;border-bottom:2px solid #111}'
+    + '.s{display:inline-block;border:2px solid #111;padding:2px 10px;margin-top:8px;font-weight:700}@media print{body{margin:0}.noprint{display:none}}</style></head><body>'
+    + '<p class="noprint mut">Pour enregistrer en PDF : Imprimer, puis « Enregistrer en PDF ».</p>'
+    + '<div class="top"><div><h1>' + esc(title) + '</h1>' + (stamp ? '<p class="s">' + esc(stamp) + '</p>' : '')
+    + '<p class="mut">Date : ' + esc(dateFr(v.date)) + '</p><p class="mut">' + (isInv ? 'Échéance : ' : 'Valide jusqu’au : ') + esc(dateFr(v.dueDate)) + '</p></div>'
+    + '<div>' + (biz.name ? '<p><b>' + esc(biz.name) + '</b></p>' : '') + (biz.address ? '<p>' + nl(biz.address) + '</p>' : '') + (biz.email ? '<p>' + esc(biz.email) + '</p>' : '') + '</div></div>'
+    + '<p class="mut">' + (isInv ? 'Facturé à' : 'Préparée pour') + '</p><p><b>' + esc(cl.name) + '</b></p>' + (cl.address ? '<p>' + nl(cl.address) + '</p>' : '') + (cl.email ? '<p>' + esc(cl.email) + '</p>' : '') + (cl.taxNo ? '<p>N° de taxes : ' + esc(cl.taxNo) + '</p>' : '')
+    + '<table><tr><th>Description</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Montant</th></tr>'
+    + v.lines.map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(String(l.qty).replace('.', ',')) + '</td><td class="n">' + money(l.unit) + '</td><td class="n">' + money(l.total) + '</td></tr>').join('')
+    + row('Sous-total', v.subtotal) + (v.taxMode === 'tps' || v.taxMode === 'tpstvq' ? row(tpsL, v.tps) : '') + (v.taxMode === 'tpstvq' ? row(tvqL, v.tvq) : '') + row('Total', v.total, 't') + '</table>'
+    + (v.notes ? '<p style="margin-top:16px">' + nl(v.notes) + '</p>' : '') + '</body></html>';
+}
+
+module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice,
+  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, MAX_LINES };

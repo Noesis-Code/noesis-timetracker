@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS compta_receipts (
 
 // Plan comptable « Commerce » (comptes utilisés au lot 1).
 const ACCOUNTS = {
-  '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières',
+  '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1100': 'Comptes clients', '1200': 'Stocks de matières',
   '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre',
   '3000': 'Capital', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse',
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
@@ -209,6 +209,7 @@ function view(e) {
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
   if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; }
+  if (e.type === 'vte') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; } // vente d'une facture client (compta-factures.js)
   return out;
 }
 
@@ -261,6 +262,7 @@ function cancelOne(userId, aid, e) {
 function cancel(userId, aid, id) {
   return tx(() => {
     const e = loadEntry(userId, aid, id);
+    if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
     if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(userId, aid, id); if (p) cancelOne(userId, aid, p); }
     cancelOne(userId, aid, e);
     return view(loadEntry(userId, aid, id));
@@ -381,7 +383,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function exportSaisies(userId, aid, r) {
@@ -424,4 +426,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES };
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+  tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
