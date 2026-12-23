@@ -61,7 +61,7 @@ const near = (a, b) => Math.abs(a - b) <= 0.011;
 const keysOf = (v, out = new Set()) => { if (Array.isArray(v)) v.forEach((x) => keysOf(x, out)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.add(k); keysOf(x, out); } return out; };
 const MONEY = /cents$|^quantity$|^qty$|^total|^value$|^price$|^cost$|^amount|^gain$|^balance/i;
 const moneyKeys = (v) => [...keysOf(v)].filter((k) => MONEY.test(k));
-const delayed = (h) => calc.todayMontreal(new Date(Date.now() - h * 3600e3));
+const delayed = (h) => { const d = calc.todayMontreal(new Date(Date.now() - h * 3600e3)); return h > 0 ? calc.addDays(d, -1) : d; }; // règle prudente : au moins h heures de délai
 
 (async () => {
   await new Promise((r) => srv.once('listening', r));
@@ -125,9 +125,10 @@ const delayed = (h) => calc.todayMontreal(new Date(Date.now() - h * 3600e3));
     let v = await syms(0);
     assert(v.asOf === delayed(0) && v.delayHours === 0 && v.positions.map((p) => p.symbol).sort().join() === 'AAA,BBB,CCC,DDD', 'délai 0 : tout, y compris l’achat d’aujourd’hui');
     v = await syms(24);
-    const exp24 = ['AAA', 'BBB', 'CCC', 'DDD'].filter((s) => s !== 'CCC' || D(0) <= delayed(24));
-    assert(v.asOf === delayed(24) && v.positions.map((p) => p.symbol).sort().join() === exp24.join() && !v.positions.some((p) => p.symbol === 'CCC' && delayed(24) < D(0)), 'délai 24 h : l’achat d’aujourd’hui est masqué');
-    assert(near(sum(v.positions, (p) => p.weightPct), 100) && v.positions.find((p) => p.symbol === 'AAA').valueCents === 200000, 'délai 24 h : % recalculés sur la vue retardée, prix connu à cette date');
+    // Règle prudente : delayed(24) = D(2) (jour précédant celui de maintenant moins 24 h) ; BBB (hier) et CCC (aujourd'hui) sont donc masqués.
+    const exp24 = ['AAA', 'DDD'];
+    assert(v.asOf === delayed(24) && v.positions.map((p) => p.symbol).sort().join() === exp24.join(), 'délai 24 h : les achats d’aujourd’hui et d’hier sont masqués (le délai réel est d’au moins 24 h)');
+    assert(near(sum(v.positions, (p) => p.weightPct), 100) && v.positions.find((p) => p.symbol === 'AAA').valueCents === 100000, 'délai 24 h : % recalculés sur la vue retardée, prix connu à cette date (celui de D(1) n’est pas encore visible)');
     v = await syms(48);
     const has48 = v.positions.map((p) => p.symbol).sort().join();
     assert(v.asOf === delayed(48) && !v.positions.some((p) => p.symbol === 'CCC') && !v.positions.some((p) => p.symbol === 'BBB') && has48 === 'AAA,DDD', 'délai 48 h : achats d’hier et d’aujourd’hui masqués (' + has48 + ')');

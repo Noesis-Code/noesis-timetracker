@@ -119,7 +119,7 @@ function cleanName(v) {
   return s;
 }
 const parseList = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch (e) { return []; } };
-const key = (v) => String(v).trim().toLowerCase();
+const key = (v) => String(v).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); // insensible à la casse ET aux accents (« Energie » masque « Énergie »)
 function cleanHidden(v, kind) {
   if (!Array.isArray(v) || v.length > MAX_HIDDEN) throw new Trade2Error(400, kind === 'symbol' ? 'Liste de positions masquées invalide (200 au plus).' : 'Liste de secteurs masqués invalide (200 au plus).');
   const seen = new Set(), out = [];
@@ -276,8 +276,9 @@ function access(userId, publicId) {
   const cfg = effective(db.prepare('SELECT hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion FROM trade2_experts WHERE userId = ?').get(e.userId));
   return Object.assign({ userId: e.userId, publicId, displayName: e.displayName }, cfg);
 }
-// Date limite de la vue retardée : jour (America/Montreal) de l'instant « maintenant moins delayHours heures » ; granularité au JOUR, un achat daté de ce jour est inclus.
-const limitDate = (delayHours, now) => calc.todayMontreal(new Date((now ? now.getTime() : Date.now()) - delayHours * 3600e3));
+// Date limite de la vue retardée (America/Montreal, granularité au JOUR). Règle PRUDENTE : le délai réel est TOUJOURS d'au moins delayHours (un achat n'a qu'une date, pas d'heure) ;
+// on prend donc le jour qui précède le jour de « maintenant moins delayHours heures » (délai 24 h : un achat du jour D devient visible le jour D+2 à 00 h, soit entre 24 h et 48 h). Délai 0 : vue actuelle.
+const limitDate = (delayHours, now) => { const d = calc.todayMontreal(new Date((now ? now.getTime() : Date.now()) - delayHours * 3600e3)); return delayHours > 0 ? calc.addDays(d, -1) : d; };
 const scopeOf = (cfg, now) => ({ asOf: limitDate(cfg.delayHours, now), hiddenSymbols: new Set(cfg.hiddenSymbols.map(key)), hiddenSectors: new Set(cfg.hiddenSectors.map(key)) });
 
 // ---- Données d'un portefeuille (positions seulement, une ligne par symbole tous comptes confondus) ----
