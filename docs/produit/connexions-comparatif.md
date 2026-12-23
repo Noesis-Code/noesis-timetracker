@@ -24,11 +24,14 @@ Demande de Gaspard : connecter très facilement Meta Business, Questrade et un c
 - Versions courantes : Graph API et Marketing API v25.0 (annonce du 18 févr. 2026). Produits : Facebook, Instagram, Messenger, WhatsApp, Threads, publicités.
 - WhatsApp : « Embedded Signup v4 » simplifie l'inscription d'une entreprise cliente (blogue du 3 déc. 2025) : piste pour un parcours très simple.
 - « Login with Facebook » : bêta ouverte depuis le 27 août 2026 (connexion en un geste) ; à lire avant de choisir.
-- Cette page ne dit rien des permissions, de la revue d'application, de la vérification d'entreprise, des jetons ni des prix.
+- **Vérification d'entreprise** (page « Business Verification », mise à jour le 7 juill. 2023, collée par Gaspard le 23 déc.) : obligatoire pour l'« accès avancé » aux permissions et pour toute application dont les utilisateurs sont d'AUTRES entreprises ; sans elle, ces utilisateurs ne peuvent pas accorder les permissions et les fonctions restent inactives.
+- Sans vérification : seuls les comptes ayant un rôle sur l'application (administrateur, développeur, testeur) peuvent s'en servir : suffisant pour tester sur staging avec nos propres comptes.
+- Marche à suivre : relier l'application à une entreprise dans le tableau de bord, puis un administrateur de l'entreprise fait la vérification dans Business Manager. Documents exigés, délai, coût : non sur la page (renvoi à l'aide Business Manager).
+- Les pages d'accueil et de vérification ne disent rien des permissions, de la revue d'application, des jetons ni des prix.
 
 ## Non vérifié (site illisible depuis cette session)
 - **Questrade** (suite) : limites de débit, portées exactes, taux de change USD, environnement d'essai.
-- **Meta Business** : permissions, revue d'application, vérification d'entreprise, jetons, prix WhatsApp : pages précises à fournir.
+- **Meta Business** : permissions, revue d'application, jetons, prix WhatsApp, documents et délai de la vérification : pages à fournir.
 - **Cadre canadien de la banque axée sur le consommateur** (canada.ca) : délai dépassé. Wealthsimple, Interactive Brokers : non cherchés.
 
 ## Arrêts avant tout code
