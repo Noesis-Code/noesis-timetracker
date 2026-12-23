@@ -87,7 +87,9 @@
         i.addEventListener('input', function () { set(i.value, true); });
         i.addEventListener('blur', function () { set(i.value); show(); changed(); });
         i.addEventListener('keydown', function (e) { if (e.key === 'Enter') i.blur(); });
-        cell.appendChild(i); i.focus(); if (i.select) i.select();
+        cell.appendChild(i); i.focus();
+        if (!numeric && kind !== 'date' && i.setSelectionRange) { i.setSelectionRange(0, 0); i.scrollLeft = 0; } // un nom : le curseur se place au DÉBUT du texte (à gauche)
+        else if (i.select) i.select();
       });
       show();
     }
