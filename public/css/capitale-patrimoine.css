@@ -33,3 +33,4 @@
 .comptaList > .comptaInline.capShareDetail { padding-top: 56px; }
 .capShareDetail .comptaRow b { white-space: nowrap; overflow-wrap: normal; }
 .capShareDetail .comptaRow span { min-width: 0; overflow-wrap: anywhere; }
+.capShareDetail .comptaRow { padding-block: 4px; } /* un nom de compte sur deux lignes ne colle pas à la ligne suivante */

@@ -4,7 +4,7 @@ Captures réelles 390 et 360 px, `avant-*` (staging) et `apres-*`. R30 : plan vi
 `a` Comptes et actifs avec un bien immobilier ; `b` page Partager mon patrimoine ; `c` partageur (niveau par compte, types inclus : un interrupteur `toggleRow` par type) ; `d` partagé (Montant et % mélangés).
 
 Checklist (coché = respecté ; N/A = justifié)
-- R1 [x] action principale Enregistrer en violet. R2 [x] formulaire déroulé sur place, groupes repliables par le déroulement. R3 [x] groupes séparés par l'espace. R4 [x] retrait du partage en croix rouge, en coin.
+- R1 [x] action principale Enregistrer en violet. R2 [x] types repliés par défaut (affichés seulement si « Inclure automatiquement… » est activé) ; la liste des comptes dépend de l'utilisateur. R3 [x] groupes séparés par l'espace. R4 [x] retrait du partage en croix rouge, en coin.
 - R5 [x] mots courts (Montant, %, Immobilier). R6 [x] espacements 8/12/16/24. R7 [x] cibles 44 px, texte ≥ 13 px. R8 [x] niveau par défaut = celui du partage. R9 [x] rien d'ajouté hors demande.
 - R10 [x] captures 390 et 360 px jointes. R11 [x] palette violette. R12 [x] seul le rouge de retrait. R13 [x] croix en haut à droite, plus de chevauchement du montant.
 - R14 [x] verre `.cmpGlass` existant. R15 [x] icônes inchangées. R16 [N/A] aucune couleur d'activité. R17 [N/A] aucun verre fort ajouté. R18 [N/A] barre des volets inchangée. R19 [N/A] pas de Réglages.
