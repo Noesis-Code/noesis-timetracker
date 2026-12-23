@@ -47,18 +47,13 @@
 .comptaFileRm { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--danger); cursor: pointer; }
 .comptaFileAside { color: var(--text-light); padding: 0 4px; }
 
-/* Pilule d'accès (15 déc. 2026) : .tasksFilterRow réduit à l'avatar + un bouton (onglet Objectifs, js/compta.js) ; seul le trait fin après l'avatar est propre à ce cas (même position que celui de « Tous »). */
-.comptaPillBtn { width: 124px; justify-content: center; text-align: center; } /* même largeur pour « Comptabilité » et « Objectifs » */
-.comptaPillBtn::after { content: none; } /* pas de flèche : un seul bouton, aucun panneau (comme « Rendez-vous ») */
-
 /* Outils (17 déc. 2026) : pilule dans #tabbarSlot (mode « compta », js/barre-volets.js), à droite du « + » qui garde sa place ; la carte s'ouvre juste au-dessus, alignée sur la pilule. */
 .tabbarOutils { position: absolute; inset: 0; display: none; pointer-events: auto; }
 .tabbarSlot[data-mode="compta"] > .tabbarOutils { display: block; animation: swatchPop .22s ease-out; }
-.tabbarOutilsBtn { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tabbarOutilsBtn { position: absolute; right: 0; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); box-sizing: border-box; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; } /* 23 déc. 2026 (Gaspard) : symbole dans un cercle de 44 px, un peu plus petit que la bulle de l'IA (52 px), placé à droite du pied de barre */
 .tabbarOutilsBtn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-.tabbarOutils.open .tabbarOutilsBtn { background: var(--purple); color: var(--on-action); font-weight: 600; } /* ouvert : violet d'action (R1, R11) */
-.tabbarOutilsChev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
-.tabbarOutils.open .tabbarOutilsChev { transform: rotate(180deg); }
+.tabbarOutils.open .tabbarOutilsBtn { background: var(--purple); color: var(--on-action); } /* ouvert : violet d'action (R1, R11) */
+.tabbarOutilsIcon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .comptaTools { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); box-sizing: border-box; display: none; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-lg); max-height: calc(100dvh - 240px); overflow-y: auto; }
 .tabbarOutils.open .comptaTools { display: flex; animation: swatchPop .22s ease-out; transform-origin: bottom right; }
 .comptaTools .cmpBlockTitle { padding: 0; font-weight: 400; color: var(--text-light); }

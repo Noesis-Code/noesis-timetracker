@@ -8,6 +8,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `docs/produit/capitale-fonctionnement.html` : carte du fonctionnement global de Capitale (flux, impacts, objectifs, besoins, limites, décisions à trancher), 20 déc. 2026
 - `docs/produit/comptabilite-extraction.md` : conception de l'extraction de la Comptabilité hors du volet Capital (trois modules, type d'activité Perso/Salarié/Projet, inventaire, lots), 22 déc. 2026 ; lot 1 (type d'activité, volets séparés) codé
 - `docs/produit/comptabilite-besoins.md` : besoins par type d'activité (Perso, Salarié, Projet) pour Capitale et la Comptabilité, 22 déc. 2026, aucun code
+- `compta/` : `outils-cercle-2026-12-23.md` (écran Comptabilité : Outils en cercle, pilule Objectifs retirée), captures 390 et 360 px.
 - `docs/produit/capitale-visuels/` : images du parcours Capitale appliqué au staging (index.html, 57 images 390 px, legendes.json), 22 déc. 2026
 - `docs/produit/connexions-exterieures.md` (+ `-courtiers`, `-acces`, `-services`) : inventaire des connexions extérieures lu dans le code (Questrade, calendriers, connexion, IA/MCP, Stripe, push, courriel), constats de sécurité et Loi 25, 23 déc. 2026, aucun code
 - `docs/produit/file-attente.md` + `.claude/agents/coordinateur-gaspard.md` : coordinateur de Gaspard (staging seulement, file d'attente par fichiers, garde `scripts/gaspard-garde.js`).

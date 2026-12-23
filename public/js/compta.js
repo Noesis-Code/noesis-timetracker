@@ -2,7 +2,7 @@
  * (fiche de l'activité, app.js : type « Projet » ; activities.comptaOn) a SA comptabilité : journal, mois verrouillés et chiffres séparés. Le volet n'existe dans la barre que si au moins
  * une activité l'a allumée (TMT.compta.hasAny, lu par modules.js tabOn) ; avec plusieurs, la puce d'en-tête permet de choisir l'activité, avec une seule rien n'est proposé.
  * Accès (15 déc. 2026, Gaspard) : AUCUN bouton dans la barre des volets ; une pilule (composant .tasksFilterRow de l'onglet Tâches, réduite à l'avatar + un bouton) en haut de l'onglet Objectifs
- * affiche « Comptabilité » et ouvre cet écran ; dans l'écran elle affiche « Objectifs » et ramène à la vue Objectifs (voir « Pilule d'accès » plus bas).
+ * (pilule retirée le 23 déc. 2026 : plus aucun lien vers Objectifs dans l'écran).
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
  * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
  * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
@@ -472,9 +472,9 @@
   // La pilule vit dans #tabbarSlot (à la place de la pilule des volets repliée, mode « compta » de barre-volets.js) ; elle n'est affichée que dans l'écran Comptabilité, barre repliée.
   var toolsOpen = false, tools = el('div', 'tabbarOutils'), toolsBtn = el('button', 'tabbarOutilsBtn'), card = el('div', 'comptaTools cmpGlass'), toolsSeg = el('div', 'cmpSeg'), qMsg = el('p', 'comptaDetailSub comptaToolsMsg'), qTimer = 0;
   toolsBtn.type = 'button'; toolsBtn.setAttribute('aria-expanded', 'false'); toolsBtn.setAttribute('aria-controls', 'comptaToolsCard');
-  toolsBtn.appendChild(el('span', null, tr('Outils')));
-  var chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 24 24'); chev.setAttribute('aria-hidden', 'true'); chev.setAttribute('class', 'tabbarOutilsChev');
-  var chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); chevPath.setAttribute('d', 'M6 15l6-6 6 6'); chev.appendChild(chevPath); toolsBtn.appendChild(chev);
+  toolsBtn.setAttribute('aria-label', tr('Outils')); toolsBtn.setAttribute('title', tr('Outils'));
+  var toolIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); toolIcon.setAttribute('viewBox', '0 0 24 24'); toolIcon.setAttribute('aria-hidden', 'true'); toolIcon.setAttribute('class', 'tabbarOutilsIcon');
+  var toolPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); toolPath.setAttribute('d', 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'); toolIcon.appendChild(toolPath); toolsBtn.appendChild(toolIcon);
   card.id = 'comptaToolsCard';
   card.appendChild(el('p', 'cmpBlockTitle', tr('Comparer avec la période précédente')));
   toolsSeg.setAttribute('role', 'group'); toolsSeg.setAttribute('aria-label', tr('Comparer avec la période précédente'));
@@ -545,24 +545,6 @@
     new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 
-  // ---------- Pilule d'accès (15 déc. 2026) : seule porte d'entrée du module, dans l'onglet Objectifs ----------
-  // Même composant que « profil | Tous | Rendez-vous » (Tâches) : .tasksFilterRow (css/barre-volets.css), réduit à l'avatar et un bouton ; le trait fin est dans css/compta.css.
-  // Visible seulement si hasAny() et si le volet Objectifs est allumé dans la barre (le module garde Objectifs allumé, voir switchTab). Le libellé suit l'écran : « Comptabilité » -> « Objectifs ».
-  var pillRow = el('div', 'tasksFilterRow comptaPill hidden'), pillBtn = el('button', 'caSubProjectBtn tasksFilterBtn comptaPillBtn'); pillBtn.type = 'button';
-  pillRow.appendChild(pillBtn); document.body.appendChild(pillRow);
-  function inModule() { return !root.classList.contains('hidden'); }
-  function paintPill() {
-    var objOn = !!document.querySelector('.tabBtn.active[data-tab="objectives"]');
-    pillRow.classList.toggle('hidden', !(hasAny() && objOn && inModule())); // 19 déc. 2026 : plus de porte d'entrée depuis Objectifs (le tiroir suffit) ; la pilule ne sert que de retour
-    pillBtn.textContent = tr(inModule() ? 'Objectifs' : 'Comptabilité');
-  }
-  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab(inModule() ? 'objectives' : 'compta'); });
-  if (window.MutationObserver) {
-    var po = new MutationObserver(paintPill);
-    po.observe(root, { attributes: true, attributeFilter: ['class'] });
-    document.querySelectorAll('.tabBtn').forEach(function (b) { po.observe(b, { attributes: true, attributeFilter: ['class'] }); });
-  }
-  document.addEventListener('tmt:activites', paintPill); document.addEventListener('tmt:modules', paintPill);
-  paintPill();
+  // 23 déc. 2026 (Gaspard) : la pilule « Objectifs » (retour vers la vue Objectifs) est retirée ; le tiroir des volets suffit pour quitter l'écran.
   TMT.compta = { hasAny: hasAny };
 })();
