@@ -35,3 +35,9 @@ Bandeau dans Paramètres de Trade > Partage tant que le mode est actif : « Mode
 
 ## Vocabulaire
 - « Devenir expert » (Trade, abonnés, positions) ≠ « Partager mon patrimoine » (Capitale, une personne, comptes). Réglages indépendants : l'un n'active jamais l'autre.
+
+## Éléments affichés en plus du texte ci-dessus (à valider aussi)
+- Bloc « Vos réglages » (en tête de l'écran) : mode, montants ou pourcentages, délai (« aucun délai » si 0), nombre de secteurs et de positions masqués.
+- Boutons : « Activer le mode expert » (première activation), « Confirmer et enregistrer » (expert déjà actif qui change un réglage sensible), « Confirmer » (lecture de l'avertissement par un ancien expert), « Annuler ».
+- Délai 0 : « vos abonnés voient votre portefeuille sans délai (réglable). »
+

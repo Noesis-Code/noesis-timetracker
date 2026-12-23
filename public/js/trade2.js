@@ -1134,9 +1134,9 @@
     m.body.appendChild(el('p', 't2Note', 'Vos abonnés voient vos positions et votre nom d’affichage, jamais votre nom de famille ni vos données personnelles.'));
   }
   // ---------- Mode expert contrôlé (lot 7b, 23 déc. 2026) : réglages en 2 temps puis avertissement ----------
-  // Texte de l'avertissement : docs/trade/mode-expert-avertissement.md (version 1, validé). La version envoyée au serveur est celle de GET /expert/settings (exposureAckVersion).
+  // Texte de l'avertissement : docs/trade/mode-expert-avertissement.md (version 1, proposition : validation d'Émilien requise avant staging). La version envoyée au serveur est celle de GET /expert/settings (exposureAckVersion).
   var DELAYS = [[0, '0 h'], [24, '24 h'], [48, '48 h'], [168, '7 jours'], [720, '30 jours']];
-  function hoursText(h) { return h + NB + (h > 1 ? 'heures' : 'heure'); }
+  function hoursText(h) { return h === 0 ? 'aucun délai' : h + NB + (h > 1 ? 'heures' : 'heure'); }
   function nk(v) { return String(v).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); } // même comparaison que le serveur : sans casse ni accents
   function countText(n, one, many) { return n + NB + (n > 1 ? many : one); }
   function modeText(m) { return m === 'code' ? 'Avec mon code' : 'Sur invitation'; }
@@ -1296,7 +1296,7 @@
       wrap.appendChild(g1);
       var g2 = el('div', 't2Group'); g2.appendChild(el('p', 'cmpBlockTitle', 'Ce qu’ils ne verront jamais'));
       g2.appendChild(bullets(['votre patrimoine, vos autres investissements et vos comptes ;', 'votre jeton Questrade et votre journal de synchronisation ;', 'les positions et les secteurs que vous masquez.'])); wrap.appendChild(g2);
-      wrap.appendChild(lead('Délai :', 'vos abonnés voient votre portefeuille avec un retard de ' + hoursText(nbH) + ' (réglable).'));
+      wrap.appendChild(lead('Délai :', (nbH === 0 ? 'vos abonnés voient votre portefeuille sans délai (réglable).' : 'vos abonnés voient votre portefeuille avec un retard de ' + hoursText(nbH) + ' (réglable).')));
       wrap.appendChild(lead('Mode « Avec mon code » :', 'quiconque possède votre code peut vous suivre sans que vous l’acceptiez. Ne diffusez le code qu’aux personnes de votre choix. Vous pouvez régénérer le code ou retirer un abonné à tout moment ; le retrait est immédiat.'));
       wrap.appendChild(lead('À savoir :', 'ce qu’un abonné a déjà vu peut avoir été noté ou capturé ; il n’est pas possible de le reprendre. Le statut « Expert » reste affiché dans les Paramètres de Trade tant qu’il est actif. Vous pouvez le désactiver à tout moment : vos abonnés sont alors retirés.'));
       var label = !cfg.enabled ? 'Activer le mode expert' : ackOnly ? 'Confirmer' : 'Confirmer et enregistrer';
