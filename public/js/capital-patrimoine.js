@@ -266,12 +266,9 @@
         F.auto = v; if (v && !F.kinds.length) P.accounts.forEach(function (a) { if (F.ids.indexOf(a.id) >= 0 && F.kinds.indexOf(a.kind) < 0) F.kinds.push(a.kind); }); paintForm();
       }));
       if (F.auto) {
-        var chips = el('div', 'capKindChips');
         KINDS.forEach(function (k) {
-          var on = F.kinds.indexOf(k[0]) >= 0, b = el('button', 'capKindChip' + (on ? ' on' : ''), tr(k[1])); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-          b.addEventListener('click', function () { var i = F.kinds.indexOf(k[0]); if (i >= 0) F.kinds.splice(i, 1); else F.kinds.push(k[0]); paintForm(); }); chips.appendChild(b);
+          fs.appendChild(toggleRow(tr(k[1]), F.kinds.indexOf(k[0]) >= 0, function (v) { var n = F.kinds.indexOf(k[0]); if (v && n < 0) F.kinds.push(k[0]); if (!v && n >= 0) F.kinds.splice(n, 1); paintForm(); }));
         });
-        fs.appendChild(chips);
       }
       fs.appendChild(el('p', 'comptaDetailSub', consent()));
       fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
