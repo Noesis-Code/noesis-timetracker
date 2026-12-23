@@ -21,3 +21,4 @@ Maximum 40 lignes (`node scripts/check-fiches.js`).
 - comptabilite-extraction | Gaspard | EN COURS (conception + besoins par type, 22 déc.) | docs/produit/comptabilite-extraction.md | Comptabilité hors de Capital, type d'activité ; aucun code ; accord d'Émilien demandé sur la disposition du volet Capital
 - compta-type-volet | Gaspard | SUR STAGING (23 déc.) | public/, server/ | type d'activité Perso/Salarié/Projet, volet Comptabilité séparé de Capital ; Oui visuel d'Émilien à confirmer
 - capitale-salarie | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Salarié : retenues et net, prévision de paie, heures supplémentaires, congés, banque d'heures
+- compta-facturation | Gaspard | SUR STAGING (23 déc.) | public/, server/ | Comptabilité : factures, clients, soumissions, suivi des paiements ; mentions légales à valider
