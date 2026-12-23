@@ -9,6 +9,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `docs/produit/comptabilite-extraction.md` : conception de l'extraction de la Comptabilité hors du volet Capital (trois modules, type d'activité Perso/Salarié/Projet, inventaire, lots), 22 déc. 2026 ; lot 1 (type d'activité, volets séparés) codé
 - `docs/produit/comptabilite-besoins.md` : besoins par type d'activité (Perso, Salarié, Projet) pour Capitale et la Comptabilité, 22 déc. 2026, aucun code
 - `docs/produit/capitale-visuels/` : images du parcours Capitale appliqué au staging (index.html, 57 images 390 px, legendes.json), 22 déc. 2026
+- `docs/produit/connexions-exterieures.md` (+ `-courtiers`, `-acces`, `-services`) : inventaire des connexions extérieures lu dans le code (Questrade, calendriers, connexion, IA/MCP, Stripe, push, courriel), constats de sécurité et Loi 25, 23 déc. 2026, aucun code
 - `docs/produit/file-attente.md` + `.claude/agents/coordinateur-gaspard.md` : coordinateur de Gaspard (staging seulement, file d'attente par fichiers, garde `scripts/gaspard-garde.js`).
 
 ## Les 6 piliers (à la racine du dépôt, sauf le dernier)
