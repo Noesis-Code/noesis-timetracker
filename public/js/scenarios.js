@@ -1,5 +1,5 @@
 /* Éditeur UNIQUE d'un MODÈLE du Graphique (« Simulation boucle », 22 déc. 2026) : un nom, une courbe tracée, des variables { nom, formule } — aucune date — et jusqu'à 3 SCÉNARIOS (Prudent / Réaliste / Ambitieux) qui imposent chacun leurs nombres aux variables numériques.
-   Utilisé par la Bibliothèque du Graphique (objectifs-temps.js) (objectifs-temps.js) ET par la fenêtre Noèsis (discussion-noesis-modeles.js) : jamais recopié (R29).
+   Utilisé par la Bibliothèque du Graphique (objectifs-temps.js) (objectifs-temps.js) : jamais recopié (R29).
    Le calcul est dans boucle.js ; chaque frappe recalcule et appelle onChange (le Graphique se redessine tout de suite). */
 (function () {
   'use strict';
@@ -9,6 +9,8 @@
   function nb(v) { return Number(v).toLocaleString('fr-CA', { maximumFractionDigits: 2 }); }
 
   var NOMS = ['Prudent', 'Réaliste', 'Ambitieux']; // les 3 scénarios d'un modèle, dans cet ordre
+  var ETIQ = { Prudent: 'Bas', 'Réaliste': 'Moyen', Ambitieux: 'Haut' }; // mots affichés des 3 scénarios (R5 : mêmes mots partout) ; les noms enregistrés ne changent pas
+  function etiq(n) { return tr(ETIQ[n] || n); }
   function vide() { return { id: null, nom: '', donnees: { variables: [{ nom: '', formule: '' }], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
   function estNombre(f) { return NUM.test(String(f == null ? '' : f)); }
@@ -92,7 +94,7 @@
     function table() {
       tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
       var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable')));
-      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', tr(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
+      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
         var c0 = el('span', 'scCell scName'), nm = el('span', 'scNm'); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); c0.appendChild(nm);
@@ -115,7 +117,7 @@
     }
     function draw() {
       box.textContent = '';
-      var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom du modèle'); t.setAttribute('aria-label', tr('Nom du modèle')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
+      var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nouveau modèle'); t.setAttribute('aria-label', tr('Nom du modèle')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
       t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
       tblRef = el('div', 'scTable'); box.appendChild(tblRef); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
@@ -126,5 +128,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre };
   }
-  TMT.scenarios = { cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

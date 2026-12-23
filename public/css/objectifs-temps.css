@@ -241,7 +241,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 :root .otSheet .otTitleSearch input.scTitle:focus { outline: 0; }
 .scTable { display: grid; grid-template-columns: minmax(132px, 2.3fr) repeat(3, minmax(0, .8fr)) 40px; row-gap: 8px; margin-bottom: 12px; }
 .scRow { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 48px; border-radius: 16px; background: var(--glass-calm-bg); }
-.scHeadRow { background: none; min-height: 32px; font-size: 11px; font-weight: 600; color: var(--text); }
+.scHeadRow { background: none; min-height: 20px; margin-bottom: -6px; font-size: 11px; font-weight: 600; color: var(--text); }
 .scCell { min-width: 0; min-height: 44px; padding: 0 4px; display: flex; align-items: center; box-sizing: border-box; }
 .scName { padding-left: 14px; overflow-wrap: anywhere; line-height: 1.2; color: var(--text); overflow: hidden; }
 .scNum { justify-content: flex-end; font-variant-numeric: tabular-nums; color: var(--purple); }
