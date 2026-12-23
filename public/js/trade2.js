@@ -14,7 +14,7 @@
   var ACCOUNTS = [['CELI', 'CELI'], ['REER', 'REER'], ['CELIAPP', 'CELIAPP'], ['AUTRE', 'Autre']];
   var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var TOKEN_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
-  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, experts: { experts: [], pending: [] }, sel: '' };
+  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, experts: { experts: [], pending: [] }, sel: '', mine: null };
   var live = []; // fenêtres ouvertes : { render } ; redessinées après chaque rechargement des données
   var fab = null, msgTimer = 0;
 
@@ -108,6 +108,9 @@
     }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
       if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
       return call('GET', '/api/trade2/experts').then(function (d) { S.experts = { experts: d.experts || [], pending: d.pending || [] }; }, function () { /* l'onglet Expert dira que la liste est indisponible */ });
+    }).then(function () {
+      if (S.error) return null; // réglages de mon propre mode expert : repère de la ligne Partage
+      return call('GET', '/api/trade2/expert/settings').then(function (d) { S.mine = d; }, function () { S.mine = null; });
     });
   }
   function refresh2() { return load().then(function () { render(); live.slice().forEach(function (m) { if (m.render) m.render(); }); }); }
@@ -235,24 +238,25 @@
   }
   // Camembert : teintes de la règle des pôles (TMT.poleColor, nuances du violet) pour les 5 plus grosses parts, le reste regroupé en « Autres » (gris sable).
   function pie(a) {
-    var wrap = el('div', 'pieWrap'), groups = (a && a.groups) || [], total = (a && a.totalCents) || 0;
+    var wrap = el('div', 'pieWrap'), groups = (a && a.groups) || [], total = (a && a.totalCents) || 0, pctOnly = !!(a && a.pctOnly); // pctOnly (vue d'un expert sans montants) : tranches en pourcentage, aucun montant ni total
+    if (pctOnly) { groups = groups.map(function (g) { return { label: g.label, valueCents: g.pct, pct: g.pct }; }); total = groups.reduce(function (t, g) { return t + g.valueCents; }, 0); }
     if (!groups.length || !total) { wrap.appendChild(el('p', 't2Empty', 'Rien à répartir pour l’instant.')); return wrap; }
     var items = groups.slice(0, 5).map(function (g) { return { label: g.label, value: g.valueCents, pct: g.pct }; });
     if (groups.length > 5) { var rest = groups.slice(5); items.push({ label: 'Reste', value: rest.reduce(function (t, g) { return t + g.valueCents; }, 0), pct: rest.reduce(function (t, g) { return t + g.pct; }, 0), rest: true }); }
     items.forEach(function (it, i) { it.color = it.rest ? 'var(--grey-violet)' : shade(i); });
     var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'pieSvg'); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', 'Répartition des investissements : ' + items.map(function (it) { return it.label + ' ' + share(it.pct); }).join(', ') + ' — total ' + money(total));
+    svg.setAttribute('aria-label', 'Répartition des investissements : ' + items.map(function (it) { return it.label + ' ' + share(it.pct); }).join(', ') + (pctOnly ? '' : ' — total ' + money(total)));
     var ang = -Math.PI / 2;
     items.forEach(function (it) {
       var sweep = it.value / total * Math.PI * 2, gap = items.length > 1 ? 0.035 : 0, p = document.createElementNS(ns, 'path');
       var s0 = ang + Math.min(gap / 2, sweep / 2), s1 = Math.max(s0, ang + sweep - Math.min(gap / 2, sweep / 2));
       if (items.length === 1) { s1 = s0 + Math.PI * 2 - 0.0001; }
       p.setAttribute('d', slicePath(s0, s1)); p.setAttribute('fill', it.color); p.setAttribute('class', 'pieSlice');
-      var tt = document.createElementNS(ns, 'title'); tt.textContent = it.label + ' — ' + money(it.value) + ' (' + share(it.pct) + ')'; p.appendChild(tt); svg.appendChild(p); ang += sweep;
+      var tt = document.createElementNS(ns, 'title'); tt.textContent = it.label + ' — ' + (pctOnly ? share(it.pct) : money(it.value) + ' (' + share(it.pct) + ')'); p.appendChild(tt); svg.appendChild(p); ang += sweep;
     });
     var area = el('div', 'pieChartArea'); area.appendChild(svg);
-    var c = el('div', 'pieCenter'); c.appendChild(el('span', 'pieCenterValue', money(total))); c.appendChild(el('span', 'pieCenterLabel', 'Investi')); area.appendChild(c); wrap.appendChild(area);
+    var c = el('div', 'pieCenter'); c.appendChild(el('span', 'pieCenterValue', pctOnly ? '100' + NB + '%' : money(total))); c.appendChild(el('span', 'pieCenterLabel', (a && a.centerLabel) || 'Investi')); area.appendChild(c); wrap.appendChild(area);
     var lg = el('div', 'pieLegend');
     items.forEach(function (it) {
       var r = el('div', 'pieLegendRow'), d = el('span', 'pieLegendDot'); d.style.background = it.color;
@@ -692,7 +696,7 @@
       l.appendChild(row('Comptes', accs.length ? accs.join(', ') : 'Aucun compte', null, null, null, openAccounts));
       l.appendChild(row('Autres investissements', 'Cash, or, achats physiques', null, null, null, openOthers));
       l.appendChild(row('Synchronisation', S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé', null, null, null, openSync));
-      l.appendChild(row('Partage', S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée', null, null, null, openShare));
+      l.appendChild(row('Partage', (S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée') + (S.mine && S.mine.enabled ? ' · Mode expert actif' : ''), null, null, null, openShare));
       l.appendChild(row('Mes données', 'Ce que Trade conserve', null, null, null, openData));
       m.body.appendChild(l);
     };
@@ -885,6 +889,12 @@
     if (retry) b.appendChild(btn('cmpBtn cmpBtnIdle', 'Réessayer', retry));
     return b;
   }
+  // Vue retardée de l'expert : date de la photo et délai (le serveur ne renvoie que la date ; le délai réel est d'au moins delayHours).
+  function asOfNote(nm, asOf, h) {
+    if (!asOf) return '';
+    return h > 0 ? 'Portefeuille de ' + nm + ' tel qu’il était le ' + dateLong(asOf) + ' (délai de ' + h + NB + 'h).' : 'Portefeuille de ' + nm + ' au ' + dateLong(asOf) + ' (sans délai).';
+  }
+  function scopeNote(nm, d) { return d && d.scope === 'visible' ? 'Vous comparez la partie visible du portefeuille de ' + nm + '.' : ''; }
   function copyText(t, done) {
     function fb() { var a = el('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;opacity:0;top:0;left:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* rien à faire */ } a.remove(); done(); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
@@ -968,6 +978,8 @@
     if (!hasMine) box.appendChild(el('p', 't2Note', 'Vous n’avez pas encore de position : l’écart est de 50 % et vient seulement de la composition de ' + nm + '. Il diminue dès que vous ajoutez vos positions.'));
     else if (!hasEx) box.appendChild(el('p', 't2Note', nm + ' n’a aucune position pour l’instant : l’écart est de 50 % et diminuera quand il en ajoutera.'));
     else box.appendChild(el('p', 't2Note', 'Écart global : la part de votre portefeuille à déplacer, secteur par secteur, pour ressembler à celui de ' + nm + '. Toucher une carte ouvre le détail.'));
+    var sn = scopeNote(nm, d); if (sn) box.appendChild(el('p', 't2Note', sn));
+    var an = asOfNote(nm, d.expertAsOf, d.delayHours); if (an) box.appendChild(el('p', 't2Note', an));
   }
   // Popup 1 : écarts par secteur puis par valeur (seulement celles que je détiens), puis celles que l'expert n'a pas.
   function openGaps(cur, d) {
@@ -984,6 +996,8 @@
     var only = vals.filter(function (r) { return !r.expertHolds; });
     if (only.length) section('Que ' + nm + ' n’a pas', only, bySym, '');
     m.body.appendChild(el('p', 't2Note', 'Seulement les valeurs que vous détenez. Écart en points de pourcentage : + si vous en avez davantage.'));
+    var sn = scopeNote(nm, d); if (sn) m.body.appendChild(el('p', 't2Note', sn));
+    var an = asOfNote(nm, d.expertAsOf, d.delayHours); if (an) m.body.appendChild(el('p', 't2Note', an));
   }
   // Popup 2 : répartition de l'expert (camembert du lot 4) puis ses valeurs, par poids décroissant.
   function openExpertPortfolio(cur) {
@@ -992,11 +1006,18 @@
       call('GET', exUrl(cur, '/portfolio')).then(function (d) {
         m.body.textContent = ''; var ps = d.positions || [];
         if (!ps.length) { m.body.appendChild(el('p', 't2Empty', nm + ' n’a aucune position pour l’instant.')); return; }
-        m.body.appendChild(pie({ totalCents: d.totalCents, groups: (d.sectors || []).map(function (s) { return { label: s.sector, valueCents: s.valueCents, pct: s.pct }; }) }));
+        var amounts = d.showAmounts === true, secs = d.sectors || [], vis = amounts ? secs.reduce(function (t, s) { return t + (s.valueCents || 0); }, 0) : 0; // aucun total réel : la somme de la partie visible seulement
+        m.body.appendChild(pie({ pctOnly: !amounts, totalCents: vis, centerLabel: 'Partie visible', groups: secs.map(function (s) { return { label: s.sector, valueCents: s.valueCents || 0, pct: s.pct }; }) }));
         var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Valeurs, par poids décroissant'));
         var l = el('div', 't2List cmpGlass');
-        ps.forEach(function (p) { l.appendChild(row(p.symbol + ' · ' + share(p.weightPct), 'Achetée ' + money(p.costCents), money(p.valueCents), pct(p.performancePct), tone(p.performancePct), function () { openExpertBuys(cur, p); })); });
-        g.appendChild(l); m.body.appendChild(g); m.body.appendChild(el('p', 't2Note', 'Toucher une valeur ouvre ses dates d’achat. Lecture seule.'));
+        ps.forEach(function (p) {
+          var go = function () { openExpertBuys(cur, p); };
+          l.appendChild(amounts ? row(p.symbol + ' · ' + share(p.weightPct), 'Achetée ' + money(p.costCents), money(p.valueCents), pct(p.performancePct), tone(p.performancePct), go)
+            : row(p.symbol, p.sector || 'Autre', share(p.weightPct), pct(p.performancePct), tone(p.performancePct), go));
+        });
+        g.appendChild(l); m.body.appendChild(g);
+        var an = asOfNote(nm, d.asOf, d.delayHours); if (an) m.body.appendChild(el('p', 't2Note', an));
+        m.body.appendChild(el('p', 't2Note', amounts ? 'Pourcentages calculés sur la partie visible du portefeuille. Toucher une valeur ouvre ses dates d’achat. Lecture seule.' : nm + ' ne montre pas les montants : seulement le poids de chaque valeur dans la partie visible de son portefeuille et sa performance. Toucher une valeur ouvre ses dates d’achat. Lecture seule.'));
       }, function (e) {
         if (e.status === 404) { m.close(); expertGone(cur); return; }
         m.body.textContent = ''; m.body.appendChild(errBox(e, function () { m.render(); }));
@@ -1010,15 +1031,22 @@
     m.render = function () {
       call('GET', exUrl(cur, '/positions/' + encodeURIComponent(p.symbol))).then(function (d) {
         m.body.textContent = '';
+        var amounts = d.showAmounts === true;
         var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Performance totale')); box.appendChild(el('b', tone(d.performancePct).trim(), pct(d.performancePct)));
-        box.appendChild(el('small', null, d.name + ' · ' + (d.sector || 'Autre'))); m.body.appendChild(box);
+        box.appendChild(el('small', null, d.name + ' · ' + (d.sector || 'Autre') + (!amounts && d.weightPct != null ? ' · ' + share(d.weightPct) + ' de la partie visible' : ''))); m.body.appendChild(box);
         var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Achats'));
         var bs = d.purchases || [];
         if (!bs.length) g.appendChild(el('p', 't2Note', 'Aucun achat à afficher.'));
-        else { var l = el('div', 't2List cmpGlass'); bs.forEach(function (u) { l.appendChild(row(dateLong(u.date), 'Prix à l’achat ' + money2(u.priceCents), money(Math.round(u.quantity * u.priceCents)), qty(u.quantity))); }); g.appendChild(l); }
-        m.body.appendChild(g); m.body.appendChild(el('p', 't2Note', 'Lecture seule.'));
+        else {
+          var l = el('div', 't2List cmpGlass');
+          bs.forEach(function (u) { l.appendChild(amounts ? row(dateLong(u.date), 'Prix à l’achat ' + money2(u.priceCents), money(Math.round(u.quantity * u.priceCents)), qty(u.quantity)) : row(dateLong(u.date))); });
+          g.appendChild(l);
+        }
+        m.body.appendChild(g);
+        var an = asOfNote(nm, d.asOf, d.delayHours); if (an) m.body.appendChild(el('p', 't2Note', an));
+        m.body.appendChild(el('p', 't2Note', amounts ? 'Lecture seule.' : nm + ' ne montre pas les quantités ni les prix : seulement les dates d’achat. Lecture seule.'));
       }, function (e) {
-        if (e.status === 404 && /Position/.test(e.message)) { m.body.textContent = ''; m.body.appendChild(el('p', 't2Empty', nm + ' ne détient plus cette valeur.')); return; }
+        if (e.status === 404 && /Position/.test(e.message)) { m.body.textContent = ''; m.body.appendChild(el('p', 't2Empty', 'Cette valeur n’est plus affichée dans le portefeuille de ' + nm + '.')); return; }
         if (e.status === 404) { m.close(); expertGone(cur); return; }
         m.body.textContent = ''; m.body.appendChild(errBox(e, function () { m.render(); }));
       });
@@ -1046,6 +1074,7 @@
     }
     function paint() {
       m.body.textContent = '';
+      if (mine && mine.enabled) m.body.appendChild(expertBanner(mine, function () { openExpert(); }, function () { openExpert(true); })); // rappel en tête tant que le mode expert est actif
       var sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, 'Me comparer à des experts')); mm.appendChild(el('span', null, 'Ajoutez l’onglet Expert'));
       var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = S.compare; cb.disabled = busy; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Me comparer à des experts');
       tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); sw.appendChild(mm); sw.appendChild(tg);
@@ -1063,8 +1092,8 @@
         g.appendChild(l); if (!S.compare) g.appendChild(el('p', 't2Note', 'Vous pouvez vous retirer à tout moment, même si la comparaison est désactivée.')); m.body.appendChild(g);
       } else if (!data && !err) m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
       var g2 = el('div', 't2Group'), l2 = el('div', 't2List cmpGlass');
-      l2.appendChild(row('Devenir expert', mine && mine.enabled ? 'Partage actif · ' + (mine.followersCount || 0) + (mine.followersCount > 1 ? ' abonnés' : ' abonné') + (mine.pendingCount ? ' · ' + mine.pendingCount + (mine.pendingCount > 1 ? ' demandes' : ' demande') : '') : 'Partager mes positions avec d’autres', null, null, null, openExpert));
-      g2.appendChild(l2); m.body.appendChild(g2);
+      l2.appendChild(row(mine && mine.enabled ? 'Mode expert' : 'Devenir expert', mine && mine.enabled ? 'Réglages, abonnés et code' + (mine.pendingCount ? ' · ' + countText(mine.pendingCount, 'demande', 'demandes') : '') : 'Partager mes positions avec d’autres', null, null, null, function () { openExpert(); }));
+      g2.appendChild(l2); g2.appendChild(el('p', 't2Note', 'Devenir expert partage vos positions Trade avec vos abonnés. Le mode expert ne montre jamais votre patrimoine.')); m.body.appendChild(g2);
     }
     m.render(); paint();
   }
@@ -1104,34 +1133,101 @@
     m.body.appendChild(copyBtn(res.publicId, 'Copier l’identifiant', 'Identifiant copié', 'cmpBtn cmpBtnIdle'));
     m.body.appendChild(el('p', 't2Note', 'Vos abonnés voient vos positions et votre nom d’affichage, jamais votre nom de famille ni vos données personnelles.'));
   }
-  function openExpert() {
-    var m = popup('Devenir expert');
-    function saveBar(label, check, save, done) {
-      var msg = el('p', 't2Msg err'), ok = btn('cmpBtn', label); msg.setAttribute('role', 'alert'); m.body.appendChild(msg); m.body.appendChild(ok);
-      function refresh() { var w = check(); ok.textContent = w || label; ok.disabled = !!w; ok.classList.toggle('cmpBtnInactif', !!w); }
-      TMT.ui.dockEnregistrer(ok, m.veil);
-      ok.addEventListener('click', function () { ok.disabled = true; msg.textContent = ''; save().then(done, function (e) { msg.textContent = e.message; refresh(); }); });
-      refresh(); return refresh;
+  // ---------- Mode expert contrôlé (lot 7b, 23 déc. 2026) : réglages en 2 temps puis avertissement ----------
+  // Texte de l'avertissement : docs/trade/mode-expert-avertissement.md (version 1, validé). La version envoyée au serveur est celle de GET /expert/settings (exposureAckVersion).
+  var DELAYS = [[0, '0 h'], [24, '24 h'], [48, '48 h'], [168, '7 jours'], [720, '30 jours']];
+  function hoursText(h) { return h + NB + (h > 1 ? 'heures' : 'heure'); }
+  function nk(v) { return String(v).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); } // même comparaison que le serveur : sans casse ni accents
+  function countText(n, one, many) { return n + NB + (n > 1 ? many : one); }
+  function modeText(m) { return m === 'code' ? 'Avec mon code' : 'Sur invitation'; }
+  // Bandeau de rappel (Partage) : réglages EFFECTIFS, c'est-à-dire ce que les abonnés voient vraiment.
+  function expertBanner(mine, manage, readAck) {
+    var box = el('div', 't2Group');
+    function line(text, label, fn, aria, cls) {
+      var b = el('div', 't2Banner' + (cls ? ' ' + cls : '')); b.setAttribute('role', 'status'); b.appendChild(el('span', null, text));
+      var x = btn('t2Link', label, fn); x.setAttribute('aria-label', aria); b.appendChild(x); box.appendChild(b);
     }
-    function modeSeg(F, refresh) {
-      var wrap = el('div', 't2Field'), note = el('p', 't2Note'); wrap.appendChild(el('span', 't2FieldLabel', 'Qui peut me suivre'));
-      function paintNote() { note.textContent = F.mode === 'code' ? 'Quiconque a votre code vous suit d’emblée : le code remis vaut accord.' : 'Vous acceptez ou refusez chaque personne qui demande à vous suivre.'; }
-      wrap.appendChild(seg('Qui peut me suivre', [['invitation', 'Sur invitation'], ['code', 'Avec mon code']], function () { return F.mode; }, function (v) { F.mode = v; paintNote(); refresh(); }));
-      wrap.appendChild(note); paintNote(); return wrap;
+    var n = mine.followersCount || 0;
+    line('Mode expert actif : ' + countText(n, 'abonné', 'abonnés') + ' · ' + modeText(mine.mode) + ' · ' + (mine.effectiveShowAmounts ? 'montants' : 'pourcentages') + ' · délai ' + mine.effectiveDelayHours + NB + 'h', 'Gérer', manage, 'Gérer le mode expert');
+    if (mine.ackRequired) line('Reconnaissance requise : vos abonnés ne voient que des pourcentages avec un délai d’au moins 24' + NB + 'h tant que vous n’avez pas lu l’avertissement.', 'Lire l’avertissement', readAck, 'Lire l’avertissement du mode expert', 't2BannerAck');
+    return box;
+  }
+  function bullets(items) { var u = el('ul', 't2Bullets'); items.forEach(function (t) { u.appendChild(el('li', null, t)); }); return u; }
+  function lead(label, text) { var p = el('p', 't2Note t2Para'); p.appendChild(el('b', null, label)); p.appendChild(document.createTextNode(' ' + text)); return p; }
+
+  function openExpert(readOnly) {
+    var m = popup('Devenir expert'), dock = null, cfg = null, F = null, base = '';
+    function killDock() { if (dock) { dock.remove(); dock = null; } }
+    function snapOf(f) { return JSON.stringify([f.name.trim(), f.mode, f.amounts, f.delay, f.hs, f.hc]); }
+    function snap() { return snapOf(F); }
+    function newF(c) {
+      return { name: c.enabled ? c.displayName : '', mode: c.enabled ? c.mode : 'invitation', amounts: !!(c.enabled && c.showAmounts), delay: c.enabled ? c.delayHours : 24, hs: c.enabled ? (c.hiddenSymbols || []).slice() : [], hc: c.enabled ? (c.hiddenSectors || []).slice() : [], ok: false };
     }
-    function paintForm(cfg) {
-      m.body.textContent = '';
-      var on = !!cfg.enabled; m.render = on ? load1 : null; // activation : jamais de rechargement (le code est affiché dans sa propre fenêtre)
-      var F = { name: on ? cfg.displayName : '', mode: on ? cfg.mode : 'invitation', ok: false }, fields = el('div', 't2Fields'), refresh = function () {};
+    function inList(list, v) { return list.some(function (x) { return nk(x) === nk(v); }); }
+    function toggle(list, v, on) { var rest = list.filter(function (x) { return nk(x) !== nk(v); }); if (on) rest.push(v); return rest; }
+    // Ce qui élargit l'exposition (même règle que le serveur) ; un ancien expert sans reconnaissance doit la donner à sa prochaine validation.
+    function needsAck() {
+      if (!cfg.enabled || cfg.ackRequired) return true;
+      return (F.mode === 'code' && cfg.mode !== 'code') || (F.amounts && !cfg.showAmounts) || F.delay < cfg.delayHours;
+    }
+    function body(c, note) { m.body.textContent = ''; killDock(); if (note) { var w = el('p', 't2Msg err', note); w.setAttribute('role', 'alert'); m.body.appendChild(w); } return c; }
+    function load1() {
+      m.body.textContent = ''; m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
+      call('GET', '/api/trade2/expert/settings').then(function (c) { cfg = c; F = newF(c); if (readOnly && c.enabled) showWarning(true); else showForm(); }, function (e) { m.body.textContent = ''; m.body.appendChild(errBox(e, load1)); });
+    }
+    // Rechargement après un changement venu d'ailleurs (abonné accepté, retiré) : seulement si rien n'a été modifié ici.
+    function reload() {
+      call('GET', '/api/trade2/expert/settings').then(function (c) { if (!m.veil.isConnected || !m.mode || m.mode !== 'form') return; var dirty = snap() !== base; cfg = c; if (!dirty) { F = newF(c); showForm(); } }, function () { /* l'écran reste tel quel */ });
+    }
+
+    // Temps (a) : réglages.
+    function showForm(note) {
+      m.mode = 'form'; m.render = cfg.enabled ? reload : null; // activation : jamais de rechargement (le code est affiché dans sa propre fenêtre)
+      var on = !!cfg.enabled; m.title.textContent = on ? 'Mode expert' : 'Devenir expert'; m.card.setAttribute('aria-label', m.title.textContent);
+      body(null, note);
+      var fields = el('div', 't2Fields'), msg = el('p', 't2Msg err'), ok = btn('cmpBtn', on ? 'Enregistrer' : 'Continuer'), refresh;
+      msg.setAttribute('role', 'alert');
       m.body.appendChild(fields);
-      if (!on) fields.appendChild(el('p', 't2Note', 'Devenez expert pour partager vos positions (valeurs, poids, quantités, dates et prix d’achat) avec les personnes de votre choix. Elles ne voient jamais votre nom de famille ni vos autres données.'));
+      if (!on) fields.appendChild(el('p', 't2Note', 'Devenez expert pour partager vos positions Trade avec les personnes de votre choix. Elles ne voient jamais votre nom de famille ni vos autres données. Réglez d’abord ce qu’elles verront.'));
       var ni = input(F.name, 'Votre prénom ou un pseudo', null, 40); ni.addEventListener('input', function () { F.name = ni.value; refresh(); }); fields.appendChild(field('Nom d’affichage', ni));
-      fields.appendChild(modeSeg(F, function () { refresh(); }));
-      if (!on) fields.appendChild(consentRow('Vous acceptez que les personnes autorisées voient vos positions. Vous pourrez désactiver le partage à tout moment.', function (v) { F.ok = v; refresh(); }));
+      // Mode
+      var mw = el('div', 't2Field'), mn = el('p', 't2Note'); mw.appendChild(el('span', 't2FieldLabel', 'Qui peut me suivre'));
+      function paintMode() { mn.textContent = F.mode === 'code' ? 'Quiconque a votre code vous suit d’emblée : le code remis vaut accord.' : 'Vous acceptez ou refusez chaque personne qui demande à vous suivre.'; }
+      mw.appendChild(seg('Qui peut me suivre', [['invitation', 'Sur invitation'], ['code', 'Avec mon code']], function () { return F.mode; }, function (v) { F.mode = v; paintMode(); refresh(); })); mw.appendChild(mn); paintMode(); fields.appendChild(mw);
+      // Montants ou pourcentages
+      var aw = el('div', 't2Field'), an = el('p', 't2Note'); aw.appendChild(el('span', 't2FieldLabel', 'Ce que vos abonnés voient'));
+      function paintAmounts() { an.textContent = F.amounts ? 'Montants et quantités : vos abonnés voient les montants, les quantités et les prix des positions visibles.' : 'Seulement des pourcentages : vos abonnés voient le poids de chaque position et sa performance, jamais un montant.'; }
+      var asg = seg('Ce que vos abonnés voient', [['pct', 'Pourcentages'], ['amt', 'Montants']], function () { return F.amounts ? 'amt' : 'pct'; }, function (v) { F.amounts = v === 'amt'; paintAmounts(); refresh(); });
+      asg.children[0].setAttribute('aria-label', 'Seulement des pourcentages'); asg.children[1].setAttribute('aria-label', 'Montants et quantités'); aw.appendChild(asg); aw.appendChild(an); paintAmounts(); fields.appendChild(aw);
+      // Délai
+      var dw = el('div', 't2Field'), opts = DELAYS.slice();
+      if (!opts.some(function (o) { return o[0] === F.delay; })) { opts.push([F.delay, F.delay + ' h']); opts.sort(function (a, b) { return a[0] - b[0]; }); }
+      dw.appendChild(pick('Délai d’affichage', opts, function () { return F.delay; }, function (v) { F.delay = v; refresh(); }));
+      dw.appendChild(el('p', 't2Note', 'Vos abonnés voient votre portefeuille avec un retard. Le délai réel est d’au moins ce nombre d’heures : un achat n’a qu’une date, sans heure.')); fields.appendChild(dw);
+      // Visibilité : positions et secteurs, tout visible par défaut ; les secteurs viennent de mes positions (aucune faute de frappe possible).
+      var syms = symbolsOf().map(function (s) { return s.symbol; }), secs = [];
+      S.positions.forEach(function (p) { var k = p.sector || 'Autre'; if (!inList(secs, k)) secs.push(k); });
+      F.hs.forEach(function (v) { if (!inList(syms, v)) syms.push(v); }); F.hc.forEach(function (v) { if (!inList(secs, v)) secs.push(v); });
+      var vw = el('div', 't2Group'); vw.appendChild(el('p', 'cmpBlockTitle', 'Visibilité'));
+      vw.appendChild(el('p', 't2Note', 'Tout est visible par défaut. Cochez « Masquer » pour retirer un secteur ou une position : elle ne compte plus nulle part, ni pour vos abonnés ni dans leur comparaison.'));
+      function hideList(title, items, list, key) {
+        if (!items.length) return;
+        var g = el('div', 't2Group'); g.appendChild(el('p', 't2FieldLabel', title)); var l = el('div', 't2List cmpGlass');
+        items.forEach(function (v) {
+          var r = el('label', 't2Row cmpSepRow t2Hide'), c = el('input'); c.type = 'checkbox'; c.checked = inList(F[key], v); c.setAttribute('aria-label', 'Masquer ' + v);
+          var nm = el('span', 't2Main'); nm.appendChild(el('b', null, v)); var st = el('span', null, c.checked ? 'Masqué' : 'Visible'); nm.appendChild(st);
+          c.addEventListener('change', function () { F[key] = toggle(F[key], v, c.checked); st.textContent = c.checked ? 'Masqué' : 'Visible'; refresh(); });
+          r.appendChild(nm); var side = el('span', 't2HideSide'); side.appendChild(c); side.appendChild(el('span', null, 'Masquer')); r.appendChild(side); l.appendChild(r);
+        });
+        g.appendChild(l); vw.appendChild(g);
+      }
+      hideList('Secteurs', secs, F.hc, 'hc'); hideList('Positions', syms, F.hs, 'hs');
+      if (!secs.length && !syms.length) vw.appendChild(el('p', 't2Note', 'Vous n’avez pas encore de position : celles que vous ajouterez seront visibles, sauf si vous les masquez ici.'));
+      fields.appendChild(vw);
       if (on) {
         var l = el('div', 't2List cmpGlass'), idr = row('Identifiant public', null, cfg.publicId, null, null, function () { copyText(cfg.publicId, function () { var b = idr.querySelector('.t2End b'); b.textContent = 'Copié'; setTimeout(function () { b.textContent = cfg.publicId; }, 2500); }); }, true);
         l.appendChild(idr);
-        l.appendChild(row('Mes abonnés', (cfg.followersCount || 0) + (cfg.followersCount > 1 ? ' abonnés' : ' abonné') + (cfg.pendingCount ? ' · ' + cfg.pendingCount + (cfg.pendingCount > 1 ? ' demandes' : ' demande') : ''), null, null, null, openFollowers));
+        l.appendChild(row('Mes abonnés', countText(cfg.followersCount || 0, 'abonné', 'abonnés') + (cfg.pendingCount ? ' · ' + countText(cfg.pendingCount, 'demande', 'demandes') : ''), null, null, null, openFollowers));
         l.appendChild(row('Régénérer le code', 'L’ancien code et l’identifiant public changent', null, null, null, function () {
           TMT.ui.confirm('Régénérer le code ? L’ancien code et l’identifiant public ne fonctionneront plus ; vos abonnés actuels restent.', { ok: 'Régénérer', danger: true }).then(function (yes) {
             if (!yes) return;
@@ -1147,16 +1243,77 @@
           });
         }, 'Désactiver le partage'));
         fields.appendChild(dr);
-        refresh = saveBar('Enregistrer', function () { return !F.name.trim() ? 'Il manque le nom' : (F.name.trim() === cfg.displayName && F.mode === cfg.mode) ? 'Enregistrer' : ''; },
-          function () { return call('PUT', '/api/trade2/expert/settings', { displayName: F.name.trim(), mode: F.mode }); }, function () { m.close(); return refresh2(); });
-      } else {
-        refresh = saveBar('Activer le partage', function () { return !F.name.trim() ? 'Il manque le nom' : !F.ok ? 'Cochez la case pour continuer' : ''; },
-          function () { return call('PUT', '/api/trade2/expert/settings', { enabled: true, consent: true, displayName: F.name.trim(), mode: F.mode }); }, function (r) { m.close(); openCode(r); return refresh2(); });
       }
+      m.body.appendChild(msg); m.body.appendChild(ok); dock = TMT.ui.dockEnregistrer(ok, m.veil);
+      base = snapOf(newF(cfg)); // l'état ENREGISTRÉ : revenir ici depuis l'avertissement (Annuler) garde les modifications en cours
+      refresh = function () {
+        var w = !F.name.trim() ? 'Il manque le nom' : (on && snap() === base && !cfg.ackRequired) ? 'Enregistrer' : '';
+        ok.textContent = w || (on ? 'Enregistrer' : 'Continuer'); ok.disabled = !!w; ok.classList.toggle('cmpBtnInactif', !!w);
+      };
+      ok.addEventListener('click', function () {
+        msg.textContent = '';
+        if (needsAck()) { showWarning(false); return; } // aucun envoi avant la confirmation
+        ok.disabled = true;
+        send(false).then(function () { m.close(); return refresh2(); }, function (e) { return fail(e, msg, refresh); });
+      });
+      refresh();
     }
-    function load1() {
-      m.body.textContent = ''; m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
-      call('GET', '/api/trade2/expert/settings').then(paintForm, function (e) { m.body.textContent = ''; m.body.appendChild(errBox(e, load1)); });
+
+    function payload(withAck, ackOnly) {
+      var d = {};
+      if (!ackOnly) {
+        d = { displayName: F.name.trim(), mode: F.mode, showAmounts: F.amounts, delayHours: F.delay, hiddenSymbols: F.hs, hiddenSectors: F.hc };
+        if (!cfg.enabled) { d.enabled = true; d.consent = true; }
+      }
+      if (withAck) { d.exposureAck = true; d.exposureAckVersion = cfg.exposureAckVersion; }
+      return d;
+    }
+    function send(withAck, ackOnly) { return call('PUT', '/api/trade2/expert/settings', payload(withAck, ackOnly)); }
+    // Le serveur répond 400 exposure_ack quand la reconnaissance manque ou que la version du texte a changé : on relit la version et on réaffiche l'avertissement.
+    function fail(e, msg, refresh) {
+      if (e.data && e.data.code === 'exposure_ack') {
+        return call('GET', '/api/trade2/expert/settings').then(function (c) { cfg = c; showWarning(false, 'L’avertissement doit être lu et confirmé de nouveau (texte mis à jour). Relisez-le puis cochez la case.'); }, function (e2) { msg.textContent = e2.message; });
+      }
+      msg.textContent = e.message; if (refresh) refresh();
+    }
+
+    // Temps (b) : écran d'avertissement. Rien n'est envoyé avant la case cochée ET le bouton ; Annuler revient aux réglages (rien n'est perdu, rien n'est activé).
+    function showWarning(ackOnly, note) {
+      m.mode = 'warn'; m.render = null;
+      m.title.textContent = 'Avant de devenir expert'; m.card.setAttribute('aria-label', 'Avant de devenir expert');
+      body(null, note); F.ok = false;
+      var wrap = el('div', 't2Fields'), nbH = ackOnly ? cfg.delayHours : F.delay, amounts = ackOnly ? cfg.showAmounts : F.amounts, mode = ackOnly ? cfg.mode : F.mode;
+      var hs = (ackOnly ? cfg.hiddenSymbols : F.hs) || [], hc = (ackOnly ? cfg.hiddenSectors : F.hc) || [];
+      m.body.appendChild(wrap);
+      wrap.appendChild(el('p', 't2Note t2Para', 'Devenir expert permet à d’autres personnes de suivre votre portefeuille Trade. Lisez ce qui suit avant d’activer.'));
+      var sg = el('div', 't2Group'); sg.appendChild(el('p', 'cmpBlockTitle', 'Vos réglages')); var sl = el('div', 't2List cmpGlass');
+      sl.appendChild(row('Mode', null, modeText(mode))); sl.appendChild(row('Affichage', null, amounts ? 'Montants et quantités' : 'Pourcentages'));
+      sl.appendChild(row('Délai', null, hoursText(nbH))); sl.appendChild(row('Masqués', null, countText(hc.length, 'secteur', 'secteurs') + ' · ' + countText(hs.length, 'position', 'positions')));
+      sg.appendChild(sl); wrap.appendChild(sg);
+      var g1 = el('div', 't2Group'); g1.appendChild(el('p', 'cmpBlockTitle', 'Ce que vos abonnés verront'));
+      g1.appendChild(el('p', 't2Note', 'Selon vos réglages :'));
+      g1.appendChild(bullets(['vos positions visibles et leur poids en pourcentage de la partie visible de votre portefeuille ;', 'les dates d’achat ;', 'les montants, les quantités et les prix seulement si vous choisissez de les montrer ;', 'votre nom d’affichage, jamais votre nom de famille.']));
+      wrap.appendChild(g1);
+      var g2 = el('div', 't2Group'); g2.appendChild(el('p', 'cmpBlockTitle', 'Ce qu’ils ne verront jamais'));
+      g2.appendChild(bullets(['votre patrimoine, vos autres investissements et vos comptes ;', 'votre jeton Questrade et votre journal de synchronisation ;', 'les positions et les secteurs que vous masquez.'])); wrap.appendChild(g2);
+      wrap.appendChild(lead('Délai :', 'vos abonnés voient votre portefeuille avec un retard de ' + hoursText(nbH) + ' (réglable).'));
+      wrap.appendChild(lead('Mode « Avec mon code » :', 'quiconque possède votre code peut vous suivre sans que vous l’acceptiez. Ne diffusez le code qu’aux personnes de votre choix. Vous pouvez régénérer le code ou retirer un abonné à tout moment ; le retrait est immédiat.'));
+      wrap.appendChild(lead('À savoir :', 'ce qu’un abonné a déjà vu peut avoir été noté ou capturé ; il n’est pas possible de le reprendre. Le statut « Expert » reste affiché dans les Paramètres de Trade tant qu’il est actif. Vous pouvez le désactiver à tout moment : vos abonnés sont alors retirés.'));
+      var label = !cfg.enabled ? 'Activer le mode expert' : ackOnly ? 'Confirmer' : 'Confirmer et enregistrer';
+      var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert');
+      var go = btn('cmpBtn cmpBtnInactif', label); go.disabled = true;
+      wrap.appendChild(consentRow('Vous avez lu ce qui précède et vous choisissez de devenir expert.', function (v) { F.ok = v; go.disabled = !v; go.classList.toggle('cmpBtnInactif', !v); }));
+      var cancel = btn('cmpBtn cmpBtnIdle', 'Annuler', function () { if (ackOnly) m.close(); else showForm(); });
+      m.body.appendChild(msg); m.body.appendChild(cancel); m.body.appendChild(go); dock = TMT.ui.dockEnregistrer(go, m.veil);
+      go.addEventListener('click', function () {
+        if (!F.ok || go.disabled) return;
+        go.disabled = true; go.classList.add('cmpBtnInactif'); msg.textContent = '';
+        send(true, ackOnly).then(function (r) { m.close(); if (r && r.code) openCode(r); return refresh2(); }, function (e) {
+          go.disabled = !F.ok; go.classList.toggle('cmpBtnInactif', !F.ok);
+          if (e.data && e.data.code === 'exposure_ack') return fail(e, msg, null);
+          msg.textContent = e.message;
+        });
+      });
     }
     load1();
   }
@@ -1215,7 +1372,7 @@
     page.classList.add('hidden'); clearTimeout(msgTimer); S.msg = '';
     live.slice().forEach(function (m) { m.close(); });
     document.querySelectorAll('.t2Veil').forEach(function (v) { v.remove(); });
-    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.experts = { experts: [], pending: [] }; S.sel = ''; // aucune donnée financière gardée une fois la page fermée
+    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.experts = { experts: [], pending: [] }; S.sel = ''; S.mine = null; // aucune donnée financière gardée une fois la page fermée
     body.textContent = '';
   }
   document.addEventListener('click', function (e) { // un volet de la barre ou une autre ligne du tiroir : la page se ferme

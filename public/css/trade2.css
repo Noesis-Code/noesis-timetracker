@@ -157,3 +157,18 @@ button.t2Tap:focus-visible { outline: 2px solid var(--purple); outline-offset: 2
 .t2Consent input { flex: none; width: 24px; height: 24px; margin: 10px 0 0; accent-color: var(--purple); cursor: pointer; }
 .t2Consent span { padding: 10px 0; }
 .t2Code { font-size: 17px; overflow-wrap: anywhere; user-select: all; }
+
+/* Mode expert contrôlé (lot 7b, 23 déc. 2026) : bandeau de rappel, visibilité (case « Masquer »), avertissement. Jetons seulement, aucune couleur nouvelle. */
+.t2Banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 8px 8px 16px; border-radius: var(--radius-md); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); font-size: 14px; line-height: 1.4; }
+.t2Banner > span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.t2Banner > .t2Link { flex: none; padding: 0 8px; text-align: right; max-width: 40%; white-space: normal; }
+.t2BannerAck { flex-direction: column; align-items: stretch; gap: 0; padding: 12px 16px 0; } /* texte long : le bouton passe dessous, à droite */
+.t2BannerAck > .t2Link { align-self: flex-end; max-width: none; padding: 0; text-align: right; }
+.t2Hide { cursor: pointer; }
+.t2HideSide { display: flex; align-items: center; gap: 8px; flex: none; }
+.t2HideSide input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--purple); cursor: pointer; }
+.t2HideSide span { font-size: 13px; color: var(--text-light); }
+.t2Hide .t2Main b { white-space: normal; overflow-wrap: anywhere; }
+.t2Bullets { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; color: var(--text); }
+.t2Para { color: var(--text); font-size: 14px; }
+.t2Para b { font-weight: 600; }
