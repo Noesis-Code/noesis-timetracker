@@ -71,12 +71,21 @@ function nettoyer(body, ancien) {
   }
   const nv = (x) => boucle.norm(String(x || '').replace(/#\d+$/, '')), pris = (nom) => variables.find((v) => nv(v.nom) === nv(nom));
   const b = d.but; // UN seul but par modèle : volet, variable du modèle, cible, date
-  if (b && typeof b === 'object' && ['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) && pris(b.variable) && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
-    donnees.but = { volet: b.volet, variable: pris(b.variable).nom, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
+  const vy = d.unites && d.unites.y && { heure: 'temps', devise: 'capital', nombre: 'autre' }[d.unites.y.t], volet = b && ['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) ? b.volet : vy; // sans volet donné, il vient de l'unité Y
+  if (b && typeof b === 'object' && volet && pris(b.variable) && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
+    donnees.but = { volet, variable: pris(b.variable).nom, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const TY = { heure: ['h', 'min', 'j'], devise: ['$'], nombre: ['nombre', '%', 'clients', 'tâches', 'personnes'] }; // unités du modèle : liste fermée, Y (ordonnée) puis X (abscisse)
   if (d.unites && typeof d.unites === 'object') { const u = {}; ['y', 'x'].forEach((a) => { const z = d.unites[a]; if (z && TY[z.t] && TY[z.t].includes(z.u)) u[a] = { t: z.t, u: z.u }; }); if (u.y && u.x) donnees.unites = u; }
+  if (donnees.unites) { // seules les variables de la MÊME unité que l'ordonnée (Y) sont acceptées : Heure → Temps, Devise → Capital, Nombre → variables comptées (sans volet)
+    const TYN = { heure: 'Heure', devise: 'Devise', nombre: 'Nombre' }, VO = { heure: 'temps', devise: 'capital', nombre: null }, yt = donnees.unites.y.t, brut = {};
+    d.variables.forEach((v) => { if (v && v.nom) brut[boucle.norm(v.nom)] = v; });
+    variables.forEach((v) => {
+      const raw = brut[boucle.norm(v.nom)] || {}, t = raw.type && TY[raw.type] ? raw.type : (v.src ? (v.src.d === 'temps' ? 'heure' : 'devise') : yt);
+      if (t !== yt) throw bad('La variable « ' + v.nom + ' » est en ' + TYN[t] + ', mais l\'ordonnée (Y) du modèle est en ' + TYN[yt] + ' : ne gardez que les variables de la même unité' + (VO[yt] ? ' (' + (VO[yt] === 'temps' ? 'Temps' : 'Capital') + ')' : ' (des quantités comptées : tâches, clients, personnes)') + '.');
+    });
+  }
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }
