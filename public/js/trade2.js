@@ -1134,7 +1134,7 @@
     m.body.appendChild(el('p', 't2Note', 'Vos abonnés voient vos positions et votre nom d’affichage, jamais votre nom de famille ni vos données personnelles.'));
   }
   // ---------- Mode expert contrôlé (lot 7b, 23 déc. 2026) : réglages en 2 temps puis avertissement ----------
-  // Texte de l'avertissement : docs/trade/mode-expert-avertissement.md (version 1, proposition : validation d'Émilien requise avant staging). La version envoyée au serveur est celle de GET /expert/settings (exposureAckVersion).
+  // Texte de l'avertissement : docs/trade/mode-expert-avertissement.md (version 1, validé par Émilien le 23 déc. 2026 à 11 h 15, cité par Gaspard). La version envoyée au serveur est celle de GET /expert/settings (exposureAckVersion).
   var DELAYS = [[0, '0 h'], [24, '24 h'], [48, '48 h'], [168, '7 jours'], [720, '30 jours']];
   function hoursText(h) { return h === 0 ? 'aucun délai' : h + NB + (h > 1 ? 'heures' : 'heure'); }
   function nk(v) { return String(v).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); } // même comparaison que le serveur : sans casse ni accents

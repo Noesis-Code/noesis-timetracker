@@ -1,6 +1,6 @@
 # Trade 2, lot 7b (Interface du mode expert contrôlé) : checklist R1 à R57 et captures
 
-Branche `claude/trade2-expert-ctl` (au-dessus du lot 7a serveur). Fichiers : `public/js/trade2.js`, `public/css/trade2.css` (bloc « Mode expert contrôlé » en fin de fichier), `public/sw.js` (CACHE_VERSION seule, v1991), `docs/trade/mode-expert-avertissement.md` (texte proposé (validation d'Émilien requise), copié tel quel), ce document et `docs/trade/captures/ui5-*`. Aucun changement à `app.js`, `styles.css`, `i18n.js`, aux fichiers `capitale-*` ni au serveur.
+Branche `claude/trade2-expert-ctl` (au-dessus du lot 7a serveur). Fichiers : `public/js/trade2.js`, `public/css/trade2.css` (bloc « Mode expert contrôlé » en fin de fichier), `public/sw.js` (CACHE_VERSION seule, v1991), `docs/trade/mode-expert-avertissement.md` (texte validé par Émilien le 23 déc. 2026 à 11 h 15 (cité par Gaspard), copié tel quel), ce document et `docs/trade/captures/ui5-*`. Aucun changement à `app.js`, `styles.css`, `i18n.js`, aux fichiers `capitale-*` ni au serveur.
 
 Captures (avant : `ui5-00` et `ui5-01`, Paramètres et Partage sans mode expert ; après, 390 et 360 px) : `ui5-NN-<nom>-390.png` et `-360.png`. 02 à 05 réglages (haut, visibilité, éléments masqués, menu du délai), 06 à 08 avertissement (haut, bas case décochée, case cochée), 09 code, 10 bandeau « Mode expert actif », 11 repère sur la ligne Partage, 12 à 13 Gérer, 14 avertissement de nouveau demandé, 15 erreur `exposure_ack`, 16 bandeau « Reconnaissance requise », 17 à 18 « Lire l'avertissement », 19 confirmation de désactivation, 20 vue de l'abonné en pourcentages (onglet, écarts, répartition, détail sans montants), 21 en montants, 22 tout masqué, 23 erreur réseau.
 
@@ -16,10 +16,10 @@ Aucun envoi avant la confirmation (compteur de requêtes PUT) ; toucher le fond 
 
 ## Checklist (cochée ou justifiée)
 - R1 [x] une action principale par écran (Continuer, Activer le mode expert, Enregistrer) ; le reste est ligne, case ou lien discret.
-- R2 [x] réglages en sections courtes ; l'avertissement est un texte proposé (validation d'Émilien requise), long par nature, avec les réglages en tête.
+- R2 [x] réglages en sections courtes ; l'avertissement est un texte validé par Émilien le 23 déc. 2026 à 11 h 15 (cité par Gaspard), long par nature, avec les réglages en tête.
 - R3 [x] ordre : nom, mode, affichage, délai, visibilité, puis lignes (abonnés, code), puis danger.
 - R4 [x] désactiver, régénérer : rouge discret + TMT.ui.confirm.
-- R5 [x] mots du texte proposé (validation d'Émilien requise) et déjà employés (Partage, Expert, Masquer, Gérer).
+- R5 [x] mots du texte validé par Émilien le 23 déc. 2026 à 11 h 15 (cité par Gaspard) et déjà employés (Partage, Expert, Masquer, Gérer).
 - R6 [x] espacements 8/12/16/24 ; le bandeau est posé dans la fenêtre sans carte dans une carte supplémentaire.
 - R7 [x] cibles 44 px (cases « Masquer » sur lignes de 56 px, bouton « Gérer » 44 px, case de confirmation 44 px) ; texte 13 px au minimum.
 - R8 [x] rien d'affiché par défaut : bandeau et repère seulement si le mode expert est actif.
@@ -41,7 +41,7 @@ Aucun envoi avant la confirmation (compteur de requêtes PUT) ; toucher le fond 
 - R45, R46 [x] sans objet. R47 [x] teintes par TMT.poleColor seulement. R48, R49 [x] sans objet.
 - R50 [x] Continuer / Enregistrer / Activer le mode expert décollés (TMT.ui.dockEnregistrer) ; « Annuler » est dans la fenêtre.
 - R51 [x]. R52 [x] état inactif commun (.cmpBtnInactif). R53 à R55 [x] sans objet. R56 [x] aucune feuille du bas.
-- R57 [x] vouvoiement partout ; la case de confirmation est le texte proposé (validation d'Émilien requise) (« Vous avez lu ce qui précède… »).
+- R57 [x] vouvoiement partout ; la case de confirmation est le texte validé par Émilien le 23 déc. 2026 à 11 h 15 (cité par Gaspard) (« Vous avez lu ce qui précède… »).
 - R58 [x] champs : verre commun, 44 px, texte saisi par .value, données par textContent. R59 [x] boutons sans contour. R60 [x] aucun montant coupé.
 - F1 [x] aucun onglet ajouté ; F2 [x] ; F3 [x] ; F4 [x] ; F5 [x] rien retiré.
 

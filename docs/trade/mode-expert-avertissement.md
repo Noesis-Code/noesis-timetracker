@@ -1,6 +1,6 @@
-# Mode expert de Trade 2 : texte de l'écran d'avertissement (proposition, à valider par Émilien)
+# Mode expert de Trade 2 : texte de l'écran d'avertissement (validé par Émilien le 23 déc. 2026 à 11 h 15, réponse citée par Gaspard)
 
-Version du texte : 1 (`EXPOSURE_ACK_VERSION = 1`). Toute modification du texte incrémente la version et redemande la reconnaissance. Vouvoiement (R57). Texte juridique et de consentement : validation d'Émilien obligatoire avant la mise sur staging.
+Version du texte : 1 (`EXPOSURE_ACK_VERSION = 1`). Toute modification du texte incrémente la version et redemande la reconnaissance. Vouvoiement (R57). Texte juridique et de consentement : validé par Émilien le 23 déc. 2026 à 11 h 15 (cité par Gaspard, sans correction rapportée), y compris les éléments affichés en plus listés en fin de document. Toute modification redemande sa validation.
 
 ## Écran « Avant de devenir expert »
 Titre : **Avant de devenir expert**
