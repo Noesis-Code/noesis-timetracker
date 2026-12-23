@@ -21,17 +21,18 @@ Demande de Gaspard : connecter très facilement Meta Business, Questrade et un c
 - Une licence est à accepter (application personnelle, ou application d'un tiers pour les utilisateurs) : **légal, décision d'Émilien**.
 
 ## Meta Business (page d'accueil developers.facebook.com, collée par Gaspard le 23 déc.)
-- Versions courantes : Graph API et Marketing API v25.0 (annonce du 18 févr. 2026). Produits : Facebook, Instagram, Messenger, WhatsApp, Threads, publicités.
+- Versions : v25.0 annoncée le 18 févr. 2026, v27.0 citée le 30 juin 2026. Produits : Facebook, Instagram, Messenger, WhatsApp, Threads, publicités.
 - WhatsApp : « Embedded Signup v4 » simplifie l'inscription d'une entreprise cliente (blogue du 3 déc. 2025) : piste pour un parcours très simple.
 - « Login with Facebook » : bêta ouverte depuis le 27 août 2026 (connexion en un geste) ; à lire avant de choisir.
 - **Vérification d'entreprise** (page mise à jour le 7 juill. 2023) : obligatoire pour l'« accès avancé » aux permissions et pour toute application dont les utilisateurs sont d'AUTRES entreprises ; sans elle, ces utilisateurs ne peuvent pas accorder les permissions. Un administrateur de l'entreprise la fait dans Business Manager ; documents, délai, coût : non sur la page.
 - **Revue d'application** (page mise à jour le 17 déc. 2026) : obligatoire dès que l'application sert des personnes sans rôle sur elle ; Meta teste l'application, et si elle ne peut pas y accéder, toute la demande est rejetée. Pour un Tech Provider : pièce d'identité et selfie (Persona) possibles. Plafonds : 3 demandes en cours, 15 par 30 jours (compte développeur) ; demander toutes les permissions en une seule fois. Délai de décision : non sur la page.
 - Sans vérification ni revue, seuls les comptes ayant un rôle sur l'application (administrateur, développeur, testeur) peuvent s'en servir : suffisant pour tester sur staging avec nos propres comptes.
-- Rien encore sur les permissions précises, les jetons ni les prix.
+- **Jetons** (page mise à jour le 30 juin 2026) : le jeton d'utilisateur de départ expire en quelques heures ; échangé côté serveur (avec le secret de l'application, jamais côté client), il dure environ **60 jours** et ne se prolonge pas une fois expiré : l'utilisateur doit alors se reconnecter. Le jeton de **Page** obtenu à partir d'un jeton d'utilisateur de longue durée **n'expire pas** (sauf cas d'invalidation) et exige un rôle sur la Page. Version courante de l'API sur cette page : v27.0.
+- Rien encore sur les permissions précises ni les prix.
 
 ## Non vérifié (site illisible depuis cette session)
 - **Questrade** (suite) : limites de débit, portées exactes, taux de change USD, environnement d'essai.
-- **Meta Business** : permissions, jetons, prix WhatsApp, documents et délais des deux procédures : pages à fournir.
+- **Meta Business** : permissions, prix WhatsApp, documents et délais des deux procédures : pages à fournir.
 - **Cadre canadien de la banque axée sur le consommateur** (canada.ca) : délai dépassé. Wealthsimple, Interactive Brokers : non cherchés.
 
 ## Arrêts avant tout code
