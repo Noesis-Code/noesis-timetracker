@@ -180,6 +180,7 @@ const SUITE_FILES = [
   'fonctionnel-taches.js',
   'fonctionnel-modules.js',
   'fonctionnel-compta.js',
+  'fonctionnel-compta-factures.js',
   'fonctionnel-type-activite.js',
   'fonctionnel-patrimoine.js',
   'trade2-test.js',

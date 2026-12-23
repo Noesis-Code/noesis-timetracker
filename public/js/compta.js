@@ -6,7 +6,7 @@
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
  * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
  * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
- * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats. Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
+ * Sous-pages (texte souligné .cmpSubTabs, R44) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
   'use strict';
@@ -20,7 +20,7 @@
   var CAT = { '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
   var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
-  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats']];
+  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation']];
   var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['nodoc', 'Sans justificatif']];
   var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures' };
 
@@ -119,7 +119,7 @@
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
-    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats })[S.page](page);
+    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, facturation: pageFacturation })[S.page](page);
     pMain.appendChild(page);
   }
 
@@ -216,7 +216,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -256,6 +256,12 @@
     line(tr('Résultat'), r.result, true);
     box.appendChild(card);
     if (!r.sales) box.appendChild(el('p', 'comptaDetailSub', tr('Les ventes sont alimentées par le Bilan de fin de journée (à venir).')));
+  }
+
+  // ----- Facturation (lot 7, 23 déc. 2026) : clients, factures, soumissions ; la page vit dans js/compta-factures.js, qui reçoit les outils communs de cet écran -----
+  function pageFacturation(box) {
+    if (!TMT.comptaFactures) return;
+    TMT.comptaFactures.render(box, { act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load });
   }
 
   // ----- Détail d'une saisie : écriture D/C, paiement, annulation -----
@@ -343,7 +349,7 @@
       var pay = el('button', 'cmpBtn', tr('Enregistrer le paiement')); pay.type = 'button';
       pay.addEventListener('click', function () { done(call('POST', '/api/compta/entries/' + e.id + '/pay', { activityId: S.act, date: todayIso() })); }); m.body.appendChild(pay);
     }
-    if (!e.cancelled && e.source === 'saisie') {
+    if (!e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
       var cx = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
         TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr('Annuler la saisie') }).then(function (ok) {

@@ -357,6 +357,11 @@ function buildUserExport(userId) {
     entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, revDate, revBy, revEntryId, createdAt, author FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
     lines: rows('SELECT l.entryId, l.account, l.debit, l.credit FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? ORDER BY l.entryId, l.id', userId),
     locks: rows('SELECT month, locked, at, by FROM compta_lock_log WHERE userId = ? ORDER BY id', userId),
+    // Facturation aux clients (lot 7) : mentions, fiches clients, factures et soumissions avec leurs lignes (le PDF est généré à la volée, jamais stocké).
+    biz: has('compta_biz') ? rows('SELECT activityId, name, address, email, tpsNo, tvqNo FROM compta_biz WHERE userId = ?', userId) : [],
+    clients: has('compta_clients') ? rows('SELECT id, activityId, name, address, email, taxNo, archived, createdAt FROM compta_clients WHERE userId = ? ORDER BY id', userId) : [],
+    docs: has('compta_docs') ? rows('SELECT id, activityId, kind, clientId, number, status, date, dueDate, taxMode, notes, entryId, sourceId, invoiceId, createdAt FROM compta_docs WHERE userId = ? ORDER BY id', userId) : [],
+    docLines: has('compta_doc_lines') ? rows('SELECT l.docId, l.pos, l.description, l.qtyMilli, l.unitCents FROM compta_doc_lines l JOIN compta_docs d ON d.id = l.docId WHERE d.userId = ? ORDER BY l.docId, l.pos', userId) : [],
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.
     receipts: has('compta_receipts') ? rows('SELECT activityId, entryId, fileName, mimeType, size, createdAt, data FROM compta_receipts WHERE userId = ? ORDER BY entryId', userId).map((r) => ({ activityId: r.activityId, entryId: r.entryId, fileName: r.fileName, mimeType: r.mimeType, size: r.size, createdAt: r.createdAt, dataBase64: Buffer.from(r.data).toString('base64') })) : [],
   } : null;

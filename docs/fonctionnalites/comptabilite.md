@@ -55,3 +55,9 @@ Socle serveur, saisies (achat, charge, encaissement du jour), paiement, annulati
 OCR de factures, multi-points de vente et rôles (Visionneur, Responsable), paie et salaires, stocks, immobilisations, devises, taxes détaillées, clôture.
 
 Tests : `test/fonctionnel-compta.js`. Écran : `public/js/compta.js`, `public/css/compta.css`. Captures : `docs/img/compta-lot1-*.png`.
+
+## Facturation aux clients (lot 7, 23 déc. 2026, branche claude/compta-facturation)
+- Sous-page « Facturation » (5e après Accueil, Saisies, Journal, Résultats) : Factures, Soumissions, Clients, « Mes mentions ». Code : `server/lib/compta-factures.js`, `routes/compta-factures.js` (`/api/compta/clients | factures | soumissions | mentions`, même garde que `/api/compta`), `public/js/compta-factures.js`, `css/compta-factures.css`. Test : `test/fonctionnel-compta-factures.js`. Captures et règles : `docs/produit/capitale-visuels/lot7-facturation/LISEZMOI.md`.
+- Tables (clé d'export `compta`, cascade vers users) : `compta_biz` (mentions), `compta_clients` (archivés, jamais supprimés s'ils ont des documents), `compta_docs` (kind `inv` / `quo`), `compta_doc_lines`. Aucune pièce PDF stockée.
+- Journal : compte 1100 « Comptes clients » ajouté ; vente = écriture de type `vte` (D 1100, C 4000 / 2200 / 2210), paiement = type `pay` lié (D 1010, C 1100). Une vente ne s'annule que par sa facture (409 `vente_facture` depuis Saisies).
+- Mentions légales sur le PDF : seulement celles saisies par l'utilisateur ; contenu exigé dépend de la juridiction, à valider par Émilien / Gaspard.

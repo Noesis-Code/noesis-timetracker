@@ -276,6 +276,7 @@ app.use('/api', require('./routes/drive'));
 app.use('/api', require('./routes/management')); // module « Management » (compte entreprise, un document JSON versionné ; refusé si inactif : modulegate.js)
 app.use('/api', require('./routes/horaire')); // module « Horaire » (gestionnaire seul, refusé si le module est inactif : modulegate.js)
 app.use('/api', require('./routes/compta')); // module « Comptabilité » (entreprise, lot 1 : journal, saisies, résultats ; refusé si le module est inactif : modulegate.js)
+app.use('/api', require('./routes/compta-factures')); // Comptabilité, lot 7 : clients, factures, soumissions (server/lib/compta-factures.js)
 app.use('/api', require('./routes/patrimoine')); // volet Capital : comptes et actifs personnels, partage Total / Pourcentages (consentement daté)
 app.use('/api', require('./routes/trade2')); // module « Trade » (Trade 2, lot 1 : portefeuille, positions, achats, historique ; refusé si inactif : modulegate.js)
 app.use('/api', require('./routes/capitale')); // Capitale lot 1 : activité rémunératrice, montants d'un quart (server/lib/capitale.js)

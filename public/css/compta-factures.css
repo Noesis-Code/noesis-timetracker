@@ -1,0 +1,10 @@
+/* Comptabilité, lot 7 « Facturation » (23 déc. 2026) : js/compta-factures.js. Tout le reste vient des composants partagés (.cmpSeg, .cmpAdd, .cmpBtn, .cmpGlass, .comptaLine, .comptaField, .comptaFacts de compta-commun.css) ;
+   ici seulement la carte d'une ligne de facture dans l'éditeur. Jetons seulement, aucune couleur en dur. Espacements 8/12/16/24. */
+.comptaFactLine { display: flex; flex-direction: column; gap: 12px; } /* pas de verre : les champs ont déjà le leur (R40) */
+.comptaFactLineHead { display: flex; align-items: center; gap: 8px; }
+.comptaFactLineHead > input { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); }
+.comptaFactLineRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.comptaField textarea { width: 100%; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); resize: none; }
+/* Cinq sous-pages au lieu de quatre : 14 px et 8 px d'écart pour que « Facturation » tienne en entier à 360 px (texte 13 px au moins, R7). */
+#tab-compta .comptaTabs { gap: 8px; }
+#tab-compta .comptaTabs > * { font-size: 14px; }
