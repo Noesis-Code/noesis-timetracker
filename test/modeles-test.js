@@ -45,8 +45,10 @@ const bu = M.creer(A, { nom: 'Avec but', donnees: { variables: [{ nom: 'Heures',
 ok(bu.donnees.variables[0].unite === 'min' && bu.donnees.but.variable === 'Heures' && bu.donnees.but.cible === 40 && bu.donnees.but.date === '2027-06-01', 'unité et but enregistrés (UN seul but)');
 ok(JSON.stringify(bu.donnees.priorite) === '["Capital net","Heures"]', 'priorité : ordre gardé, variable inconnue écartée');
 ok(M.creer(A, { nom: 'But faux', donnees: { variables: [{ nom: 'X', formule: '1' }], but: { volet: 'temps', variable: 'Autre', cible: 5 } } }).donnees.but === undefined, 'but sur une variable absente ignoré');
-const un = M.creer(A, { nom: 'Avec unités', donnees: { variables: [{ nom: 'Heures', formule: '2' }], unites: { y: { t: 'heure', u: 'h' }, x: { t: 'heure', u: 'j' } } } });
-ok(un.donnees.unites.y.u === 'h' && un.donnees.unites.x.u === 'j', 'unités Y et X enregistrées');
-ok(M.creer(A, { nom: 'Unité fausse', donnees: { variables: [{ nom: 'H', formule: '2' }], unites: { y: { t: 'heure', u: 'kg' }, x: { t: 'heure', u: 'j' } } } }).donnees.unites === undefined, 'unité hors liste refusée');
+const un = M.creer(A, { nom: 'Avec unités', donnees: { variables: [{ nom: 'Heures', formule: '2' }], unites: { y: { t: 'heure', u: 'heures' }, x: { t: 'heure', u: 'j' } } } });
+ok(un.donnees.unites.y.u === 'heures' && un.donnees.unites.x === undefined, 'une seule unité enregistrée (plus d\'unité X)');
+ok(M.creer(A, { nom: 'Ancienne unité', donnees: { variables: [{ nom: 'H', formule: '2' }], unites: { y: { t: 'heure', u: 'min' } } } }).donnees.unites.y.u === 'minutes', 'ancienne unité abrégée (min) relue comme « minutes »');
+ok(M.creer(A, { nom: 'Pourcentage', donnees: { variables: [{ nom: 'P', formule: '2' }], unites: { y: { t: 'nombre', u: '%' } } } }).donnees.unites.y.u === '%', 'unité Nombre exacte (%)');
+ok(M.creer(A, { nom: 'Unité fausse', donnees: { variables: [{ nom: 'H', formule: '2' }], unites: { y: { t: 'heure', u: 'kg' } } } }).donnees.unites === undefined, 'unité hors liste refusée');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon');
 process.exit(failed ? 1 : 0);

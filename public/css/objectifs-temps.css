@@ -299,6 +299,14 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scPrioRow { display: flex; align-items: center; min-height: 44px; }
 .scPrioRow.drag { opacity: .7; }
 .scHandle { padding: 0 6px 0 14px; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; }
-.scUnits .cmpSeg { margin: 0 0 8px; } /* unités du modèle : Y puis X, au-dessus du tableau */
+.scUnits { margin-top: 24px; } /* page 1 : une question, un menu déroulant groupé, une note (maquette validée 23 déc. 2026) */
+.scQ { margin: 0 0 12px; font-size: 16px; color: var(--text); }
+.scNote { margin: 8px 0 0; font-size: 13px; color: var(--text-light); }
+.scUnits .aiArrPick { min-height: 48px; padding: 0 16px; background: var(--glass-bg); border-color: transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); color: var(--text-light); }
+.scUnits .aiArrPick.ok { color: var(--text); }
+:root .statsPeriodMenu.scUnitMenu { background: var(--pop-bg); border: 1px solid var(--border); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 6px; }
+.scUnitG { padding: 8px 12px 2px; font-size: 12px; color: var(--text-light); }
+:root .otSheet input.scNameIn { display: block; width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 16px; background: var(--glass-bg); border: 1px solid transparent; box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: var(--radius-md); color: var(--text); font: inherit; font-size: 16px; text-align: left; }
+:root .otSheet input.scNameIn::placeholder { color: var(--text-light); }
 .scNmBox { min-width: 0; flex: 0 1 auto; display: block; }
 .scNm.editing { flex: 1 1 auto; }

@@ -41,6 +41,9 @@ function nettoyerLignes(src) { // format d'avant (encore accepté d'un ancien é
     return { nom: n, points };
   });
 }
+// Unité du modèle : liste fermée (Temps : heures, minutes, jours ; Argent : $ ; Nombre : %, tâches, clients, personnes). Les anciennes unités abrégées (h, min, j) sont lues comme les nouvelles ; l'ancienne unité X est abandonnée.
+const TY = { heure: ['heures', 'minutes', 'jours'], devise: ['$'], nombre: ['%', 'tâches', 'clients', 'personnes'] }, ANC = { h: 'heures', min: 'minutes', j: 'jours' };
+function uniteOk(z) { if (!z || typeof z !== 'object' || !TY[z.t]) return null; const n = ANC[z.u] || z.u; return TY[z.t].includes(n) ? { t: z.t, u: n } : null; }
 function nettoyer(body, ancien) {
   const nom = String((body && body.nom) || '').trim().slice(0, 60);
   if (!nom) throw bad('Donnez un nom au modèle.');
@@ -76,8 +79,7 @@ function nettoyer(body, ancien) {
     donnees.but = { volet, variable: pris(b.variable).nom, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
-  const TY = { heure: ['h', 'min', 'j'], devise: ['$'], nombre: ['nombre', '%', 'clients', 'tâches', 'personnes'] }; // unités du modèle : liste fermée, Y (ordonnée) puis X (abscisse)
-  if (d.unites && typeof d.unites === 'object') { const u = {}; ['y', 'x'].forEach((a) => { const z = d.unites[a]; if (z && TY[z.t] && TY[z.t].includes(z.u)) u[a] = { t: z.t, u: z.u }; }); if (u.y && u.x) donnees.unites = u; }
+  const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X
   if (donnees.unites) { // seules les variables de la MÊME unité que l'ordonnée (Y) sont acceptées : Heure → Temps, Devise → Capital, Nombre → variables comptées (sans volet)
     const TYN = { heure: 'Heure', devise: 'Devise', nombre: 'Nombre' }, VO = { heure: 'temps', devise: 'capital', nombre: null }, yt = donnees.unites.y.t, brut = {};
     d.variables.forEach((v) => { if (v && v.nom) brut[boucle.norm(v.nom)] = v; });
@@ -89,7 +91,7 @@ function nettoyer(body, ancien) {
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }
-const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d); return { id: r.id, nom: r.nom, donnees: Object.assign({}, d, { variables: v }), updatedAt: r.updatedAt }; };
+const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d), o = Object.assign({}, d, { variables: v }), u = uniteOk(d.unites && d.unites.y); if (u) o.unites = { y: u }; else delete o.unites; return { id: r.id, nom: r.nom, donnees: o, updatedAt: r.updatedAt }; }; // anciens modèles : unité Y relue au nouveau format (h → heures…), unité X ignorée ; rien n'est supprimé en base avant la prochaine sauvegarde
 
 function lister(userId) { return db.prepare('SELECT * FROM graph_modeles WHERE userId = ? ORDER BY updatedAt DESC').all(userId).map(sortie); }
 function creer(userId, body) {

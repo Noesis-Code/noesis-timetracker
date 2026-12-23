@@ -1001,12 +1001,15 @@
       }, true);
       changed();
     }
-    ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true, onEtape: function (n) { if (ed) barre(n); } });
+    ed = sc.editor(m, changed, { domaines: domainesPanel, titreHors: true, onEtape: function (n) { if (ed) { barre(n); entete(n); } } });
     var body = [ed.node, msg];
     if (m.id) body.push(cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }));
     showSheet('mod', '', body, null);
-    shTitle.classList.add('otTitleSearch'); shTitle.appendChild(ed.titre); // le nom prend la place de la recherche, à gauche de la croix
-    barre(ed.etape());
+    function entete(n) { // page 1 d'un nouveau modèle : l'en-tête dit « Nouveau modèle » et le champ « Nom » est dans la page ; ensuite le nom prend la place de la recherche, à gauche de la croix
+      shTitle.textContent = ''; shTitle.classList.toggle('otTitleSearch', n !== 1);
+      if (n === 1) shTitle.textContent = tr('Nouveau modèle'); else shTitle.appendChild(ed.titre);
+    }
+    entete(ed.etape()); barre(ed.etape());
   }
   // « + Variable » : toutes les variables viennent des volets. Temps (« Heures ») avec l'activité, le pôle et le secteur choisis par les MÊMES cases que le graphique (tileEl) ; Capital (Capital net, Revenus, Dépenses, Montant exceptionnel ; l'activité seulement pour Revenus et Dépenses, rangés par activité) ; Client et Team : pas encore de données.
   var DOMS = [['temps', 'Temps', '.tabBtn[data-tab="chrono"] svg', true], ['capital', 'Capital', '.cmpDrawerMod[data-screen="capital"] svg', true], ['client', 'Client', '.tabBtn[data-tab="community"] svg', false], ['team', 'Team', '.cmpDrawerMod[data-screen="management"] svg', false]];

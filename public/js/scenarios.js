@@ -11,12 +11,13 @@
   var NOMS = ['Prudent', 'Réaliste', 'Ambitieux']; // les 3 scénarios d'un modèle, dans cet ordre
   var ETIQ = { Prudent: 'Bas', 'Réaliste': 'Moyen', Ambitieux: 'Haut' }; // mots affichés des 3 scénarios (R5 : mêmes mots partout) ; les noms enregistrés ne changent pas
   function etiq(n) { return tr(ETIQ[n] || n); }
-  // Unités du MODÈLE (22 déc. 2026) : liste fermée en trois types ; on choisit d'abord l'unité de l'ordonnée (Y), puis celle de l'abscisse (X), avant le tableau. Enregistrées dans donnees.unites = { y: { t, u }, x: { t, u } }.
-  var TYPES = [['heure', 'Heure', ['h', 'min', 'j'], 'temps'], ['devise', 'Devise', ['$'], 'capital'], ['nombre', 'Nombre', ['nombre', '%', 'clients', 'tâches', 'personnes'], null]];
+    // Unité du MODÈLE (23 déc. 2026) : UNE seule, exacte, choisie dans un menu groupé (Temps, Argent, Nombre) ; l'abscisse est toujours le temps, réglé par la fréquence du graphique. Enregistrée dans donnees.unites = { y: { t, u } }.
+  var TYPES = [['heure', 'Temps', ['heures', 'minutes', 'jours'], 'temps'], ['devise', 'Argent', ['$'], 'capital'], ['nombre', 'Nombre', ['%', 'tâches', 'clients', 'personnes'], null]];
   function voletDe(v) { return (v && v.src && v.src.d) || 'autre'; }
   function typeDe(t) { return TYPES.filter(function (x) { return x[0] === t; })[0] || null; }
-  function uniteDe(m, ax) { var u = m && m.donnees && m.donnees.unites && m.donnees.unites[ax]; return u && u.t && u.u ? u : null; }
-  function uniteNom(m) { var u = uniteDe(m, 'y'); return u ? u.u : ''; } // étiquette de l'axe Y du graphique et unité des valeurs
+  var ANC = { h: 'heures', min: 'minutes', j: 'jours' }; // anciennes unités abrégées, lues comme les nouvelles
+  function uniteDe(m) { var u = m && m.donnees && m.donnees.unites && m.donnees.unites.y; if (!u || !u.t || !u.u) return null; var n = ANC[u.u] || u.u, ty = typeDe(u.t); return ty && ty[2].indexOf(n) >= 0 ? { t: u.t, u: n } : null; }
+  function uniteNom(m) { var u = uniteDe(m); return u ? u.u : ''; } // étiquette de l'axe Y du graphique et unité des valeurs
   function vide() { return { id: null, nom: '', donnees: { variables: [{ nom: '', formule: '' }], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
   function estNombre(f) { return NUM.test(String(f == null ? '' : f)); }
@@ -51,7 +52,7 @@
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
     var b = d.but; if (b && b.volet && b.variable && b.cible !== '' && b.cible != null && isFinite(Number(b.cible))) { o.but = { volet: b.volet, variable: b.variable, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) o.but.date = b.date; }
     if (d.priorite && d.priorite.length) o.priorite = d.priorite.slice();
-    if (uniteDe(m, 'y') && uniteDe(m, 'x')) o.unites = { y: { t: d.unites.y.t, u: d.unites.y.u }, x: { t: d.unites.x.t, u: d.unites.x.u } };
+    var uy = uniteDe(m); if (uy) o.unites = { y: { t: uy.t, u: uy.u } };
     return { nom: m.nom, donnees: o };
   }
   // Résultat de calcul du modèle (mis en mémoire tant que les variables ne changent pas : le tracé le redemande à chaque image).
@@ -120,26 +121,34 @@
         rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; vars().splice(vars().indexOf(v), 1); table(); changed(); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
         { // partie ABSCISSE (X) de la variable : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
-          var xu = uniteDe(m, 'x'), dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date') + (xu ? ' (' + tr(xu.u) + ')' : '')));
+          var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date')));
           sc.forEach(function (s) { var c = el('span', 'scCell scNum'); edit(c, function () { return (s.dates && s.dates[nom]) || ''; }, '–', function (x) { s.dates = s.dates || {}; if (/^\d{4}-\d{2}-\d{2}$/.test(x)) s.dates[nom] = x; else delete s.dates[nom]; }, false, 'date'); dr.appendChild(c); });
           dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
     }
     var adv = null, advOpen = false, ub = null, addBtn = null;
-    function unitsOk() { return !!(uniteDe(m, 'y') && uniteDe(m, 'x')); }
-    var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité Y + unité X, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
+    function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
+    var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (ub) ub.style.display = etape === 1 ? '' : 'none'; [tblRef, addBtn, adv].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
-    function unitsDraw() { // d'abord l'unité de l'ordonnée (Y), puis celle de l'abscisse (X) : type (Heure, Devise, Nombre), puis le choix dans ce type
-      ub.textContent = ''; var d = m.donnees; if (!d.unites) d.unites = {};
-      [['y', 'Unité de l’ordonnée (Y)'], ['x', 'Unité de l’abscisse (X)']].forEach(function (a) {
-        if (a[0] === 'x' && !uniteDe(m, 'y')) return;
-        ub.appendChild(el('div', 'otLabel', tr(a[1]))); var cur = d.unites[a[0]] || {}, sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr(a[1]));
-        TYPES.forEach(function (t) { var bt = el('button', cur.t === t[0] ? 'active' : '', tr(t[1])); bt.type = 'button'; bt.setAttribute('aria-pressed', cur.t === t[0] ? 'true' : 'false'); bt.addEventListener('click', function () { if (cur.t === t[0]) return; d.unites[a[0]] = { t: t[0], u: t[2].length === 1 ? t[2][0] : '' }; unitsDraw(); layout(); table(); advDraw(); changed(); }); sg.appendChild(bt); });
-        ub.appendChild(sg);
-        var ty = typeDe(cur.t); if (ty && ty[2].length > 1) { var ss = el('div', 'cmpSeg'); ss.setAttribute('role', 'group'); ty[2].forEach(function (u) { var bt = el('button', cur.u === u ? 'active' : '', tr(u)); bt.type = 'button'; bt.setAttribute('aria-pressed', cur.u === u ? 'true' : 'false'); bt.addEventListener('click', function () { cur.u = u; unitsDraw(); layout(); table(); advDraw(); changed(); }); ss.appendChild(bt); }); ub.appendChild(ss); }
-      });
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [tblRef, addBtn, adv].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    var unitMenu = false;
+    function unitsDraw() { // une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
+      ub.textContent = ''; var d = m.donnees, cur = uniteDe(m);
+      ub.appendChild(el('p', 'scQ', tr('Quelle unité voulez-vous ?')));
+      var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), pb = el('button', 'aiArrPick' + (cur ? ' ok' : '')); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', unitMenu ? 'true' : 'false');
+      pb.appendChild(el('span', null, tr(cur ? cur.u : 'Choisir'))); pb.appendChild(TMT.ui.chev(unitMenu));
+      pb.addEventListener('click', function () { unitMenu = !unitMenu; unitsDraw(); });
+      wr.appendChild(pb);
+      if (unitMenu) {
+        var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
+        TYPES.forEach(function (t) {
+          pm.appendChild(el('div', 'scUnitG', tr(t[1])));
+          t[2].forEach(function (u) { var on = cur && cur.u === u, it = el('button', 'statsPeriodMenuItem' + (on ? ' active' : ''), tr(u)); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', on ? 'true' : 'false'); it.addEventListener('click', function () { d.unites = { y: { t: t[0], u: u } }; unitMenu = false; unitsDraw(); layout(); table(); advDraw(); changed(); }); pm.appendChild(it); });
+        });
+        wr.appendChild(pm);
+      }
+      ub.appendChild(wr); ub.appendChild(el('p', 'scNote', tr('Le temps (jours, semaines…) se règle avec la fréquence du graphique.')));
     }
     function noms() { var seen = {}, out = []; vars().forEach(function (v) { var n = String(v.nom || '').trim(), k = n.toLowerCase(); if (n && !seen[k]) { seen[k] = 1; out.push(n); } }); return out; }
     function ordre() { var p = (m.donnees.priorite || []).filter(function (n) { return noms().indexOf(n) >= 0; }); noms().forEach(function (n) { if (p.indexOf(n) < 0) p.push(n); }); return p; }
@@ -160,7 +169,7 @@
       var d = m.donnees, b = d.but || null;
       adv.appendChild(el('div', 'otLabel', tr('But')));
       var sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr('Volet'));
-      var yt = uniteDe(m, 'y'), vOpts = yt ? (yt.t === 'heure' ? [['temps', 'Temps', true]] : yt.t === 'devise' ? [['capital', 'Capital', true]] : [['autre', 'Nombre', true]]) : [['temps', 'Temps', true], ['capital', 'Capital', true]]; // le but s'exprime dans l'unité Y du modèle
+      var yt = uniteDe(m), vOpts = yt ? (yt.t === 'heure' ? [['temps', 'Temps', true]] : yt.t === 'devise' ? [['capital', 'Capital', true]] : [['autre', 'Nombre', true]]) : [['temps', 'Temps', true], ['capital', 'Capital', true]]; // le but s'exprime dans l'unité Y du modèle
       vOpts.forEach(function (o) {
         var bt = el('button', b && b.volet === o[0] ? 'active' : '', tr(o[1])); bt.type = 'button'; bt.setAttribute('aria-pressed', b && b.volet === o[0] ? 'true' : 'false'); if (!o[2]) { bt.disabled = true; bt.setAttribute('aria-disabled', 'true'); }
         bt.addEventListener('click', function () { d.but = { volet: o[0], variable: '', cible: '', date: '' }; advDraw(); changed(); }); sg.appendChild(bt);
@@ -189,13 +198,13 @@
     }
     function draw() {
       box.textContent = '';
-      var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nouveau modèle'); t.setAttribute('aria-label', tr('Nom du modèle')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
+      var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom'); t.setAttribute('aria-label', tr('Nom')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
       t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
       ub = el('div', 'scUnits'); box.appendChild(ub); unitsDraw();
       tblRef = el('div', 'scTable'); box.appendChild(tblRef); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
       var panel = el('div', 'scPanel hidden');
-      add.addEventListener('click', function () { var yt = uniteDe(m, 'y'), ty = yt && typeDe(yt.t); if (opts && opts.domaines && !(ty && !ty[3])) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); }), ty ? ty[3] : null); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); });
+      add.addEventListener('click', function () { var yt = uniteDe(m), ty = yt && typeDe(yt.t); if (opts && opts.domaines && !(ty && !ty[3])) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); }), ty ? ty[3] : null); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); });
       addBtn = add; box.appendChild(add); box.appendChild(panel); adv = el('div', 'tasksAdv scAdvBox'); box.appendChild(adv); advDraw(); layout(); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
     }
     draw();
