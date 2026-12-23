@@ -763,6 +763,30 @@
     shBody = el('div', 'cmpSheetBody otSheetBody'); shFoot = el('div', 'otSheetFoot');
     sheet.appendChild(head); sheet.appendChild(shBody); sheet.appendChild(shFoot);
     document.body.appendChild(dim); document.body.appendChild(sheet);
+    kbWatch();
+  }
+  // Clavier du téléphone (23 déc. 2026) : la feuille monte au-dessus du clavier (--otKb, la même variable que la Discussion) et le champ touché se cale en haut de la zone visible, avec ses propositions dessous. iOS/Android : visualViewport ; app native : événements keyboardWillShow/DidShow/WillHide.
+  var kbH = 0, kbNat = 0, kbBase = 0, kbW = 0;
+  function kbPlace(el) { // met le champ en haut de la zone visible de la feuille (la liste de propositions reste dessous)
+    if (!el || !shBody || !sheet.contains(el) || kbH <= 0) return;
+    var r = el.getBoundingClientRect(), b = shBody.getBoundingClientRect(); shBody.scrollTop += r.top - b.top - 8;
+  }
+  function kbApply() {
+    var vv = window.visualViewport, h = kbNat;
+    if (!h && vv) { if (window.innerWidth !== kbW) { kbW = window.innerWidth; kbBase = 0; } if (kbH <= 0) kbBase = Math.max(kbBase, window.innerHeight, vv.height); h = kbBase - vv.height > 120 || document.documentElement.classList.contains('kbOpen') ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0; }
+    if (!sheet || !sheet.classList.contains('on')) h = 0;
+    if (h === kbH) return; kbH = h;
+    document.documentElement.style.setProperty('--otKb', h + 'px'); document.documentElement.classList.toggle('otKbOn', h > 0);
+    if (h > 0) { var fo = document.activeElement; [0, 120, 320].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
+  }
+  var kbOn = false;
+  function kbWatch() {
+    if (kbOn) return; kbOn = true;
+    var vv = window.visualViewport; if (vv) { vv.addEventListener('resize', kbApply); vv.addEventListener('scroll', kbApply); }
+    window.addEventListener('keyboardWillShow', function (e) { kbNat = Math.round((e && e.keyboardHeight) || 0); kbApply(); });
+    window.addEventListener('keyboardDidShow', function (e) { kbNat = Math.round((e && e.keyboardHeight) || 0); kbApply(); });
+    window.addEventListener('keyboardWillHide', function () { kbNat = 0; kbApply(); });
+    sheet.addEventListener('focusin', function (e) { var t = e.target; if (!/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; [0, 250, 500].forEach(function (d) { window.setTimeout(function () { if (document.activeElement === t) kbPlace(t); }, d); }); });
   }
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();

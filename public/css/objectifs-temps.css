@@ -355,3 +355,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scSrchNew { color: var(--purple); }
 .scMk { display: flex; flex-direction: column; gap: 8px; }
 .scMkP { margin: 0; font-size: 13px; color: var(--text-light); }
+/* clavier ouvert : plus de place réservée à la barre du bas (elle est sous le clavier) et de l'air sous la liste pour que le champ touché puisse monter */
+.otKbOn .otSheet.otBib { padding-bottom: 0; }
+.otKbOn .otSheet.otBib .otSheetBody { padding-bottom: 120px; }
+.otKbOn .otSheet.otBib { height: calc(100% - var(--otKb) - 24px); } /* clavier ouvert : la feuille prend toute la zone visible, pour que le champ et au moins 3 propositions restent au-dessus du clavier */
