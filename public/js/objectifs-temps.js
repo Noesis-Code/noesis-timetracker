@@ -834,7 +834,6 @@
     while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
     if (p === 1) shTitle.appendChild(disc.tag); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; }
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
-    if (bibBarEl) bibBarEl.classList.toggle('dis', p === 1);
   }
   function discToggle() { // le N de la Bibliothèque : glisse vers la Discussion (le N disparaît sur cette page : l'envoi prend sa place) ; on revient par le balayage inverse ou le point
     if (!TMT.discussionNoesis || !sheet || (st.sheet !== 'par' && st.sheet !== 'mod')) return; // le N marche aussi sur « Nouveau modèle » (pages 1 et 2) : la page du modèle reste en place (saisie gardée) et la Discussion glisse par-dessus
@@ -845,7 +844,7 @@
     if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > 1) return null; return { cur: disc.page ? disc.host : shBody, nb: t ? disc.host : shBody, host: sheet, commit: function () { discSet(t); } }; } }); }
     discSlide(1);
   }
-  function discSet(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); if (bibNEl) bibNEl.classList.toggle('dis', p === 1); }
+  function discSet(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); } // « Afficher » et le N sont dans la page des Modèles : plus d'état « masqué » posé après coup, ils arrivent avec elle
   function discSlide(p) { // même glissement que le balayage de l'app : les deux pages se déplacent ensemble
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
     var cur = disc.page ? disc.host : shBody, nb = p ? disc.host : shBody, dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
@@ -861,7 +860,7 @@
       sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p); btns.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; });
     }, 300);
   }
-  function discReset() { if (disc && disc.open) { if (disc.page === 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (bibNEl) bibNEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function discReset() { if (disc && disc.open) { if (disc.page === 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
