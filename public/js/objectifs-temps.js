@@ -1084,15 +1084,13 @@
       var prev = (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; });
       grp[prev ? 'prevision' : 'analyse'].push(m);
     });
-    [['analyse', 'Analyse'], ['prevision', 'Prévision']].forEach(function (c) {
-      if (!grp[c[0]].length) return; var g = el('div', 'otLibGrid');
-      grp[c[0]].forEach(function (m) {
-        var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
-        card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
-        card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
-      });
-      n.push(el('div', 'otLabel', tr(c[1]))); n.push(g);
+    var g = el('div', 'otLibGrid'); // une seule grille, sans titre : d'abord les modèles sans valeurs, puis ceux qui en ont (même ordre qu'avant)
+    grp.analyse.concat(grp.prevision).forEach(function (m) {
+      var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
+      card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
+      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
     });
+    if (g.children.length) n.push(g);
     if (!n.length) n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;
   }
