@@ -203,7 +203,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
 /* Bibliothèque (22 déc. 2026) : la feuille des variables et des modèles monte aux 3/4 de l'écran (exception à R13, comme la feuille Mesures) ; le N de Noèsis flotte au-dessus d'elle, seulement ici. */
-.otBibN { position: fixed; right: 16px; bottom: 16px; z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
+.otBibN { position: fixed; right: 16px; bottom: var(--bar-bottom); z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
 .otBibN.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; } /* les boutons du bas changent sans animation de hauteur : simple fondu */
 .otBibNIc { display: block; width: 100%; height: 100%; }
 .otBibNIc svg { width: 100%; height: 100%; }
@@ -219,7 +219,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib { height: 75%; bottom: 0; border-radius: 24px 24px 0 0; padding-bottom: 88px; }
 :root .tabbar { transition: opacity .2s ease; }
 :root.otBibOpen .tabbar, :root.otSheetOpen .tabbar { opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.otBibN { bottom: 16px; }
+.otBibN { bottom: var(--bar-bottom); }
 :root.otBibOpen .otSheetFoot { padding-right: 84px; }
 .otLibGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .otLibCard { aspect-ratio: 1; min-width: 0; padding: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--sep); border-radius: var(--radius-md, 16px); background: var(--glass-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -257,7 +257,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scDetail .scCell { min-height: 36px; }
 .scDetail .scName { color: var(--text-light); }
 /* barre du bas de la Bibliothèque : le bouton (à gauche du N) a la forme du bouton « Bibliothèque » */
-.otBibBar { position: fixed; left: 16px; right: 84px; bottom: 16px; z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otBibBar { position: fixed; left: 16px; right: 84px; bottom: var(--bar-bottom); z-index: 202; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; gap: 8px; height: var(--bar-h, 52px); padding: 0 22px; box-sizing: border-box; border: 1px solid transparent; border-radius: calc(var(--bar-h, 52px) / 2); color: var(--text); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otBibBar.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; }
 .otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }

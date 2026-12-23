@@ -1,11 +1,12 @@
 /* Barre des volets (chantier B, 20 oct. 2026 ; R14, R17, R18). Chargé en dernier. Jetons var(--...) existants, valeurs des maquettes en repli.
    7 déc. 2026 : au repos seul le « + » en verre fort (à gauche) ; il déplie la pilule des icônes (mêmes pops que le choix des couleurs d'activité), choisir un volet la replie.
    À la place de la pilule repliée : barre « Nouvelle tâche » (Tâches, css/aujourdhui.css) ou bouton « Modifier » (Feuille de route), de la taille de la pilule. */
+:root { --bar-bottom: max(16px, env(safe-area-inset-bottom)); } /* position basse des boutons du bas : barre des volets fermée ET boutons de la Bibliothèque ouverte (une seule définition) */
 .tabbar {
   --bar-h: 52px; --bar-gap: 4px; /* jetons communs : hauteur de la barre, espacement interne ; bulle de l'actif = rayon de la barre moins cet espacement */
   --bar-move: .4s cubic-bezier(.4, 0, .2, 1); /* mouvement de la barre (même durée et même courbe que le glissement de la bulle) */
   justify-content: flex-start; align-items: flex-end; gap: 8px;
-  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+  padding: 0 16px var(--bar-bottom);
 }
 /* Emplacement de la pilule : prend toute la place à droite du « + ». La pilule garde sa place (invisible au repos) : sa hauteur et sa position restent mesurables par les volets. */
 .tabbarSlot { position: relative; flex: 1 1 auto; min-width: 0; height: var(--bar-h); display: flex; pointer-events: none; }
