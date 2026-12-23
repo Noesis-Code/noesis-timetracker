@@ -26,6 +26,9 @@ const T = makeCounter(); const assert = T.assert;
     assert((await c.get('/api/capitale/activities/' + A)).body.enabled === true, 'passer à Projet ne supprime ni ne coupe la paie (données conservées)');
 
     assert((await c.put('/api/activities/' + A, { userId: u.id, activityType: 'autre' })).status === 400, 'type invalide refusé');
+    r = await c.put('/api/activities/' + A, { userId: u.id, name: 'Renommée', activityType: 'x' });
+    assert(r.status === 400 && (await get(A)).name !== 'Renommée', 'type invalide : 400 avant toute mise à jour (nom intact)');
+    assert((await c.post('/api/activities', { name: 'Mauvais', activityType: 'x' })).status === 400, 'création avec type invalide : 400');
     r = await c.post('/api/activities', { name: 'Atelier', activityType: 'projet' });
     assert(r.body.activityType === 'projet' && r.body.comptaOn === true, 'création avec type projet');
     r = await c.post('/api/activities', { name: 'Sport', activityType: 'perso' });

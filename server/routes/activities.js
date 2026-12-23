@@ -116,7 +116,8 @@ router.post('/activities', (req, res) => {
   const requiresNote = req.body.requiresNote ? 1 : 0;
   const now = new Date().toISOString();
 
-  const wantedType = ACTIVITY_TYPES.includes(req.body.activityType) ? req.body.activityType : null;
+  if (req.body.activityType != null && !ACTIVITY_TYPES.includes(req.body.activityType)) return res.status(400).json({ error: "Type d'activité invalide." });
+  const wantedType = req.body.activityType || null;
   const info = db.prepare('INSERT INTO activities (name, requiresNote, active, ownerId, createdAt) VALUES (?, ?, 1, ?, ?)')
     .run(name, requiresNote, userId, now);
 
@@ -164,6 +165,7 @@ router.put('/activities/:id', (req, res) => {
 
   const membership = db.prepare('SELECT * FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, userId);
   if (!membership) return res.status(403).json({ error: "Vous ne faites pas partie de cette activité." });
+  if (req.body.activityType !== undefined && !ACTIVITY_TYPES.includes(req.body.activityType)) return res.status(400).json({ error: "Type d'activité invalide." }); // avant toute mise à jour
 
   // `active` n'est plus accepté ici depuis le 1er septembre 2026 (audit
   // doublons/code mort) : l'UI n'envoie plus cette valeur depuis le retrait
@@ -222,7 +224,6 @@ router.put('/activities/:id', (req, res) => {
 
   // Type d'activité : un seul (perso | salarie | projet), personnel ; il règle les modules (projet = Comptabilité, salarie = activité rémunératrice de Capitale).
   if (req.body.activityType !== undefined) {
-    if (!ACTIVITY_TYPES.includes(req.body.activityType)) return res.status(400).json({ error: "Type d'activité invalide." });
     applyActivityType(userId, activity.id, req.body.activityType, req.timezone);
   }
 
