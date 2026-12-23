@@ -15,6 +15,7 @@
   var UNITES = { temps: ['h', 'min', 'j'], capital: ['$', '%'], client: ['clients', '%'], team: ['personnes', 'h'], autre: ['h', '$', '%', 'tâches'] }, UDEF = { temps: 'h', capital: '$', client: 'clients', team: 'personnes', autre: '' };
   function voletDe(v) { return (v && v.src && v.src.d) || 'autre'; }
   function unite(v) { return v && v.unite ? v.unite : (UDEF[voletDe(v)] || ''); }
+  function uniteNom(m, nom) { var n = String(nom || '').replace(/#\d+$/, '').trim().toLowerCase(), vs = (m && m.donnees && m.donnees.variables) || [], r = ''; vs.forEach(function (v) { if (!r && String(v.nom || '').trim().toLowerCase() === n) r = unite(v); }); return r; } // unité d'une variable du modèle, par son nom : sert d'étiquette à l'axe Y du graphique
   function unites(v) { return UNITES[voletDe(v)] || UNITES.autre; }
   function vide() { return { id: null, nom: '', donnees: { variables: [{ nom: '', formule: '' }], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
@@ -106,7 +107,9 @@
       sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
-        var c0 = el('span', 'scCell scName'), nm = el('span', 'scNm'); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; }); c0.appendChild(nm);
+        var c0 = el('span', 'scCell scName'), nb0 = el('span', 'scNmBox'), nm = el('span', 'scNm'), un = el('span', 'scUnitEd'); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; });
+        edit(un, function () { return unite(v); }, tr('Unité'), function (x, live) { v.unite = String(x).trim().slice(0, 12); if (!live) window.setTimeout(table, 0); }); // l'unité se SAISIT en texte libre (défaut du volet déjà affiché) ; elle s'affiche à côté des valeurs et sert d'étiquette à l'axe Y
+        nb0.appendChild(nm); nb0.appendChild(un); c0.appendChild(nb0);
         var cb = el('button', 'scChevBtn'); cb.type = 'button'; cb.setAttribute('aria-label', tr('Détails')); cb.setAttribute('aria-expanded', ouvert.indexOf(v) >= 0 ? 'true' : 'false'); cb.appendChild(el('span', 'cmpChev' + (ouvert.indexOf(v) >= 0 ? ' open' : ''))); cb.addEventListener('click', function () { var p = ouvert.indexOf(v); if (p >= 0) ouvert.splice(p, 1); else ouvert.push(v); table(); }); c0.appendChild(cb); row.appendChild(c0); // flèche (R21) collée au nom : la ligne se déroule sur place (R36)
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
@@ -185,5 +188,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre };
   }
-  TMT.scenarios = { etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { uniteNom: uniteNom, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

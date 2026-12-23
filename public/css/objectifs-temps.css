@@ -247,8 +247,9 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scNum { justify-content: flex-end; font-variant-numeric: tabular-nums; color: var(--purple); }
 .scHead { justify-content: flex-end; color: var(--text); }
 .scEdit { cursor: text; }
-:root .scTable .scIn { background: transparent; min-width: 0; width: 100%; height: 36px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: inherit; font-size: 15px; color: var(--purple); text-align: right; color-scheme: dark; }
-.scName .scIn { text-align: left; color: var(--text); }
+:root .scTable .scIn { text-align: left; background: transparent; min-width: 0; width: 100%; height: 36px; padding: 0 4px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-appearance: none; appearance: none; backdrop-filter: none; -webkit-backdrop-filter: none; font: inherit; font-size: 15px; color: var(--purple); color-scheme: dark; }
+:root .scTable .scNum .scIn { text-align: right; }
+:root .scTable .scName .scIn { text-align: left; color: var(--text); } /* champ de texte classique : aligné à GAUCHE, le curseur part de la gauche et avance */
 .scIn:focus { outline: 0; }
 .scDash { color: var(--text-light); opacity: .55; }
 .scChevCell, .scRemoveCell { justify-content: center; padding: 0; }
@@ -302,3 +303,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scPrioRow { display: flex; align-items: center; min-height: 44px; }
 .scPrioRow.drag { opacity: .7; }
 .scHandle { padding: 0 6px 0 14px; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; }
+.scNmBox { min-width: 0; flex: 0 1 auto; display: flex; flex-direction: column; }
+.scNm.editing, .scUnitEd.editing { flex: 1 1 auto; display: block; }
+.scUnitEd { min-width: 0; font-size: 11px; color: var(--text-light); cursor: text; }
+:root .scTable .scUnitEd .scIn { height: 22px; font-size: 12px; color: var(--text-light); text-align: left; }

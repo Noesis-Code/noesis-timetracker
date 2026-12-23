@@ -969,7 +969,7 @@
       var sc = F.sc, r = SC.calcul(sc), nom = TMT.boucle.tracee(sc), s = nom && r.series[nom]; if (!s) return;
       var ds = TMT.boucle.dates(s.length, today), pts = [];
       s.forEach(function (v, k) { if (v == null) return; if (v > hi) hi = v; if (v < lo) lo = v; var q = ds[k].split('-'); pts.push({ d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, v: v }); });
-      ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom });
+      ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: SC.uniteNom(list[F.mi], nom) });
     });
     if (!(hi > lo)) hi = lo + 1;
     var top = c.yTop + 16 * Math.max(1, ser.length) + 8, bot = c.Lc; // la légende occupe le haut, la courbe le reste
@@ -979,9 +979,11 @@
       var ti = x.snom ? [2, 0, 1][Math.max(0, TMT.scenarios.NOMS.indexOf(x.snom))] : x.mi, col = x.snom && TMT.scenarios.TONE[x.snom] ? TMT.scenarios.TONE[x.snom] : TONES[ti % TONES.length], dash = DASHES[(x.snom ? x.mi : Math.floor(x.mi / TONES.length)) % DASHES.length], q = x.pts.map(function (p) { return [c.pos(p.d), bot - (bot - top) * ((p.v - lo) / (hi - lo))]; });
       if (q.length) {
         out += '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:' + col + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' points="' + q.map(function (a) { return a[0].toFixed(1) + ',' + a[1].toFixed(1); }).join(' ') + '"/>';
-        var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + '</text>';
+        var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + (x.u ? ' ' + x.u : '') + '</text>';
       }
     });
+    var us = []; ser.forEach(function (x) { if (x.u && us.indexOf(x.u) < 0) us.push(x.u); });
+    if (us.length) out += '<text class="otTl" x="' + (c.pL + 4).toFixed(1) + '" y="' + (top - 6).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + us.join(' · ').replace(/[<>&"]/g, '') + '</text>'; // axe Y : l'unité de la variable tracée (l'axe X est le temps)
     return out;
   }
   function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
