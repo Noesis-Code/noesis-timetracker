@@ -22,10 +22,13 @@ const today = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDat
 const insP = db.prepare('INSERT INTO goal_periods (activityId, category, periodNumber, cycleIndex, periodIndexInCycle, startDate, endDate, mainGoalText, createdAt) VALUES (?,?,?,?,?,?,?,?,?)');
 const insW = db.prepare('INSERT INTO goal_weekly (periodId, weekIndex, text, description, createdAt) VALUES (?,?,?,?,?)');
 function reset() { db.prepare('DELETE FROM goal_periods WHERE activityId = ?').run(a.id); }
-const D50 = '2026-12-14'; // lundi de la semaine 50 (période 13, semaine 2) ; 2026-12-07 = début période (grille : 1er lundi de janvier = 2026-01-05)
+// Dates RELATIVES à aujourd'hui (le test ne dépend plus de la date du jour) : D50 = lundi de la semaine 2 d'une période « lointaine »
+// qui commence le lundi dans 2 semaines moins 7 jours (PS), et finit 27 jours plus tard (PE) ; NUM_SEM = son numéro de semaine dans la grille de l'année.
+const PS = goals.addDays(goals.mostRecentMonday(today), 7), PE = goals.addDays(PS, 27), D50 = goals.addDays(PS, 7);
+const NUM_SEM = Math.min(52, Math.floor((Date.parse(D50 + 'T00:00:00Z') - Date.parse(goals.yearGridStart(D50) + 'T00:00:00Z')) / 604800000) + 1);
 function farPlan(periodText) {
   reset();
-  const p = insP.run(a.id, pole, 9013, 1, 13, '2026-12-07', '2027-01-03', periodText || '', now);
+  const p = insP.run(a.id, pole, 9013, 1, 13, PS, PE, periodText || '', now);
   insW.run(p.lastInsertRowid, 2, "Nettoyage de l'application", 'ménage du code et des écrans', now);
   insW.run(p.lastInsertRowid, 3, 'Préparer la facturation', '', now);
   return p.lastInsertRowid;
@@ -38,7 +41,7 @@ const T = (label, pre) => cp.objectiveTarget(u.id, a.id, cat.key, label, today, 
 
   farPlan('');
   let r = T("nettoyer l'application");
-  assert(r && r.kind === 'weekly' && r.weekStart === D50 && r.weekNumber === 50 && r.date >= D50 && r.date <= goals.addDays(D50, 6), 'lexical : nettoyer l\'application -> semaine 50 : ' + (r && r.date));
+  assert(r && r.kind === 'weekly' && r.weekStart === D50 && r.weekNumber === NUM_SEM && r.date >= D50 && r.date <= goals.addDays(D50, 6), 'lexical : nettoyer l\'application -> semaine cible : ' + (r && r.date));
   let m = await cp.matchObjective(u.id, a.id, cat.key, "nettoyer l'application");
   assert(m && m.method === 'lexical' && m.cand.weekStart === D50, 'sans clé : repli lexical');
   assert(T('Appeler le garage') === null, 'aucun objectif pertinent -> null (aujourd\'hui/capacité)');
@@ -64,15 +67,15 @@ const T = (label, pre) => cp.objectiveTarget(u.id, a.id, cat.key, label, today, 
   assert(r && r.kind === 'weekly', 'hebdomadaire prioritaire sur périodique');
   // Seulement périodique -> répartie dans la période
   reset();
-  insP.run(a.id, pole, 9013, 1, 13, '2026-12-07', '2027-01-03', "Nettoyer l'application", now);
+  insP.run(a.id, pole, 9013, 1, 13, PS, PE, "Nettoyer l'application", now);
   r = T("nettoyer l'application");
-  assert(r && r.kind === 'period' && r.date >= '2026-11-30' && r.date <= '2026-12-27', 'seul périodique -> dans la période : ' + (r && r.date));
+  assert(r && r.kind === 'period' && r.date >= goals.addDays(PS, -7) && r.date <= goals.addDays(PE, -7), 'seul périodique -> dans la période : ' + (r && r.date));
   // Date explicite prioritaire
   farPlan('');
   const out = {}; const d = cp.dateForCapture(u.id, a.id, cat.key, 0, "nettoyer l'application demain", out);
   assert(!out.why && d === goals.addDays(today, 1), 'date explicite prioritaire');
   const out2 = {}; const d2 = cp.dateForCapture(u.id, a.id, cat.key, 0, "nettoyer l'application", out2);
-  assert(out2.why && out2.why.weekNumber === 50 && d2 >= D50, 'dateForCapture : why avec numéro de semaine');
+  assert(out2.why && out2.why.weekNumber === NUM_SEM && d2 >= D50, 'dateForCapture : why avec numéro de semaine');
   reset();
   if (failed) { console.log(failed + ' échec(s)'); process.exit(1); }
   console.log('OK');

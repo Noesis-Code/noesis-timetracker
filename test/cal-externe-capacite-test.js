@@ -14,6 +14,7 @@ db.prepare("INSERT INTO users (id, name, createdAt, weeklyCapacityMinutes) VALUE
 const act = db.prepare("INSERT INTO activities (name, ownerId, createdAt) VALUES ('A','own','')").run().lastInsertRowid;
 db.prepare("INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?,?,'#fff','')").run(act, 'own');
 goals.addCategory(act, 'Production');
+goals.createNextYear(act); // l'horizon va jusqu'à la fin de la dernière année créée : la semaine suivante doit toujours en faire partie (fin décembre)
 const key = goals.categoriesForActivity(act)[0].key;
 const today = new Date().toISOString().slice(0, 10);
 const nextMon = goals.addDays(goals.mostRecentMonday(today), 7);

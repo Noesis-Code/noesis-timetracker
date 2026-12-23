@@ -1,5 +1,6 @@
 // Règle du trou (plan proposé à la création) : tous les cas du tableau. Usage : node test/objectifs-trou-test.js
 const assert = require('assert');
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-trou-');
 const T = require('../server/lib/objectifs-trou');
 const today = '2027-01-20'; // période 1 de 2027
 const eq = (a, b, m) => assert.deepStrictEqual(a, b, m);

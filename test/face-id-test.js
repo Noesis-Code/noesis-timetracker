@@ -145,7 +145,7 @@ function makeAuthenticator(rpId, origin) {
     assert((await f.del('/api/passkey/' + (await f.get('/api/passkey/list')).body.passkeys[0].id)).status === 200, 'retrait : permis juste après une connexion Face ID (vérification de la personne)');
 
     // --- en direct sur la bibliothèque (base temporaire séparée) : défi expiré, usage unique, liste blanche des domaines ---
-    process.env.NOESIS_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tmt-faceid-'));
+    process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-faceid-');
     const P = require('../server/lib/passkeys');
     const ch = Buffer.alloc(32, 7).toString('base64url');
     const ins = (require('../server/db')).prepare('INSERT INTO passkey_challenges (challengeHash, purpose, bindHash, expiresAt) VALUES (?,?,?,?)');

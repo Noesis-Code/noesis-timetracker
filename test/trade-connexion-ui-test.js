@@ -8,7 +8,7 @@ const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', 'js', f)
 function el() { const e = { classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); }, contains(c) { return this._s.has(c); } }, attrs: {}, textContent: '', addEventListener() {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, getAttribute(k) { return this.attrs[k]; }, querySelector() { return null; }, querySelectorAll() { return []; } }; return e; }
 function base(fetchImpl, online) {
   const root = el(), els = {};
-  const ctx = { console, JSON, Promise, Date, setTimeout, encodeURIComponent, Object, Array, Error, TypeError, String,
+  const ctx = { console, JSON, Promise, Date, setTimeout, clearTimeout, setInterval: (fn) => { setTimeout(fn, 0); return 0; }, clearInterval() {}, encodeURIComponent, Object, Array, Error, TypeError, String,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: { onLine: online !== false },
     CustomEvent: function () {}, fetch: fetchImpl,

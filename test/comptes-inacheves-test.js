@@ -1,6 +1,6 @@
 // Nettoyage des comptes inachevés après 7 jours (13 déc. 2026).
 process.env.NODE_ENV = 'test';
-process.env.NOESIS_DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'inach-'));
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('inach-');
 const assert = require('assert');
 const db = require('../server/db');
 const { purgeUnfinished } = require('../server/lib/unfinishedaccounts');

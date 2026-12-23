@@ -46,7 +46,7 @@ const db = require('./server/db');
 const sess = require('./server/lib/session');
 const out = {};
 for (const id of [${JSON.stringify(EXPERT)}, ${JSON.stringify(CLIENT)}, ${JSON.stringify(OTHER)}]) {
-  db.prepare("INSERT INTO users (id, name, lang, createdAt) VALUES (?, ?, 'fr', '2026-01-01')").run(id, id);
+  db.prepare("INSERT INTO users (id, name, lang, createdAt, passwordStrong, email) VALUES (?, ?, 'fr', '2026-01-01', 1, ?)").run(id, id, id + '@exemple.test');
   let c = ''; sess.setSessionCookie({ secure: false, headers: {} }, { append: (k, v) => { c = v.split(';')[0]; } }, id); out[id] = c;
 }
 db.prepare("INSERT INTO push_subscriptions (userId, endpoint, p256dh, auth, createdAt) VALUES (?, 'https://push.invalid/expert', 'p', 'a', '2026')").run(${JSON.stringify(EXPERT)});

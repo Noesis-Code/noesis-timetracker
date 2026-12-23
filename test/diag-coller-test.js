@@ -1,5 +1,6 @@
 // Diagnostic « Coller » : staging seulement (404 ailleurs), borné, limité, point d'entrée déclaré. Usage : node test/diag-coller-test.js
 const fs = require('fs'), path = require('path');
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-diagcol-');
 let failed = 0;
 const assert = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
 const router = require('../server/routes/diag');

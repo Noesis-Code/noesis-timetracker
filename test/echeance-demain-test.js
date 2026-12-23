@@ -1,6 +1,6 @@
 // Échéance d'un objectif : demain ou après seulement ; « Quitter sans enregistrer ? » partout (20 nov. 2026). Usage : node test/echeance-demain-test.js
 const fs = require('fs'), path = require('path'), os = require('os');
-process.env.NOESIS_DATA_DIR = process.env.NOESIS_DATA_DIR || fs.mkdtempSync(path.join(os.tmpdir(), 'tmt-ech-'));
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-ech-');
 let failed = 0; const assert = (c, l) => { if (c) console.log('  ok  ' + l); else { failed++; console.log('  FAIL ' + l); } };
 const obj = require('../server/lib/objectifs'), dates = require('../server/lib/dates');
 const t = dates.userToday(), add = (d, n) => obj.addDays(d, n);
