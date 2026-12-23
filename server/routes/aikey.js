@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/api/ai-key', requireAuth, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(aikey.status(req.userId)); });
 router.put('/api/ai-key', requireAuth, async (req, res) => {
-  if (aikey.limited(req.userId)) return res.status(429).json({ error: "Trop d'essais. Réessaie plus tard." });
+  if (aikey.limited(req.userId)) return res.status(429).json({ error: "Trop d'essais. Réessayez plus tard." });
   try {
     const b = req.body || {};
     res.set('Cache-Control', 'no-store');

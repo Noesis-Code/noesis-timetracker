@@ -58,8 +58,8 @@ function remove(userId) { return db.prepare('DELETE FROM ai_user_keys WHERE user
 async function validate(provider, key) {
   if (provider === 'openai' || provider === 'google') { // liste des modèles : aucun nom de modèle, aucun jeton consommé
     let r;
-    try { r = await require('./aiproviders').validateKey(provider, key); } catch (e) { throw httpError(502, 'Impossible de vérifier la clé pour le moment. Réessaie.'); }
-    if (r.invalid) throw httpError(400, "Cette clé n'est pas valide. Vérifie-la chez ton fournisseur.");
+    try { r = await require('./aiproviders').validateKey(provider, key); } catch (e) { throw httpError(502, 'Impossible de vérifier la clé pour le moment. Réessayez.'); }
+    if (r.invalid) throw httpError(400, "Cette clé n'est pas valide. Vérifiez-la chez votre fournisseur.");
     if (!r.ok && r.status !== 429) throw httpError(400, "Cette clé n'a pas pu être vérifiée (réponse du fournisseur : " + r.status + ').');
     return true;
   }
@@ -72,8 +72,8 @@ async function validate(provider, key) {
       headers: { 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ model: require('./aimodels').FAST, max_tokens: 1, messages: [{ role: 'user', content: 'ok' }] }),
     }, null, { apiKey: key });
-  } catch (e) { throw httpError(502, 'Impossible de vérifier la clé pour le moment. Réessaie.'); }
-  if (res.status === 401 || res.status === 403) throw httpError(400, "Cette clé n'est pas valide. Vérifie-la chez ton fournisseur.");
+  } catch (e) { throw httpError(502, 'Impossible de vérifier la clé pour le moment. Réessayez.'); }
+  if (res.status === 401 || res.status === 403) throw httpError(400, "Cette clé n'est pas valide. Vérifiez-la chez votre fournisseur.");
   if (!res.ok && res.status !== 429) throw httpError(400, "Cette clé n'a pas pu être vérifiée (réponse du fournisseur : " + res.status + ').');
   return true;
 }

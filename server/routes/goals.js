@@ -701,7 +701,7 @@ router.post('/goals/capture/propose', async (req, res) => {
   const userId = req.userId;
   if (!userId) return res.status(400).json({ error: 'userId requis.' });
   const label = typeof req.body.label === 'string' ? req.body.label.trim() : '';
-  if (!label) return res.status(400).json({ error: 'Écris une tâche.' });
+  if (!label) return res.status(400).json({ error: 'Écrivez une tâche.' });
   try { res.json(await goalstaskclassify.proposePlacement(userId, label, { skipAi: req.body.skipAi === true })); } catch (err) { handleGoalsError(res, err); }
 });
 

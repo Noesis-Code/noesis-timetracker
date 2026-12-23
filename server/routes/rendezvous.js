@@ -45,7 +45,7 @@ router.post('/api/rdv/:token/reserver', (req, res) => {
   } catch (e) {
     if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
     console.error('[rendez-vous] réservation', e && e.message);
-    res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+    res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
   }
 });
 
@@ -55,7 +55,7 @@ function run(fn) {
     try { res.json(fn(req)); } catch (e) {
       if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
       console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
-      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+      res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
     }
   };
 }
@@ -66,7 +66,7 @@ function arun(fn) {
     Promise.resolve().then(() => fn(req)).then((r) => res.json(r)).catch((e) => {
       if (e && e.statusCode) return res.status(e.statusCode).json({ error: e.message, code: e.code || null });
       console.error('[rendez-vous] ' + req.method + ' ' + req.originalUrl.split('?')[0], e && e.message);
-      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+      res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
     });
   };
 }

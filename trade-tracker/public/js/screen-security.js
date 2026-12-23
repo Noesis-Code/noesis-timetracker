@@ -25,9 +25,9 @@
   }
   function codeError(x) {
     if (x.offline) return 'Hors ligne : rien n’a été envoyé.';
-    if (x.status === 429) return 'Trop d’essais. Réessaie dans ' + (x.retry || 'quelques') + ' s.';
-    if (x.status === 401 && x.j.error === 'invalid_code') return 'Code invalide. Vérifie l’heure de ton téléphone et réessaie.';
-    if (x.status === 401) return 'Session expirée. Ouvre Trade Tracker depuis TimeTracker.';
+    if (x.status === 429) return 'Trop d’essais. Réessayez dans ' + (x.retry || 'quelques') + ' s.';
+    if (x.status === 401 && x.j.error === 'invalid_code') return 'Code invalide. Vérifiez l’heure de votre téléphone et réessayez.';
+    if (x.status === 401) return 'Session expirée. Ouvrez Trade Tracker depuis TimeTracker.';
     return 'Échec (' + x.status + ').';
   }
   function codeField(id, placeholder, numeric) {
@@ -39,7 +39,7 @@
     var input = root.querySelector('#' + id), btn = root.querySelector('#' + id + 'Send'), out = root.querySelector('#' + id + 'Msg');
     function go() {
       var v = input.value.trim();
-      if (!v) { out.className = 'formMsg error'; out.textContent = 'Entre ton code.'; input.focus(); return; }
+      if (!v) { out.className = 'formMsg error'; out.textContent = 'Entrez votre code.'; input.focus(); return; }
       btn.disabled = true; input.disabled = true; out.className = 'formMsg'; out.textContent = 'Vérification…';
       submit(v).then(function (err) {
         if (!err) return;
@@ -54,19 +54,19 @@
   // --- Passkey : défi du serveur -> geste de la personne (Face ID, empreinte, clé) -> vérification serveur. Résout avec la réponse HTTP ou { err }. ---
   function pkError(e) {
     if (e && e.name === 'InvalidStateError') return 'Cette passkey est déjà enregistrée.';
-    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'Passkey annulée ou indisponible dans cette fenêtre. Utilise ton code, ou « Ouvrir à part ».';
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return 'Passkey annulée ou indisponible dans cette fenêtre. Utilisez votre code, ou « Ouvrir à part ».';
     return 'Passkey indisponible sur cet appareil.';
   }
   function pkFail(x) {
     if (x.offline) return 'Hors ligne : rien n’a été envoyé.';
-    if (x.status === 429) return 'Trop d’essais. Réessaie dans ' + (x.retry || 'quelques') + ' s.';
+    if (x.status === 429) return 'Trop d’essais. Réessayez dans ' + (x.retry || 'quelques') + ' s.';
     if (x.status === 401 && x.j.error === 'invalid_passkey') return 'Passkey refusée.';
-    if (x.status === 401) return 'Session expirée. Ouvre Trade Tracker depuis TimeTracker.';
+    if (x.status === 401) return 'Session expirée. Ouvrez Trade Tracker depuis TimeTracker.';
     if (x.j && x.j.error === 'passkey_unavailable') return 'Passkeys indisponibles : le serveur n’est pas configuré.';
     return 'Échec (' + x.status + ').';
   }
   function passkeyAuth() {
-    if (!window.TTPasskey || !TTPasskey.supported()) return Promise.resolve({ err: 'Passkey non prise en charge ici. Utilise ton code.' });
+    if (!window.TTPasskey || !TTPasskey.supported()) return Promise.resolve({ err: 'Passkey non prise en charge ici. Utilisez votre code.' });
     return req('POST', '/api/auth/passkey/auth/options', {}).then(function (x) {
       if (!x.ok) return { err: pkFail(x) };
       return TTPasskey.get(x.j).then(function (resp) {
@@ -80,7 +80,7 @@
   function wirePasskeyButton(root, id, onOk) {
     var b = root.querySelector('#' + id), out = root.querySelector('#' + id + 'Msg');
     b.addEventListener('click', function () {
-      b.disabled = true; out.className = 'formMsg'; out.textContent = 'Confirme sur ton appareil…';
+      b.disabled = true; out.className = 'formMsg'; out.textContent = 'Confirmez sur votre appareil…';
       passkeyAuth().then(function (r) { if (r.ok) { onOk(); return; } b.disabled = false; out.className = 'formMsg error'; out.textContent = r.err; });
     });
     return b;
@@ -91,10 +91,10 @@
   function stepUp() {
     return passkeyCount().then(function (npk) { return new Promise(function (resolve, reject) {
       var done = false;
-      var m = TTUI.modal('Confirme ton identité', npk
-        ? '<p class="hint" style="margin:0 0 10px">Cette action est sensible. Confirme avec ta passkey.</p>' + passkeyButton('stepPk', 'Confirmer avec ma passkey') +
-          '<p class="hint" style="margin:6px 0 8px">Passkey indisponible ? Entre le code à 6 chiffres de ton application (ou un code de secours).</p>' + codeField('stepCode', 'Code à 6 chiffres', false)
-        : '<p class="hint" style="margin:0 0 10px">Cette action est sensible. Entre le code à 6 chiffres de ton application d’authentification (ou un code de secours).</p>' + codeField('stepCode', 'Code à 6 chiffres', false));
+      var m = TTUI.modal('Confirmez votre identité', npk
+        ? '<p class="hint" style="margin:0 0 10px">Cette action est sensible. Confirmez avec votre passkey.</p>' + passkeyButton('stepPk', 'Confirmer avec ma passkey') +
+          '<p class="hint" style="margin:6px 0 8px">Passkey indisponible ? Entrez le code à 6 chiffres de votre application (ou un code de secours).</p>' + codeField('stepCode', 'Code à 6 chiffres', false)
+        : '<p class="hint" style="margin:0 0 10px">Cette action est sensible. Entrez le code à 6 chiffres de votre application d’authentification (ou un code de secours).</p>' + codeField('stepCode', 'Code à 6 chiffres', false));
       function settle(ok) { if (done) return; done = true; document.removeEventListener('keydown', onEsc, true); ok ? resolve() : reject(new Error('cancelled')); }
       function onEsc(e) { if (e.key === 'Escape') settle(false); }
       document.addEventListener('keydown', onEsc, true);
@@ -110,14 +110,14 @@
   // --- Codes de secours (affichés UNE fois) ---
   function backupCodesHtml(codes, doneLabel) {
     return '<div class="card"><div class="cardLabel">Codes de secours</div>' +
-      '<p class="hint" style="margin:6px 0 10px">Chaque code ne sert qu’une fois. Si tu perds ton téléphone, c’est le seul moyen de rentrer. Garde-les hors de cet appareil (gestionnaire de mots de passe ou papier). Ils ne seront plus jamais affichés.</p>' +
+      '<p class="hint" style="margin:6px 0 10px">Chaque code ne sert qu’une fois. Si vous perdez votre téléphone, c’est le seul moyen de rentrer. Gardez-les hors de cet appareil (gestionnaire de mots de passe ou papier). Ils ne seront plus jamais affichés.</p>' +
       '<div class="codeGrid" id="backupGrid">' + codes.map(function (c) { return '<code>' + esc(c) + '</code>'; }).join('') + '</div>' +
       '<div class="btnRow" style="margin-top:12px"><button type="button" class="btnGhost" id="copyCodes">Copier</button><button type="button" class="btnPrimary" id="codesDone" style="margin:0">' + doneLabel + '</button></div></div>';
   }
   function wireBackupCodes(root, codes, onDone) {
     root.querySelector('#copyCodes').addEventListener('click', function () {
       var b = this;
-      (navigator.clipboard ? navigator.clipboard.writeText(codes.join('\n')) : Promise.reject()).then(function () { b.textContent = 'Copié'; }, function () { b.textContent = 'Sélectionne et copie à la main'; });
+      (navigator.clipboard ? navigator.clipboard.writeText(codes.join('\n')) : Promise.reject()).then(function () { b.textContent = 'Copié'; }, function () { b.textContent = 'Sélectionnez et copiez à la main'; });
     });
     root.querySelector('#codesDone').addEventListener('click', onDone);
   }
@@ -129,16 +129,16 @@
     req('POST', '/api/auth/totp/enroll').then(function (x) {
       if (x.status === 409) return opts.onDone();
       if (!x.ok) {
-        el.querySelector('.card').innerHTML = '<div class="cardLabel">Activer la vérification en deux étapes</div><div class="formMsg error" role="alert">' + (x.j.error === 'mfa_unavailable' ? 'Indisponible : la clé de chiffrement du serveur (TRADE_TOKEN_KEY) n’est pas configurée.' : x.status === 401 ? 'Session expirée. Ouvre Trade Tracker depuis TimeTracker.' : 'Échec (' + x.status + ').') + '</div>';
+        el.querySelector('.card').innerHTML = '<div class="cardLabel">Activer la vérification en deux étapes</div><div class="formMsg error" role="alert">' + (x.j.error === 'mfa_unavailable' ? 'Indisponible : la clé de chiffrement du serveur (TRADE_TOKEN_KEY) n’est pas configurée.' : x.status === 401 ? 'Session expirée. Ouvrez Trade Tracker depuis TimeTracker.' : 'Échec (' + x.status + ').') + '</div>';
         return;
       }
       var j = x.j, key = j.secret.replace(/(.{4})/g, '$1 ').trim();
       el.innerHTML = (opts.head || '') +
-        '<div class="card"><div class="cardLabel">1 · Ajoute ce compte dans ton application</div>' +
+        '<div class="card"><div class="cardLabel">1 · Ajoutez ce compte dans votre application</div>' +
         '<p class="hint" style="margin:6px 0 10px">Google Authenticator, Authy, 1Password… Scanne le code, ou saisis la clé à la main.</p>' +
         (j.qrSvg ? '<div class="qrBox" role="img" aria-label="Code QR d’activation">' + j.qrSvg + '</div>' : '') +
         '<div class="cardLabel" style="margin-top:12px">Clé de configuration</div><div class="keyBox" id="totpKey">' + esc(key) + '</div></div>' +
-        '<div class="card"><div class="cardLabel">2 · Entre le code à 6 chiffres affiché</div>' + codeField('enrollCode', 'Code à 6 chiffres', true) + '</div>';
+        '<div class="card"><div class="cardLabel">2 · Entrez le code à 6 chiffres affiché</div>' + codeField('enrollCode', 'Code à 6 chiffres', true) + '</div>';
       if (opts.onClose) { var c2 = el.querySelector('#closePage'); if (c2) c2.addEventListener('click', opts.onClose); }
       var input = wireCode(el, 'enrollCode', function (code) {
         return req('POST', '/api/auth/totp/confirm', { code: code }).then(function (y) {
@@ -159,18 +159,18 @@
     el.setAttribute('aria-busy', 'false');
     function done() { document.body.classList.remove('gate'); TTD.reset(); TTApp.refresh(); }
     req('GET', '/api/me').then(function (x) {
-      if (!x.ok) { el.innerHTML = '<div class="stateScreen" role="alert"><div class="stateIcon">' + SHIELD + '</div><div class="stateTitle">Accès sur invitation</div><div class="stateMsg">Session expirée. Ouvre Trade Tracker depuis TimeTracker.</div></div>'; return; }
+      if (!x.ok) { el.innerHTML = '<div class="stateScreen" role="alert"><div class="stateIcon">' + SHIELD + '</div><div class="stateTitle">Accès sur invitation</div><div class="stateMsg">Session expirée. Ouvrez Trade Tracker depuis TimeTracker.</div></div>'; return; }
       var mfa = x.j.mfa || {};
       if (!mfa.enrolled) {
-        var head = '<div class="screenTitle">Sécurise ton compte</div><p class="hint" style="margin:6px 2px 0">La vérification en deux étapes est obligatoire' + (x.j.role === 'expert' ? ' pour l’expert' : ' pour connecter un courtier') + '. Ça prend une minute.</p>';
+        var head = '<div class="screenTitle">Sécurisez votre compte</div><p class="hint" style="margin:6px 2px 0">La vérification en deux étapes est obligatoire' + (x.j.role === 'expert' ? ' pour l’expert' : ' pour connecter un courtier') + '. Ça prend une minute.</p>';
         renderEnroll(el, { head: head, onDone: done });
         return;
       }
       var pk = (mfa.passkeys || 0) > 0;
       el.innerHTML = '<div class="stateScreen"><div class="stateIcon">' + SHIELD + '</div><div class="stateTitle">Vérification en deux étapes</div>' +
-        '<div class="stateMsg">' + (pk ? 'Confirme avec ta passkey.' : 'Entre le code à 6 chiffres de ton application d’authentification.') + '</div></div>' +
+        '<div class="stateMsg">' + (pk ? 'Confirmez avec votre passkey.' : 'Entrez le code à 6 chiffres de votre application d’authentification.') + '</div></div>' +
         (pk ? '<div class="card">' + passkeyButton('gatePk', 'Utiliser ma passkey') + '</div>' : '') +
-        '<div class="card">' + codeField('gateCode', 'Code à 6 chiffres ou code de secours', false) + '<div class="hint" style="margin-top:6px">' + (pk ? 'Passkey indisponible ? Entre ton code, ou un de tes codes de secours (usage unique).' : 'Téléphone perdu ? Entre un de tes codes de secours (usage unique).') + '</div></div>';
+        '<div class="card">' + codeField('gateCode', 'Code à 6 chiffres ou code de secours', false) + '<div class="hint" style="margin-top:6px">' + (pk ? 'Passkey indisponible ? Entrez votre code, ou un de vos codes de secours (usage unique).' : 'Téléphone perdu ? Entrez un de vos codes de secours (usage unique).') + '</div></div>';
       var input = wireCode(el, 'gateCode', function (code) {
         return req('POST', '/api/auth/verify', { code: code }).then(function (y) { if (y.ok) { done(); return null; } return codeError(y); });
       });
@@ -220,17 +220,17 @@
       });
     });
     if (rs) rs.addEventListener('click', function () {
-      TMT.ui.confirm('Changer d’appareil ?\nL’appareil d’authentification actuel et les codes de secours seront supprimés. Tu devras activer le nouvel appareil tout de suite.', { ok: 'Continuer', danger: true }).then(function (yes) { if (!yes) return; sensitive('/api/auth/totp/reset', function () { TTD.reset(); TTApp.refresh(); }); });
+      TMT.ui.confirm('Changer d’appareil ?\nL’appareil d’authentification actuel et les codes de secours seront supprimés. Vous devrez activer le nouvel appareil tout de suite.', { ok: 'Continuer', danger: true }).then(function (yes) { if (!yes) return; sensitive('/api/auth/totp/reset', function () { TTD.reset(); TTApp.refresh(); }); });
     });
 
     function passkeyCard(list, available) {
       var can = mfa.enrolled && available && window.TTPasskey && TTPasskey.supported();
       section(el, '#secPasskeys', '<div class="cardHead" style="margin:0"><div><div class="cardLabel">Passkey</div><div class="syncBannerVal">' + (list.length ? list.length + (list.length > 1 ? ' enregistrées' : ' enregistrée') : 'Aucune') + '</div></div>' +
         '<span class="statusBadge ' + (list.length ? 'ok' : 'warn') + '"><span class="syncDot"></span>' + (list.length ? 'Actif' : 'Recommandé') + '</span></div>' +
-        '<p class="hint" style="margin:8px 0 0">Face ID, empreinte ou clé de sécurité : résiste à l’hameçonnage. Ton code à 6 chiffres reste la récupération.</p>' +
+        '<p class="hint" style="margin:8px 0 0">Face ID, empreinte ou clé de sécurité : résiste à l’hameçonnage. Votre code à 6 chiffres reste la récupération.</p>' +
         list.map(function (k) { return '<div class="detailRow"><span>' + esc(k.label || 'Passkey') + '<span class="hint"> · ' + esc(TTF.dateTime(k.createdAt)) + '</span></span><button type="button" class="cmpRemove" data-pk="' + k.id + '" aria-label="Retirer cette passkey"></button></div>'; }).join('') +
         (can ? '<button type="button" class="' + (list.length ? 'btnGhost linkBtn' : 'btnPrimary') + '" id="addPasskey">Ajouter une passkey</button>'
-          : '<p class="hint" style="margin:10px 0 0">' + (!mfa.enrolled ? 'Active d’abord la vérification en deux étapes.' : !available ? 'Indisponible : le serveur n’est pas configuré.' : 'Non prise en charge ici. Essaie « Ouvrir à part ».') + '</p>') +
+          : '<p class="hint" style="margin:10px 0 0">' + (!mfa.enrolled ? 'Activez d’abord la vérification en deux étapes.' : !available ? 'Indisponible : le serveur n’est pas configuré.' : 'Non prise en charge ici. Essayez « Ouvrir à part ».') + '</p>') +
         '<div id="pkMsg" class="formMsg" role="status"></div>');
       var pm = el.querySelector('#pkMsg');
       function fail(t) { pm.className = 'formMsg error'; pm.textContent = t; }
@@ -253,7 +253,7 @@
       Array.prototype.forEach.call(el.querySelectorAll('[data-pk]'), function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-pk');
-          TMT.ui.confirm('Retirer cette passkey ?\nElle ne pourra plus ouvrir ta session. Ton code à 6 chiffres reste actif.', { ok: 'Retirer', danger: true }).then(function (yes) {
+          TMT.ui.confirm('Retirer cette passkey ?\nElle ne pourra plus ouvrir votre session. Votre code à 6 chiffres reste actif.', { ok: 'Retirer', danger: true }).then(function (yes) {
             if (!yes) return;
             function go() { req('DELETE', '/api/auth/passkeys/' + encodeURIComponent(id)).then(function (x) {
               if (x.status === 403 && x.j.error === 'stepup_required') return stepUp().then(go, function () { fail('Ré-authentification annulée.'); });
@@ -278,10 +278,10 @@
         '<button type="button" class="btnDangerOutline linkBtn" id="revokeAll">Fermer toutes mes sessions</button><div id="sessMsg" class="formMsg" role="status"></div>');
       var ra = el.querySelector('#revokeAll');
       if (ra) ra.addEventListener('click', function () {
-        TMT.ui.confirm('Fermer toutes les sessions ?\nTous tes appareils seront déconnectés, celui-ci compris. Pour revenir, ouvre Trade Tracker depuis TimeTracker.', { ok: 'Tout fermer', danger: true }).then(function (yes) {
+        TMT.ui.confirm('Fermer toutes les sessions ?\nTous vos appareils seront déconnectés, celui-ci compris. Pour revenir, ouvrez Trade Tracker depuis TimeTracker.', { ok: 'Tout fermer', danger: true }).then(function (yes) {
           if (!yes) return;
           req('POST', '/api/security/sessions/revoke-all', {}).then(function (x) {
-            if (x.ok) { TTD.reset(); el.innerHTML = '<div class="stateScreen" role="status"><div class="stateIcon">' + SHIELD + '</div><div class="stateTitle">Sessions fermées</div><div class="stateMsg">' + esc(String(x.j.closed || 0)) + ' session(s) fermée(s). Ouvre Trade Tracker depuis TimeTracker pour te reconnecter.</div></div>'; }
+            if (x.ok) { TTD.reset(); el.innerHTML = '<div class="stateScreen" role="status"><div class="stateIcon">' + SHIELD + '</div><div class="stateTitle">Sessions fermées</div><div class="stateMsg">' + esc(String(x.j.closed || 0)) + ' session(s) fermée(s). Ouvrez Trade Tracker depuis TimeTracker pour vous reconnecter.</div></div>'; }
             else { var sm2 = el.querySelector('#sessMsg'); if (sm2) { sm2.className = 'formMsg error'; sm2.textContent = 'Échec (' + x.status + ').'; } }
           });
         });

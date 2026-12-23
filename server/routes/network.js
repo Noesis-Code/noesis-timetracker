@@ -54,7 +54,7 @@ router.post('/network/contacts/:id/notes', (req, res) => {
   if (!id || !net.owns(req.userId, id)) return res.status(404).json({ error: 'Contact introuvable.' });
   const chk = textlimits.clean((req.body || {}).body, { max: 2000, word: 'Note', kind: 'text' });
   if (chk.error) return res.status(400).json({ error: chk.error });
-  if (!chk.text) return res.status(400).json({ error: 'Écris une note.' });
+  if (!chk.text) return res.status(400).json({ error: 'Écrivez une note.' });
   if (containsBlockedWord(chk.text)) return res.status(422).json({ error: BLOCKED_MESSAGE, blocked: true });
   res.status(201).json(net.addNote(req.userId, id, chk.text));
 });

@@ -21,7 +21,7 @@ function cleanLabel(label) {
 function createToken(userId, label, canWrite) {
   const active = db.prepare('SELECT COUNT(*) AS n FROM ai_tokens WHERE userId = ? AND revokedAt IS NULL').get(userId).n;
   if (active >= MAX_ACTIVE) {
-    throw Object.assign(new Error('Maximum ' + MAX_ACTIVE + ' jetons actifs : révoque-en un d\'abord.'), { statusCode: 400 });
+    throw Object.assign(new Error('Maximum ' + MAX_ACTIVE + ' jetons actifs : révoquez-en un d\'abord.'), { statusCode: 400 });
   }
   const token = 'tmt_' + crypto.randomBytes(32).toString('hex');
   const now = new Date().toISOString();

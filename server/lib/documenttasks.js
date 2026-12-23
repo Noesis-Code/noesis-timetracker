@@ -521,9 +521,9 @@ function balanceDays(tasks, ctx) {
 async function prepareProposal(userId, activityId, body, opts) {
   const o = opts || {};
   const instruction = String((body && body.instruction) || '').trim().slice(0, MAX_INSTRUCTION);
-  if (!instruction) throw httpError(400, 'Écris une consigne (ou choisis un raccourci).');
+  if (!instruction) throw httpError(400, 'Écrivez une consigne (ou choisissez un raccourci).');
   const doc = await documentText(body && body.files);
-  if (!doc.text && !instruction) throw httpError(400, 'Joins un document ou écris une consigne.');
+  if (!doc.text && !instruction) throw httpError(400, 'Joignez un document ou écrivez une consigne.');
   if (!docanalysis.hasCaller() && !classify.configured()) throw httpError(503, "L'IA n'est pas configurée sur ce serveur. Réessayez plus tard.");
   if (!o.skipRate && !takeRateSlot(userId)) throw httpError(429, 'Limite atteinte : 10 demandes par heure. Réessayez plus tard.');
   const ctx = buildContext(userId, activityId);
@@ -551,7 +551,7 @@ function finishProposal(userId, activityId, out, prep) {
   const text = out && typeof out === 'object' ? out.text : out;
   const aiTruncated = !!(out && typeof out === 'object' && out.stopReason === 'max_tokens');
   const parsed = parseDetailed(text, ctx);
-  if (!parsed) throw Object.assign(httpError(502, "La réponse de l'IA était inexploitable. Réessayez ou reformule la consigne."), { unusable: true });
+  if (!parsed) throw Object.assign(httpError(502, "La réponse de l'IA était inexploitable. Réessayez ou reformulez la consigne."), { unusable: true });
   const tasks = balanceDays(parsed.tasks, ctx);
   // Compteurs seulement : aucun contenu de document ni de tâche n'est journalisé.
   console.log(`[documenttasks] trouvées=${parsed.found} retenues=${tasks.length} doublons=${parsed.dropped.doublon} vides=${parsed.dropped.vide} limite=${parsed.dropped.limite} categorieInconnue=${parsed.dropped.categorieInconnue} ignorees=${parsed.dropped.ignore} invalides=${parsed.dropped.invalide}(${Object.keys(parsed.dropped.raisons || {}).map((k) => k + ':' + parsed.dropped.raisons[k]).join(',') || '-'}) aChoisir=${parsed.toChoose} reparee=${parsed.repaired} coupee=${aiTruncated}`);

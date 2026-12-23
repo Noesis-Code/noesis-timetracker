@@ -160,7 +160,7 @@ function splitPeriods(start, end, periodWeeks) {
     if (pEnd < cur) pEnd = cur;
     out.push({ startDate: cur, endDate: pEnd });
     cur = addDays(pEnd, 1);
-    if (out.length > MAX_PERIODS) throw err('Trop de périodes : raccourcis la durée de l’objectif.');
+    if (out.length > MAX_PERIODS) throw err('Trop de périodes : raccourcissez la durée de l’objectif.');
   }
   // Un reste de moins d'une semaine rejoint la période précédente.
   if (out.length > 1 && daysBetween(out[out.length - 1].startDate, out[out.length - 1].endDate) + 1 < 7) {
@@ -1168,7 +1168,7 @@ function setMacro(userId, id, on, anchor) {
   } else {
     if (fusion.state(r.endDate, today()).mergePast) throw err(fusion.MSG_PASSEE);
     const other = activeKids(r).filter((k) => k.activityId !== r.activityId);
-    if (other.length) throw err('Ce macro englobe des objectifs d’autres activités (' + other.map((k) => '« ' + k.title + ' »').join(', ') + ') : détache-les avant d’en faire un objectif ordinaire.');
+    if (other.length) throw err('Ce macro englobe des objectifs d’autres activités (' + other.map((k) => '« ' + k.title + ' »').join(', ') + ') : détachez-les avant d’en faire un objectif ordinaire.');
   }
   db.prepare('UPDATE user_objectives SET isMacro = ? WHERE id = ?').run(on ? 1 : 0, r.id);
   const out = get(userId, r.id);
@@ -1210,7 +1210,7 @@ function fusionnerEnMacro(userId, body) {
   kids.forEach((k) => { if (k.isMacro) throw err('Un macro ne se range pas dans un autre macro par cette voie.'); });
   // Objectifs fins (pôles, secteurs) : ils sont les étapes d'un objectif plus grand ; on peut les fusionner s'ils ont le MÊME parent (le macro prend leur place sous ce parent) ; parents différents : refus.
   const parents = new Set(kids.map((k) => k.parentId || null)); // décision d'Émilien (7 nov. 2026) : tout objectif de la même ligne se fusionne, avec ou sans lien entre eux, d'activités différentes ou non
-  if (kids.some((k) => k.parentId && db.prepare('SELECT isMacro FROM user_objectives WHERE id = ?').get(k.parentId).isMacro)) throw err('Ces objectifs sont déjà reliés à un macro : délie-les d’abord.');
+  if (kids.some((k) => k.parentId && db.prepare('SELECT isMacro FROM user_objectives WHERE id = ?').get(k.parentId).isMacro)) throw err('Ces objectifs sont déjà reliés à un macro : déliez-les d’abord.');
   const commonParent = parents.size === 1 && kids.every((k) => k.activityId === kids[0].activityId) ? [...parents][0] : null; // parent commun (même activité) : le macro prend leur place dessous ; sinon le macro est un sommet
   const start = kids.map((k) => k.startDate).sort()[0], end = kids.map((k) => k.endDate).sort().pop();
   const lv = ['activite', 'pole', 'secteur'].includes(body.level) ? body.level : (kids[0].level || 'activite'); // niveau de la vue où l'on fusionne

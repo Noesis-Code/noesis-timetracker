@@ -53,7 +53,7 @@ function escapeNote(s) {
 router.post('/feedback', requireAuth, async (req, res) => {
   const category = CATEGORY_LABELS[req.body.category] ? req.body.category : 'suggestion';
   const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
-  if (!message) return res.status(400).json({ error: "Écris un message avant d'envoyer." });
+  if (!message) return res.status(400).json({ error: "Écrivez un message avant d'envoyer." });
   if (message.length > MAX_MESSAGE_LENGTH) {
     return res.status(400).json({ error: `Message trop long (${MAX_MESSAGE_LENGTH} caractères max).` });
   }
@@ -91,7 +91,7 @@ router.post('/feedback', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('[feedback] échec d\'envoi Resend : ' + err.message);
     if (screen) return res.json({ message: 'Message envoyé. Merci !', stored: true }); // déjà conservé côté serveur
-    return res.status(502).json({ error: "L'envoi a échoué, réessaie plus tard" });
+    return res.status(502).json({ error: "L'envoi a échoué, réessayez plus tard" });
   }
 
   res.json({ message: 'Message envoyé. Merci !' });

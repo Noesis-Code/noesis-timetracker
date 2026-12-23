@@ -4,16 +4,16 @@
   window.TTScreens = window.TTScreens || {};
   var SEND = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   var STEPS = [
-    'Dans ton compte chez le courtier, ouvre les réglages d’accès à l’API.',
+    'Dans votre compte chez le courtier, ouvrez les réglages d’accès à l’API.',
     'Crée un jeton en lecture seule (aucune opération d’achat ou de vente).',
-    'Colle-le ci-dessous. Il est envoyé chiffré au serveur et jamais gardé dans ce navigateur.'
+    'Collez-le ci-dessous. Il est envoyé chiffré au serveur et jamais gardé dans ce navigateur.'
   ];
   var msg = { cls: '', text: '' };
 
   function send(el, raw) {
     var input = el.querySelector('#brokerToken'), btn = el.querySelector('#brokerSend'), out = el.querySelector('#brokerMsg');
     var token = input.value.trim();
-    if (!token) { out.className = 'formMsg error'; out.textContent = 'Colle d’abord ton jeton.'; input.focus(); return; }
+    if (!token) { out.className = 'formMsg error'; out.textContent = 'Collez d’abord votre jeton.'; input.focus(); return; }
     input.value = ''; btn.disabled = true; input.disabled = true; out.className = 'formMsg'; out.textContent = 'Envoi…';
     function post() {
       return fetch('/api/broker/token', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token }) })
@@ -23,9 +23,9 @@
             // Ré-authentification TOTP (5 min) avant de remplacer le jeton : le jeton reste en mémoire le temps du code, jamais stocké.
             if (r.status === 403 && j.error === 'stepup_required') return TTSec.stepUp().then(post, function () { token = null; fail('Ré-authentification annulée : le jeton n’a pas été envoyé.'); });
             token = null;
-            if (r.status === 403 && j.error === 'mfa_enroll_required') { fail('Active d’abord la vérification en deux étapes (page Sécurité).'); setTimeout(function () { location.hash = '#/security'; }, 1200); return; }
+            if (r.status === 403 && j.error === 'mfa_enroll_required') { fail('Activez d’abord la vérification en deux étapes (page Sécurité).'); setTimeout(function () { location.hash = '#/security'; }, 1200); return; }
             if (r.status === 503) return fail(j.message || 'Connexion du courtier indisponible sur ce serveur.');
-            var text = r.status === 404 ? 'Connexion du courtier pas encore disponible sur ce serveur.' : r.status === 400 || r.status === 422 ? 'Jeton refusé (16 à 512 caractères, sans espace). Vérifie-le et réessaie.' : r.status === 401 ? 'Session expirée.' : r.status === 429 ? 'Trop d’essais. Réessaie dans une minute.' : 'Échec de l’envoi (' + r.status + ').';
+            var text = r.status === 404 ? 'Connexion du courtier pas encore disponible sur ce serveur.' : r.status === 400 || r.status === 422 ? 'Jeton refusé (16 à 512 caractères, sans espace). Vérifiez-le et réessayez.' : r.status === 401 ? 'Session expirée.' : r.status === 429 ? 'Trop d’essais. Réessayez dans une minute.' : 'Échec de l’envoi (' + r.status + ').';
             fail(text);
           });
         }, function () { token = null; fail('Hors ligne : le jeton n’a pas été envoyé.'); });
@@ -47,7 +47,7 @@
     }).catch(function () { if (box.isConnected) box.innerHTML = '<span class="formMsg error">État de la synchro indisponible.</span>'; });
   }
   function confirmDisconnect() {
-    TMT.ui.confirm('Déconnecter le courtier ?\nLe jeton sera effacé du serveur, la synchronisation s’arrêtera et les données synchronisées de ton compte (positions, historique, journal) seront supprimées définitivement.', { ok: 'Déconnecter', danger: true }).then(function (yes) {
+    TMT.ui.confirm('Déconnecter le courtier ?\nLe jeton sera effacé du serveur, la synchronisation s’arrêtera et les données synchronisées de votre compte (positions, historique, journal) seront supprimées définitivement.', { ok: 'Déconnecter', danger: true }).then(function (yes) {
       if (!yes) return;
       var m = { close: function () {} };
       function del() {
@@ -74,7 +74,7 @@
         (connected && !demo ? '<div class="cardMeta" id="brokerSyncInfo" aria-live="polite">Lecture de l’état…</div>' : '') + '</div>' +
         '<div class="card"><div class="cardLabel">En 3 étapes</div><ol class="stepList">' + STEPS.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol></div>' +
         '<div class="card"><label class="cardLabel" for="brokerToken">' + (connected ? 'Remplacer le jeton' : 'Jeton d’accès') + '</label>' +
-        '<div class="sendField"><input id="brokerToken" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Colle ton jeton ici"' + (demo ? ' disabled' : '') + ' aria-describedby="brokerMsg">' +
+        '<div class="sendField"><input id="brokerToken" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Collez votre jeton ici"' + (demo ? ' disabled' : '') + ' aria-describedby="brokerMsg">' +
         '<button type="button" class="sendBtn" id="brokerSend" aria-label="Envoyer le jeton"' + (demo ? ' disabled' : '') + '>' + SEND + '</button></div>' +
         '<div id="brokerMsg" class="formMsg ' + msg.cls + '" role="status">' + TTF.esc(demo ? 'Mode démonstration : aucune connexion possible.' : msg.text) + '</div></div>' +
         (connected ? '<button type="button" class="btnDangerOutline" id="brokerDisc">Déconnecter le courtier</button>' : '');

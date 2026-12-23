@@ -879,7 +879,7 @@
       var isImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || '');
       if (isImg) { // photo : réduite ici (une photo d'iPhone pèse plusieurs Mo), jamais envoyée telle quelle
         if (f.size > 30 * 1024 * 1024) { ui.msg.textContent = tr('Photo trop lourde (30 Mo max).'); return; }
-        shrinkPhoto(f).then(function (o) { state.files.push(o); paintChips(); }).catch(function (e) { ui.msg.textContent = (e && e.message) || tr('Photo illisible : essaie en JPEG.'); });
+        shrinkPhoto(f).then(function (o) { state.files.push(o); paintChips(); }).catch(function (e) { ui.msg.textContent = (e && e.message) || tr('Photo illisible : essayez en JPEG.'); });
         return;
       }
       if (f.size > MAX_BYTES) { ui.msg.textContent = tr('Fichier trop lourd (5 Mo max).'); return; }
@@ -903,10 +903,10 @@
           if (out.length * 0.75 <= 380 * 1024) break;
           if (q > 0.5) q -= 0.1; else side = Math.round(side * 0.8);
         }
-        if (!out || out.length * 0.75 > 395 * 1024) { reject(new Error(tr('Photo trop lourde pour l’IA : prends-la de moins près.'))); return; }
+        if (!out || out.length * 0.75 > 395 * 1024) { reject(new Error(tr('Photo trop lourde pour l’IA : prenez-la de moins près.'))); return; }
         resolve({ fileName: (file.name || 'photo').replace(/\.\w+$/, '') + '.jpg', mimeType: 'image/jpeg', dataUrl: out });
       };
-      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(tr('Photo illisible (format non pris en charge) : réessaie en JPEG ou PNG.'))); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(tr('Photo illisible (format non pris en charge) : réessayez en JPEG ou PNG.'))); };
       img.src = url;
     });
   }
