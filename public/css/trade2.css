@@ -172,3 +172,7 @@ button.t2Tap:focus-visible { outline: 2px solid var(--purple); outline-offset: 2
 .t2Bullets { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.45; color: var(--text); }
 .t2Para { color: var(--text); font-size: 14px; }
 .t2Para b { font-weight: 600; }
+
+/* Lot 8b (24 déc. 2026) : lien d'action aligné à gauche (export dans la suppression globale). Jetons seulement, aucune couleur nouvelle. */
+.t2LinkStart { align-self: flex-start; padding: 0; }
+.t2LinkStart:disabled { color: var(--text-light); cursor: default; }
