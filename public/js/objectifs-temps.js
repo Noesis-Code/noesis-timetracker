@@ -817,12 +817,15 @@
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
     var cur = disc.page ? disc.host : shBody, nb = p ? disc.host : shBody, dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
     disc.busy = true; nb.classList.remove('hidden');
+    var btns = [bibBarEl, bibNEl].filter(Boolean); // les boutons du bas se décalent avec les pages (un seul bloc, comme le Chrono) : ils sortent d'un côté ou reviennent de l'autre
+    btns.forEach(function (b) { if (p === 0) b.classList.remove('dis'); b.style.transition = 'none'; b.style.transform = p === 0 ? 'translateX(' + dir * w + 'px)' : 'translateX(0)'; });
     nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
     sheet.style.overflowX = 'hidden'; void nb.offsetWidth;
+    void sheet.offsetWidth; btns.forEach(function (b) { b.style.transition = ease; b.style.transform = p === 0 ? 'translateX(0)' : 'translateX(' + (-dir * w) + 'px)'; });
     cur.style.transition = ease; nb.style.transition = ease; cur.style.transform = 'translateX(' + (-dir * w) + 'px)'; nb.style.transform = 'translateX(0)';
     window.setTimeout(function () {
       [cur, nb].forEach(function (v) { v.style.transition = ''; v.style.transform = ''; }); ['position', 'left', 'top', 'width', 'pointerEvents'].forEach(function (k) { nb.style[k] = ''; });
-      sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p);
+      sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p); btns.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; });
     }, 300);
   }
   function discReset() { if (disc && disc.open) { if (disc.page === 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (bibNEl) bibNEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
