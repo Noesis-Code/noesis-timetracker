@@ -326,16 +326,17 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scChevCell { padding: 0; justify-content: center; }
 .scUnitInline { grid-column: 1 / -1; }
 .scUnitInline .scUnitMenu { position: static; width: auto; margin: 0; }
-.scAdvEnd { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border, rgba(243,238,232,.12)); }
+.scAdvEnd { margin-top: 16px; }
 .scButCible { white-space: nowrap; }
 .scSpan2 { grid-column: span 2; }
 /* ligne de variable (23 déc. 2026) : le titre en entier, l'unité (symbole court) grise à sa droite, la flèche ▸ collée après ; le numéro VN chevauche le bord gauche comme un trou ; la croix reste en dernière colonne */
 .scRow { position: relative; }
-.scVarName { align-self: center; display: block; white-space: normal; padding: 6px 4px 6px 14px; min-height: 48px; overflow: visible; line-height: 1.15; }
-.scVarName > * { vertical-align: middle; margin-right: 5px; }
+.scVarName { align-self: center; display: flex; align-items: center; white-space: normal; padding: 4px 4px 4px 14px; min-height: 48px; overflow: visible; line-height: 1.15; }
+.scVarTxt { display: block; min-width: 0; }
+.scVarTxt > * { vertical-align: middle; margin-right: 5px; }
 .scVarName .scNm { display: inline; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; font-size: 16px; }
 .scVb { position: absolute; left: 0; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: block; width: 20px; height: 16px; }
-.scVbFill { fill: rgba(var(--purple-rgb), .22); }
+.scVbFill { fill: var(--purple); }
 .scVu { flex: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-light); white-space: nowrap; }
 .scRow .scNum { padding: 0; justify-content: center; }
 .scChev .cmpChev, .scChev svg { transform: scale(.65); }
@@ -373,3 +374,15 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otKbOn .otSheet.otBib .otBibDock { display: none; }
 .otSheet.otBib .otSheetBody { padding-bottom: 0; }
 svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
+/* But à atteindre : champs arrondis en verre calme sans contour, texte centré verticalement ; l'unité à droite de la cible */
+.scButRow { gap: 6px; }
+.scButRow .scButCible, .scButRow .scSpan2 { display: flex; align-items: center; height: 44px; box-sizing: border-box; border-radius: var(--radius-md); background: rgba(243, 238, 232, .06); border: 0; box-shadow: none; }
+.scButRow .scButCible { width: 72px; } .scButRow .scSpan2 { width: 84px; }
+.scButRow .scEdit { display: flex; align-items: center; justify-content: center; }
+.scButRow .scButCible > .scEdit { width: 100%; height: 100%; }
+:root .scButRow .scIn { height: 40px; background: none; border: 0; box-shadow: none; outline: 0; text-align: center; padding: 0 4px; }
+.scButRow .scVuBtn { margin: 0; flex: none; }
+/* contenu des lignes de variables centré verticalement */
+.scRow:not(.scHeadRow) { align-items: center; }
+.scRow .scCell { align-self: center; }
+.scButRow .scButLab { display: flex; align-items: center; }

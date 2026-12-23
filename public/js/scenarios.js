@@ -149,8 +149,8 @@
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
         var c0 = el('span', 'scCell scName scVarName');
         row.appendChild(badge('V' + (vi + 1))); // numéro posé sur le bord gauche de la ligne (moitié dehors), en « trou »
-         c0.appendChild(el('span', 'scNm', v.nom || '')); // le titre s'affiche EN ENTIER (il passe à la ligne s'il est long)
-        var un = uniteVar(m, v); if (un && !unitDansNom(v.nom, court(un))) c0.appendChild(el('span', 'scVu', '(' + court(un) + ')')); // l'unité vient avec la variable du catalogue : minuscule, grise, jamais répétée si le nom la dit déjà
+         var tx = el('span', 'scVarTxt'); c0.appendChild(tx); tx.appendChild(el('span', 'scNm', v.nom || '')); // le titre s'affiche EN ENTIER (il passe à la ligne s'il est long) ; le bloc est centré verticalement dans la cellule
+        var un = uniteVar(m, v); if (un && !unitDansNom(v.nom, court(un))) tx.appendChild(el('span', 'scVu', '(' + court(un) + ')')); // l'unité vient avec la variable du catalogue : minuscule, grise, jamais répétée si le nom la dit déjà
         var ch = el('button', 'scChev'); ch.type = 'button'; ch.setAttribute('aria-expanded', dateOpen.indexOf(v) >= 0 ? 'true' : 'false'); ch.setAttribute('aria-label', tr('Date')); ch.appendChild(TMT.ui.chev(dateOpen.indexOf(v) >= 0)); ch.addEventListener('click', function () { var k = dateOpen.indexOf(v); if (k >= 0) dateOpen.splice(k, 1); else dateOpen.push(v); table(); }); // flèche ▸ : colonne fixe tout à droite (R21), déroule la date de début (facultative)
         row.appendChild(c0); var cc = el('span', 'scCell scChevCell'); cc.appendChild(ch); row.appendChild(cc); // la flèche ▸ : colonne fixe entre le titre et « Bas », la même sur chaque ligne
         sc.forEach(function (s) {
@@ -227,9 +227,9 @@
       var n1 = el('span', 'scCell scName scButLab'); n1.appendChild(el('span', 'scNm', tr('But à atteindre'))); r1.appendChild(n1); // l'unité du but : en gris, à droite du libellé, comme celle d'une variable
       function bb() { if (!m.donnees.but) m.donnees.but = { cible: '', date: '' }; return m.donnees.but; }
       edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, !estDate, estDate ? 'date' : null);
-      c1.appendChild(e1); var ub2 = el('button', 'scVu scVuBtn', u ? '(' + court(u) + ')' : tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); n1.appendChild(ub2);
+      c1.appendChild(e1); var ub2 = el('button', 'scVu scVuBtn', u ? court(u) : tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); 
       if (!estDate) edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
-      r1.appendChild(c1); r1.appendChild(c2); tb.appendChild(r1); butBox.appendChild(tb);
+      r1.appendChild(c1); r1.appendChild(ub2); r1.appendChild(c2); tb.appendChild(r1); butBox.appendChild(tb); // libellé, cible, SON unité (grise, à droite de la cible), date
       if (butUnitOpen) { var um = el('div', 'scUnitInline'); um.appendChild(unitMenu(u, function (v) { var bt = bb(); if (bt.unite !== v) { bt.unite = v; bt.cible = ''; if (v === 'Date') delete bt.date; } butUnitOpen = false; butDraw(); changed(); }, true)); butBox.appendChild(um); }
     }
     function advDraw() { // « Avancé » : fermé par défaut (R8) ; dedans, le but à atteindre (avec le classement des paramètres) puis « Supprimer ce modèle », séparé en bas

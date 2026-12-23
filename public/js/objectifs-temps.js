@@ -769,12 +769,14 @@
   var kbH = 0, kbNat = 0, kbBase = 0, kbW = 0;
   function kbPlace(el) { // met le champ en haut de la zone visible de la feuille (la liste de propositions reste dessous)
     if (!el || !shBody || !sheet.contains(el) || kbH <= 0) return;
-    var r = el.getBoundingClientRect(), b = shBody.getBoundingClientRect(); shBody.scrollTop += r.top - b.top - 8; kbList();
+    var srch = /scSrchIn/.test(el.className); if (srch) shBody.scrollTop = 0; // recherche : on part de la place naturelle du champ (juste sous les variables) et on ne défile que du strict nécessaire
+    var r = el.getBoundingClientRect(), b = shBody.getBoundingClientRect(); var bas = window.innerHeight - kbH, besoin = /scSrchIn/.test(el.className) ? 188 + 8 : 0, d = 0; // UNE seule position : on ne défile que du strict nécessaire (champ entier + au moins 3 propositions au-dessus du clavier), puis on ne bouge plus à la frappe
+    if (r.bottom + besoin > bas) d = r.bottom + besoin - bas; if (r.top - d < b.top + 8) d = r.top - b.top - 8; if (d) shBody.scrollTop += d; kbList();
   }
   function kbList() { // la liste de propositions prend l'espace restant entre le champ et le clavier (elle défile)
     var ls = sheet && sheet.querySelector('.scSrchList'); if (!ls) return;
-    if (kbH <= 0) { ls.style.maxHeight = ''; return; }
-    var top = ls.getBoundingClientRect().top, bas = window.innerHeight - kbH; ls.style.maxHeight = Math.max(132, Math.floor(bas - top - 8)) + 'px';
+    if (kbH <= 0) { ls.style.maxHeight = ''; ls.style.height = ''; return; }
+    var top = ls.getBoundingClientRect().top, bas = window.innerHeight - kbH; var hh = Math.max(188, Math.floor(bas - top - 8)) + 'px'; ls.style.maxHeight = hh; ls.style.height = hh; // hauteur FIXE : filtrer ne change plus la mise en page, le champ ne bouge pas
   }
   function kbApply() {
     var vv = window.visualViewport, h = kbNat;
@@ -782,7 +784,7 @@
     if (!sheet || !sheet.classList.contains('on')) h = 0;
     if (h === kbH) return; kbH = h; if (h <= 0) kbList();
     document.documentElement.style.setProperty('--otKb', h + 'px'); document.documentElement.classList.toggle('otKbOn', h > 0);
-    if (h > 0) { var fo = document.activeElement; [0, 120, 320].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
+    if (h > 0) { var fo = document.activeElement; [0, 120, 320, 600, 900].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
   }
   var kbOn = false;
   function kbWatch() {
@@ -791,7 +793,8 @@
     window.addEventListener('keyboardWillShow', function (e) { kbNat = Math.round((e && e.keyboardHeight) || 0); kbApply(); });
     window.addEventListener('keyboardDidShow', function (e) { kbNat = Math.round((e && e.keyboardHeight) || 0); kbApply(); });
     window.addEventListener('keyboardWillHide', function () { kbNat = 0; kbApply(); });
-    sheet.addEventListener('focusin', function (e) { var t = e.target; if (!/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; [0, 250, 500].forEach(function (d) { window.setTimeout(function () { if (document.activeElement === t) kbPlace(t); }, d); }); });
+    sheet.addEventListener('transitionend', function (e) { if (e.target === sheet && kbH > 0 && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && sheet.contains(document.activeElement)) kbPlace(document.activeElement); }); // la feuille a fini de monter : position et hauteur de liste recalculées une dernière fois
+    sheet.addEventListener('focusin', function (e) { var t = e.target; if (!/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; [0, 250, 500, 800].forEach(function (d) { window.setTimeout(function () { if (document.activeElement === t) kbPlace(t); }, d); }); });
   }
   function showSheet(kind, title, nodes, foot) {
     buildSheet(); closeBand();
