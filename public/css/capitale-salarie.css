@@ -1,0 +1,15 @@
+/* Capitale, lot 6 « Salarié » (public/js/capitale-salarie.js) : mise en page seulement. Composants partagés : .capRow, .capPaieRow, .cmpSepRow, .cmpSeg, .cmpAdd, .cmpRemove, .capInput, .capTotal de
+   capitale-activite.css / capitale-paie.css. Jetons seulement, aucune couleur nouvelle. Espacements 8/12/16/24, cibles 44 px, texte 15 px (13 px minimum). */
+.capRetRow { gap: 8px; }
+:root:root:root .capRetName { flex: 1 1 auto; min-width: 0; width: auto; text-align: left; }
+:root:root:root .capRetPct { flex: none; width: 64px; }
+.capRetRow > .capLight { flex: none; }
+.capRetRow > .cmpRemove { position: relative; flex: none; margin: 0; }
+.capBankList.hidden { display: none; }
+.capBankRow { gap: 12px; }
+.capBankLeft { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.capBankLeft > .capLight { font-size: 15px; overflow-wrap: anywhere; }
+.capBankAmt { flex: none; font-variant-numeric: tabular-nums; }
+.capBankRow > .cmpRemove { position: relative; flex: none; margin: 0; }
+.capRow.hidden { display: none; }
+.capBankRow { padding: 8px 0; }

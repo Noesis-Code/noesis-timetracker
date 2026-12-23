@@ -3259,4 +3259,33 @@ CREATE TABLE IF NOT EXISTS capitale_prefs (
 );
 `);
 
+// 23 déc. 2026 — Capitale, lot 6 « Salarié » (docs/produit/comptabilite-besoins.md). Logique : server/lib/capitale-salarie.js. Additif, idempotent.
+// capitale_salarie : réglages PERSONNELS par (compte, activité) saisis par l'utilisateur, jamais préremplis : retenues nommées en % du brut (JSON, centièmes de %), seuil d'heures supplémentaires
+// par semaine (minutes) et taux majoré (centièmes), congés payés en % (centièmes de %). capitale_banque_heures : entrées et sorties manuelles datées (minutes, signées) de la banque d'heures.
+db.exec(`
+CREATE TABLE IF NOT EXISTS capitale_salarie (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  retenues TEXT NOT NULL DEFAULT '[]',
+  overtimeMin INTEGER,
+  overtimeMult INTEGER NOT NULL DEFAULT 150,
+  vacationBp INTEGER NOT NULL DEFAULT 0,
+  updatedAt TEXT NOT NULL,
+  PRIMARY KEY (userId, activityId)
+);
+CREATE TABLE IF NOT EXISTS capitale_banque_heures (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  minutes INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_capitale_banque_user ON capitale_banque_heures(userId, activityId);
+`);
+// Brut et retenues figés à la validation d'une paie (les montants par type de capitale_payouts sont alors NETS) ; vides pour une paie sans retenue ou validée avant ce lot.
+if (tableExists('capitale_payouts') && !columnExists('capitale_payouts', 'grossCents')) db.exec('ALTER TABLE capitale_payouts ADD COLUMN grossCents INTEGER');
+if (tableExists('capitale_payouts') && !columnExists('capitale_payouts', 'deductions')) db.exec('ALTER TABLE capitale_payouts ADD COLUMN deductions TEXT');
+
 module.exports = db;

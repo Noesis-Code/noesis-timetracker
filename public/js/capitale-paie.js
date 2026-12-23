@@ -163,6 +163,7 @@
       m.card.classList.add('capPayout');
       m.body.appendChild(el('p', 'capTotal', K.money(D.totals.total, cur)));
       m.body.appendChild(el('p', 'capLine capCenter', tr('Paie du') + ' ' + dateText(D.payDate, false) + ' · ' + D.label));
+      if (D.deductionsCents > 0) m.body.appendChild(el('p', 'capLine capCenter', tr('Net') + ' · ' + tr('brut') + ' ' + K.money(D.grossCents, cur) + ' − ' + tr('retenues') + ' ' + K.money(D.deductionsCents, cur))); // lot 6 : la répartition porte sur le NET
       var head = el('div', 'capPayHead'); head.appendChild(el('b', 'cmpBlockTitle', tr('Répartition')));
       var pencil = TMT.ui.editBtn(function () { S.edit = !S.edit; paintAll(); }, tr('Répartir à la main')); head.appendChild(pencil);
       m.body.appendChild(head);
