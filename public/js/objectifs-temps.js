@@ -997,7 +997,7 @@
   function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
     var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
-    function hasVal() { return (scVal(m) || !!(m.donnees && m.donnees.freq)) && (!ed || ed.relationOk()); } // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
+    function hasVal() { return ((m.donnees.variables || []).some(function (v) { return String(v.nom || '').trim(); }) || !!(m.donnees && m.donnees.freq)) && (!ed || ed.relationOk()); } // vide = analyse : un modèle s'enregistre avec ses variables, même sans valeur dans les scénarios // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
     function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); kick(); }
     scPut(m); vueApplique(m); var ed = null, etapeBar = 0;
     function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
