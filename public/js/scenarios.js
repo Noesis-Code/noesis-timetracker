@@ -46,8 +46,34 @@
   }
   function copie(m) { var c = JSON.parse(JSON.stringify(m)); c.id = null; c.nom = (c.nom || '') + ' ' + tr('(copie)'); delete c.updatedAt; return c; }
   // Corps envoyé au serveur : lignes vides retirées, rien d'autre.
+  // ---- Relation (23 déc. 2026) : la formule libre qui combine les variables V1, V2… ; l'analyseur est UN seul code partagé avec le serveur (relation.js) ----
+  var REL = function () { return TMT.relation; };
+  function uniteVar(m, v) { if (v && v.unite) return String(v.unite); if (v && v.src) return v.src.d === 'temps' ? 'heures' : '$'; var y = uniteDe(m); return y ? y.u : ''; } // chaque variable garde SA PROPRE unité (celle de sa source ; sinon celle du modèle)
+  function relationDe(m) { var d = (m && m.donnees) || {}; return d.relation != null && String(d.relation).trim() !== '' ? String(d.relation) : (d.variables || []).length ? REL().parDefaut((d.variables || []).length) : ''; } // anciens modèles : somme des variables (V1 + V2…), ou V1
+  function valeursRel(m, i) { // valeur de chaque Vk pour le scénario i : la valeur imposée, sinon le premier mois calculé ; une variable en % compte comme une fraction
+    var vs = (m.donnees.variables || []), ks = cles(vs), s = liste(m)[i], v0 = vue(m, i), r = calcul(v0), out = [];
+    vs.forEach(function (v, j) {
+      var x = s && s.valeurs && s.valeurs[ks[j]], n = null;
+      if (x != null && x !== '' && isFinite(Number(x))) n = Number(x);
+      else { var se = r.series[v.nom]; if (se) for (var q = 0; q < se.length; q++) if (se[q] != null && isFinite(se[q])) { n = se[q]; break; } }
+      out.push(n != null && uniteVar(m, v) === '%' ? n / 100 : n);
+    });
+    return out;
+  }
+  function resultat(m, i) { var n = (m.donnees.variables || []).length; if (!n) return {}; var vals = valeursRel(m, i); return REL().calculer(relationDe(m), n, function (k) { return vals[k - 1]; }); }
+  // État de la relation : { erreur } (bloque l'enregistrement) ou { avert } (unité différente de celle du modèle : message sans blocage) ; null si tout va bien
+  function etatRelation(m) {
+    var n = (m.donnees.variables || []).length; if (!n) return null;
+    var rel = relationDe(m), v = REL().valider(rel, n); if (!v.ok) return { erreur: v.erreur };
+    var nbs = liste(m).length || 1;
+    for (var i = 0; i < nbs; i++) { var r = resultat(m, i); if (r.erreur && !/pas de valeur/.test(r.erreur)) return { erreur: r.erreur }; }
+    var y = uniteDe(m), u = REL().uniteDe(rel, n, (m.donnees.variables || []).map(function (x) { return uniteVar(m, x); }));
+    if (y && u && !REL().memeUnite(u.dim, y.u)) return { avert: tr('Cette relation ne donne pas des') + ' ' + y.u + '.' };
+    return null;
+  }
   function corps(m) {
-    var d = m.donnees || {}, o = { variables: (d.variables || []).filter(function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; if (v.src) x.src = v.src; return x; }) };
+    var d = m.donnees || {}, tous = d.variables || [], garde = function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }, o = { variables: tous.filter(garde).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; if (v.src) x.src = v.src; if (v.unite) x.unite = v.unite; return x; }) };
+    if (tous.length) { var rl = relationDe(m); for (var q = tous.length - 1; q >= 0; q--) if (!garde(tous[q])) rl = REL().retirer(rl, q + 1); if (o.variables.length && rl) o.relation = rl; } // une variable vide qui part emporte son numéro dans la relation
     if (d.scenarios && d.scenarios.length) o.scenarios = d.scenarios.slice(0, 3).map(function (s) { var v = {}; Object.keys(s.valeurs || {}).forEach(function (k) { var x = s.valeurs[k]; if (x !== '' && x != null && isFinite(Number(x))) v[k] = Number(x); }); var dt = {}; Object.keys(s.dates || {}).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(s.dates[k] || '')) dt[k] = s.dates[k]; }); var r = { nom: s.nom, valeurs: v }; if (Object.keys(dt).length) r.dates = dt; return r; });
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
     var b = d.but; if (b && b.volet && b.variable && b.cible !== '' && b.cible != null && isFinite(Number(b.cible))) { o.but = { volet: b.volet, variable: b.variable, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) o.but.date = b.date; }
@@ -88,7 +114,8 @@
     var box = el('div', 'scEd'), tblRef = null, titre = null;
     function vars() { return m.donnees.variables; }
     function scs() { if (!m.donnees.scenarios || !m.donnees.scenarios.length) m.donnees.scenarios = NOMS.map(function (n) { return { nom: n, valeurs: {} }; }); return m.donnees.scenarios; }
-    function changed() { if (onChange) onChange(); }
+    var relRefresh = null, prioOn = false;
+    function changed() { if (relRefresh) relRefresh(); if (onChange) onChange(); }
     function edit(cell, get, ph, set, numeric, kind, suf) { // modification en place : le texte devient un champ sans contour, Entrée ou la sortie du champ valide
       cell.classList.add('scEdit');
       function show() { cell.classList.remove('editing'); cell.textContent = ''; var v = get(), aff = v === '' ? ph : (kind === 'date' ? new Date(v + 'T00:00:00').toLocaleDateString('fr-CA', { month: 'short', year: '2-digit' }) : v); cell.appendChild(el('span', v === '' ? 'scDash' : null, aff)); var u = suf && v !== '' ? suf() : ''; if (u) cell.appendChild(el('span', 'scUnit', u)); }
@@ -110,16 +137,16 @@
       sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
-        var c0 = el('span', 'scCell scName'), nb0 = el('span', 'scNmBox'), nm = el('span', 'scNm'); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; });
+        var c0 = el('span', 'scCell scName'), nb0 = el('span', 'scNmBox'), nm = el('span', 'scNm'); if (prioOn) { var gp = el('span', 'scHandle', '≡'); gp.setAttribute('aria-label', tr('Déplacer')); gp.setAttribute('data-i', String(vi)); row.setAttribute('data-i', String(vi)); c0.appendChild(gp); } c0.appendChild(el('span', 'scVb', 'V' + (vi + 1))); edit(nm, function () { return v.nom || ''; }, tr('Nom'), function (x) { v.nom = x; });
         nb0.appendChild(nm); c0.appendChild(nb0); row.appendChild(c0);
         sc.forEach(function (s) {
           var c = el('span', 'scCell scNum');
           if (!num) { c.appendChild(el('span', 'scDash', '–')); row.appendChild(c); return; } // une variable à formule se calcule : pas de nombre à imposer
-          edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true, null, function () { return uniteNom(m); });
+          edit(c, function () { var x = s.valeurs && s.valeurs[nom]; return x == null ? '' : String(x); }, String(v.formule || '').trim() ? String(v.formule).trim() : '–', function (x, live) { var t = String(x).replace(',', '.').trim(); s.valeurs = s.valeurs || {}; if (t === '' || !isFinite(Number(t))) delete s.valeurs[nom]; else s.valeurs[nom] = Number(t); if (live) changed(); }, true, null, function () { return uniteVar(m, v); });
           row.appendChild(c);
         });
         var rc = el('span', 'scCell scRemoveCell'); // retrait comme partout : croix officielle, puis confirmation maison ; seule la ligne du modèle part, jamais les données d'origine
-        rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; vars().splice(vars().indexOf(v), 1); table(); changed(); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
+        rc.appendChild(TMT.ui.removeBtn(function () { TMT.ui.confirm(tr('Supprimer la variable') + ' « ' + (v.nom || tr('Variable')) + ' » ?', { ok: tr('Supprimer'), danger: true }).then(function (yes) { if (!yes) return; var k0 = vars().indexOf(v); m.donnees.relation = REL().retirer(relationDe(m), k0 + 1); vars().splice(k0, 1); table(); changed(); if (relRefresh) relRefresh(true); }); }, tr('Supprimer') + ' ' + (v.nom || tr('Variable')))); row.appendChild(rc);
         tblRef.appendChild(row);
         { // partie ABSCISSE (X) de la variable : sa date, propre à chaque scénario (la partie du dessus = valeurs en unité Y) ; tiret = le scénario ne la change pas
           var dr = el('div', 'scRow scDetail'); dr.appendChild(el('span', 'scCell scName', tr('Date')));
@@ -127,12 +154,17 @@
           dr.appendChild(el('span', 'scCell')); tblRef.appendChild(dr);
         }
       });
+      if (vars().length) { // ligne « Résultat » : la relation appliquée à Bas / Moyen / Haut
+        var rr = el('div', 'scRow scResRow'); rr.appendChild(el('span', 'scCell scName', tr('Résultat'))); resCells = [];
+        sc.forEach(function () { var c = el('span', 'scCell scNum scRes'); resCells.push(c); rr.appendChild(c); }); rr.appendChild(el('span', 'scCell')); tblRef.appendChild(rr); relRefresh && relRefresh();
+      }
+      if (prioOn) glisser();
     }
-    var adv = null, advOpen = false, ub = null, addBtn = null;
+    var relBox = null, butBox = null, resCells = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
     var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [tblRef, addBtn, adv].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, butBox].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
     var unitMenu = false;
     function unitsDraw() { // une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
       ub.textContent = ''; var d = m.donnees, cur = uniteDe(m);
@@ -145,71 +177,89 @@
         var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
         TYPES.forEach(function (t) {
           pm.appendChild(el('div', 'scUnitG', tr(t[1])));
-          t[2].forEach(function (u) { var on = cur && cur.u === u, it = el('button', 'statsPeriodMenuItem' + (on ? ' active' : ''), tr(u)); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', on ? 'true' : 'false'); it.addEventListener('click', function () { d.unites = { y: { t: t[0], u: u } }; unitMenu = false; unitsDraw(); layout(); table(); advDraw(); changed(); }); pm.appendChild(it); });
+          t[2].forEach(function (u) { var on = cur && cur.u === u, it = el('button', 'statsPeriodMenuItem' + (on ? ' active' : ''), tr(u)); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', on ? 'true' : 'false'); it.addEventListener('click', function () { d.unites = { y: { t: t[0], u: u } }; unitMenu = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }); pm.appendChild(it); });
         });
         wr.appendChild(pm);
       }
       ub.appendChild(wr); ub.appendChild(el('p', 'scNote', tr('Le temps (jours, semaines…) se règle avec la fréquence du graphique.')));
     }
-    function noms() { var seen = {}, out = []; vars().forEach(function (v) { var n = String(v.nom || '').trim(), k = n.toLowerCase(); if (n && !seen[k]) { seen[k] = 1; out.push(n); } }); return out; }
-    function ordre() { var p = (m.donnees.priorite || []).filter(function (n) { return noms().indexOf(n) >= 0; }); noms().forEach(function (n) { if (p.indexOf(n) < 0) p.push(n); }); return p; }
-    function glisser(list) { // réordonnancement = glisser-déposer, à la poignée ≡
-      [].slice.call(list.querySelectorAll('.scHandle')).forEach(function (h) {
+    function glisser() { // classement des paramètres par glisser-déposer, aux trois barres ≡ (les plus importants en haut = ceux à ne pas changer) ; le numéro Vn suit sa variable dans la relation
+      [].slice.call(tblRef.querySelectorAll('.scHandle')).forEach(function (h) {
         h.addEventListener('pointerdown', function (e) {
-          e.preventDefault(); var row = h.parentNode; try { h.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } row.classList.add('drag');
-          function mv(ev) { var rows = [].slice.call(list.children).filter(function (r) { return r !== row; }); for (var i = 0; i < rows.length; i++) { var b = rows[i].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { list.insertBefore(row, rows[i]); return; } } list.appendChild(row); }
-          function up() { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); row.classList.remove('drag'); m.donnees.priorite = [].slice.call(list.children).map(function (r) { return r.getAttribute('data-nom'); }); changed(); }
+          e.preventDefault(); var from = +h.getAttribute('data-i'), row = h.closest('.scRow'), rows = [].slice.call(tblRef.querySelectorAll('.scRow[data-i]')), cur = from;
+          try { h.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } row.classList.add('drag');
+          function mv(ev) { var tgt = from; rows.forEach(function (r, i) { var bb = r.getBoundingClientRect(); if (ev.clientY > bb.top + bb.height / 2) tgt = i; }); cur = tgt; }
+          function up() {
+            h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); row.classList.remove('drag');
+            if (cur !== from) {
+              var n = vars().length, ord = []; for (var i = 0; i < n; i++) ord.push(i); ord.splice(from, 1); ord.splice(cur, 0, from); // ord[nouvelle position] = ancienne position
+              var carte = []; ord.forEach(function (old, nw) { carte[old] = nw + 1; });
+              m.donnees.relation = REL().renumeroter(relationDe(m), carte); var vs = vars().slice(); m.donnees.variables = ord.map(function (o) { return vs[o]; });
+              m.donnees.priorite = m.donnees.variables.map(function (v) { return String(v.nom || '').trim(); }).filter(Boolean);
+              table(); relRefresh && relRefresh(true); changed();
+            }
+          }
           h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
         });
       });
     }
-    function advDraw() { // « Avancé » : bouton classique violet à droite ; dessous, UN seul but par modèle (volet, variable, cible, date) puis l'ordre de priorité des variables
-      adv.textContent = ''; var wrap = el('div', 'objField objGuideRow' + (advOpen ? ' open' : '')), head = el('button', 'objGuideHead objAdvHead cmpToggle'); head.type = 'button'; head.setAttribute('aria-expanded', advOpen ? 'true' : 'false');
-      var tx = el('span', 'objGuideTxt'); tx.appendChild(el('span', 'cmpBlockTitle', tr('Avancé'))); head.appendChild(tx); head.appendChild(el('span', 'cmpChev' + (advOpen ? ' open' : '')));
-      head.addEventListener('click', function () { advOpen = !advOpen; advDraw(); }); wrap.appendChild(head); adv.appendChild(wrap); if (!advOpen) return;
-      var d = m.donnees, b = d.but || null;
-      adv.appendChild(el('div', 'otLabel', tr('But')));
-      var sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr('Volet'));
-      var yt = uniteDe(m), vOpts = yt ? (yt.t === 'heure' ? [['temps', 'Temps', true]] : yt.t === 'devise' ? [['capital', 'Capital', true]] : [['autre', 'Nombre', true]]) : [['temps', 'Temps', true], ['capital', 'Capital', true]]; // le but s'exprime dans l'unité Y du modèle
-      vOpts.forEach(function (o) {
-        var bt = el('button', b && b.volet === o[0] ? 'active' : '', tr(o[1])); bt.type = 'button'; bt.setAttribute('aria-pressed', b && b.volet === o[0] ? 'true' : 'false'); if (!o[2]) { bt.disabled = true; bt.setAttribute('aria-disabled', 'true'); }
-        bt.addEventListener('click', function () { d.but = { volet: o[0], variable: '', cible: '', date: '' }; advDraw(); changed(); }); sg.appendChild(bt);
-      }); adv.appendChild(sg);
-      if (b && b.volet) {
-        var cand = vars().filter(function (v) { return String(v.nom || '').trim() && voletDe(v) === b.volet; }), vs = [], seen = {}; cand.forEach(function (v) { var k = String(v.nom).trim(); if (!seen[k.toLowerCase()]) { seen[k.toLowerCase()] = 1; vs.push(v); } });
-        if (!vs.length) adv.appendChild(el('div', 'otNote', tr('Aucune variable de ce volet dans ce modèle.')));
-        else {
-          var sv = el('div', 'cmpSeg scButVars'); sv.setAttribute('role', 'group'); sv.setAttribute('aria-label', tr('Variable'));
-          vs.forEach(function (v) { var n = String(v.nom).trim(), bt = el('button', b.variable === n ? 'active' : '', n); bt.type = 'button'; bt.setAttribute('aria-pressed', b.variable === n ? 'true' : 'false'); bt.addEventListener('click', function () { b.variable = n; advDraw(); changed(); }); sv.appendChild(bt); });
-          adv.appendChild(sv);
-          if (b.variable) {
-            var u = uniteNom(m), tb = el('div', 'scTable scAdvTable'), r1 = el('div', 'scRow'), r2 = el('div', 'scRow'), c1 = el('span', 'scCell scNum'), c2 = el('span', 'scCell scNum');
-            r1.appendChild(el('span', 'scCell scName', tr('Cible'))); edit(c1, function () { return b.cible === '' || b.cible == null ? '' : String(b.cible); }, '–', function (x, live) { var t = String(x).replace(',', '.').trim(); b.cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, true, null, function () { return u; }); r1.appendChild(c1);
-            r2.appendChild(el('span', 'scCell scName', tr('Date'))); edit(c2, function () { return b.date || ''; }, '–', function (x) { b.date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date'); r2.appendChild(c2);
-            tb.appendChild(r1); tb.appendChild(r2); adv.appendChild(tb);
-          }
-        }
-        var rm = el('div', 'scAdvRm'); rm.appendChild(TMT.ui.removeBtn(function () { delete d.but; advDraw(); changed(); }, tr('Retirer le but'))); adv.appendChild(rm);
+    function setPrio(on) { if (prioOn === on) return; prioOn = on; table(); }
+    // « Relation » : zone de texte libre au-dessus du tableau ; au toucher, le clavier de calculatrice remplace le clavier normal
+    var KEYS = [['sin(', 'sin', 'fn'], ['cos(', 'cos', 'fn'], ['tan(', 'tan', 'fn'], ['ln(', 'ln', 'fn'], ['log(', 'log', 'fn'], ['π', 'π', 'fn'], ['e', 'e', 'fn'], ['√(', '√', 'fn'], ['^', '^', 'op'], ['%', '%', 'op'], ['7'], ['8'], ['9'], ['÷', '÷', 'op'], ['⌫', '⌫', 'fn'], ['4'], ['5'], ['6'], ['×', '×', 'op'], ['(', '(', 'op'], ['1'], ['2'], ['3'], ['−', '−', 'op'], [')', ')', 'op'], ['0'], ['.'], ['+', '+', 'op'], ['C', 'C', 'fn'], ['OK', 'OK', 'ok']];
+    var kb = null;
+    function kbClose() { if (kb) { kb.classList.remove('open'); box.style.paddingBottom = ''; } if (relBox) relBox.classList.remove('focus'); }
+    function relDraw() {
+      relBox.textContent = '';
+      var lab = el('label', 'scRelLab', tr('Relation')), ta = el('textarea', 'scRelIn'), msg = el('div', 'scRelMsg'), t0 = relationDe(m);
+      ta.value = t0; ta.rows = 2; ta.setAttribute('inputmode', 'none'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('autocapitalize', 'off'); ta.spellcheck = false; ta.setAttribute('aria-label', tr('Relation'));
+      function etat() { var e = etatRelation(m); msg.textContent = e ? (e.erreur || e.avert) : ''; msg.classList.toggle('bad', !!(e && e.erreur)); for (var i = 0; i < resCells.length; i++) { var r = resultat(m, i), c = resCells[i]; c.textContent = ''; if (r.v != null) { c.appendChild(el('span', null, nb(r.v))); var y = uniteDe(m); if (y) c.appendChild(el('span', 'scUnit', y.u)); } else c.appendChild(el('span', 'scDash', '–')); } signal(); }
+      relRefresh = function (redraw) { if (redraw && ta.value !== relationDe(m)) ta.value = relationDe(m); etat(); };
+      ta.addEventListener('input', function () { m.donnees.relation = ta.value; etat(); if (onChange) onChange(); });
+      function ouvre() {
+        if (!kb) kb = el('div', 'scKb'); kb.textContent = '';
+        var vr = el('div', 'scKbVars'); vars().forEach(function (v, i) { var b = el('button', 'scKey scKv', 'V' + (i + 1)); b.type = 'button'; b.addEventListener('pointerdown', function (e) { e.preventDefault(); ins('V' + (i + 1)); }); vr.appendChild(b); }); kb.appendChild(vr);
+        var g = el('div', 'scKbGrid'); KEYS.forEach(function (k) { var b = el('button', 'scKey' + (k[2] ? ' ' + k[2] : ''), k[1] || k[0]); b.type = 'button'; b.setAttribute('aria-label', k[1] || k[0]); b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (k[0] === 'OK') { ta.blur(); kbClose(); } else if (k[0] === 'C') { ta.value = ''; chg(); } else if (k[0] === '⌫') { var p = ta.selectionStart, q = ta.selectionEnd; if (p === q && p > 0) { ta.value = ta.value.slice(0, p - 1) + ta.value.slice(q); ta.setSelectionRange(p - 1, p - 1); } else { ta.value = ta.value.slice(0, p) + ta.value.slice(q); ta.setSelectionRange(p, p); } chg(); } else ins(k[0]); }); g.appendChild(b); }); kb.appendChild(g);
+        if (!kb.parentNode) document.body.appendChild(kb);
+        kb.classList.add('open'); relBox.classList.add('focus'); box.style.paddingBottom = (kb.offsetHeight + 16) + 'px'; try { ta.scrollIntoView({ block: 'center' }); } catch (x) { /* ignoré */ }
       }
-      var ns = ordre(); if (ns.length > 1) {
-        adv.appendChild(el('div', 'otLabel', tr('Priorité'))); var lst = el('div', 'scPrio');
-        ns.forEach(function (n, i) { var r = el('div', 'scRow scPrioRow'); r.setAttribute('data-nom', n); r.appendChild(el('span', 'scHandle', '≡')); r.appendChild(el('span', 'scCell scName', n)); lst.appendChild(r); });
-        adv.appendChild(lst); glisser(lst);
-      }
+      function chg() { m.donnees.relation = ta.value; etat(); if (onChange) onChange(); }
+      function ins(txt) { var p = ta.selectionStart == null ? ta.value.length : ta.selectionStart, q = ta.selectionEnd == null ? p : ta.selectionEnd; ta.value = ta.value.slice(0, p) + txt + ta.value.slice(q); var c = p + txt.length; ta.setSelectionRange(c, c); chg(); }
+      ta.addEventListener('focus', ouvre); ta.addEventListener('click', function () { if (!kb || !kb.classList.contains('open')) ouvre(); });
+      relBox.appendChild(lab); relBox.appendChild(ta); relBox.appendChild(msg); etat();
+    }
+    function butDraw() { // « But à atteindre » : une cible dans l'unité de l'ordonnée et une date ; toucher cette case fait apparaître les trois barres de classement des paramètres
+      butBox.textContent = ''; var d = m.donnees, b = d.but || (d.but = null), y = uniteDe(m), u = y ? y.u : '';
+      var tb = el('div', 'scTable scButTable'), r1 = el('div', 'scRow scButRow' + (prioOn ? ' on' : '')), c1 = el('span', 'scCell scNum'), c2 = el('span', 'scCell scNum');
+      r1.appendChild(el('span', 'scCell scName', tr('But à atteindre')));
+      function bb() { if (!m.donnees.but) m.donnees.but = { cible: '', date: '' }; return m.donnees.but; }
+      edit(c1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible') + (u ? ' ' + u : ''), function (x, live) { var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, true, null, function () { return u; });
+      edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
+      r1.appendChild(c1); r1.appendChild(c2); r1.appendChild(el('span', 'scCell')); tb.appendChild(r1); butBox.appendChild(tb);
+      r1.addEventListener('pointerdown', function () { setPrio(true); });
     }
     function draw() {
       box.textContent = '';
       var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom'); t.setAttribute('aria-label', tr('Nom')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
       t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
       ub = el('div', 'scUnits'); box.appendChild(ub); unitsDraw();
-      tblRef = el('div', 'scTable'); box.appendChild(tblRef); table();
+      relBox = el('div', 'scRel'); box.appendChild(relBox);
+      tblRef = el('div', 'scTable'); box.appendChild(tblRef); relDraw(); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
       var panel = el('div', 'scPanel hidden');
-      add.addEventListener('click', function () { var yt = uniteDe(m), ty = yt && typeDe(yt.t); if (opts && opts.domaines && !(ty && !ty[3])) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { vars().push(v); panel.classList.add('hidden'); table(); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); }), ty ? ty[3] : null); } return; } vars().push({ nom: '', formule: '' }); table(); changed(); });
-      addBtn = add; box.appendChild(add); box.appendChild(panel); adv = el('div', 'tasksAdv scAdvBox'); box.appendChild(adv); advDraw(); layout(); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
+      function ajoute(v) { // la nouvelle variable est numérotée et ajoutée à la fin de la relation avec « × »
+        var n0 = vars().length, rl = n0 ? relationDe(m).trim() : ''; if (rl && !m.donnees.relation && /[+−-]/.test(rl)) rl = '(' + rl + ')';
+        vars().push(v); m.donnees.relation = rl ? rl + ' × V' + (n0 + 1) : 'V' + (n0 + 1);
+      }
+      add.addEventListener('click', function () { if (opts && opts.domaines) { panel.classList.toggle('hidden'); if (!panel.classList.contains('hidden')) { panel.textContent = ''; opts.domaines(panel, function (v) { ajoute(v); panel.classList.add('hidden'); table(); relRefresh && relRefresh(true); changed(); }, vars().map(function (x) { return String(x.nom || '').trim(); }), null); } return; } ajoute({ nom: '', formule: '' }); table(); relRefresh && relRefresh(true); changed(); });
+      addBtn = add; box.appendChild(add); box.appendChild(panel); butBox = el('div', 'scBut'); box.appendChild(butBox); butDraw(); layout(); // « + Variable » ouvre juste dessous les cases de domaine (Temps, Capital, Client, Team)
     }
+    document.addEventListener('pointerdown', function (e) { // toucher ailleurs : le clavier se ferme et les trois barres disparaissent
+      if (!box.isConnected) return;
+      if (kb && kb.classList.contains('open') && !kb.contains(e.target) && !(relBox && relBox.contains(e.target))) kbClose();
+      if (prioOn && !(butBox && butBox.contains(e.target)) && !e.target.closest('.scHandle')) setPrio(false);
+    }, true);
     draw();
-    return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); advDraw(); layout(); changed(); } } };
+    return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); butDraw(); layout(); changed(); } } };
   }
   TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

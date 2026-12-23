@@ -1,7 +1,11 @@
 // Scénarios d'un modèle (22 déc. 2026) : chaque scénario impose ses nombres ; le calcul reste celui de boucle.js.
-global.window = {}; global.window.TMT = { boucle: require('../public/js/boucle') }; global.document = {};
+global.window = {}; global.window.TMT = { boucle: require('../public/js/boucle'), relation: require('../public/js/relation') }; global.document = {};
 require('../public/js/scenarios.js'); const S = global.window.TMT.scenarios, B = global.window.TMT.boucle;
 let failed = 0; const ok = (c, m) => { console.log((c ? '  ok  ' : '  ÉCHEC  ') + m); if (!c) failed++; };
+// relation : anciens modèles = somme des variables (V1 + V2…), ou V1 ; une variable vide qui part emporte son numéro
+const a2 = S.corps({ nom: 'A', donnees: { variables: [{ nom: 'X', formule: '1' }, { nom: 'Y', formule: '2' }] } }), a1 = S.corps({ nom: 'A', donnees: { variables: [{ nom: 'X', formule: '1' }] } });
+ok(a2.donnees.relation === 'V1 + V2' && a1.donnees.relation === 'V1', 'ancien modèle sans relation : somme des variables, ou V1');
+ok(S.corps({ nom: 'A', donnees: { relation: 'V1 × V2 × V3', variables: [{ nom: 'X', formule: '1' }, { nom: '', formule: '' }, { nom: 'Z', formule: '3' }] } }).donnees.relation === 'V1 × V2', 'variable vide retirée : relation renumérotée');
 const m = { id: 'x', nom: 'Million', donnees: { variables: B.EXEMPLE_FINANCES, trace: 'Capital', mois: 240, seuil: 1000000 } };
 ok(S.liste(m).length === 1 && S.liste(m)[0].nom === '', 'un modèle sans scénario : un seul scénario, sans nom');
 const rend = B.EXEMPLE_FINANCES.find((v) => /rendement/i.test(v.nom)); ok(!!rend, 'les finances types ont un rendement (' + (rend && rend.formule) + ')');

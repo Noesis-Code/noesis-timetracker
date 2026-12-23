@@ -997,14 +997,14 @@
   function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
     var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
-    function hasVal() { return scVal(m) || !!(m.donnees && m.donnees.freq); } // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
+    function hasVal() { return (scVal(m) || !!(m.donnees && m.donnees.freq)) && (!ed || ed.relationOk()); } // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
     function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); kick(); }
     scPut(m); vueApplique(m); var ed = null, etapeBar = 0;
     function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
       if (etapeBar === n && bibBarEl && bibBarEl.classList.contains('on')) { changed(); return; } etapeBar = n;
       if (n === 1) bibBar(tr('Suivant'), false, function () { if (ed.unitsOk()) ed.suivant(); }, true);
       else bibBar(tr('Afficher'), false, function () {
-        if (!hasVal()) return; // rien dans le tableau : bouton grisé (R35)
+        if (!hasVal()) return; // rien dans le tableau ou relation invalide : bouton grisé (R35)
         Object.assign(m.donnees, vueCourante()); // le modèle garde les réglages du graphique au moment de l'enregistrement
         TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
       }, true);

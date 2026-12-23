@@ -290,15 +290,28 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib.on { transition: opacity .2s ease, visibility 0s, bottom .25s ease, height .25s ease; }
 /* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
 .scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
-.scAdvBox { margin-top: 8px; }
-.scAdvBox .cmpSeg { margin: 0 0 8px; }
-.scAdvTable { grid-template-columns: minmax(0, 1fr) auto; }
-.scAdvTable .scNum { padding-right: 14px; }
-.scAdvRm { display: flex; justify-content: flex-end; margin-bottom: 8px; }
-.scPrio { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.scPrioRow { display: flex; align-items: center; min-height: 44px; }
-.scPrioRow.drag { opacity: .7; }
-.scHandle { padding: 0 6px 0 14px; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; }
+.scHandle { padding: 0 8px 0 0; color: var(--text-light); font-size: 18px; line-height: 1; touch-action: none; cursor: grab; flex: none; } /* les trois barres de classement des paramètres (apparaissent en touchant « But à atteindre ») */
+.scRow.drag { opacity: .7; }
+.scVb { flex: none; min-width: 28px; height: 24px; margin-right: 8px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: rgba(var(--purple-rgb), .22); color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; } /* numéro V1, V2… de la variable */
+.scResRow { background: rgba(var(--purple-rgb), .14); }
+.scResRow .scNum { justify-content: center; font-weight: 600; }
+.scButTable { margin-top: 8px; margin-bottom: 12px; }
+.scButRow.on { box-shadow: inset 0 0 0 1px rgba(var(--purple-rgb), .5); }
+.scRel { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--glass-calm-bg); border: 1px solid transparent; }
+.scRel.focus { border-color: rgba(var(--purple-rgb), .5); }
+.scRelLab { font-size: 13px; color: var(--text-light); }
+:root .scRel textarea.scRelIn { width: 100%; min-height: 44px; resize: none; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 17px; padding: 0; outline: 0; text-align: left; -webkit-appearance: none; appearance: none; }
+.scRelMsg { min-height: 16px; font-size: 12px; color: var(--text-light); }
+.scRelMsg.bad { color: var(--danger); }
+.scKb { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px; z-index: 260; display: none; flex-direction: column; gap: 8px; padding: 10px 10px max(14px, env(safe-area-inset-bottom)); background: var(--pop-bg); border-radius: 20px 20px 0 0; border-top: 1px solid var(--border, rgba(243,238,232,.12)); }
+.scKb.open { display: flex; }
+.scKbVars { display: flex; gap: 8px; overflow-x: auto; }
+.scKbGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.scKey { min-height: 44px; border-radius: 12px; border: 0; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-size: 17px; touch-action: manipulation; }
+.scKey.fn { color: var(--text-light); font-size: 15px; }
+.scKey.op { color: var(--purple); }
+.scKey.ok { background: var(--purple); color: var(--bg, #15111C); font-weight: 600; }
+.scKv { flex: none; min-height: 40px; padding: 0 14px; background: rgba(var(--purple-rgb), .22); font-size: 15px; font-weight: 600; }
 .scUnits { margin-top: 24px; } /* page 1 : une question, un menu déroulant groupé, une note (maquette validée 23 déc. 2026) */
 .scQ { margin: 0 0 12px; font-size: 16px; color: var(--text); }
 .scNote { margin: 8px 0 0; font-size: 13px; color: var(--text-light); }
