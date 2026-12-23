@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const db = require('../db');
 const boucle = require('../../public/js/boucle');
+const Relation = require('../../public/js/relation'); // le MÊME analyseur que l'écran
 
 db.exec(`CREATE TABLE IF NOT EXISTS graph_modeles (
   id TEXT PRIMARY KEY,
@@ -75,21 +76,18 @@ function nettoyer(body, ancien) {
     if (sc.length) donnees.scenarios = sc;
   }
   const nv = (x) => boucle.norm(String(x || '').replace(/#\d+$/, '')), pris = (nom) => variables.find((v) => nv(v.nom) === nv(nom));
-  const b = d.but; // UN seul but par modèle : volet, variable du modèle, cible, date
-  const vy = d.unites && d.unites.y && { heure: 'temps', devise: 'capital', nombre: 'autre' }[d.unites.y.t], volet = b && ['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) ? b.volet : vy; // sans volet donné, il vient de l'unité Y
-  if (b && typeof b === 'object' && volet && pris(b.variable) && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
-    donnees.but = { volet, variable: pris(b.variable).nom, cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
+  const b = d.but; // UN seul but par modèle : une cible (dans l'unité de l'ordonnée) et une date ; les anciens buts gardent leur volet et leur variable
+  if (b && typeof b === 'object' && Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null) {
+    donnees.but = { cible: Number(b.cible) }; if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) donnees.but.date = String(b.date);
+    if (['temps', 'capital', 'client', 'team', 'autre'].includes(b.volet) && pris(b.variable)) { donnees.but.volet = b.volet; donnees.but.variable = pris(b.variable).nom; }
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X
   if (FREQ[d.freq]) { donnees.freq = d.freq; if (FREQ[d.freq].includes(d.pas)) donnees.pas = d.pas; if (d.style === 'B' || d.style === 'L') donnees.style = d.style; } // anciens modèles : rien (le graphique courant fait foi)
-  if (donnees.unites) { // seules les variables de la MÊME unité que l'ordonnée (Y) sont acceptées : Heure → Temps, Devise → Capital, Nombre → variables comptées (sans volet)
-    const TYN = { heure: 'Heure', devise: 'Devise', nombre: 'Nombre' }, VO = { heure: 'temps', devise: 'capital', nombre: null }, yt = donnees.unites.y.t, brut = {};
-    d.variables.forEach((v) => { if (v && v.nom) brut[boucle.norm(v.nom)] = v; });
-    variables.forEach((v) => {
-      const raw = brut[boucle.norm(v.nom)] || {}, t = raw.type && TY[raw.type] ? raw.type : (v.src ? (v.src.d === 'temps' ? 'heure' : 'devise') : yt);
-      if (t !== yt) throw bad('La variable « ' + v.nom + ' » est en ' + TYN[t] + ', mais l\'ordonnée (Y) du modèle est en ' + TYN[yt] + ' : ne gardez que les variables de la même unité' + (VO[yt] ? ' (' + (VO[yt] === 'temps' ? 'Temps' : 'Capital') + ')' : ' (des quantités comptées : tâches, clients, personnes)') + '.');
-    });
+  if (ancien && ancien.unites && uniteOk(ancien.unites.y)) donnees.unites = { y: uniteOk(ancien.unites.y) }; // l'unité de l'ordonnée est DÉFINITIVE après la création : pour en changer, créer un autre modèle
+  if (d.relation != null && String(d.relation).trim() !== '') { // la relation : validée par l'analyseur commun (variables V1…Vn du tableau, syntaxe) ; un modèle sans relation (anciens) garde son calcul d'origine
+    const rv = Relation.valider(String(d.relation), variables.length); if (!rv.ok) throw bad('Relation : ' + rv.erreur + '.');
+    donnees.relation = String(d.relation).trim();
   }
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
