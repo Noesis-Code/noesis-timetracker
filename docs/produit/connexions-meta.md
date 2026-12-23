@@ -28,3 +28,11 @@
 - Il faut donc **conserver, pour chaque connexion Meta, cet identifiant** afin de retrouver et effacer les données synchronisées. Meta envoie aussi tous les 21 jours une liste d'identifiants à supprimer (téléchargeable 60 jours) ; aucune preuve de suppression exigée ; l'inaction n'entraîne pas de désactivation mais Meta attend une suppression rapide.
 - Suppression de données et texte de confidentialité : **décision d'Émilien** avant tout code.
 
+## WhatsApp : inscription intégrée « Embedded Signup » (page mise à jour le 11 déc. 2026)
+- Versions 2 et 3 retirées le 15 oct. 2026 : seule la **v4** existe. Le compte WhatsApp Business se scinde (compte WhatsApp pour le numéro, compte de messagerie pour modèles, facturation, webhooks) ; les identifiants existants ne changent pas (bêta).
+- Parcours du client dans une fenêtre : connexion Facebook ou Meta Business, conditions, choix du portefeuille d'entreprise et du compte WhatsApp, saisie et vérification du numéro, nom affiché. Retour : `waba_id`, `phone_number_id` et un code que NOTRE SERVEUR échange contre un jeton d'entreprise, puis inscrit le numéro et abonne l'application aux webhooks. Les données du client lui appartiennent et il garde l'accès complet à WhatsApp Manager.
+- Un numéro déjà utilisé dans l'application WhatsApp Business exige un parcours « coexistence » personnalisé ; les numéros sont réservés à l'API Cloud.
+- Limites : 10 nouveaux comptes par 7 jours ; 200 après vérification d'entreprise, revue d'application et vérification d'accès. Autorisations `whatsapp_business_management` et `whatsapp_business_messaging` en accès avancé avant d'inscrire des clients.
+- Facturation : comme fournisseur technologique (pas partenaire de solution), **chaque client ajoute sa carte** à son compte de messagerie. Les prix par message ne sont pas sur cette page.
+- Essai : compte « bac à sable » gratuit, valide 90 jours, un seul à la fois, messages d'essai à 5 destinataires : bon pour tester sur staging sans vrai client.
+
