@@ -1046,7 +1046,7 @@
     }
     function paint() {
       m.body.textContent = '';
-      var sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, 'Me comparer à des experts')); mm.appendChild(el('span', null, 'Ajoute l’onglet Expert'));
+      var sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main'); mm.appendChild(el('b', null, 'Me comparer à des experts')); mm.appendChild(el('span', null, 'Ajoutez l’onglet Expert'));
       var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = S.compare; cb.disabled = busy; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Me comparer à des experts');
       tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); sw.appendChild(mm); sw.appendChild(tg);
       cb.addEventListener('change', function () {

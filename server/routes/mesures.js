@@ -8,7 +8,7 @@ function run(fn) {
     try { res.json(fn(req)); } catch (err) {
       if (err && err.statusCode) return res.status(err.statusCode).json({ error: err.message });
       console.error('[mesures] ' + req.method + ' ' + req.originalUrl.split('?')[0], err);
-      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+      res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
     }
   };
 }

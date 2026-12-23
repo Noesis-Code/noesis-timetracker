@@ -205,7 +205,7 @@ async function assertThrows(fn, code, label) { try { await fn(); assert(false, l
   const goodEnc = db.prepare('SELECT encryptedToken e FROM drive_connections WHERE userId = ?').get('own').e;
   db.prepare("UPDATE drive_connections SET encryptedToken = 'v1.abc.def.ghi' WHERE userId = 'own'").run();
   r = await call('get', '/drive/folders', 'own', { query: { activityId: act } });
-  assert(r.st === 401 && /reconnecte Drive/.test(r.b.error), 'token illisible : 401 reconnecte Drive');
+  assert(r.st === 401 && /reconnectez Drive/.test(r.b.error), 'token illisible : 401 reconnectez Drive');
   r = await call('get', '/drive/status', 'own', { query: { activityId: act } });
   assert(r.b.needsReconnect === true, 'token illisible : needsReconnect posé');
   db.prepare('UPDATE drive_connections SET encryptedToken = ? WHERE userId = ?').run(goodEnc, 'own');

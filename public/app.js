@@ -999,8 +999,8 @@
     var isImage = /^image\//.test(file.type);
     if (file.size > MAX_ATTACHMENT_SOURCE_BYTES) {
       msgEl.textContent = isImage
-        ? t('Photo trop lourde (8 Mo max) — choisis-en une autre.')
-        : t('Fichier trop lourd (8 Mo max) — choisis-en un autre.');
+        ? t('Photo trop lourde (8 Mo max) — choisissez-en une autre.')
+        : t('Fichier trop lourd (8 Mo max) — choisissez-en un autre.');
       return;
     }
     if (isImage) {
@@ -9597,11 +9597,11 @@
     this.value = ''; // permet de resélectionner le même fichier ensuite si besoin
     if (!file) return;
     if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
-      $('avatarMsg').textContent = t('Format non supporté — choisis une image PNG, JPEG ou WebP.');
+      $('avatarMsg').textContent = t('Format non supporté — choisissez une image PNG, JPEG ou WebP.');
       return;
     }
     if (file.size > MAX_AVATAR_SOURCE_BYTES) {
-      $('avatarMsg').textContent = t('Image trop lourde (8 Mo max) — choisis-en une autre.');
+      $('avatarMsg').textContent = t('Image trop lourde (8 Mo max) — choisissez-en une autre.');
       return;
     }
     $('avatarMsg').textContent = t('Traitement de la photo...');
@@ -10160,7 +10160,7 @@
     if (!url) return;
     var msg = $('calendarFeedMsg');
     var done = function () { msg.textContent = t('Copié — collez-le dans votre calendrier.'); };
-    var failed = function () { msg.textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
+    var failed = function () { msg.textContent = t('Impossible de copier automatiquement — sélectionnez le texte à la main.'); };
     // legacyCopy() est le repli déjà utilisé par le bloc "Partage"
     // (déclaration de fonction, donc hissée : elle est définie plus bas dans
     // ce fichier mais parfaitement appelable ici).
@@ -14305,7 +14305,7 @@
 
   function copyShareText(text) {
     var done = function () { $('shareMsg').textContent = t('Copié — vous pouvez le coller où vous voulez.'); };
-    var failed = function () { $('shareMsg').textContent = t('Impossible de copier automatiquement — sélectionne le texte à la main.'); };
+    var failed = function () { $('shareMsg').textContent = t('Impossible de copier automatiquement — sélectionnez le texte à la main.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text)
         .then(done)

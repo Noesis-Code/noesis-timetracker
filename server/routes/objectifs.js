@@ -14,7 +14,7 @@ function run(fn) {
     try { res.json(await fn(req)); } catch (err) {
       if (err && err.statusCode) return res.status(err.statusCode).json(Object.assign({ error: err.message }, err.extra || {}));
       console.error('[objectifs] ' + req.method + ' ' + req.originalUrl.split('?')[0], err);
-      res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+      res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
     }
   };
 }

@@ -383,7 +383,7 @@ function setPeriodDates(activityId, category, periodNumber, start, end) {
   if (clash) { const e = new Error('Ces dates chevauchent la période ' + clash.periodNumber + '.'); e.statusCode = 409; throw e; }
   const weeks = weeksInPeriod({ startDate: start, endDate: end });
   const orphan = db.prepare("SELECT COUNT(*) AS n FROM goal_weekly WHERE periodId = ? AND weekIndex > ? AND text != ''").get(row.id, weeks).n;
-  if (orphan) { const e = new Error('Des objectifs hebdomadaires écrits dépassent la nouvelle fin : déplace-les d\'abord.'); e.statusCode = 409; throw e; }
+  if (orphan) { const e = new Error('Des objectifs hebdomadaires écrits dépassent la nouvelle fin : déplacez-les d\'abord.'); e.statusCode = 409; throw e; }
   const grid = periodBounds(plan.startDate, periodNumber);
   const kind = (start === grid.start && end === grid.end) ? 'grille' : 'libre';
   db.prepare('UPDATE goal_periods SET startDate = ?, endDate = ?, kind = ? WHERE id = ?').run(start, end, kind, row.id);

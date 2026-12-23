@@ -100,7 +100,7 @@ const TEXTS = {
       login: 'Nouvelle connexion à votre compte.', new_device: 'Connexion depuis un nouvel appareil.', broker_token_set: 'Jeton courtier connecté.',
       broker_token_replaced: 'Jeton courtier remplacé.', broker_token_deleted: 'Jeton courtier supprimé.',
       auth_failures: 'Plusieurs échecs de vérification sur votre compte.', backup_code: 'Un code de secours a été utilisé.',
-      passkey_added: 'Une passkey a été ajoutée à votre compte.', passkey_removed: 'Une passkey a été retirée de votre compte.', passkey_clone: 'Une passkey a été refusée : copie possible. Vérifie ton compte.',
+      passkey_added: 'Une passkey a été ajoutée à votre compte.', passkey_removed: 'Une passkey a été retirée de votre compte.', passkey_clone: 'Une passkey a été refusée : copie possible. Vérifiez votre compte.',
       prices_stale: 'Les prix de votre portefeuille ne se mettent plus à jour (synchro en retard).',
     },
     tradeSecurityHint: 'Pas vous ? Fermez toutes les sessions dans Trade Tracker.',

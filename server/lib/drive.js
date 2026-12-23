@@ -321,16 +321,16 @@ async function accessToken(conn) {
     // Clé DRIVE_TOKEN_KEY changée ou jeton corrompu : seule une reconnexion règle le problème.
     console.error('[drive] jeton illisible (clé changée ?)', e && e.message);
     markNeedsReconnect(conn.userId, conn.activityId);
-    throw Object.assign(httpError(401, 'Accès à Drive expiré : reconnecte Drive.'), { revoked: true });
+    throw Object.assign(httpError(401, 'Accès à Drive expiré : reconnectez Drive.'), { revoked: true });
   }
   let tok;
   try { tok = await tokenRequest({ refresh_token: refresh, grant_type: 'refresh_token' }); }
   catch (e) {
     if (e.revoked) markNeedsReconnect(conn.userId, conn.activityId);
     if (!e.revoked && e.statusCode === 502 && /n’a pas répondu/.test(e.message)) throw e; // panne réseau : pas une expiration
-    throw Object.assign(httpError(401, 'Accès à Drive expiré : reconnecte Drive.'), { revoked: !!e.revoked });
+    throw Object.assign(httpError(401, 'Accès à Drive expiré : reconnectez Drive.'), { revoked: !!e.revoked });
   }
-  if (!tok.access_token) throw httpError(401, 'Accès à Drive expiré : reconnecte Drive.');
+  if (!tok.access_token) throw httpError(401, 'Accès à Drive expiré : reconnectez Drive.');
   return tok.access_token;
 }
 function needConn(userId, activityId) {

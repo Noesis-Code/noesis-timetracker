@@ -6,7 +6,7 @@ const ajuste = () => require('../lib/objectifs-ajuste');
 const fail = (res, tag, err) => {
   if (err && err.statusCode) return res.status(err.statusCode).json({ error: err.message });
   console.error('[ajuste] ' + tag, err);
-  return res.status(500).json({ error: 'Impossible pour le moment : réessaie dans un instant.' });
+  return res.status(500).json({ error: 'Impossible pour le moment : réessayez dans un instant.' });
 };
 
 router.get('/objectifs/ajuste', (req, res) => {

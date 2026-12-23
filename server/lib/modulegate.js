@@ -44,7 +44,7 @@ function blockedModule(userId, path, method) {
 // Réponse commune (routes, MCP) : 403 clair, jamais 500.
 function moduleOff(res, mod) {
   const label = (modules.MODULES[mod] || {}).label || mod;
-  return res.status(403).json({ error: `Module désactivé : « ${label} ». Réactive-le dans Réglages > Modules.`, code: 'module_off', module: mod });
+  return res.status(403).json({ error: `Module désactivé : « ${label} ». Réactivez-le dans Réglages > Modules.`, code: 'module_off', module: mod });
 }
 
 // Middleware global (après la session). Non connecté ou profil introuvable : on laisse les routes répondre elles-mêmes.

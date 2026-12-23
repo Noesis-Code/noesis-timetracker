@@ -363,7 +363,7 @@ function createApp(db, { env = process.env, limits = {}, onAlert } = {}) {
     const wait = Math.max(a.retryAfter, i.retryAfter);
     res.setHeader('Retry-After', String(wait));
     aud(req, 'code_locked', { wait });
-    err(res, 429, 'locked', 'Trop d’essais. Réessaie dans ' + wait + ' s.');
+    err(res, 429, 'locked', 'Trop d’essais. Réessayez dans ' + wait + ' s.');
     return false;
   };
   const codeFailed = (req, res, event, errCode, reason) => {
@@ -375,9 +375,9 @@ function createApp(db, { env = process.env, limits = {}, onAlert } = {}) {
   };
   // Ré-authentification (step-up) : action sensible = TOTP vérifié il y a moins de 5 min, sinon 403 stepup_required (l'interface demande le code puis rejoue).
   const needStepUp = (req, res) => {
-    if (!M.isEnrolled(db, req.user.id)) { err(res, 403, 'mfa_enroll_required', 'Active d’abord la vérification en deux étapes.'); return false; }
+    if (!M.isEnrolled(db, req.user.id)) { err(res, 403, 'mfa_enroll_required', 'Activez d’abord la vérification en deux étapes.'); return false; }
     const t = req.session.stepUpAt ? Date.parse(req.session.stepUpAt) : 0;
-    if (!(Date.now() - t <= A.STEPUP_TTL_MS) || req.session.authLevel < 1) { aud(req, 'stepup_required', { path: req.path }); err(res, 403, 'stepup_required', 'Confirme avec ton code à 6 chiffres.'); return false; }
+    if (!(Date.now() - t <= A.STEPUP_TTL_MS) || req.session.authLevel < 1) { aud(req, 'stepup_required', { path: req.path }); err(res, 403, 'stepup_required', 'Confirmez avec votre code à 6 chiffres.'); return false; }
     return true;
   };
   app.use('/api/export', rlExport, rlExportAcct); // exports (lourds, sensibles) : plafond serré par IP et par compte, avant même le step-up
@@ -394,7 +394,7 @@ function createApp(db, { env = process.env, limits = {}, onAlert } = {}) {
   });
   // Connexion (niveau 0 -> 1) ET ré-authentification (valide 5 min) : même route, même vérification. L'identifiant de session change.
   app.post('/api/auth/verify', (req, res) => {
-    if (!M.isEnrolled(db, req.user.id)) return err(res, 403, 'mfa_enroll_required', 'Active d’abord la vérification en deux étapes.');
+    if (!M.isEnrolled(db, req.user.id)) return err(res, 403, 'mfa_enroll_required', 'Activez d’abord la vérification en deux étapes.');
     if (!codeGate(req, res)) return;
     const wasLogin = req.session.authLevel < 1;
     const v = M.verifyCode(db, req.user.id, req.body && req.body.code, env);

@@ -120,7 +120,7 @@ assert((js.match(/function objTable\(/g) || []).length === 1 && js.includes('obj
   assert(find(rows[1], 'objTEdit').length === 1 && find(rows[2], 'objTEdit').length === 1 && find(rows[3], 'objTEdit').length === 1, 'les après des lignes sources sont modifiables (sélecteur de durée standard)');
   assert(text(total) === 'Total7h15 / 9h15' || text(total) === 'Total7h15/9h15', 'ligne « Total » : avant 7h15 (3 + 2 + 1h15 + 1), après 9h15 tant que rien n’est repris');
   const note = find(page, 'objTNote')[0];
-  assert(note.textContent === 'Le total doit rester à 7h15 : reprends encore 2h sur les lignes du dessus.' && !note.hidden && !g.tpValid(), 'non équilibré : phrase « reprends encore 2h », « Suivant » grisé');
+  assert(note.textContent === 'Le total doit rester à 7h15 : reprenez encore 2h sur les lignes du dessus.' && !note.hidden && !g.tpValid(), 'non équilibré : phrase « reprends encore 2h », « Suivant » grisé');
   const click = (row) => { find(row, 'objTEdit')[0].listeners.click[0](); return g.picker.last; };
   let p = click(rows[1]); assert(p.maxHours === 2 && p.minuteStep === 15 && p.minutes === 120, 'le sélecteur s’ouvre à la valeur actuelle (15 min), plafonné à l’avant');
   p.onDone(0); assert(note.textContent === '' && note.hidden && g.tpValid() && text(total).replace(/ /g, '') === 'Total7h15/7h15', 'équilibré (Réseaux 2h → 0h) : total après = avant (7h15), phrase disparue, « Suivant » actif (violet)');
