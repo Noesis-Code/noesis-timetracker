@@ -804,7 +804,7 @@
     if (bibBarEl) bibBarEl.classList.toggle('dis', p === 1);
   }
   function discToggle() { // le N de la Bibliothèque : glisse vers la Discussion (le N disparaît sur cette page : l'envoi prend sa place) ; on revient par le balayage inverse ou le point
-    if (!TMT.discussionNoesis || !sheet || st.sheet !== 'par') return;
+    if (!TMT.discussionNoesis || !sheet || (st.sheet !== 'par' && st.sheet !== 'mod')) return; // le N marche aussi sur « Nouveau modèle » (pages 1 et 2) : la page du modèle reste en place (saisie gardée) et la Discussion glisse par-dessus
     if (!disc) { disc = { open: false, page: 0, busy: false, host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.dotBox);
       [['Modèles', 0], ['Discussion', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discSlide(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
     if (disc.open && disc.page === 0) { discReset(); return; } // retoucher le N (page de gauche) ferme la Discussion : les points disparaissent
@@ -829,7 +829,7 @@
     }, 300);
   }
   function discReset() { if (disc && disc.open) { if (disc.page === 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl) bibBarEl.classList.remove('dis'); if (bibNEl) bibNEl.classList.remove('dis'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
-  function closeSheet() { if (st.sheet !== 'mod' || (disc && disc.open && disc.page === 1)) discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
+  function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
