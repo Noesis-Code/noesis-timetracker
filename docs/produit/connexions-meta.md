@@ -1,0 +1,16 @@
+# Connexions — Meta Business (pages officielles collées par Gaspard le 23 déc. 2026)
+- Versions : v25.0 annoncée le 18 févr. 2026, v27.0 citée le 30 juin 2026. Produits : Facebook, Instagram, Messenger, WhatsApp, Threads, publicités.
+- WhatsApp : « Embedded Signup v4 » simplifie l'inscription d'une entreprise cliente (blogue du 3 déc. 2025) : piste pour un parcours très simple.
+- « Login with Facebook » : bêta ouverte depuis le 27 août 2026 (connexion en un geste) ; à lire avant de choisir.
+- **Vérification d'entreprise** (page mise à jour le 7 juill. 2023) : obligatoire pour l'« accès avancé » aux permissions et pour toute application dont les utilisateurs sont d'AUTRES entreprises ; sans elle, ces utilisateurs ne peuvent pas accorder les permissions. Un administrateur de l'entreprise la fait dans Business Manager ; documents, délai, coût : non sur la page.
+- **Revue d'application** (page mise à jour le 17 déc. 2026) : obligatoire dès que l'application sert des personnes sans rôle sur elle ; Meta teste l'application, et si elle ne peut pas y accéder, toute la demande est rejetée. Pour un Tech Provider : pièce d'identité et selfie (Persona) possibles. Plafonds : 3 demandes en cours, 15 par 30 jours (compte développeur) ; demander toutes les permissions en une seule fois. Délai de décision : non sur la page.
+- Sans vérification ni revue, seuls les comptes ayant un rôle sur l'application (administrateur, développeur, testeur) peuvent s'en servir : suffisant pour tester sur staging avec nos propres comptes.
+- **Jetons** (page mise à jour le 30 juin 2026) : le jeton d'utilisateur de départ expire en quelques heures ; échangé côté serveur (avec le secret de l'application, jamais côté client), il dure environ **60 jours** et ne se prolonge pas une fois expiré : l'utilisateur doit alors se reconnecter. Le jeton de **Page** obtenu à partir d'un jeton d'utilisateur de longue durée **n'expire pas** (sauf cas d'invalidation) et exige un rôle sur la Page. Version courante de l'API sur cette page : v27.0.
+
+## Permissions (référence du 17 déc. 2026) : seulement ce qui sert à nos besoins
+- **Statistiques, lecture seule** : `pages_show_list`, `pages_read_engagement`, `read_insights` (Facebook) ; `instagram_basic` + `instagram_manage_insights`, ou `instagram_business_basic` (connexion Instagram) ; `ads_read` (publicités). `business_management` est exigée en dépendance de plusieurs autres.
+- **Publier** (écriture) : `pages_manage_posts` ; `instagram_content_publish` ou `instagram_business_content_publish` ; `ads_management` pour gérer des publicités. Hors lecture seule : arrêt et validation d'Émilien.
+- **WhatsApp Business** : `whatsapp_business_management` (comptes, numéros, modèles, webhooks) et `whatsapp_business_messaging` (envoyer des messages, appels).
+- Chaque permission demande en revue d'application une vidéo de démonstration et des exemples d'usage ; en choisir trop est une cause fréquente de refus.
+- Une permission inutilisée 90 jours doit être accordée de nouveau ; un « Data Use Checkup » annuel et des questions sur la gestion des données peuvent s'ajouter.
+- Prix WhatsApp, délais et documents des procédures : non lus.
