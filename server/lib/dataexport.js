@@ -384,7 +384,9 @@ function buildUserExport(userId) {
     activities: rows('SELECT activityId, enabled, hourlyCents, tipsOn, tipMode, extraOn, currency, sinceDate, updatedAt FROM capitale_activities WHERE userId = ? ORDER BY activityId', userId),
     shifts: rows('SELECT timeEntryId, activityId, hourlyCents, wageManualCents, wageCents, tipMode, tipInputCents, tipCents, extraCents, currency, status, paidCents, createdAt, updatedAt FROM capitale_shifts WHERE userId = ? ORDER BY timeEntryId', userId),
     paie: rows('SELECT activityId, mode, every, unit, firstDate, per, days, month, dates, doneThrough, updatedAt FROM capitale_paie WHERE userId = ? ORDER BY activityId', userId), // lot 3 : fréquence de paie
-    payouts: rows('SELECT id, activityId, payDate, prevDate, periodFrom, periodTo, currency, status, wageCents, tipCents, extraCents, confirmedAt, createdAt FROM capitale_payouts WHERE userId = ? ORDER BY id', userId),
+    payouts: rows('SELECT id, activityId, payDate, prevDate, periodFrom, periodTo, currency, status, wageCents, tipCents, extraCents, grossCents, deductions, confirmedAt, createdAt FROM capitale_payouts WHERE userId = ? ORDER BY id', userId),
+    salarie: has('capitale_salarie') ? rows('SELECT activityId, retenues, overtimeMin, overtimeMult, vacationBp, updatedAt FROM capitale_salarie WHERE userId = ? ORDER BY activityId', userId) : [], // lot 6 : retenues, heures supplémentaires, congés payés
+    banqueHeures: has('capitale_banque_heures') ? rows('SELECT activityId, date, minutes, note, createdAt FROM capitale_banque_heures WHERE userId = ? ORDER BY id', userId) : [], // lot 6 : banque d'heures
     payoutLines: rows('SELECT payoutId, kind, dest, amountCents, units FROM capitale_payout_lines WHERE userId = ? ORDER BY id', userId), // répartition validée de chaque paie
     prefs: has('capitale_prefs') ? rows('SELECT revenueVisible, hoursRounding, period, shiftDef, tipsEnabled, capitaleActivityId, tradeActivityId, color, updatedAt FROM capitale_prefs WHERE userId = ?', userId) : [], // lot 5 : réglages globaux
   } : null;

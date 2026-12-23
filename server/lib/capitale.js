@@ -193,18 +193,24 @@ function revenue(userId, q, tz) {
   if (activityId) { where.push('e.activityId = ?'); args.push(activityId); }
   const shifts = db.prepare(`${shiftSql} WHERE ${where.join(' AND ')} ORDER BY e.startTime, s.id`).all(...args).map(shiftView);
   const byCur = {};
+  const sal = require('./capitale-salarie'), adjOf = {}; // lot 6 : heures supplémentaires et congés payés (réglages Salarié) s'ajoutent au brut ; retenues -> net
+  shifts.forEach((s) => { if (!adjOf[s.activityId]) adjOf[s.activityId] = sal.adjustments(userId, s.activityId, range.from, range.to); });
   shifts.forEach((s) => {
-    const b = byCur[s.currency] || (byCur[s.currency] = { currency: s.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipSeconds: 0, shifts: 0, confirmed: 0, byActivity: {} });
-    b.totalCents += s.totalCents; b.wageCents += s.wageCents; b.tipCents += s.tipCents; b.extraCents += s.extraCents; b.durationSeconds += s.durationSeconds;
+    const x = adjOf[s.activityId].get(s.timeEntryId) || { overtimeCents: 0, vacationCents: 0 }, gross = s.totalCents + x.overtimeCents + x.vacationCents;
+    const b = byCur[s.currency] || (byCur[s.currency] = { currency: s.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, overtimeCents: 0, vacationCents: 0, durationSeconds: 0, tipSeconds: 0, shifts: 0, confirmed: 0, byActivity: {} });
+    b.totalCents += gross; b.wageCents += s.wageCents; b.tipCents += s.tipCents; b.extraCents += s.extraCents; b.overtimeCents += x.overtimeCents; b.vacationCents += x.vacationCents; b.durationSeconds += s.durationSeconds;
     if (s.tipCents > 0) b.tipSeconds += s.durationSeconds;
     b.shifts += 1; if (s.status === 'confirme' || s.status === 'confirmed') b.confirmed += 1;
     const a = b.byActivity[s.activityId] || (b.byActivity[s.activityId] = { activityId: s.activityId, name: s.activityName, totalCents: 0 });
-    a.totalCents += s.totalCents;
+    a.totalCents += gross;
   });
   let blocks = Object.keys(byCur).sort().map((k) => {
     const b = byCur[k];
+    let deductionsCents = 0, hasDeductions = false; // retenues de chaque activité sur SON brut de la période (arrondi retenue par retenue)
+    Object.values(b.byActivity).forEach((a) => { const r = sal.retenuesOf(userId, a.activityId); if (r.length) hasDeductions = true; deductionsCents += sal.amountsOf({ wage: a.totalCents }, r).deductionsCents; });
     return {
-      currency: b.currency, totalCents: b.totalCents, wageCents: b.wageCents, tipCents: b.tipCents, extraCents: b.extraCents, durationSeconds: b.durationSeconds,
+      currency: b.currency, totalCents: b.totalCents, wageCents: b.wageCents, tipCents: b.tipCents, extraCents: b.extraCents, overtimeCents: b.overtimeCents, vacationCents: b.vacationCents,
+      grossCents: b.totalCents, deductionsCents, netCents: b.totalCents - deductionsCents, hasDeductions, durationSeconds: b.durationSeconds,
       tipPerHourCents: b.tipSeconds ? Math.round((b.tipCents * 3600) / b.tipSeconds) : 0, shifts: b.shifts,
       status: b.shifts > 0 && b.confirmed === b.shifts ? 'confirmed' : 'provisional',
       tipsOn: activities.some((a) => a.currency === b.currency && a.tipsOn && (!activityId || a.id === activityId)) || b.tipCents > 0,
@@ -215,9 +221,9 @@ function revenue(userId, q, tz) {
   });
   if (!blocks.length && activities.length) { // période vide : un bloc à zéro dans la devise de l'activité choisie (ou de la première)
     const a = activities.find((x) => x.id === activityId) || activities[0];
-    blocks = [{ currency: a.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, durationSeconds: 0, tipPerHourCents: 0, shifts: 0, status: 'provisional', tipsOn: a.tipsOn, extraOn: a.extraOn, activities: [] }];
+    blocks = [{ currency: a.currency, totalCents: 0, wageCents: 0, tipCents: 0, extraCents: 0, overtimeCents: 0, vacationCents: 0, grossCents: 0, deductionsCents: 0, netCents: 0, hasDeductions: false, durationSeconds: 0, tipPerHourCents: 0, shifts: 0, status: 'provisional', tipsOn: a.tipsOn, extraOn: a.extraOn, activities: [] }];
   }
-  return { gran, range, activityId, activities, blocks, revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false }; // lot 5 : « Visibilité du revenu » (montants masqués sur la page Revenu si éteint)
+  return { gran, range, activityId, activities, blocks, forecast: sal.forecast(userId, isoDateOf(new Date(), tz), activityId), revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false }; // lot 5 : « Visibilité du revenu » (montants masqués sur la page Revenu si éteint)
 }
 
 function ownedEntry(userId, entryId) {

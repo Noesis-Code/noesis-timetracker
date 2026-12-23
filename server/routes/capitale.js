@@ -7,6 +7,7 @@ const router = express.Router();
 
 router.use('/capitale', requireAuth);
 router.use(require('./capitale-paie')); // lot 3 : fréquence de paie, paies à répartir
+router.use(require('./capitale-salarie')); // lot 6 : retenues, heures supplémentaires, congés payés, banque d'heures
 router.use(require('./capitale-reglages')); // lot 5 : réglages globaux de Capitale (/capitale/prefs)
 const handle = (res, fn) => {
   try { res.json(fn()); } catch (e) {

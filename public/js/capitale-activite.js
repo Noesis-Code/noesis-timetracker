@@ -1,6 +1,7 @@
 /* Capitale, lot 1 « Activité rémunératrice » (22 déc. 2026) : (a) case « Activité rémunératrice ? » du panneau de l'activité > Avancé (pop-up de paramétrage à l'activation,
  * données conservées si on désactive puis réactive) ; (b) à l'arrêt du chrono d'une activité rémunératrice : pop-up « Fin de quart » (seulement les champs cochés) puis « Montant gagné
  * sur ce quart » (Provisoire). Serveur : server/routes/capitale.js, montants en centimes entiers ; le salaire est calculé par le serveur depuis les heures du chrono.
+ * Lot 6 : lignes « Retenues et heures » (popup) et « Banque d'heures » (fiche) viennent de js/capitale-salarie.js.
  * Composants communs : .cmpConfirmVeil/.cmpConfirmCard/.cmpGlass, TMT.ui.closeBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBlockTitle, .cmpSepRow, .toggleSwitch, .activityEditRow.
  * Loi 25 : aucun montant gardé hors du serveur, rien en console. Maquettes : docs/produit/capitale-visuels/ (01–03, 05–09, 33–34, 38a, 39, 39b). */
 (function () {
@@ -89,6 +90,8 @@
     rows.appendChild(rateRow); rows.appendChild(tips.row); rows.appendChild(modeBox); rows.appendChild(extra.row);
     var paie = TMT.capitalePaie ? TMT.capitalePaie.settingsRow(activity, m.card) : null; // lot 3 : ligne « Paie » (js/capitale-paie.js)
     if (paie) { rows.appendChild(paie.row); paie.load(); }
+    var sal = TMT.capitaleSalarie ? TMT.capitaleSalarie.settingsRow(activity, m.card) : null; // lot 6 : ligne « Retenues et heures » (js/capitale-salarie.js)
+    if (sal) { rows.appendChild(sal.row); sal.load(); }
     m.body.appendChild(rows); m.body.appendChild(msg);
     m.body.appendChild(save); paint(); refresh();
     TMT.ui.dockEnregistrer(save, m.veil); // R50
@@ -112,8 +115,8 @@
     sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(word); row.appendChild(sw);
     var note = el('button', 'capNote hidden', tr('Modifications possibles dans Paramétrage avancé de Capitale.')); note.type = 'button';
     row.setAttribute('data-module', 'capitale'); note.setAttribute('data-module', 'capitale'); // lot 5 : module Capitale éteint, la case et son message quittent le panneau (css/capitale-reglages.css)
-    var cur = null;
-    function paintNote() { note.classList.toggle('hidden', !cb.checked); }
+    var cur = null, bank = TMT.capitaleSalarie ? TMT.capitaleSalarie.bankLine(a) : null; // lot 6 : solde de la banque d'heures sous la case
+    function paintNote() { note.classList.toggle('hidden', !cb.checked); if (bank) bank.setVisible(cb.checked); }
     call('GET', '/api/capitale/activities/' + a.id).then(function (s) { cur = s; cb.checked = !!s.enabled; cb.disabled = false; paintNote(); }, function () { /* hors ligne : la case reste inactive */ });
     function setEnabled(v) { return call('PUT', '/api/capitale/activities/' + a.id, { enabled: v }).then(function (s) { cur = s; return s; }); }
     cb.addEventListener('change', function () {
@@ -129,7 +132,7 @@
       }
     });
     note.addEventListener('click', function () { if (cur) openSettings(a, cur, { onSaved: function (s) { cur = s; } }); });
-    return [row, note];
+    return bank ? [row, note, bank.node] : [row, note];
   }
 
   // ---------- Arrêt du chrono : « Fin de quart » (06, 07) puis « Montant gagné sur ce quart » (09, 34) ----------

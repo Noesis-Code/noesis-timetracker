@@ -121,7 +121,27 @@
     det.appendChild(detailRow(tr('Heures payées'), false, m.dur(b.durationSeconds), m.money(b.wageCents, b.currency)));
     if (b.tipsOn) det.appendChild(detailRow(tr('Pourboires'), true, m.money(b.tipCents, b.currency), b.tipPerHourCents ? m.money(b.tipPerHourCents, b.currency).replace(/\u00a0(\S+)$/, '\u00a0$1/h') : ''));
     if (b.extraOn) det.appendChild(detailRow(tr('Montant exceptionnel'), false, m.money(b.extraCents, b.currency), ''));
+    if (b.overtimeCents > 0) det.appendChild(detailRow(tr('Heures supplémentaires'), false, m.money(b.overtimeCents, b.currency), '')); // lot 6 : réglages Salarié
+    if (b.vacationCents > 0) det.appendChild(detailRow(tr('Congés payés'), false, m.money(b.vacationCents, b.currency), ''));
+    if (b.hasDeductions) { // lot 6 : brut, retenues, net (retenues saisies par l'utilisateur)
+      det.appendChild(detailRow(tr('Brut'), false, m.money(b.grossCents, b.currency), ''));
+      det.appendChild(detailRow(tr('Retenues'), false, '−' + m.money(b.deductionsCents, b.currency), ''));
+      det.appendChild(detailRow(tr('Net'), false, m.money(b.netCents, b.currency), ''));
+    }
     sec.appendChild(det);
+    return sec;
+  }
+  // Lot 6 : estimation de la prochaine paie (heures déjà faites x taux, pourboires, congés, puis retenues), calculée par le serveur ; jamais présentée comme définitive.
+  function forecast(d) {
+    var m = d.revenueVisible === false ? Object.assign({}, C(), { money: function () { return '••••'; } }) : C(), sec = el('section', 'capRevBlock');
+    var det = el('div', 'capRevDetail');
+    d.forecast.forEach(function (f) {
+      var pp = parts(f.payDate), when = pp.d + ' ' + tr(MONTHS_SHORT[pp.m]);
+      det.appendChild(detailRow(tr('Prochaine paie estimée') + (d.forecast.length > 1 ? ' · ' + f.name : ''), false, m.money(f.hasDeductions ? f.netCents : f.grossCents, f.currency),
+        when + ' · ' + tr(f.hasDeductions ? 'net' : 'brut')));
+    });
+    sec.appendChild(det);
+    sec.appendChild(el('p', 'capRevNote', tr('Estimation d’après les heures déjà faites : le montant définitif dépend de votre paie.')));
     return sec;
   }
   function openHistory() {
@@ -140,6 +160,7 @@
     if (!d.activities.length) { h.appendChild(el('p', 'comptaEmpty', tr('Aucune activité rémunératrice. Choisissez le type Salarié dans la fiche d’une activité.'))); return; }
     h.appendChild(header(d));
     d.blocks.forEach(function (b, i) { h.appendChild(block(d, b, i === 0)); });
+    if ((d.forecast || []).length) h.appendChild(forecast(d)); // lot 6 : « Prochaine paie estimée »
     var hist = el('button', 'capRevHist cmpGlass'); hist.type = 'button'; hist.appendChild(el('b', null, tr('Historique'))); hist.appendChild(el('span', 'capRevChev', '›'));
     hist.addEventListener('click', openHistory); h.appendChild(hist);
   }

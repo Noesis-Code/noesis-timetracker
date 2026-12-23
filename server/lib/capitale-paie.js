@@ -6,6 +6,8 @@
 const db = require('../db');
 const cap = require('./capitale');
 const { CapitaleError } = cap;
+const sal = require('./capitale-salarie');
+const parseDed = (s) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 
 const MODES = ['interval', 'fixed', 'dates'];
 const UNITS = ['day', 'week', 'month'];
@@ -126,9 +128,12 @@ function periodShifts(userId, activityId, prev, payDate) {
     WHERE s.userId = ? AND e.activityId = ? AND e.isoDate <= ?${prev ? " AND (e.isoDate > ? OR s.status <> 'confirme')" : ''} ORDER BY e.startTime`).all(...[userId, activityId, payDate].concat(prev ? [prev] : []));
   if (!rows.length) return { shifts: [], currency: null };
   const currency = rows[rows.length - 1].currency;
+  const dates = rows.map((r) => r.isoDate).sort(); // lot 6 : heures supplémentaires et congés payés (réglages Salarié) s'ajoutent au salaire ; `total` reste le total du quart seul (paidCents)
+  const adj = require('./capitale-salarie').adjustments(userId, activityId, dates[0], dates[dates.length - 1]);
   const shifts = rows.filter((r) => r.currency === currency).map((r) => {
     const c = cap.computeShift({ hourlyCents: r.hourlyCents, wageManualCents: r.wageManualCents, tipMode: r.tipMode, tipInputCents: r.tipInputCents, extraCents: r.extraCents, durationSeconds: r.durationSeconds });
-    return { entryId: r.timeEntryId, date: r.isoDate, wage: c.wageCents, tip: c.tipCents, extra: c.extraCents, total: c.totalCents };
+    const a = adj.get(r.timeEntryId) || { overtimeCents: 0, vacationCents: 0 };
+    return { entryId: r.timeEntryId, date: r.isoDate, wage: c.wageCents + a.overtimeCents + a.vacationCents, tip: c.tipCents, extra: c.extraCents, total: c.totalCents };
   });
   return { shifts, currency };
 }
@@ -192,11 +197,18 @@ const payoutRow = (userId, id) => {
 };
 function payoutView(userId, r, today) {
   const confirmed = r.status === 'confirmed';
-  const t = confirmed ? { wage: r.wageCents, tip: r.tipCents, extra: r.extraCents } : sums(periodShifts(userId, r.activityId, r.prevDate, r.payDate).shifts);
+  // Lot 6 : les montants par type d'une paie sont NETS (brut − retenues du Salarié) ; sans retenue, net = brut. Une paie validée garde son brut et ses retenues figés.
+  let am;
+  if (confirmed) {
+    const net = { wage: r.wageCents, tip: r.tipCents, extra: r.extraCents, total: r.wageCents + r.tipCents + r.extraCents }, ded = parseDed(r.deductions);
+    am = { gross: { total: r.grossCents != null ? r.grossCents : net.total }, deductions: ded, deductionsCents: ded.reduce((x, d) => x + d.cents, 0), net };
+  } else am = sal.amountsOf(sums(periodShifts(userId, r.activityId, r.prevDate, r.payDate).shifts), sal.retenuesOf(userId, r.activityId));
+  const t = am.net;
   const paie = db.prepare('SELECT * FROM capitale_paie WHERE userId = ? AND activityId = ?').get(userId, r.activityId);
   const out = {
     id: r.id, activityId: r.activityId, activityName: r.activityName, payDate: r.payDate, periodFrom: r.periodFrom, periodTo: r.periodTo, label: rangeLabel(r.periodFrom, r.periodTo),
     currency: r.currency, status: r.status, taskItemId: r.taskItemId, totals: { wage: t.wage, tip: t.tip, extra: t.extra, total: t.wage + t.tip + t.extra },
+    grossCents: am.gross.total, deductions: am.deductions, deductionsCents: am.deductionsCents,
     needsNextDate: !confirmed && !(paie && nextAfter(rowToP(paie), r.payDate)), confirmedAt: r.confirmedAt || null,
   };
   if (confirmed) out.lines = db.prepare('SELECT kind, dest, amountCents, units FROM capitale_payout_lines WHERE payoutId = ? AND userId = ? ORDER BY id').all(r.id, userId);
@@ -254,7 +266,7 @@ function validate(userId, id, body, today) {
   if (r0.status === 'confirmed') return payoutView(userId, r0); // idempotent : déjà validée, rien n'est doublé
   const live = periodShifts(userId, r0.activityId, r0.prevDate, r0.payDate);
   if (!live.shifts.length) throw new CapitaleError(409, 'Aucun quart rémunéré à confirmer pour cette paie.'); // activité devenue non rémunératrice, quarts supprimés
-  const t = sums(live.shifts);
+  const am = sal.amountsOf(sums(live.shifts), sal.retenuesOf(userId, r0.activityId)), t = am.net;
   const lines = cleanLines(body.lines, t);
   const paie = db.prepare('SELECT * FROM capitale_paie WHERE userId = ? AND activityId = ?').get(userId, r0.activityId);
   let nextDate = null;
@@ -264,8 +276,8 @@ function validate(userId, id, body, today) {
   }
   db.exec('BEGIN');
   try {
-    const upd = db.prepare("UPDATE capitale_payouts SET status = 'confirmed', wageCents = ?, tipCents = ?, extraCents = ?, confirmedAt = ? WHERE id = ? AND userId = ? AND status = 'pending'")
-      .run(t.wage, t.tip, t.extra, new Date().toISOString(), id, userId);
+    const upd = db.prepare("UPDATE capitale_payouts SET status = 'confirmed', wageCents = ?, tipCents = ?, extraCents = ?, grossCents = ?, deductions = ?, confirmedAt = ? WHERE id = ? AND userId = ? AND status = 'pending'")
+      .run(t.wage, t.tip, t.extra, am.gross.total, JSON.stringify(am.deductions), new Date().toISOString(), id, userId);
     if (!upd.changes) { db.exec('ROLLBACK'); return payoutView(userId, payoutRow(userId, id)); }
     const ins = db.prepare('INSERT INTO capitale_payout_lines (payoutId, userId, kind, dest, amountCents, units) VALUES (?, ?, ?, ?, ?, ?)');
     lines.forEach((l) => ins.run(id, userId, l.kind, l.dest, l.amountCents, l.units));
@@ -292,4 +304,4 @@ function paidOn(userId, range, activityId, currency) {
   return r && r.d ? r.d : null;
 }
 
-module.exports = { MODES, DESTS, validIso, matches, occurrences, nextAfter, rangeLabel, getPaie, savePaie, syncDue, listPayouts, getPayout, validate, paidOn };
+module.exports = { MODES, DESTS, validIso, matches, occurrences, nextAfter, rangeLabel, periodShifts, getPaie, savePaie, syncDue, listPayouts, getPayout, validate, paidOn };
