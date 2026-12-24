@@ -151,6 +151,10 @@ router.delete('/compta/recurrentes/:id', (req, res) => { const id = idOf(req); i
 
 router.get('/compta/soumissions', (req, res) => handle(res, () => f.listDocs(req.userId, req.aid, 'quo')));
 router.post('/compta/soumissions', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'quo', b)); });
+router.put('/compta/soumissions/:id', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  const b = docBody(req.body || {}, res); if (b) handle(res, () => f.updateQuote(req.userId, req.aid, id, b));
+});
 router.post('/compta/soumissions/:id/statut', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   const st = (req.body || {}).status;

@@ -130,6 +130,25 @@ const T = makeCounter(); const assert = T.assert;
     assert((await o.c.post('/api/compta/soumissions/' + so2.id + '/facturer', { activityId: B })).status === 404, "soumission d'un autre compte : 404");
     assert((await o.c.get('/api/compta/factures?activityId=' + B)).body.length === 0, 'un autre compte ne voit aucune facture');
 
+    // Modification d'une soumission envoyée (24 déc. 2026)
+    const qe = (await c.post('/api/compta/soumissions', bd(mk({ date: dayOf(0), dueDate: dayOf(30), notes: 'Note initiale' })))).body;
+    assert(qe.number && qe.notes === 'Note initiale', 'notes enregistrées à la création');
+    const nbEntries = (await c.get('/api/compta/journal?activityId=' + A + '&month=' + dayOf(0).slice(0, 7))).body.entries.length;
+    const pq = (id, b, who) => (who || c).put('/api/compta/soumissions/' + id, b);
+    const up = await pq(qe.id, bd(mk({ date: dayOf(0), dueDate: dayOf(45), taxMode: 'tps', notes: 'Nouvelle note', lines: [{ description: 'Autre', qty: 3, unit: 1000 }] })));
+    assert(up.status === 200 && up.body.number === qe.number && up.body.stored === 'envoyee' && up.body.subtotal === 3000 && up.body.tps === 150 && up.body.tvq === 0 && up.body.total === 3150 && up.body.notes === 'Nouvelle note' && up.body.lines.length === 1, 'soumission envoyée modifiée : taxes recalculées par le serveur, numéro conservé');
+    assert((await c.get('/api/compta/journal?activityId=' + A + '&month=' + dayOf(0).slice(0, 7))).body.entries.length === nbEntries, 'modifier une soumission ne touche pas le journal');
+    assert((await pq(qe.id, bd(mk({ lines: [] })))).status === 400 && (await pq(qe.id, bd(mk({ dueDate: '2026-01-01' })))).status === 400 && (await pq(qe.id, bd(mk({ notes: 'x'.repeat(501) })))).status === 400, 'modification invalide : 400 (même validation que la création)');
+    assert((await pq(qe.id, bd(mk({ clientId: clO.id })))).status === 404, "client d'un autre compte : 404");
+    assert((await pq(qe.id, { activityId: B, clientId: clO.id, date: '2026-01-10', dueDate: '2026-02-09', taxMode: 'tps', notes: '', lines }, o.c)).status === 404, "soumission d'un autre compte : 404");
+    assert((await pq(qe.id, mk({}), c)).status === 400, 'activityId absent : 400');
+    assert((await pq(so2.id, bd(mk({})))).status === 409, 'soumission transformée en facture : modification refusée (409)');
+    await c.post('/api/compta/soumissions/' + qe.id + '/statut', bd({ status: 'acceptee' }));
+    assert((await pq(qe.id, bd(mk({})))).status === 409, 'soumission acceptée : modification refusée (409)');
+    await c.post('/api/compta/soumissions/' + qe.id + '/statut', bd({ status: 'refusee' }));
+    assert((await pq(qe.id, bd(mk({})))).status === 409, 'soumission refusée : modification refusée (409)');
+    assert((await c.get('/api/compta/soumissions/' + qe.id + '/pdf?activityId=' + A)).text.includes('Nouvelle note'), 'les notes figurent sur la page imprimable');
+
     // Export du compte : la clé « compta » porte clients, documents, lignes
     const ex = await c.get('/api/profile/' + u.id + '/export');
     if (ex.status === 200 && ex.body && ex.body.compta) assert(ex.body.compta.clients.length === 1 && ex.body.compta.docs.length >= 6 && ex.body.compta.docLines.length >= 12, 'export du compte : clients, documents et lignes');

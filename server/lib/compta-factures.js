@@ -170,6 +170,21 @@ function updateInvoice(userId, aid, id, b) {
     return docView(loadDoc(userId, aid, id, 'inv'));
   });
 }
+// Modification d'une soumission (24 déc. 2026) : seulement tant qu'elle est « envoyée » (ni acceptée, ni refusée, ni transformée en facture). Même validation que la création ; le numéro
+// est conservé ; les taxes sont recalculées par docView ; aucune écriture au journal (une soumission n'en a pas).
+function updateQuote(userId, aid, id, b) {
+  const d = loadDoc(userId, aid, id, 'quo');
+  if (d.invoiceId) fail(409, 'Cette soumission est déjà transformée en facture : elle ne se modifie plus.', 'soumission_facturee');
+  if (d.status !== 'envoyee') fail(409, 'Seule une soumission envoyée se modifie (elle est ' + (d.status === 'acceptee' ? 'acceptée' : 'refusée') + ').', 'soumission_figee');
+  const cl = loadClient(userId, aid, b.clientId);
+  if (cl.archived === 1 && cl.id !== d.clientId) fail(409, 'Ce client est archivé.', 'client_archive');
+  checkTotal(b.lines, b.taxMode);
+  return c.tx(() => {
+    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, id);
+    writeLines(id, b.lines);
+    return docView(loadDoc(userId, aid, id, 'quo'));
+  });
+}
 function deleteDraft(userId, aid, id) {
   const d = loadDoc(userId, aid, id, 'inv');
   if (d.status !== 'brouillon') fail(409, 'Seul un brouillon se supprime : une facture émise garde son numéro (annulez-la).', 'facture_emise');
@@ -299,5 +314,5 @@ function printPage(userId, aid, id, kind) {
     + (v.notes ? '<p style="margin-top:16px">' + nl(v.notes) + '</p>' : '') + '</body></html>';
 }
 
-module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
+module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, updateQuote, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
   setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES };
