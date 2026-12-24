@@ -58,6 +58,7 @@ function nettoyer(body, ancien) {
     const n = String((v && v.nom) || '').trim().slice(0, 60), f = String((v && v.formule) == null ? '' : v.formule).trim().slice(0, 300);
     if (!n && !f) return; // ligne laissée vide
     if (!n) throw bad('Chaque variable a un nom.');
+    const flux = v && typeof v.flux === 'boolean' ? v.flux : null;
     const o = v && v.enr === true ? { nom: n, formule: f, enr: true } : { nom: n, formule: f }; // enr : ancienne variable « point de départ »
     const un0 = String((v && v.unite) || '').trim().slice(0, 12), un = ANC[un0] || un0; if (un) o.unite = un; // unité de mesure choisie (h, $, tâches…), simple libellé
     const sr = v && v.src; // variable venue d'un volet (Temps, Capital) : on ne garde que le domaine, la variable, l'activité, le pôle et le secteur choisis
@@ -65,6 +66,7 @@ function nettoyer(body, ancien) {
     if (sr && typeof sr === 'object' && ['temps', 'capital'].includes(sr.d) && /^[a-z]{2,20}$/.test(String(sr.k || ''))) {
       o.src = { d: sr.d, k: String(sr.k) }; if (Number.isInteger(sr.act)) o.src.act = sr.act; if (sr.pole) o.src.pole = String(sr.pole).slice(0, 60); if (sr.sec) o.src.sec = String(sr.sec).slice(0, 60);
     }
+    if (flux !== null) o.flux = flux; // flux (par pas de la fréquence de base) ou stock (ne se convertit pas)
     variables.push(o);
   });
   const err = boucle.verifier(variables.map((v) => (v.formule ? v : Object.assign({}, v, { formule: '0' }))), { mois: Math.round(Number(d.mois)) || undefined }); if (err) throw bad(err);
@@ -87,6 +89,7 @@ function nettoyer(body, ancien) {
   }
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X
+  if (['J', 'S', 'P', 'M', 'A'].includes(d.base)) donnees.base = d.base; // fréquence de base : les montants sont « par jour / semaine / période / mois / année »
   if (FREQ[d.freq]) { donnees.freq = d.freq; if (FREQ[d.freq].includes(d.pas)) donnees.pas = d.pas; if (d.style === 'B' || d.style === 'L') donnees.style = d.style; } // anciens modèles : rien (le graphique courant fait foi)
   if (ancien && ancien.unites && uniteOk(ancien.unites.y)) donnees.unites = { y: uniteOk(ancien.unites.y) }; // l'unité de l'ordonnée est DÉFINITIVE après la création : pour en changer, créer un autre modèle
   if (d.relation != null && String(d.relation).trim() !== '') { // la relation : validée par l'analyseur commun (variables V1…Vn du tableau, syntaxe) ; un modèle sans relation (anciens) garde son calcul d'origine

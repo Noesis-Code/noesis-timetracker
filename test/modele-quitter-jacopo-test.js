@@ -11,7 +11,7 @@ const A = db.prepare('SELECT id FROM users LIMIT 1').get().id, now = new Date().
 ['Jacopo', 'Noèsis'].forEach((n) => { const r = db.prepare('INSERT INTO activities (name, ownerId, createdAt) VALUES (?, ?, ?)').run(n, A, now); db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(r.lastInsertRowid, A, '#888888', now); });
 const envoie = (action) => { const p = D.parseActions(A, 'Voilà.\nACTIONS: ' + JSON.stringify([action]), 'America/Toronto'); const echecs = D.creerModeles(A, p); return { p, echecs }; };
 // ce que Noèsis enverrait pour le texte d'Émilien (Bas/Moyen/Haut = Prudent/Réaliste/Ambitieux ; V1 en scénarios vides ; fréquence mensuelle = pas de freq)
-const action = { type: 'modele', nouveau: true, nom: 'Quitter Jacopo', mois: 24, unites: { y: { t: 'devise', u: '$' } },
+const action = { type: 'modele', nouveau: true, base: 'mois', nom: 'Quitter Jacopo', mois: 24, unites: { y: { t: 'devise', u: '$' } },
   variables: [{ nom: 'Revenu Jacopo', formule: '', domaine: 'capital', unite: '$', activite: 'Jacopo' }, { nom: 'Revenu Noèsis de départ', formule: '', domaine: 'capital', unite: '$', activite: 'Noèsis' }, { nom: 'Croissance Noèsis', formule: '', domaine: 'capital', unite: '%', activite: 'Noèsis' }],
   relation: 'V2 × (1 + V3)^t', but: { cible: 3000, unite: '$' },
   scenarios: [{ nom: 'Prudent', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 10 } }, { nom: 'Réaliste', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 15 } }, { nom: 'Ambitieux', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 20 } }] };
@@ -32,4 +32,8 @@ ok(/activité inconnue/i.test(JSON.stringify(p2)), 'le message dit « activité 
 // variable du catalogue réutilisée (pas de doublon) ; sans activité = « Toutes »
 const re = envoie(Object.assign({}, action, { nom: 'Second', variables: [{ nom: 'Revenu Jacopo', formule: '' }, { nom: 'Frais', formule: '', domaine: 'capital', unite: '$' }], relation: 'V2' }));
 ok(re.echecs.length === 0 && C.lister(A).filter((v) => v.nom === 'Revenu Jacopo').length === 1 && !C.lister(A).find((v) => v.nom === 'Frais').activite, 'un nom du catalogue est réutilisé ; sans activité = Toutes');
+// fréquence de base : une valeur sans durée est refusée avec un message clair ; la base est enregistrée
+const sansBase = Object.assign({}, action, { nom: 'SansBase' }); delete sansBase.base; const pb = D.parseActions(A, 'x\nACTIONS: ' + JSON.stringify([sansBase]), 'America/Toronto');
+ok(!pb.proposals && /fréquence de base/.test(JSON.stringify(pb)), 'sans fréquence de base : refusé (« indiquez la fréquence de base… »), rien n’est créé');
+ok(d.base === 'M', 'la fréquence de base du modèle (mois) est enregistrée');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

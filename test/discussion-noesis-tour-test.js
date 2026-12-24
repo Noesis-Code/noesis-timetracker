@@ -8,7 +8,7 @@ let failed = 0; const ok = (c, l) => { if (c) console.log('  ok  ' + l); else { 
 const A = db.prepare('SELECT id FROM users LIMIT 1').get().id, now = new Date().toISOString();
 ['Jacopo', 'Noèsis'].forEach((n) => { const r = db.prepare('INSERT INTO activities (name, ownerId, createdAt) VALUES (?, ?, ?)').run(n, A, now); db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(r.lastInsertRowid, A, '#674EA7', now); });
 const reponse = (text) => ({ ok: true, json: async () => ({ content: [{ type: 'text', text }] }) });
-const action = { type: 'modele', nouveau: true, nom: 'Quitter Jacopo', mois: 24, unites: { y: { t: 'devise', u: '$' } },
+const action = { type: 'modele', nouveau: true, base: 'mois', nom: 'Quitter Jacopo', mois: 24, unites: { y: { t: 'devise', u: '$' } },
   variables: [{ nom: 'Revenu Jacopo', formule: '', domaine: 'capital', unite: '$', activite: 'Jacopo' }, { nom: 'Revenu Noèsis de départ', formule: '', domaine: 'capital', unite: '$', activite: 'Noèsis' }, { nom: 'Croissance Noèsis', formule: '', domaine: 'capital', unite: '%', activite: 'Noèsis' }],
   relation: 'V2 × (1 + V3)^t', but: { cible: 3000, unite: '$' },
   scenarios: [{ nom: 'Prudent', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 10 } }, { nom: 'Réaliste', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 15 } }, { nom: 'Ambitieux', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 20 } }] };

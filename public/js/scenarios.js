@@ -17,6 +17,15 @@
   function typeDe(t) { return TYPES.filter(function (x) { return x[0] === t; })[0] || null; }
   var ANC = { h: 'heures', min: 'minutes', j: 'jours', clients: 'pers.', personnes: 'pers.' }; // anciens libellés relus comme les nouveaux (« pers. » = des individus) ; valeurs jamais touchées // anciennes unités abrégées, lues comme les nouvelles
   function uniteDe(m) { var u = m && m.donnees && m.donnees.unites && m.donnees.unites.y; if (!u || !u.t || !u.u) return null; var n = ANC[u.u] || u.u, ty = typeDe(u.t); return ty && ty[2].indexOf(n) >= 0 ? { t: u.t, u: n } : null; }
+  // Fréquence de base du modèle (J jour, S semaine, P période de 28 j, M mois, A année) : toute valeur « flux » (revenus, dépenses…) s'exprime « par <base> » ; t de la relation = nombre de pas de la base. Sans choix : le mois.
+  var BASE_J = { J: 1, S: 7, P: 28, M: 30.4375, A: 365.25 }, BASE_NOM = { J: 'Jour', S: 'Semaine', P: 'Période', M: 'Mois', A: 'Année' }, BASE_LAB = { J: 'jour', S: 'sem.', P: 'pér.', M: 'mois', A: 'an' };
+  function baseDe(m) { var b = m && m.donnees && m.donnees.base; return BASE_J[b] ? b : 'M'; }
+  function facteur(base, aff) { return BASE_J[aff || base] / BASE_J[base]; } // combien de pas de la base dans un pas de la fréquence affichée
+  function resFlux(m) { var u = uniteDe(m); return !!(u && u.t === 'devise' && !(m.donnees && m.donnees.stock)); } // le résultat en $ est un flux (par pas) ; un stock ne se convertit pas
+  function nature(m, v) { if (v && v.flux === true) return 'flux'; if (v && v.flux === false) return 'stock'; var u = uniteVar(m, v); return u === '%' ? 'taux' : u === '$' ? 'flux' : 'stock'; }
+  function conv(nat, k, y) { return y == null || k === 1 ? y : nat === 'flux' ? y * k : nat === 'taux' ? (Math.pow(1 + y / 100, k) - 1) * 100 : y; } // flux : × k ; taux par période : composé ; stock : inchangé
+  function uniteAff(m, aff) { var u = uniteNom(m); return u && resFlux(m) ? u + ' / ' + tr(BASE_LAB[aff || baseDe(m)]) : u; }
+  function uniteVarAff(m, v, aff) { var u = uniteVar(m, v), nat = nature(m, v); return u && (nat === 'flux' || nat === 'taux') ? u + ' / ' + tr(BASE_LAB[aff || baseDe(m)]) : u; }
   function uniteNom(m) { var u = uniteDe(m); return u ? u.u : ''; } // étiquette de l'axe Y du graphique et unité des valeurs
   function vide() { return { id: null, nom: '', donnees: { variables: [], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
@@ -88,14 +97,15 @@
   function courbePas(m, i, o) {
     var d = m.donnees || {}, vs = d.variables || [], n = vs.length; if (!n) return { vide: true };
     var rel = relationDe(m), vv = REL().valider(rel, n); if (!vv.ok) return { erreur: vv.erreur };
-    var r = calcul(vue(m, i)), N = Math.max(1, r.mois || 1), MO = 30.4375, pas = o.pasJ || MO, uJ = o.uJ || MO, pct = vs.map(function (x) { return uniteVar(m, x) === '%'; });
+    var r = calcul(vue(m, i)), N = Math.max(1, r.mois || 1), MO = 30.4375, pas = o.pasJ || MO, uJ = o.uJ || MO, kAff = facteur(baseDe(m), o.aff), rf = resFlux(m), nats = vs.map(function (x) { return nature(m, x); }), pct = vs.map(function (x) { return uniteVar(m, x) === '%'; });
     var j0 = Math.max(0, Math.floor((o.dLo || 0) / pas) - 1), j1 = Math.max(j0, Math.ceil((o.dHi || 0) / pas) + 1), sv = Math.max(1, Math.ceil((j1 - j0 + 1) / (o.max || 600))), pts = [], vide = false;
     if (j0 > 0) j0 = Math.floor(j0 / sv) * sv; if (j0 === 0 || (o.dLo || 0) <= 0) j0 = 0;
     for (var j = j0; j <= j1; j += sv) {
       var jours = j * pas, k = Math.min(N - 1, Math.max(0, Math.ceil(jours / MO - 1e-9) - 1)), t = jours / uJ, vars = vs.map(function (x) { var se = r.series[x.nom], y = se ? se[k] : null; return y != null && isFinite(y) ? y : null; });
       var c = REL().calculer(rel, n, function (q) { var y = vars[q - 1]; return y == null ? null : (pct[q - 1] ? y / 100 : y); }, t);
-      if (c.erreur) { if (/pas de valeur/.test(c.erreur)) { vide = true; pts.push({ d: jours, v: null, t: t, vars: vars }); continue; } return { erreur: c.erreur }; }
-      if (!isFinite(c.v)) break; pts.push({ d: jours, v: c.v, t: t, vars: vars });
+      var va = vars.map(function (y, q) { return conv(nats[q], kAff, y); }); // valeurs AFFICHÉES (converties à la fréquence du graphique) ; le calcul, lui, reste à la fréquence de base
+      if (c.erreur) { if (/pas de valeur/.test(c.erreur)) { vide = true; pts.push({ d: jours, v: null, t: t, vars: va }); continue; } return { erreur: c.erreur }; }
+      if (!isFinite(c.v)) break; pts.push({ d: jours, v: rf ? c.v * kAff : c.v, t: t, vars: va });
     }
     if (vide || !pts.some(function (p) { return p.v != null; })) return { vide: true };
     return { pts: pts, pct: pct };
@@ -112,7 +122,7 @@
     return null;
   }
   function corps(m) {
-    var d = m.donnees || {}, tous = d.variables || [], garde = function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }, o = { variables: tous.filter(garde).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; if (v.src) x.src = v.src; if (v.unite) x.unite = v.unite; return x; }) };
+    var d = m.donnees || {}, tous = d.variables || [], garde = function (v) { return String(v.nom || '').trim() || String(v.formule || '').trim(); }, o = { variables: tous.filter(garde).map(function (v) { var x = { nom: String(v.nom || '').trim(), formule: String(v.formule == null ? '' : v.formule).trim() }; if (v.enr) x.enr = true; if (v.src) x.src = v.src; if (v.unite) x.unite = v.unite; if (v.flux === true || v.flux === false) x.flux = v.flux; return x; }) }; o.base = baseDe(m);
     if (tous.length) { var rl = relationDe(m); for (var q = tous.length - 1; q >= 0; q--) if (!garde(tous[q])) rl = REL().retirer(rl, q + 1); if (o.variables.length && rl) o.relation = rl; } // une variable vide qui part emporte son numéro dans la relation
     if (d.scenarios && d.scenarios.length) o.scenarios = d.scenarios.slice(0, 3).map(function (s) { var v = {}; Object.keys(s.valeurs || {}).forEach(function (k) { var x = s.valeurs[k]; if (x !== '' && x != null && isFinite(Number(x))) v[k] = Number(x); }); var dt = {}; Object.keys(s.dates || {}).forEach(function (k) { if (/^\d{4}-\d{2}-\d{2}$/.test(s.dates[k] || '')) dt[k] = s.dates[k]; }); var r = { nom: s.nom, valeurs: v }; if (Object.keys(dt).length) r.dates = dt; return r; });
     if (d.trace) o.trace = d.trace; if (d.mois) o.mois = d.mois; if (d.seuil !== '' && d.seuil != null) o.seuil = d.seuil;
@@ -217,6 +227,12 @@
       function d() { wr.textContent = ''; var pb = el('button', 'aiArrPick' + (cur ? ' ok' : '')); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, tr(cur || 'Choisir'))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function () { open = !open; d(); }); wr.appendChild(pb); if (open) wr.appendChild(unitMenu(cur, function (u) { cur = u; open = false; onPick(u); d(); }, false, only)); }
       d(); return wr;
     }
+    function freqPicker(cur, onPick) { // fréquence de base du modèle : même menu déroulant que les unités (Jour, Semaine, Période, Mois, Année)
+      var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), open = false;
+      function d() { wr.textContent = ''; var pb = el('button', 'aiArrPick ok'); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, tr('Par') + ' ' + tr(BASE_LAB[cur] === 'sem.' ? 'semaine' : BASE_LAB[cur] === 'pér.' ? 'période' : BASE_LAB[cur]))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function () { open = !open; d(); }); wr.appendChild(pb);
+        if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); Object.keys(BASE_NOM).forEach(function (k) { var it = el('button', 'statsPeriodMenuItem' + (cur === k ? ' active' : ''), tr(BASE_NOM[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', cur === k ? 'true' : 'false'); it.addEventListener('click', function () { cur = k; open = false; onPick(k); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
+      d(); return wr;
+    }
     function unitsDraw() { // page 1 : une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
       ub.textContent = ''; var d = m.donnees, cur = uniteDe(m);
       ub.appendChild(el('p', 'scQ', tr('Quelle unité voulez-vous ?')));
@@ -225,7 +241,8 @@
       pb.addEventListener('click', function () { unitMenuOpen = !unitMenuOpen; unitsDraw(); });
       wr.appendChild(pb);
       if (unitMenuOpen) wr.appendChild(unitMenu(cur && cur.u, function (u) { var t = TYPES.filter(function (x) { return x[2].indexOf(u) >= 0; })[0]; d.unites = { y: { t: t[0], u: u } }; unitMenuOpen = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }));
-      ub.appendChild(wr); ub.appendChild(el('p', 'scNote', tr('Le temps (jours, semaines…) se règle avec la fréquence du graphique.')));
+      ub.appendChild(wr); ub.appendChild(el('p', 'scQ', tr('Les montants sont exprimés par quelle durée ?'))); ub.appendChild(freqPicker(baseDe(m), function (b) { d.base = b; changed(); }));
+      ub.appendChild(el('p', 'scNote', tr('Le graphique convertit ensuite ces valeurs à la fréquence choisie (jour, semaine, période, année).')));
     }
     // « Relation » : zone de texte libre au-dessus du tableau ; au toucher, le clavier de calculatrice remplace le clavier normal
     var KEYS = [['sin(', 'sin', 'fn'], ['cos(', 'cos', 'fn'], ['tan(', 'tan', 'fn'], ['ln(', 'ln', 'fn'], ['log(', 'log', 'fn'], ['π', 'π', 'fn'], ['e', 'e', 'fn'], ['√(', '√', 'fn'], ['^', '^', 'op'], ['%', '%', 'op'], ['7'], ['8'], ['9'], ['÷', '÷', 'op'], ['⌫', '⌫', 'fn'], ['4'], ['5'], ['6'], ['×', '×', 'op'], ['(', '(', 'op'], ['1'], ['2'], ['3'], ['−', '−', 'op'], [')', ')', 'op'], ['0'], ['.'], ['+', '+', 'op'], ['C', 'C', 'fn'], ['OK', 'OK', 'ok']];
@@ -333,5 +350,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); if (butBox) butDraw(); layout(); changed(); } } };
   }
-  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, courbePas: courbePas, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, courbePas: courbePas, baseDe: baseDe, facteur: facteur, resFlux: resFlux, nature: nature, conv: conv, uniteAff: uniteAff, uniteVarAff: uniteVarAff, BASE_J: BASE_J, BASE_NOM: BASE_NOM, BASE_LAB: BASE_LAB, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

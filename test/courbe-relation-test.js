@@ -29,4 +29,11 @@ ok(S.relationDe({ donnees: { variables: [{ nom: 'A', formule: '1' }, { nom: 'B',
   ok(Mo.length > A.length * 8 && Se.length > Mo.length * 3, 'fréquence plus fine = plus de points (année < mois < semaine : ' + [A.length, Mo.length, Se.length].join(' < ') + ')');
   ok(Mo[40].d > 24 * 30.4375 && Mo[40].v > Mo[30].v && Math.abs(Mo[40].v - 400 * Math.pow(1.15, 40)) < 1e-3, 'la courbe continue au-delà des 24 mois du modèle (mois 40 = 400 × 1,15^40)');
   ok(Mo[1].vars && Mo[1].vars[1] === 15 && Mo[1].vars[0] === 400, 'chaque point garde les valeurs des variables (400 et 15 %)'); }
+// fréquence de base + conversion : 400 $/mois affiché par année = ×12 ; par semaine = ÷ (30,4375 ÷ 7) ; un taux se compose ; un stock ne change pas ; t reste en mois
+{ const nf = Object.assign({}, noesis, { donnees: Object.assign({}, noesis.donnees, { unites: { y: { t: 'devise', u: '$' } } }) }); const f = (aff) => S.courbePas(nf, 1, { pasJ: 30.4375, uJ: 30.4375, dLo: -1, dHi: 35, max: 500, aff }).pts[1]; const base = f('M'), an = f('A'), sem = f('S');
+  ok(Math.abs(an.v / base.v - 12) < 1e-6 && Math.abs(an.vars[0] - 4800) < 1e-6, '400 $/mois affiché par année = 4 800 $/an (× 12), le résultat aussi');
+  ok(Math.abs(sem.vars[0] - 400 * 7 / 30.4375) < 1e-6 && Math.abs(sem.v / base.v - 7 / 30.4375) < 1e-9, 'par semaine : divisé par le nombre de semaines du mois');
+  ok(Math.abs(an.vars[1] - (Math.pow(1.15, 12) - 1) * 100) < 1e-6 && Math.abs(sem.vars[1] - (Math.pow(1.15, 7 / 30.4375) - 1) * 100) < 1e-9, 'un taux de croissance se convertit en composé : 15 %/mois = ' + an.vars[1].toFixed(1) + ' %/an');
+  ok(Math.abs(an.t - 1) < 1e-9, 't reste en mois (de la base) quelle que soit la fréquence affichée');
+  ok(S.conv('stock', 12, 50) === 50 && S.nature({ donnees: {} }, { unite: 'pers.' }) === 'stock' && S.nature({ donnees: {} }, { unite: '$', flux: false }) === 'stock' && S.uniteAff(nf, 'A') === '$ / an' && S.uniteAff(nf, 'M') === '$ / mois', 'un stock (clients, capital) ne se divise pas ; unité affichée « $ / mois », « $ / an »'); }
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

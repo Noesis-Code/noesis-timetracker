@@ -23,13 +23,13 @@ ok(C.lister(A).some((v) => v.id === c1.id), 'retirer la variable du modèle la g
 ok(!M.lister(A).find((x) => x.id === m.id).donnees.scenarios || M.lister(A).find((x) => x.id === m.id).donnees.scenarios.every((s) => !Object.keys(s.valeurs || {}).length), 'scénarios vides : jamais de valeur de départ');
 // Noèsis : réutilise ce qui existe, crée avec domaine, refuse une unité hors domaine, ne remplit pas les scénarios
 const envoie = (action) => { const p = D.parseActions(A, 'Voilà.\nACTIONS: ' + JSON.stringify([action]), 'America/Toronto'); return { p, ech: D.creerModeles(A, p) }; };
-const r1 = envoie({ type: 'modele', nouveau: true, nom: 'Par Noèsis', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Revenus', formule: '' }, { nom: 'Taux de départ', formule: '', domaine: 'client', unite: '%' }], relation: 'V1 × V2' });
+const r1 = envoie({ type: 'modele', nouveau: true, base: 'mois', nom: 'Par Noèsis', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Revenus', formule: '' }, { nom: 'Taux de départ', formule: '', domaine: 'client', unite: '%' }], relation: 'V1 × V2' });
 const mo = M.lister(A).find((x) => x.nom === 'Par Noèsis');
 ok(r1.ech.length === 0 && mo && mo.donnees.variables[0].src && mo.donnees.variables[0].unite === '$' && mo.donnees.variables[1].unite === '%', 'Noèsis réutilise « Revenus » (source et unité du catalogue) et crée « Taux de départ »');
 ok(C.lister(A).some((v) => v.nom === 'Taux de départ' && v.domaine === 'client'), 'la variable créée par Noèsis est au catalogue');
-const r2 = D.parseActions(A, 'Ok.\nACTIONS: ' + JSON.stringify([{ type: 'modele', nouveau: true, nom: 'Mauvais', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Poids', formule: '', domaine: 'temps', unite: 'kg' }], relation: 'V1' }]), 'America/Toronto');
+const r2 = D.parseActions(A, 'Ok.\nACTIONS: ' + JSON.stringify([{ type: 'modele', nouveau: true, base: 'mois', nom: 'Mauvais', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Poids', formule: '', domaine: 'temps', unite: 'kg' }], relation: 'V1' }]), 'America/Toronto');
 ok(r2.proposals && C.lister(A).find((v) => v.nom === 'Poids').unite === 'heures', 'domaine Temps : unité imposée par le domaine');
-const r3 = D.parseActions(A, 'Ok.\nACTIONS: ' + JSON.stringify([{ type: 'modele', nouveau: true, nom: 'Mauvais2', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Poids2', formule: '', domaine: 'client', unite: 'kg' }], relation: 'V1' }]), 'America/Toronto');
+const r3 = D.parseActions(A, 'Ok.\nACTIONS: ' + JSON.stringify([{ type: 'modele', nouveau: true, base: 'mois', nom: 'Mauvais2', unites: { y: { t: 'devise', u: '$' } }, variables: [{ nom: 'Poids2', formule: '', domaine: 'client', unite: 'kg' }], relation: 'V1' }]), 'America/Toronto');
 ok(!r3.proposals && /Unité refusée/.test(r3.text), 'unité hors domaine refusée par Noèsis avec un message');
 ok(!mo.donnees.scenarios || mo.donnees.scenarios.every((s) => !Object.keys(s.valeurs || {}).length), 'Noèsis ne remplit pas les scénarios');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);
