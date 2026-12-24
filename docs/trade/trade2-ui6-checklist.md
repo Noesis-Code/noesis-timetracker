@@ -30,11 +30,11 @@ Interrupteur persisté (prefs relues) ; journal avec taux 1,3700 ; jeton refusé
 - R42 [x] aucun choix à 2 options ajouté. R43 [x] sans objet (aucune suppression de ligne). R44 [x] sous-onglets inchangés. R45, R46 [x] sans objet. R47 [x] teinte par `TMT.poleColor` seulement. R48, R49 [x] sans objet.
 - R50 [~] le bouton « Supprimer définitivement » est DANS la fenêtre et non décollé : ce n'est pas un Enregistrer, et la saisie du mot doit rester sous les yeux avec le bouton. Justification à valider.
 - R51 [x] dernière ligne sans trait. R52 [x] bouton inactif = état commun `.cmpBtnInactif`. R53 à R55 [x] sans objet. R56 [x] aucune feuille du bas.
-- R57 [x] vouvoiement partout ; le texte de la suppression est PROPOSÉ dans `suppression-donnees-texte.md`, pas validé. R58 [x] champ : verre commun, 44 px, texte saisi par `.value`, données par `textContent`. R59 [x] boutons sans contour. R60 [x] aucun montant coupé ; les libellés trop longs à 360 px ont été raccourcis (titre, « Historique quotidien », journal).
+- R57 [x] vouvoiement partout ; le texte de la suppression est dans `suppression-donnees-texte.md` : publié sur staging sous l'autorisation de DECISIONS.md du 22 déc. (Gaspard, sans autre accord) ; validation d'Émilien sur staging avant main. R58 [x] champ : verre commun, 44 px, texte saisi par `.value`, données par `textContent`. R59 [x] boutons sans contour. R60 [x] aucun montant coupé ; les libellés trop longs à 360 px ont été raccourcis (titre, « Historique quotidien », journal).
 - F1 [x] aucun onglet ajouté ; F2 [x] ; F3 [x] ; F4 [x] ; F5 [x] rien retiré.
 
 ## Points d'attention
-- Le texte de la suppression globale est un texte de consentement (Loi 25) : à valider par Émilien avant `staging`.
+- Le texte de la suppression globale est un texte de consentement (Loi 25) : validation d'Émilien sur `staging` avant `main` (publié sous l'autorisation de DECISIONS.md du 22 déc.).
 - « Bienvenue dans Trade » au prochain affichage n'apparaît que s'il ne reste aucun autre investissement dans Patrimoine ; sinon le Portefeuille s'ouvre avec ces seuls autres investissements (ils ne sont pas supprimés).
 - Rouvrir Trade après la suppression recrée un instantané des autres investissements (comportement du serveur, lot 8a).
 - Le serveur n'expose pas la date de la dernière synchro AUTOMATIQUE séparément : elle est lue dans les 30 dernières lignes du journal ; au-delà, l'écran dit qu'aucune n'a eu lieu.

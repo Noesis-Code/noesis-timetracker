@@ -1,6 +1,6 @@
 # Trade : texte de la suppression globale des données (lot 8b)
 
-**Statut : PROPOSÉ, à valider par Émilien avant la mise sur `staging`** (texte de consentement, Loi 25). L'écran l'affiche tel quel (`public/js/trade2.js`, `openEraseAll`). Vouvoiement (R57). Rien n'est supprimé sans le mot exact.
+**Statut : publié sur `staging` le 24 déc. 2026 sur instruction de Gaspard, au titre de DECISIONS.md du 22 déc. (« Gaspard peut développer Trade […] sur staging, sans autre accord »). Émilien le valide sur `staging` AVANT toute fusion vers `main`** (texte de consentement, Loi 25). L'écran l'affiche tel quel (`public/js/trade2.js`, `openEraseAll`). Vouvoiement (R57). Rien n'est supprimé sans le mot exact.
 
 ## Point d'entrée
 Paramètres de Trade > Mes données > bloc « Tout supprimer » : bouton rouge « Supprimer toutes mes données Trade » et la note « Suppression définitive de tout ce que Trade conserve. Exportez vos données d'abord. »
