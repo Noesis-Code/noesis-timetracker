@@ -160,6 +160,7 @@
   }
   // Éditeur d'un modèle (maquette v15, « bulles ») : le NOM est le titre (champ en place ; opts.titreHors = le titre vit dans la barre du haut de la page), puis UN tableau variables × Prudent/Réaliste/Ambitieux en lignes de verre arrondies ; les valeurs à écrire sont en violet, sans contour ni case ; case vide = tiret pâle = simple analyse, case remplie = prévision.
   // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.domaines(panneau, ajouter, noms) : branche « + Variable » ; renvoie { node, refresh, titre }.
+  var TRASH_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'; // même corbeille que la liste de tâches du document (icône d'origine)
   function editor(m, onChange, opts) {
     var box = el('div', 'scEd'), tblRef = null, titre = null;
     function vars() { return m.donnees.variables; }
@@ -209,11 +210,11 @@
         }
       });
     }
-    var relBox = null, butBox = null, butUnitOpen = false, adv = null, advOpen = false, dateOpen = [], ub = null, addBtn = null;
+    var relBox = null, trashBtn = null, dateOpen = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
     var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, adv].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, trashBtn].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
     var unitMenuOpen = false;
     function unitMenu(cur, onPick, avecDate, only) { // UN seul menu d'unités (Temps, Argent, Nombre ; + « Date » pour un but) : page 1, variables et but
       var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
@@ -266,25 +267,6 @@
       function ins(txt) { var p = ta.selectionStart == null ? ta.value.length : ta.selectionStart, q = ta.selectionEnd == null ? p : ta.selectionEnd; ta.value = ta.value.slice(0, p) + txt + ta.value.slice(q); var c = p + txt.length; ta.setSelectionRange(c, c); chg(); }
       ta.addEventListener('focus', ouvre); ta.addEventListener('click', function () { if (!kb || !kb.classList.contains('open')) ouvre(); });
       relBox.appendChild(lab); relBox.appendChild(ta); relBox.appendChild(msg); etat();
-    }
-    function butUnite() { var b = m.donnees.but, y = uniteDe(m); return (b && b.unite && (ANC[b.unite] || b.unite)) || (y ? y.u : ''); } // le but a SA PROPRE unité ; anciens buts : celle de l'ordonnée
-    function butDraw() { // « But à atteindre » (dans Avancé) : une cible, SA unité (menu d'unités + « Date ») et une date ; toucher cette case fait apparaître les trois barres de classement des paramètres
-      butBox.textContent = ''; var u = butUnite(), estDate = u === 'Date';
-      var tb = el('div', 'scButTable'), r1 = el('div', 'scButRow'), c1 = el('span', 'scCell scNum scButCible'), c2 = el('span', 'scCell scNum scSpan2'), e1 = el('span', null);
-      var n1 = el('span', 'scCell scName scButLab'); n1.appendChild(el('span', 'scNm', tr('But à atteindre'))); r1.appendChild(n1); // l'unité du but : en gris, à droite du libellé, comme celle d'une variable
-      function bb() { if (!m.donnees.but) m.donnees.but = { cible: '', date: '' }; return m.donnees.but; }
-      edit(e1, function () { var x = m.donnees.but; return x && x.cible !== '' && x.cible != null ? String(x.cible) : ''; }, tr('Cible'), function (x, live) { if (estDate) { bb().cible = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; return; } var t = String(x).replace(',', '.').trim(); bb().cible = t !== '' && isFinite(Number(t)) ? Number(t) : ''; if (live) changed(); }, !estDate, estDate ? 'date' : null);
-      c1.appendChild(e1); var ub2 = el('button', 'scVu scVuBtn', u ? court(u) : tr('Unité')); ub2.type = 'button'; ub2.setAttribute('aria-label', tr('Unité de mesure')); ub2.addEventListener('click', function (e) { e.stopPropagation(); butUnitOpen = !butUnitOpen; butDraw(); }); 
-      if (!estDate) edit(c2, function () { var x = m.donnees.but; return (x && x.date) || ''; }, tr('Date'), function (x) { bb().date = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : ''; }, false, 'date');
-      r1.appendChild(c1); r1.appendChild(ub2); r1.appendChild(c2); tb.appendChild(r1); butBox.appendChild(tb); // libellé, cible, SON unité (grise, à droite de la cible), date
-      if (butUnitOpen) { var um = el('div', 'scUnitInline'); um.appendChild(unitMenu(u, function (v) { var bt = bb(); if (bt.unite !== v) { bt.unite = v; bt.cible = ''; if (v === 'Date') delete bt.date; } butUnitOpen = false; butDraw(); changed(); }, true)); butBox.appendChild(um); }
-    }
-    function advDraw() { // « Avancé » : fermé par défaut (R8) ; dedans, le but à atteindre (avec le classement des paramètres) puis « Supprimer ce modèle », séparé en bas
-      adv.textContent = ''; var wrap = el('div', 'objField objGuideRow' + (advOpen ? ' open' : '')), head = el('button', 'objGuideHead objAdvHead cmpToggle'); head.type = 'button'; head.setAttribute('aria-expanded', advOpen ? 'true' : 'false');
-      var tx = el('span', 'objGuideTxt'); tx.appendChild(el('span', 'cmpBlockTitle', tr('Avancé'))); head.appendChild(tx); head.appendChild(el('span', 'cmpChev' + (advOpen ? ' open' : '')));
-      head.addEventListener('click', function () { advOpen = !advOpen; advDraw(); }); wrap.appendChild(head); adv.appendChild(wrap); if (!advOpen) return;
-      butBox = el('div', 'scBut'); adv.appendChild(butBox); butDraw();
-      if (opts && opts.avanceFin) { var fin = el('div', 'scAdvEnd'); fin.appendChild(opts.avanceFin); adv.appendChild(fin); }
     }
     function draw() {
       box.textContent = '';
@@ -341,7 +323,11 @@
         add.style.display = 'none'; srch.style.display = ''; qIn.focus(); // le bouton devient la zone de recherche, à la même place
         if (cat) show(); else TMT.api('GET', '/api/objectifs/catalogue').then(function (r) { cat = Array.isArray(r) ? r : []; show(); }).catch(function () { cat = []; show(); });
       });
-      addBtn = add; box.appendChild(add); box.appendChild(srch); adv = el('div', 'tasksAdv scAdvBox'); box.appendChild(adv); advDraw(); layout();
+      addBtn = add; box.appendChild(add); box.appendChild(srch);
+      if (opts && opts.supprimer) { // petite corbeille, sans libellé, juste sous « + Variable » (exception voulue par Émilien à R32) ; la confirmation maison est dans opts.supprimer
+        trashBtn = el('button', 'scTrash'); trashBtn.type = 'button'; trashBtn.setAttribute('aria-label', tr('Supprimer ce modèle')); trashBtn.innerHTML = TRASH_SVG; trashBtn.addEventListener('click', function () { opts.supprimer(); }); box.appendChild(trashBtn);
+      }
+      layout();
     }
     document.addEventListener('pointerdown', function (e) { // toucher ailleurs : le clavier se ferme et les trois barres disparaissent
       if (!box.isConnected) return;

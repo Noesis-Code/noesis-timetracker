@@ -13,7 +13,7 @@ const envoie = (action) => { const p = D.parseActions(A, 'Voilà.\nACTIONS: ' + 
 const complet = { type: 'modele', nouveau: true, base: 'mois', nom: 'Expansion à 1 M$', unites: { y: { t: 'devise', u: '$' } },
   variables: [{ nom: 'Capital net', formule: '0', unite: '$' }, { nom: 'Revenus', formule: '0' }], relation: 'V1 + V2',
   scenarios: [{ nom: 'Prudent', valeurs: { 'Capital net': 3, Revenus: 1000 }, dates: { Revenus: '2027-01-01' } }, { nom: 'Réaliste', valeurs: { 'Capital net': 6, Revenus: 2000 } }, { nom: 'Ambitieux', valeurs: { 'Capital net': 10, Revenus: 3000 } }],
-  but: { cible: 1000000, date: '2031-01-01' }, priorite: ['Revenus', 'Capital net'], freq: 'S', pas: 'D', style: 'B' };
+  priorite: ['Revenus', 'Capital net'], freq: 'S', pas: 'D', style: 'B' };
 const r = envoie(complet);
 ok(r.echecs.length === 0 && r.p.proposals && r.p.proposals[0].type === 'modele' && r.p.proposals[0].data.id, 'modèle complet créé par le chemin de Noèsis, sans écran');
 const lib = M.lister(A).filter((m) => m.nom === 'Expansion à 1 M$');
@@ -21,7 +21,7 @@ ok(lib.length === 1, 'il apparaît dans la Bibliothèque');
 const d = lib[0] && lib[0].donnees;
 ok(d && d.unites.y.t === 'devise' && d.unites.y.u === '$' && !d.unites.x, 'unité exacte enregistrée, sans unité X');
 ok(d && d.scenarios.length === 3 && d.scenarios[0].valeurs.Revenus === 1000 && d.scenarios[0].dates.Revenus === '2027-01-01', 'valeurs Bas/Moyen/Haut (Y) et date (X)');
-ok(d && d.but && d.but.cible === 1000000 && d.but.date === '2031-01-01', 'un but, cible dans l’unité Y');
+ok(d && !d.but, 'plus de but : l’outil de Noèsis n’en crée pas');
 ok(d && d.freq === 'S' && d.pas === 'D' && d.style === 'B', 'fréquence, intervalle et affichage créés par Noèsis');
 ok(d && d.relation === 'V1 + V2', 'relation enregistrée');
 ok(d && JSON.stringify(d.priorite) === '["Revenus","Capital net"]', 'ordre de priorité');

@@ -79,7 +79,7 @@ function nettoyer(body, ancien) {
     if (sc.length) donnees.scenarios = sc;
   }
   const nv = (x) => boucle.norm(String(x || '').replace(/#\d+$/, '')), pris = (nom) => variables.find((v) => nv(v.nom) === nv(nom));
-  const b = d.but; // UN seul but par modèle : une cible, SA PROPRE unité (liste d'unités ou « Date »), une date ; l'unité de l'ordonnée n'est pas imposée (anciens buts : celle de l'ordonnée) ; ancien format : volet et variable gardés
+  const b = d.but !== undefined ? d.but : ancien && ancien.but; // le but n'est plus proposé ni affiché : un but déjà enregistré est conservé tel quel (jamais effacé) ; UN seul but par modèle : une cible, SA PROPRE unité (liste d'unités ou « Date »), une date ; l'unité de l'ordonnée n'est pas imposée (anciens buts : celle de l'ordonnée) ; ancien format : volet et variable gardés
   if (b && typeof b === 'object') {
     const toutes = [].concat(...Object.values(TY)), un = b.unite === 'Date' ? 'Date' : (toutes.includes(ANC[b.unite] || b.unite) ? (ANC[b.unite] || b.unite) : null), estDate = un === 'Date', iso = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
     if (estDate ? iso(b.cible) : (Number.isFinite(Number(b.cible)) && b.cible !== '' && b.cible !== null)) {

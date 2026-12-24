@@ -13,17 +13,18 @@ const envoie = (action) => { const p = D.parseActions(A, 'Voilà.\nACTIONS: ' + 
 // ce que Noèsis enverrait pour le texte d'Émilien (Bas/Moyen/Haut = Prudent/Réaliste/Ambitieux ; V1 en scénarios vides ; fréquence mensuelle = pas de freq)
 const action = { type: 'modele', nouveau: true, base: 'mois', nom: 'Quitter Jacopo', mois: 24, unites: { y: { t: 'devise', u: '$' } },
   variables: [{ nom: 'Revenu Jacopo', formule: '', domaine: 'capital', unite: '$', activite: 'Jacopo' }, { nom: 'Revenu Noèsis de départ', formule: '', domaine: 'capital', unite: '$', activite: 'Noèsis' }, { nom: 'Croissance Noèsis', formule: '', domaine: 'capital', unite: '%', activite: 'Noèsis' }],
-  relation: 'V2 × (1 + V3)^t', but: { cible: 3000, unite: '$' },
+  relation: 'V2 × (1 + V3)^t',
   scenarios: [{ nom: 'Prudent', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 10 } }, { nom: 'Réaliste', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 15 } }, { nom: 'Ambitieux', valeurs: { 'Revenu Noèsis de départ': 400, 'Croissance Noèsis': 20 } }] };
 const r = envoie(action);
 ok(r.echecs.length === 0 && r.p.proposals && r.p.proposals[0].type === 'modele' && r.p.proposals[0].data.id, 'le modèle est créé (V1 non utilisée dans la relation : acceptée sans erreur)');
 const m = M.lister(A).find((x) => x.nom === 'Quitter Jacopo'); const d = m && m.donnees;
-ok(d && d.variables.length === 3 && d.relation === 'V2 × (1 + V3)^t' && d.mois === 24 && !d.freq && d.but.cible === 3000, 'visible dans la Bibliothèque avec ses 3 variables, sa relation, 24 mois, son but, sans fréquence imposée');
+ok(d && d.variables.length === 3 && d.relation === 'V2 × (1 + V3)^t' && d.mois === 24 && !d.freq && !d.but, 'visible dans la Bibliothèque avec ses 3 variables, sa relation, 24 mois, sans but, sans fréquence imposée');
 ok(d && d.scenarios.length === 3 && !('Revenu Jacopo' in d.scenarios[0].valeurs) && d.scenarios[2].valeurs['Croissance Noèsis'] === 20, 'scénarios : seulement les valeurs données (rien pour Revenu Jacopo)');
 const cat = C.lister(A).filter((v) => v.perso); const g = (n) => cat.find((v) => v.nom === n);
 ok(g('Revenu Jacopo') && g('Revenu Jacopo').activiteNom === 'Jacopo' && g('Croissance Noèsis').activiteNom === 'Noèsis' && g('Croissance Noèsis').unite === '%', 'variables créées au catalogue avec domaine, unité et activité');
-const mois = [0, 1, 2].map((i) => { const c = S.courbeRel(m, i); if (!c.pts) return null; for (let k = 0; k < c.pts.length; k++) if (c.pts[k] >= 3000) return k + 1; return null; });
-ok(mois.every((x) => x), 'chaque scénario a une courbe (sur 24 mois) : franchit 3000 $ aux mois ' + mois.join(' / '));
+const c24 = () => [0, 1, 2].every((i) => S.courbeRel(m, i).pts.length === 24);
+const fin = [0, 1, 2].map((i) => { const c = S.courbeRel(m, i); return c.pts ? c.pts[c.pts.length - 1] : null; });
+ok(fin.every((x) => x) && fin[0] < fin[1] && fin[1] < fin[2] && c24(), 'chaque scénario a une courbe de 24 points, Bas < Moyen < Haut (mois 24 : ' + fin.map((x) => Math.round(x)).join(' / ') + ' $)');
 // activité inconnue : refus propre, rien de créé
 const avant = M.lister(A).length, inc = envoie(Object.assign({}, action, { nom: 'Autre', variables: [{ nom: 'Revenu X', formule: '', domaine: 'capital', unite: '$', activite: 'Inexistante' }, action.variables[1], action.variables[2]] }));
 ok(M.lister(A).length === avant && !inc.p.proposals, 'activité inconnue : le modèle n’est pas créé');

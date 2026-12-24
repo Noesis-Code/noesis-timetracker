@@ -1021,8 +1021,6 @@
         var ds = TMT.boucle.dates(s.length, today); s.forEach(function (v, k) { if (v == null) return; if (v > hi) hi = v; if (v < lo) lo = v; var q = ds[k].split('-'); pts.push({ d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, v: v }); }); }
       ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: aff ? SC.uniteAff(list[F.mi], aff) : SC.uniteNom(list[F.mi]), pas: pas, pct: pct, fq: SC.baseDe(F.m), aff: aff, mm: F.m, vs: md.variables || [] });
     });
-    var buts = []; // ligne du but : le but du modèle quand c'est une valeur (pas une date), dans l'unité de l'ordonnée ; elle compte dans l'échelle pour rester visible
-    list.forEach(function (m, mi) { var b = (m.donnees || {}).but, u = SC.uniteNom(m), kb = SC.resFlux(m) && st.mfq ? SC.facteur(SC.baseDe(m), st.mfq) : 1, ua = SC.uniteAff(m, st.mfq || SC.baseDe(m)); if (!b || b.unite === 'Date' || b.cible == null || b.cible === '' || !isFinite(Number(b.cible)) || (b.unite && u && b.unite !== u) || !ser.some(function (x) { return x.mi === mi; })) return; var v = Number(b.cible) * kb; buts.push({ v: v, u: ua, mi: mi }); if (v > hi) hi = v; if (v < lo) lo = v; });
     if (!(hi > lo)) hi = lo + 1;
     var top = c.yTop + 16 * Math.max(1, ser.length) + 8, bot = c.Lc; // la légende occupe le haut, la courbe le reste
     if ((st.sheet === 'mod') && sheet && sheet.classList.contains('on') && host) bot = Math.min(bot, sheet.getBoundingClientRect().top - host.getBoundingClientRect().top - 28); // feuille ouverte : la courbe tient au-dessus d'elle
@@ -1048,7 +1046,6 @@
       }
     });
     out += '</g>';
-    buts.forEach(function (g) { var yy = Y(g.v); out += '<line class="otGoalLn" x1="' + c.pL.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="4 4" style="stroke:var(--good)"/><text class="otTl" x="' + (c.xR - 4).toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--good)">' + tr('But') + ' ' + fv(g.v) + (g.u ? ' ' + String(g.u).replace(/[<>&"]/g, '') : '') + '</text>'; });
     var us = []; ser.forEach(function (x) { if (x.u && us.indexOf(x.u) < 0) us.push(x.u); });
     if (us.length) out += '<text class="otTl" x="' + (c.pL + 4).toFixed(1) + '" y="' + (top - 6).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + us.join(' · ').replace(/[<>&"]/g, '') + '</text>'; // axe Y : l'unité de la variable tracée (l'axe X est le temps)
     if (st.msel && ser.length) out += modSel(ser, c, { top: top, bot: bot, Y: Y, fv: fv });
@@ -1093,8 +1090,8 @@
       }, true);
       changed();
     }
-    var supp = m.id ? cta(tr('Supprimer ce modèle'), 'cmpBtnDanger', function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); }) : null; // « Supprimer ce modèle » vit dans Avancé (une seule place)
-    ed = sc.editor(m, changed, { avanceFin: supp, titreHors: true, onEtape: function (n) { if (ed) { barre(n); entete(n); } } });
+    var supp = m.id ? function () { TMT.ui.confirm(tr('Supprimer ce modèle ?'), { ok: tr('Supprimer'), danger: true }).then(function (ok) { if (ok) TMT.api('DELETE', '/api/objectifs/modeles/' + m.id).then(function () { scDrop(m); modLibrary(); }); }); } : null; // petite corbeille sous « + Variable » (une seule place)
+    ed = sc.editor(m, changed, { supprimer: supp, titreHors: true, onEtape: function (n) { if (ed) { barre(n); entete(n); } } });
     var body = [ed.node, msg];
     showSheet('mod', '', body, null);
     function entete(n) { // page 1 d'un nouveau modèle : l'en-tête dit « Nouveau modèle » et le champ « Nom » est dans la page ; ensuite le nom prend la place de la recherche, à gauche de la croix

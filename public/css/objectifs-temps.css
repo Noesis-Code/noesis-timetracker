@@ -289,7 +289,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* Unité de mesure à côté des valeurs ; Avancé : un seul but, priorité par glisser-déposer (22 déc. 2026) */
 .scUnit { margin-left: 3px; font-size: .72em; color: var(--text-light); }
 .scVb { flex: none; min-width: 28px; height: 24px; margin-right: 8px; padding: 0 6px; border-radius: 8px; box-sizing: border-box; background: rgba(var(--purple-rgb), .22); color: var(--text); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; } /* numéro V1, V2… de la variable */
-.scButTable { margin-top: 8px; margin-bottom: 12px; }
 .scRel { display: flex; flex-direction: column; gap: 4px; padding: 8px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--glass-calm-bg); border: 1px solid transparent; }
 .scRel.focus { border-color: rgba(var(--purple-rgb), .5); }
 .scRelLab { font-size: 13px; color: var(--text-light); }
@@ -326,8 +325,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .scChevCell { padding: 0; justify-content: center; }
 .scUnitInline { grid-column: 1 / -1; }
 .scUnitInline .scUnitMenu { position: static; width: auto; margin: 0; }
-.scAdvEnd { margin-top: 16px; }
-.scButCible { white-space: nowrap; }
 .scSpan2 { grid-column: span 2; }
 /* ligne de variable (23 déc. 2026) : le titre en entier, l'unité (symbole court) grise à sa droite, la flèche ▸ collée après ; le numéro VN chevauche le bord gauche comme un trou ; la croix reste en dernière colonne */
 .scRow { position: relative; }
@@ -357,12 +354,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otKbOn .otSheet.otBib .otSheetBody { padding-bottom: 120px; }
 .otKbOn .otSheet.otBib { height: calc(100% - var(--otKb) - 24px); } /* clavier ouvert : la feuille prend toute la zone visible, pour que le champ et au moins 3 propositions restent au-dessus du clavier */
 /* But à atteindre (maquette) : une ligne en verre calme, sans contour ; libellé (unité) à gauche, cible et date à droite */
-.scButRow { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 8px 0 16px; border-radius: 16px; background: var(--glass-calm-bg); box-shadow: none; border: 0; }
-.scButRow .scButLab { flex: 1 1 auto; min-width: 0; display: block; padding: 0; white-space: normal; line-height: 1.15; }
-.scButRow .scButLab > * { vertical-align: middle; }
-.scButRow .scVuBtn { margin: 0 0 0 5px; cursor: pointer; }
-.scButRow .scButCible { flex: none; width: 80px; padding: 0; }
-.scButRow .scSpan2 { flex: none; width: 88px; padding: 0; grid-column: auto; }
 .scVu { margin-left: 0; }
 /* « Afficher » + N : un bloc DANS la page des Modèles (collé en bas du corps de la feuille) ; glisse avec elle ; fond = verre calme des boutons, aucune couche pleine */
 .otSheet.otBib .otSheetBody { display: flex; flex-direction: column; }
@@ -375,15 +366,8 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otSheet.otBib .otSheetBody { padding-bottom: 0; }
 svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 /* But à atteindre : champs arrondis en verre calme sans contour, texte centré verticalement ; l'unité à droite de la cible */
-.scButRow { gap: 6px; }
-.scButRow .scButCible, .scButRow .scSpan2 { display: flex; align-items: center; height: 44px; box-sizing: border-box; border-radius: var(--radius-md); background: rgba(243, 238, 232, .06); border: 0; box-shadow: none; }
-.scButRow .scButCible { width: 72px; } .scButRow .scSpan2 { width: 84px; }
-.scButRow .scEdit { display: flex; align-items: center; justify-content: center; }
-.scButRow .scButCible > .scEdit { width: 100%; height: 100%; }
-:root .scButRow .scIn { height: 40px; background: none; border: 0; box-shadow: none; outline: 0; text-align: center; padding: 0 4px; }
-.scButRow .scVuBtn { margin: 0; flex: none; }
 /* contenu des lignes de variables centré verticalement */
 .scRow:not(.scHeadRow) { align-items: center; }
 .scRow .scCell { align-self: center; }
-.scButRow .scButLab { display: flex; align-items: center; }
 .otSelDot { stroke: var(--bg); } /* point choisi : contour du fond pour le détacher de la courbe */
+.scTrash { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text-light); cursor: pointer; -webkit-tap-highlight-color: transparent; } /* petite corbeille sans libellé, sous « + Variable » (cible 44 px, couleur neutre) */
