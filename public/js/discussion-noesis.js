@@ -162,7 +162,7 @@
   window.addEventListener('keyboardWillHide', function () { nativeKbSet(0); });
   function scrollEnd() { ui.thread.scrollTop = ui.thread.scrollHeight; }
   // Attente de Noèsis : « Noèsis réfléchit… » + petit chrono mm:ss (gris sable). Le tour continue sur le serveur même si on quitte la fenêtre :
-  // à la réouverture on relit l'historique et le marqueur « en cours » (pendingMs), puis on interroge toutes les 2 s jusqu'à la réponse.
+  // à la réouverture on relit l'historique et le marqueur « en cours » (pendingMs), puis on interroge toutes les 0,5 s jusqu'à la réponse.
   var waitT0 = 0, waitTick = null, waitEl = null, pollT = null;
   function mmss(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function startWait(ms) {
@@ -190,7 +190,7 @@
     if (fini) attendu = null;
   }
   function dernierId(list) { return list.reduce(function (n, m) { return Math.max(n, Number(m.id) || 0); }, 0); }
-  var listeCourante = [];
+  var listeCourante = [], sigVue = '';
   function draw(list) {
     listeCourante = list; ui.thread.textContent = '';
     list.forEach(function (m) { ui.thread.appendChild(bubble(m)); });
@@ -204,8 +204,9 @@
       if (v !== volet) return;
       var list = r.messages || [];
       if (r.pendingMs == null) stopWait(); else if (!waitT0) waitT0 = Date.now() - r.pendingMs;
-      draw(list); appliquerNouveaux(list);
-      if (r.pendingMs != null) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 2000);
+      var sig = list.length + ':' + dernierId(list); if (r.pendingMs == null || sig !== sigVue) { sigVue = sig; draw(list); } else if (waitEl && !waitEl.parentNode) startWait(Date.now() - waitT0);
+      appliquerNouveaux(list);
+      if (r.pendingMs != null) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 500);
     });
   }
   function notice(t) { var p = el('p', 'hint dnNotice', t); ui.thread.appendChild(p); scrollEnd(); }
@@ -270,7 +271,7 @@
   // Pastille déroulante : passer à la discussion d'un autre volet (la même Noèsis, un fil par volet).
   function allerVolet(k) {
     volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k === 'temps-capital' ? origine : k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));
-    ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = ''; stopWait(); window.clearTimeout(pollT);
+    ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = ''; stopWait(); window.clearTimeout(pollT); sigVue = '';
     refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
   }
   function show() {

@@ -99,7 +99,7 @@ const PROTOCOLE = [
 function objectifsCtx(userId) {
   try { return objectifs.liste(userId, 'en_cours').slice(0, 25).map((o) => 'objectifId ' + o.id + ' : « ' + o.title + ' » (' + (o.activity && o.activity.name) + ', ' + o.level + (o.poleKey ? ' ' + o.poleKey : '') + (o.categoryKey ? '/' + o.categoryKey : '') + ', échéance ' + o.endDate + ')').join(' | ') || 'aucun'; } catch (e) { return 'illisibles'; }
 }
-function modeleCtx(m) { return m ? 'Fiche de modèle ouverte chez l\'utilisateur (non enregistrée) : ' + JSON.stringify(m) + '.' : 'Aucune fiche de modèle n\'est ouverte : pour une demande de modèle, créez-le (nouveau:true), ne dites jamais que vous ne pouvez pas.'; }
+function modeleCtx(m) { return 'SORTIE MINIMALE : une phrase de confirmation de 15 mots au plus, puis la ligne ACTIONS en JSON compact (sans espaces ni retours à la ligne), rien d\'autre. ' + (m ? 'Fiche de modèle ouverte chez l\'utilisateur (non enregistrée) : ' + JSON.stringify(m) + '.' : 'Aucune fiche de modèle n\'est ouverte : pour une demande de modèle, créez-le (nouveau:true), ne dites jamais que vous ne pouvez pas.'); }
 function systemPrompt(userId, volet, tz, modele) {
   const now = localNow(tz);
   const acts = activitiesOf(userId).map((a) => a.name + ' (activityId ' + a.id + ' ; pôles/secteurs : ' + (catsOf(a.id).join(', ') || 'aucun') + ')').join(' | ') || 'aucune';
@@ -239,7 +239,7 @@ function parseActions(userId, raw, tz) {
       }
     } catch (e) { /* proposition écartée */ }
   });
-  return { text: notes.length ? (text + ' ' + notes.join(' ')).trim() : text, proposals: out.length ? out : null };
+  return { text: notes.length ? (text + ' ' + notes.join(' ')).trim() : text, proposals: out.length ? out : null, erreurs: notes.length };
 }
 
 // Valide (ou refuse) UNE proposition d'un message de Noèsis : seul moment où quelque chose est écrit, au nom du compte, par les routes et fonctions de l'app.
@@ -305,9 +305,9 @@ async function tour(userId, volet, uid, text, files, mine, rawTz) {
   try {
     const tz = tzOf(rawTz), sys = systemPrompt(userId, volet, tz, null), t0 = Date.now();
     // Tour simple (hors Graphique, sans pièce jointe, message court) : modèle rapide d'abord ; repli sur le fort si la réponse est vide ou si les actions annoncées sont illisibles.
-    const fm = aimodels.fastModelRaw(), rapide = volet !== 'graphique' && !files.length && text.length <= 400 && fm && fm !== 'off';
+    const fm = aimodels.fastModelRaw(), rapide = !files.length && text.length <= 400 && fm && fm !== 'off';
     let full = '', parsed = null;
-    if (rapide) { try { full = await callModel(userId, sys, merged, fm); parsed = parseActions(userId, full, tz); if (!parsed.text || (/ACTIONS\s*:/.test(full) && !(parsed.proposals && parsed.proposals.length))) parsed = null; } catch (e) { if (e && (e.aiBlocked || e.aiUnsupported)) throw e; parsed = null; } }
+    if (rapide) { try { full = await callModel(userId, sys, merged, fm); parsed = parseActions(userId, full, tz); if (!parsed.text || (/ACTIONS\s*:/.test(full) && !(parsed.proposals && parsed.proposals.length)) || parsed.erreurs) parsed = null; } catch (e) { if (e && (e.aiBlocked || e.aiUnsupported)) throw e; parsed = null; } }
     if (!parsed) { full = await callModel(userId, sys, merged); parsed = parseActions(userId, full, tz); }
     console.log('[discussion-noesis] tour ' + volet + ' : ' + (Date.now() - t0) + ' ms au total' + (rapide ? (parsed && full ? '' : '') : ' (modèle fort d\'emblée)'));
     const reply = parsed.text;
