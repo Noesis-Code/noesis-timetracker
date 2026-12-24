@@ -1553,7 +1553,7 @@
           flash('Questrade est connecté.');
           return S.broker && S.broker.connected ? sync() : null;
         }
-        flash(RETURN_MSG[reason] || RETURN_MSG.failed, true, true);
+        flash(Object.prototype.hasOwnProperty.call(RETURN_MSG, reason) ? RETURN_MSG[reason] : RETURN_MSG.failed, true, true);
       });
     }
   }

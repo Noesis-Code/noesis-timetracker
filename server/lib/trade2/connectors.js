@@ -26,10 +26,12 @@ function parseTokenResponse(j, now) {
 
 // Client HTTP de production. Ne lève que pour une panne réseau, avec un message SANS URL (le jeton est dans l'URL du renouvellement).
 // TEST SEULEMENT : TRADE2_TEST_QT_ORIGIN (ex. http://127.0.0.1:4010) envoie les requêtes, une fois validées par le garde-fou, vers un FAUX Questrade local.
-// Inactive en production (NODE_ENV=production ou Railway) et limitée à une adresse locale : jamais un hôte réel.
+// Inactive en production (NODE_ENV=production ou Railway), si TRADE2_BROKER=questrade est explicite, si le serveur écoute sur une interface publique, et limitée à une adresse locale : jamais un hôte réel.
 function testOrigin(env) {
   const o = env && env.TRADE2_TEST_QT_ORIGIN;
-  if (!o || env.NODE_ENV === 'production' || env.RAILWAY_ENVIRONMENT_NAME) return null;
+  if (!o || env.NODE_ENV === 'production' || env.RAILWAY_ENVIRONMENT_NAME || env.TRADE2_BROKER === 'questrade') return null;
+  const host = env.NOESIS_HOST || (env.PORT ? '0.0.0.0' : 'localhost'); // même règle que server/index.js : interface publique = variable ignorée
+  if (!['localhost', '127.0.0.1', '::1'].includes(host)) return null;
   try { const u = new URL(o); return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') ? u.origin : null; } catch (e) { return null; }
 }
 function createFetchHttp({ fetchImpl = globalThis.fetch, timeoutMs = 20000, env = process.env } = {}) {

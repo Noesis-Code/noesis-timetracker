@@ -133,8 +133,6 @@ const noSecret = (r, extra) => { const all = (r.loc || '') + r.text; return ![CO
     r = await cb('o1', 'code=' + CODE + '&state=' + st2);
     assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0 && nStates('o2') === 1, 'state d’un autre compte refusé (et son départ reste valable pour lui)');
     // un seul départ chez o1 ? non : o1 en a zéro ; test du state absent avec le départ d'o2 : o1 n'a rien
-    r = await cb('o1', 'code=' + CODE);
-    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0, 'state absent : le départ d’un autre compte ne compte pas');
     db.prepare('DELETE FROM trade2_oauth_states').run();
 
     // ---- Expiration ----
@@ -184,14 +182,22 @@ const noSecret = (r, extra) => { const all = (r.loc || '') + r.text; return ![CO
     }
     mode = 'ok';
 
-    // ---- state absent : exactement UN départ en attente ----
-    db.prepare('DELETE FROM trade2_oauth_states').run();
-    await startUrl('o1'); calls = [];
+    // ---- state absent : TOUJOURS refusé, rien consommé ----
+    db.prepare('DELETE FROM trade2_oauth_states').run(); calls = [];
     r = await cb('o1', 'code=' + CODE);
-    assert(r.loc === '/?trade2=connected' && calls.length === 1 && nStates('o1') === 0, 'state non renvoyé : accepté avec exactement un départ en attente');
-    await startUrl('o1'); await startUrl('o1'); calls = [];
+    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0, 'sans state et sans départ : refusé');
+    await startUrl('o1');
     r = await cb('o1', 'code=' + CODE);
-    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0 && nStates('o1') === 2, 'state non renvoyé et deux départs : refusé');
+    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0 && nStates('o1') === 1, 'sans state et un seul départ en attente : refusé, départ intact');
+    await startUrl('o1'); r = await cb('o1', 'code=' + CODE);
+    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0 && nStates('o1') === 2, 'sans state et deux départs : refusé, départs intacts');
+    r = await cb('o1', 'error=access_denied');
+    assert(r.loc === '/?trade2=error&reason=denied' && nStates('o1') === 2, 'refus sans state : aucun départ en attente supprimé');
+    // attaque : la victime a un départ en attente, l'attaquant lui fait ouvrir un retour avec SON code, sans state
+    db.prepare('DELETE FROM trade2_oauth_states').run(); await startUrl('o1');
+    await call('o1', 'POST', '/api/trade2/broker/token', { token: 'victim-token-abcdefghij0123456' }); calls = [];
+    r = await cb('o1', 'code=ATTACKER-code-0123456789abcdef');
+    assert(r.loc === '/?trade2=error&reason=expired' && calls.length === 0 && tokens.get('o1') === 'victim-token-abcdefghij0123456' && nStates('o1') === 1, 'attaque (code étranger sans state, départ de la victime en attente) : refusée, jeton de la victime inchangé');
     db.prepare('DELETE FROM trade2_oauth_states').run();
     for (let i = 0; i < 8; i++) await startUrl('o1');
     assert(nStates('o1') === 5, 'au plus 5 départs en attente par compte');
@@ -237,7 +243,7 @@ const noSecret = (r, extra) => { const all = (r.loc || '') + r.text; return ![CO
     assert(!accepted({ url: P(ok).replace('login.questrade.com', 'login.evil.example.com') }) && !accepted({ url: P(ok).replace('https:', 'http:') }), 'garde-fou : autre hôte et http refusés');
 
     // ---- Adresse de test : inactive en production, locale seulement ----
-    assert(K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010' }) === 'http://127.0.0.1:4010' && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', NODE_ENV: 'production' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', RAILWAY_ENVIRONMENT_NAME: 'staging' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://evil.example.com' }) === null && K.testOrigin({}) === null, 'variable de test : inactive en production et sur Railway, adresse locale seulement');
+    assert(K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010' }) === 'http://127.0.0.1:4010' && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', TRADE2_BROKER: 'questrade' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', PORT: '3000' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', NOESIS_HOST: '0.0.0.0' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', NODE_ENV: 'production' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010', RAILWAY_ENVIRONMENT_NAME: 'staging' }) === null && K.testOrigin({ TRADE2_TEST_QT_ORIGIN: 'http://evil.example.com' }) === null && K.testOrigin({}) === null, 'variable de test : inactive en production, sur Railway, avec TRADE2_BROKER=questrade et sur interface publique, adresse locale seulement');
     let hit = null;
     await K.createFetchHttp({ env: { TRADE2_TEST_QT_ORIGIN: 'http://127.0.0.1:4010' }, fetchImpl: async (u) => { hit = u; return { status: 200, headers: { get: () => null }, json: async () => ({}) }; } })({ url: P(ok) });
     assert(hit && hit.startsWith('http://127.0.0.1:4010/oauth2/token?'), 'variable de test : requête validée puis envoyée au faux Questrade local');

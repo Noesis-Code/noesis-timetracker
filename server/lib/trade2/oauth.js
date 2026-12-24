@@ -1,5 +1,5 @@
 // Trade 2, lot 9 : connexion à Questrade PAR BOUTON (OAuth 2.0, code d'autorisation), EN PLUS du collage manuel du jeton (qui reste le repli).
-// Flux : GET /broker/oauth/start -> { url } (adresse d'autorisation Questrade) ; Questrade renvoie l'utilisateur à TRADE2_QT_REDIRECT_URI avec `code` (et `state`) ;
+// Flux : GET /broker/oauth/start -> { url } (adresse d'autorisation Questrade) ; Questrade renvoie l'utilisateur à TRADE2_QT_REDIRECT_URI avec `code` (et `state`, toujours exigé) ;
 // GET /broker/oauth/callback échange le code côté serveur (connecteur Questrade, garde-fou lecture seule), enregistre le jeton chiffré, puis redirige sans AUCUN secret dans l'adresse.
 // Configuration : TRADE2_QT_CLIENT_ID (clé publique de l'application du API Centre) et TRADE2_QT_REDIRECT_URI (adresse de retour EXACTE enregistrée chez Questrade ;
 // jamais déduite de l'en-tête Host). Sans elles : flux indisponible, le collage du jeton reste. Le `state` n'est stocké que haché (SHA-256), usage unique, 10 min.
@@ -43,17 +43,13 @@ function start(userId, env = process.env, now = Date.now()) {
   return { url: AUTHORIZE_URL + '?' + q.toString() };
 }
 
-// Consomme (usage unique) le départ de CET utilisateur. `state` fourni : il doit correspondre (haché), être de ce compte et non expiré.
-// `state` absent (Questrade peut ne pas le renvoyer) : accepté seulement s'il existe exactement UN départ en attente non expiré pour ce compte.
+// Consomme (usage unique) le départ de CET utilisateur. Le `state` est TOUJOURS exigé (haché, de ce compte, non expiré) : sans lui, rien n'est consommé ni supprimé
+// (un retour sans state permettrait de poser le code d'un tiers sur la session d'une victime ayant un départ en attente).
 function consume(userId, state, now = Date.now()) {
   purge(now);
-  if (state !== undefined && state !== null && state !== '') {
-    if (typeof state !== 'string' || !STATE_RE.test(state)) return false;
-    const row = db.prepare('SELECT id FROM trade2_oauth_states WHERE stateHash = ? AND userId = ?').get(hash(state), userId);
-    return !!row && Number(db.prepare('DELETE FROM trade2_oauth_states WHERE id = ?').run(row.id).changes) === 1;
-  }
-  const rows = db.prepare('SELECT id FROM trade2_oauth_states WHERE userId = ?').all(userId);
-  return rows.length === 1 && Number(db.prepare('DELETE FROM trade2_oauth_states WHERE id = ?').run(rows[0].id).changes) === 1;
+  if (typeof state !== 'string' || !STATE_RE.test(state)) return false;
+  const row = db.prepare('SELECT id FROM trade2_oauth_states WHERE stateHash = ? AND userId = ?').get(hash(state), userId);
+  return !!row && Number(db.prepare('DELETE FROM trade2_oauth_states WHERE id = ?').run(row.id).changes) === 1;
 }
 const clear = (userId) => { db.prepare('DELETE FROM trade2_oauth_states WHERE userId = ?').run(userId); };
 
@@ -61,8 +57,8 @@ const clear = (userId) => { db.prepare('DELETE FROM trade2_oauth_states WHERE us
 // `connector` : connecteur du courtier (méthode exchangeCode) fourni par la route.
 async function complete(userId, q, connector, env = process.env, now = Date.now()) {
   const query = q || {};
-  if (query.error !== undefined) { // refus de l'utilisateur chez Questrade : le départ correspondant est retiré
-    try { consume(userId, typeof query.state === 'string' ? query.state : undefined, now); } catch (e) { /* sans importance */ }
+  if (query.error !== undefined) { // refus de l'utilisateur chez Questrade : le départ correspondant (state valide) est retiré ; sans state, aucun départ n'est touché
+    try { consume(userId, query.state, now); } catch (e) { /* sans importance */ }
     return { ok: false, reason: 'denied' };
   }
   const cfg = config(env);
