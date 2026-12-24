@@ -27,8 +27,12 @@ function get(userId, activityId) {
 // document partiel reste accepté) ; les références doivent exister et la hiérarchie ne doit pas boucler. Renvoie un message d'erreur ou null.
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const str = (x, min, max) => typeof x === 'string' && x.trim().length >= min && x.length <= max;
-function validateOrg(doc, memberIds, oldUids) {
+function validateOrg(doc, memberIds, oldUids, oldHeritier) {
   const ents = new Set(), sites = new Set(), people = new Map(), uids = new Set();
+  if ('heritier' in doc && doc.heritier !== '' && doc.heritier !== null) { // héritier désigné : membre de l'activité qui reprend le module si le compte de la Direction est supprimé
+    if (!str(doc.heritier, 1, 40)) return 'Héritier invalide.';
+    if (memberIds && !memberIds.has(doc.heritier) && doc.heritier !== oldHeritier) return 'L’héritier doit être membre de l’activité.';
+  }
   if ('ENT' in doc) {
     if (!Array.isArray(doc.ENT) || doc.ENT.length > 100) return 'Entreprises invalides.';
     for (const e of doc.ENT) {
@@ -64,6 +68,8 @@ function validateOrg(doc, memberIds, oldUids) {
         uids.add(p.uid);
       }
       if (p.ro !== undefined && p.ro !== '' && p.ro !== 'vis') return 'Droit de l’employé invalide.';
+      if (p.ancien !== undefined && typeof p.ancien !== 'boolean') return 'Statut d’ancien employé invalide.'; // fiche conservée après le départ de l'employé (compte supprimé ou parti)
+      if (p.ancienDate !== undefined && (typeof p.ancienDate !== 'string' || p.ancienDate.length > 40)) return 'Date de départ invalide.';
       people.set(p.id, p);
     }
     for (const p of doc.P) {
@@ -95,7 +101,7 @@ function put(userId, activityId, doc, baseVersion) {
   if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
   const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
-  const bad = validateOrg(doc, members, oldUids);
+  const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
   let json;
   try { json = JSON.stringify(doc); } catch (e) { return { ok: false, status: 400, error: 'Document invalide.' }; }
@@ -322,4 +328,107 @@ function op(userId, activityId, name, body) {
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 
-module.exports = { get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };
+// ---- Invitation d'un employé par lien (24 déc. 2026) : jeton à usage unique, HACHÉ en base (jamais le jeton lui-même), 7 jours, lié à (activité, fiche), révocable. ----
+// Le mécanisme activity_invites vise un pseudo précis (toUserId obligatoire) : il ne convient pas à un lien ; table dédiée, sans donnée personnelle (empreinte, identifiant de fiche, dates).
+db.exec(`CREATE TABLE IF NOT EXISTS management_invites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tokenHash TEXT NOT NULL UNIQUE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  personId TEXT NOT NULL,
+  createdBy TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  createdAt TEXT NOT NULL,
+  expiresAt TEXT NOT NULL,
+  usedAt TEXT,
+  revokedAt TEXT
+)`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_mgmt_invites_act ON management_invites(activityId, personId)');
+const INVITE_DAYS = 7;
+const hashToken = (t) => require('crypto').createHash('sha256').update(String(t)).digest('hex');
+
+function ownerRow(activityId) {
+  const owner = docOwner(activityId);
+  const row = owner ? db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(owner, activityId) : null;
+  return { owner, row, doc: row ? parse(row.doc) : null };
+}
+
+// Direction seulement (vérifié par la route). Renvoie { ok, token, expiresAt } | { ok:false, status, error }. Un nouveau lien remplace (révoque) les liens en attente de la même fiche.
+function inviteCreate(userId, activityId, personId) {
+  if (typeof personId !== 'string' || !personId) return bad(400, 'Fiche invalide.');
+  const { doc } = ownerRow(activityId);
+  const p = people(doc).find((x) => x.id === personId);
+  if (!p) return bad(404, 'Fiche introuvable.');
+  if (p.ancien) return bad(409, 'Cette fiche est celle d’un ancien employé.');
+  if (p.uid) return bad(409, 'Cette fiche est déjà reliée à un compte.');
+  const now = new Date(), token = require('crypto').randomBytes(32).toString('base64url'), exp = new Date(now.getTime() + INVITE_DAYS * 864e5).toISOString();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('DELETE FROM management_invites WHERE expiresAt < ?').run(new Date(now.getTime() - 30 * 864e5).toISOString()); // ménage : liens échus depuis plus de 30 jours
+    db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND personId = ? AND usedAt IS NULL AND revokedAt IS NULL').run(now.toISOString(), activityId, personId);
+    db.prepare('INSERT INTO management_invites (tokenHash, activityId, personId, createdBy, createdAt, expiresAt) VALUES (?, ?, ?, ?, ?, ?)').run(hashToken(token), activityId, personId, userId, now.toISOString(), exp);
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+  return { ok: true, token, expiresAt: exp };
+}
+
+function inviteRevoke(activityId, personId) {
+  const r = db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND personId = ? AND usedAt IS NULL AND revokedAt IS NULL').run(new Date().toISOString(), activityId, String(personId || ''));
+  return { ok: true, revoked: Number(r.changes) || 0 };
+}
+
+// Le compte connecté utilise le lien : membre de l'activité à portée « aucune » ('-' : ni objectifs, ni chrono, ni classement, ni Communauté), fiche reliée, jeton consommé, le tout en une transaction.
+function inviteAccept(userId, token) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 200) return bad(404, 'Lien d’invitation introuvable.');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const inv = db.prepare('SELECT * FROM management_invites WHERE tokenHash = ?').get(hashToken(token));
+    const fail = (st, msg) => { db.exec('ROLLBACK'); return bad(st, msg); };
+    if (!inv) return fail(404, 'Lien d’invitation introuvable.');
+    if (inv.revokedAt) return fail(410, 'Ce lien a été révoqué par la Direction.');
+    if (inv.usedAt) return fail(410, 'Ce lien a déjà été utilisé.');
+    if (inv.expiresAt < new Date().toISOString()) return fail(410, 'Ce lien a expiré. Demandez-en un nouveau à la Direction.');
+    const act = db.prepare('SELECT id, active FROM activities WHERE id = ?').get(inv.activityId);
+    if (!act || !act.active) return fail(404, 'Cette activité n’existe plus.');
+    const { owner, row, doc } = ownerRow(inv.activityId);
+    const P = people(doc), p = P.find((x) => x.id === inv.personId);
+    if (!row || !p) return fail(404, 'Cette fiche n’existe plus.');
+    if (p.uid || p.ancien) return fail(409, 'Cette fiche est déjà reliée à un compte.');
+    if (responsables.isManager(userId, inv.activityId)) return fail(409, 'Votre compte dirige déjà cette activité : il ne peut pas être relié à une fiche d’employé.');
+    if (P.some((x) => x.uid === userId)) return fail(409, 'Votre compte est déjà relié à une autre fiche de cette activité.');
+    const now = new Date().toISOString();
+    if (!isMember(userId, inv.activityId)) {
+      const u = db.prepare('SELECT theme FROM users WHERE id = ?').get(userId);
+      const palette = require('./theme').paletteFor(u && u.theme), n = db.prepare('SELECT COUNT(*) AS n FROM activity_members WHERE activityId = ?').get(inv.activityId).n;
+      db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(inv.activityId, userId, palette[n % palette.length], now);
+      require('./portee').poserALAcceptation(inv.activityId, userId, require('./portee').AUCUNE, inv.createdBy); // portée '-' : l'employé ne voit RIEN d'autre de l'activité
+    } // déjà membre (compte existant de l'activité) : sa portée actuelle n'est jamais réduite en silence
+    p.uid = userId;
+    db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), row.version + 1, now, owner, inv.activityId);
+    db.prepare('UPDATE management_invites SET usedAt = ? WHERE id = ?').run(now, inv.id);
+    db.exec('COMMIT');
+    return { ok: true, activityId: inv.activityId };
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+
+// Départ d'un salarié (compte supprimé, activité quittée ou membre exclu) : sa fiche est CONSERVÉE, le lien `uid` retiré, statut « ancien employé » (l'employeur peut la supprimer).
+// À appeler dans la transaction de l'appelant. Tous les documents de l'activité (propriétaire actuel ou ancien) sont examinés ; ne lève jamais.
+function detachAccount(activityId, userId) {
+  try {
+    const rows = db.prepare('SELECT userId, doc, version FROM management_act_docs WHERE activityId = ?').all(activityId), day = new Date().toISOString().slice(0, 10), now = new Date().toISOString();
+    rows.forEach((r) => {
+      const doc = parse(r.doc), hit = people(doc).filter((x) => x.uid === userId);
+      if (!hit.length) return;
+      hit.forEach((x) => { delete x.uid; x.ancien = true; x.ancienDate = day; });
+      db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), r.version + 1, now, r.userId, activityId);
+    });
+    db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND createdBy = ? AND usedAt IS NULL AND revokedAt IS NULL').run(new Date().toISOString(), activityId, userId);
+  } catch (e) { console.warn('[management] detachAccount :', e.message); }
+}
+
+// Héritier désigné (champ `heritier` du document) du compte qui part : renvoie son uid s'il est encore membre de l'activité (le partant doit déjà en être retiré), sinon null.
+function heritierOf(activityId, fromUserId) {
+  const r = db.prepare('SELECT doc FROM management_act_docs WHERE userId = ? AND activityId = ?').get(fromUserId, activityId);
+  const h = r && parse(r.doc) && parse(r.doc).heritier;
+  return typeof h === 'string' && h && h !== fromUserId && isMember(h, activityId) ? h : null;
+}
+
+module.exports = { inviteCreate, inviteAccept, inviteRevoke, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };

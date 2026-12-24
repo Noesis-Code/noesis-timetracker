@@ -16,7 +16,7 @@ function sharedActivitiesForUser(userId, period, refDate, tz) {
     WHERE m.userId = ?
       AND (SELECT COUNT(*) FROM activity_members m2 WHERE m2.activityId = a.id) >= 2
     ORDER BY a.id
-  `).all(userId);
+  `).all(userId).filter((a) => !require('./portee').sansAcces(userId, a.activityId)); // employé invité par lien Management : rien de la Communauté de l'activité
 
   const memberStmt = db.prepare(`
     SELECT u.id AS userId, u.name AS name, am.color AS color,

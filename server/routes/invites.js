@@ -92,6 +92,7 @@ router.post('/invites/:id/accept', (req, res) => {
 
       // Il n'est plus membre de l'activité fusionnée.
       db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(mergeActivityId, userId);
+      require('../lib/management').detachAccount(mergeActivityId, userId); // salarié relié à une fiche Management : fiche conservée, « ancien employé »
 
       const remaining = db.prepare('SELECT userId FROM activity_members WHERE activityId = ? ORDER BY joinedAt ASC').all(mergeActivityId);
       if (remaining.length === 0) {

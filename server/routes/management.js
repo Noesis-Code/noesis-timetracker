@@ -44,4 +44,30 @@ router.post('/management/op', requireAuth, (req, res) => {
   res.json({ version: out.version, doc: out.doc, me: out.me });
 });
 
+// Invitation d'un employé par lien (Direction seulement) : jeton haché en base, 7 jours, à usage unique, révocable. Le jeton n'est jamais journalisé.
+router.post('/management/invite', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const x = resolve(req, res, b.activityId); if (!x) return;
+  if (x.r.role !== 'dir') return forbidden(res);
+  const out = m.inviteCreate(req.userId, x.id, b.personId);
+  if (!out.ok) return res.status(out.status).json({ error: out.error });
+  res.set('Cache-Control', 'no-store');
+  const base = process.env.APP_BASE_URL ? String(process.env.APP_BASE_URL).replace(/\/+$/, '') : process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : req.protocol + '://' + req.get('host');
+  res.status(201).json({ token: out.token, url: base + '/?mgmtInvite=' + out.token, expiresAt: out.expiresAt });
+});
+
+router.post('/management/invite/revoke', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const x = resolve(req, res, b.activityId); if (!x) return;
+  if (x.r.role !== 'dir') return forbidden(res);
+  res.json(m.inviteRevoke(x.id, b.personId));
+});
+
+// Le compte connecté (créé ou existant) utilise le lien reçu : pas de resolve() (il n'a encore aucun accès).
+router.post('/management/invite/accept', requireAuth, (req, res) => {
+  const out = m.inviteAccept(req.userId, (req.body || {}).token);
+  if (!out.ok) return res.status(out.status).json({ error: out.error });
+  res.json({ ok: true, activityId: out.activityId });
+});
+
 module.exports = router;

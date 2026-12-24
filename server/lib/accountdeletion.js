@@ -52,6 +52,7 @@ function deleteAccountData(user) {
     memberships.forEach((m) => {
       const activity = db.prepare('SELECT * FROM activities WHERE id = ?').get(m.activityId);
       if (!activity) return;
+      if (tableExists('management_act_docs')) require('./management').detachAccount(m.activityId, user.id); // salarié relié à une fiche : fiche conservée, « ancien employé »
 
       const remaining = db.prepare('SELECT COUNT(*) AS n FROM activity_members WHERE activityId = ?').get(m.activityId).n;
 
@@ -59,8 +60,10 @@ function deleteAccountData(user) {
         if (activity.ownerId === user.id) {
           // Plus ancien responsable d'activité (portee.js) ; supprimer son compte ne se refuse jamais : à défaut, le membre restant le plus ancien.
           const next = db.prepare('SELECT userId FROM activity_members WHERE activityId = ? ORDER BY joinedAt ASC LIMIT 1').get(m.activityId);
-          const heir = portee.successeur(m.activityId, user.id) || (next ? next.userId : null);
+          const designe = tableExists('management_act_docs') ? require('./management').heritierOf(m.activityId, user.id) : null; // héritier désigné par la Direction dans le module Management (membre de l'activité)
+          const heir = designe || portee.successeur(m.activityId, user.id) || (next ? next.userId : null);
           db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(heir, m.activityId);
+          if (designe) db.prepare('INSERT OR IGNORE INTO activity_managers (activityId, userId, addedBy, addedAt) VALUES (?, ?, ?, ?)').run(m.activityId, designe, null, now); // l'héritier devient aussi responsable d'activité
           if (heir && tableExists('management_act_docs')) require('./management').transferDoc(m.activityId, user.id, heir); // le document Management suit le propriétaire
         }
         return;

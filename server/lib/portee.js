@@ -88,6 +88,13 @@ function managed(userId, activityId) {
   roots.activityId = id;
   return make(false, roots);
 }
+// Membre sans AUCUNE portée de travail (ligne '-' seule, ex. employé invité par lien Management) : il ne voit ni objectifs, ni chrono, ni classement, ni Communauté de l'activité. Propriétaire et responsables : jamais.
+function sansAcces(userId, activityId) {
+  const id = Number(activityId);
+  if (!isMember(userId, id)) return false;
+  const s = scope(userId, id);
+  return !s.all && s.roots.length === 0;
+}
 const estResponsable = (userId, activityId) => { const m = managed(userId, activityId); return m.all || m.roots.length > 0; };
 
 // Filtre commun : liste d'objets portant une clé de catégorie -> ne garde que ce que la portée couvre (null = « sans catégorie » : portée activité seulement).
@@ -310,4 +317,4 @@ function oublier(activityId, userId) {
   db.prepare('DELETE FROM activity_managers WHERE activityId = ? AND userId = ?').run(Number(activityId), userId);
 }
 
-module.exports = { croise, membresVisibles, successeur, exigerSuccesseur, oublier, peutLireTache, exigerModificationTache, estPartagee, peutEcrireTache, exigerEcritureTache, filterTasks, objectifVisible, exigerObjectif, ACTIVITE, AUCUNE, migrer, scope, managed, estResponsable, isActivityManager, filterByKey, checkChoice, membresDe, membres, ajouter, retirer, peutInviter, poserALAcceptation, levelOf, expand };
+module.exports = { sansAcces, croise, membresVisibles, successeur, exigerSuccesseur, oublier, peutLireTache, exigerModificationTache, estPartagee, peutEcrireTache, exigerEcritureTache, filterTasks, objectifVisible, exigerObjectif, ACTIVITE, AUCUNE, migrer, scope, managed, estResponsable, isActivityManager, filterByKey, checkChoice, membresDe, membres, ajouter, retirer, peutInviter, poserALAcceptation, levelOf, expand };

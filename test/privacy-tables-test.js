@@ -172,6 +172,7 @@ P.capitale_versements = { cols: ['userId'], erase: 'cascade', exp: 'capitale' };
 P.capitale_prefs = { cols: ['userId'], erase: 'cascade', exp: 'capitale' }; // Capitale lot 5 : réglages globaux (arrondi, période, couleur, activités liées)
 P.management_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // ancien document JSON du compte entreprise (repris par la première activité qui enregistre)
 P.management_act_docs = { cols: ['userId'], erase: 'cascade', exp: 'management' }; // module Management : un document JSON par activité
+P.management_invites = { cols: ['createdBy'], erase: 'cascade', exp: 'NON: lien d\'invitation d\'un employé : empreinte SHA-256 du jeton, identifiant de fiche et dates, aucune donnée personnelle (vidée des sauvegardes)' };
 P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: empreinte SHA-256 d\'un fil de courriel refusé (90 jours), aucun contenu lisible' };
 // Tables sans aucune colonne qui désigne un compte (contenu d'activité, journaux globaux, jetons de webhooks...).
 const NON_PERSONAL = new Set(['task_share_pct_migre', 'hour_allocations_migration', 'task_share_minutes','activities_rebuild', 'activity_billing_cycles', 'activity_goal_categories', 'activity_goal_plans', 'activity_offre1',

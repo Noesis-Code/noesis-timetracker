@@ -438,6 +438,9 @@ function buildUserExport(userId) {
   const management = has('management_act_docs') || has('management_docs')
     ? [].concat(has('management_act_docs') ? rows('SELECT activityId, doc, version, updatedAt FROM management_act_docs WHERE userId = ? ORDER BY activityId', userId) : [], has('management_docs') ? rows('SELECT NULL AS activityId, doc, version, updatedAt FROM management_docs WHERE userId = ?', userId) : []).map(mgmtParse)
     : [];
+  // Employé relié à une fiche Management par un lien d'invitation : SA fiche seulement (jamais le reste du document de l'employeur).
+  const managementFiche = has('management_act_docs') ? rows('SELECT d.activityId, d.doc FROM management_act_docs d JOIN activity_members m ON m.activityId = d.activityId AND m.userId = ? WHERE d.userId != ?', userId, userId)
+    .map((r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } const f = doc && Array.isArray(doc.P) ? doc.P.find((x) => x && x.uid === userId) : null; return f ? { activityId: r.activityId, fiche: f } : null; }).filter(Boolean) : [];
   // Module « Horaire » (données du personnel saisies par le gestionnaire, Loi 25) : réglages durables seulement. Horaire généré, quarts,
   // rotation, disponibilités, congés et couverts ne sont jamais stockés (mémoire seule, server/lib/horaire-ephemere.js) ni exportés.
   const horaire = has('horaire_employees') ? {
@@ -595,6 +598,7 @@ function buildUserExport(userId) {
     trade2,
     capitale,
     management,
+    managementFiche,
   };
 }
 

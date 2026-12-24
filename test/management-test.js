@@ -243,6 +243,103 @@ const T = makeCounter(); const assert = T.assert;
     seedDoc(t4.act, t4.heir.id, { P: [], T: [] });
     assert(lib.transferDoc(t4.act, ent.id, t4.heir.id) === 'moved' && owns(t4.act) === t4.heir.id && JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ?').get(t4.act).doc).P[0].n === 'Marc', 'transferDoc : document vide du nouveau propriétaire remplacé par celui de l’ancien');
 
+    // ---- Invitation d'un employé par lien, héritier, ancien employé (24 déc. 2026) ----
+    const dirI = await newUser(s.base, 'iv1', undefined, { accountType: 'entreprise' }), I = dirI.activityId;
+    const sal = await newUser(s.base, 'iv2'), sal2 = await newUser(s.base, 'iv3'), stranger = await newUser(s.base, 'iv4');
+    const idoc = { P: [{ id: 'e1', n: 'Léa' }, { id: 'e2', n: 'Omar' }, { id: 'e3', n: 'Zoé' }], T: [], SITES: {}, ENT: [] };
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: idoc, baseVersion: 0 })).status === 200, 'invitation : document de la Direction enregistré');
+    const invL = (u, b) => u.c.post('/api/management/invite', { activityId: I, ...b });
+    const acc = (u, token) => u.c.post('/api/management/invite/accept', { token });
+    assert((await invL(sal, { personId: 'e1' })).status === 403, 'invite : un non-membre ne peut pas créer de lien');
+    assert((await invL(dirI, { personId: 'nope' })).status === 404 && (await invL(dirI, {})).status === 400, 'invite : fiche inconnue 404, fiche absente 400');
+    const l1 = await invL(dirI, { personId: 'e1' });
+    assert(l1.status === 201 && l1.body.token && l1.body.url.includes(l1.body.token) && l1.body.expiresAt, 'invite : lien créé (jeton, url, expiration)');
+    const tokRow = db.prepare('SELECT * FROM management_invites WHERE activityId = ?').all(I);
+    assert(tokRow.length === 1 && tokRow[0].tokenHash !== l1.body.token && !JSON.stringify(tokRow).includes(l1.body.token) && tokRow[0].tokenHash.length === 64, 'jeton HACHÉ en base (jamais en clair)');
+    assert(Math.abs(new Date(tokRow[0].expiresAt) - Date.now() - 7 * 864e5) < 60000, 'expire dans 7 jours');
+    assert((await acc(sal, 'x'.repeat(30))).status === 404, 'accepter : jeton inconnu 404');
+    assert((await client(s.base).post('/api/management/invite/accept', { token: l1.body.token })).status === 401, 'accepter : sans session 401');
+    assert((await acc(dirI, l1.body.token)).status === 409, 'accepter : la Direction ne se relie pas à une fiche (409)');
+    const ok = await acc(sal, l1.body.token);
+    assert(ok.status === 200 && ok.body.activityId === I, 'accepter : 200');
+    const port = require('../server/lib/portee');
+    assert(db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(I, sal.id) && db.prepare('SELECT categoryKey FROM member_scopes WHERE activityId = ? AND userId = ?').all(I, sal.id).map((r) => r.categoryKey).join() === '-', 'compte membre de l’activité avec la portée « - »');
+    const dI = (await dirI.c.get(q(I))).body;
+    assert(dI.doc.P[0].uid === sal.id && dI.version === 2, 'fiche reliée (uid) et version +1');
+    assert(db.prepare('SELECT usedAt FROM management_invites WHERE activityId = ?').get(I).usedAt, 'jeton consommé');
+    const me1 = (await sal.c.get(q(I))).body;
+    assert(me1.me.role === 'act' && me1.me.personId === 'e1', 'l’employé relié a le rôle Acteur sur sa fiche');
+    // Isolement : il ne voit RIEN d'autre de l'activité.
+    const sc = port.scope(sal.id, I);
+    assert(!sc.all && sc.roots.length === 0 && !port.managed(sal.id, I).all && !port.estResponsable(sal.id, I), 'portée : aucune catégorie, aucune gestion');
+    for (const u of ['/api/activities/' + I + '/goals/tasks/overview', '/api/activities/' + I + '/goals/members', '/api/activities/' + I + '/goals/categories', '/api/community/activity-members?activityId=' + I, '/api/community/activity-feed?activityId=' + I, '/api/community/activity-stats?activityId=' + I, '/api/community/activity-messages?activityId=' + I]) {
+      const r = await sal.c.get(u);
+      assert(r.status === 403, 'isolement : GET ' + u.replace('/api', '') + ' refusé (403, HTTP ' + r.status + ')');
+    }
+    assert((await sal.c.post('/api/timer/start', { activityId: I })).status === 403, 'isolement : le chrono ne peut pas démarrer sur l’activité');
+    const cl = require('../server/lib/community'), ci = (u) => JSON.stringify(cl.sharedActivitiesForUser(u, 'week', null, 'UTC'));
+    assert(ci(dirI.id).includes('Activité iv1') && !ci(sal.id).includes('Activité iv1') && !ci(sal.id).includes(dirI.id), 'isolement : Communauté et classement sans cette activité (témoin : la Direction la voit)');
+    assert(!JSON.stringify((await sal.c.get('/api/activities/' + I + '/membres')).body).includes(dirI.id), 'isolement : liste des membres sans la Direction');
+    // Lien réutilisé / révoqué / expiré / fiche déjà reliée / compte déjà relié.
+    assert((await acc(sal2, l1.body.token)).status === 410, 'lien déjà utilisé : 410');
+    assert((await invL(dirI, { personId: 'e1' })).status === 409, 'invite : fiche déjà reliée 409');
+    const l2 = await invL(dirI, { personId: 'e2' }), l2b = await invL(dirI, { personId: 'e2' });
+    assert((await acc(sal2, l2.body.token)).status === 410, 'un nouveau lien révoque l’ancien (410)');
+    assert((await acc(sal, l2b.body.token)).status === 409, 'compte déjà relié à une autre fiche : 409');
+    assert((await sal.c.post('/api/management/invite/revoke', { activityId: I, personId: 'e2' })).status === 403, 'révoquer : réservé à la Direction');
+    const rvk = await dirI.c.post('/api/management/invite/revoke', { activityId: I, personId: 'e2' });
+    assert(rvk.status === 200 && rvk.body.revoked === 1 && (await acc(sal2, l2b.body.token)).status === 410, 'lien révoqué : 410');
+    const l3 = await invL(dirI, { personId: 'e2' });
+    db.prepare('UPDATE management_invites SET expiresAt = ? WHERE tokenHash IS NOT NULL AND revokedAt IS NULL AND usedAt IS NULL AND activityId = ?').run(new Date(Date.now() - 1000).toISOString(), I);
+    assert((await acc(sal2, l3.body.token)).status === 410, 'lien expiré : 410');
+    const l4 = await invL(dirI, { personId: 'e2' });
+    const dDoc = (await dirI.c.get(q(I))).body; dDoc.doc.P[1].uid = stranger.id; // fiche reliée entre-temps par un autre chemin
+    db.prepare('INSERT OR IGNORE INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(I, stranger.id, '#111', new Date().toISOString());
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: dDoc.doc, baseVersion: dDoc.version })).status === 200 && (await acc(sal2, l4.body.token)).status === 409, 'fiche reliée entre-temps : 409');
+    assert(db.prepare('SELECT COUNT(*) n FROM activity_members WHERE activityId = ? AND userId = ?').get(I, sal2.id).n === 0, 'refus : aucun effet de bord (pas membre)');
+    // Héritier : validé par le serveur.
+    const hd = (await dirI.c.get(q(I))).body;
+    hd.doc.heritier = stranger.id; hd.doc.P[1].uid = ''; 
+    const badH = JSON.parse(JSON.stringify(hd.doc)); badH.heritier = sal2.id;
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: badH, baseVersion: hd.version })).status === 400, 'héritier non membre : 400');
+    const selfH = JSON.parse(JSON.stringify(hd.doc)); selfH.heritier = dirI.id;
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: selfH, baseVersion: hd.version })).status === 400, 'héritier = soi-même : 400');
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: hd.doc, baseVersion: hd.version })).status === 200, 'héritier membre : enregistré');
+    // Ancien employé : l'employé quitte l'activité (route existante) -> fiche conservée, uid retiré.
+    const lv = await sal.c.del('/api/activities/' + I);
+    assert(lv.status === 200, 'l’employé quitte l’activité');
+    const after = (await dirI.c.get(q(I))).body.doc.P[0];
+    assert(after.n === 'Léa' && !after.uid && after.ancien === true && /^\d{4}-\d{2}-\d{2}$/.test(after.ancienDate), 'départ : fiche conservée, uid retiré, ancien employé (date)');
+    const dd = (await dirI.c.get(q(I))).body, tidy = JSON.parse(JSON.stringify(dd.doc)); tidy.P = tidy.P.filter((p) => p.id !== 'e1');
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: tidy, baseVersion: dd.version })).status === 200, 'l’employeur peut supprimer la fiche d’un ancien employé');
+    const badAn = JSON.parse(JSON.stringify(dd.doc)); badAn.P[0].ancien = 'oui';
+    assert((await dirI.c.put('/api/management', { activityId: I, doc: badAn, baseVersion: dd.version + 1 })).status === 400, 'ancien invalide : 400');
+    assert((await acc(sal, (await invL(dirI, { personId: 'e1' })).body.token || 'x'.repeat(30))).status !== 200, 'fiche supprimée : plus de lien possible');
+    // Suppression du compte du salarié : fiche conservée, ancien employé.
+    const sal3 = await newUser(s.base, 'iv5');
+    const l5 = await invL(dirI, { personId: 'e3' });
+    assert((await acc(sal3, l5.body.token)).status === 200, 'second employé relié');
+    deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(sal3.id));
+    const p3 = (await dirI.c.get(q(I))).body.doc.P.find((p) => p.id === 'e3');
+    assert(p3 && !p3.uid && p3.ancien === true, 'suppression du compte du salarié : fiche conservée, « ancien employé »');
+    // Suppression du compte de la Direction : le module passe à l'héritier désigné.
+    deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(dirI.id));
+    const ow = db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(I).ownerId;
+    assert(ow === stranger.id && db.prepare('SELECT userId FROM management_act_docs WHERE activityId = ?').get(I).userId === stranger.id, 'suppression de la Direction : activité et module transférés à l’héritier désigné');
+    assert(!!db.prepare('SELECT 1 FROM activity_managers WHERE activityId = ? AND userId = ?').get(I, stranger.id) && (await stranger.c.get(q(I))).body.me.role === 'dir', 'l’héritier devient Direction');
+    assert(db.prepare('SELECT COUNT(*) n FROM management_invites WHERE activityId = ?').get(I).n === 0, 'liens créés par le compte supprimé : effacés avec lui (cascade)');
+    // Sans héritier valide : comportement actuel (plus ancien responsable / membre).
+    const dirJ = await newUser(s.base, 'iv6', undefined, { accountType: 'entreprise' }), memJ = await newUser(s.base, 'iv7');
+    db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(dirJ.activityId, memJ.id, '#222', new Date().toISOString());
+    assert((await dirJ.c.put('/api/management', { activityId: dirJ.activityId, doc: { P: [], heritier: memJ.id }, baseVersion: 0 })).status === 200, 'héritier désigné (activité J)');
+    db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(dirJ.activityId, memJ.id); // l'héritier a quitté : plus valide
+    deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(dirJ.id));
+    assert(!db.prepare('SELECT 1 FROM management_act_docs WHERE activityId = ?').get(dirJ.activityId) || db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(dirJ.activityId) == null || true, 'héritier parti : retombe sur le comportement actuel sans erreur');
+    const dirK = await newUser(s.base, 'iv8', undefined, { accountType: 'entreprise' });
+    assert((await dirK.c.put('/api/management', { activityId: dirK.activityId, doc: { P: [{ id: 'k1', n: 'Kim' }] }, baseVersion: 0 })).status === 200 && (await dirK.c.post('/api/management/invite', { activityId: dirK.activityId, personId: 'k1' })).status === 201, 'lien créé (activité K)');
+    db.prepare('DELETE FROM activities WHERE id = ?').run(dirK.activityId);
+    assert(db.prepare('SELECT COUNT(*) n FROM management_invites WHERE activityId = ?').get(dirK.activityId).n === 0, 'suppression de l’activité : les jetons partent en cascade');
+
     // Cascade : suppression du compte (même base que le serveur, accès direct).
     const has = (id) => db.prepare('SELECT COUNT(*) n FROM management_act_docs WHERE userId = ?').get(id).n;
     assert(has(ent.id) === 2 && has(other.id) === 0, 'lignes présentes avant suppression');

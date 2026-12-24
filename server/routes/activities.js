@@ -362,6 +362,7 @@ router.post('/activities/:id/separate', (req, res) => {
     // l'activité était partagée (>= 2 membres) avant cette opération.
     if (activity.ownerId === userId) { db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(nouveauProprietaire, activity.id); require('../lib/management').transferDoc(activity.id, userId, nouveauProprietaire); } // le plus ancien responsable d'activité (portee.js)
     require('../lib/portee').oublier(activity.id, userId);
+    require('../lib/management').detachAccount(activity.id, userId); // salarié relié à une fiche Management : fiche conservée, « ancien employé »
  
     db.exec('COMMIT');
   } catch (e) {
@@ -445,6 +446,7 @@ router.delete('/activities/:id/members/:memberId', (req, res) => {
     // déclenche l'exclusion) reste forcément membre : aucun transfert de
     // propriété n'est nécessaire ici, contrairement à "Séparer".
     db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(activity.id, targetId);
+    require('../lib/management').detachAccount(activity.id, targetId); // salarié relié à une fiche Management : fiche conservée, « ancien employé »
 
     db.exec('COMMIT');
   } catch (e) {
@@ -549,6 +551,7 @@ router.post('/activities/:id/merge', (req, res) => {
     wipeGoalContent(source.id);
 
     db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(source.id, userId);
+    require('../lib/management').detachAccount(source.id, userId); // salarié relié à une fiche Management : fiche conservée, « ancien employé »
 
     // La source n'avait que moi comme membre (voir l'en-tête) : elle n'a donc
     // plus aucun membre. Même précaution que DELETE /activities/:id — si de
@@ -613,6 +616,7 @@ router.delete('/activities/:id', (req, res) => {
   try {
     // Retire l'appartenance de CET utilisateur uniquement.
     db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(activity.id, userId);
+    require('../lib/management').detachAccount(activity.id, userId); // salarié relié à une fiche Management : fiche conservée, « ancien employé »
 
     if (!keepHistory) {
       db.prepare('DELETE FROM time_entries WHERE activityId = ? AND userId = ?').run(activity.id, userId);

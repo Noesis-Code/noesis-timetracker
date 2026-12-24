@@ -13,7 +13,7 @@ const { checkEntryTimes } = require('../lib/entryguard');
 const router = express.Router();
 
 function isMember(userId, activityId) {
-  return !!db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId);
+  return !!db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId) && !require('../lib/portee').sansAcces(userId, activityId); // employé invité par lien Management : aucun enregistrement de temps
 }
 
 // Catégorie rattachée, pour l'afficher sur la carte d'historique. Un cache

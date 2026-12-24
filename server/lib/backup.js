@@ -200,7 +200,7 @@ async function snapshotDatabase(destPath) {
 // sauvegarde est abandonnée (jamais d'envoi d'une copie non nettoyée).
 const BACKUP_KEEP_HORAIRE = new Set(['horaire_migrations']);
 // Module « Management » (déc. 2026) : mêmes données du personnel, donc même traitement (documents par compte et par activité, y compris l'ancienne table).
-const BACKUP_EMPTIED_OTHER = ['management_docs', 'management_act_docs'];
+const BACKUP_EMPTIED_OTHER = ['management_docs', 'management_act_docs', 'management_invites'];
 function scrubHoraireTables(snapshotPath) {
   const db = new DatabaseSync(snapshotPath);
   try {

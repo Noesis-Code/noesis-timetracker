@@ -59,6 +59,7 @@ router.post('/timer/start', (req, res) => {
 
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activity.id, user.id);
   if (!membership) return res.status(403).json({ error: "Cette activité ne vous appartient pas." });
+  if (require('../lib/portee').sansAcces(user.id, activity.id)) return res.status(403).json({ error: "Cette activité ne vous appartient pas.", code: 'ACCES_FICHE_SEULE' }); // message déjà traduit
 
   const existing = db.prepare('SELECT * FROM running_timers WHERE userId = ?').get(user.id);
   if (existing) {

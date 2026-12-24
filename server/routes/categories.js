@@ -19,6 +19,7 @@ function requireMembership(userId, activityId) {
   if (!activity) return { error: { status: 404, body: { error: 'Activité introuvable.' } } };
   const membership = db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(activityId, userId);
   if (!membership) return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
+  if (require('../lib/portee').sansAcces(userId, activityId)) return { error: { status: 403, body: { error: 'Votre accès à cette activité se limite à votre fiche d’employé (Management).', code: 'ACCES_FICHE_SEULE' } } };
   return { activity };
 }
 
