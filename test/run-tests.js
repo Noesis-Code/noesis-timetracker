@@ -200,6 +200,7 @@ const SUITE_FILES = [
   'trade2-export-test.js',
   'trade2-v8-test.js',
   'fonctionnel-capitale.js',
+  'fonctionnel-capitale-historique.js',
   'fonctionnel-capitale-patrimoine.js',
   'fonctionnel-capitale-reglages.js',
   'fonctionnel-capitale-salarie.js',
