@@ -35,7 +35,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS noesis_discussion_lu (
 );`);
 
 const VOLETS = { 'temps-capital': 'Temps et Capital', graphique: 'Graphique', objectifs: 'Objectifs', taches: 'Tâches', client: 'Client', team: 'Team' };
-const MAX_TEXT = 2000, MAX_FILES = 3, MAX_FILE_B64 = 5 * 1024 * 1024, HISTORY = 20;
+const MAX_TEXT = 2000, MAX_FILES = 3, MAX_FILE_B64 = 5 * 1024 * 1024, HISTORY = 12;
 const MIMES = /^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/;
 const bad = (m, s) => Object.assign(new Error(m), { status: s || 400 });
 
@@ -122,18 +122,19 @@ function blocks(text, files) {
   return c;
 }
 
-async function callModel(userId, system, messages) {
+async function callModel(userId, system, messages, model) {
   // max_tokens relevé : réponse + ligne ACTIONS
-  const controller = new AbortController();
+  const t0 = Date.now(), controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), aimodels.timeoutMs('discussion'));
   try {
     const res = await aibudget.fetchAnthropic('discussion', 'https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: controller.signal,
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: aimodels.strongModel(), max_tokens: 1600, temperature: 0.3, system, messages }),
+      body: JSON.stringify({ model: model || aimodels.strongModel(), max_tokens: 1600, temperature: 0.3, system, messages }),
     }, userId);
     if (!res.ok) throw new Error('Anthropic HTTP ' + res.status);
     const body = await res.json();
+    const u = body.usage || {}; console.log('[discussion-noesis] appel ' + (model || 'fort') + ' : ' + (Date.now() - t0) + ' ms, contexte ' + (system.length + JSON.stringify(messages).length) + ' car., ' + (u.input_tokens || '?') + ' jetons entrée / ' + (u.output_tokens || '?') + ' sortie');
     const b = Array.isArray(body.content) ? body.content.find((x) => x.type === 'text') : null;
     return b ? String(b.text || '').trim() : '';
   } finally { clearTimeout(timer); }
@@ -302,7 +303,14 @@ async function tour(userId, volet, uid, text, files, mine, rawTz) {
   if (merged.length && merged[merged.length - 1].role === 'user') merged.pop(); // alternance stricte : on repart d'un dernier message de Noèsis
   merged.push({ role: 'user', content: blocks(text, files) });
   try {
-    const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz, null), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
+    const tz = tzOf(rawTz), sys = systemPrompt(userId, volet, tz, null), t0 = Date.now();
+    // Tour simple (hors Graphique, sans pièce jointe, message court) : modèle rapide d'abord ; repli sur le fort si la réponse est vide ou si les actions annoncées sont illisibles.
+    const fm = aimodels.fastModelRaw(), rapide = volet !== 'graphique' && !files.length && text.length <= 400 && fm && fm !== 'off';
+    let full = '', parsed = null;
+    if (rapide) { try { full = await callModel(userId, sys, merged, fm); parsed = parseActions(userId, full, tz); if (!parsed.text || (/ACTIONS\s*:/.test(full) && !(parsed.proposals && parsed.proposals.length))) parsed = null; } catch (e) { if (e && (e.aiBlocked || e.aiUnsupported)) throw e; parsed = null; } }
+    if (!parsed) { full = await callModel(userId, sys, merged); parsed = parseActions(userId, full, tz); }
+    console.log('[discussion-noesis] tour ' + volet + ' : ' + (Date.now() - t0) + ' ms au total' + (rapide ? (parsed && full ? '' : '') : ' (modèle fort d\'emblée)'));
+    const reply = parsed.text;
     if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
     const rt = new Date().toISOString(), echecs = creerModeles(userId, parsed); if (echecs.length) parsed.text = (parsed.text + '\n\n' + echecs.join(' ')).trim(); // Noèsis crée le modèle du début à la fin, sans écran
     const rid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, proposals, createdAt) VALUES (?,?,?,?,?,?)').run(userId, volet, 'assistant', reply, parsed.proposals ? JSON.stringify(parsed.proposals) : null, rt).lastInsertRowid;
