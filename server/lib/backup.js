@@ -199,11 +199,13 @@ async function snapshotDatabase(destPath) {
 // secure_delete + VACUUM : aucune page libérée ne garde l'ancien contenu dans le fichier envoyé. En cas d'échec, la
 // sauvegarde est abandonnée (jamais d'envoi d'une copie non nettoyée).
 const BACKUP_KEEP_HORAIRE = new Set(['horaire_migrations']);
+// Module « Management » (déc. 2026) : mêmes données du personnel, donc même traitement (documents par compte et par activité, y compris l'ancienne table).
+const BACKUP_EMPTIED_OTHER = ['management_docs', 'management_act_docs'];
 function scrubHoraireTables(snapshotPath) {
   const db = new DatabaseSync(snapshotPath);
   try {
     db.exec('PRAGMA foreign_keys = OFF; PRAGMA secure_delete = ON;');
-    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'horaire_*'").all()
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND (name GLOB 'horaire_*' OR name IN (" + BACKUP_EMPTIED_OTHER.map(() => '?').join(',') + '))').all(...BACKUP_EMPTIED_OTHER)
       .map((r) => r.name).filter((n) => !BACKUP_KEEP_HORAIRE.has(n));
     db.exec('BEGIN');
     try {
