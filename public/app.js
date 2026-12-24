@@ -15001,6 +15001,7 @@
       var outsideCancel = function (ev) {
         if (!row.isConnected) { document.removeEventListener('pointerdown', outsideCancel, true); return; }
         if (row.contains(ev.target)) return;
+        if (row.contains(document.activeElement) && _isTextInputEl(document.activeElement)) { document.activeElement.blur(); return; } // saisie en cours : un toucher à côté ne ferme que le clavier, jamais ne détruit la saisie (24 déc. 2026)
         var m = ev.target.closest && ev.target.closest('.communityMembersModal, .cmpSheetHost, [role=dialog], [aria-modal=true], .cmpDialog, .cmpConfirm');
         if (m && !m.contains(row)) return; // une fenêtre ouverte depuis la fiche (membres, catégories, confirmation) ne l'annule pas
         document.removeEventListener('pointerdown', outsideCancel, true); TMT.ui.apresToucher(function () { cancel.click(); }); // le repli attend la fin du geste : le clic atteint l'élément visé
@@ -16819,6 +16820,7 @@
     var card = $('newActivityCard'); if (!card || card.classList.contains('hidden')) return;
     if (card.contains(ev.target) || ($('addActivityBtn') && $('addActivityBtn').contains(ev.target))) return;
     if (ev.target.closest && ev.target.closest('.cmpDialog, .cmpConfirm, .communityMembersModal:not(#profileSettingsPanel)')) return;
+    if ($('newActivityName').value.trim() || card.contains(document.activeElement)) { if (_isTextInputEl(document.activeElement)) document.activeElement.blur(); return; } // saisie en cours : un toucher à côté ne ferme que le clavier, la création n'est jamais effacée (24 déc. 2026)
     TMT.ui.apresToucher(function () { // le repli attend la fin du geste : le clic atteint l'élément visé
       $('newActivityName').value = ''; newActivityColorsOpen(false); renderNewActivitySwatches();
       card.classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
