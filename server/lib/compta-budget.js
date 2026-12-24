@@ -1,7 +1,7 @@
 // Comptabilité, lot 9 « Budget et prévisions » (23 déc. 2026) : budget par catégorie et par mois, prévu contre réel, trésorerie prévue sur 8 semaines, seuil de rentabilité.
 // Principe (Gaspard, 22 déc.) : tout est CALCULÉ à partir du journal et des factures ; l'utilisateur ne saisit que ses budgets (montant par catégorie et par mois) et, au besoin,
 // la marque « fixe » ou « variable » d'une charge. Catégories = comptes de produits (4xxx) et de charges (5xxx, 6xxx) du plan comptable de compta.js : rien d'inventé.
-// Tout est une ESTIMATION (jamais un engagement) : la trésorerie ne compte que les factures à recevoir, les charges récurrentes détectées et le budget restant du mois ;
+// Tout est une ESTIMATION (jamais un engagement) : la trésorerie ne compte que les factures à recevoir, les factures de fournisseurs à payer (à leur échéance), les charges récurrentes détectées et le budget restant du mois ;
 // le seuil de rentabilité repose sur les 3 derniers mois complets et ne donne aucun chiffre quand les données manquent. Montants en cents entiers, tout filtré par (userId, activityId).
 // Jours et mois : dates AAAA-MM-JJ du journal ; « aujourd'hui » = fuseau America/Toronto (compta.today). Tables : ON DELETE CASCADE vers users (Loi 25), exportées sous la clé « compta ».
 const db = require('../db');
@@ -145,6 +145,14 @@ function treasury(userId, aid, today) {
     if (when > horizon) return;
     weeks[weekOf(when)].inflow += d.total;
   });
+  // Sorties 0 (24 déc. 2026) : factures de fournisseurs à payer (achats non payés, non annulés), à leur échéance (sans échéance : la date de la saisie) ou dans la première semaine si elles sont en retard.
+  let payOverdue = 0, payOverdueCount = 0;
+  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard').forEach((x) => {
+    const late = x.dueDate < today, when = late ? today : x.dueDate;
+    if (late) { payOverdue += x.total; payOverdueCount += 1; }
+    if (when > horizon) return;
+    weeks[weekOf(when)].outflow += x.total;
+  });
   // Sorties 1 : charges récurrentes détectées, à leur jour du mois, sauf si déjà passées ce mois-ci.
   const rec = recurringCharges(userId, aid, month), done = keysIn(userId, aid, month);
   const upcoming = {}; // charges récurrentes restantes ce mois-ci, par catégorie (pour ne pas les compter deux fois avec le budget)
@@ -169,7 +177,7 @@ function treasury(userId, aid, today) {
   }
   let run = b, lowest = null;
   weeks.forEach((w, i) => { run += w.inflow - w.outflow; w.balance = run; if (!lowest || run < lowest.cents) lowest = { cents: run, week: i, from: w.from, to: w.to }; });
-  return { today, horizon, empty: !any, estimate: true, bank: b, weeks, lowest, overdue: { cents: overdue, count: overdueCount }, budgetRemaining: remaining,
+  return { today, horizon, empty: !any, estimate: true, bank: b, weeks, lowest, overdue: { cents: overdue, count: overdueCount }, payablesOverdue: { cents: payOverdue, count: payOverdueCount }, budgetRemaining: remaining,
     recurring: rec.map((r) => ({ label: r.label, cents: r.cents, day: r.day, account: r.account })) };
 }
 
