@@ -65,3 +65,7 @@ Tests : `test/fonctionnel-compta.js`. Écran : `public/js/compta.js`, `public/cs
 ## Rapport du jour (24 déc. 2026, demande de Gaspard)
 - Bloc compact en haut de l'Accueil : « Ventes et factures » d'un jour, avec ‹ › (`.cmpNav--sm`, R45/R46 ; « Aujourd'hui », « Hier », sinon la date ; jamais après aujourd'hui). Factures émises (nombre, total), paiements reçus (nombre, total), à recevoir et part en retard à la fin du jour ; une ligne touchée ouvre la facture (`TMT.comptaFactures.render(..., { openId })`).
 - Route `GET /api/compta/rapport-jour?activityId=&date=AAAA-MM-JJ` (`routes/compta-factures.js`, `dayReport` de `lib/compta-factures.js`) : cents, même garde que `/api/compta`, date invalide ou future = 400 ; brouillons et annulées exclus. Aucune copie hors ligne. Test : `test/fonctionnel-compta-rapport.js`.
+
+### Filtres de la page Facturation (24 déc. 2026)
+- Vues : Ventes (ex-« Factures »), Soumissions, Clients. Ventes : puces Toutes, À envoyer (brouillons), À recevoir, En retard, Payées avec compteur (et montant total pour À recevoir et En retard) ; Soumissions : Envoyée, Acceptée, Refusée, Expirée avec compteur. Compteurs calculés côté client sur les données déjà chargées (aucune route).
+- Recherche (client, numéro ; sans accent ni casse) et tri court (Date, Échéance, Montant) sous les puces ; Clients : recherche seule. État gardé en mémoire de page (`F.filter`, `F.qfilter`, `F.q`, `F.sort`), jamais stocké. Message vide propre par filtre. Pas de période ; la vue « Achats » viendra dans un lot suivant.

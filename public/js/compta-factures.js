@@ -1,16 +1,34 @@
 /* Comptabilité, lot 7 « Facturation aux clients » (23 déc. 2026) : page « Facturation » du volet Comptabilité (js/compta.js l'appelle par TMT.comptaFactures.render).
- * Trois listes (Factures, Soumissions, Clients, sélecteur .cmpSeg), un bouton d'ajout (.cmpAdd), « Mes mentions » (nom, adresse, n° TPS / TVQ saisis par l'utilisateur : rien de prérempli).
+ * Trois listes (Ventes, Soumissions, Clients, sélecteur .cmpSeg), un bouton d'ajout (.cmpAdd), « Mes mentions » (nom, adresse, n° TPS / TVQ saisis par l'utilisateur : rien de prérempli).
  * Fenêtres : composant modal() de compta.js (✕ en haut à droite), TMT.ui.dockEnregistrer (R50), TMT.ui.confirm (R28), .cmpBtn, .cmpSeg, .comptaField. Aucune couleur nouvelle.
  * Serveur : server/routes/compta-factures.js (montants en cents ; numéro, taxes et journal calculés côté serveur, qui fait foi). PDF : page imprimable ouverte dans un onglet (« Enregistrer en PDF »).
  * Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). Fiche : docs/fonctionnalites/comptabilite.md (lot 7). */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
-  var VIEWS = [['inv', 'Factures'], ['quo', 'Soumissions'], ['cli', 'Clients']];
-  var INV_FILTERS = [['all', 'Toutes'], ['recevoir', 'À recevoir'], ['retard', 'En retard'], ['payee', 'Payées']];
+  var VIEWS = [['inv', 'Ventes'], ['quo', 'Soumissions'], ['cli', 'Clients']];
+  // Puces d'état (chacune avec compteur ; montant en plus pour les factures à recevoir ou en retard). 'brouillon' = « À envoyer ».
+  var INV_FILTERS = [['all', 'Toutes'], ['brouillon', 'À envoyer'], ['recevoir', 'À recevoir'], ['retard', 'En retard'], ['payee', 'Payées']];
+  var QUO_FILTERS = [['all', 'Toutes'], ['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée'], ['expiree', 'Expirée']];
+  var SORTS = [['date', 'Date'], ['echeance', 'Échéance'], ['montant', 'Montant']];
+  var AMOUNT_FILTERS = { recevoir: 1, retard: 1 };
   var TAXES = [['tpstvq', 'TPS + TVQ'], ['tps', 'TPS seulement'], ['detaxe', 'Détaxé'], ['exonere', 'Exonéré']];
   var QUO_STATUS = [['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée']];
-  var F = { view: 'inv', filter: 'all', act: null, inv: [], quo: [], cli: [], token: 0 };
+  var F = { view: 'inv', filter: 'all', qfilter: 'all', q: '', sort: 'date', act: null, inv: [], quo: [], cli: [], token: 0 };
+
+  function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function matches(d, q, view) { // recherche par client ou numéro (sans accent ni casse)
+    var n = norm(q).trim(); if (!n) return true;
+    return norm(view === 'cli' ? d.name + ' ' + (d.email || '') : (d.clientName || '') + ' ' + (d.number || '')).indexOf(n) !== -1;
+  }
+  function sortRows(rows, sort) { // copie triée : Date récente d'abord, Échéance la plus proche d'abord, Montant le plus grand d'abord
+    var r = rows.slice(); // Array.sort est stable : l'ordre du serveur départage les égalités
+    if (sort === 'echeance') r.sort(function (x, y) { return String(x.dueDate || '').localeCompare(String(y.dueDate || '')); });
+    else if (sort === 'montant') r.sort(function (x, y) { return (y.total || 0) - (x.total || 0); });
+    else r.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
+    return r;
+  }
+  function countBy(rows, status) { var c = 0, sum = 0; rows.forEach(function (d) { if (status === 'all' || d.status === status) { c++; sum += d.total || 0; } }); return { n: c, sum: sum }; }
 
   function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
     var el = a.el, tr = a.tr;
@@ -200,31 +218,58 @@
     function paint() {
       box.textContent = '';
       box.appendChild(seg(VIEWS, function () { return F.view; }, function (v) { F.view = v; paint(); }));
-      if (F.view === 'inv') {
-        var sc = el('div', 'comptaFiltersScroll'); sc.appendChild(seg(INV_FILTERS, function () { return F.filter; }, function (v) { F.filter = v; paint(); })); box.appendChild(sc);
+      if (F.view !== 'cli') {
+        var isInv = F.view === 'inv', defs = isInv ? INV_FILTERS : QUO_FILTERS, all = F[F.view];
+        var chips = defs.map(function (o) {
+          var c = countBy(all, o[0]); // calculé sur les données déjà chargées, sans nouvelle route
+          return [o[0], tr(o[1]) + ' · ' + c.n + (isInv && AMOUNT_FILTERS[o[0]] ? ' · ' + a.money(c.sum) : '')];
+        });
+        var sc = el('div', 'comptaFiltersScroll');
+        sc.appendChild(seg(chips, function () { return isInv ? F.filter : F.qfilter; }, function (v) { if (isInv) F.filter = v; else F.qfilter = v; paint(); })); box.appendChild(sc);
       }
+      var tools = el('div', F.view === 'cli' ? null : 'comptaFactLineRow'), si = el('input'); // recherche : la liste seule est repeinte, le champ garde le focus
+      si.type = 'search'; si.value = F.q; si.maxLength = 60; si.autocomplete = 'off'; si.placeholder = tr(F.view === 'cli' ? 'Rechercher un client' : 'Rechercher'); si.setAttribute('aria-label', si.placeholder);
+      si.addEventListener('input', function () { F.q = si.value; paintList(); });
+      var sw = el('div', 'comptaField'); sw.appendChild(si); tools.appendChild(sw);
+      if (F.view !== 'cli') {
+        var so = el('select'); so.setAttribute('aria-label', tr('Trier par'));
+        SORTS.forEach(function (o) { var op = el('option', null, tr('Trier') + ' : ' + tr(o[1])); op.value = o[0]; if (F.sort === o[0]) op.selected = true; so.appendChild(op); });
+        so.addEventListener('change', function () { F.sort = so.value; paintList(); });
+        var sf = el('div', 'comptaField'); sf.appendChild(so); tools.appendChild(sf);
+      }
+      box.appendChild(tools);
       var add = F.view === 'inv' ? ['Nouvelle facture', function () { openEditor('inv', null); }] : F.view === 'quo' ? ['Nouvelle soumission', function () { openEditor('quo', null); }] : ['Nouveau client', function () { openClient(null); }];
       box.appendChild(TMT.ui.addBtn(tr(add[0]), add[1]));
-      var rows = F.view === 'cli' ? F.cli : F[F.view].filter(function (d) { return F.view !== 'inv' || F.filter === 'all' || d.status === F.filter; });
-      if (!rows.length) box.appendChild(el('p', 'comptaEmpty', tr(F.view === 'inv' ? 'Aucune facture.' : F.view === 'quo' ? 'Aucune soumission.' : 'Aucun client.')));
-      else {
-        var card = el('div', 'comptaList cmpGlass');
-        rows.forEach(function (d) {
-          var r = el('button', 'comptaLine cmpSepRow' + (d.status === 'annulee' || d.archived ? ' cancelled' : '')); r.type = 'button';
-          var left = el('span', 'comptaLineMain');
-          if (F.view === 'cli') {
-            left.appendChild(el('b', null, d.name)); left.appendChild(el('span', 'comptaLineSub', [d.email, d.archived ? tr('archivé') : ''].filter(Boolean).join(' · ') || tr('Aucun courriel')));
-            r.appendChild(left); r.addEventListener('click', function () { openClient(d); });
-          } else {
-            left.appendChild(el('b', null, (d.number || tr('Facture')) + ' · ' + d.clientName));
-            left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d)));
-            r.appendChild(left); r.appendChild(el('span', 'comptaAmount', a.money(d.total))); r.addEventListener('click', function () { openDoc(d); });
-          }
-          card.appendChild(r);
-        });
-        box.appendChild(card);
-      }
+      list = el('div'); box.appendChild(list); paintList();
       box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz));
+    }
+    var list = null;
+    function paintList() {
+      if (!list || !list.isConnected) return;
+      list.textContent = '';
+      var st = F.view === 'inv' ? F.filter : F.qfilter;
+      var rows = F.view === 'cli' ? F.cli.filter(function (d) { return matches(d, F.q, 'cli'); })
+        : sortRows(F[F.view].filter(function (d) { return (st === 'all' || d.status === st) && matches(d, F.q, F.view); }), F.sort);
+      if (!rows.length) {
+        var filtered = F.q.trim() || (F.view !== 'cli' && st !== 'all');
+        list.appendChild(el('p', 'comptaEmpty', tr(filtered ? 'Aucun résultat pour ce filtre.' : F.view === 'inv' ? 'Aucune facture.' : F.view === 'quo' ? 'Aucune soumission.' : 'Aucun client.')));
+        return;
+      }
+      var card = el('div', 'comptaList cmpGlass');
+      rows.forEach(function (d) {
+        var r = el('button', 'comptaLine cmpSepRow' + (d.status === 'annulee' || d.archived ? ' cancelled' : '')); r.type = 'button';
+        var left = el('span', 'comptaLineMain');
+        if (F.view === 'cli') {
+          left.appendChild(el('b', null, d.name)); left.appendChild(el('span', 'comptaLineSub', [d.email, d.archived ? tr('archivé') : ''].filter(Boolean).join(' · ') || tr('Aucun courriel')));
+          r.appendChild(left); r.addEventListener('click', function () { openClient(d); });
+        } else {
+          left.appendChild(el('b', null, (d.number || tr('Facture')) + ' · ' + d.clientName));
+          left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d)));
+          r.appendChild(left); r.appendChild(el('span', 'comptaAmount', a.money(d.total))); r.addEventListener('click', function () { openDoc(d); });
+        }
+        card.appendChild(r);
+      });
+      list.appendChild(card);
     }
     if (opts && opts.openId) { a.call('GET', url('factures/' + opts.openId)).then(openDoc, function () { /* facture introuvable : rien */ }); return; }
     paint(); refresh();
