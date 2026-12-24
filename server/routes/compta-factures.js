@@ -1,16 +1,17 @@
 // Routes « Facturation aux clients » (/api/compta/clients | factures | soumissions | mentions) : validation stricte (400) et codes HTTP seulement ; la logique vit dans
 // server/lib/compta-factures.js. Mêmes contrôles que /api/compta (session, activityId, membre de l'activité, Comptabilité allumée sinon 403) : middleware de routes/compta.js.
-// Rien n'est journalisé ; aucun envoi à un tiers.
+// Rien n'est journalisé sauf l'envoi par courriel (journal sans corps) ; aucun envoi à un tiers hors geste explicite « Envoyer par courriel » (fournisseur simulé : aucun envoi réel).
 const express = require('express');
 const { requireAuth } = require('../lib/session');
 const base = require('./compta');
 const c = require('../lib/compta');
 const f = require('../lib/compta-factures');
 const rec = require('../lib/compta-recurrentes');
+const mailer = require('../lib/compta-courriel');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes'], base.guard);
+router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes', '/compta/courriel'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -102,6 +103,31 @@ router.get('/compta/factures/:id/relance', (req, res) => { const id = idOf(req);
 router.get('/compta/factures/:id/pdf', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   try { page(res, f.printPage(req.userId, req.aid, id, 'inv')); } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
+});
+
+// ----- Courriel (24 déc. 2026) : réglages par activité, aperçu, envoi (geste explicite), journal. Fournisseur « simulé » : rien ne part. -----
+router.get('/compta/courriel/reglages', (req, res) => handle(res, () => mailer.getSettings(req.userId, req.aid)));
+router.put('/compta/courriel/reglages', (req, res) => {
+  const v = mailer.validateSettings(req.body || {}); if (v.error) return bad(res, v.error);
+  handle(res, () => mailer.setSettings(req.userId, req.aid, v.value));
+});
+router.get('/compta/courriel/journal', (req, res) => {
+  const docId = req.query.docId === undefined ? null : (/^\d{1,12}$/.test(String(req.query.docId)) ? Number(req.query.docId) : false);
+  if (docId === false) return bad(res, 'Identifiant invalide.');
+  handle(res, () => mailer.journal(req.userId, req.aid, docId));
+});
+router.post('/compta/factures/:id/courriel/apercu', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  const kind = (req.body || {}).kind; if (kind !== 'facture' && kind !== 'relance') return bad(res, 'Type d’envoi invalide.');
+  handle(res, () => mailer.template(req.userId, req.aid, id, kind));
+});
+router.post('/compta/factures/:id/courriel/envoyer', async (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  const v = mailer.validateMessage(req.body || {}); if (v.error) return bad(res, v.error);
+  try { res.json(await mailer.sendInvoice(req.userId, req.aid, id, v.value)); } catch (e) {
+    if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code });
+    res.status(500).json({ error: 'Erreur du serveur.' });
+  }
 });
 
 // ----- Factures récurrentes mensuelles (brouillons seulement, jamais d'envoi ni d'émission) : corps { invoiceId, day } ; day = entier 1 à 28 -----
