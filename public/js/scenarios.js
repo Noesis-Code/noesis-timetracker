@@ -164,7 +164,7 @@
   }
   // Éditeur d'un modèle (maquette v15, « bulles ») : le NOM est le titre (champ en place ; opts.titreHors = le titre vit dans la barre du haut de la page), puis UN tableau variables × Prudent/Réaliste/Ambitieux en lignes de verre arrondies ; les valeurs à écrire sont en violet, sans contour ni case ; case vide = tiret pâle = simple analyse, case remplie = prévision.
   // m : le modèle modifié sur place ; onChange : appelé après chaque modification ; opts.domaines(panneau, ajouter, noms) : branche « + Variable » ; renvoie { node, refresh, titre }.
-  var TRASH_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'; // même corbeille que la liste de tâches du document (icône d'origine)
+  var TRASH_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'; // même corbeille que la liste de tâches du document (icône d'origine)
   function editor(m, onChange, opts) {
     var box = el('div', 'scEd'), tblRef = null, titre = null;
     function vars() { return m.donnees.variables; }
@@ -329,7 +329,7 @@
       });
       addBtn = add; box.appendChild(add); box.appendChild(srch);
       if (opts && opts.supprimer) { // petite corbeille, sans libellé, juste sous « + Variable » (exception voulue par Émilien à R32) ; la confirmation maison est dans opts.supprimer
-        trashBtn = el('button', 'scTrash'); trashBtn.type = 'button'; trashBtn.setAttribute('aria-label', tr('Supprimer ce modèle')); trashBtn.innerHTML = TRASH_SVG; trashBtn.addEventListener('click', function () { opts.supprimer(); }); box.appendChild(trashBtn);
+        trashBtn = el('button', 'historyRowIconBtn danger scTrash'); trashBtn.type = 'button'; trashBtn.setAttribute('aria-label', tr('Supprimer ce modèle')); trashBtn.innerHTML = TRASH_SVG; trashBtn.addEventListener('click', function () { opts.supprimer(); }); box.appendChild(trashBtn);
       }
       layout();
     }

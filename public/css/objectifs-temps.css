@@ -182,8 +182,6 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* Mon temps, fréquence Jour (19 déc. 2026) : la seconde barre des intervalles (1H · 30M · 15M), même verre (.cmpGlass), posée au-dessus de la rangée du bas ; elle ne répète jamais la fréquence. */
 .otGridH { stroke: var(--text); stroke-opacity: .07; stroke-width: 1; }
 
-.otPasRow { flex-wrap: wrap; } /* pas (facultatif) de la fréquence : trois choix, à la ligne si l'écran est étroit */
-.otPasRow .otOpt { flex: 1 1 calc(33% - 8px); white-space: nowrap; }
 
 /* Mesures (20 déc. 2026) : lignes à cocher, détail d'une variable, légende du tracé comparatif. Composants communs réutilisés : .cmpSepRow, .cmpChev, .cmpSeg, .cmpAdd. */
 .otMesRow { display: flex; align-items: center; gap: 4px; min-height: 52px; width: 100%; }
@@ -370,4 +368,4 @@ svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 .scRow:not(.scHeadRow) { align-items: center; }
 .scRow .scCell { align-self: center; }
 .otSelDot { stroke: var(--bg); } /* point choisi : contour du fond pour le détacher de la courbe */
-.scTrash { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 8px; padding: 0; border: 0; background: none; color: var(--text-light); cursor: pointer; -webkit-tap-highlight-color: transparent; } /* petite corbeille sans libellé, sous « + Variable » (cible 44 px, couleur neutre) */
+.scTrash { width: 44px; height: 44px; margin-top: 8px; color: var(--text); } /* la corbeille standard de l’app (historyRowIconBtn danger, icône 13 px du réglage d’un dossier), sous « + Variable » */

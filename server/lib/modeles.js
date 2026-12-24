@@ -90,7 +90,8 @@ function nettoyer(body, ancien) {
   if (Array.isArray(d.priorite)) { const pr = []; d.priorite.slice(0, boucle.MAX_VARIABLES).forEach((x) => { const v = pris(x); if (v && !pr.includes(v.nom)) pr.push(v.nom); }); if (pr.length) donnees.priorite = pr; } // ordre de priorité des variables
   const u = uniteOk(d.unites && d.unites.y); if (u) donnees.unites = { y: u }; // UNE unité exacte (liste fermée) ; l'abscisse est toujours le temps, réglée par la fréquence du graphique : plus d'unité X
   if (['J', 'S', 'P', 'M', 'A'].includes(d.base)) donnees.base = d.base; // fréquence de base : les montants sont « par jour / semaine / période / mois / année »
-  if (FREQ[d.freq]) { donnees.freq = d.freq; if (FREQ[d.freq].includes(d.pas)) donnees.pas = d.pas; if (d.style === 'B' || d.style === 'L') donnees.style = d.style; } // anciens modèles : rien (le graphique courant fait foi)
+  if (FREQ[d.freq]) { donnees.freq = d.freq; if (d.style === 'B' || d.style === 'L') donnees.style = d.style; } // anciens modèles : rien (le graphique courant fait foi) ; l'ancien intervalle n'est plus lu ni proposé, mais une valeur déjà enregistrée est gardée telle quelle
+  if (ancien && ancien.pas) donnees.pas = ancien.pas;
   if (ancien && ancien.unites && uniteOk(ancien.unites.y)) donnees.unites = { y: uniteOk(ancien.unites.y) }; // l'unité de l'ordonnée est DÉFINITIVE après la création : pour en changer, créer un autre modèle
   if (d.relation != null && String(d.relation).trim() !== '') { // la relation : validée par l'analyseur commun (variables V1…Vn du tableau, syntaxe) ; un modèle sans relation (anciens) garde son calcul d'origine
     const rv = Relation.valider(String(d.relation), variables.length); if (!rv.ok) throw bad('Relation : ' + rv.erreur + '.');
@@ -102,7 +103,7 @@ function nettoyer(body, ancien) {
 const sortie = (r) => { const d = JSON.parse(r.donnees), v = variablesDe(d).map((x) => (x && ANC[x.unite] ? Object.assign({}, x, { unite: ANC[x.unite] }) : x)), o = Object.assign({}, d, { variables: v }), u = uniteOk(d.unites && d.unites.y); if (u) o.unites = { y: u }; else delete o.unites; if (o.but && ANC[o.but.unite]) o.but = Object.assign({}, o.but, { unite: ANC[o.but.unite] }); return { id: r.id, nom: r.nom, donnees: o, updatedAt: r.updatedAt }; }; // anciens modèles : unité Y relue au nouveau format (h → heures…), unité X ignorée ; rien n'est supprimé en base avant la prochaine sauvegarde
 
 // Modèle de base « Feuille de temps » (23 déc. 2026) : présent une fois pour chaque compte (puis la personne le garde, le modifie ou le supprime sans qu'il revienne). Temps de toutes les activités, en heures, par jour, intervalle de 15 minutes, en barres.
-const DEFAUT = { nom: 'Feuille de temps', donnees: { variables: [{ nom: 'Temps', formule: '', src: { d: 'temps', k: 'heures' } }], unites: { y: { t: 'heure', u: 'heures' } }, freq: 'J', pas: 'Q', style: 'B' } };
+const DEFAUT = { nom: 'Feuille de temps', donnees: { variables: [{ nom: 'Temps', formule: '', src: { d: 'temps', k: 'heures' } }], unites: { y: { t: 'heure', u: 'heures' } }, freq: 'J', style: 'B' } };
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'modelesDefautAt')) db.exec('ALTER TABLE users ADD COLUMN modelesDefautAt TEXT');
 function semer(userId) {
   const u = db.prepare('SELECT modelesDefautAt FROM users WHERE id = ?').get(userId); if (!u || u.modelesDefautAt) return;

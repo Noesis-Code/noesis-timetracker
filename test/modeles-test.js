@@ -51,13 +51,13 @@ ok(M.creer(A, { nom: 'Ancienne unité', donnees: { variables: [{ nom: 'H', formu
 ok(M.creer(A, { nom: 'Pourcentage', donnees: { variables: [{ nom: 'P', formule: '2' }], unites: { y: { t: 'nombre', u: '%' } } } }).donnees.unites.y.u === '%', 'unité Nombre exacte (%)');
 ok(M.creer(A, { nom: 'Unité fausse', donnees: { variables: [{ nom: 'H', formule: '2' }], unites: { y: { t: 'heure', u: 'kg' } } } }).donnees.unites === undefined, 'unité hors liste refusée');
 const fr = M.creer(A, { nom: 'Réglages', donnees: { variables: [{ nom: 'H', formule: '2' }], freq: 'J', pas: 'Q', style: 'B' } });
-ok(fr.donnees.freq === 'J' && fr.donnees.pas === 'Q' && fr.donnees.style === 'B', 'fréquence, intervalle et affichage enregistrés');
+ok(fr.donnees.freq === 'J' && fr.donnees.pas === undefined && fr.donnees.style === 'B', 'fréquence et affichage enregistrés, l\'intervalle n\'est plus pris');
 const fr2 = M.creer(A, { nom: 'Réglages faux', donnees: { variables: [{ nom: 'H', formule: '2' }], freq: 'J', pas: 'D', style: 'Z' } });
 ok(fr2.donnees.freq === 'J' && fr2.donnees.pas === undefined && fr2.donnees.style === undefined, 'intervalle qui ne va pas avec la fréquence et affichage inconnu ignorés');
 ok(M.creer(A, { nom: 'Sans réglages', donnees: { variables: [{ nom: 'H', formule: '2' }] } }).donnees.freq === undefined, 'ancien modèle sans fréquence : rien d\'ajouté (le graphique courant fait foi)');
 const B2 = db.prepare('SELECT id FROM users WHERE id != ? LIMIT 1').get(A).id;
 const l1 = M.lister(B2), ft = l1.filter((m) => m.nom === 'Feuille de temps');
-ok(ft.length === 1 && ft[0].donnees.freq === 'J' && ft[0].donnees.pas === 'Q' && ft[0].donnees.style === 'B' && ft[0].donnees.unites.y.u === 'heures' && ft[0].donnees.variables[0].src.d === 'temps', 'modèle de base « Feuille de temps » présent par défaut (Temps, heures, 1J, 15M, barres)');
+ok(ft.length === 1 && ft[0].donnees.freq === 'J' && ft[0].donnees.style === 'B' && ft[0].donnees.unites.y.u === 'heures' && ft[0].donnees.variables[0].src.d === 'temps', 'modèle de base « Feuille de temps » présent par défaut (Temps, heures, 1J, 15M, barres)');
 ok(M.lister(B2).filter((m) => m.nom === 'Feuille de temps').length === 1, 'créé une seule fois');
 M.supprimer(B2, ft[0].id);
 ok(M.lister(B2).every((m) => m.nom !== 'Feuille de temps'), 'supprimé, il ne revient pas');
