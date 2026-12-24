@@ -25,9 +25,20 @@ function parseTokenResponse(j, now) {
 }
 
 // Client HTTP de production. Ne lève que pour une panne réseau, avec un message SANS URL (le jeton est dans l'URL du renouvellement).
-function createFetchHttp({ fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
+// TEST SEULEMENT : TRADE2_TEST_QT_ORIGIN (ex. http://127.0.0.1:4010) envoie les requêtes, une fois validées par le garde-fou, vers un FAUX Questrade local.
+// Inactive en production (NODE_ENV=production ou Railway), si TRADE2_BROKER=questrade est explicite, si le serveur écoute sur une interface publique, et limitée à une adresse locale : jamais un hôte réel.
+function testOrigin(env) {
+  const o = env && env.TRADE2_TEST_QT_ORIGIN;
+  if (!o || env.NODE_ENV === 'production' || env.RAILWAY_ENVIRONMENT_NAME || env.TRADE2_BROKER === 'questrade') return null;
+  const host = env.NOESIS_HOST || (env.PORT ? '0.0.0.0' : 'localhost'); // même règle que server/index.js : interface publique = variable ignorée
+  if (!['localhost', '127.0.0.1', '::1'].includes(host)) return null;
+  try { const u = new URL(o); return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost') ? u.origin : null; } catch (e) { return null; }
+}
+function createFetchHttp({ fetchImpl = globalThis.fetch, timeoutMs = 20000, env = process.env } = {}) {
   return async function http({ url, method = 'GET', headers = {} }) {
     assertReadOnlyRequest({ url, method });
+    const fake = testOrigin(env);
+    if (fake) { const u = new URL(url); url = fake + u.pathname + u.search; }
     let res;
     try { res = await fetchImpl(url, { method, redirect: 'error', headers: Object.assign({ Accept: 'application/json' }, headers), signal: AbortSignal.timeout(timeoutMs) }); }
     catch (e) { throw new BrokerError('Questrade injoignable (' + (e && e.name === 'TimeoutError' ? 'délai dépassé' : 'erreur réseau') + ').', 'NETWORK'); }
@@ -66,14 +77,14 @@ function mapBuys(activities) {
 
 function createQuestradeConnector({ http, env = process.env, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), lookbackDays = 365, retries = 2, baseDelayMs = 1000 } = {}) {
   const sessions = new Map(); // userId -> { accessToken, apiServer, expiresAt } (mémoire seulement)
-  async function request(req, secrets) {
+  async function request(req, secrets, maxRetries = retries) {
     assertReadOnlyRequest(req);
     for (let attempt = 0; ; attempt++) {
       let res = null, netErr = null;
       try { res = await http(req); } catch (e) { netErr = e; }
       if (res && res.status < 400) return res;
       if (res && res.status !== 429 && res.status < 500) return res;
-      if (attempt >= retries) throw new BrokerError('Questrade indisponible (' + (netErr ? redact(netErr.message, secrets) : 'HTTP ' + res.status) + ').', 'UNAVAILABLE');
+      if (attempt >= maxRetries) throw new BrokerError('Questrade indisponible (' + (netErr ? redact(netErr.message, secrets) : 'HTTP ' + res.status) + ').', 'UNAVAILABLE');
       const ra = res && res.status === 429 ? Number(res.headers && res.headers['retry-after']) : NaN;
       await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 60000) : Math.min(baseDelayMs * 2 ** attempt, 30000));
     }
@@ -107,6 +118,17 @@ function createQuestradeConnector({ http, env = process.env, now = () => Date.no
   return {
     name: 'questrade',
     forget(userId) { sessions.delete(userId); },
+    // Connexion par bouton (lot 9) : échange le code d'autorisation (usage unique : jamais de nouvelle tentative) contre le jeton de renouvellement, chiffré et enregistré
+    // (remplace l'ancien), et garde l'accès en mémoire comme le fait le renouvellement. Le code n'est jamais repris dans une erreur.
+    async exchangeCode(userId, code, cfg) {
+      sessions.delete(userId);
+      const url = LOGIN_URL + '?' + new URLSearchParams({ grant_type: 'authorization_code', code, client_id: cfg.clientId, redirect_uri: cfg.redirectUri }).toString();
+      const res = await request({ url, method: 'GET' }, [code], 0);
+      if (res.status >= 400) throw new BrokerError('Questrade a refusé le code d’autorisation (HTTP ' + res.status + ').', 'EXCHANGE');
+      const t = parseTokenResponse(res.body, now());
+      try { tokens.save(userId, t.refreshToken, env, now()); } catch (e) { throw new BrokerError('Sauvegarde du jeton Questrade impossible.', 'SAVE'); }
+      sessions.set(userId, { accessToken: t.accessToken, apiServer: t.apiServer, expiresAt: t.expiresAt });
+    },
     // Tout ou rien : une erreur sur un compte fait échouer la synchro (une synchro « réussie » incomplète effacerait des positions valides).
     async fetchPortfolio(userId) {
       const accounts = [];
@@ -127,6 +149,8 @@ function createQuestradeConnector({ http, env = process.env, now = () => Date.no
 function createDemoConnector() {
   return {
     name: 'demo',
+    // Connexion par bouton en démonstration : aucun réseau, un jeton fictif est enregistré (chiffré) à la place de celui de Questrade.
+    async exchangeCode(userId) { tokens.save(userId, 'DEMO-OAUTH-' + crypto.randomBytes(12).toString('hex')); },
     async fetchPortfolio() {
       return { usdCad: 1.37, accounts: [
         { externalId: 'DEMO-CELI', type: 'CELI', positions: [
@@ -160,4 +184,4 @@ function getConnector(env = process.env) {
 }
 
 const forget = (userId) => { if (questrade) questrade.forget(userId); };
-module.exports = { forget, BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, connectorMode, getConnector, mapBuys, mapAccount, dateWindows };
+module.exports = { forget, BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, testOrigin, connectorMode, getConnector, mapBuys, mapAccount, dateWindows };

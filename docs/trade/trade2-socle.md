@@ -132,3 +132,43 @@ Tests : `node test/trade2-v8-test.js` (dans `test/run-tests.js`). Aucun appel r�
 ### Lot 8a, correctifs de relecture
 - Les GET `/portfolio` et `/history` ÉCRIVENT (ligne Patrimoine « Trade (courtier) », instantané du jour), mais le PREMIER instantané n'est créé que si le compte a des positions ou un jeton Trade : après une suppression globale, une simple lecture ne recrée rien. La ligne Trade est supprimée quand le portefeuille courtier est vide, et RECRÉÉE au passage suivant si elle est supprimée côté Patrimoine alors que des positions existent.
 - Synchro automatique : la réservation du jour est atomique (`UPDATE ... WHERE autoSyncDate IS NULL OR <> jour`, synchro lancée seulement si une ligne change : plusieurs instances Railway, une seule synchro). Jeton et `autoSync` sont revérifiés juste avant de réserver et avant tout journal : si le compte a été supprimé entre-temps, aucune ligne de journal n'est écrite. Pas de rattrapage si le serveur est arrêté à 6 h 30 (prochaine synchro le lendemain).
+
+## Connexion Questrade par bouton (lot 9, OAuth 2.0, code d'autorisation)
+Le bouton « Connecter Questrade » s'ajoute au collage du jeton, qui RESTE (repli : si le flux ne marche pas, on revient au jeton à aller chercher dans le portail API Questrade). Code : `server/lib/trade2/oauth.js`, routes dans `server/routes/trade2.js`, échange par le connecteur Questrade (`exchangeCode`, `connectors.js`). Test : `node test/trade2-oauth-test.js`. Textes de l'écran : `questrade-connexion-texte.md` (proposés, à valider par Émilien).
+
+### Variables d'environnement (Railway)
+- `TRADE2_QT_CLIENT_ID` : clé publique (client_id) de l'application enregistrée chez Questrade.
+- `TRADE2_QT_REDIRECT_URI` : adresse de retour EXACTE enregistrée chez Questrade, `https://<hôte>/api/trade2/broker/oauth/callback` (jamais déduite de l'en-tête Host ; https obligatoire, http seulement vers localhost pour les essais).
+- Sans l'une des deux, ou sans `TRADE2_TOKEN_KEY` : flux indisponible, `status` renvoie `oauthAvailable: false`, le bouton n'apparaît pas, le collage du jeton reste. Le secret client n'est pas utilisé (facultatif chez Questrade).
+
+### Enregistrer l'application chez Questrade (une fois par environnement)
+1. Se connecter au portail Questrade, ouvrir l'API Centre (« API centre »), créer une application personnelle.
+2. Activer le flux « code d'autorisation » (OAuth), cocher les droits de LECTURE seulement (comptes, positions, activités) : jamais d'ordres.
+3. Dans « Redirect URI », saisir l'adresse EXACTE : staging `https://web-staging-6d1b.up.railway.app/api/trade2/broker/oauth/callback`, production l'adresse de `main` (une application ou une adresse par environnement ; Questrade compare caractère par caractère).
+4. Copier la clé de l'application (client_id) dans `TRADE2_QT_CLIENT_ID` ; mettre l'adresse de retour dans `TRADE2_QT_REDIRECT_URI` ; redéployer.
+5. Vérifier : `GET /api/trade2/broker/status` renvoie `oauthAvailable: true` ; le bouton apparaît dans « Courtier Questrade ».
+
+### Routes
+- `GET /api/trade2/broker/oauth/start` (session, module actif ; 503 `broker_unavailable` sans `TRADE2_TOKEN_KEY`, 503 `oauth_unavailable` sans configuration ; 10 par 10 min et par compte, 429) : crée un `state` (32 octets aléatoires, base64url), le stocke HACHÉ (SHA-256) dans `trade2_oauth_states` avec le compte et une expiration de 10 min, et renvoie `{ url }` : `https://login.questrade.com/oauth2/authorize?client_id=…&response_type=code&redirect_uri=…&state=…`. Aucun jeton n'est demandé. Au plus 5 départs en attente par compte (les plus anciens sont retirés) ; les états expirés sont nettoyés à chaque départ et à chaque retour.
+- `GET /api/trade2/broker/oauth/callback?code=…&state=…` : l'utilisateur revient de Questrade DANS SON NAVIGATEUR (cookie de session `SameSite=Lax` : envoyé à une navigation de premier niveau). Déclarée avant `requireAuth` : sans session, redirection vers l'accueil avec `reason=expired` (jamais une page JSON) ; module inactif : 403 (`modulegate.js`). Vérifie le `state` (haché, non expiré, DE CET UTILISATEUR, usage unique), échange le code côté serveur, enregistre le jeton de renouvellement chiffré (remplace l'ancien, `needsRenew` levé), garde l'accès en mémoire, puis répond 302 vers `/?trade2=connected` ou `/?trade2=error&reason=denied|expired|exchange|unavailable`. `Cache-Control: no-store` et `Referrer-Policy: no-referrer` sur les deux routes. 20 retours par 10 min et par compte.
+- `GET /api/trade2/broker/status` : ajoute `oauthAvailable` (booléen ; rien de la configuration n'est révélé).
+- Raisons : `denied` (paramètre `error` : refus de l'utilisateur), `expired` (aucun départ correspondant, expiré, déjà utilisé, autre compte, ou pas de session), `exchange` (code absent ou mal formé, Questrade refuse ou répond de façon invalide, `api_server` hors `https://*.questrade.com`), `unavailable` (configuration ou clé absente, trop de retours).
+
+### Sécurité
+- Le code n'est échangé que contre un départ de ce compte (« refuse tout code sans départ ») ; il est à usage unique : ni journalisé, ni repris dans une erreur, ni dans la redirection (jamais de jeton, code ou state dans l'adresse). Un échange échoué n'est jamais retenté (le code est consommé).
+- `readonlyguard.js` : le grant `authorization_code` est accepté seulement sur `login.questrade.com/oauth2/token`, en GET, avec EXACTEMENT `grant_type`, `code`, `client_id`, `redirect_uri` (chacun une fois, formats validés, pas de fragment) ; rien d'autre n'est ajouté à la liste blanche.
+- `trade2_oauth_states` : table personnelle (cascade), jamais exportée (le state ne sort pas, même haché), effacée avec le compte, par « Retirer Questrade » et par la suppression globale (non comptée dans le résumé : état transitoire de 10 min).
+- Le `state` est TOUJOURS exigé (aucun repli sans lui : un retour sans `state` permettrait de poser le code d'un tiers sur la session d'une victime). Sans `state`, ou avec un `state` inconnu, expiré ou d'un autre compte : `expired`, rien n'est consommé ni supprimé. Un refus (`error`) sans `state` ne supprime aucun départ. Si Questrade ne renvoie pas le `state`, le flux par bouton ne fonctionne pas et on revient au collage du jeton (repli prévu).
+
+### Variable de TEST (jamais active en production)
+`TRADE2_TEST_QT_ORIGIN` (ex. `http://127.0.0.1:4010`) : les requêtes vers Questrade, une fois validées par le garde-fou, sont envoyées à un FAUX Questrade local. Ignorée si `NODE_ENV=production`, sur Railway, si `TRADE2_BROKER=questrade` est explicite ou si le serveur écoute sur une interface publique (`NOESIS_HOST` non local, ou `PORT` défini sans `NOESIS_HOST`), et limitée à `localhost` / `127.0.0.1` en http. Servie aux essais bout en bout (faux serveur local) et à `test/trade2-oauth-test.js`.
+
+### Client (`public/js/trade2.js`)
+- Mise en route (étape Questrade) et écran « Courtier Questrade » : si `oauthAvailable`, phrase de consentement, bouton principal « Connecter Questrade » (« Reconnecter » si connecté) et action secondaire « Coller un jeton à la place » (révèle le champ du jeton ; le bouton de connexion devient alors secondaire). Au toucher : `GET /broker/oauth/start` puis `window.location.assign(url)` (adresse vérifiée : `https://login.questrade.com/`) ; bouton inactif et « Ouverture de Questrade… » pendant la requête ; erreurs 503, 429 et réseau lisibles.
+- Retour (`handleReturn`) : au chargement, `?trade2=connected` ou `?trade2=error&reason=…` ; l'adresse est nettoyée aussitôt (`history.replaceState`, les autres paramètres comme `?notif=` sont conservés). Quand les modules sont connus (session) et le module actif (attente d'environ 20 s), la page Trade s'ouvre : « Questrade est connecté. » puis la première synchronisation (même fonction que le bouton) ; en erreur, le message reste affiché (il n'expire pas : l'écran de verrouillage peut retarder l'affichage). Sans session ni module actif : seulement le nettoyage.
+
+### Limites
+- Limites de débit en mémoire du processus (une seule instance).
+- Questrade n'a pas de secret client côté application mobile/navigateur : seul le code d'autorisation à usage unique protège l'échange.
+- Le jeton de renouvellement obtenu a la même durée de vie que celui collé à la main (renouvelé à chaque usage) ; si Questrade le refuse plus tard, l'écran propose de se reconnecter ou de coller un jeton (`renewToken`).
+- Non testé contre le vrai Questrade : tout le parcours est vérifié avec un faux Questrade local ; le premier essai réel est à faire sur staging après l'enregistrement de l'application.

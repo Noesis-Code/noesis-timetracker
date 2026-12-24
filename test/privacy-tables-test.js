@@ -155,6 +155,7 @@ P.trade2_positions = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // m
 P.trade2_purchases = { cols: [], erase: 'via', exp: 'trade2' }; // achats, suivent leur position
 P.trade2_prices = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // prix saisis ou synchronisés du compte
 P.trade2_broker_tokens = { cols: ['userId'], erase: 'cascade', exp: 'NON: jeton courtier chiffré (secret), jamais exporté ; supprimé avec le compte ou via DELETE /api/trade2/broker/token' };
+P.trade2_oauth_states = { cols: ['userId'], erase: 'cascade', exp: 'NON: départs de connexion Questrade par bouton (state haché, 10 min, usage unique), jamais exportés ; effacés avec le compte, le retrait de Questrade ou la suppression globale' };
 P.trade2_sync_log = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // journal des synchronisations Questrade (sans secret)
 P.trade2_snapshots = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // lot 8a : instantané quotidien des autres investissements (cents)
 P.trade2_prefs = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // option de comparaison avec des experts

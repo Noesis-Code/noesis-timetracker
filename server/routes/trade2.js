@@ -8,7 +8,23 @@ const sync = require('../lib/trade2/sync');
 const ex = require('../lib/trade2/experts');
 const dump = require('../lib/trade2/exportdata');
 const erase = require('../lib/trade2/erase');
+const oauth = require('../lib/trade2/oauth');
 const router = express.Router();
+
+// ---- Connexion Questrade par bouton (lot 9) : retour de Questrade ----
+// Déclarée AVANT requireAuth : l'utilisateur revient de Questrade dans son navigateur ; sans session il est renvoyé à l'accueil (message « expiré »), jamais une page JSON.
+// Redirection (302) vers /?trade2=connected ou /?trade2=error&reason=... : JAMAIS de code, de jeton ni de state dans l'adresse. Le code n'est ni journalisé ni repris dans une erreur.
+const noLeak = (res) => { res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); };
+const back = (res, reason) => res.redirect(302, reason ? '/?trade2=error&reason=' + reason : '/?trade2=connected');
+router.get('/trade2/broker/oauth/callback', async (req, res) => {
+  noLeak(res);
+  try {
+    if (!req.userId) return back(res, 'expired');
+    if (sync.limited(req.userId, 'oauthcb')) return back(res, 'unavailable');
+    const r = await oauth.complete(req.userId, req.query, sync.activeConnector());
+    return back(res, r.ok ? null : r.reason);
+  } catch (e) { return back(res, 'exchange'); }
+});
 
 router.use('/trade2', requireAuth);
 const handle = (res, fn, status) => {
@@ -64,6 +80,12 @@ router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.user
 router.post('/trade2/broker/token', (req, res) => {
   if (sync.limited(req.userId, 'token')) return tooMany(res);
   return handle(res, () => sync.saveToken(req.userId, req.body && req.body.token));
+});
+// Connexion par bouton : renvoie l'adresse d'autorisation de Questrade (le navigateur y est envoyé par le client). Aucun jeton demandé ici.
+router.get('/trade2/broker/oauth/start', (req, res) => {
+  noLeak(res);
+  if (sync.limited(req.userId, 'oauth')) return tooMany(res);
+  return handle(res, () => oauth.start(req.userId));
 });
 router.get('/trade2/broker/status', (req, res) => handle(res, () => sync.status(req.userId)));
 router.delete('/trade2/broker/token', (req, res) => handle(res, () => sync.deleteToken(req.userId)));
