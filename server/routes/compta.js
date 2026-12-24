@@ -94,8 +94,16 @@ router.post('/compta/entries', (req, res) => {
   const tpsNo = taxNo(b.tpsNo), tvqNo = taxNo(b.tvqNo);
   if (tpsNo === null || tvqNo === null) return bad(res, 'N° de taxe invalide.');
   if (typeof b.paid !== 'boolean' || (b.receipt !== undefined && typeof b.receipt !== 'boolean')) return bad(res, 'Saisie invalide.');
-  handle(res, () => c.createEntry(req.userId, req.aid, { type: b.type, date: b.date, supplier, category: b.category, amount: b.amount, taxMode: b.taxMode, tpsNo, tvqNo, paid: b.paid, receipt: !!b.receipt }));
+  // Facture à payer (24 déc. 2026) : échéance facultative (jamais avant la date) et n° de facture du fournisseur (40 caractères au plus, facultatif).
+  const hasDue = b.dueDate !== undefined && b.dueDate !== null && b.dueDate !== '';
+  if (hasDue && (!c.isDate(b.dueDate) || b.dueDate < b.date)) return bad(res, 'Échéance invalide : une date valide, pas avant la date de la facture.');
+  const supplierRef = b.supplierRef === undefined || b.supplierRef === null || b.supplierRef === '' ? '' : text(b.supplierRef, 40);
+  if (supplierRef === null) return bad(res, 'N° de facture du fournisseur invalide (40 caractères au plus).');
+  handle(res, () => c.createEntry(req.userId, req.aid, { type: b.type, date: b.date, supplier, category: b.category, amount: b.amount, taxMode: b.taxMode, tpsNo, tvqNo, paid: b.paid, receipt: !!b.receipt, dueDate: hasDue ? b.dueDate : null, supplierRef }));
 });
+// Liste des achats (factures à payer) de l'activité, avec statut calculé par le serveur : apayer | retard | payee (les annulés sont exclus).
+router.get('/compta/achats', (req, res) => handle(res, () => c.listAchats(req.userId, req.aid)));
+router.get('/compta/achats/:id', (req, res) => { const id = /^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null; if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => c.achat(req.userId, req.aid, id)); });
 
 const idOf = (req) => (/^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null);
 router.post('/compta/entries/:id/pay', (req, res) => {
