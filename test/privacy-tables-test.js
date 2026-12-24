@@ -124,7 +124,11 @@ const P = {
 };
 for (const t of ['drive_ai_usage', 'drive_attempts', 'drive_batches', 'drive_connections', 'drive_folders', 'drive_infra_fails', 'drive_progress',
   'drive_seen_chunks', 'drive_seen_files', 'drive_seen_tasks', 'drive_seg_done', 'drive_skipped', 'drive_sync']) P[t] = { cols: ['userId'], erase: 'explicit', exp: 'NON: état technique de synchronisation Drive (jeton chiffré compris)' };
-for (const t of ['external_calendar_settings', 'external_calendar_subscriptions', 'external_calendar_urls']) P[t] = { cols: ['userId'], erase: 'explicit', exp: 'NON: adresses de calendrier secrètes et réglages d\'import' };
+P.external_calendar_settings = { cols: ['userId'], erase: 'explicit', exp: 'externalCalendar' };
+P.external_calendar_urls = { cols: ['userId'], erase: 'explicit', exp: 'externalCalendar' }; // nom de domaine et date seulement : l'adresse est un secret (chiffrée en base)
+P.external_calendar_subscriptions = { cols: ['userId'], erase: 'explicit', exp: 'NON: ancienne table d\'une adresse par personne, vidée au démarrage (reprise chiffrée vers external_calendar_urls)' };
+P.user_events = { cols: ['userId'], erase: 'explicit', exp: 'externalCalendar' };
+P.user_oauth = { cols: ['userId'], erase: 'cascade', exp: 'oauthLinks' }; // fournisseur et date seulement : jamais l'identifiant Apple/Google
 // Module « Horaire » : données du personnel saisies par le gestionnaire, exportées sous la clé « horaire ».
 for (const t of ['horaire_employees', 'horaire_positions', 'horaire_qualifications', 'horaire_events', 'horaire_needs',
   'horaire_settings', 'horaire_category_rules', 'horaire_employee_rules', 'horaire_zones', 'horaire_floor_counts', 'horaire_inbound_threads', 'horaire_event_types', 'horaire_event_type_ratios', 'horaire_notes']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'horaire' };

@@ -259,6 +259,28 @@ function buildUserExport(userId) {
     ? { enabled: true, createdAt: calendarFeedRow.createdAt, lastAccessAt: calendarFeedRow.lastAccessAt }
     : { enabled: false };
 
+  // Calendrier externe (23 déc. 2026, Loi 25) : abonnements (nom de domaine et date seulement, jamais l'adresse : c'est souvent un lien privé,
+  // traité comme un mot de passe), réglages d'importation et événements créés dans l'app. Connexion Apple/Google : fournisseur et date, jamais l'identifiant.
+  const tableExists = (t) => !!row("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t);
+  const isoz = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v) ? v.replace(' ', 'T') + 'Z' : v);
+  const hostOf = (u) => { try { return new URL(u).hostname; } catch (e) { return ''; } };
+  const externalCalendar = (() => {
+    let urls = [];
+    try {
+      const ext = require('./externalcalendar'), clear = new Map(ext.listUrls(userId).map((r) => [r.id, r.icsUrl]));
+      urls = rows('SELECT id, createdAt FROM external_calendar_urls WHERE userId = ? ORDER BY id', userId)
+        .map((r) => ({ id: r.id, host: hostOf(clear.get(r.id)), createdAt: isoz(r.createdAt) }));
+    } catch (e) { /* module absent : rien à exporter */ }
+    const settings = tableExists('external_calendar_settings') ? row('SELECT * FROM external_calendar_settings WHERE userId = ?', userId) : null;
+    if (settings) delete settings.userId;
+    const events = tableExists('user_events')
+      ? rows('SELECT id, title, note, day, fromTime, toTime, allDay, activityId, poleKey, sectorKey, sectorLabel, createdAt FROM user_events WHERE userId = ? ORDER BY day, fromTime, id', userId)
+        .map((e) => ({ id: e.id, title: e.title, note: e.note, day: e.day, from: e.fromTime, to: e.toTime, allDay: !!e.allDay, activityId: e.activityId, poleKey: e.poleKey, sectorKey: e.sectorKey, sectorLabel: e.sectorLabel, createdAt: isoz(e.createdAt) }))
+      : [];
+    return { subscriptions: urls, settings: settings || null, events };
+  })();
+  const oauthLinks = tableExists('user_oauth') ? rows('SELECT provider, createdAt FROM user_oauth WHERE userId = ? ORDER BY createdAt', userId).map((r) => ({ provider: r.provider, createdAt: isoz(r.createdAt) })) : [];
+
   // ---- Autres données personnelles (ajout 20 oct. 2026, garde test/privacy-tables-test.js) ----
   // Tables créées par d'autres modules : lues seulement si elles existent.
   const has = (t) => !!row("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t);
@@ -528,6 +550,8 @@ function buildUserExport(userId) {
     pollsCreated,
     pollVotesCast,
     calendarFeed,
+    externalCalendar,
+    oauthLinks,
     goalPeriods,
     goalWeekly,
     goalYearGoals,
