@@ -145,6 +145,7 @@ const SHELL = [
   '/css/compta-budget.css',
   '/js/management.js',
   '/css/composants.css',
+  '/js/clavier.js',
   '/js/limites.js',
   '/js/saisie.js',
   '/js/composants.js',
