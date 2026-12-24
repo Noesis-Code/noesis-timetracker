@@ -1,0 +1,45 @@
+# Lot Équipe et groupes Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = état de staging avant le lot (`LISEZMOI.md`). Captures du plan : `plan-*` ; captures finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : un seul bouton violet (Enregistrer) par formulaire, le reste discret.
+- [x] R2 Au plus 7 éléments : une page par type (entreprises, sites, employés), listes courtes.
+- [x] R3 Groupes séparés par l'espace, entreprises puis sites puis employés.
+- [x] R4 Suppression en bas de l'éditeur, bouton « Supprimer » avec confirmation.
+- [x] R5 Mots courts et constants : entreprise, site, employé, poste.
+- [x] R6 Espacements 8/12/16/24 px existants.
+- [x] R7 Cibles ≥ 44 px, texte ≥ 13 px (vérifié sur les captures).
+- [x] R8 Les valeurs par défaut ne sont pas affichées (responsable direct « Aucun » par défaut).
+- [x] R9 Aucune fonction retirée ; « Équipe et groupes » existait déjà comme ligne des réglages, elle devient une vraie page.
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier ; sans plan : equipe, formulaires, accueil-vide-formulaire (dit dans LISEZMOI).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Rouge seulement pour supprimer ; aucune couleur nouvelle.
+- [x] R13 ✕ de fermeture en haut à droite, comme le reste du module.
+- [x] R14 Verre existant, aucun fond plein nouveau.
+- [x] R15 Icônes et flèches existantes réutilisées.
+- [x] R16 Couleur du pôle pour les pôles ; aucune couleur de secteur ajoutée.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : section Activités des Réglages non modifiée.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des lignes, comme la ✎.
+- [x] R22 Séparateurs pleine largeur entre lignes d'une liste.
+- [x] R23 Mêmes boutons « + », croix et flèches que le reste de l'app.
+- [x] R24 Un seul verre fort à la fois ; formulaire ouvert = un seul à la fois.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée ; rien à supprimer côté contrôles.
+- [x] R27 Éditeur en ligne et mécaniques existantes (édition par page) réutilisés.
+- [x] R28 Rouge réservé à supprimer ; confirmation par TMT.ui.confirm.
+- [x] R29 Composants partagés réutilisés (.cmpAdd, .cmpClose, lignes gr/gl existantes), aucun recopié.
+- [x] R30 Plan = état de staging avant le lot (plan-*), pas de maquette séparée (dit honnêtement dans LISEZMOI) ; final-* conformes.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Entreprise avec sa nuance standard, via la source unique existante.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Enregistrer d'un formulaire : bouton existant, non modifié.
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Bouton inactif en violet pâle (comportement existant).
+- [x] R57 Vouvoiement dans tous les textes ajoutés (« Ajoutez d’abord… », « changez-le d’abord »).
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : l'organisation se gère dans Équipe et groupes seulement.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglages rares rangés dans les réglages ; l'accueil vide ne propose que les premiers ajouts.
+- [x] F5 Déplacement sans retrait : les formulaires d'ajout de staging sont conservés.
