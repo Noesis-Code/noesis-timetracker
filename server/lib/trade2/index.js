@@ -58,6 +58,15 @@ CREATE TABLE IF NOT EXISTS trade2_fx (
   rate REAL NOT NULL,
   fetchedAt TEXT NOT NULL
 );
+-- Lot 9 : départs de connexion Questrade par bouton (OAuth, code d'autorisation). Le « state » n'est JAMAIS stocké en clair (SHA-256), usage unique, expire en 10 min.
+CREATE TABLE IF NOT EXISTS trade2_oauth_states (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stateHash TEXT NOT NULL UNIQUE,
+  createdAt INTEGER NOT NULL,
+  expiresAt INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_oauth_states_user ON trade2_oauth_states(userId);
 CREATE TABLE IF NOT EXISTS trade2_snapshots (
   userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   date TEXT NOT NULL,

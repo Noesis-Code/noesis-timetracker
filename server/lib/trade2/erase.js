@@ -39,6 +39,7 @@ function deleteAll(userId) {
   try {
     deleted = counts(userId);
     db.prepare('DELETE FROM trade2_broker_tokens WHERE userId = ?').run(userId);
+    db.prepare('DELETE FROM trade2_oauth_states WHERE userId = ?').run(userId); // départs de connexion Questrade par bouton en attente
     db.prepare('DELETE FROM trade2_sync_log WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_prices WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_snapshots WHERE userId = ?').run(userId);

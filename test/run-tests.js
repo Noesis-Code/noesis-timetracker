@@ -195,6 +195,7 @@ const SUITE_FILES = [
   'fonctionnel-patrimoine-partage.js',
   'trade2-test.js',
   'trade2-questrade-test.js',
+  'trade2-oauth-test.js',
   'trade2-experts-test.js',
   'trade2-expert-v2-test.js',
   'trade2-export-test.js',
@@ -692,6 +693,9 @@ async function main() {
 
   try { await runChild('trade2-questrade-test.js'); assert(true, 'Trade 2 : courtier Questrade, synchro, journal (test/trade2-questrade-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 Questrade (test/trade2-questrade-test.js) échoue'); }
+
+  try { await runChild('trade2-oauth-test.js'); assert(true, 'Trade 2 : connexion Questrade par bouton, OAuth, state, échange du code (test/trade2-oauth-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 OAuth (test/trade2-oauth-test.js) échoue'); }
 
   try { await runChild('trade2-experts-test.js'); assert(true, 'Trade 2 : experts, comparaison, codes, consentement (test/trade2-experts-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 experts (test/trade2-experts-test.js) échoue'); }

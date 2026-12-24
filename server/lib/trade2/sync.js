@@ -10,13 +10,14 @@ const t2 = require('./index');
 const tokens = require('./brokertoken');
 const connectors = require('./connectors');
 const calc = require('./calc');
+const oauth = require('./oauth');
 const fx = require('./fx');
 
 const { Trade2Error } = t2;
 const running = new Set(); // une synchro à la fois par utilisateur
 const hits = new Map(); // limite de débit : userId -> horodatages
-// `auto` : seau SÉPARÉ pour la tâche quotidienne (elle ne consomme jamais le quota manuel) ; `erase` : suppression globale des données.
-const RATE = { sync: { max: 6, windowMs: 10 * 60e3 }, token: { max: 10, windowMs: 10 * 60e3 }, auto: { max: 2, windowMs: 6 * 3600e3 }, erase: { max: 5, windowMs: 10 * 60e3 } };
+// `auto` : seau SÉPARÉ pour la tâche quotidienne (elle ne consomme jamais le quota manuel) ; `erase` : suppression globale des données ; `oauth` / `oauthcb` : départ et retour de la connexion par bouton (lot 9).
+const RATE = { sync: { max: 6, windowMs: 10 * 60e3 }, token: { max: 10, windowMs: 10 * 60e3 }, auto: { max: 2, windowMs: 6 * 3600e3 }, erase: { max: 5, windowMs: 10 * 60e3 }, oauth: { max: 10, windowMs: 10 * 60e3 }, oauthcb: { max: 20, windowMs: 10 * 60e3 } };
 let connectorOverride = null; // tests : fabrique de connecteur
 const setConnector = (fn) => { connectorOverride = fn; };
 
@@ -28,6 +29,7 @@ function limited(userId, kind, now = Date.now()) {
   return false;
 }
 const resetLimits = () => hits.clear();
+const activeConnector = () => (connectorOverride ? connectorOverride() : connectors.getConnector()); // connecteur actif (lot 9 : échange du code d'autorisation)
 const isRunning = (userId) => running.has(userId);
 
 function log(userId, status, message, itemsCount, kind, now) {
@@ -57,7 +59,7 @@ function saveToken(userId, token) {
 function status(userId) {
   const last = db.prepare("SELECT at, status, message FROM trade2_sync_log WHERE userId = ? AND kind IN ('sync', 'auto') ORDER BY id DESC LIMIT 1").get(userId);
   const ok = db.prepare("SELECT at FROM trade2_sync_log WHERE userId = ? AND kind IN ('sync', 'auto') AND status IN ('OK', 'PARTIEL') ORDER BY id DESC LIMIT 1").get(userId);
-  const out = { connected: tokens.has(userId), lastSyncAt: tokens.has(userId) && ok ? ok.at : null };
+  const out = { connected: tokens.has(userId), lastSyncAt: tokens.has(userId) && ok ? ok.at : null, oauthAvailable: oauth.available() };
   if (out.connected && last && last.status === 'ECHEC') out.error = last.message;
   if (out.connected && tokens.needsRenew(userId)) out.renewToken = true;
   return out;
@@ -67,6 +69,7 @@ function deleteToken(userId) {
   db.exec('BEGIN');
   try {
     tokens.remove(userId);
+    oauth.clear(userId); // départs de connexion par bouton en attente
     db.prepare("DELETE FROM trade2_positions WHERE userId = ? AND source = 'questrade'").run(userId);
     db.prepare("DELETE FROM trade2_prices WHERE userId = ? AND source = 'questrade'").run(userId);
     db.exec('COMMIT');
@@ -221,4 +224,4 @@ async function sync(userId, now, opts) {
   } finally { running.delete(userId); }
 }
 
-module.exports = { saveToken, status, deleteToken, sync, syncLog, limited, resetLimits, setConnector, brokerUnavailable, isRunning, log, forget };
+module.exports = { saveToken, status, deleteToken, sync, syncLog, limited, resetLimits, setConnector, activeConnector, brokerUnavailable, isRunning, log, forget };
