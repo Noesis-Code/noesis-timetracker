@@ -107,6 +107,7 @@ router.post('/invites/:id/accept', (req, res) => {
       } else if (mergeActivity.ownerId === userId) {
         // Transfert automatique de la propriété vers le membre restant le plus ancien.
         db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(remaining[0].userId, mergeActivityId);
+        require('../lib/management').transferDoc(mergeActivityId, userId, remaining[0].userId);
       }
     }
 

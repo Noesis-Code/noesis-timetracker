@@ -360,7 +360,7 @@ router.post('/activities/:id/separate', (req, res) => {
     // S'il en était le propriétaire, transfert automatique (comme pour une
     // suppression) — il restait forcément au moins un autre membre puisque
     // l'activité était partagée (>= 2 membres) avant cette opération.
-    if (activity.ownerId === userId) db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(nouveauProprietaire, activity.id); // le plus ancien responsable d'activité (portee.js)
+    if (activity.ownerId === userId) { db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(nouveauProprietaire, activity.id); require('../lib/management').transferDoc(activity.id, userId, nouveauProprietaire); } // le plus ancien responsable d'activité (portee.js)
     require('../lib/portee').oublier(activity.id, userId);
  
     db.exec('COMMIT');
@@ -638,6 +638,7 @@ router.delete('/activities/:id', (req, res) => {
     } else if (activity.ownerId === userId) {
       // Transfert automatique de la propriété vers le plus ancien responsable d'activité (portee.js ; sans responsable, le départ a été refusé plus haut).
       db.prepare('UPDATE activities SET ownerId = ? WHERE id = ?').run(nouveauProprietaire, activity.id);
+      require('../lib/management').transferDoc(activity.id, userId, nouveauProprietaire);
     }
     require('../lib/portee').oublier(activity.id, userId);
 

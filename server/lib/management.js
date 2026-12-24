@@ -3,6 +3,7 @@
 // Ancienne table management_docs (un document par compte, avant le 16 déc. 2026) : reprise une seule fois par la première activité qui enregistre, puis la ligne est effacée.
 // Aucun contenu n'est journalisé.
 const db = require('../db');
+const responsables = require('./responsables');
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
@@ -26,8 +27,8 @@ function get(userId, activityId) {
 // document partiel reste accepté) ; les références doivent exister et la hiérarchie ne doit pas boucler. Renvoie un message d'erreur ou null.
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const str = (x, min, max) => typeof x === 'string' && x.trim().length >= min && x.length <= max;
-function validateOrg(doc) {
-  const ents = new Set(), sites = new Set(), people = new Map();
+function validateOrg(doc, memberIds, oldUids) {
+  const ents = new Set(), sites = new Set(), people = new Map(), uids = new Set();
   if ('ENT' in doc) {
     if (!Array.isArray(doc.ENT) || doc.ENT.length > 100) return 'Entreprises invalides.';
     for (const e of doc.ENT) {
@@ -56,6 +57,13 @@ function validateOrg(doc) {
       if (postes && p.role && !postes.includes(p.role)) return 'Poste inexistant : ' + p.role.slice(0, 40) + '.';
       if (p.site !== undefined && ('SITES' in doc) && !sites.has(p.site)) return 'Employé rattaché à un site inexistant.';
       if (p.boss !== undefined && typeof p.boss !== 'string') return 'Responsable invalide.';
+      if (p.uid !== undefined && p.uid !== '') { // compte réel relié à l'employé (rôles réels)
+        if (!str(p.uid, 1, 40)) return 'Compte relié invalide.';
+        if (uids.has(p.uid)) return 'Un même compte ne peut pas être relié à deux employés.';
+        if (memberIds && !(oldUids && oldUids.has(p.uid)) && !memberIds.has(p.uid)) return 'Le compte relié doit être membre de l’activité.';
+        uids.add(p.uid);
+      }
+      if (p.ro !== undefined && p.ro !== '' && p.ro !== 'vis') return 'Droit de l’employé invalide.';
       people.set(p.id, p);
     }
     for (const p of doc.P) {
@@ -85,7 +93,9 @@ function put(userId, activityId, doc, baseVersion) {
   if (!Number.isInteger(baseVersion) || baseVersion < 0) return { ok: false, status: 400, error: 'Version invalide.' };
   if (Array.isArray(doc.LOG) && doc.LOG.length > MAX_LOG) doc.LOG = doc.LOG.slice(0, MAX_LOG);
   if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
-  const bad = validateOrg(doc);
+  const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
+  const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
+  const bad = validateOrg(doc, members, oldUids);
   if (bad) return { ok: false, status: 400, error: bad };
   let json;
   try { json = JSON.stringify(doc); } catch (e) { return { ok: false, status: 400, error: 'Document invalide.' }; }
@@ -106,4 +116,210 @@ function put(userId, activityId, doc, baseVersion) {
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 
-module.exports = { get, put, isOn, MAX_BYTES, MAX_LOG };
+// ---- Rôles réels (24 déc. 2026) : le serveur est l'autorité. Le document reste UN par activité, sa clé est le propriétaire de l'activité. ----
+function docOwner(activityId) {
+  const a = db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(activityId);
+  return a && a.ownerId ? a.ownerId : null;
+}
+const isMember = (userId, activityId) => !!db.prepare('SELECT 1 FROM activity_members WHERE userId = ? AND activityId = ?').get(userId, activityId);
+const people = (doc) => (doc && Array.isArray(doc.P) ? doc.P : []);
+// Même définition que isResp côté client : au moins un subordonné direct (ancien document sans hiérarchie : le poste « Responsable »).
+function isRespP(doc, x) { const P = people(doc); return P.some((q) => q.boss === x.id) || (!P.some((q) => q.boss) && x.role === 'Responsable'); }
+// Équipe d'un responsable r : ses subordonnés directs et indirects ; une personne sans responsable direct est de l'équipe si elle est du même site.
+function inTeam(doc, r, p) {
+  if (!p || !r) return false;
+  if (!p.boss) return p.site === r.site;
+  const P = people(doc);
+  for (let c = p, n = 0; c && c.boss && n++ < 50; c = P.find((q) => q.id === c.boss)) if (c.boss === r.id) return true;
+  return false;
+}
+// { role: 'dir'|'resp'|'act'|'vis', personId } ou null si le compte n'a aucun accès à ce document.
+function roleOf(userId, activityId, doc) {
+  if (!isMember(userId, activityId)) return null;
+  if (responsables.isManager(userId, activityId)) return { role: 'dir', personId: '' };
+  const p = people(doc).find((x) => x.uid && x.uid === userId);
+  if (!p) return null;
+  return { role: p.ro === 'vis' ? 'vis' : isRespP(doc, p) ? 'resp' : 'act', personId: p.id };
+}
+function canAccess(userId, activityId) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return false;
+  if (responsables.isManager(userId, activityId)) return true;
+  return !!roleOf(userId, activityId, get(owner, activityId).doc);
+}
+// Le document tel que ce rôle a le droit de le voir (copie : le document stocké n'est jamais modifié).
+const VIEW_KEYS = ['v', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'ABS', 'THR', 'THL'];
+function viewFor(role, personId, doc) {
+  if (!doc || role === 'dir') return doc;
+  const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
+  VIEW_KEYS.forEach((k) => { if (k in full) d[k] = full[k]; }); // liste blanche : toute nouvelle clé reste masquée (journal, notifications, escalade… : Direction seulement)
+  if (!me) { d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
+  const byKey = (o, ok) => { const r = {}; if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (ok(k)) r[k] = o[k]; }); return r; };
+  let vis; // identifiants d'employés visibles
+  if (role === 'resp') {
+    const team = new Set(P.filter((x) => inTeam(d, me, x)).map((x) => x.id)); team.add(me.id);
+    vis = new Set(P.filter((x) => x.site === me.site || team.has(x.id)).map((x) => x.id));
+    const sk = new Set([me.site]), ent = d.SITES && d.SITES[me.site] ? d.SITES[me.site].ent : undefined;
+    d.SITES = byKey(d.SITES, (k) => sk.has(k));
+    d.ENT = Array.isArray(d.ENT) ? d.ENT.filter((e) => e.id === ent) : [];
+    d.HIST = byKey(d.HIST, (k) => k === ent);
+    d.T = (d.T || []).filter((t) => t.site === me.site || team.has(t.who));
+    d.OB = (d.OB || []).filter((o) => !o.site || o.site === me.site);
+    d.BIL = byKey(d.BIL, (k) => k === me.site);
+    d.CERT = (d.CERT || []).filter((c) => vis.has(c.p));
+    d.P = P.filter((x) => vis.has(x.id));
+  } else { // acteur ou visionneur : ses tâches, les collègues du site (noms seulement), ses propres formation et absence
+    vis = new Set([me.id]);
+    d.P = P.filter((x) => x.id === me.id || x.site === me.site).map((x) => x.id === me.id ? x : { id: x.id, n: x.n, site: x.site });
+    d.T = (d.T || []).filter((t) => t.who === me.id);
+    d.CERT = (d.CERT || []).filter((c) => c.p === me.id);
+    d.SITES = byKey(d.SITES, (k) => k === me.site);
+    d.ENT = []; d.HIST = {}; d.OB = []; d.BIL = {};
+    d.PERM = byKey(d.PERM, (k) => k === role);
+  }
+  d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
+  return d;
+}
+
+// Le propriétaire change : le document Management (clé = propriétaire) suit. N'écrase jamais un document existant du nouveau propriétaire :
+// s'il est vide (ni employé ni tâche) il est remplacé par celui de l'ancien ; sinon les deux restent tels quels (l'ancien est supprimé avec son compte, avertissement).
+function transferDoc(activityId, fromUserId, toUserId) {
+  if (!fromUserId || !toUserId || fromUserId === toUserId) return 'none';
+  const from = db.prepare('SELECT doc FROM management_act_docs WHERE userId = ? AND activityId = ?').get(fromUserId, activityId);
+  if (!from) return 'none';
+  const to = db.prepare('SELECT doc FROM management_act_docs WHERE userId = ? AND activityId = ?').get(toUserId, activityId);
+  if (to) {
+    const d = parse(to.doc) || {}, empty = !(Array.isArray(d.P) && d.P.length) && !(Array.isArray(d.T) && d.T.length);
+    if (!empty) { console.warn('[management] transfert : l\'activité ' + activityId + ' a déjà un document chez le nouveau propriétaire, aucun écrasement'); return 'kept'; }
+    db.prepare('DELETE FROM management_act_docs WHERE userId = ? AND activityId = ?').run(toUserId, activityId);
+  }
+  db.prepare('UPDATE management_act_docs SET userId = ? WHERE userId = ? AND activityId = ?').run(toUserId, fromUserId, activityId);
+  return 'moved';
+}
+
+// ---- Opérations ciblées (POST /api/management/op) : droit + périmètre vérifiés ici, auteur du journal connu du serveur. ----
+const bad = (status, error) => ({ ok: false, status, error });
+const ABS_VALUES = ['aujourd’hui', 'cette semaine', 'congé planifié'];
+const TASK_ST = ['todo', 'done', 'pending', 'blocked'];
+const OP_RIGHT = { 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate' };
+
+function authorName(userId, role, me) {
+  if (me) return me.n;
+  const u = db.prepare('SELECT name, lastName FROM users WHERE id = ?').get(userId) || {};
+  return [u.name, u.lastName].filter(Boolean).join(' ') || 'Direction';
+}
+function pushLog(doc, who, w, o) {
+  const n = new Date(), cut = (x, k) => { x = String(x == null ? '' : x); return x.length > k ? x.slice(0, k - 1) + '…' : x; };
+  o = o || {};
+  if (!Array.isArray(doc.LOG)) doc.LOG = [];
+  doc.LOG.unshift({ d: n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2), t: n.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }), ts: n.toISOString(), who: cut(who, 60), w: cut(w, 300), a: o.a || 'modif', k: cut(o.k || '', 40), b: cut(o.b, 160), f: cut(o.f, 160) });
+  if (doc.LOG.length > MAX_LOG) doc.LOG.length = MAX_LOG;
+}
+
+// Applique l'opération sur `doc` (déjà chargé). Renvoie null (succès) ou { status, error }.
+function applyOp(doc, r, me, op, b, userId) {
+  const P = people(doc), T = Array.isArray(doc.T) ? doc.T : (doc.T = []), dir = r.role === 'dir';
+  if (r.role === 'vis') return bad(403, 'Votre rôle ne permet pas de modifier.');
+  const perm = (k) => dir || !!(doc.PERM && doc.PERM[r.role] && doc.PERM[r.role][k]);
+  const right = OP_RIGHT[op];
+  if (right && !perm(right)) return bad(403, 'Droit retiré par la direction.');
+  const who = authorName(userId, r.role, me);
+  const person = (id) => P.find((x) => x.id === id);
+  const inScope = (t) => dir || (r.role === 'act' ? t.who === me.id : (t.who ? inTeam(doc, me, person(t.who)) || t.who === me.id : t.site === me.site));
+  const task = () => { const t = T.find((x) => x.id === b.id); return t; };
+  const assignable = (p) => !!p && (dir || (r.role === 'resp' ? !isRespP(doc, p) && inTeam(doc, me, p) : p.site === me.site && !isRespP(doc, p)));
+  if (op === 'task.add') {
+    if (typeof b.l !== 'string' || !b.l.trim() || b.l.length > 200) return bad(400, 'Intitulé invalide.');
+    let site = typeof b.site === 'string' ? b.site : '', whoId = typeof b.who === 'string' ? b.who : '';
+    if (r.role === 'act') { whoId = me.id; site = me.site; } // un acteur ne crée que pour lui
+    else if (!dir) { site = me.site; if (whoId && !assignable(person(whoId)) && whoId !== me.id) return bad(403, 'Un responsable n’assigne qu’aux membres de son équipe.'); }
+    if (whoId && !person(whoId)) return bad(400, 'Employé inexistant.');
+    if (site && doc.SITES && !Object.prototype.hasOwnProperty.call(doc.SITES, site)) return bad(400, 'Site inexistant.');
+    const id = T.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
+    T.push({ id, l: b.l.trim(), site, sec: typeof b.sec === 'string' ? b.sec.slice(0, 40) : '', who: whoId, st: 'todo', rec: 'une fois' });
+    pushLog(doc, who, 'Tâche « ' + b.l.trim() + ' » créée', { a: 'ajout', k: 'Tâches' });
+    return null;
+  }
+  if (op === 'task.set' || op === 'task.assign' || op === 'task.validate') {
+    const t = task();
+    if (!t) return bad(404, 'Tâche introuvable.');
+    if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
+    if (!dir && t.lock) return bad(403, 'Tâche verrouillée par la direction.');
+    if (op === 'task.set') {
+      const st = b.st === undefined ? t.st : b.st;
+      if (!TASK_ST.includes(st)) return bad(400, 'Statut invalide.');
+      const note = typeof b.note === 'string' ? b.note.slice(0, 300) : undefined;
+      let next = st;
+      if (!dir && st === 'done' && (t.valBy === 'dir' || t.valBy === 'resp')) next = 'pending'; // à valider : jamais « faite » directement
+      if (next === 'done' && t.st === 'pending' && r.role !== 'dir' && !perm('validate')) return bad(403, 'Droit retiré par la direction.');
+      const prev = t.st; t.st = next;
+      if (next === 'blocked') { t.msg = note || t.msg || ''; t.blockedH = 0; } else if (note !== undefined) t.msg = note;
+      pushLog(doc, who, 'Tâche « ' + t.l + ' » : ' + prev + ' → ' + next, { k: 'Tâches', b: prev, f: next });
+      return null;
+    }
+    if (op === 'task.assign') {
+      const target = b.who === '' ? null : person(b.who);
+      if (b.who !== '' && !target) return bad(400, 'Employé inexistant.');
+      if (target && !assignable(target)) return bad(403, 'Un responsable n’assigne qu’aux membres de son équipe.');
+      if (!target && !dir) return bad(403, 'Seule la direction retire l’assignation.');
+      const prev = t.who; t.who = target ? target.id : '';
+      if (t.st === 'blocked') { t.st = 'todo'; t.msg = ''; }
+      pushLog(doc, who, 'Tâche « ' + t.l + ' » assignée à ' + (target ? target.n : 'personne'), { k: 'Tâches', b: (person(prev) || {}).n || '', f: target ? target.n : '' });
+      return null;
+    }
+    if (t.st !== 'pending') return bad(400, 'La tâche n’est pas en attente de validation.');
+    if (!dir && t.valBy !== 'resp') return bad(403, 'Cette tâche est validée par la direction.');
+    t.st = b.ok === false ? 'todo' : 'done';
+    pushLog(doc, who, 'Tâche « ' + t.l + ' » ' + (b.ok === false ? 'refusée' : 'validée'), { k: 'Tâches', b: 'pending', f: t.st });
+    return null;
+  }
+  if (op === 'abs.set') {
+    const p = person(b.personId);
+    if (!p) return bad(400, 'Employé inexistant.');
+    if (!dir && (r.role === 'act' ? p.id !== me.id : !(p.id === me.id || inTeam(doc, me, p)))) return bad(403, 'Cette personne est hors de votre périmètre.');
+    if (b.value !== '' && !ABS_VALUES.includes(b.value)) return bad(400, 'Absence invalide.');
+    if (!doc.ABS || typeof doc.ABS !== 'object') doc.ABS = {};
+    if (b.value === '') delete doc.ABS[p.id]; else doc.ABS[p.id] = b.value;
+    pushLog(doc, who, p.n + (b.value === '' ? ' marqué(e) présent(e)' : ' absent(e) : ' + b.value), { k: 'Absences' });
+    return null;
+  }
+  if (op === 'bilan.send') {
+    if (r.role === 'act') return bad(403, 'Votre rôle ne permet pas d’envoyer un bilan.');
+    const site = b.site;
+    if (typeof site !== 'string' || !(doc.SITES && Object.prototype.hasOwnProperty.call(doc.SITES, site))) return bad(400, 'Site inexistant.');
+    if (!dir && site !== me.site) return bad(403, 'Ce site est hors de votre périmètre.');
+    const d = b.data;
+    if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length > 100 || Object.keys(d).some((k) => !/^[\w-]{1,40}$/.test(k) || !Number.isFinite(d[k]) || d[k] < 0 || d[k] > 1e6)) return bad(400, 'Bilan invalide.');
+    if (!Object.keys(d).some((k) => d[k] > 0)) return bad(400, 'Saisissez au moins un produit.');
+    if (!doc.BIL || typeof doc.BIL !== 'object') doc.BIL = {};
+    doc.BIL[site] = d;
+    pushLog(doc, who, 'Bilan de fin de journée reçu : ' + doc.SITES[site].n, { k: 'Bilan' });
+    return null;
+  }
+  return bad(400, 'Opération inconnue.');
+}
+
+// Renvoie { ok:true, version, doc, me } | { ok:false, status, error }. Pas de 409 : l'opération est relue et appliquée sous verrou.
+function op(userId, activityId, name, body) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const row = db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(owner, activityId);
+    const doc = row ? parse(row.doc) : null;
+    if (!doc) { db.exec('ROLLBACK'); return bad(404, 'Aucun document Management pour cette activité.'); }
+    const r = roleOf(userId, activityId, doc);
+    if (!r) { db.exec('ROLLBACK'); return bad(403, 'Accès refusé.'); }
+    const me = r.personId ? people(doc).find((x) => x.id === r.personId) : null;
+    const out = applyOp(doc, r, me, name, body || {}, userId);
+    if (out) { db.exec('ROLLBACK'); return out; }
+    const json = JSON.stringify(doc);
+    if (Buffer.byteLength(json, 'utf8') > MAX_BYTES) { db.exec('ROLLBACK'); return bad(400, 'Document trop volumineux (1 Mo au plus).'); }
+    const next = row.version + 1;
+    db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(json, next, new Date().toISOString(), owner, activityId);
+    db.exec('COMMIT');
+    return { ok: true, version: next, doc: viewFor(r.role, r.personId, doc), me: r };
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+
+module.exports = { get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };

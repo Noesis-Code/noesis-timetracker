@@ -122,14 +122,135 @@ const T = makeCounter(); const assert = T.assert;
     if (ex.status === 200 && ex.body) assert(Array.isArray(ex.body.management) && ex.body.management.length === 2 && ex.body.management.some((m) => m.activityId === A && m.version === 4), "l'export contient un document Management par activité");
     else console.log('  (export non vérifié par HTTP : ' + ex.status + ')');
 
-    // Cascade : suppression du compte (même base que le serveur, accès direct).
+    // Rôles réels (lot A, 24 déc. 2026) : le serveur est l'autorité. Membres ajoutés directement en base (invitations = lot suivant).
     process.env.NOESIS_DATA_DIR = s.dir;
     const db = require('../server/db');
     const { deleteAccountData } = require('../server/lib/accountdeletion');
+    const mk = async (tag) => { const u = await newUser(s.base, tag); db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(B, u.id, '#888', new Date().toISOString()); return u; };
+    const uR = await mk('rr'), uA = await mk('ra'), uA2 = await mk('rb'), uV = await mk('rv');
+    const uX = await newUser(s.base, 'rx'); // pas membre de l'activité
+    const uN = await newUser(s.base, 'rn'); db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(B, uN.id, '#777', new Date().toISOString()); // membre sans employé relié
+    const roleDoc = () => ({ ENT: [{ id: 'e1', n: 'Boulangerie' }], SITES: { s1: { n: 'Centre-ville', ent: 'e1' }, s2: { n: 'Banlieue', ent: 'e1' } }, VOC: { postes: ['Responsable', 'Vendeur'] },
+      P: [{ id: 'n1', n: 'Marc', role: 'Responsable', site: 's1', boss: '', uid: uR.id }, { id: 'n2', n: 'Julie', role: 'Vendeur', site: 's1', boss: 'n1', uid: uA.id },
+        { id: 'n3', n: 'Sam', role: 'Vendeur', site: 's1', boss: 'n1', uid: uA2.id }, { id: 'n4', n: 'Vic', role: 'Vendeur', site: 's1', boss: 'n1', uid: uV.id, ro: 'vis' },
+        { id: 'n5', n: 'Zoe', role: 'Vendeur', site: 's2', boss: '' }],
+      T: [{ id: 1, l: 'Ouvrir', site: 's1', who: 'n2', st: 'todo' }, { id: 2, l: 'Caisse', site: 's1', who: 'n3', st: 'todo', valBy: 'resp' }, { id: 3, l: 'Livraison', site: 's2', who: 'n5', st: 'todo' }, { id: 4, l: 'Ménage', site: 's1', who: '', st: 'todo' }],
+      CERT: [{ p: 'n2', n: 'Hygiène', exp: '2027-01-01', freq: 12 }, { p: 'n3', n: 'Premiers soins', exp: '2027-02-01', freq: 12 }], ABS: {}, PLAN: { n2: ['M'], n3: ['M'] }, BIL: {}, LOG: [{ d: '2026-12-01', t: '10:00', who: 'Dir', w: 'secret', a: 'modif' }],
+      PERM: { resp: { create: 1, check: 1, reassign: 1, validate: 1, obj: 1 }, act: { create: 1, check: 1, reassign: 0, validate: 0, obj: 0 }, vis: { create: 0, check: 1, reassign: 0, validate: 0, obj: 0 } },
+      NOTIF: { on: { x: 1 }, hrs: {} }, ESC: { grp: 1, lv: {} } });
+    const cur = (await ent.c.get(q(B))).body.version;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: roleDoc(), baseVersion: cur })).status === 200, 'document avec comptes reliés enregistré (Direction)');
+    const dupDoc = roleDoc(); dupDoc.P[2].uid = uR.id;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: dupDoc, baseVersion: cur + 1 })).status === 400, 'uid en double : 400');
+    const outDoc = roleDoc(); outDoc.P[4].uid = uX.id;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: outDoc, baseVersion: cur + 1 })).status === 400, 'uid d’un non-membre : 400');
+    const roDoc = roleDoc(); roDoc.P[1].ro = 'admin';
+    assert((await ent.c.put('/api/management', { activityId: B, doc: roDoc, baseVersion: cur + 1 })).status === 400, 'ro invalide : 400');
+    const dir = await ent.c.get(q(B));
+    assert(dir.body.me.role === 'dir' && dir.body.doc.LOG.length === 1 && dir.body.doc.NOTIF && dir.body.doc.P.length === 5 && dir.body.doc.T.length === 4, 'Direction : document complet + me');
+    const lib = require('../server/lib/management');
+    assert(lib.roleOf(uR.id, B, roleDoc()).role === 'resp' && lib.roleOf(uA.id, B, roleDoc()).role === 'act' && lib.roleOf(uV.id, B, roleDoc()).role === 'vis' && lib.roleOf(ent.id, B, roleDoc()).role === 'dir', 'roleOf : resp, act, vis, dir');
+    assert((await uX.c.get(q(B))).status === 403 && (await uN.c.get(q(B))).status === 403, 'non-membre et membre sans employé relié : 403');
+    const rv = await uR.c.get(q(B)), av = await uA.c.get(q(B)), vv = await uV.c.get(q(B));
+    assert(rv.status === 200 && rv.body.me.role === 'resp' && rv.body.me.personId === 'n1' && !('LOG' in rv.body.doc) && !('NOTIF' in rv.body.doc) && !('ESC' in rv.body.doc), 'Responsable : me, sans journal/notifications/escalade');
+    assert(rv.body.doc.P.some((p) => p.id === 'n2') && !rv.body.doc.T.some((t) => t.id === 3) && rv.body.doc.T.length === 3 && !rv.body.doc.SITES.s2, 'Responsable : son équipe et son site seulement');
+    assert(av.body.me.role === 'act' && av.body.doc.T.length === 1 && av.body.doc.T[0].id === 1 && av.body.doc.CERT.length === 1 && av.body.doc.CERT[0].p === 'n2' && !('LOG' in av.body.doc), 'Acteur : ses tâches et sa formation, sans journal');
+    assert(av.body.doc.P.length === 4 && av.body.doc.P.filter((p) => p.id !== 'n2').every((p) => Object.keys(p).sort().join() === 'id,n,site') && !('resp' in av.body.doc.PERM), 'Acteur : collègues de site (noms seulement), droits de son rôle seulement');
+    assert(vv.body.me.role === 'vis' && vv.body.doc.T.length === 0, 'Visionneur : aucune tâche d’autrui');
+    const op = (u, body) => u.c.post('/api/management/op', { activityId: B, ...body });
+    assert((await uA.c.put('/api/management', { activityId: B, doc: roleDoc(), baseVersion: 99 })).status === 403 && (await uR.c.put('/api/management', { activityId: B, doc: roleDoc(), baseVersion: 99 })).status === 403 && (await uV.c.put('/api/management', { activityId: B, doc: roleDoc(), baseVersion: 99 })).status === 403, 'PUT du document complet réservé à la Direction');
+    assert((await ent.c.put('/api/management', { activityId: B, doc: roleDoc(), baseVersion: 1 })).status === 409, '409 conservé');
+    // Matrice des opérations.
+    assert((await op(uA, { op: 'task.set', id: 2, st: 'done' })).status === 403, 'Acteur sur la tâche d’autrui : 403');
+    assert((await op(uA, { op: 'task.assign', id: 1, who: 'n3' })).status === 403, 'Acteur : réassignation sans droit : 403');
+    assert((await op(uV, { op: 'task.set', id: 1, st: 'done' })).status === 403 && (await op(uV, { op: 'task.add', l: 'x' })).status === 403, 'Visionneur : rien (403)');
+    assert((await op(uR, { op: 'task.set', id: 3, st: 'done' })).status === 403, 'Responsable hors équipe/site : 403');
+    assert((await op(uR, { op: 'task.assign', id: 4, who: 'n5' })).status === 403, 'Responsable : assigner hors équipe : 403');
+    assert((await op(uR, { op: 'abs.set', personId: 'n5', value: 'aujourd’hui' })).status === 403, 'Responsable : absence hors équipe : 403');
+    assert((await op(uA, { op: 'bilan.send', site: 's1', data: { a: 2 } })).status === 403, 'Acteur : bilan refusé');
+    assert((await op(uN, { op: 'task.add', l: 'x' })).status === 403, 'membre sans employé relié : 403');
+    const o1 = await op(uA, { op: 'task.set', id: 1, st: 'blocked', note: 'Pas de clé', who: 'Pirate' });
+    assert(o1.status === 200 && o1.body.version === cur + 2 && o1.body.me.role === 'act' && o1.body.doc.T[0].st === 'blocked' && !('LOG' in o1.body.doc), 'Acteur : sa tâche bloquée, version +1, vue filtrée');
+    const o2 = await op(uA, { op: 'task.add', l: 'Ranger', who: 'n3', site: 's2' });
+    assert(o2.status === 200 && o2.body.doc.T.length === 2 && o2.body.doc.T[1].who === 'n2' && o2.body.doc.T[1].site === 's1', 'Acteur : crée seulement pour lui, sur son site');
+    const o3 = await op(uA, { op: 'task.set', id: 2, st: 'done' });
+    assert(o3.status === 403, 'Acteur : tâche d’un collègue (valBy resp) : 403');
+    const o4 = await op(uR, { op: 'task.assign', id: 4, who: 'n3' });
+    assert(o4.status === 200 && o4.body.doc.T.find((t) => t.id === 4).who === 'n3', 'Responsable : assigne à son équipe');
+    assert((await op(uR, { op: 'task.assign', id: 4, who: 'n1' })).status === 403, 'Responsable : pas de tâche assignée à un responsable (parité client)');
+    const o5 = await op(uA2, { op: 'task.set', id: 2, st: 'done' });
+    assert(o5.status === 200 && o5.body.doc.T[0].st === 'pending', 'Acteur : tâche à valider -> en attente, pas « faite »');
+    assert((await op(uA2, { op: 'task.validate', id: 2 })).status === 403, 'Acteur : valider sans droit : 403');
+    const o6 = await op(uR, { op: 'task.validate', id: 2 });
+    assert(o6.status === 200, 'Responsable : valide dans son équipe');
+    assert((await op(uR, { op: 'bilan.send', site: 's2', data: { a: 1 } })).status === 403 && (await op(uR, { op: 'bilan.send', site: 's1', data: { a: 1 } })).status === 200, 'Responsable : bilan de son site seulement');
+    assert((await op(uR, { op: 'abs.set', personId: 'n2', value: 'cette semaine' })).status === 200, 'Responsable : absence dans son équipe');
+    assert((await op(uA, { op: 'nimporte' })).status === 400 && (await op(uA, { op: 'abs.set', personId: 'n3', value: '' })).status === 403, 'opération inconnue 400, absence d’autrui par un acteur 403');
+    const o7 = await op(ent, { op: 'task.assign', id: 3, who: 'n2' });
+    assert(o7.status === 200 && o7.body.me.role === 'dir' && o7.body.doc.LOG.length > 1, 'Direction : tout, vue complète');
+    const lgs = (await ent.c.get(q(B))).body.doc.LOG;
+    assert(lgs.some((l) => l.who === 'Julie') && lgs.some((l) => l.who === 'Marc') && !lgs.some((l) => l.who === 'Pirate'), 'LOG : auteur déterminé par le serveur');
+    // Droit retiré par la Direction : le serveur applique PERM.
+    const pd = (await ent.c.get(q(B))).body; pd.doc.PERM.act.check = 0;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: pd.doc, baseVersion: pd.version })).status === 200, 'Direction retire le droit « cocher » aux acteurs');
+    assert((await op(uA, { op: 'task.set', id: 1, st: 'todo' })).status === 403, 'PERM.act.check = 0 : 403');
+
+    // Remarques du relecteur : valBy 'dir', clés de site héritées, uid parti, liste blanche.
+    const pd2 = (await ent.c.get(q(B))).body;
+    assert((await op(ent, { op: 'task.set', id: 1, st: 'pending' })).status === 200, 'Direction : met une tâche en attente');
+    assert((await op(uR, { op: 'task.validate', id: 1 })).status === 403, 'Responsable : ne valide pas une tâche valBy autre que resp (403)');
+    for (const k of ['constructor', '__proto__', 'toString']) {
+      assert((await op(ent, { op: 'bilan.send', site: k, data: { a: 1 } })).status === 400, 'bilan.send site « ' + k + ' » : 400');
+      assert((await op(ent, { op: 'task.add', l: 'x', site: k })).status === 400, 'task.add site « ' + k + ' » : 400');
+    }
+    const lgx = (await ent.c.get(q(B))).body.doc.LOG[0];
+    assert(typeof lgx.ts === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(lgx.d) && /^\d{2}\D{1,4}\d{2}/.test(lgx.t), 'LOG serveur : date locale au format client + ts ISO');
+    assert(!('foo' in (lib.viewFor('act', 'n2', { ...(await ent.c.get(q(B))).body.doc, foo: 1 }))), 'viewFor : liste blanche (nouvelle clé masquée)');
+    db.prepare('DELETE FROM activity_members WHERE activityId = ? AND userId = ?').run(B, uN.id); // compte parti
+    const gone = (await ent.c.get(q(B))).body, gdoc = gone.doc; gdoc.P[4].uid = uN.id; // simule un uid existant dont le compte est parti
+    db.prepare('UPDATE management_act_docs SET doc = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(gdoc), ent.id, B);
+    const g5 = (await ent.c.get(q(B))).body;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: g5.doc, baseVersion: g5.version })).status === 200, 'uid d’un compte parti : ne bloque pas le PUT de la Direction');
+    const newUid = JSON.parse(JSON.stringify(g5.doc)); newUid.P[3].uid = uX.id;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: newUid, baseVersion: g5.version + 1 })).status === 400, 'nouvel uid non membre : toujours 400');
+
+    // Transfert du document avec la propriété : les 4 chemins qui changent activities.ownerId.
+    const seedDoc = (actId, owner, doc) => db.prepare('INSERT OR REPLACE INTO management_act_docs (userId, activityId, doc, version, updatedAt) VALUES (?, ?, ?, 1, ?)').run(owner, actId, JSON.stringify(doc), new Date().toISOString());
+    const owns = (actId) => (db.prepare('SELECT userId FROM management_act_docs WHERE activityId = ?').all(actId).map((r) => r.userId)).join();
+    const shared = async (tag) => { // activité de ent, partagée avec un nouveau membre responsable d'activité
+      const heir = await newUser(s.base, tag), act = (await ent.c.post('/api/activities', { name: 'Part ' + tag })).body.id, now = new Date().toISOString();
+      db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(act, heir.id, '#555', now);
+      db.prepare('INSERT INTO activity_managers (activityId, userId, addedBy, addedAt) VALUES (?, ?, ?, ?)').run(act, heir.id, ent.id, now);
+      seedDoc(act, ent.id, { P: [{ id: 'n1', n: 'Marc' }], T: [] });
+      return { heir, act };
+    };
+    const t1 = await shared('tf1'); // quitter (séparer)
+    assert((await ent.c.post('/api/activities/' + t1.act + '/separate', {})).status === 201 || owns(t1.act) === t1.heir.id, 'séparer : réponse');
+    assert(owns(t1.act) === t1.heir.id, 'séparer (propriétaire part) : le document suit le nouveau propriétaire');
+    const t2 = await shared('tf2'); // supprimer l'activité
+    const dl = await ent.c.del('/api/activities/' + t2.act);
+    assert(dl.status === 200 && owns(t2.act) === t2.heir.id, 'supprimer l’activité (propriétaire part) : le document suit le nouveau propriétaire');
+    const t3 = await shared('tf3'); // accepter une invitation avec fusion
+    const other3 = await newUser(s.base, 'tf3o'), now3 = new Date().toISOString();
+    
+    const inv = db.prepare("INSERT INTO activity_invites (activityId, fromUserId, toUserId, status, createdAt) VALUES (?, ?, ?, 'pending', ?)").run(other3.activityId, other3.id, ent.id, now3);
+    const ac = await ent.c.post('/api/invites/' + inv.lastInsertRowid + '/accept', { mergeActivityId: t3.act });
+    assert(ac.status === 200 && owns(t3.act) === t3.heir.id, 'invitation avec fusion (propriétaire part) : le document suit le nouveau propriétaire');
+    // transferDoc : ne jamais écraser.
+    const t4 = await shared('tf4');
+    seedDoc(t4.act, t4.heir.id, { P: [{ id: 'z', n: 'Zed' }], T: [] });
+    assert(lib.transferDoc(t4.act, ent.id, t4.heir.id) === 'kept' && db.prepare('SELECT COUNT(*) n FROM management_act_docs WHERE activityId = ?').get(t4.act).n === 2, 'transferDoc : document existant du nouveau propriétaire non écrasé');
+    seedDoc(t4.act, t4.heir.id, { P: [], T: [] });
+    assert(lib.transferDoc(t4.act, ent.id, t4.heir.id) === 'moved' && owns(t4.act) === t4.heir.id && JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ?').get(t4.act).doc).P[0].n === 'Marc', 'transferDoc : document vide du nouveau propriétaire remplacé par celui de l’ancien');
+
+    // Cascade : suppression du compte (même base que le serveur, accès direct).
     const has = (id) => db.prepare('SELECT COUNT(*) n FROM management_act_docs WHERE userId = ?').get(id).n;
     assert(has(ent.id) === 2 && has(other.id) === 0, 'lignes présentes avant suppression');
+    const hasB = () => db.prepare('SELECT userId FROM management_act_docs WHERE activityId = ?').get(B);
     deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(ent.id));
-    assert(has(ent.id) === 0, 'suppression du compte : les documents sont effacés');
+    const heir = db.prepare('SELECT ownerId FROM activities WHERE id = ?').get(B).ownerId;
+    assert(heir && heir !== ent.id && hasB() && hasB().userId === heir, 'transfert de propriété : le document de l’activité suit le nouveau propriétaire');
+    assert(has(ent.id) === 0, 'suppression du compte : ses documents sont effacés (ceux transférés restent)');
 
     // Loi 25 : les sauvegardes vident les tables Management dans l'instantané (la base vivante reste intacte).
     const SECRET = 'EmployeFictifLoi25Zq7';
