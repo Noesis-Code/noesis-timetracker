@@ -1,5 +1,5 @@
 # Lot Réglages Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
-Plan = maquette v9 + directives de Gaspard (`LISEZMOI.md`). Captures finales 390 et 360 px : `final-*`. Tout est coché ; la justification suit chaque règle.
+Plan = maquette v9 + directives de Gaspard (`LISEZMOI.md`). Captures du plan : `plan-*` ; captures finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
 
 - [x] R1 Une action principale par écran : un seul bouton violet (Enregistrer ou Ajouter), le reste discret.
 - [x] R2 Au plus 7 éléments : lignes de réglages regroupées par page, une page par sujet.
@@ -10,7 +10,7 @@ Plan = maquette v9 + directives de Gaspard (`LISEZMOI.md`). Captures finales 390
 - [x] R7 Cibles ≥ 44 px, texte ≥ 13 px.
 - [x] R8 Les valeurs par défaut ne sont pas affichées (renouvellement 12 mois, envoi immédiat).
 - [x] R9 Modèle de journée type retiré en échange des nouvelles pages ; aucune fonction retirée sans demande.
-- [x] R10 Captures avant/après : plan (maquette v9) et finales à 390 et 360 px dans ce dossier.
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier : « plan » = `plan-*` (maquette v9 de staging, avant), « final » = `final-*` (après). Sans plan : `accueil-vide` (état vide nouveau) ; `formulaire-poste` du plan n'est qu'un message (l'éditeur est nouveau).
 - [x] R11 Palette violet cendré, jetons existants seulement.
 - [x] R12 Rouge pour supprimer seulement ; seuils de retard avec les couleurs sémantiques existantes.
 - [x] R13 ✕ de fermeture en haut à droite ; sortie du module par la ✕ de l'accueil.
@@ -30,7 +30,7 @@ Plan = maquette v9 + directives de Gaspard (`LISEZMOI.md`). Captures finales 390
 - [x] R27 Éditeur en ligne et mécaniques existantes réutilisés.
 - [x] R28 Rouge réservé à supprimer ; confirmation par `TMT.ui.confirm`.
 - [x] R29 Composants partagés réutilisés (`.cmpRemove`, `.cmpSeg`, `.tasksFilterRow`), aucun recopié.
-- [x] R30 Plan = maquette v9 + directives écrites de Gaspard citées dans `LISEZMOI.md` ; pas de maquette séparée (dit honnêtement) ; finales conformes.
+- [x] R30 Plan = maquette v9 (captures `plan-*`, 390 et 360 px) + directives écrites de Gaspard du 24 déc. citées telles quelles dans `LISEZMOI.md` (dont modèle de journée type supprimé et bouton Communauté retiré) ; pas de maquette séparée (dit honnêtement) ; captures `final-*` conformes.
 - [x] R46 Non concerné : aucun nouveau libellé à flèches ‹ › ; ceux du module gardent le balayage existant.
 - [x] R47 Pôle avec sa nuance standard, activité avec sa couleur, via la source unique existante.
 - [x] R48-R49 Retirées de la règle (voile de chargement) : sans objet.
