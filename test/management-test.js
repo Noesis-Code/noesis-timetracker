@@ -75,6 +75,35 @@ const T = makeCounter(); const assert = T.assert;
     assert((await ent.c.put('/api/management', { activityId: a2.body.id, doc: { b: 2 }, baseVersion: 0 })).status === 200, 'écriture dans la seconde activité');
     assert(JSON.stringify((await ent.c.get(q(A))).body.doc) === JSON.stringify({ people: [], tasks: [1] }), 'le document de la première activité est intact');
 
+    // Équipe et groupes (lot 2) : références valides, hiérarchie sans boucle, taille, 409 inchangé.
+    const B = a2.body.id, put2 = (doc, v) => ent.c.put('/api/management', { activityId: B, doc, baseVersion: v });
+    const okDoc = () => ({ ENT: [{ id: 'e1', n: 'Boulangerie' }], SITES: { s1: { n: 'Centre-ville', ent: 'e1' } }, VOC: { postes: ['Responsable', 'Vendeur'] },
+      P: [{ id: 'n1', n: 'Marc Lemoine', role: 'Responsable', site: 's1', boss: '' }, { id: 'n2', n: 'Julie', role: 'Vendeur', site: 's1', boss: 'n1' }],
+      T: [{ id: 1, l: 'Ouvrir', site: 's1', who: 'n2', st: 'todo' }], CERT: [{ p: 'n2', n: 'Hygiène', exp: '2027-01-01', freq: 12 }] });
+    const bad = async (mut, label, v) => { const d = okDoc(); mut(d); const r = await put2(d, v); assert(r.status === 400 && r.body.error, label + ' : 400'); };
+    assert((await put2(okDoc(), 1)).status === 200, 'organisation valide acceptée (version 2)');
+    await bad((d) => { d.ENT[0].n = ''; }, 'entreprise sans nom', 2);
+    await bad((d) => { d.ENT.push({ id: 'e1', n: 'Autre' }); }, 'entreprise en double', 2);
+    await bad((d) => { d.SITES.s1.ent = 'zz'; }, 'site d’une entreprise inexistante', 2);
+    await bad((d) => { d.SITES.s1.n = 'x'.repeat(81); }, 'nom de site trop long', 2);
+    await bad((d) => { d.P[1].site = 'zz'; }, 'employé d’un site inexistant', 2);
+    await bad((d) => { d.P[1].role = 'Inconnu'; }, 'poste inexistant', 2);
+    await bad((d) => { d.P[1].boss = 'n9'; }, 'responsable inexistant', 2);
+    await bad((d) => { d.P[0].boss = 'n2'; }, 'boucle hiérarchique (n1 > n2 > n1)', 2);
+    await bad((d) => { d.P[0].boss = 'n1'; }, 'son propre responsable', 2);
+    await bad((d) => { d.P[1].id = 'n1'; }, 'employé en double', 2);
+    await bad((d) => { d.T[0].who = 'n9'; }, 'tâche assignée à un inconnu', 2);
+    await bad((d) => { d.T[0].site = 'zz'; }, 'tâche d’un site inexistant', 2);
+    await bad((d) => { d.CERT[0].p = 'n9'; }, 'formation d’un inconnu', 2);
+    await bad((d) => { d.SITES = []; }, 'sites de mauvais type', 2);
+    await bad((d) => { d.P = 'x'; }, 'employés de mauvais type', 2);
+    const bigOrg = okDoc(); bigOrg.P[0].n = 'a'.repeat(1024 * 1024 + 10);
+    assert([400, 413].includes((await put2(bigOrg, 2)).status), 'document organisation de plus de 1 Mo refusé');
+    assert((await put2(okDoc(), 1)).status === 409, '409 inchangé : version périmée');
+    const chain3 = okDoc(); chain3.P.push({ id: 'n3', n: 'Sam', role: 'Vendeur', site: 's1', boss: 'n2' });
+    assert((await put2(chain3, 2)).status === 200, 'hiérarchie à trois niveaux acceptée (version 3)');
+    assert((await ent.c.get(q(B))).body.version === 3 && (await ent.c.get(q(B))).body.doc.P.length === 3, 'les refus 400 ne modifient rien');
+
     // Éteindre masque sans effacer ; rallumer rend.
     await ent.c.put('/api/activities/' + A, { managementOn: false });
     assert((await ent.c.get(q(A))).status === 403, 'éteint : 403');
@@ -104,7 +133,7 @@ const T = makeCounter(); const assert = T.assert;
 
     // Loi 25 : les sauvegardes vident les tables Management dans l'instantané (la base vivante reste intacte).
     const SECRET = 'EmployeFictifLoi25Zq7';
-    assert((await other.c.put('/api/management', { activityId: other.activityId, doc: { P: [{ n: SECRET }] }, baseVersion: 0 })).status === 200, 'document témoin enregistré');
+    assert((await other.c.put('/api/management', { activityId: other.activityId, doc: { P: [{ id: 'n1', n: SECRET, role: '', site: '' }] }, baseVersion: 0 })).status === 200, 'document témoin enregistré');
     db.prepare("INSERT OR REPLACE INTO management_docs (userId, doc, version, updatedAt) VALUES (?, ?, 1, ?)").run(other.id, JSON.stringify({ P: [{ n: SECRET }] }), new Date().toISOString());
     const fs = require('fs'), path = require('path'), backup = require('../server/lib/backup');
     const snap = path.join(s.dir, 'instantane-management.db');
