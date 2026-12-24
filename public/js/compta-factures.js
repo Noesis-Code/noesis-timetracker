@@ -14,7 +14,7 @@
   var AMOUNT_FILTERS = { recevoir: 1, retard: 1 };
   var TAXES = [['tpstvq', 'TPS + TVQ'], ['tps', 'TPS seulement'], ['detaxe', 'Détaxé'], ['exonere', 'Exonéré']];
   var QUO_STATUS = [['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée']];
-  var F = { view: 'inv', filter: 'all', qfilter: 'all', q: '', sort: 'date', act: null, inv: [], quo: [], cli: [], token: 0 };
+  var F = { view: 'inv', filter: 'all', qfilter: 'all', q: '', sort: 'date', act: null, inv: [], quo: [], cli: [], rec: 0, token: 0 };
 
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function matches(d, q, view) { // recherche par client ou numéro (sans accent ni casse)
@@ -32,12 +32,12 @@
 
   function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
     var el = a.el, tr = a.tr;
-    if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.quo = []; F.cli = []; }
+    if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.quo = []; F.cli = []; F.rec = 0; }
     var tok = ++F.token;
     function url(p, extra) { return '/api/compta/' + p + '?activityId=' + encodeURIComponent(F.act) + (extra || ''); }
     function refresh() { // relit les trois listes puis repeint (la page garde ses données entre deux affichages)
-      Promise.all([a.call('GET', url('factures')), a.call('GET', url('soumissions')), a.call('GET', url('clients'))]).then(function (r) {
-        if (tok !== F.token || !box.isConnected) return; F.inv = r[0]; F.quo = r[1]; F.cli = r[2]; paint();
+      Promise.all([a.call('GET', url('factures')), a.call('GET', url('soumissions')), a.call('GET', url('clients')), a.call('GET', url('recurrentes'))]).then(function (r) {
+        if (tok !== F.token || !box.isConnected) return; F.inv = r[0]; F.quo = r[1]; F.cli = r[2]; F.rec = r[3].length; paint();
       }, function (e) { if (tok === F.token && box.isConnected) { box.textContent = ''; box.appendChild(el('p', 'msg comptaMsg', e.message)); } });
     }
     function done() { a.reload(); } // le journal et les chiffres ont pu changer : compta.js recharge, puis rappelle render
@@ -89,6 +89,7 @@
       }
       if (!isInv && d.invoiceId) m.body.appendChild(el('p', 'comptaDetailSub', tr('Déjà transformée en facture (brouillon ou émise).')));
       m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
+      if (isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter chaque mois', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
       m.body.appendChild(msg);
       if (isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
         var del = btn('Supprimer le brouillon', 'cmpBtnDanger', function () {
@@ -102,6 +103,40 @@
         }));
         m.body.appendChild(el('p', 'comptaDetailSub', tr('Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle.')));
       }
+    }
+    // ----- Facture récurrente : seulement le jour du mois ; chaque mois, un BROUILLON est créé (rien n'est envoyé ni émis) -----
+    function openRepeat(d) {
+      var m = a.modal(tr('Répéter chaque mois')), msg = el('p', 'msg comptaMsg'), di = input(String(Math.min(28, Number(a.todayIso().slice(8)))), 2, 'numeric');
+      m.body.appendChild(el('p', 'comptaDetailSub', tr('Un brouillon sera créé chaque mois, à vérifier et à émettre par vous : rien n’est envoyé.')));
+      m.body.appendChild(field('Jour du mois (1 à 28)', di)); m.body.appendChild(msg);
+      var save = el('button', 'cmpBtn', tr('Enregistrer')); save.type = 'button'; m.body.appendChild(save); TMT.ui.dockEnregistrer(save, m.veil);
+      save.addEventListener('click', function () {
+        var n = /^\d{1,2}$/.test(di.value.trim()) ? Number(di.value.trim()) : 0;
+        if (n < 1 || n > 28) { msg.textContent = tr('Le jour du mois doit être entre 1 et 28.'); return; }
+        save.disabled = true;
+        a.call('POST', '/api/compta/recurrentes', { activityId: F.act, invoiceId: d.id, day: n }).then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; save.disabled = false; });
+      });
+    }
+    function openRecurrentes() {
+      a.call('GET', url('recurrentes')).then(function (rows) {
+        var m = a.modal(tr('Factures récurrentes')), msg = el('p', 'msg comptaMsg');
+        if (!rows.length) m.body.appendChild(el('p', 'comptaEmpty', tr('Aucune facture récurrente.')));
+        rows.forEach(function (r) {
+          var card = el('div', 'comptaList cmpGlass'), row = el('div', 'comptaLine cmpSepRow'), left = el('span', 'comptaLineMain');
+          left.appendChild(el('b', null, r.clientName));
+          left.appendChild(el('span', 'comptaLineSub', tr('Le') + ' ' + r.day + ' ' + tr('de chaque mois') + (r.active ? '' : ' · ' + tr('en pause'))));
+          row.appendChild(left); row.appendChild(el('span', 'comptaAmount', a.money(r.total))); card.appendChild(row); m.body.appendChild(card);
+          m.body.appendChild(btn(r.active ? 'Pause' : 'Reprendre', 'cmpBtnIdle', function () {
+            a.call('PATCH', '/api/compta/recurrentes/' + r.id + '?activityId=' + encodeURIComponent(F.act), { activityId: F.act, active: !r.active }).then(function () { m.close(); refresh(); openRecurrentes(); }, function (er) { msg.textContent = er.message; });
+          }));
+          m.body.appendChild(btn('Supprimer', 'cmpBtnDanger', function () {
+            TMT.ui.confirm(tr('Supprimer cette facture récurrente ?') + '\n' + tr('Les brouillons déjà créés sont conservés.'), { danger: true, ok: tr('Supprimer') }).then(function (ok) {
+              if (ok) a.call('DELETE', '/api/compta/recurrentes/' + r.id + '?activityId=' + encodeURIComponent(F.act)).then(function () { m.close(); refresh(); }, function (er) { msg.textContent = er.message; });
+            });
+          }));
+        });
+        m.body.appendChild(msg);
+      }, function () { /* message déjà affiché par la page */ });
     }
     function openReminder(text) {
       var m = a.modal(tr('Relance')), ta = el('textarea'); ta.value = text; ta.rows = 9; ta.readOnly = true; ta.setAttribute('aria-label', tr('Relance'));
@@ -226,6 +261,7 @@
         });
         var sc = el('div', 'comptaFiltersScroll');
         sc.appendChild(seg(chips, function () { return isInv ? F.filter : F.qfilter; }, function (v) { if (isInv) F.filter = v; else F.qfilter = v; paint(); })); box.appendChild(sc);
+        if (isInv && F.rec > 0) { box.appendChild(btn('Récurrentes (' + F.rec + ')', 'cmpBtnIdle', openRecurrentes)); }
       }
       var tools = el('div', F.view === 'cli' ? null : 'comptaFactLineRow'), si = el('input'); // recherche : la liste seule est repeinte, le champ garde le focus
       si.type = 'search'; si.value = F.q; si.maxLength = 60; si.autocomplete = 'off'; si.placeholder = tr(F.view === 'cli' ? 'Rechercher un client' : 'Rechercher'); si.setAttribute('aria-label', si.placeholder);
@@ -264,7 +300,7 @@
           r.appendChild(left); r.addEventListener('click', function () { openClient(d); });
         } else {
           left.appendChild(el('b', null, (d.number || tr('Facture')) + ' · ' + d.clientName));
-          left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d)));
+          left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d) + (d.recurrente ? ' · ' + tr('Récurrente') : '')));
           r.appendChild(left); r.appendChild(el('span', 'comptaAmount', a.money(d.total))); r.addEventListener('click', function () { openDoc(d); });
         }
         card.appendChild(r);

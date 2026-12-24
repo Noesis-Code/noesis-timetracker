@@ -392,6 +392,7 @@ function buildUserExport(userId) {
     docs: has('compta_docs') ? rows('SELECT id, activityId, kind, clientId, number, status, date, dueDate, taxMode, notes, entryId, sourceId, invoiceId, createdAt FROM compta_docs WHERE userId = ? ORDER BY id', userId) : [],
     docLines: has('compta_doc_lines') ? rows('SELECT l.docId, l.pos, l.description, l.qtyMilli, l.unitCents FROM compta_doc_lines l JOIN compta_docs d ON d.id = l.docId WHERE d.userId = ? ORDER BY l.docId, l.pos', userId) : [],
     // Budget et prévisions (lot 9) : budget par catégorie et par mois, marques fixe / variable des charges (les prévisions sont calculées à la volée, jamais stockées).
+    recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],
     budgets: has('compta_budgets') ? rows('SELECT activityId, month, account, cents FROM compta_budgets WHERE userId = ? ORDER BY activityId, month, account', userId) : [],
     costMarks: has('compta_cost_marks') ? rows('SELECT activityId, account, kind FROM compta_cost_marks WHERE userId = ? ORDER BY activityId, account', userId) : [],
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.

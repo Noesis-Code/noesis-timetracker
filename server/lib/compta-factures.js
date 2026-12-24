@@ -115,7 +115,7 @@ function docView(d) {
     if (p) { status = 'payee'; paidOn = p.date; } else status = d.dueDate < c.today() ? 'retard' : 'recevoir';
   } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
   return { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
-    lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId };
+    lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId, recurrente: d.recurrenteId != null };
 }
 function loadDoc(userId, aid, id, kind) {
   const d = db.prepare('SELECT * FROM compta_docs WHERE id = ? AND userId = ? AND activityId = ? AND kind = ?').get(id, userId, aid, kind);
@@ -300,4 +300,4 @@ function printPage(userId, aid, id, kind) {
 }
 
 module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
-  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, MAX_LINES };
+  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, MAX_LINES };
