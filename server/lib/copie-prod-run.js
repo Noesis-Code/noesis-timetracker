@@ -52,7 +52,10 @@ async function fetchLatestBackup(cfg, opts = {}) {
   if (raw.length < MIN_BACKUP_BYTES) throw new Error('Sauvegarde refusée : base de ' + Math.round(raw.length / 1024) + ' ko (< 200 ko), anormalement petite — probablement pas celle de la production (' + meta.key + ').');
   const file = path.join(os.tmpdir(), 'prod-copy-' + Date.now() + '.db');
   fs.writeFileSync(file, raw);
-  return { file, key: meta.key, size: meta.size, lastModified: meta.lastModified, rawBytes: raw.length };
+  // Les 3 sauvegardes voisines (les plus proches dans le temps), pour pouvoir en forcer une par --sauvegarde.
+  const t0 = Date.parse(meta.lastModified) || 0;
+  const neighbors = objs.filter((o) => o.key !== meta.key).sort((a, b) => Math.abs(Date.parse(a.lastModified) - t0) - Math.abs(Date.parse(b.lastModified) - t0)).slice(0, 3).sort((a, b) => (a.key < b.key ? -1 : 1)).map((o) => ({ key: o.key, size: o.size, lastModified: o.lastModified }));
+  return { file, key: meta.key, size: meta.size, lastModified: meta.lastModified, rawBytes: raw.length, neighbors };
 }
 
 function cleanup(file) { for (const s of ['', '-wal', '-shm']) { try { fs.unlinkSync(file + s); } catch (_) { /* absent */ } } }
@@ -80,11 +83,15 @@ async function runOnce(dst, opts = {}, env = process.env) {
   copie.assertStaging(env);
   const cfg = readProdConfig(env);
   if (!cfg.ok) throw new Error(cfg.badKey ? 'PROD_BACKUP_KEY invalide (64 caractères hexadécimaux).' : 'Variables manquantes : ' + cfg.missing.join(', '));
-  const { file, key, size, lastModified, rawBytes } = await fetchLatestBackup(cfg, { name: opts.backupKey, after: opts.after });
+  const { file, key, size, lastModified, rawBytes, neighbors } = await fetchLatestBackup(cfg, { name: opts.backupKey, after: opts.after });
   try {
-    const report = copyFromFile(file, dst, opts, env);
-    report.backup = key; report.backupInfo = { key, size, lastModified, rawBytes };
-    return report;
+    const info = { key, size, lastModified, rawBytes, neighbors };
+    try { const s = new DatabaseSync(file, { readOnly: true }); try { info.summary = copie.dbSummary(s); } finally { s.close(); } } catch (_) { /* résumé facultatif */ }
+    try {
+      const report = copyFromFile(file, dst, opts, env);
+      report.backup = key; report.backupInfo = info;
+      return report;
+    } catch (e) { e.backupInfo = info; throw e; }
   } finally { cleanup(file); }
 }
 

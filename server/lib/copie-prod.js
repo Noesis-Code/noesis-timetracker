@@ -344,7 +344,7 @@ function formatReport(r) {
 }
 
 // Minuscules sans accents.
-const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim(); // tirets = espaces
 // « Émilien Morel » → « E. M. (12) » : initiales + longueur, jamais le nom complet.
 function maskName(u) {
   const parts = (String(u.name || '') + ' ' + String(u.lastName || '')).trim().split(/\s+/).filter(Boolean);
@@ -361,8 +361,8 @@ function listAccounts(src) {
     entrees: countFor(src, 'SELECT COUNT(*) n FROM time_entries WHERE userId = ?', u.id),
   })).sort((x, y) => (Number(y.entrees) || 0) - (Number(x.entrees) || 0) || (Number(y.activites) || 0) - (Number(x.activites) || 0));
 }
-function accountsMessage(src) {
-  return 'Comptes de la sauvegarde (nom masqué ; le vôtre = celui qui a le plus de données) :\n' + listAccounts(src).map((a) => '  ' + a.id + ' | ' + a.nom + ' | ' + a.activites + ' activités, ' + a.taches + ' tâches, ' + a.entrees + ' entrées de temps').join('\n');
+function accountsMessage(src, partialIds = []) {
+  return 'Comptes de la sauvegarde (nom masqué ; le vôtre = celui qui a le plus de données) :\n' + listAccounts(src).map((a) => '  ' + a.id + ' | ' + a.nom + ' | ' + a.activites + ' activités, ' + a.taches + ' tâches, ' + a.entrees + ' entrées de temps' + (partialIds.includes(a.id) ? '  ← correspondance partielle' : '')).join('\n');
 }
 
 // Cherche le compte source : identifiant explicite, sinon nom (sans accents ni casse) :
@@ -373,7 +373,7 @@ function findSourceUser(src, env = process.env) {
     if (!u) throw new Error('PROD_COPY_SOURCE_USER_ID introuvable dans la sauvegarde.\n' + accountsMessage(src));
     return u;
   }
-  const want = norm(env.PROD_COPY_SOURCE_NAME || 'Emilien Morel');
+  const want = norm(env.PROD_COPY_SOURCE_NAME || 'Emilien Morel-Obaton');
   const tokens = want.split(/\s+/).filter(Boolean);
   const all = src.prepare('SELECT id, name, lastName FROM users').all();
   const hay = (u) => norm(String(u.name || '') + ' ' + String(u.lastName || ''));
@@ -381,9 +381,15 @@ function findSourceUser(src, env = process.env) {
   if (rows.length !== 1) rows = all.filter((u) => tokens.every((t) => hay(u).includes(t)));
   if (rows.length !== 1) {
     const any = all.filter((u) => tokens.some((t) => hay(u).includes(t)));
-    throw new Error('Compte source « ' + want + ' » : ' + rows.length + ' correspondance(s) sûre(s) dans la sauvegarde (' + any.length + ' partielle(s)). Précisez PROD_COPY_SOURCE_USER_ID.\n' + accountsMessage(src));
+    throw new Error('Compte source « ' + want + ' » : ' + rows.length + ' correspondance(s) sûre(s) dans la sauvegarde (' + any.length + ' partielle(s)). Précisez PROD_COPY_SOURCE_USER_ID.\n' + accountsMessage(src, any.map((u) => u.id)));
   }
   return rows[0];
 }
 
-module.exports = { assertStaging, syncAccount, formatReport, findSourceUser, listAccounts, maskName, computeScope, tableMeta, exclusionReason, KEEP_STAGING_ONLY, ID_OFFSET, ID_BUMP, EXCLUDED_TABLES, EXCLUDED_PREFIXES, SECRET_COL };
+// Résumé de toute la base (pour confirmer que c'est bien la production).
+function dbSummary(src) {
+  const n = (t) => { try { return src.prepare('SELECT COUNT(*) n FROM ' + t).get().n; } catch (_) { return '?'; } };
+  return { comptes: n('users'), activites: n('activities'), taches: n('sub_project_items'), entreesDeTemps: n('time_entries') };
+}
+
+module.exports = { dbSummary, assertStaging, syncAccount, formatReport, findSourceUser, listAccounts, maskName, computeScope, tableMeta, exclusionReason, KEEP_STAGING_ONLY, ID_OFFSET, ID_BUMP, EXCLUDED_TABLES, EXCLUDED_PREFIXES, SECRET_COL };

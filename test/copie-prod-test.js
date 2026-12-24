@@ -25,7 +25,7 @@ const ins = (db, table, o) => {
 };
 const P = new DatabaseSync(prodFile);
 const now = '2026-12-01T10:00:00.000Z';
-ins(P, 'users', { id: 'pE', name: 'Emilien', lastName: 'Morel', color: '#111111', theme: 'dark', lang: 'fr', createdAt: now, pin: 'PROD-PIN', email: 'prod@example.test' });
+ins(P, 'users', { id: 'pE', name: 'Emilien', lastName: 'Morel-Obaton', color: '#111111', theme: 'dark', lang: 'fr', createdAt: now, pin: 'PROD-PIN', email: 'prod@example.test' });
 ins(P, 'users', { id: 'pO', name: 'Autre', createdAt: now });
 ins(P, 'activities', { id: 1, name: 'Prod A', ownerId: 'pE', shareToken: 'SECRET-SHARE', createdAt: now });
 ins(P, 'activities', { id: 2, name: 'Prod B', ownerId: 'pE', createdAt: now });
@@ -110,7 +110,7 @@ const O = copie.ID_OFFSET;
   // 6. Gardes de la sauvegarde choisie
   assert(sim.sourceCounts && sim.sourceCounts.activites === 2 && sim.sourceCounts.entreesDeTemps === 2 && /Compte source : 2 activités/.test(copie.formatReport(sim)), 'simulation : comptages du compte source affichés');
   const emptyP = path.join(dir, 'vide.db'); dst.exec("VACUUM INTO '" + emptyP.replace(/\\/g, '/') + "'");
-  const E = new DatabaseSync(emptyP); ins(E, 'users', { id: 'pE', name: 'Emilien', lastName: 'Morel', createdAt: now }); E.close();
+  const E = new DatabaseSync(emptyP); ins(E, 'users', { id: 'pE', name: 'Emilien', lastName: 'Morel-Obaton', createdAt: now }); E.close();
   try { run.copyFromFile(emptyP, dst, { dstUserId: 'sE' }); assert(false, 'refus sans activité'); } catch (e) { assert(/aucune activité/.test(e.message), 'sauvegarde sans activité du compte source refusée'); }
   const noUser = path.join(dir, 'sansuser.db'); dst.exec("VACUUM INTO '" + noUser.replace(/\\/g, '/') + "'");
   try { run.copyFromFile(noUser, dst, { dstUserId: 'sE' }); assert(false, 'refus sans compte'); } catch (e) { assert(/Emilien morel|Compte source/i.test(e.message), 'sauvegarde sans le compte « Emilien Morel » refusée'); }
@@ -119,8 +119,8 @@ const O = copie.ID_OFFSET;
   assert(copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'ÉMILIEN morel' }).id === 'pE', 'nom insensible aux accents et à la casse');
   assert(copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'emilien' }).id === 'pE', 'prénom seul : un seul compte correspond');
   try { copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'Inconnu Zzz' }); assert(false, 'refus inconnu'); } catch (e) { 
-    assert(/pE \| E\. M\. \(13\) \| \d+ activités, \d+ tâches, 2 entrées/.test(e.message) && /pO \| A\. \(5\)/.test(e.message), 'liste masquée : id, initiales + longueur, comptages');
-    assert(!/Emilien|Morel|prod@example/i.test(e.message.split('\n').slice(1).join('\n')), 'la liste ne contient ni nom complet ni courriel');
+    assert(/pE \| E. M. \(20\) \| \d+ activités, \d+ tâches, 2 entrées/.test(e.message) && /pO \| A\. \(5\)/.test(e.message), 'liste masquée : id, initiales + longueur, comptages');
+    assert(!/Emilien|Morel-Obaton|prod@example/i.test(e.message.split('\n').slice(1).join('\n')), 'la liste ne contient ni nom complet ni courriel');
   }
   PQ.close();
   // 7. Choix du fichier : --apres, nom forcé, taille minimale (faux client S3, lecture seule)
@@ -136,6 +136,15 @@ const O = copie.ID_OFFSET;
   try { await run.fetchLatestBackup(fake, { after: '2026-12-24' }); assert(false, 'après sans résultat'); } catch (e) { assert(/Aucune sauvegarde/.test(e.message), '--apres : aucune sauvegarde postérieure signalée'); }
   const okA = await run.fetchLatestBackup(fake, { after: '2026-12-10', name: undefined }).catch((e) => e);
   assert(okA instanceof Error && /anormalement petite/.test(okA.message), '--apres garde la plus récente postérieure (ici la petite, refusée)');
+  assert(okB.neighbors.length === 1 && /23T16-52-27Z/.test(okB.neighbors[0].key) && okB.neighbors[0].size > 0, 'sauvegardes voisines listées (nom, date, taille)');
+  // 8. Nom avec tiret, résumé de la base entière, partielle signalée
+  const tiret = path.join(dir, 'tiret.db'); dst.exec("VACUUM INTO '" + tiret.replace(/\\/g, '/') + "'");
+  const T = new DatabaseSync(tiret); ins(T, 'users', { id: 'tE', name: 'Emilien', lastName: 'Morel-Obaton', createdAt: now }); ins(T, 'users', { id: 'tX', name: 'Morel', lastName: 'Zed', createdAt: now });
+  assert(copie.findSourceUser(T, {}).id === 'tE', 'défaut « Emilien Morel-Obaton » : tiret = espace');
+  assert(copie.findSourceUser(T, { PROD_COPY_SOURCE_NAME: 'Emilien Morel' }).id === 'tE', 'ancien nom « Emilien Morel » trouve encore le compte');
+  try { copie.findSourceUser(T, { PROD_COPY_SOURCE_NAME: 'Morel' }); assert(false, 'ambigu'); } catch (e) { assert(/tX .*correspondance partielle/.test(e.message) && /tE .*correspondance partielle/.test(e.message), 'comptes partiels marqués dans la liste'); }
+  const sm = copie.dbSummary(T); assert(sm.comptes >= 2 && typeof sm.taches === 'number', 'résumé de la base entière (comptes, tâches…)');
+  T.close();
   console.log(failed ? '\n' + failed + ' échec(s)' : '\nTous les tests passent');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
