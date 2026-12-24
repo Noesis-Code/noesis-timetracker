@@ -695,7 +695,7 @@
     }
     if (st.model && modPts.length) { // courbes d'un modèle : toucher un point montre toutes ses données ; toucher ailleurs retire la sélection
       var bm = null, bdm = 28; modPts.forEach(function (p) { var dm = Math.hypot(p.x - x, p.y - y); if (dm < bdm) { bdm = dm; bm = p; } });
-      var had = st.msel; st.msel = bm && !(had && had.d === bm.d) ? { d: bm.d } : null; if (bm || had) { schedule(); return; }
+      var had = st.psel; st.psel = bm && !(had && had.d === bm.d) ? { d: bm.d } : null; if (bm || had) { schedule(); return; }
     }
     hits.forEach(function (h) { var d = Math.hypot(h.x - x, h.y - y); if (d <= bd) { bd = d; best = h; } });
     if (best && best.id != null) openObjectif(best.id);
@@ -1016,22 +1016,23 @@
       var sc = F.sc, md = F.m.donnees || {}, nom, pts = [], pas = 0, pct = null, aff = '';
       if (md.relation != null && String(md.relation).trim() !== '') { // modèle AVEC relation : le résultat de la relation à chaque pas de la fréquence (t = pas écoulés depuis aujourd'hui) ; relation invalide ou variable sans valeur (analyse) = pas de courbe
         var base = SC.baseDe(F.m); aff = st.mfq || base; pas = SC.BASE_J[base]; var rr = SC.courbePas(F.m, F.i, { pasJ: pas, uJ: pas, dLo: dLo, dHi: dHi, max: 500, aff: aff }); if (!rr.pts) return; nom = ''; pct = rr.pct;
-        rr.pts.forEach(function (p) { if (p.v == null) return; if (p.d >= dLo && p.d <= dHi) { if (p.v > hi) hi = p.v; if (p.v < lo) lo = p.v; } pts.push(p); });
+        rr.pts.forEach(function (p) { if (p.v == null) return; var px = c.pos(p.d); if (px >= c.pL - 1 && px <= c.xR + 1) { if (p.v > hi) hi = p.v; if (p.v < lo) lo = p.v; } pts.push(p); });
       } else { var r = SC.calcul(sc), s; nom = TMT.boucle.tracee(sc); s = nom && r.series[nom]; if (!s) return; // anciens modèles sans relation : leur courbe d'origine, inchangée
         var ds = TMT.boucle.dates(s.length, today); s.forEach(function (v, k) { if (v == null) return; if (v > hi) hi = v; if (v < lo) lo = v; var q = ds[k].split('-'); pts.push({ d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, v: v }); }); }
       ser.push({ sc: sc, nom: nom, pts: pts, mi: F.mi, snom: F.nom, u: aff ? SC.uniteAff(list[F.mi], aff) : SC.uniteNom(list[F.mi]), pas: pas, pct: pct, fq: SC.baseDe(F.m), aff: aff, mm: F.m, vs: md.variables || [] });
     });
     if (!(hi > lo)) hi = lo + 1;
     var top = c.yTop + 16 * Math.max(1, ser.length) + 8, bot = c.Lc; // la légende occupe le haut, la courbe le reste
-    if ((st.sheet === 'mod') && sheet && sheet.classList.contains('on') && host) bot = Math.min(bot, sheet.getBoundingClientRect().top - host.getBoundingClientRect().top - 28); // feuille ouverte : la courbe tient au-dessus d'elle
     if (bot < top + 60) bot = top + 60;
     function fv(v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); }
     function Y(v) { return bot - (bot - top) * ((v - lo) / (hi - lo)); }
-    (function () { // axe Y : graduations « rondes » avec leur valeur (dans le cadre, à gauche : jamais coupé) ; l'unité est écrite en haut de l'axe
+    function rtag(y, col, txt) { var w = String(txt).length * 6 + 10; return '<rect class="otTagBg" x="' + (c.xR + 3) + '" y="' + (y - 8).toFixed(1) + '" width="' + w + '" height="16" rx="4" style="stroke:' + col + '" stroke-width="1.2"/><text class="otTl" x="' + (c.xR + 8) + '" y="' + (y + 3.5).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:' + col + '">' + esc(txt) + '</text>'; } // étiquette de valeur au bord droit, comme celles du graphique existant
+    var uc = ser.length ? String(SC.uniteNom(list[ser[0].mi]) || '').replace(/[<>&"]/g, '') : '';
+    (function () { // axe Y : celui du graphique existant, À DROITE (graduation courte puis valeur) ; « $ / mois » en haut de l'axe
       var raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), nf = raw / mag, stp = (nf <= 1 ? 1 : nf <= 2 ? 2 : nf <= 5 ? 5 : 10) * mag;
-      for (var v = Math.ceil(lo / stp) * stp, n = 0; v <= hi + 1e-9 && n < 12; v += stp, n++) { var yy = Y(v); out += '<line class="otGridH" x1="' + c.pL.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/><text class="otTl" x="' + (c.pL + 3).toFixed(1) + '" y="' + (yy - 3).toFixed(1) + '" font-size="10" text-anchor="start">' + fv(v) + '</text>'; }
+      for (var v = Math.ceil(lo / stp) * stp, n = 0; v <= hi + 1e-9 && n < 12; v += stp, n++) { var yy = Y(v); out += '<line class="otTk" x1="' + (c.xR + 2) + '" y1="' + yy.toFixed(1) + '" x2="' + (c.xR + 5) + '" y2="' + yy.toFixed(1) + '" opacity=".35"/><text class="otTl" x="' + (c.xR + 8) + '" y="' + (yy + 3.5).toFixed(1) + '" font-size="10">' + fv(v) + (uc ? ' ' + uc : '') + '</text>'; }
     })();
-    out += '<g clip-path="url(#otCp)">'; // les courbes ne dépassent jamais le cadre (la fenêtre les prolonge à l'infini)
+    var ends = []; out += '<g clip-path="url(#otCp)">'; // les courbes ne dépassent jamais le cadre (la fenêtre les prolonge à l'infini)
     ser.forEach(function (x, i) {
       var ti = x.snom ? [2, 0, 1][Math.max(0, TMT.scenarios.NOMS.indexOf(x.snom))] : x.mi, col = x.snom && TMT.scenarios.TONE[x.snom] ? TMT.scenarios.TONE[x.snom] : TONES[ti % TONES.length], dash = DASHES[(x.snom ? x.mi : Math.floor(x.mi / TONES.length)) % DASHES.length];
       var q = x.pts.map(function (p) { return [c.pos(p.d), Y(p.v), p]; }); x.q = q; x.col = col;
@@ -1041,25 +1042,25 @@
         var vis = q.filter(function (a) { return a[0] >= c.pL - 1 && a[0] <= c.xR + 1; }), sp = 1e9; for (var k = 1; k < vis.length; k++) sp = Math.min(sp, vis[k][0] - vis[k - 1][0]);
         var bw = Math.max(2, Math.min(16, (sp === 1e9 ? 20 : sp) * .8 / ser.length)), yz = Y(0);
         vis.forEach(function (a) { modPts.push({ x: a[0], y: a[1], d: a[2].d, s: i }); if (BAR) { var bx = a[0] - bw * ser.length / 2 + i * bw; out += '<rect x="' + bx.toFixed(1) + '" y="' + Math.min(yz, a[1]).toFixed(1) + '" width="' + (bw - .6).toFixed(1) + '" height="' + Math.max(1, Math.abs(yz - a[1])).toFixed(1) + '" rx="1.5" style="fill:' + col + '"/>'; } else if (sp >= 6) out += '<circle r="2.6" cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" style="fill:' + col + '"/>'; });
-        var e = vis.length ? vis[vis.length - 1] : null;
-        if (e && !BAR && !(st.msel)) out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + fv(e[2].v) + (x.u ? ' ' + x.u : '') + '</text>';
+        var e = vis.length ? vis[vis.length - 1] : null; if (e && !st.psel) ends.push({ y: e[1], col: col, txt: fv(e[2].v) }); // valeur de fin de courbe : étiquette au bord droit, comme le graphique existant
       }
     });
     out += '</g>';
-    var us = []; ser.forEach(function (x) { if (x.u && us.indexOf(x.u) < 0) us.push(x.u); });
-    if (us.length) out += '<text class="otTl" x="' + (c.pL + 4).toFixed(1) + '" y="' + (top - 6).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + us.join(' · ').replace(/[<>&"]/g, '') + '</text>'; // axe Y : l'unité de la variable tracée (l'axe X est le temps)
-    if (st.msel && ser.length) out += modSel(ser, c, { top: top, bot: bot, Y: Y, fv: fv });
+    ends.sort(function (a, b) { return a.y - b.y; }); for (var q = 1; q < ends.length; q++) if (ends[q].y < ends[q - 1].y + 18) ends[q].y = ends[q - 1].y + 18;
+    ends.forEach(function (g) { out += rtag(g.y, g.col, g.txt); });
+    if (ser.length) out += '<text class="otTl" x="' + (c.xR + 8) + '" y="' + (top - 24).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + String(ser[0].u || uc).replace(/[<>&"]/g, '') + '</text>';
+    if (st.psel && ser.length) out += modSel(ser, c, { top: top, bot: bot, Y: Y, fv: fv, rtag: rtag });
     return out;
   }
   function modSel(ser, c, h) { // point touché : repère vertical, un point par courbe, la valeur de chaque ligne sur l'axe Y (à gauche), et la carte de toutes les données du point (date, valeur de chaque scénario, variables)
-    var d0 = st.msel.d, sel = [], lg = 'fr', out = ''; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
+    var d0 = st.psel.d, sel = [], lg = 'fr', out = ''; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
     ser.forEach(function (x) { var b = null, bd = 1e9; (x.q || []).forEach(function (a) { var dd = Math.abs(a[2].d - d0); if (dd < bd) { bd = dd; b = a; } }); if (b && bd <= Math.max(x.pas || 30, 1) / 2 + .5) sel.push({ x: x, a: b }); });
     if (!sel.length) return '';
     var sx = sel[0].a[0], dj = Math.round(sel[0].a[2].d), SC = TMT.scenarios;
     out += '<line class="otCross" x1="' + sx.toFixed(1) + '" y1="' + h.top.toFixed(1) + '" x2="' + sx.toFixed(1) + '" y2="' + h.bot.toFixed(1) + '"/>';
     sel.forEach(function (s) { out += '<circle r="5" cx="' + s.a[0].toFixed(1) + '" cy="' + s.a[1].toFixed(1) + '" style="fill:' + s.x.col + '" stroke-width="2" class="otSelDot"/>'; });
     var tg = sel.map(function (s) { return { y: s.a[1], ty: s.a[1], col: s.x.col, txt: h.fv(s.a[2].v) }; }).sort(function (a, b) { return a.ty - b.ty; }); for (var q = 1; q < tg.length; q++) if (tg[q].ty < tg[q - 1].ty + 18) tg[q].ty = tg[q - 1].ty + 18;
-    tg.forEach(function (g) { var w = g.txt.length * 6 + 12; out += '<line class="otCross" x1="' + c.pL.toFixed(1) + '" y1="' + g.y.toFixed(1) + '" x2="' + sx.toFixed(1) + '" y2="' + g.y.toFixed(1) + '"/><rect class="otCrTag" x="' + (c.pL + 1) + '" y="' + (g.ty - 8).toFixed(1) + '" width="' + w + '" height="16" rx="4" style="fill:' + g.col + '"/><text class="otCrTxt" x="' + (c.pL + 1 + w / 2) + '" y="' + (g.ty + 3.5).toFixed(1) + '" font-size="10" text-anchor="middle">' + esc(g.txt) + '</text>'; });
+    tg.forEach(function (g) { out += '<line class="otCross" x1="' + sx.toFixed(1) + '" y1="' + g.y.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y2="' + g.y.toFixed(1) + '"/>' + h.rtag(g.ty, g.col, g.txt); }); // la valeur de chaque ligne sur l'axe des ordonnées (à droite), trait pointillé jusqu'à l'axe
     var s0 = sel[0].x, tl = tr(SC.BASE_LAB[s0.fq] || 'mois'), hasT = sel[0].a[2].t != null, u = s0.u ? ' ' + String(s0.u).replace(/[<>&"]/g, '') : '', rows = [];
     rows.push({ t: new Date((st.today + dj) * DAY).toLocaleDateString(lg, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + (hasT ? ' · t = ' + fmtA(sel[0].a[2].t) + ' ' + tl : ''), b: true });
     sel.forEach(function (s) { rows.push({ t: (s.x.snom ? SC.etiq(s.x.snom) : '') + (s.x.nom ? ' ' + s.x.nom : ''), v: h.fv(s.a[2].v) + u, col: s.x.col }); });

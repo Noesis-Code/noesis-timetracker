@@ -153,8 +153,12 @@
   var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--partial)', Ambitieux: 'var(--good)' };
   function mini(m) {
     var W = 120, H = 56, ser = [], lo = Infinity, hi = -Infinity;
-    liste(m).forEach(function (x, i) { var v = vue(m, i), nom = TMT.boucle.tracee(v), r = calcul(v), s = nom && r.series[nom]; if (!s) return; var p = s.filter(function (y) { return y != null && isFinite(y); }); if (p.length < 2) return; p.forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); ser.push({ nom: x.nom, p: p }); });
-    if (!ser.length) return '';
+    var d0 = m.donnees || {}, avecRel = d0.relation != null && String(d0.relation).trim() !== '', pasJ = BASE_J[baseDe(m)], duree = Math.max(1, d0.mois || 18);
+    liste(m).forEach(function (x, i) { var v = vue(m, i), nom, r, s;
+      if (avecRel) { var rr = courbePas(m, i, { pasJ: pasJ, uJ: pasJ, dLo: 0, dHi: duree * 30.4375, max: 48 }); if (!rr.pts) return; var q = rr.pts.filter(function (y) { return y.v != null && isFinite(y.v); }).map(function (y) { return y.v; }); if (q.length < 2) return; q.forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); ser.push({ nom: x.nom, p: q }); return; } // même données que le graphique : le résultat de la relation, une courbe par scénario rempli
+      nom = TMT.boucle.tracee(v); r = calcul(v); s = nom && r.series[nom]; if (!s) return; var p = s.filter(function (y) { return y != null && isFinite(y); }); if (p.length < 2) return; p.forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); ser.push({ nom: x.nom, p: p }); });
+    if (!ser.length) return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><line x1="2" y1="' + (H - 3) + '" x2="' + (W - 2) + '" y2="' + (H - 3) + '" stroke-width="1.5" vector-effect="non-scaling-stroke" style="stroke:var(--text-light)" opacity=".4"/></svg>'; // jamais vide : l'axe du temps seul quand il n'y a encore aucune courbe (analyse)
+    if (lo > 0) lo = 0; // comme le graphique, l'échelle part de zéro
     if (!(hi > lo)) hi = lo + 1;
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + ser.map(function (x) { var n = x.p.length, d = x.p.map(function (y, k) { return (k / (n - 1) * (W - 4) + 2).toFixed(1) + ',' + (H - 3 - (H - 6) * ((y - lo) / (hi - lo))).toFixed(1); }).join(' '); return '<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke:' + (TONE[x.nom] || 'var(--text-light)') + '" points="' + d + '"/>'; }).join('') + '</svg>';
   }
