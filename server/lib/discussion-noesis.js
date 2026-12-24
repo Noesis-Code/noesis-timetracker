@@ -274,6 +274,10 @@ function decide(userId, messageId, index, accept) {
   return { proposals: list, volet: row.volet };
 }
 
+// Tours en cours (un par compte et par volet) : le tour va jusqu'au bout sur le serveur même si le client est parti (fermeture, autre page, application en arrière-plan) ;
+// à la réouverture, le client relit l'historique et ce marqueur pour afficher l'attente (chrono) ou la réponse arrivée entre-temps.
+const enCours = new Map();
+function pendingMs(userId, volet) { const t = enCours.get(userId + '|' + volet); return t ? Date.now() - t : null; }
 // Envoie un message ; renvoie { messages: [message de l'utilisateur, réponse de Noèsis] } ou { messages: [..], notice } si l'IA est indisponible.
 async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
   checkVolet(volet);
@@ -289,6 +293,7 @@ async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
   const merged = []; msgs.forEach((m) => { const l = merged[merged.length - 1]; if (l && l.role === m.role) l.content += '\n' + m.content; else merged.push(m); });
   if (merged.length && merged[merged.length - 1].role === 'user') merged.pop(); // alternance stricte : on repart d'un dernier message de Noèsis
   merged.push({ role: 'user', content: blocks(text, files) });
+  const key = userId + '|' + volet; enCours.set(key, Date.now());
   try {
     const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz, volet === 'graphique' ? cleanModele(rawModele) : null), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
     if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
@@ -300,8 +305,32 @@ async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
     if (err && err.aiUnsupported) return { messages: [mine], notice: 'Cette pièce jointe n’est pas prise en charge avec votre fournisseur.' };
     console.error('[discussion-noesis]', err && err.message);
     return { messages: [mine], notice: 'Noèsis n’est pas joignable pour l’instant. Réessayez dans un instant.' };
-  }
+  } finally { enCours.delete(key); }
 }
 
 
+<<<<<<< HEAD
 module.exports = { creerModeles, list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
+=======
+// Cadre d'un export de modèle : activités du compte avec leurs pôles (l'utilisateur choisit où poser les objectifs).
+function cadre(userId) { return activitiesOf(userId).map((a) => ({ id: a.id, name: a.name, poles: (goals.categoriesForActivity(a.id) || []).map((p) => ({ key: p.key, label: p.label })) })); }
+// Export d'un modèle vers les objectifs : une ligne du tableau = un objectif de pôle, échéance = date de son dernier point. apply=false : aperçu (rien d'écrit) ; apply=true : crée seulement les lignes libres, après validation de l'utilisateur.
+function exportModele(userId, b, apply) {
+  const m = require('./modeles').lister(userId).find((x) => x.id === String(b.modelId)); if (!m) throw bad('Modèle introuvable.', 404);
+  const act = member(userId, b.activityId); if (!act) throw bad('Activité introuvable.', 403);
+  const pole = resolveCat(act.id, b.poleKey); if (!pole) throw bad('Pôle introuvable.', 404);
+  const rows = [];
+  ((m.donnees && m.donnees.lignes) || []).forEach((l) => {
+    const pts = (l.points || []).filter((p) => /^\d{4}-\d{2}-\d{2}$/.test(String(p.d)) && Number.isFinite(Number(p.v))).sort((x, y) => String(x.d).localeCompare(String(y.d)));
+    if (!pts.length) return;
+    const last = pts[pts.length - 1], titre = String(l.nom || m.nom || '').trim().slice(0, 120); if (!titre) return;
+    const body = { activityId: act.id, title: titre, level: 'pole', poleKey: pole.key, categoryKey: null, endDate: last.d, dateFixe: true, hoursPerWeek: null, sansIA: true };
+    let raison = null;
+    try { objectifs.checkEcheance(body, null, true); const occ = objectifs.occupant(userId, body); if (occ) raison = 'Case occupée par « ' + occ.title + ' »'; } catch (e) { raison = e && e.message ? String(e.message).slice(0, 120) : 'Échéance refusée'; }
+    rows.push({ titre, fin: last.d, valeur: Number(last.v), blocked: !!raison, raison, body });
+  });
+  if (apply) rows.forEach((x) => { if (x.blocked) return; try { objectifs.creer(userId, x.body); x.done = true; } catch (e) { x.blocked = true; x.raison = e && e.message ? String(e.message).slice(0, 120) : 'Refusé'; } });
+  return { modele: m.nom, activite: act.name, pole: pole.label, lignes: rows.map(({ body, ...o }) => o) };
+}
+module.exports = { pendingMs, cadre, exportModele, list, resume, send, decide, parseActions, VOLETS, checkVolet, activitiesOf };
+>>>>>>> aa21fdd9 (Discussion avec Noèsis : chrono discret pendant l'attente (mm:ss), le tour va jusqu'au bout sur le serveur même si le client part, reprise à la réouverture (historique + marqueur en cours, sondage 2 s))

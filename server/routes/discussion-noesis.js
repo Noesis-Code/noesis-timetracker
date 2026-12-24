@@ -13,7 +13,7 @@ function limited(userId) {
 const fail = (res, e) => { if (e && e.status) return res.status(e.status).json({ error: e.message }); console.error('[discussion-noesis]', e && e.message); res.status(500).json({ error: 'Erreur serveur.' }); };
 
 router.get('/api/discussion-noesis', requireAuth, (req, res) => {
-  try { res.set('Cache-Control', 'no-store'); res.json({ messages: disc.list(req.userId, String(req.query.volet || '')) }); } catch (e) { fail(res, e); }
+  try { res.set('Cache-Control', 'no-store'); const v = String(req.query.volet || ''); res.json({ messages: disc.list(req.userId, v), pendingMs: disc.pendingMs(req.userId, v) }); } catch (e) { fail(res, e); }
 });
 router.get('/api/discussion-noesis/resume', requireAuth, (req, res) => { try { res.set('Cache-Control', 'no-store'); res.json({ discussions: disc.resume(req.userId) }); } catch (e) { fail(res, e); } });
 router.post('/api/discussion-noesis', requireAuth, async (req, res) => {

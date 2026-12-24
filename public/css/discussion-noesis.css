@@ -96,6 +96,7 @@
 
 /* clavier ouvert : la fenêtre suit la zone visible (la barre d'écriture reste au-dessus du clavier) */
 :root #noesisDiscussion.dnKb:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { padding: 12px 16px; }
+<<<<<<< HEAD
 /* app native : le bas de la fenêtre se pose au-dessus du clavier (hauteur donnée par l'événement du clavier) */
 :root #noesisDiscussion.dnKbNative:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { padding-bottom: calc(var(--dnKbH, 0px) + 12px); }
 
@@ -109,3 +110,7 @@
 .dnCard.dnEmb .dnChips { right: 16px; }
 .dnCard.dnEmb .dnMenu { top: 0; }
 .dnCard.dnEmb .dnThread { bottom: 0; padding-bottom: 88px; } /* le fil va jusqu'en bas : les messages défilent DERRIÈRE la barre d'écriture en verre (hauteur 56 + marge 16 + 16 d'air pour lire le dernier message) */
+=======
+.dnTimer { color: var(--text-light); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 6px; } /* chrono discret de l'attente, texte à gauche (R61) */
+:root .discussionMsg.dnWait { display: flex; flex-direction: row; align-items: baseline; gap: 6px; width: fit-content; } .dnWait .dnTimer { margin-left: 0; }
+>>>>>>> aa21fdd9 (Discussion avec Noèsis : chrono discret pendant l'attente (mm:ss), le tour va jusqu'au bout sur le serveur même si le client part, reprise à la réouverture (historique + marqueur en cours, sondage 2 s))
