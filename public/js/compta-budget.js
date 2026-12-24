@@ -98,7 +98,7 @@
     // ----- Trésorerie prévue -----
     function viewTreso() {
       var d = B.treso;
-      box.appendChild(note('Estimation : votre solde bancaire, plus les factures à recevoir, moins les charges récurrentes détectées et le budget restant du mois.'));
+      box.appendChild(note('Estimation : votre solde bancaire, plus les factures à recevoir, moins les factures à payer à leur échéance, moins les charges récurrentes détectées et le budget restant du mois.'));
       if (d.empty) { box.appendChild(el('p', 'comptaEmpty', tr('Aucune écriture pour l’instant : la prévision apparaît dès votre première saisie.'))); return; }
       var g = el('div', 'comptaFigures');
       g.appendChild(figure('Solde actuel', money(d.bank), tr('Banque')));
