@@ -462,8 +462,7 @@
       var vv = root.visualViewport;
       if (!dock || !vv) return;
       dock.style.setProperty('--dock-vh', Math.round(vv.height) + 'px'); // hauteur réellement visible : borne le panneau posé au-dessus de la barre
-      var kbN = (window.TMT && TMT.clavier) ? TMT.clavier.hauteur() : 0; // app native : hauteur du clavier donnée par js/clavier.js
-      if (document.documentElement.classList.contains('kbOpen') || kbN > 0) dock.style.bottom = (Math.max(kbN, root.innerHeight - (vv.offsetTop + vv.height)) + 8) + 'px';
+      if (document.documentElement.classList.contains('kbOpen')) dock.style.bottom = (Math.max(0, root.innerHeight - (vv.offsetTop + vv.height)) + 8) + 'px';
       else dock.style.bottom = '';
     }
     function loop() { sync(); if (Date.now() < stop || dock.contains(document.activeElement) || document.documentElement.classList.contains('kbOpen')) raf = root.requestAnimationFrame(loop); else raf = null; }
