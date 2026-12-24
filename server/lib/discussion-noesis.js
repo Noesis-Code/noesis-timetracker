@@ -124,20 +124,21 @@ function blocks(text, files) {
 
 async function callModel(userId, system, messages, model) {
   // max_tokens relevé : réponse + ligne ACTIONS
-  const t0 = Date.now(), controller = new AbortController();
+  let stopDur = null; const t0 = Date.now(), controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), aimodels.timeoutMs('discussion'));
   try {
-    const res = await aibudget.fetchAnthropic('discussion', 'https://api.anthropic.com/v1/messages', {
+    let dTimer; const dur = new Promise((_, rej) => { dTimer = setTimeout(() => { controller.abort(); rej(new Error('délai dépassé')); }, aimodels.timeoutMs('discussion') + 500); }); dur.catch(() => {}); stopDur = () => clearTimeout(dTimer); // abandon propre même si l'appel ignore le signal
+    const res = await Promise.race([dur, aibudget.fetchAnthropic('discussion', 'https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: controller.signal,
       headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: model || aimodels.strongModel(), max_tokens: 1600, temperature: 0.3, system, messages }),
-    }, userId);
+    }, userId)]);
     if (!res.ok) throw new Error('Anthropic HTTP ' + res.status);
-    const body = await res.json();
+    const body = await Promise.race([dur, res.json()]);
     const u = body.usage || {}; console.log('[discussion-noesis] appel ' + (model || 'fort') + ' : ' + (Date.now() - t0) + ' ms, contexte ' + (system.length + JSON.stringify(messages).length) + ' car., ' + (u.input_tokens || '?') + ' jetons entrée / ' + (u.output_tokens || '?') + ' sortie');
     const b = Array.isArray(body.content) ? body.content.find((x) => x.type === 'text') : null;
     return b ? String(b.text || '').trim() : '';
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); if (stopDur) stopDur(); }
 }
 
 function cleanModele(a, userId) { // valide un modèle (fiche) : variables { nom, formule } en texte court ; null si rien ; { erreur } si une formule est fausse
@@ -295,6 +296,11 @@ async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
   filesTour.set(key, run.catch(() => {}));
   try { return await run; } finally { const e = enCours.get(key); if (e && --e.n <= 0) enCours.delete(key); else if (e) e.t = Date.now(); }
 }
+// Chaque tour DOIT finir par une sortie dans l'historique : la réponse, ou un message d'échec court (le sondage de l'écran le trouve et arrête « Noèsis réfléchit »).
+function echec(userId, volet, mine, texte, extra) {
+  let id = 0; try { id = Number(db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, createdAt) VALUES (?,?,?,?,?)').run(userId, volet, 'assistant', texte, new Date().toISOString()).lastInsertRowid); } catch (e) { console.error('[discussion-noesis] échec non enregistré', e && e.message); }
+  return Object.assign({ messages: [mine, { id, role: 'assistant', text: texte, files: [], proposals: null, createdAt: new Date().toISOString() }] }, extra || {});
+}
 async function tour(userId, volet, uid, text, files, mine, rawTz) {
   const prior = db.prepare('SELECT role, text FROM noesis_discussion WHERE userId = ? AND volet = ? AND id != ? ORDER BY id DESC LIMIT ?').all(userId, volet, uid, HISTORY).reverse();
   const msgs = prior.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text }));
@@ -311,15 +317,15 @@ async function tour(userId, volet, uid, text, files, mine, rawTz) {
     if (!parsed) { full = await callModel(userId, sys, merged); parsed = parseActions(userId, full, tz); }
     console.log('[discussion-noesis] tour ' + volet + ' : ' + (Date.now() - t0) + ' ms au total' + (rapide ? (parsed && full ? '' : '') : ' (modèle fort d\'emblée)'));
     const reply = parsed.text;
-    if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
+    if (!reply) return echec(userId, volet, mine, 'Noèsis n’a pas pu répondre. Réessayez dans un instant.');
     const rt = new Date().toISOString(), echecs = creerModeles(userId, parsed); if (echecs.length) parsed.text = (parsed.text + '\n\n' + echecs.join(' ')).trim(); // Noèsis crée le modèle du début à la fin, sans écran
     const rid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, proposals, createdAt) VALUES (?,?,?,?,?,?)').run(userId, volet, 'assistant', reply, parsed.proposals ? JSON.stringify(parsed.proposals) : null, rt).lastInsertRowid;
     return { messages: [mine, { id: Number(rid), role: 'assistant', text: reply, files: [], proposals: parsed.proposals, createdAt: rt }] };
   } catch (err) {
-    if (err && err.aiBlocked) return { messages: [mine], notice: err.message, blocked: true };
-    if (err && err.aiUnsupported) return { messages: [mine], notice: 'Cette pièce jointe n’est pas prise en charge avec votre fournisseur.' };
+    if (err && err.aiBlocked) return echec(userId, volet, mine, err.message, { blocked: true });
+    if (err && err.aiUnsupported) return echec(userId, volet, mine, 'Cette pièce jointe n’est pas prise en charge avec votre fournisseur.');
     console.error('[discussion-noesis]', err && err.message);
-    return { messages: [mine], notice: 'Noèsis n’est pas joignable pour l’instant. Réessayez dans un instant.' };
+    return echec(userId, volet, mine, 'Noèsis n’a pas pu répondre à temps. Réessayez dans un instant.');
   }
 }
 

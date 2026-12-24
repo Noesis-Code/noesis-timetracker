@@ -203,10 +203,11 @@
     return TMT.api('GET', '/api/discussion-noesis?volet=' + encodeURIComponent(v)).then(function (r) {
       if (v !== volet) return;
       var list = r.messages || [];
-      if (r.pendingMs == null) stopWait(); else if (!waitT0) waitT0 = Date.now() - r.pendingMs;
-      var sig = list.length + ':' + dernierId(list); if (r.pendingMs == null || sig !== sigVue) { sigVue = sig; draw(list); } else if (waitEl && !waitEl.parentNode) startWait(Date.now() - waitT0);
+      var pasRecu = r.pendingMs == null && attendu && attendu.volet === v && waitT0 && Date.now() - waitT0 < 20000 && !list.some(function (m) { return m.id > attendu.depuis; }); // le serveur n'a pas encore reçu le message
+      if (r.pendingMs == null && !pasRecu) stopWait(); else if (!waitT0) waitT0 = Date.now() - r.pendingMs;
+      var sig = list.length + ':' + dernierId(list); if ((r.pendingMs == null && !pasRecu) || sig !== sigVue) { sigVue = sig; draw(list); } else if (waitEl && !waitEl.parentNode) startWait(Date.now() - waitT0);
       appliquerNouveaux(list);
-      if (r.pendingMs != null) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 500);
+      if (r.pendingMs != null || pasRecu) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 500);
     });
   }
   function notice(t) { var p = el('p', 'hint dnNotice', t); ui.thread.appendChild(p); scrollEnd(); }
@@ -255,6 +256,7 @@
     if (!attendu || attendu.volet !== sv) attendu = { volet: sv, depuis: dernierId(listeCourante) };
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); startWait(0);
     ui.text.value = ''; fit(); files = []; drawChips();
+    window.clearTimeout(pollT); pollT = window.setTimeout(function () { refresh().catch(function () { /* nouvel essai plus tard */ }); }, 1500); // le sondage ne dépend pas de la réponse du POST : « réfléchit » s'arrête dès que le serveur a fini
     TMT.api('POST', '/api/discussion-noesis', { volet: sv, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: undefined }).then(function (r) {
       if (sv !== volet) return; // on est ailleurs : la réponse est déjà enregistrée, elle s'affichera au retour
       if (ui.root.classList.contains('hidden')) return; // fenêtre fermée : même chose, à la réouverture
