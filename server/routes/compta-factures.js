@@ -6,10 +6,11 @@ const { requireAuth } = require('../lib/session');
 const base = require('./compta');
 const c = require('../lib/compta');
 const f = require('../lib/compta-factures');
+const rec = require('../lib/compta-recurrentes');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour'], base.guard);
+router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -79,7 +80,9 @@ function docBody(b, res) {
 }
 const page = (res, html) => { res.set('Cache-Control', 'no-store'); res.type('html').send(html); };
 
-router.get('/compta/factures', (req, res) => handle(res, () => f.listDocs(req.userId, req.aid, 'inv')));
+// Lecture de la liste : génère d'abord les brouillons récurrents du mois (idempotent). Le paramètre testToday ne sert qu'aux tests (NODE_ENV=test).
+const todayOf = (req) => { const h = req.query.testToday; return process.env.NODE_ENV === 'test' && c.isDate(h) ? h : undefined; };
+router.get('/compta/factures', (req, res) => handle(res, () => { rec.generate(req.userId, req.aid, todayOf(req)); return f.listDocs(req.userId, req.aid, 'inv'); }));
 router.post('/compta/factures', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'inv', b)); });
 router.get('/compta/factures/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.docView(f.loadDoc(req.userId, req.aid, id, 'inv'))); });
 router.put('/compta/factures/:id', (req, res) => {
@@ -100,6 +103,25 @@ router.get('/compta/factures/:id/pdf', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   try { page(res, f.printPage(req.userId, req.aid, id, 'inv')); } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
+
+// ----- Factures récurrentes mensuelles (brouillons seulement, jamais d'envoi ni d'émission) : corps { invoiceId, day } ; day = entier 1 à 28 -----
+const dayOk = (v) => Number.isInteger(v) && v >= 1 && v <= 28;
+router.get('/compta/recurrentes', (req, res) => handle(res, () => rec.list(req.userId, req.aid)));
+router.post('/compta/recurrentes', (req, res) => {
+  const b = req.body || {};
+  if (!Number.isInteger(b.invoiceId) || b.invoiceId <= 0) return bad(res, 'Facture invalide.');
+  if (!dayOk(b.day)) return bad(res, 'Le jour du mois doit être entre 1 et 28.');
+  handle(res, () => rec.createFromInvoice(req.userId, req.aid, b.invoiceId, b.day));
+});
+router.patch('/compta/recurrentes/:id', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  const b = req.body || {}, hasA = b.active !== undefined, hasD = b.day !== undefined;
+  if (hasA === hasD) return bad(res, 'Indiquez soit active, soit day.');
+  if (hasA && typeof b.active !== 'boolean') return bad(res, 'État invalide.');
+  if (hasD && !dayOk(b.day)) return bad(res, 'Le jour du mois doit être entre 1 et 28.');
+  handle(res, () => (hasA ? rec.setActive(req.userId, req.aid, id, b.active) : rec.setDay(req.userId, req.aid, id, b.day)));
+});
+router.delete('/compta/recurrentes/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => rec.remove(req.userId, req.aid, id)); });
 
 router.get('/compta/soumissions', (req, res) => handle(res, () => f.listDocs(req.userId, req.aid, 'quo')));
 router.post('/compta/soumissions', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'quo', b)); });
