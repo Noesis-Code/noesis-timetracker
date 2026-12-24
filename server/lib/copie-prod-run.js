@@ -79,6 +79,51 @@ function copyFromFile(srcFile, dst, opts, env = process.env) {
   } finally { src.close(); }
 }
 
+// Diagnostic en lecture seule : liste toutes les sauvegardes du préfixe, puis déchiffre un échantillon
+// (les `nbBig` plus grosses + la dernière de chaque jour des `days` derniers jours) et résume leur contenu (aucun nom).
+async function inventaire(cfg, opts = {}) {
+  const nbBig = opts.nbBig || 15, days = opts.days || 10;
+  const objs = (await cfg.client.listObjects(cfg.prefix)).slice().sort((a, b) => (a.key < b.key ? -1 : 1));
+  const day = (o) => String(o.lastModified || '').slice(0, 10);
+  const perDay = {};
+  for (const o of objs) perDay[day(o)] = (perDay[day(o)] || 0) + 1;
+  const sample = new Map();
+  objs.slice().sort((a, b) => b.size - a.size).slice(0, nbBig).forEach((o) => sample.set(o.key, o));
+  const lastOfDay = {};
+  for (const o of objs) lastOfDay[day(o)] = o; // trié par clé = chronologique
+  Object.keys(lastOfDay).sort().slice(-days).forEach((d) => sample.set(lastOfDay[d].key, lastOfDay[d]));
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-_]+/g, ' ');
+  const rows = [];
+  for (const o of [...sample.values()].sort((a, b) => (a.key < b.key ? -1 : 1))) {
+    const row = { key: o.key, lastModified: o.lastModified, size: o.size };
+    const file = path.join(os.tmpdir(), 'prod-inv-' + Date.now() + '-' + rows.length + '.db');
+    try {
+      const raw = zlib.gunzipSync(decryptBuffer(await cfg.client.getObject(o.key), cfg.key));
+      row.rawBytes = raw.length;
+      fs.writeFileSync(file, raw);
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        const n = (t) => { try { return db.prepare('SELECT COUNT(*) n FROM ' + t).get().n; } catch (_) { return '?'; } };
+        row.comptes = n('users'); row.activites = n('activities'); row.taches = n('sub_project_items'); row.entrees = n('time_entries');
+        const us = db.prepare('SELECT name, lastName FROM users').all().map((u) => norm(u.name + ' ' + u.lastName));
+        row.morel = us.filter((u) => /\bmorel\b/.test(u)).length; row.obaton = us.filter((u) => /\bobaton\b/.test(u)).length;
+      } finally { db.close(); }
+    } catch (e) { row.erreur = e.message; }
+    cleanup(file);
+    rows.push(row);
+  }
+  return { total: objs.length, prefix: cfg.prefix, all: objs.map((o) => ({ key: o.key, lastModified: o.lastModified, size: o.size })), perDay, rows };
+}
+
+function formatInventaire(r) {
+  const kb = (n) => Math.round(n / 1024) + ' ko';
+  const L = ['Préfixe ' + r.prefix + ' : ' + r.total + ' sauvegardes.', 'Par jour (UTC) : ' + Object.keys(r.perDay).sort().map((d) => d + '=' + r.perDay[d]).join(', '), 'Toutes (nom | date | taille chiffrée) :'];
+  for (const o of r.all) L.push('  ' + o.key.replace(r.prefix, '') + ' | ' + o.lastModified + ' | ' + kb(o.size));
+  L.push('Échantillon déchiffré (' + r.rows.length + ') : nom | base | comptes | activités | tâches | entrées | comptes « morel » / « obaton »');
+  for (const x of r.rows) L.push('  ' + x.key.replace(r.prefix, '') + ' | ' + (x.erreur ? 'ERREUR ' + x.erreur : kb(x.rawBytes) + ' | ' + x.comptes + ' | ' + x.activites + ' | ' + x.taches + ' | ' + x.entrees + ' | ' + x.morel + ' / ' + x.obaton));
+  return L.join('\n');
+}
+
 async function runOnce(dst, opts = {}, env = process.env) {
   copie.assertStaging(env);
   const cfg = readProdConfig(env);
@@ -118,4 +163,4 @@ function startCopieSchedule(logger = console, env = process.env) {
   if (h.unref) h.unref();
 }
 
-module.exports = { MIN_BACKUP_BYTES, readProdConfig, fetchLatestBackup, copyFromFile, runOnce, startCopieSchedule };
+module.exports = { inventaire, formatInventaire, MIN_BACKUP_BYTES, readProdConfig, fetchLatestBackup, copyFromFile, runOnce, startCopieSchedule };

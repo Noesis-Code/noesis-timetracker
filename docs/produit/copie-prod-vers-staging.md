@@ -27,3 +27,6 @@ Les ids écrits dans du JSON (ex. modèles du graphique) ne sont pas réécrits 
 
 ## Choix de la sauvegarde (23 déc. 2026)
 Prod et staging écrivaient dans le même préfixe : mettre `NOESIS_BACKUP_PREFIX=noesis-staging-backups/` sur staging. La simulation affiche le fichier choisi (nom, date, tailles) et les comptages du compte source (activités, tâches, entrées de temps, objectifs). `--sauvegarde <nom-de-fichier>` force un fichier ; `--apres <date ISO>` ignore les plus anciennes. Refus (dit clairement) si la base fait moins de 200 ko, ne contient pas « Emilien Morel » ou si ce compte n'a aucune activité.
+
+## Diagnostic : inventaire des sauvegardes
+`node scripts/copie-prod-vers-staging.js --inventaire` (lecture seule, aucun nom affiché) : liste toutes les sauvegardes (nom, date, taille, nombre par jour) et déchiffre un échantillon (les 15 plus grosses + la dernière de chaque jour des 10 derniers jours) : comptes, activités, tâches, entrées de temps, comptes « morel »/« obaton ». Sert à repérer la sauvegarde réellement écrite par la prod.

@@ -145,6 +145,13 @@ const O = copie.ID_OFFSET;
   try { copie.findSourceUser(T, { PROD_COPY_SOURCE_NAME: 'Morel' }); assert(false, 'ambigu'); } catch (e) { assert(/tX .*correspondance partielle/.test(e.message) && /tE .*correspondance partielle/.test(e.message), 'comptes partiels marqués dans la liste'); }
   const sm = copie.dbSummary(T); assert(sm.comptes >= 2 && typeof sm.taches === 'number', 'résumé de la base entière (comptes, tâches…)');
   T.close();
+  // 9. Inventaire (diagnostic lecture seule) : échantillon déchiffré, aucun nom dans la sortie
+  const prodBuf = fs.readFileSync(tiret); files['noesis-backups/2026-12-21T05-00-00Z.db.gz.enc'] = enc(prodBuf);
+  const inv = await run.inventaire(fake, { nbBig: 1, days: 2 });
+  const txt = run.formatInventaire(inv);
+  const rr = inv.rows.find((x) => /12-21/.test(x.key));
+  assert(inv.total === 3 && rr && rr.morel === 2 && rr.obaton === 1 && rr.comptes >= 2 && inv.rows.some((x) => x.erreur === undefined), 'inventaire : comptes, comptes « morel »/« obaton » comptés');
+  assert(!/Emilien|Zed/i.test(txt) && /Par jour/.test(txt), 'inventaire : aucun nom dans la sortie');
   console.log(failed ? '\n' + failed + ' échec(s)' : '\nTous les tests passent');
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

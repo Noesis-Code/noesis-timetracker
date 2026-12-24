@@ -4,6 +4,7 @@
 //   node scripts/copie-prod-vers-staging.js --appliquer     → écrit dans staging (la prod gagne les conflits)
 //   --vider-d-abord --confirmer-vidage                      → supprime d'abord les données actuelles du compte staging (IRRÉVERSIBLE)
 //   --sauvegarde <nom-de-fichier>                           → forcer ce fichier de sauvegarde (nom ou clé complète)
+//   --inventaire                                            → DIAGNOSTIC lecture seule : liste toutes les sauvegardes et résume un échantillon (aucun nom)
 //   --apres <date ISO>                                      → ne considérer que les sauvegardes postérieures à cette date
 const copie = require('../server/lib/copie-prod');
 const run = require('../server/lib/copie-prod-run');
@@ -18,6 +19,12 @@ function showBackup(b) {
 (async () => {
   copie.assertStaging();
   if (has('--vider-d-abord') && !has('--confirmer-vidage')) throw new Error('--vider-d-abord exige --confirmer-vidage (suppression irréversible des données actuelles du compte staging).');
+  if (has('--inventaire')) {
+    const cfg = run.readProdConfig();
+    if (!cfg.ok) throw new Error(cfg.badKey ? 'PROD_BACKUP_KEY invalide.' : 'Variables manquantes : ' + cfg.missing.join(', '));
+    console.log(run.formatInventaire(await run.inventaire(cfg)));
+    return;
+  }
   const db = require('../server/db');
   const i = a.indexOf('--sauvegarde');
   const report = await run.runOnce(db, { apply: has('--appliquer'), reset: has('--vider-d-abord'), backupKey: i >= 0 ? a[i + 1] : undefined, after: a.includes('--apres') ? a[a.indexOf('--apres') + 1] : undefined });
