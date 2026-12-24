@@ -61,3 +61,7 @@ Tests : `test/fonctionnel-compta.js`. Écran : `public/js/compta.js`, `public/cs
 - Tables (clé d'export `compta`, cascade vers users) : `compta_biz` (mentions), `compta_clients` (archivés, jamais supprimés s'ils ont des documents), `compta_docs` (kind `inv` / `quo`), `compta_doc_lines`. Aucune pièce PDF stockée.
 - Journal : compte 1100 « Comptes clients » ajouté ; vente = écriture de type `vte` (D 1100, C 4000 / 2200 / 2210), paiement = type `pay` lié (D 1010, C 1100). Une vente ne s'annule que par sa facture (409 `vente_facture` depuis Saisies).
 - Mentions légales sur le PDF : seulement celles saisies par l'utilisateur ; contenu exigé dépend de la juridiction, à valider par Émilien / Gaspard.
+
+## Rapport du jour (24 déc. 2026, demande de Gaspard)
+- Bloc compact en haut de l'Accueil : « Ventes et factures » d'un jour, avec ‹ › (`.cmpNav--sm`, R45/R46 ; « Aujourd'hui », « Hier », sinon la date ; jamais après aujourd'hui). Factures émises (nombre, total), paiements reçus (nombre, total), à recevoir et part en retard à la fin du jour ; une ligne touchée ouvre la facture (`TMT.comptaFactures.render(..., { openId })`).
+- Route `GET /api/compta/rapport-jour?activityId=&date=AAAA-MM-JJ` (`routes/compta-factures.js`, `dayReport` de `lib/compta-factures.js`) : cents, même garde que `/api/compta`, date invalide ou future = 400 ; brouillons et annulées exclus. Aucune copie hors ligne. Test : `test/fonctionnel-compta-rapport.js`.

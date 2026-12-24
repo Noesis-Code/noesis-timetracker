@@ -12,7 +12,7 @@
   var QUO_STATUS = [['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée']];
   var F = { view: 'inv', filter: 'all', act: null, inv: [], quo: [], cli: [], token: 0 };
 
-  function render(box, a) {
+  function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
     var el = a.el, tr = a.tr;
     if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.quo = []; F.cli = []; }
     var tok = ++F.token;
@@ -226,6 +226,7 @@
       }
       box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz));
     }
+    if (opts && opts.openId) { a.call('GET', url('factures/' + opts.openId)).then(openDoc, function () { /* facture introuvable : rien */ }); return; }
     paint(); refresh();
   }
 

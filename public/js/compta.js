@@ -53,7 +53,7 @@
   // 22 déc. 2026 : la Comptabilité est un volet à part, une seule page (Accueil, Saisies, Journal, Résultats) ; Revenu, Comptes et actifs, Partage vivent dans le volet Capital (js/capital.js, #tab-capital).
   var pagesHost = el('div', 'comptaPages'), pMain = el('div', 'comptaPanel');
   pagesHost.appendChild(pMain); root.appendChild(pagesHost);
-  var S = { act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
+  var S = { rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
   function hasAny() { return acts().length > 0; }
@@ -147,8 +147,46 @@
   }
   document.addEventListener('click', function (e) { if (scopeOpen && !(e.target.closest && e.target.closest('.comptaScope'))) { scopeOpen = false; if (!root.classList.contains('hidden')) build(); } });
 
+  // ----- Rapport du jour (24 déc. 2026, demande de Gaspard) : ventes et factures d'UNE journée, calculées par le serveur (GET /api/compta/rapport-jour) ; ‹ › jour par jour, jamais après aujourd'hui -----
+  function rapportJour() {
+    var wrap = el('section', 'comptaDay'), rj = S.rj;
+    if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = todayIso(); rj.data = null; }
+    function label(d) { var t = todayIso(); return d === t ? tr('Aujourd’hui') : d === addDays(t, -1) ? tr('Hier') : shortDay(d) + ' ' + d.slice(0, 4); }
+    function go(n) { var d = addDays(rj.date, n); if (d > todayIso()) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
+    function open(id) { if (TMT.comptaFactures) TMT.comptaFactures.render(el('div'), { act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load }, { openId: id }); }
+    function paint() {
+      wrap.textContent = '';
+      var nav = el('div', 'cmpNav cmpNav--sm'), prev = el('button', 'cmpNavArrow', '‹'), next = el('button', 'cmpNavArrow', '›');
+      prev.type = next.type = 'button'; prev.setAttribute('aria-label', tr('Jour précédent')); next.setAttribute('aria-label', tr('Jour suivant'));
+      next.disabled = rj.date >= todayIso(); prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
+      nav.appendChild(prev); nav.appendChild(el('span', 'cmpNavLabel', label(rj.date))); nav.appendChild(next);
+      wrap.appendChild(el('p', 'cmpBlockTitle', tr('Ventes et factures'))); wrap.appendChild(nav);
+      var d = rj.data; if (!d) return;
+      var card = el('div', 'comptaList cmpGlass');
+      function head(title, g) { var r = el('div', 'comptaRow cmpSepRow'); r.appendChild(el('span', null, tr(title))); r.appendChild(el('b', null, g.count + ' · ' + money(g.total))); card.appendChild(r); }
+      function items(g) {
+        g.items.forEach(function (i) {
+          var r = el('button', 'comptaLine cmpSepRow'); r.type = 'button'; var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, i.number + ' · ' + i.clientName));
+          r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(i.total))); r.addEventListener('click', function () { open(i.id); }); card.appendChild(r);
+        });
+      }
+      head('Factures émises', d.issued); items(d.issued); head('Paiements reçus', d.payments); items(d.payments);
+      [['À recevoir', d.receivable], ['dont en retard', d.overdue]].forEach(function (x) { var r = el('div', 'comptaRow cmpSepRow'); r.appendChild(el('span', null, tr(x[0]))); r.appendChild(el('b', null, money(x[1]))); card.appendChild(r); });
+      wrap.appendChild(card);
+    }
+    function fetchDay() {
+      var n = ++rj.n, day = rj.date, act = S.act;
+      call('GET', '/api/compta/rapport-jour?activityId=' + encodeURIComponent(act) + '&date=' + day).then(function (r) {
+        if (n !== rj.n || act !== S.act || !wrap.isConnected) return; rj.data = r; paint();
+      }, function () { /* silencieux : le bloc reste sans chiffres, la page garde ses messages */ });
+    }
+    paint(); fetchDay();
+    return wrap;
+  }
+
   // ----- Accueil : 4 chiffres + Vue d'ensemble -----
   function pageHome(box) {
+    box.appendChild(rapportJour());
     var s = S.summary, grid = el('div', 'comptaFigures');
     // Ventes et Résultat attendent le Bilan de fin de journée (à venir) : tant que les ventes sont à 0, le résultat n'est pas affiché (un résultat négatif serait trompeur).
     var noSales = !s.sales, later = tr('alimentées par le Bilan de fin de journée (à venir)');

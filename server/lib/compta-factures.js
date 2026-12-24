@@ -222,6 +222,21 @@ function cancelInvoice(userId, aid, id) {
   });
 }
 
+// Rapport du jour (24 déc. 2026) : ventes et factures d'UNE journée, tout calculé ici (cents). Émises = factures émises datées ce jour (brouillons et annulées exclus) ; paiements = écritures
+// de paiement actives datées ce jour ; à recevoir = factures émises au plus tard ce jour, non payées à la fin du jour ; en retard = parmi elles, échéance avant ce jour. Jamais une date future.
+function dayReport(userId, aid, date) {
+  if (date > c.today()) fail(400, 'Le rapport ne peut pas porter sur un jour à venir.');
+  const docs = db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? AND status = ? AND date <= ? ORDER BY date, id').all(userId, aid, 'inv', 'emise', date).map((d) => {
+    const v = docView(d), p = c.activePayment(userId, aid, d.entryId);
+    return { id: d.id, number: d.number, clientName: v.clientName, total: v.total, date: d.date, dueDate: d.dueDate, paidOn: p ? p.date : null };
+  });
+  const row = (d, extra) => Object.assign({ id: d.id, number: d.number, clientName: d.clientName, total: d.total }, extra);
+  const issued = docs.filter((d) => d.date === date).map((d) => row(d)), paid = docs.filter((d) => d.paidOn === date).map((d) => row(d));
+  const open = docs.filter((d) => !d.paidOn || d.paidOn > date), sum = (l) => l.reduce((s, d) => s + d.total, 0);
+  return { date, today: c.today(), issued: { count: issued.length, total: sum(issued), items: issued }, payments: { count: paid.length, total: sum(paid), items: paid },
+    receivable: sum(open), overdue: sum(open.filter((d) => d.dueDate < date)) };
+}
+
 // ----- Soumissions -----
 function setQuoteStatus(userId, aid, id, status) {
   const d = loadDoc(userId, aid, id, 'quo');
@@ -284,5 +299,5 @@ function printPage(userId, aid, id, kind) {
     + (v.notes ? '<p style="margin-top:16px">' + nl(v.notes) + '</p>' : '') + '</body></html>';
 }
 
-module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice,
+module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
   setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, MAX_LINES };
