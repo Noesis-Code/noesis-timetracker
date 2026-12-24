@@ -1,5 +1,5 @@
 // Registre des fournisseurs de la couche « connexions » (24 déc. 2026). Un fournisseur = un objet de configuration :
-//   { id, label, type, scopes, authorizeUrl({state, challenge, redirectUri}), exchange({code, verifier, redirectUri}),
+//   { id, label, type, scopes, reads, neverDoes, authorizeUrl({state, challenge, redirectUri}), exchange({code, verifier, redirectUri}),
 //     refresh({refreshToken}), revoke({accessToken, refreshToken}), sync({userId, accessToken}), purge(userId) }
 // exchange/refresh renvoient { accessToken, refreshToken, expiresIn, accountLabel?, scopes? } ou lèvent ProviderError(code).
 // Aucun fournisseur réel n'est branché à ce stade (lot 2 : après les décisions d'Émilien). Le fournisseur FICTIF ne sert qu'aux tests
@@ -19,7 +19,8 @@ function fakeEnabled() {
 // --- Fournisseur fictif ---
 const knobs = { lastChallenge: null, used: new Set(), counter: 1, syncError: null, revokeFails: false, revokeCalls: [], data: new Map() };
 const fake = {
-  id: 'fake', label: 'Fournisseur fictif (test)', type: 'test', scopes: ['lecture'],
+  id: 'fake', label: 'Test fictif', type: 'test', scopes: ['lecture'],
+  reads: 'des données fictives de test', neverDoes: 'Rien ne sera jamais modifié.', // texte du consentement : ce qui est lu, ce qui ne sera jamais fait (chaque fournisseur écrit le sien)
   authorizeUrl({ state, challenge, redirectUri }) {
     knobs.lastChallenge = challenge;
     return 'https://fake.invalid/authorize?' + new URLSearchParams({ client_id: 'fake', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256', state, redirect_uri: redirectUri, scope: 'lecture' });

@@ -11,17 +11,17 @@ const { startServer } = require(path.join(ROOT, 'test/fonctionnel-lib'));
 const OUT = __dirname;
 
 const ROW = (t, v) => `<button type="button" class="settingsSectionHeader"><span class="sectionTitle">${t}</span><span class="settingsRowValue">${v}</span><span class="cmpChev" aria-hidden="true"></span></button>`;
-const HINT = '<p class="hint" style="margin:16px 4px 0">Lecture seule. Vos mots de passe ne passent jamais par Noèsis. Retirez une connexion quand vous voulez.</p>';
+const HINT = '<p class="hint" style="margin:16px 8px 0">Lecture seule. Vos mots de passe ne passent jamais par Noèsis. Retirez une connexion quand vous voulez.</p>';
 const LIST = (a, b, c) => `<div class="cmpList">${ROW('Compte bancaire', a)}${ROW('Questrade', b)}${ROW('Meta Business', c)}</div>${HINT}`;
 const KV = (k, v) => `<div class="notifRow"><span class="notifRowLabel">${k}</span><span class="settingsRowValue">${v}</span></div>`;
 const SWITCH = (label, on) => `<div class="notifRow"><span class="notifRowLabel">${label}</span><label class="toggleSwitch"><input type="checkbox" role="switch" ${on ? 'checked' : ''} aria-label="${label}"><span class="toggleSwitchTrack"></span></label></div>`;
-const CONSENT = (nom) => `<div class="activitiesList" style="padding:0 4px">
+const CONSENT = (nom) => `<div class="activitiesList" style="padding:0 8px">
   <p class="hint" style="margin:0 0 12px">Noèsis lira vos comptes, vos positions et vos achats. Aucun ordre ne sera jamais passé.</p>
   <p class="hint" style="margin:0 0 12px">Vous vous connectez chez ${nom} : Noèsis ne voit jamais votre mot de passe.</p>
   <p class="hint" style="margin:0 0 16px">Vous pouvez retirer la connexion à tout moment : les données importées sont alors supprimées.</p>
   ${SWITCH('J’autorise cette lecture', true)}
   <button type="button" class="cmpBtn" style="margin-top:16px">Continuer vers ${nom}</button></div>`;
-const DETAIL = (rows, texte, bouton) => `<div class="activitiesList" style="padding:0 4px">${texte ? `<p class="hint" style="margin:0 0 16px">${texte}</p>` : ''}
+const DETAIL = (rows, texte, bouton) => `<div class="activitiesList" style="padding:0 8px">${texte ? `<p class="hint" style="margin:0 0 16px">${texte}</p>` : ''}
   <div class="cmpList">${rows}</div>
   <button type="button" class="cmpBtn" style="margin-top:24px">${bouton}</button>
   <button type="button" class="settingsDeleteBtn" style="margin-top:24px">Retirer la connexion</button></div>`;

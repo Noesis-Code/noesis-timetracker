@@ -93,7 +93,7 @@ function connOf(userId, provider) {
 const view = (c) => (c ? { status: c.status, accountLabel: c.accountLabel, scopes: c.scopes ? c.scopes.split(',') : [], consentAt: c.consentAt, createdAt: c.createdAt, lastSyncAt: c.lastSyncAt, lastError: c.lastError } : null);
 
 function list(userId) {
-  return providers.all().map((p) => ({ id: p.id, label: p.label, type: p.type, scopes: p.scopes, connection: view(connOf(userId, p.id)) }));
+  return providers.all().map((p) => ({ id: p.id, label: p.label, type: p.type, scopes: p.scopes, reads: p.reads || '', neverDoes: p.neverDoes || '', connection: view(connOf(userId, p.id)) }));
 }
 
 function start(userId, providerId, body, baseUrl) {
