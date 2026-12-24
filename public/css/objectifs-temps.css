@@ -386,3 +386,4 @@ svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 .scRow:not(.scHeadRow) { align-items: center; }
 .scRow .scCell { align-self: center; }
 .scButRow .scButLab { display: flex; align-items: center; }
+.otSelDot { stroke: var(--bg); } /* point choisi : contour du fond pour le détacher de la courbe */

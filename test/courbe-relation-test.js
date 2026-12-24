@@ -21,4 +21,12 @@ const vide = JSON.parse(JSON.stringify(noesis)); vide.donnees.scenarios = [{ nom
 ok(S.courbeRel(vide, 0).vide === true && !!S.courbeRel(vide, 1).pts && S.courbeRel(vide, 2).vide === true, 'seuls les scénarios dont les variables sont remplies ont une courbe (vide = analyse)');
 // anciens modèles sans relation : l'écran garde leur tracé d'origine (boucle.tracee), la relation par défaut = somme des variables
 ok(S.relationDe({ donnees: { variables: [{ nom: 'A', formule: '1' }, { nom: 'B', formule: '2' }] } }) === 'V1 + V2', 'ancien modèle : relation par défaut = somme des variables');
+
+// un point à chaque pas de la FRÉQUENCE du modèle, sur la fenêtre visible ; la courbe continue au-delà de la durée du modèle (24 mois ici) ; point d'abord à aujourd'hui (t = 0)
+{ const pas = { A: 365.25, S: 7, J: 1, M: 30.4375 }, fen = { dLo: -100, dHi: 6 * 365.25 }; // 6 ans devant soi
+  const A = S.courbePas(noesis, 1, { pasJ: pas.A, uJ: pas.A, dLo: fen.dLo, dHi: fen.dHi, max: 500 }).pts, Mo = S.courbePas(noesis, 1, { pasJ: pas.M, uJ: pas.M, dLo: fen.dLo, dHi: fen.dHi, max: 500 }).pts, Se = S.courbePas(noesis, 1, { pasJ: pas.S, uJ: pas.S, dLo: fen.dLo, dHi: fen.dHi, max: 500 }).pts;
+  ok(A[0].d === 0 && Math.abs(A[0].v - 400) < 1e-6 && Math.abs(A[1].d - 365.25) < 1e-6 && Math.abs(A[1].v - 400 * Math.pow(1.15, 1)) < 1e-6 && A.length >= 4, 'fréquence annuelle : un point par année (t = 0, 1, 2, 3 ans), départ à 400');
+  ok(Mo.length > A.length * 8 && Se.length > Mo.length * 3, 'fréquence plus fine = plus de points (année < mois < semaine : ' + [A.length, Mo.length, Se.length].join(' < ') + ')');
+  ok(Mo[40].d > 24 * 30.4375 && Mo[40].v > Mo[30].v && Math.abs(Mo[40].v - 400 * Math.pow(1.15, 40)) < 1e-3, 'la courbe continue au-delà des 24 mois du modèle (mois 40 = 400 × 1,15^40)');
+  ok(Mo[1].vars && Mo[1].vars[1] === 15 && Mo[1].vars[0] === 400, 'chaque point garde les valeurs des variables (400 et 15 %)'); }
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

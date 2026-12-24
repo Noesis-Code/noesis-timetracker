@@ -83,6 +83,23 @@
     if (vide || pts.every(function (x) { return x == null; })) return { vide: true };
     return { pts: pts };
   }
+  // Courbe de la relation à chaque PAS de la fréquence du modèle (o.pasJ jours : J 1, S 7, P 28, A 365,25, sinon le mois 30,4375), sur la fenêtre visible [o.dLo, o.dHi] (jours depuis aujourd'hui) : la courbe continue au-delà de la durée du modèle (variables au dernier mois connu).
+  // Chaque point : { d (jours), v (résultat), t, vars (valeurs des variables à ce point) }. Mêmes erreurs que courbeRel : { erreur } / { vide:true }.
+  function courbePas(m, i, o) {
+    var d = m.donnees || {}, vs = d.variables || [], n = vs.length; if (!n) return { vide: true };
+    var rel = relationDe(m), vv = REL().valider(rel, n); if (!vv.ok) return { erreur: vv.erreur };
+    var r = calcul(vue(m, i)), N = Math.max(1, r.mois || 1), MO = 30.4375, pas = o.pasJ || MO, uJ = o.uJ || MO, pct = vs.map(function (x) { return uniteVar(m, x) === '%'; });
+    var j0 = Math.max(0, Math.floor((o.dLo || 0) / pas) - 1), j1 = Math.max(j0, Math.ceil((o.dHi || 0) / pas) + 1), sv = Math.max(1, Math.ceil((j1 - j0 + 1) / (o.max || 600))), pts = [], vide = false;
+    if (j0 > 0) j0 = Math.floor(j0 / sv) * sv; if (j0 === 0 || (o.dLo || 0) <= 0) j0 = 0;
+    for (var j = j0; j <= j1; j += sv) {
+      var jours = j * pas, k = Math.min(N - 1, Math.max(0, Math.ceil(jours / MO - 1e-9) - 1)), t = jours / uJ, vars = vs.map(function (x) { var se = r.series[x.nom], y = se ? se[k] : null; return y != null && isFinite(y) ? y : null; });
+      var c = REL().calculer(rel, n, function (q) { var y = vars[q - 1]; return y == null ? null : (pct[q - 1] ? y / 100 : y); }, t);
+      if (c.erreur) { if (/pas de valeur/.test(c.erreur)) { vide = true; pts.push({ d: jours, v: null, t: t, vars: vars }); continue; } return { erreur: c.erreur }; }
+      if (!isFinite(c.v)) break; pts.push({ d: jours, v: c.v, t: t, vars: vars });
+    }
+    if (vide || !pts.some(function (p) { return p.v != null; })) return { vide: true };
+    return { pts: pts, pct: pct };
+  }
   function resultat(m, i) { var n = (m.donnees.variables || []).length; if (!n) return {}; var vals = valeursRel(m, i); return REL().calculer(relationDe(m), n, function (k) { return vals[k - 1]; }); }
   // État de la relation : { erreur } (bloque l'enregistrement) ou { avert } (unité différente de celle du modèle : message sans blocage) ; null si tout va bien
   function etatRelation(m) {
@@ -123,7 +140,7 @@
   // Une phrase par scénario : [{ nom, texte }] ('' sans seuil). Un modèle sans scénario nommé n'a qu'une phrase, sans nom.
   function phrases(m) { return liste(m).map(function (s, i) { return { nom: s.nom, texte: phrase(vue(m, i)) }; }); }
   // Mini-graphique d'un modèle (carte de la Bibliothèque) : les courbes de ses scénarios sur une échelle commune ; Prudent rouge, Réaliste blanc, Ambitieux vert (jetons --danger, --text, --good).
-  var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--text)', Ambitieux: 'var(--good)' };
+  var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--partial)', Ambitieux: 'var(--good)' };
   function mini(m) {
     var W = 120, H = 56, ser = [], lo = Infinity, hi = -Infinity;
     liste(m).forEach(function (x, i) { var v = vue(m, i), nom = TMT.boucle.tracee(v), r = calcul(v), s = nom && r.series[nom]; if (!s) return; var p = s.filter(function (y) { return y != null && isFinite(y); }); if (p.length < 2) return; p.forEach(function (y) { if (y < lo) lo = y; if (y > hi) hi = y; }); ser.push({ nom: x.nom, p: p }); });
@@ -316,5 +333,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); if (butBox) butDraw(); layout(); changed(); } } };
   }
-  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, courbePas: courbePas, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();
