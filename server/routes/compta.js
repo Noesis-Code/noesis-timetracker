@@ -42,6 +42,7 @@ function rangeOfReq(req) {
   if (q.gran !== undefined) return c.GRANS.includes(q.gran) && c.isDate(q.ref) ? c.rangeOf(q.gran, q.ref) : null;
   return c.isMonth(q.month) ? c.rangeOf('month', q.month + '-01') : null;
 }
+router.rangeOfReq = rangeOfReq; // réutilisé par compta-budget.js (prévu contre réel de la page Résultats)
 const BAD_RANGE = 'Période invalide (mois AAAA-MM, ou from et to AAAA-MM-JJ, ou gran et ref).';
 router.get('/compta/journal', (req, res) => {
   const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
