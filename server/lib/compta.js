@@ -64,6 +64,10 @@ CREATE TABLE IF NOT EXISTS compta_receipts (
   PRIMARY KEY (userId, activityId, entryId)
 );
 `);
+// 24 déc. 2026 (Factures à payer, vue « Achats » de Facturation) : échéance (dueDate, facultative : sans échéance, l'échéance est la date) et n° de facture du fournisseur (supplierRef, 40 caractères) d'un achat. Migration additive et idempotente.
+const entryCols = db.prepare('PRAGMA table_info(compta_entries)').all().map((x) => x.name);
+if (!entryCols.includes('dueDate')) db.exec('ALTER TABLE compta_entries ADD COLUMN dueDate TEXT');
+if (!entryCols.includes('supplierRef')) db.exec('ALTER TABLE compta_entries ADD COLUMN supplierRef TEXT');
 
 // Plan comptable « Commerce » (comptes utilisés au lot 1).
 const ACCOUNTS = {
@@ -113,9 +117,9 @@ function insertEntry(userId, aid, e, lines) {
     d += l.debit; c += l.credit;
   }
   if (ls.length < 2 || d !== c || d <= 0) fail(400, 'Écriture déséquilibrée : débits et crédits doivent être égaux.', 'desequilibre');
-  const r = db.prepare(`INSERT INTO compta_entries (userId, activityId, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, createdAt, author)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, aid, e.date, e.label, e.source, e.type, e.supplier || null, e.category || null, e.taxMode || null,
-    e.tpsNo || null, e.tvqNo || null, e.taxNoMissing ? 1 : 0, e.receipt ? 1 : 0, e.linkId || null, new Date().toISOString(), userId);
+  const r = db.prepare(`INSERT INTO compta_entries (userId, activityId, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, dueDate, supplierRef, createdAt, author)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(userId, aid, e.date, e.label, e.source, e.type, e.supplier || null, e.category || null, e.taxMode || null,
+    e.tpsNo || null, e.tvqNo || null, e.taxNoMissing ? 1 : 0, e.receipt ? 1 : 0, e.linkId || null, e.dueDate || null, e.supplierRef || null, new Date().toISOString(), userId);
   const id = Number(r.lastInsertRowid);
   const ins = db.prepare('INSERT INTO compta_lines (entryId, account, debit, credit) VALUES (?, ?, ?, ?)');
   for (const l of ls) ins.run(id, l.account, l.debit, l.credit);
@@ -200,6 +204,13 @@ function deleteReceipt(userId, aid, id) {
   });
 }
 
+// Statut d'un achat / d'une charge, calculé ici : annulée, payée, en retard (échéance passée, non payée) ou à payer. Sans échéance, l'échéance est la date de la saisie.
+function payableStatus(e, paid) {
+  if (e.revDate) return 'annulee';
+  if (paid) return 'payee';
+  return (e.dueDate || e.date) < today() ? 'retard' : 'apayer';
+}
+
 function view(e) {
   const rc = receiptMeta(e.userId, e.activityId, e.id);
   const lines = linesOf(e.id).map((l) => ({ account: l.account, name: ACCOUNTS[l.account], debit: l.debit, credit: l.credit }));
@@ -209,10 +220,25 @@ function view(e) {
     taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: !!rc, receiptFile: rc ? { fileName: rc.fileName, mimeType: rc.mimeType, size: rc.size } : null, linkId: e.linkId,
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
-  if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; }
+  if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; out.status = payableStatus(e, !!p); }
   if (e.type === 'vte') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; } // vente d'une facture client (compta-factures.js)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
+}
+
+// Factures à payer (vue « Achats » de Facturation) : les achats saisis (type « ach »), hors annulés, avec échéance, n° du fournisseur, statut et montant total (taxes comprises).
+function listAchats(userId, aid) {
+  return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND source = ? AND type = ? AND revDate IS NULL ORDER BY date DESC, id DESC').all(userId, aid, 'saisie', 'ach').map((e) => {
+    const v = view(e);
+    return { id: v.id, date: v.date, dueDate: v.dueDate, supplier: v.supplier, supplierRef: v.supplierRef, category: v.category, total: v.total, status: v.status, paid: v.paid, paidOn: v.paidOn, receipt: v.receipt, taxNoMissing: v.taxNoMissing };
+  });
+}
+
+// Détail d'un achat (écriture, facture jointe, paiement) : même vue qu'une saisie du journal ; un autre type de saisie, ou un achat annulé, n'est pas une « facture à payer ».
+function achat(userId, aid, id) {
+  const e = loadEntry(userId, aid, id);
+  if (e.source !== 'saisie' || e.type !== 'ach') fail(404, 'Facture à payer introuvable.');
+  return view(e);
 }
 
 // ----- Saisies -----
@@ -230,7 +256,7 @@ function createEntry(userId, aid, b) {
     const missing = (b.taxMode === 'tps' && !b.tpsNo) || (b.taxMode === 'tpstvq' && (!b.tpsNo || !b.tvqNo));
     const id = insertEntry(userId, aid, {
       date: b.date, label: b.supplier, source: 'saisie', type: b.type, supplier: b.supplier, category: b.category, taxMode: b.taxMode,
-      tpsNo: b.tpsNo, tvqNo: b.tvqNo, taxNoMissing: missing, receipt: b.receipt,
+      tpsNo: b.tpsNo, tvqNo: b.tvqNo, taxNoMissing: missing, receipt: b.receipt, dueDate: b.dueDate, supplierRef: b.supplierRef,
     }, [{ account: b.category, debit: b.amount, credit: 0 }, { account: '1300', debit: t.tps, credit: 0 }, { account: '1310', debit: t.tvq, credit: 0 }, { account: '2100', debit: 0, credit: t.total }]);
     if (b.paid) payEntry(userId, aid, id, b.date);
     return view(loadEntry(userId, aid, id));
@@ -429,5 +455,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
