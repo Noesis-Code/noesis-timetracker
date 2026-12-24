@@ -2742,7 +2742,6 @@
     // d'Emilien du 30 août 2026), pas ici — mais on la recharge quand même en
     // passant, pour tenir à jour le compteur qui allume son point rouge.
     loadPendingInvites();
-    renderNewActivitySwatches();
   }
 
   // ===================== ACTIVITÉS (cache partagé, couleurs personnelles) =====================
@@ -14792,6 +14791,7 @@
     nameIn.autocomplete = 'off';
     nameIn.value = a.name;
     nameIn.disabled = !a.isOwner;
+    nameIn.placeholder = t("Nom de l'activité");
     // Pastille de couleur + pastilles de choix : même fonctionnement et même format qu'à l'appui long.
     var nameLine = document.createElement('div');
     nameLine.className = 'activityRowHeader activityEditNameLine';
@@ -14905,8 +14905,7 @@
     if (rdvRow) adv.appendChild(rdvRow);
     if ((acts || []).length > 1 && !opts.noCancel && !opts.arrival) adv.appendChild(plainRow(t('Fusionner avec…'), function () { openMergeActivityModal(a); }));
     if (!opts.noCancel && a.isOwner) { var delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'cmpBtn cmpBtnDanger'; delBtn.textContent = t('Supprimer'); delBtn.addEventListener('click', function () { openDeleteActivityModal(a); }); adv.appendChild(delBtn); }
-    fields.appendChild(rows);
-    fields.appendChild(adv);
+    if (!opts.create) { fields.appendChild(rows); fields.appendChild(adv); } // création = la même fiche, sans les lignes qui exigent une activité déjà enregistrée (Catégories, Membres, Avancé : disponibles dès qu'elle existe)
     // Trade Tracker : son bouton de connexion est mis de côté pour le moment (demande d'Émilien, 25 oct. 2026) : SHOW_TRADE_CONNECT passe à true le jour où on le reconnecte.
     // Extension Trade Tracker : « + » connecte (l'onglet Trade apparaît dans la barre du bas) ; connectée, l'interrupteur la retire. Comptes autorisés seulement.
     if (SHOW_TRADE_CONNECT && TMT.modules && TMT.modules.tradeAllowed()) {
@@ -14961,7 +14960,7 @@
     save.textContent = t('Enregistrer');
     // Gris et inactif tant que rien n'a changé, violet dès qu'il y a un changement.
     function markDirty() {
-      var dirty = (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || pendingColor !== null || Object.keys(cmpPending).length > 0;
+      var dirty = opts.create ? !!nameIn.value.trim() : (a.isOwner && nameIn.value.trim() !== a.name) || conf !== !!a.confidential || pendingColor !== null || Object.keys(cmpPending).length > 0;
       save.disabled = !dirty;
       save.classList.toggle('cmpBtnInactif', !dirty);
     }
@@ -14970,6 +14969,7 @@
     function saveChain() {
       var newName = nameIn.value.trim();
       var chain = Promise.resolve();
+      if (opts.create) return api('POST', '/api/activities', { name: newName, color: pendingColor || a.color, userId: profile.id }); // la création = l'enregistrement d'une activité vide
       if (a.isOwner && newName && newName !== a.name) {
         chain = chain.then(function () { return api('PUT', '/api/activities/' + a.id, { userId: profile.id, name: newName }); });
       }
@@ -14989,6 +14989,7 @@
     save.addEventListener('click', function () {
       save.disabled = true;
       saveChain().then(function () {
+        if (opts.create) { if (opts.onCreated) opts.onCreated(); return; }
         if (opts.onSaved) return refreshActivities().then(function (l) { opts.onSaved((l || []).filter(function (x) { return x.id === a.id; })[0]); });
         activityEditId = null;
         return refreshActivities().then(function () { renderActivityGrid(); loadSettingsActivities(); });
@@ -15001,7 +15002,7 @@
       var outsideCancel = function (ev) {
         if (!row.isConnected) { document.removeEventListener('pointerdown', outsideCancel, true); return; }
         if (row.contains(ev.target)) return;
-        if (row.contains(document.activeElement) && _isTextInputEl(document.activeElement)) { document.activeElement.blur(); return; } // saisie en cours : un toucher à côté ne ferme que le clavier, jamais ne détruit la saisie (24 déc. 2026)
+        if (!save.disabled || (row.contains(document.activeElement) && _isTextInputEl(document.activeElement))) { if (_isTextInputEl(document.activeElement)) document.activeElement.blur(); return; } // saisie en cours : un toucher à côté ne ferme que le clavier, jamais ne détruit la saisie (24 déc. 2026)
         var m = ev.target.closest && ev.target.closest('.communityMembersModal, .cmpSheetHost, [role=dialog], [aria-modal=true], .cmpDialog, .cmpConfirm');
         if (m && !m.contains(row)) return; // une fenêtre ouverte depuis la fiche (membres, catégories, confirmation) ne l'annule pas
         document.removeEventListener('pointerdown', outsideCancel, true); TMT.ui.apresToucher(function () { cancel.click(); }); // le repli attend la fin du geste : le clic atteint l'élément visé
@@ -16790,61 +16791,18 @@
     });
   }
 
-  var newActivityColor = PALETTES[currentTheme][0];
-  function renderNewActivitySwatches() {
-    newActivityColor = PALETTES[currentTheme][0];
-    // "compact" (dernier paramètre) : mêmes petites pastilles que dans le
-    // panneau de réglages d'une activité existante, pour un format identique.
-    renderColorSwatches($('newActivitySwatches'), newActivityColor, function (c) {
-      newActivityColor = c;
-      $('newActivityDot').style.background = c;
-      newActivityColorsOpen(false); // comme à la création : le choix d'une couleur referme les pastilles et ramène le nom
-    }, true);
-    $('newActivitySwatches').classList.add('hidden'); // renderColorSwatches écrase className
-    $('newActivityDot').style.background = newActivityColor;
-  }
-  
-  // Le formulaire d'ajout est replié par défaut derrière le bouton "+" à
-  // du bouton « Ajouter une activité » (Réglages > Activités).
-  $('addActivityBtn').addEventListener('click', function () {
-    $('newActivityCard').classList.toggle('hidden');
-    $('addActivityBtn').classList.toggle('hidden', !$('newActivityCard').classList.contains('hidden')); // le bouton devient le cadre
-  });
-  // Même format qu'à la création : la pastille déroule les couleurs à la place du nom.
-  function newActivityColorsOpen(open) {
-    $('newActivitySwatches').classList.toggle('hidden', !open); $('newActivityName').classList.toggle('hidden', open);
-  }
-  $('newActivityDot').addEventListener('click', function (ev) { ev.stopPropagation(); newActivityColorsOpen($('newActivitySwatches').classList.contains('hidden')); });
-  // Un toucher ailleurs annule la nouvelle activité (rien n'est enregistré) : le formulaire repart à zéro.
-  document.addEventListener('pointerdown', function (ev) {
-    var card = $('newActivityCard'); if (!card || card.classList.contains('hidden')) return;
-    if (card.contains(ev.target) || ($('addActivityBtn') && $('addActivityBtn').contains(ev.target))) return;
-    if (ev.target.closest && ev.target.closest('.cmpDialog, .cmpConfirm, .communityMembersModal:not(#profileSettingsPanel)')) return;
-    if ($('newActivityName').value.trim() || card.contains(document.activeElement)) { if (_isTextInputEl(document.activeElement)) document.activeElement.blur(); return; } // saisie en cours : un toucher à côté ne ferme que le clavier, la création n'est jamais effacée (24 déc. 2026)
-    TMT.ui.apresToucher(function () { // le repli attend la fin du geste : le clic atteint l'élément visé
-      $('newActivityName').value = ''; newActivityColorsOpen(false); renderNewActivitySwatches();
-      card.classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
+  // Création d'une activité = la MÊME fiche que la modification (buildActivityEditBubble), ouverte sur une activité vide (24 déc. 2026, Émilien : « copier-coller de l'édition »).
+  function openNewActivityCard() {
+    var card = $('newActivityCard'), btn = $('addActivityBtn');
+    function collapse() { card.textContent = ''; card.className = 'activityRow hidden'; btn.classList.remove('hidden'); }
+    card.textContent = ''; card.className = 'activityRow';
+    buildActivityEditBubble(card, { id: null, name: '', color: PALETTES[currentTheme][0], isOwner: true, confidential: false }, [], {
+      create: true, onCancel: collapse,
+      onCreated: function () { collapse(); refreshActivities().then(renderActivityGrid); loadSettingsActivities(); }
     });
-  }, true);
-
-  var newActivityType = null; // type choisi à la création (facultatif : sinon la question est posée plus tard)
-  function renderNewActivityType() { newActivityType = null; var h = $('newActivityType'); if (!h) return; h.innerHTML = ''; h.appendChild(TMT.ui.typeSeg(null, function (v) { newActivityType = v; })); }
-  renderNewActivityType();
-  $('newActivitySave').addEventListener('click', function () {
-    var name = $('newActivityName').value.trim();
-    if (!name) return;
-    $('newActivitySave').disabled = true;
-    api('POST', '/api/activities', {
-      name: name, color: newActivityColor, userId: profile.id, activityType: newActivityType || undefined,
-    }).then(function () {
-      renderNewActivityType();
-      $('newActivityName').value = '';
-      $('newActivityCard').classList.add('hidden'); $('addActivityBtn').classList.remove('hidden');
-      refreshActivities().then(renderActivityGrid);
-      loadSettingsActivities();
-    }).catch(function (err) { TMT.ui.confirm(err.message, { ok: "OK" }); })
-      .finally(function () { $('newActivitySave').disabled = false; });
-  });
+    btn.classList.add('hidden'); // le bouton devient le cadre
+  }
+  $('addActivityBtn').addEventListener('click', openNewActivityCard);
 
   // Resynchronise nom/couleur/thème/langue avec le serveur puis ouvre l'app
   // — code partagé entre le démarrage normal (session déjà valide) et la

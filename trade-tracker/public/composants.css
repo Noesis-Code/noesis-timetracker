@@ -496,6 +496,5 @@ label.retVal { cursor: text; }
 
 /* Réglages > Vos activités (14 déc. 2026) : même format que l'arrivée — lignes enroulées séparées par un trait (sauf la dernière), nouvelle activité dans un cadre pointillé. */
 #activitiesList .activityRow + .activityRow { border-top: 1px solid var(--sep); }
-#newActivityCard { padding: 12px; margin-top: 8px; border: var(--cmp-dashed); border-radius: var(--radius-lg); }
 
 .cmpBtnDanger + .cmpBtn, .activityEditAdv > .cmpBtnDanger { margin-top: 12px; }
