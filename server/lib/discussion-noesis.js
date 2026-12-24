@@ -277,23 +277,30 @@ function decide(userId, messageId, index, accept) {
 // Tours en cours (un par compte et par volet) : le tour va jusqu'au bout sur le serveur même si le client est parti (fermeture, autre page, application en arrière-plan) ;
 // à la réouverture, le client relit l'historique et ce marqueur pour afficher l'attente (chrono) ou la réponse arrivée entre-temps.
 const enCours = new Map();
-function pendingMs(userId, volet) { const t = enCours.get(userId + '|' + volet); return t ? Date.now() - t : null; }
+const filesTour = new Map(); // file d'attente : un seul tour à la fois par compte et par volet, les messages envoyés pendant l'attente passent à la suite
+function pendingMs(userId, volet) { const e = enCours.get(userId + '|' + volet); return e ? Date.now() - e.t : null; }
 // Envoie un message ; renvoie { messages: [message de l'utilisateur, réponse de Noèsis] } ou { messages: [..], notice } si l'IA est indisponible.
 async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
   checkVolet(volet);
-  const text = String(rawText || '').trim().slice(0, MAX_TEXT), files = cleanFiles(rawFiles);
+  const text = String(rawText || '').trim().slice(0, MAX_TEXT), files_ = cleanFiles(rawFiles), files = files_;
   if (!text && !files.length) throw bad('Message vide.');
   const now = new Date().toISOString();
-  const prior = db.prepare('SELECT role, text FROM noesis_discussion WHERE userId = ? AND volet = ? ORDER BY id DESC LIMIT ?').all(userId, volet, HISTORY).reverse();
   const meta = files.map((f) => ({ name: f.name, mime: f.mime }));
   const uid = db.prepare('INSERT INTO noesis_discussion (userId, volet, role, text, files, createdAt) VALUES (?,?,?,?,?,?)').run(userId, volet, 'user', text, meta.length ? JSON.stringify(meta) : null, now).lastInsertRowid;
   const mine = { id: Number(uid), role: 'user', text, files: meta, proposals: null, createdAt: now };
+  const key = userId + '|' + volet, e0 = enCours.get(key) || { t: Date.now(), n: 0 }; e0.n++; enCours.set(key, e0);
+  const prev = filesTour.get(key) || Promise.resolve();
+  const run = prev.then(() => tour(userId, volet, uid, text, files_, mine, rawTz));
+  filesTour.set(key, run.catch(() => {}));
+  try { return await run; } finally { const e = enCours.get(key); if (e && --e.n <= 0) enCours.delete(key); else if (e) e.t = Date.now(); }
+}
+async function tour(userId, volet, uid, text, files, mine, rawTz) {
+  const prior = db.prepare('SELECT role, text FROM noesis_discussion WHERE userId = ? AND volet = ? AND id != ? ORDER BY id DESC LIMIT ?').all(userId, volet, uid, HISTORY).reverse();
   const msgs = prior.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.text }));
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   const merged = []; msgs.forEach((m) => { const l = merged[merged.length - 1]; if (l && l.role === m.role) l.content += '\n' + m.content; else merged.push(m); });
   if (merged.length && merged[merged.length - 1].role === 'user') merged.pop(); // alternance stricte : on repart d'un dernier message de Noèsis
   merged.push({ role: 'user', content: blocks(text, files) });
-  const key = userId + '|' + volet; enCours.set(key, Date.now());
   try {
     const tz = tzOf(rawTz), full = await callModel(userId, systemPrompt(userId, volet, tz, null), merged), parsed = parseActions(userId, full, tz), reply = parsed.text;
     if (!reply) return { messages: [mine], notice: 'Noèsis n’a pas pu répondre. Réessayez dans un instant.' };
@@ -305,7 +312,7 @@ async function send(userId, volet, rawText, rawFiles, rawTz, rawModele) {
     if (err && err.aiUnsupported) return { messages: [mine], notice: 'Cette pièce jointe n’est pas prise en charge avec votre fournisseur.' };
     console.error('[discussion-noesis]', err && err.message);
     return { messages: [mine], notice: 'Noèsis n’est pas joignable pour l’instant. Réessayez dans un instant.' };
-  } finally { enCours.delete(key); }
+  }
 }
 
 

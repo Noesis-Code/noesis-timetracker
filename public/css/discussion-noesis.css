@@ -31,7 +31,8 @@
 :root .dnBar .dnText { flex: 1; min-width: 0; height: 36px; min-height: 36px; max-height: 120px; padding: 8px 4px; box-sizing: border-box; resize: none; overflow-y: hidden; border: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 16px; line-height: 20px; border-radius: 0; }
 .dnText::placeholder { color: var(--text-light); }
 .dnBar .cmpSend { width: 36px; height: 36px; }
-.dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé ; inactive : gris R52 */
+.dnBar .cmpSend:not(:disabled) { background: var(--text); color: var(--on-action); } /* flèche d'envoi blanc cassé */
+.dnBar .cmpSend:disabled { background: var(--text); color: var(--on-action); opacity: .5; } /* inactive : le même blanc, atténué (jamais violet/rose) */
 /* Propositions (avant / après) : Valider blanc cassé, Refuser discret */
 .dnProp { margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .dnPropTitle { font-weight: 600; }

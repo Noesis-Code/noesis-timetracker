@@ -203,7 +203,7 @@
     return TMT.api('GET', '/api/discussion-noesis?volet=' + encodeURIComponent(v)).then(function (r) {
       if (v !== volet) return;
       var list = r.messages || [];
-      if (r.pendingMs == null) { stopWait(); busy = false; ui.send.disabled = false; } else { busy = true; ui.send.disabled = true; if (!waitT0) waitT0 = Date.now() - r.pendingMs; }
+      if (r.pendingMs == null) stopWait(); else if (!waitT0) waitT0 = Date.now() - r.pendingMs;
       draw(list); appliquerNouveaux(list);
       if (r.pendingMs != null) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 2000);
     });
@@ -248,20 +248,17 @@
 
   function envoyer() {
     var t = ui.text.value.trim();
-    if (busy || (!t && !files.length)) return;
-    busy = true; ui.send.disabled = true;
+    if (!t && !files.length) return;
     var empty = ui.thread.querySelector('.dnEmpty'); if (empty) empty.remove();
     var sent = files.slice(), sv = volet;
-    attendu = { volet: sv, depuis: dernierId(listeCourante) };
+    if (!attendu || attendu.volet !== sv) attendu = { volet: sv, depuis: dernierId(listeCourante) };
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); startWait(0);
     ui.text.value = ''; fit(); files = []; drawChips();
     TMT.api('POST', '/api/discussion-noesis', { volet: sv, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: undefined }).then(function (r) {
-      busy = false; ui.send.disabled = false;
       if (sv !== volet) return; // on est ailleurs : la réponse est déjà enregistrée, elle s'affichera au retour
-      stopWait();
       if (ui.root.classList.contains('hidden')) return; // fenêtre fermée : même chose, à la réouverture
       return refresh().then(function () { if (r.notice) notice(r.notice); }); // l'historique du serveur fait foi ; la fiche se remplit ; rien n'est enregistré
-    }, function (e) { busy = false; ui.send.disabled = false; if (sv !== volet) return; stopWait(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); });
+    }, function (e) { if (sv !== volet) return; stopWait(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); });
   }
 
   // Noèsis crée une variable de la Bibliothèque (nom, unité, valeur d'aujourd'hui) : enregistrée tout de suite, comme à la main.
