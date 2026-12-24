@@ -33,7 +33,7 @@ Test : `node test/trade2-test.js` (dans `test/run-tests.js`).
 - Le message « module inactif » de `modulegate.js` est au tutoiement (ancien, hors lot) : à corriger en R57.
 
 ## Courtier Questrade, lecture seule (lot 2, 22 déc. 2026)
-Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonlyguard.js`, `sync.js`). Adapté de `trade-tracker/` (non modifié). Aucune synchro automatique : seulement sur demande de l'utilisateur.
+Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonlyguard.js`, `sync.js`). Adapté de `trade-tracker/` (non modifié). Synchro sur demande de l'utilisateur (la synchro automatique quotidienne, opt-in, date du lot 8a ci-dessous).
 
 ### Routes (session, module `trade2` actif)
 - `POST /api/trade2/broker/token {token}` : 16 à 512 caractères `[A-Za-z0-9._~+/=-]` (sinon 422). Chiffré AES-256-GCM (IV aléatoire, contexte lié au compte), un seul jeton par compte, le nouveau remplace l'ancien. Jamais renvoyé, journalisé ni repris dans une erreur. Sans `TRADE2_TOKEN_KEY` : 503 `broker_unavailable`, rien n'est stocké. Limite de débit : 10 par 10 min et par compte.
@@ -47,7 +47,7 @@ Serveur seulement (`server/lib/trade2/brokertoken.js`, `connectors.js`, `readonl
 - Achats : seulement les transactions d'achat (ni ventes ni dividendes), idempotentes par `externalId` (empreinte de la ligne) : une re-synchro ne double rien. La quantité finale est toujours celle du courtier : la somme des achats est lue en base (jamais seulement la fenêtre de 365 jours), et l'écart est porté par une ligne `reprise` recalculée à chaque synchro (positive au prix moyen du courtier pour des titres détenus avant l'historique ; négative au prix moyen des achats pour des ventes : 100 achetés puis 40 vendus = 60). Les ventes ne sont pas reprises une à une.
 - Prix : dernier prix du courtier dans `trade2_prices` (colonne `source`) ; un prix saisi à la main n'est jamais remplacé (une saisie manuelle repasse la ligne en `manuel`).
 - Saisies manuelles : jamais écrasées ni supprimées. Une position manuelle de même (symbole, compte) l'emporte, la ligne du courtier est ignorée (statut PARTIEL). Une position synchronisée qui disparaît du courtier (vendue) est retirée, y compris une position USD déjà importée dont le taux n'est plus fourni (retirée à la synchro suivante).
-- Cents entiers, CAD seulement : USD converti au taux du connecteur ; sans taux (cas de Questrade réel), la ligne est ignorée avec un message au journal (statut PARTIEL).
+- Cents entiers, CAD seulement : USD converti au taux du connecteur, sinon au taux de la Banque du Canada (lot 8a, ci-dessous) ; seule l'absence totale de taux fait ignorer la ligne avec un message au journal (statut PARTIEL).
 - Journal sans secret : seuls les messages construits par le code sont repris, toute autre erreur devient « Erreur inattendue ».
 - Loi 25 : `trade2_broker_tokens` (cascade, jamais exporté) et `trade2_sync_log` (cascade, exporté sous `trade2.syncLog`) classées dans `test/privacy-tables-test.js`.
 
@@ -93,3 +93,42 @@ Serveur (lot 7a) puis interface (lot 7b, `public/js/trade2.js`, texte d'avertiss
 - **Limites** : démasquer des positions élargit l'exposition mais ne demande pas de reconnaissance (seules les quatre actions ci-dessus l'exigent) ; avec `showAmounts: true`, les montants des positions visibles se recoupent avec les cours publics ; le délai est au jour, pas à l'heure ; une position masquée par secteur ou symbole l'est aussi dans ma comparaison.
 
 - Secteurs masqués : comparaison insensible à la casse ET aux accents (« Energie » masque « Énergie »).
+
+## Lot 8a (serveur, 24 déc. 2026, demandes de Gaspard)
+Tests : `node test/trade2-v8-test.js` (dans `test/run-tests.js`). Aucun appel réseau en test (client HTTP du taux injecté, connecteur factice). Rien dans `public/` (lot client à part).
+
+### 1. Positions en dollars US (`server/lib/trade2/fx.js`)
+- Questrade ne fournit pas de taux : la synchro lit le taux USD/CAD de la Banque du Canada (API Valet publique, `https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=5`, sans clé). Client injectable (`fx.setHttp`), délai d'attente de 5 s, aucune redirection, adresse limitée à `www.bankofcanada.ca/valet/`.
+- Cache en base 12 h dans `trade2_fx(date, rate, fetchedAt)` (table PARTAGÉE, non personnelle). Panne : repli sur le dernier taux connu (signalé au journal) ; aucun taux du tout : la ligne USD est ignorée, statut PARTIEL, message « taux de change USD/CAD introuvable, réessayez plus tard ». Les positions USD déjà importées ne sont alors PAS retirées (panne passagère).
+- Un taux fourni par le connecteur (démonstration) reste prioritaire et supprime tout appel. Plus de PARTIEL pour la seule raison « USD sans taux ».
+- Conversion : achats USD au taux de LEUR date s'il est connu (jour ouvrable précédent, 7 jours au plus ; les taux s'accumulent par les appels, 5 observations à chaque fois), sinon au taux du jour ; positions (prix, prix moyen) au taux du jour. Un achat déjà synchronisé n'est jamais reconverti (idempotence par `externalId`). Le taux utilisé est écrit au journal (`sync_log`, sans secret) : « USD converti(s) au taux USD/CAD 1,3712 (Banque du Canada, 2026-12-22) ».
+- Devise d'origine : nouvelle colonne additive `trade2_positions.originCurrency` (`'USD'` ou `null`), exposée comme `originCurrency` dans les positions ; `currency` reste `CAD` (les montants sont toujours en CAD). **Limite** : le coût d'une position sans achats détaillés (ligne de reprise) est converti au taux du jour ; l'historique des taux antérieurs à la première synchro n'est pas reconstitué.
+
+### 2. Historique des autres investissements
+- Table personnelle `trade2_snapshots(userId, date, othersCents, PK(userId, date))`, cascade, exportée sous `trade2.snapshots`. Écrite paresseusement : à la lecture du portefeuille (`/portfolio`) et de l'historique (`/history`), et par la synchro (manuelle ou automatique) ; une seule ligne par jour et par compte (upsert du jour : le dernier montant du jour l'emporte). Rien n'est écrit tant que le compte n'a aucun autre investissement et aucun instantané antérieur.
+- `/history` (par secteur ou compte) ajoute `others: { key: 'autres-investissements', label, startsAt, points }` et `points` (le total) inclut les autres investissements, pour court, moyen et long. **L'historique démarre au premier instantané** : avant, la série est vide (`startsAt: null` ou points absents) et le total est celui du courtier seul ; aucune reconstitution inventée. `series` (courtier) et `returnPct` (courtier seulement) sont inchangés ; `by=value` n'a pas de série « autres ». La fenêtre « long » démarre au plus ancien entre le premier achat et le premier instantané.
+- Après suppression globale, une nouvelle lecture du portefeuille peut recréer un instantané (nouvelle activité).
+
+### 3. Synchronisation automatique quotidienne (opt-in)
+- Préférence `autoSync` (défaut `false`) dans `trade2_prefs` : `GET|PUT /api/trade2/prefs` `{ compareEnabled?: bool, autoSync?: bool }` (au moins une clé, chacune booléenne, sinon 400 ; une clé absente garde sa valeur).
+- `server/lib/trade2/autosync.js` (modèle `subscriptioncron.js`, `node-cron`) : une fois par jour à 6 h 30 America/Montreal, pour les comptes avec jeton non refusé ET `autoSync` ET module Trade actif. Démarrée par `server/index.js` après l'écoute ; rien ne démarre au chargement du module (`runDaily({ now, syncFn })` est testable, horloge injectable). Interrupteur global : variable `TRADE2_AUTOSYNC=0` (ni minuterie ni exécution).
+- Même fonction `sync.sync` (verrou « une synchro à la fois » par compte, journal sans secret). Journal `kind = 'auto'` ; `status` compte aussi les synchros auto (`lastSyncAt`, `error`) ; jeton refusé : `renewToken: true` dans `GET /broker/status` et le compte n'est plus éligible jusqu'à un nouveau jeton. Limite de débit : seau SÉPARÉ `auto` (2 par 6 h par compte) : le quota des synchros manuelles n'est jamais consommé. Au plus une exécution par compte et par jour : la date est retenue dans `trade2_prefs.autoSyncDate` AVANT l'appel (un échec n'est pas relancé le jour même).
+- **Limites** : pas de rattrapage si le serveur est arrêté à 6 h 30 (la synchro suivante a lieu le lendemain) ; les comptes sont traités un par un ; une synchro manuelle en cours pour le compte fait sauter l'exécution du jour.
+
+### 4. Ligne « Investissement » de Patrimoine (« juste garder le montant »)
+- Après chaque synchro, saisie, modification ou suppression de position, d'achat ou de prix, après suppression du jeton, et à la lecture du portefeuille, Trade met à jour UNE ligne de `patrimoine_accounts` du compte : nom « Trade (courtier) », kind `invest`, `valueCents` = valeur actuelle du portefeuille courtier, source `trade2`, aucune quantité ni détail. SQL direct dans Trade (`patrimoine.js` inchangé) ; aucune contrainte ni vue de Patrimoine ne dépend de `source` (champ libre, simplement renvoyé). Portefeuille courtier vide (ou valeur nulle) : la ligne est supprimée.
+- Pas de double comptage : `loadOthers` (et l'export Trade, `others`) EXCLUT la source `trade2` ; les totaux, la répartition et les instantanés de Trade ne comptent jamais cette ligne. Patrimoine la compte une fois, comme tout placement ; l'export Loi 25 Patrimoine l'inclut. Elle ne rejoint AUCUN partage automatiquement (l'inclusion automatique est interne à `patrimoine.js`) : l'utilisateur la coche s'il le souhaite.
+- Si l'utilisateur modifie ou supprime la ligne dans Patrimoine, Trade la remet au bon montant au prochain passage (ligne gérée par Trade). Les comptes à 200 lignes (plafond de Patrimoine) n'en reçoivent pas.
+
+### 5. Suppression globale des données Trade (irréversible)
+- `GET /api/trade2/data/summary` : compteurs de ce qui serait effacé (`positions`, `purchases`, `prices`, `snapshots`, `syncLog`, `brokerToken`, `preferences`, `expertSettings`, `expertFollowers`, `followedExperts`, `patrimoineLine`, `total`) et `kept`.
+- `DELETE /api/trade2/data` avec corps `{ "confirm": "SUPPRIMER" }` EXACT (sinon 400 `confirm_required`, message en vouvoiement ; rien n'est effacé). Session obligatoire, module actif, données du seul compte connecté. Limite : 5 par 10 minutes (429). Une synchro en cours pour le compte : 409.
+- Une seule transaction : jeton chiffré, journal de synchro, positions et achats, prix, instantanés, préférences (dont `autoSync`), réglages d'expert (ses abonnés sont retirés), abonnements du compte aux experts, ligne « Trade (courtier) » de Patrimoine (source `trade2`). Réponse : `{ ok, deleted: {compteurs}, kept }`. Idempotent : le second appel renvoie 200 avec tous les compteurs à 0.
+- **Conservés** : le compte, toutes les autres lignes de Patrimoine (les « autres investissements » saisis restent, à supprimer dans Patrimoine) et leurs partages, la table partagée des taux (`trade2_fx`). Rien de personnel n'est journalisé.
+
+### Loi 25 (lot 8a)
+`trade2_snapshots` classée PERSONAL (cascade, export `trade2`) et `trade2_fx` NON_PERSONAL dans `test/privacy-tables-test.js` ; `autoSync` et `autoSyncDate` exportés avec les préférences ; `originCurrency` exporté avec les positions. Migrations additives idempotentes (`CREATE TABLE IF NOT EXISTS`, `hasCol`).
+
+### Lot 8a, correctifs de relecture
+- Les GET `/portfolio` et `/history` ÉCRIVENT (ligne Patrimoine « Trade (courtier) », instantané du jour), mais le PREMIER instantané n'est créé que si le compte a des positions ou un jeton Trade : après une suppression globale, une simple lecture ne recrée rien. La ligne Trade est supprimée quand le portefeuille courtier est vide, et RECRÉÉE au passage suivant si elle est supprimée côté Patrimoine alors que des positions existent.
+- Synchro automatique : la réservation du jour est atomique (`UPDATE ... WHERE autoSyncDate IS NULL OR <> jour`, synchro lancée seulement si une ligne change : plusieurs instances Railway, une seule synchro). Jeton et `autoSync` sont revérifiés juste avant de réserver et avant tout journal : si le compte a été supprimé entre-temps, aucune ligne de journal n'est écrite. Pas de rattrapage si le serveur est arrêté à 6 h 30 (prochaine synchro le lendemain).

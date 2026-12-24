@@ -393,6 +393,9 @@ app.listen(PORT, HOST, () => {
   // Voir server/lib/subscriptioncron.js.
   require('./lib/subscriptioncron').startSubscriptionCron();
 
+  // Trade : synchronisation quotidienne du courtier (opt-in par compte, ~6 h 30 America/Montreal). TRADE2_AUTOSYNC=0 coupe tout. Voir server/lib/trade2/autosync.js.
+  require('./lib/trade2/autosync').startTrade2AutoSync();
+
   // Surveillance du dossier Drive (16 oct. 2026) : DRIVE_SYNC_INTERVAL_MIN (défaut 30, 0 = désactivé).
   require('./lib/drivesync').startDriveSync();
 

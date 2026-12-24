@@ -535,6 +535,10 @@
   function setTools(v) { toolsOpen = !!v; paintTools(); }
   toolsBtn.addEventListener('click', function () { setTools(!toolsOpen); });
   document.addEventListener('pointerdown', function (e) { if (toolsOpen && !(e.target.closest && e.target.closest('.tabbarOutils'))) setTools(false); }); // un toucher ailleurs referme
+  document.addEventListener('keydown', function (e) { // Échap ferme la carte d'Outils (posé une seule fois) : seulement si elle est ouverte et qu'aucune autre fenêtre ne l'a déjà traité ; le focus revient au bouton Outils
+    if (e.key !== 'Escape' || e.defaultPrevented || !toolsOpen) return;
+    e.preventDefault(); setTools(false); try { toolsBtn.focus(); } catch (er) { /* bouton absent de l'écran */ }
+  });
   document.addEventListener('tmt:barre', function () { setTools(false); }); // la barre des volets s'ouvre : la pilule lui cède la place
   paintTools();
 

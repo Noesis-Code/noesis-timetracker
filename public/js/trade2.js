@@ -14,7 +14,7 @@
   var ACCOUNTS = [['CELI', 'CELI'], ['REER', 'REER'], ['CELIAPP', 'CELIAPP'], ['AUTRE', 'Autre']];
   var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var TOKEN_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
-  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, experts: { experts: [], pending: [] }, sel: '', mine: null };
+  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, autoSync: false, experts: { experts: [], pending: [] }, sel: '', mine: null };
   var live = []; // fenêtres ouvertes : { render } ; redessinées après chaque rechargement des données
   var fab = null, msgTimer = 0;
 
@@ -104,7 +104,7 @@
       call('GET', '/api/trade2/portfolio'), call('GET', '/api/trade2/positions'), call('GET', '/api/trade2/broker/status'),
       call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account'), call('GET', '/api/trade2/prefs')
     ]).then(function (r) {
-      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.compare = !!(r[5] && r[5].compareEnabled); S.loaded = true; S.error = '';
+      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.loaded = true; S.error = '';
     }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
       if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
       return call('GET', '/api/trade2/experts').then(function (d) { S.experts = { experts: d.experts || [], pending: d.pending || [] }; }, function () { /* l'onglet Expert dira que la liste est indisponible */ });
@@ -206,7 +206,9 @@
       var l2 = el('div', 't2List cmpGlass');
       b.accounts.forEach(function (a) { l2.appendChild(row(accountLabel(a.accountType), share(a.sharePct) + ' du courtier', money(a.valueCents), pct(a.returnPct), tone(a.returnPct))); });
       g.appendChild(l2); body.appendChild(g);
-    } else if (!S.positions.length) {
+    }
+    if (S.positions.length) body.appendChild(el('p', 't2Note', 'Votre portefeuille courtier apparaît dans Patrimoine (Capitale) sous « Trade (courtier) », avec le montant seulement.'));
+    if (!b.accounts.length && !S.positions.length) {
       body.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.'));
       body.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); }));
     }
@@ -292,15 +294,35 @@
     for (var v = a; v <= b + step / 2; v += step) ticks.push(Math.round(v));
     return { lo: a, hi: b, ticks: ticks };
   }
-  function sumAt(series, i) { return series.reduce(function (t, s) { return t + s.points[i].valueCents; }, 0); }
+  function sumAt(series, i) { return series.reduce(function (t, s) { return t + (s.points[i].valueCents || 0); }, 0); }
+  // Note sous la courbe : date exacte du premier instantané des autres investissements, ou phrase sobre s'il n'y en a pas encore.
+  function othersNote(d) {
+    if (d.by === 'value') return null;
+    if (d.others && d.others.startsAt) return el('p', 't2Note', 'L’historique des autres investissements commence le ' + dateLong(d.others.startsAt) + '.');
+    if (S.pf && S.pf.others && S.pf.others.items && S.pf.others.items.length) return el('p', 't2Note', 'L’historique des autres investissements n’a pas encore commencé : il se construit jour après jour.');
+    return null;
+  }
   function chartSummary(series) {
     var n = series[0].points.length, a = sumAt(series, 0), b = sumAt(series, n - 1);
     return 'Historique des investissements du ' + dateLong(series[0].points[0].date) + ' au ' + dateLong(series[0].points[n - 1].date) + '. Début : ' + money(a) + '. Fin : ' + money(b) +
       '. Variation : ' + signed(b - a) + (a > 0 ? ' (' + pct((b - a) / a * 100) + ')' : '') + '.' + (series.length > 1 ? ' Courbes : ' + series.map(function (s) { return s.label; }).join(', ') + '.' : '') +
       ' Appui long ou flèches gauche et droite pour lire une date.';
   }
+  // Autres investissements : série à part, à partir du premier instantané ; avant, valueCents est null (aucune courbe, jamais de zéro inventé).
+  function othersSeries(d, dateOf) {
+    var o = d.by !== 'value' && d.others, have = {};
+    if (!o || !o.points || !o.points.length || !d.series || !d.series.length) return null;
+    if (!d.series.some(function (s) { return s.points.some(function (p) { return p.valueCents > 0; }); })) return null; // aucun courtier : le total est déjà la seule série
+    o.points.forEach(function (p) { have[p.date] = p.valueCents; });
+    return { label: o.label || 'Autres investissements', points: d.points.map(function (p) { return { date: p.date, valueCents: have[p.date] == null ? null : have[p.date] }; }) };
+  }
   function seriesFor(d) {
     if (d.by === 'value') return [{ label: d.symbol, color: 'var(--purple)', points: d.points }];
+    var ot = othersSeries(d);
+    if (ot) {
+      var base = d.series.map(function (s, i) { return { label: d.series.length > 1 ? s.label : 'Courtier', color: shade(i), points: s.points }; });
+      ot.color = shade(base.length); base.push(ot); return base;
+    }
     if (d.series && d.series.length > 1) return d.series.map(function (s, i) { return { label: s.label, color: shade(i), points: s.points }; });
     return [{ label: 'Total', color: 'var(--purple)', points: d.points }];
   }
@@ -318,7 +340,7 @@
     function draw(labW, retried) {
       while (svg.firstChild) svg.removeChild(svg.firstChild);
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-      var all = []; series.forEach(function (s) { s.points.forEach(function (p) { all.push(p.valueCents); }); });
+      var all = []; series.forEach(function (s) { s.points.forEach(function (p) { if (p.valueCents != null) all.push(p.valueCents); }); });
       var sc = niceScale(Math.min.apply(null, all), Math.max.apply(null, all));
       labW = labW || Math.max.apply(null, sc.ticks.map(function (t) { return money(t).length; })) * 7.8 + 10;
       var L = 8, R = Math.max(L + 40, W - labW), T = 16, B = H - 32;
@@ -338,8 +360,10 @@
         svg.appendChild(svgEl('text', { x: X(i).toFixed(1), y: H - 8, 'class': 't2AxisText', 'text-anchor': j === 0 ? 'start' : j === marks.length - 1 ? 'end' : 'middle' }, fmt(series[0].points[i].date)));
       });
       series.forEach(function (s) {
-        var pts = s.points.map(function (p, i) { return X(i).toFixed(1) + ',' + Y(p.valueCents).toFixed(1); }).join(' ');
+        var pts = s.points.map(function (p, i) { return p.valueCents == null ? '' : X(i).toFixed(1) + ',' + Y(p.valueCents).toFixed(1); }).filter(Boolean).join(' ');
+        if (!pts) return;
         var ln = svgEl('polyline', { points: pts, 'class': 't2Line', fill: 'none' }); ln.style.stroke = s.color; svg.appendChild(ln);
+        if (s.points[n - 1].valueCents == null) return;
         var dot = svgEl('circle', { cx: X(n - 1).toFixed(1), cy: Y(s.points[n - 1].valueCents).toFixed(1), r: 4 }); dot.style.fill = s.color; svg.appendChild(dot);
       });
       if (cfg.purchases && cfg.purchases.length) drawPurchases(X, Y, L, R, B, d0, d1);
@@ -385,16 +409,17 @@
       if (!geo) return;
       i = Math.max(0, Math.min(n - 1, i)); var x = geo.X(i);
       cur.setAttribute('x1', x.toFixed(1)); cur.setAttribute('x2', x.toFixed(1)); cur.style.display = '';
-      series.forEach(function (s, k) { dots[k].setAttribute('cx', x.toFixed(1)); dots[k].setAttribute('cy', geo.Y(s.points[i].valueCents).toFixed(1)); dots[k].style.display = ''; });
+      series.forEach(function (s, k) { if (s.points[i].valueCents == null) { dots[k].style.display = 'none'; return; } dots[k].setAttribute('cx', x.toFixed(1)); dots[k].setAttribute('cy', geo.Y(s.points[i].valueCents).toFixed(1)); dots[k].style.display = ''; });
       tip.textContent = '';
       tip.appendChild(el('b', null, dateLong(series[0].points[i].date)));
       series.forEach(function (s) {
+        if (s.points[i].valueCents == null) return; // l'historique de cette série n'a pas encore commencé à cette date
         var r = el('span', 't2TipRow');
         if (series.length > 1) { var dt = el('span', 't2TipDot'); dt.style.background = s.color; r.appendChild(dt); r.appendChild(el('span', 't2TipLabel', s.label)); }
         r.appendChild(el('span', 't2TipVal', money(s.points[i].valueCents))); tip.appendChild(r);
       });
       tip.hidden = false;
-      var tw = tip.offsetWidth, th = tip.offsetHeight, y = py == null ? geo.Y(series[0].points[i].valueCents) : py;
+      var tw = tip.offsetWidth, th = tip.offsetHeight, y = py == null ? geo.Y(series[0].points[i].valueCents || 0) : py;
       var box = wrap.closest('.trade2Body, .t2CardBody'), room = box ? wrap.getBoundingClientRect().top - box.getBoundingClientRect().top - 4 : 0; // la bulle peut dépasser le haut de la courbe, jamais la zone visible
       tip.style.left = Math.max(4, Math.min(W - tw - 4, x - tw / 2)) + 'px';
       tip.style.top = Math.max(-Math.max(0, room), y - th - 20) + 'px';
@@ -452,13 +477,14 @@
       var card = el('div', 't2ChartCard cmpGlass'), ss = seriesFor({ by: 'sector', points: d.points });
       card.appendChild(chart({ series: ss, height: 200, summary: chartSummary(ss) })); box.appendChild(card);
       box.appendChild(histTotal(d, 'court'));
+      var on0 = othersNote(d); if (on0) box.appendChild(on0);
       box.appendChild(el('p', 't2Note', 'Appui long sur la courbe : la date exacte et le montant s’affichent sous le doigt et le suivent.'));
     }, function (e) { if (!box.isConnected) return; box.textContent = ''; var m = el('p', 't2Msg err', e.message); m.setAttribute('role', 'alert'); box.appendChild(m); });
   }
   function histTotal(d, freq) {
     var t = el('div', 't2Total cmpGlass'), last = d.points[d.points.length - 1];
     t.appendChild(el('small', null, 'Au ' + dateLong(last.date))); t.appendChild(el('b', null, money(last.valueCents)));
-    if (d.returnPct != null) t.appendChild(el('small', tone(d.returnPct).trim(), pct(d.returnPct) + ' ' + (freq === 'long' ? FREQ_SPAN.long : 'sur ' + FREQ_SPAN[freq]) + ', apports exclus'));
+    if (d.returnPct != null) t.appendChild(el('small', tone(d.returnPct).trim(), pct(d.returnPct) + ' ' + (freq === 'long' ? FREQ_SPAN.long : 'sur ' + FREQ_SPAN[freq]) + ', apports exclus' + (d.others && d.others.points && d.others.points.length ? ' (courtier seulement)' : '')));
     if (d.by === 'value' && d.quantity) t.appendChild(el('small', null, qty(d.quantity) + ' · prix moyen ' + (d.avgPriceCents == null ? '—' : money2(d.avgPriceCents))));
     return t;
   }
@@ -525,6 +551,7 @@
           out.appendChild(lg);
         }
         out.appendChild(histTotal(d, F.freq));
+        var on1 = othersNote(d); if (on1) out.appendChild(on1);
       }, function (e) { if (id !== seq || !m.veil.isConnected) return; out.textContent = ''; var x = el('p', 't2Msg err', e.message); x.setAttribute('role', 'alert'); out.appendChild(x); });
     }
     m.render = load; menusPaint(); load();
@@ -591,6 +618,7 @@
       var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Valeur actuelle · ' + qty(d.quantity))); box.appendChild(el('b', null, money(d.valueCents)));
       box.appendChild(el('small', tone(d.gainCents).trim(), signed(d.gainCents) + ' · ' + pct(d.performancePct)));
       box.appendChild(el('small', null, d.name + ' · ' + accountLabel(d.accountType) + (d.sector ? ' · ' + d.sector : '')));
+      if (d.originCurrency === 'USD') box.appendChild(el('small', null, 'Convertie depuis USD'));
       m.body.appendChild(box);
       var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Mes achats'));
       var l = el('div', 't2List cmpGlass');
@@ -607,6 +635,7 @@
       g.appendChild(l); m.body.appendChild(g);
       if (manual) m.body.appendChild(TMT.ui.addBtn('Ajouter un achat', function () { openPurchaseForm(d, null); }));
       else m.body.appendChild(el('p', 't2Note', 'Données du courtier, en lecture seule.'));
+      if (d.originCurrency === 'USD') m.body.appendChild(el('p', 't2Note', 'Cette position est en dollars US ; les montants sont convertis en dollars canadiens au taux de la Banque du Canada. Chaque achat est converti au taux de sa date quand il est connu, sinon au taux du jour. Le coût d’une ligne de reprise (sans achats détaillés) est converti au taux du jour : il peut différer du coût réel. Le taux utilisé figure au journal de synchronisation.'));
     }
     function removePurchase(u) {
       TMT.ui.confirm('Supprimer l’achat du ' + dateLong(u.date) + ' ?', { ok: 'Supprimer', danger: true }).then(function (yes) {
@@ -695,7 +724,7 @@
       l.appendChild(b);
       l.appendChild(row('Comptes', accs.length ? accs.join(', ') : 'Aucun compte', null, null, null, openAccounts));
       l.appendChild(row('Autres investissements', 'Cash, or, achats physiques', null, null, null, openOthers));
-      l.appendChild(row('Synchronisation', S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé', null, null, null, openSync));
+      l.appendChild(row('Synchronisation', (S.autoSync ? 'Automatique chaque jour · ' : '') + (S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé'), null, null, null, openSync));
       l.appendChild(row('Partage', (S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée') + (S.mine && S.mine.enabled ? ' · Mode expert actif' : ''), null, null, null, openShare));
       l.appendChild(row('Mes données', 'Ce que Trade conserve', null, null, null, openData));
       m.body.appendChild(l);
@@ -721,7 +750,7 @@
   function openOthers() {
     var m = popup('Autres investissements'), items = null, err = '';
     m.render = function () {
-      call('GET', '/api/patrimoine/summary').then(function (d) { items = (d.accounts || []).filter(function (a) { return isOtherKind(a.kind); }); err = ''; paint(); }, function (e) { items = null; err = e.message; paint(); });
+      call('GET', '/api/patrimoine/summary').then(function (d) { items = (d.accounts || []).filter(function (a) { return isOtherKind(a.kind) && a.source !== 'trade2'; }); /* la ligne « Trade (courtier) » (source trade2) reflète le portefeuille courtier : jamais comptée deux fois */ err = ''; paint(); }, function (e) { items = null; err = e.message; paint(); });
     };
     function paint() {
       m.body.textContent = '';
@@ -741,7 +770,7 @@
         m.body.appendChild(l);
       }
       m.body.appendChild(TMT.ui.addBtn('Ajouter un investissement', function () { openOtherForm(null); }));
-      m.body.appendChild(el('p', 't2Note', 'Vous mettez la valeur à jour vous-même : elle ne change pas toute seule. Ce sont les mêmes données que dans Patrimoine (Capital) : une saisie faite ici apparaît là-bas, et inversement.'));
+      m.body.appendChild(el('p', 't2Note', 'Vous mettez la valeur à jour vous-même : elle ne change pas toute seule. Ce sont les mêmes données que dans Patrimoine (Capital) : une saisie faite ici apparaît là-bas, et inversement. Votre portefeuille courtier, lui, apparaît dans Patrimoine sous « Trade (courtier) » et n’est pas compté ici.'));
     }
     m.render();
   }
@@ -778,6 +807,12 @@
   }
 
   // ---------- Mes données (lot 6b) : ce que Trade conserve, export JSON, retraits qui existent déjà ----------
+  function exportTrade() {
+    return call('GET', '/api/trade2/export').then(function (d) {
+      var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'trade-donnees-' + todayIso() + '.json';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    });
+  }
   function openData() {
     var m = popup('Mes données');
     var g1 = el('div', 't2Group'); g1.appendChild(el('p', 'cmpBlockTitle', 'Ce que Trade conserve'));
@@ -795,11 +830,7 @@
     msg.setAttribute('role', 'status');
     go.addEventListener('click', function () {
       go.disabled = true; go.classList.add('cmpBtnInactif'); msg.className = 't2Msg'; msg.textContent = '';
-      call('GET', '/api/trade2/export').then(function (d) {
-        var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'trade-donnees-' + todayIso() + '.json';
-        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-        msg.textContent = 'Le fichier a été téléchargé.';
-      }, function (e) { msg.className = 't2Msg err'; msg.setAttribute('role', 'alert'); msg.textContent = e.message; }).then(function () { go.disabled = false; go.classList.remove('cmpBtnInactif'); });
+      exportTrade().then(function () { msg.textContent = 'Le fichier a été téléchargé.'; }, function (e) { msg.className = 't2Msg err'; msg.setAttribute('role', 'alert'); msg.textContent = e.message; }).then(function () { go.disabled = false; go.classList.remove('cmpBtnInactif'); });
     });
     ex.appendChild(go); ex.appendChild(msg);
     ex.appendChild(el('p', 't2Note', 'Un fichier JSON avec ces données et vos autres investissements. Il ne contient jamais le jeton Questrade ni le code d’un expert.'));
@@ -812,6 +843,63 @@
     l2.appendChild(row('Se retirer d’un expert', 'Dans Partage, « Se retirer ».', null, null, null, openShare));
     g2.appendChild(l2); m.body.appendChild(g2);
     m.body.appendChild(el('p', 't2Note', 'Vos saisies à la main sont conservées quand vous retirez Questrade.'));
+    var g3 = el('div', 't2Group'); g3.appendChild(el('p', 'cmpBlockTitle', 'Tout supprimer'));
+    g3.appendChild(btn('cmpBtn cmpBtnDanger', 'Supprimer toutes mes données Trade', function () { openEraseAll(); }));
+    g3.appendChild(el('p', 't2Note', 'Suppression définitive de tout ce que Trade conserve. Exportez vos données d’abord.'));
+    m.body.appendChild(g3);
+  }
+
+  // ---------- Suppression globale (irréversible, lot 8b) : (a) résumé, (b) saisie du mot SUPPRIMER. Texte : docs/trade/suppression-donnees-texte.md (proposé, à valider par Émilien avant staging). ----------
+  var ERASE_WORD = 'SUPPRIMER';
+  var ERASE_ROWS = [['positions', 'Positions'], ['purchases', 'Achats'], ['prices', 'Prix saisis'], ['snapshots', 'Historique quotidien', 0, 'Des autres investissements'], ['syncLog', 'Journal de synchronisation'], ['brokerToken', 'Jeton Questrade', 1],
+    ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
+  function openEraseAll() {
+    var m = popup('Supprimer mes données Trade'), sent = false;
+    m.render = null;
+    function stepA() {
+      m.title.textContent = 'Supprimer mes données Trade'; m.card.setAttribute('aria-label', m.title.textContent);
+      m.body.textContent = ''; m.body.appendChild(el('p', 't2Loading', 'Chargement…'));
+      call('GET', '/api/trade2/data/summary').then(function (d) {
+        if (!m.veil.isConnected) return; m.body.textContent = '';
+        m.body.appendChild(el('p', 't2Note t2Para', 'Cette action est définitive. Elle efface toutes les données que Trade conserve à votre sujet, sans aucun moyen de les récupérer.'));
+        var rows = ERASE_ROWS.filter(function (r) { return Number(d[r[0]]) > 0; });
+        if (!rows.length) { m.body.appendChild(el('p', 't2Empty', 'Trade ne conserve aucune donnée à votre sujet pour l’instant.')); m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Fermer', function () { m.close(); })); return; }
+        var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Ce qui sera effacé')); var l = el('div', 't2List cmpGlass');
+        rows.forEach(function (r) { l.appendChild(row(r[1], r[3] || null, r[2] ? 'Oui' : String(Number(d[r[0]])))); });
+        g.appendChild(l); m.body.appendChild(g);
+        var k = el('div', 't2Group'); k.appendChild(el('p', 'cmpBlockTitle', 'Ce qui reste'));
+        k.appendChild(el('p', 't2Note t2Para', 'Vos autres investissements saisis dans Patrimoine et votre compte ne sont pas supprimés.')); m.body.appendChild(k);
+        var ex = el('div', 't2Group'), msg = el('p', 't2Msg'), lk = btn('t2Link t2LinkStart', 'Exporter mes données Trade');
+        msg.setAttribute('role', 'status');
+        ex.appendChild(el('p', 't2Note t2Para', 'Exportez d’abord vos données : une fois supprimées, elles ne peuvent plus être exportées.'));
+        lk.addEventListener('click', function () { lk.disabled = true; msg.className = 't2Msg'; msg.textContent = ''; exportTrade().then(function () { msg.textContent = 'Le fichier a été téléchargé.'; }, function (e) { msg.className = 't2Msg err'; msg.setAttribute('role', 'alert'); msg.textContent = e.message; }).then(function () { lk.disabled = false; }); });
+        ex.appendChild(lk); ex.appendChild(msg); m.body.appendChild(ex);
+        m.body.appendChild(btn('cmpBtn cmpBtnDanger', 'Continuer', stepB));
+        m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Annuler', function () { m.close(); }));
+      }, function (e) { if (!m.veil.isConnected) return; m.body.textContent = ''; m.body.appendChild(errBox(e, stepA)); });
+    }
+    function stepB() {
+      m.title.textContent = 'Confirmer la suppression'; m.card.setAttribute('aria-label', m.title.textContent);
+      m.body.textContent = '';
+      m.body.appendChild(el('p', 't2Note t2Para', 'Pour confirmer, saisissez le mot ' + ERASE_WORD + ' en majuscules. Rien n’est effacé avant que vous ne touchiez « Supprimer définitivement ».'));
+      var w = input('', ERASE_WORD, null, 20); w.setAttribute('autocapitalize', 'characters'); w.setAttribute('autocorrect', 'off'); w.spellcheck = false; w.setAttribute('aria-label', 'Mot de confirmation');
+      m.body.appendChild(field('Mot de confirmation', w));
+      var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert'); m.body.appendChild(msg);
+      var go = btn('cmpBtn cmpBtnDanger cmpBtnInactif', 'Supprimer définitivement'); go.disabled = true; m.body.appendChild(go);
+      m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Annuler', function () { m.close(); }));
+      function ok() { return w.value === ERASE_WORD && !sent; }
+      w.addEventListener('input', function () { var v = ok(); go.disabled = !v; go.classList.toggle('cmpBtnInactif', !v); });
+      go.addEventListener('click', function () {
+        if (!ok()) return; // aucun envoi sans le mot exact
+        sent = true; go.disabled = true; go.classList.add('cmpBtnInactif'); w.disabled = true; msg.textContent = '';
+        call('DELETE', '/api/trade2/data', { confirm: ERASE_WORD }).then(function () {
+          close(); // page Trade fermée, aucune donnée gardée ; le prochain affichage repart de « Bienvenue dans Trade »
+          if (TMT.ui && TMT.ui.confirm) TMT.ui.confirm('Toutes vos données Trade ont été supprimées. Vos autres investissements saisis dans Patrimoine et votre compte sont conservés.', { ok: 'Fermer' });
+        }, function (e) { sent = false; w.disabled = false; msg.textContent = e.message; var v = ok(); go.disabled = !v; go.classList.toggle('cmpBtnInactif', !v); });
+      });
+      w.focus();
+    }
+    stepA();
   }
 
   // ---------- Courtier Questrade ----------
@@ -856,6 +944,32 @@
     m.render();
   }
 
+  // ---------- Synchronisation automatique (opt-in, lot 8b) : interrupteur lié à PUT /prefs { autoSync } ----------
+  function autoSyncBlock(m) {
+    var g = el('div', 't2Group'), connected = !!S.broker.connected, busy = false;
+    var l = el('div', 't2List cmpGlass'), sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main');
+    mm.appendChild(el('b', null, 'Synchroniser chaque jour')); mm.appendChild(el('span', null, S.autoSync ? 'Activée' : 'Désactivée'));
+    var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = S.autoSync; cb.disabled = !connected && !S.autoSync; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Synchroniser chaque jour');
+    tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); sw.appendChild(mm); sw.appendChild(tg); l.appendChild(sw); g.appendChild(l);
+    var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert');
+    cb.addEventListener('change', function () {
+      if (busy) return; busy = true; cb.disabled = true; msg.textContent = '';
+      call('PUT', '/api/trade2/prefs', { autoSync: cb.checked }).then(function (r) { S.autoSync = !!(r && r.autoSync); busy = false; render(); if (m.render) m.render(); }, function (e) { busy = false; cb.checked = S.autoSync; cb.disabled = !connected && !S.autoSync; msg.textContent = e.message; });
+    });
+    g.appendChild(el('p', 't2Note', 'Trade se synchronise avec votre courtier chaque matin, vers 6 h 30, avec votre jeton enregistré. Vous pouvez l’arrêter à tout moment.'));
+    if (!connected && !S.autoSync) g.appendChild(el('p', 't2Note', 'Aucun jeton n’est enregistré : enregistrez d’abord votre jeton Questrade pour activer la synchronisation automatique.'));
+    if (S.autoSync) {
+      var last = null; (S.log || []).some(function (e) { if (e.kind === 'auto') { last = e; return true; } return false; });
+      g.appendChild(el('p', 't2Note', last ? 'Dernière synchronisation automatique : ' + whenLabel(last.at) + ' · ' + (last.status === 'OK' ? 'réussie' : last.status === 'PARTIEL' ? 'partielle' : 'échec') + '.' : 'Aucune synchronisation automatique pour l’instant : la première aura lieu demain matin.'));
+      if (S.broker.renewToken) {
+        var w = el('p', 't2Msg err', 'Questrade a refusé le jeton : la synchronisation automatique est en pause. Collez un nouveau jeton pour la reprendre.'); w.setAttribute('role', 'alert'); g.appendChild(w);
+        g.appendChild(btn('t2Link t2LinkStart', 'Renouveler le jeton', function () { openBroker(); }));
+      } else if (S.broker.error) { var w2 = el('p', 't2Msg err', S.broker.error); w2.setAttribute('role', 'alert'); g.appendChild(w2); }
+    }
+    g.appendChild(msg);
+    return g;
+  }
+
   // ---------- Synchronisation : journal ----------
   function openSync() {
     var m = popup('Synchronisation');
@@ -868,10 +982,11 @@
       box.appendChild(el('b', null, S.syncing ? 'Questrade' : S.broker.lastSyncAt ? whenLabel(S.broker.lastSyncAt) : 'Jamais'));
       m.body.appendChild(box);
       if (err) m.body.appendChild(el('p', 't2Msg err', err));
+      m.body.appendChild(autoSyncBlock(m));
       var LAB = { OK: ['OK', ''], PARTIEL: ['Partiel', ''], ECHEC: ['Échec', ''] };
       if (S.log && S.log.length) {
         var l = el('div', 't2List cmpGlass');
-        S.log.forEach(function (e) { var s = LAB[e.status] || [e.status, '']; l.appendChild(row(whenLabel(e.at), e.message, s[0])); });
+        S.log.forEach(function (e) { var s = LAB[e.status] || [e.status, '']; l.appendChild(row(whenLabel(e.at), (e.kind === 'auto' ? 'Automatique · ' : '') + e.message, s[0])); }); // le message (dont le taux USD/CAD utilisé) est celui du serveur
         m.body.appendChild(l);
       } else if (!err) m.body.appendChild(el('p', 't2Empty', 'Aucune synchronisation pour l’instant.'));
       if (S.broker.connected) { var go = btn('cmpBtn', 'Synchroniser maintenant', function () { sync().then(function () { if (m.render) m.render(); }); }); go.disabled = S.syncing; go.classList.toggle('cmpBtnInactif', S.syncing); m.body.appendChild(go); }
@@ -1011,7 +1126,7 @@
         var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Valeurs, par poids décroissant'));
         var l = el('div', 't2List cmpGlass');
         ps.forEach(function (p) {
-          var go = function () { openExpertBuys(cur, p); };
+          var go = function () { openExpertBuys(cur, p, function () { m.render(); }); };
           l.appendChild(amounts ? row(p.symbol + ' · ' + share(p.weightPct), 'Achetée ' + money(p.costCents), money(p.valueCents), pct(p.performancePct), tone(p.performancePct), go)
             : row(p.symbol, p.sector || 'Autre', share(p.weightPct), pct(p.performancePct), tone(p.performancePct), go));
         });
@@ -1026,7 +1141,7 @@
     m.render();
   }
   // Popup 3 : dates d'achat d'une valeur de l'expert, avec le prix à l'achat.
-  function openExpertBuys(cur, p) {
+  function openExpertBuys(cur, p, stale) {
     var nm = exName(cur), m = popup(p.symbol + ' · ' + nm);
     m.render = function () {
       call('GET', exUrl(cur, '/positions/' + encodeURIComponent(p.symbol))).then(function (d) {
@@ -1046,7 +1161,7 @@
         var an = asOfNote(nm, d.asOf, d.delayHours); if (an) m.body.appendChild(el('p', 't2Note', an));
         m.body.appendChild(el('p', 't2Note', amounts ? 'Lecture seule.' : nm + ' ne montre pas les quantités ni les prix : seulement les dates d’achat. Lecture seule.'));
       }, function (e) {
-        if (e.status === 404 && /Position/.test(e.message)) { m.body.textContent = ''; m.body.appendChild(el('p', 't2Empty', 'Cette valeur n’est plus affichée dans le portefeuille de ' + nm + '.')); return; }
+        if (e.status === 404 && /Position/.test(e.message)) { m.body.textContent = ''; m.body.appendChild(el('p', 't2Empty', 'Cette valeur n’est plus affichée dans le portefeuille de ' + nm + '.')); if (stale) stale(); return; } // la ligne périmée disparaît de la liste (rechargée) sans attendre
         if (e.status === 404) { m.close(); expertGone(cur); return; }
         m.body.textContent = ''; m.body.appendChild(errBox(e, function () { m.render(); }));
       });
@@ -1308,7 +1423,7 @@
       go.addEventListener('click', function () {
         if (!F.ok || go.disabled) return;
         go.disabled = true; go.classList.add('cmpBtnInactif'); msg.textContent = '';
-        send(true, ackOnly).then(function (r) { m.close(); if (r && r.code) openCode(r); return refresh2(); }, function (e) {
+        send(true, ackOnly).then(function (r) { m.close(); if (r && r.code && F.mode === 'code') openCode(r); /* le code ne sert qu'en mode « Avec mon code » ; en mode « Sur invitation », l'identifiant public reste dans « Mode expert » */ return refresh2().then(function () { if (r && r.code && F.mode !== 'code' && !ackOnly) flash('Mode expert activé. Votre identifiant public se trouve dans « Mode expert ».'); }); }, function (e) {
           go.disabled = !F.ok; go.classList.toggle('cmpBtnInactif', !F.ok);
           if (e.data && e.data.code === 'exposure_ack') return fail(e, msg, null);
           msg.textContent = e.message;
@@ -1372,7 +1487,7 @@
     page.classList.add('hidden'); clearTimeout(msgTimer); S.msg = '';
     live.slice().forEach(function (m) { m.close(); });
     document.querySelectorAll('.t2Veil').forEach(function (v) { v.remove(); });
-    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.experts = { experts: [], pending: [] }; S.sel = ''; S.mine = null; // aucune donnée financière gardée une fois la page fermée
+    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.autoSync = false; S.experts = { experts: [], pending: [] }; S.sel = ''; S.mine = null; // aucune donnée financière gardée une fois la page fermée
     body.textContent = '';
   }
   document.addEventListener('click', function (e) { // un volet de la barre ou une autre ligne du tiroir : la page se ferme

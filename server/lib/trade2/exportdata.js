@@ -9,7 +9,7 @@ function exportTrade(userId) {
   const section = full && full.trade2;
   if (!section) throw new t.Trade2Error(404, 'Aucune donnée Trade.');
   const others = db.prepare('SELECT id, name, kind, qty, valueCents, source, valueUpdatedAt FROM patrimoine_accounts WHERE userId = ? ORDER BY id').all(userId)
-    .filter((a) => t.OTHER_KINDS.includes(a.kind));
+    .filter((a) => t.OTHER_KINDS.includes(a.kind) && a.source !== t.LINE_SOURCE); // la ligne « Trade (courtier) » est déjà dans positions et dans « patrimoine »
   return Object.assign({ format: 'trade2', exportedAt: new Date().toISOString(), devise: 'CAD', montants: 'cents' }, section, { others });
 }
 

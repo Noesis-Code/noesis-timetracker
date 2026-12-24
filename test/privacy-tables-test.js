@@ -148,6 +148,7 @@ P.trade2_purchases = { cols: [], erase: 'via', exp: 'trade2' }; // achats, suive
 P.trade2_prices = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // prix saisis ou synchronisés du compte
 P.trade2_broker_tokens = { cols: ['userId'], erase: 'cascade', exp: 'NON: jeton courtier chiffré (secret), jamais exporté ; supprimé avec le compte ou via DELETE /api/trade2/broker/token' };
 P.trade2_sync_log = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // journal des synchronisations Questrade (sans secret)
+P.trade2_snapshots = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // lot 8a : instantané quotidien des autres investissements (cents)
 P.trade2_prefs = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // option de comparaison avec des experts
 P.trade2_experts = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // partage expert (nom d'affichage, mode) ; l'empreinte du code n'est jamais exportée
 P.trade2_follows = { cols: ['expertId', 'followerId'], erase: 'cascade', exp: 'trade2' }; // abonnements aux experts (consentement daté), effacés des deux côtés
@@ -166,7 +167,7 @@ P.horaire_refused_threads = { cols: ['userId'], erase: 'cascade', exp: 'NON: emp
 // Tables sans aucune colonne qui désigne un compte (contenu d'activité, journaux globaux, jetons de webhooks...).
 const NON_PERSONAL = new Set(['task_share_pct_migre', 'hour_allocations_migration', 'task_share_minutes','activities_rebuild', 'activity_billing_cycles', 'activity_goal_categories', 'activity_goal_plans', 'activity_offre1',
   'announcements', 'generation_quality_log', 'goal_cross_sector_suggestions', 'goal_periods', 'goal_year_goals', 'goal_years', 'inactive_account_runs',
-  'poll_options', 'plan_activation_attempts', 'stripe_webhook_events', 'sub_project_item_queue', 'ai_alerts_sent', 'passkey_challenges', 'horaire_migrations', 'objectifs_signaux', 'ai_free_cost', 'rangement_motifs', 'paliers_delais_globaux', 'rangement_exemples_connecteur']);
+  'poll_options', 'plan_activation_attempts', 'stripe_webhook_events', 'sub_project_item_queue', 'ai_alerts_sent', 'passkey_challenges', 'horaire_migrations', 'objectifs_signaux', 'ai_free_cost', 'rangement_motifs', 'paliers_delais_globaux', 'rangement_exemples_connecteur', 'trade2_fx']);
 
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
 const info = (t) => db.prepare(`PRAGMA table_info(${t})`).all();
