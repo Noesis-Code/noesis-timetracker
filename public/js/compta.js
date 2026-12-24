@@ -22,7 +22,7 @@
   var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
   var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
-  var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['nodoc', 'Sans justificatif']];
+  var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['ver', 'Versements'], ['nodoc', 'Sans justificatif']];
   var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -246,7 +246,7 @@
       var b = el('button', S.filter === f[0] ? 'on' : '', tr(f[1])); b.type = 'button'; b.setAttribute('aria-pressed', S.filter === f[0] ? 'true' : 'false');
       b.addEventListener('click', function () { S.filter = f[0]; build(); }); seg.appendChild(b);
     });
-    var sc = el('div', 'comptaFiltersScroll'); sc.appendChild(seg); box.appendChild(sc);
+    var sc = el('div', 'comptaFiltersScroll'); sc.appendChild(seg); box.appendChild(sc); requestAnimationFrame(function () { var on = sc.querySelector('.on'); if (on) sc.scrollLeft = on.offsetLeft - (sc.clientWidth - on.offsetWidth) / 2; }); // le filtre actif reste visible
     var rows = S.journal.entries.filter(visible);
     if (!rows.length) { box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune saisie ce mois-ci.' : 'Aucune saisie sur cette période.'))); return; }
     var byDay = {}; rows.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
