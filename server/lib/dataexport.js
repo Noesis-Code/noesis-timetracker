@@ -391,6 +391,9 @@ function buildUserExport(userId) {
     clients: has('compta_clients') ? rows('SELECT id, activityId, name, address, email, taxNo, archived, createdAt FROM compta_clients WHERE userId = ? ORDER BY id', userId) : [],
     docs: has('compta_docs') ? rows('SELECT id, activityId, kind, clientId, number, status, date, dueDate, taxMode, notes, entryId, sourceId, invoiceId, createdAt FROM compta_docs WHERE userId = ? ORDER BY id', userId) : [],
     docLines: has('compta_doc_lines') ? rows('SELECT l.docId, l.pos, l.description, l.qtyMilli, l.unitCents FROM compta_doc_lines l JOIN compta_docs d ON d.id = l.docId WHERE d.userId = ? ORDER BY l.docId, l.pos', userId) : [],
+    // Envoi par courriel (24 déc. 2026) : réglages (dont la signature saisie) et journal d'envoi (jamais le corps des messages).
+    courrielReglages: has('compta_courriel_reglages') ? rows('SELECT activityId, fromEmail, fromName, replyTo, signature, bccSelf, provider FROM compta_courriel_reglages WHERE userId = ?', userId) : [],
+    courrielJournal: has('compta_courriel_journal') ? rows('SELECT id, activityId, docId, kind, recipient, subject, provider, status, messageId, createdAt FROM compta_courriel_journal WHERE userId = ? ORDER BY id', userId) : [],
     // Budget et prévisions (lot 9) : budget par catégorie et par mois, marques fixe / variable des charges (les prévisions sont calculées à la volée, jamais stockées).
     recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],
     budgets: has('compta_budgets') ? rows('SELECT activityId, month, account, cents FROM compta_budgets WHERE userId = ? ORDER BY activityId, month, account', userId) : [],

@@ -262,7 +262,7 @@ function quoteToInvoice(userId, aid, id) {
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const dateFr = (iso) => Number(iso.slice(8)) + (iso.slice(8) === '01' ? 'er' : '') + ' ' + MOIS[Number(iso.slice(5, 7)) - 1] + ' ' + iso.slice(0, 4);
 const money = (cents) => (cents < 0 ? '−' : '') + (Math.abs(cents) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
-function reminder(userId, aid, id) {
+function reminder(userId, aid, id, signoff) { // signoff : signature à mettre en fin (courriel) ; sans lui, le nom des mentions (texte à copier)
   const d = loadDoc(userId, aid, id, 'inv'), v = docView(d), biz = getBiz(userId, aid);
   if (v.status !== 'recevoir' && v.status !== 'retard') fail(409, 'Cette facture n’est pas à recevoir.');
   const late = v.status === 'retard';
@@ -270,7 +270,7 @@ function reminder(userId, aid, id) {
     + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + money(v.total) + ', '
     + (late ? 'est échue depuis le ' + dateFr(v.dueDate) + ' et n’a pas encore été réglée.' : 'arrive à échéance le ' + dateFr(v.dueDate) + '.') + '\n\n'
     + 'Pourriez-vous nous confirmer la date de paiement ? Si le paiement est déjà parti, merci de ne pas tenir compte de ce message.\n\n'
-    + 'Cordialement,' + (biz.name ? '\n' + biz.name : '');
+    + 'Cordialement,' + (signoff === undefined ? (biz.name ? '\n' + biz.name : '') : (signoff ? '\n' + signoff : ''));
   return { text };
 }
 
@@ -300,4 +300,4 @@ function printPage(userId, aid, id, kind) {
 }
 
 module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
-  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, MAX_LINES };
+  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES };
