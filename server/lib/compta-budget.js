@@ -1,7 +1,7 @@
 // Comptabilité, lot 9 « Budget et prévisions » (23 déc. 2026) : budget par catégorie et par mois, prévu contre réel, trésorerie prévue sur 8 semaines, seuil de rentabilité.
 // Principe (Gaspard, 22 déc.) : tout est CALCULÉ à partir du journal et des factures ; l'utilisateur ne saisit que ses budgets (montant par catégorie et par mois) et, au besoin,
 // la marque « fixe » ou « variable » d'une charge. Catégories = comptes de produits (4xxx) et de charges (5xxx, 6xxx) du plan comptable de compta.js : rien d'inventé.
-// Tout est une ESTIMATION (jamais un engagement) : la trésorerie ne compte que les factures à recevoir, les factures de fournisseurs à payer (à leur échéance), les charges récurrentes détectées et le budget restant du mois ;
+// Tout est une ESTIMATION (jamais un engagement) : la trésorerie ne compte que les factures à recevoir, les factures de fournisseurs à payer (à leur échéance), les charges récurrentes détectées et le budget restant des mois à venir (sans double compte, jamais de ventes inventées) ;
 // le seuil de rentabilité repose sur les 3 derniers mois complets et ne donne aucun chiffre quand les données manquent. Montants en cents entiers, tout filtré par (userId, activityId).
 // Jours et mois : dates AAAA-MM-JJ du journal ; « aujourd'hui » = fuseau America/Toronto (compta.today). Tables : ON DELETE CASCADE vers users (Loi 25), exportées sous la clé « compta ».
 const db = require('../db');
@@ -105,6 +105,24 @@ function budget(userId, aid, month) {
   return { month, avgMonths: lb.n, categories: cats, totals, hasBudget: cats.some((x) => x.budget > 0), hasPrevBudget: cats.some((x) => x.prevBudget > 0) };
 }
 
+// Prévu contre réel pour la page Résultats (24 déc. 2026) : charges budgétées des MOIS ENTIERS compris dans la plage affichée (un mois, une année, une période qui en couvre un ou plusieurs).
+// Aucune seconde logique : on additionne, mois par mois, les catégories de budget() ci-dessus ; une plage sans mois entier ou sans charge budgétée donne `categories: []` (la page n'affiche rien).
+function budgetVsActual(userId, aid, range) {
+  const months = [];
+  for (let m = range.from.slice(0, 7); m + '-01' <= range.to && months.length < 120; m = addMonths(m, 1)) if (m + '-01' >= range.from && monthEnd(m) <= range.to) months.push(m);
+  const acc = {};
+  months.forEach((m) => budget(userId, aid, m).categories.filter((x) => x.kind === 'charge' && x.budget > 0).forEach((x) => {
+    const t = acc[x.account] = acc[x.account] || { account: x.account, name: x.name, budget: 0, actual: 0 };
+    t.budget += x.budget; t.actual += x.actual;
+  }));
+  const categories = Object.keys(acc).sort().map((a) => {
+    const x = acc[a], gap = x.actual - x.budget;
+    return Object.assign(x, { gap, gapPct: pct(gap, x.budget), position: gap > 0 ? 'above' : gap < 0 ? 'below' : 'on' });
+  });
+  const tb = categories.reduce((s, x) => s + x.budget, 0), ta = categories.reduce((s, x) => s + x.actual, 0);
+  return { from: range.from, to: range.to, months: months.length, estimate: true, categories, totals: { budget: tb, actual: ta, gap: ta - tb, gapPct: pct(ta - tb, tb) } };
+}
+
 // ----- Charges récurrentes : même description ET même montant sur au moins 2 des 3 derniers mois complets -----
 function recurringCharges(userId, aid, month) {
   const from = addMonths(month, -3) + '-01', to = monthEnd(addMonths(month, -1));
@@ -135,7 +153,7 @@ function treasury(userId, aid, today) {
   const b = db.prepare(`SELECT COALESCE(SUM(l.debit), 0) - COALESCE(SUM(l.credit), 0) AS bal FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId
     WHERE e.userId = ? AND e.activityId = ? AND l.account = '1010' AND e.date <= ?`).get(userId, aid, today).bal;
   const weeks = [];
-  for (let i = 0; i < HORIZON_WEEKS; i++) weeks.push({ from: addDays(today, i * 7), to: addDays(today, i * 7 + 6), inflow: 0, outflow: 0, balance: 0 });
+  for (let i = 0; i < HORIZON_WEEKS; i++) weeks.push({ from: addDays(today, i * 7), to: addDays(today, i * 7 + 6), inflow: 0, outflow: 0, budget: 0, balance: 0 });
   const weekOf = (d) => Math.floor(daysBetween(today, d) / 7);
   // Entrées : factures à recevoir à leur échéance, ou aujourd'hui si elles sont en retard.
   let overdue = 0, overdueCount = 0;
@@ -155,29 +173,45 @@ function treasury(userId, aid, today) {
   });
   // Sorties 1 : charges récurrentes détectées, à leur jour du mois, sauf si déjà passées ce mois-ci.
   const rec = recurringCharges(userId, aid, month), done = keysIn(userId, aid, month);
-  const upcoming = {}; // charges récurrentes restantes ce mois-ci, par catégorie (pour ne pas les compter deux fois avec le budget)
+  const upcoming = {}; // charges récurrentes de chaque mois, par mois puis par catégorie (pour ne pas les compter deux fois avec le budget)
   rec.forEach((r) => {
     for (let k = 0; k <= 2; k++) {
       const m = addMonths(month, k);
       if (k === 0 && done.has(recKey(r.label, r.cents))) continue;
       const d = m + '-' + String(Math.min(r.day, daysInMonth(m))).padStart(2, '0');
-      if (d < today || d > horizon) continue;
+      if (d < today) continue;
+      if (r.account) { upcoming[m] = upcoming[m] || {}; upcoming[m][r.account] = (upcoming[m][r.account] || 0) + r.cents; }
+      if (d > horizon) continue;
       weeks[weekOf(d)].outflow += r.cents;
-      if (k === 0 && r.account) upcoming[r.account] = (upcoming[r.account] || 0) + r.cents;
     }
   });
-  // Sorties 2 : budget restant du mois en cours (charges), réparti également sur les jours qui restent, moins le déjà dépensé et les récurrentes ci-dessus.
-  const bal = monthlyBalances(userId, aid, month + '-01', monthEnd(month)), bud = budgetsOf(userId, aid, month);
+  // Sorties 2 (24 déc. 2026, mois à venir inclus) : budget des charges de chaque mois touché par l'horizon, réparti également sur les jours restants du mois (jamais de ventes inventées : seules les charges).
+  // Règle de non double compte : du budget d'une catégorie on retire (1) le déjà réalisé au journal ce mois-là, (2) les récurrentes ci-dessus, (3) les achats à payer qui tombent ce mois-là (déjà comptés à leur échéance)
+  // et qui ne sont pas déjà dans le réalisé (saisis un autre mois). Le reste, jamais négatif, est l'estimation de budget.
+  const payDue = {}; // achats à payer par mois d'échéance effective puis par catégorie, hors ceux saisis ce même mois (déjà dans le réalisé)
+  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard').forEach((x) => {
+    const m = (x.dueDate < today ? today : x.dueDate).slice(0, 7);
+    if (x.date.slice(0, 7) === m || !x.category) return;
+    payDue[m] = payDue[m] || {}; payDue[m][x.category] = (payDue[m][x.category] || 0) + x.total;
+  });
   let remaining = 0;
-  Object.keys(bud).filter(isExpense).forEach((a) => { remaining += Math.max(0, bud[a] - amountOf(bal, month, a) - (upcoming[a] || 0)); });
-  const left = daysBetween(today, monthEnd(month)) + 1;
-  for (let i = 0; i < left; i++) {
-    const share = Math.floor((remaining * (i + 1)) / left) - Math.floor((remaining * i) / left), d = addDays(today, i);
-    if (d <= horizon) weeks[weekOf(d)].outflow += share;
+  const budgetMonths = [];
+  for (let k = 0; k <= 2; k++) {
+    const m = addMonths(month, k);
+    if (m + '-01' > horizon) break;
+    const bal = monthlyBalances(userId, aid, m + '-01', monthEnd(m)), bud = budgetsOf(userId, aid, m);
+    let rest = 0;
+    Object.keys(bud).filter(isExpense).forEach((a) => { rest += Math.max(0, bud[a] - amountOf(bal, m, a) - ((upcoming[m] || {})[a] || 0) - ((payDue[m] || {})[a] || 0)); });
+    remaining += rest; budgetMonths.push({ month: m, cents: rest });
+    const start = m === month ? today : m + '-01', left = daysBetween(start, monthEnd(m)) + 1;
+    for (let i = 0; i < left; i++) {
+      const share = Math.floor((rest * (i + 1)) / left) - Math.floor((rest * i) / left), d = addDays(start, i);
+      if (d <= horizon) { const w = weeks[weekOf(d)]; w.outflow += share; w.budget += share; }
+    }
   }
   let run = b, lowest = null;
   weeks.forEach((w, i) => { run += w.inflow - w.outflow; w.balance = run; if (!lowest || run < lowest.cents) lowest = { cents: run, week: i, from: w.from, to: w.to }; });
-  return { today, horizon, empty: !any, estimate: true, bank: b, weeks, lowest, overdue: { cents: overdue, count: overdueCount }, payablesOverdue: { cents: payOverdue, count: payOverdueCount }, budgetRemaining: remaining,
+  return { today, horizon, empty: !any, estimate: true, bank: b, weeks, lowest, overdue: { cents: overdue, count: overdueCount }, payablesOverdue: { cents: payOverdue, count: payOverdueCount }, budgetRemaining: remaining, budgetMonths,
     recurring: rec.map((r) => ({ label: r.label, cents: r.cents, day: r.day, account: r.account })) };
 }
 
@@ -219,4 +253,4 @@ function breakeven(userId, aid, today) {
   return out;
 }
 
-module.exports = { budget, saveBudget, treasury, breakeven, setMark, recurringCharges, isBudgetAccount, isExpense, validMonth, dayOf, addMonths, addDays, lookback, MAX_LINES, HORIZON_WEEKS };
+module.exports = { budget, budgetVsActual, saveBudget, treasury, breakeven, setMark, recurringCharges, isBudgetAccount, isExpense, validMonth, dayOf, addMonths, addDays, lookback, MAX_LINES, HORIZON_WEEKS };

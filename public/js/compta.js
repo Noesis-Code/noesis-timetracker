@@ -296,6 +296,8 @@
     line(tr('Résultat'), r.result, true);
     box.appendChild(card);
     if (!r.sales) box.appendChild(el('p', 'comptaDetailSub', tr('Les ventes sont alimentées par le Bilan de fin de journée (à venir).')));
+    // Prévu contre réel (24 déc. 2026) : sous les chiffres, charges budgétées de la plage ; le bloc n'apparaît que s'il y en a (rien d'ajouté sinon).
+    if (TMT.comptaBudget && TMT.comptaBudget.renderReelBlock) TMT.comptaBudget.renderReelBlock(box, { act: function () { return S.act; }, query: function () { return qs().replace(/^\?activityId=[^&]*/, ''); }, el: el, tr: tr, money: money, call: call });
   }
 
   // ----- Facturation (lot 7, 23 déc. 2026) : clients, factures, soumissions ; la page vit dans js/compta-factures.js, qui reçoit les outils communs de cet écran -----
