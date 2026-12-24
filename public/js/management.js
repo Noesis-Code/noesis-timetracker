@@ -14,7 +14,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, MOD, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, SEED;
+  var SITES, ENT, HIST, P, T, OB, PERM, MOD, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR;
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
   var PL = { create: 'Créer des tâches', check: 'Cocher les tâches', reassign: 'Réassigner', validate: 'Valider les tâches', obj: 'Voir les objectifs' };
@@ -24,53 +24,20 @@
   var RK = { 'Tous': 1, 'Responsables': 2, 'Direction': 3 }, NX = { 'Tous': 'Responsables', 'Responsables': 'Direction', 'Direction': 'Tous' };
   var ME = { act: 'julie', vis: 'samir' };
 
-  // Données d'exemple (boulangerie à deux sites), proposées tant que le compte n'a rien enregistré ; les échéances de certificats sont relatives à aujourd'hui.
-  function seed() {
-    var today = Date.now(), iso = function (n) { return new Date(today + n * DAY_MS).toISOString().slice(0, 10); };
+  // Document vide valide : un compte réel ne reçoit jamais de données d'exemple (déc. 2026).
+  function emptyDoc() {
     return {
-      v: 1, seed: true,
-      SITES: { cv: { n: 'Centre-ville', c: '#A0674B', r: 'Marc', ri: 'M' }, q: { n: 'Quartier', c: '#4B98A0', r: 'Nadia', ri: 'N' } },
-      ENT: [{ id: 'bak', n: 'Boulangerie Fontaine', c: '#A0674B', sub: '2 sites' },
-        { id: 'pat', n: 'Pâtisserie Fontaine', c: '#914BA0', sub: '2 sites', sites: [{ n: 'Marché', d: 6, t: 7, a: 0, c: '#B07CC0' }, { n: 'Gare', d: 5, t: 7, a: 1, c: '#8E5AA0' }] },
-        { id: 'tra', n: 'Traiteur Fontaine', c: '#4B75A0', sub: '1 site', sites: [{ n: 'Cuisine centrale', d: 5, t: 9, a: 3, c: '#4B75A0' }] }],
-      HIST: { bak: [55, 60, 58, 62, 65, 59], pat: [72, 75, 70, 78, 80, 76], tra: [60, 58, 65, 55, 62, 57] },
-      P: [{ id: 'marc', n: 'Marc', role: 'Responsable', site: 'cv', c: '#A0674B' }, { id: 'samir', n: 'Samir', role: 'Boulanger', site: 'cv', c: '#4B75A0' }, { id: 'julie', n: 'Julie', role: 'Vendeuse', site: 'cv', c: '#A0864B' },
-        { id: 'nadia', n: 'Nadia', role: 'Responsable', site: 'q', c: '#4BA075' }, { id: 'hugo', n: 'Hugo', role: 'Boulanger', site: 'q', c: '#4B98A0' }, { id: 'lea', n: 'Lea', role: 'Vendeuse', site: 'q', c: '#914BA0' }],
-      T: [
-        { id: 1, l: 'Pétrir et cuire 80 baguettes', lock: 1, lockWhy: 'Procédure critique', lockEnd: '', site: 'cv', sec: 'Production', who: 'samir', st: 'todo', late: 1, lateH: 2.5, rec: 'chaque jour' },
-        { id: 2, l: 'Préparer la pâte à croissants', site: 'cv', sec: 'Production', who: 'samir', st: 'done', rec: 'chaque jour' },
-        { id: 3, l: 'Contrôler les stocks de farine', site: 'cv', sec: 'Production', who: null, st: 'todo', rec: 'chaque semaine' },
-        { id: 4, l: 'Dresser la vitrine du matin', site: 'cv', sec: 'Vente', who: 'julie', st: 'todo', late: 1, lateH: 0.5, rec: 'chaque jour' },
-        { id: 5, l: 'Compter la caisse de fermeture', site: 'cv', sec: 'Vente', who: null, st: 'todo', rec: 'chaque jour' },
-        { id: 6, l: 'Prendre les commandes de gâteaux', site: 'cv', sec: 'Vente', who: 'julie', st: 'pending', valBy: 'dir', rec: 'chaque jour', ago: 'il y a 20 min' },
-        { id: 7, l: 'Cuire les pains au levain', site: 'q', sec: 'Production', who: 'hugo', st: 'blocked', blockedH: 3, msg: 'Four en panne depuis ce matin', rec: 'chaque jour' },
-        { id: 8, l: 'Préparer les viennoiseries du week-end', site: 'q', sec: 'Production', who: 'hugo', st: 'pending', valBy: 'dir', rec: 'chaque semaine', ago: 'il y a 1 h' },
-        { id: 9, l: 'Nettoyer le four à sole', site: 'q', sec: 'Production', who: 'hugo', st: 'todo', rec: 'chaque semaine' },
-        { id: 10, l: 'Dresser la vitrine du matin', site: 'q', sec: 'Vente', who: 'lea', st: 'done', rec: 'chaque jour' },
-        { id: 11, l: 'Faire l’inventaire de la vitrine', site: 'q', sec: 'Vente', who: null, st: 'todo', rec: 'chaque semaine' },
-        { id: 12, l: 'Compter la caisse de fermeture', site: 'q', sec: 'Vente', who: null, st: 'todo', rec: 'chaque jour' }],
-      OB: [
-        { id: 5, lvl: 'Groupe', t: 'Croissance du chiffre d’affaires du groupe', site: null, cible: 8, val: 3.2, unit: '%', due: '31 déc. 2027', parent: null, vis: 'Direction', lock: 0 },
-        { id: 3, lvl: 'Entreprise', t: 'Marge annuelle de la boulangerie', site: null, cible: 12, val: 9, unit: '%', due: '31 déc. 2027', parent: 5, vis: 'Direction', lock: 0 },
-        { id: 1, lvl: 'Site', t: 'Atteindre 120 baguettes vendues par jour', site: 'cv', cible: 120, val: 48, unit: 'par jour', due: '31 janv. 2027', parent: 3, vis: 'Responsables', lock: 1 },
-        { id: 2, lvl: 'Site', t: 'Réduire le gaspillage de 10 %', site: 'q', cible: 10, val: 1.5, unit: '%', due: '31 mars 2027', parent: 3, vis: 'Tous', lock: 0 },
-        { id: 4, lvl: 'Site', t: 'Former un second boulanger', site: 'cv', cible: 5, val: 3, unit: 'modules suivis', due: '28 févr. 2027', parent: 3, vis: 'Tous', lock: 0 }],
+      v: 1, SITES: {}, ENT: [], HIST: {}, P: [], T: [], OB: [],
       PERM: { resp: { create: 1, check: 1, reassign: 1, validate: 1, obj: 1 }, act: { create: 1, check: 1, reassign: 0, validate: 0, obj: 0 }, vis: { create: 0, check: 1, reassign: 0, validate: 0, obj: 0 } },
-      MOD: { v: 1, items: [{ l: 'Contrôler la température des fours', sec: 'Production', rec: 'chaque jour', on: 1 }, { l: 'Nettoyer la vitrine et le comptoir', sec: 'Vente', rec: 'chaque jour', on: 1 }, { l: 'Ouvrir la caisse', sec: 'Vente', rec: 'chaque jour', on: 1 }, { l: 'Vérifier la chaîne du froid', sec: 'Production', rec: 'chaque jour', on: 0 }], sites: { cv: 1, q: 1 }, local: { cv: 1, q: 0 } },
-      CERT: [{ p: 'samir', n: 'Hygiène alimentaire', exp: iso(18) }, { p: 'julie', n: 'Hygiène alimentaire', exp: iso(203) }, { p: 'marc', n: 'Gestion d’équipe', exp: iso(295) }, { p: 'hugo', n: 'Sécurité incendie', exp: iso(-10) }, { p: 'lea', n: 'Hygiène alimentaire', exp: iso(95) }, { p: 'nadia', n: 'Sécurité incendie', exp: iso(10) }],
-      ESC: { delay: 2, grp: 1 },
-      PLAN: { marc: ['M', 'M', 'M', 'M', 'M', 'R', 'R'], samir: ['M', 'M', 'R', 'M', 'C', 'M', 'R'], julie: ['S', 'S', 'S', 'S', 'R', 'S', 'S'], nadia: ['M', 'M', 'M', 'M', 'M', 'R', 'R'], hugo: ['M', 'R', 'M', 'M', 'M', 'M', 'R'], lea: ['S', 'S', 'R', 'S', 'S', 'S', 'R'] },
-      NOTIF: { on: { '0|0': 1, '0|1': 1, '1|0': 1, '1|1': 1, '2|0': 1, '2|1': 1, '3|0': 1, '3|1': 1, '4|0': 1 }, hour: '20 h' },
-      BIL: { cv: null, q: null }, ABS: {}, THR: 0,
-      LOG: [{ d: 'Hier', t: '17:40', who: 'Marc', w: 'Tâche « Compter la caisse de fermeture » assignée à Samir' }, { d: 'Hier', t: '16:05', who: 'Direction', w: 'Droit « Valider les tâches » accordé : Responsable' },
-        { t: '08:12', who: 'Direction', w: 'Tâche « Pétrir et cuire 80 baguettes » verrouillée (Procédure critique)' }, { t: '08:30', who: 'Marc', w: 'Tâche « Dresser la vitrine du matin » assignée à Julie' },
-        { t: '09:05', who: 'Direction', w: 'Objectif « Marge annuelle de la boulangerie » visible pour : Direction' }]
+      MOD: { v: 1, items: [], sites: {}, local: {} }, CERT: [], ESC: { delay: 2, grp: 1 }, PLAN: {}, NOTIF: { on: {}, hour: '20 h' }, BIL: {}, ABS: {}, THR: 0, LOG: []
     };
   }
+  // Un ancien document d'exemple (drapeau seed) est lu comme vide.
+  function isEmpty() { return !P.length && !ENT.length && !T.length; }
   function setDoc(d) {
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = d.PERM; MOD = d.MOD; CERT = d.CERT; ESC = d.ESC; PLAN = d.PLAN; NOTIF = d.NOTIF; BIL = d.BIL; LOG = d.LOG; ABS = d.ABS || {}; THR = d.THR || 0; SEED = !!d.seed;
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = d.PERM; MOD = d.MOD; CERT = d.CERT; ESC = d.ESC; PLAN = d.PLAN; NOTIF = d.NOTIF; BIL = d.BIL; LOG = d.LOG; ABS = d.ABS || {}; THR = d.THR || 0;
   }
-  function docOut() { return { v: 1, seed: SEED, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, MOD: MOD, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, 200), ABS: ABS, THR: THR }; }
+  function docOut() { return { v: 1, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, MOD: MOD, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, 200), ABS: ABS, THR: THR }; }
 
   // ---------- réseau : chargement, enregistrement débattu ----------
   var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '', act: null };
@@ -103,7 +70,7 @@
       if (!x.ok) { NET.error = x.status >= 500 ? 'Serveur en redémarrage. Réessayez dans un instant.' : (x.d && x.d.error) || 'Erreur serveur.'; return draw(); }
       var doc = x.d.doc && typeof x.d.doc === 'object' && Array.isArray(x.d.doc.P) ? x.d.doc : null;
       if (NET.act !== ACT.cur) { NET.loaded = false; return load(); } // l'activité a changé pendant le chargement
-      setDoc(doc || seed()); NET.version = x.d.version || 0; NET.saved = doc ? JSON.stringify(docOut()) : ''; NET.loaded = true;
+      setDoc(doc && !doc.seed ? doc : emptyDoc()); NET.version = x.d.version || 0; NET.saved = doc && !doc.seed ? JSON.stringify(docOut()) : ''; NET.loaded = true;
       if (!S.stack.length) resetView('grp');
       draw();
     }, function () { NET.loading = false; NET.error = 'Connexion impossible. Réessayez.'; draw(); });
@@ -309,8 +276,7 @@
     return head('Réglages du module', '', 1) + bt('Organisation') + gl(gr(null, 'Vocabulaire et organisation', 'Niveaux, postes, sections', 'go:voc') + gr(null, 'Modèle de journée type', 'Tâches communes · version ' + MOD.v, 'go:modele') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu')) +
       gl(gr(null, 'Objectifs', 'Du groupe aux sites · ' + OB.filter(seeObj).length, 'go:obj')) + bt('Suivi et conformité') + gl(gr(null, 'Formation et conformité', CERT.length + ' certificats suivis', 'go:formation')) +
       gl(gr(null, 'Journal des changements', LOG.length + ' entrées · exportable', 'go:journal') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs')) +
-      bt('Alertes et règles') + gl(gr(null, 'Escalade des incidents', 'Délai : ' + ESC.delay + ' h', 'go:escalade') + gr(null, 'Seuil de retard', ['Dès le retard', 'Après 1 h', 'Après 2 h'][THR], 'thrm')) +
-      (SEED ? '<div class="hint">Données d’exemple : ce module est présenté avec une boulangerie fictive à deux sites. Vos changements sont enregistrés dans votre compte.</div>' : '');
+      bt('Alertes et règles') + gl(gr(null, 'Escalade des incidents', 'Délai : ' + ESC.delay + ' h', 'go:escalade') + gr(null, 'Seuil de retard', ['Dès le retard', 'Après 1 h', 'Après 2 h'][THR], 'thrm'));
   }
   function apercu() {
     var L = [['grp', 'Direction du groupe', 'Toutes les entreprises'], ['ent', 'Direction d’entreprise', 'Les sites d’une entreprise'], ['resp', 'Responsable (Marc)', 'Son site seulement'], ['act', 'Acteur (Julie)', 'Ses tâches'], ['vis', 'Visionneur (Samir)', 'Lecture et cochage']];
@@ -455,6 +421,8 @@
       h = tousPage();
     } else if (!NET.loaded) {
       h = '<div class="mgState">' + (NET.error ? '<p class="hint">' + E(NET.error) + '</p>' + (/réservé|Allumez|éteint/.test(NET.error) ? '' : '<button class="btn btn-primary btnx" data-a="reload">Réessayer</button>') : '<p class="hint">Chargement…</p>') + '</div>';
+    } else if (isEmpty()) {
+      h = '<div class="mgState"><p class="hint">Aucune équipe pour l’instant. Les employés, les sites et les tâches de cette activité apparaîtront ici.</p></div>';
     } else {
       var f = PAGES[cur().p] || group, body = '';
       try { body = f(); } catch (e) { body = '<div class="mgState"><p class="hint">Cet écran n’a pas pu s’afficher.</p><button class="btn btn-primary btnx" data-a="reset">Revenir à l’accueil</button></div>'; }

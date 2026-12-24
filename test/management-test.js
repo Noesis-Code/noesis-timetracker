@@ -92,6 +92,23 @@ const T = makeCounter(); const assert = T.assert;
     assert(has(ent.id) === 2 && has(other.id) === 0, 'lignes présentes avant suppression');
     deleteAccountData(db.prepare('SELECT * FROM users WHERE id = ?').get(ent.id));
     assert(has(ent.id) === 0, 'suppression du compte : les documents sont effacés');
+
+    // Loi 25 : les sauvegardes vident les tables Management dans l'instantané (la base vivante reste intacte).
+    const SECRET = 'EmployeFictifLoi25Zq7';
+    assert((await other.c.put('/api/management', { activityId: other.activityId, doc: { P: [{ n: SECRET }] }, baseVersion: 0 })).status === 200, 'document témoin enregistré');
+    db.prepare("INSERT OR REPLACE INTO management_docs (userId, doc, version, updatedAt) VALUES (?, ?, 1, ?)").run(other.id, JSON.stringify({ P: [{ n: SECRET }] }), new Date().toISOString());
+    const fs = require('fs'), path = require('path'), backup = require('../server/lib/backup');
+    const snap = path.join(s.dir, 'instantane-management.db');
+    await backup.snapshotDatabase(snap);
+    assert(fs.readFileSync(snap).toString('utf8').includes(SECRET), 'témoin : l’instantané brut contient le document');
+    backup.scrubHoraireTables(snap);
+    assert(!fs.readFileSync(snap).toString('utf8').includes(SECRET), 'instantané nettoyé : aucune trace des documents Management');
+    const { DatabaseSync } = require('node:sqlite');
+    const cc = new DatabaseSync(snap, { readOnly: true });
+    assert(cc.prepare('SELECT COUNT(*) n FROM management_act_docs').get().n === 0 && cc.prepare('SELECT COUNT(*) n FROM management_docs').get().n === 0, 'tables Management présentes et vides dans la copie');
+    assert(cc.prepare('SELECT COUNT(*) n FROM users WHERE id = ?').get(other.id).n === 1, 'les autres données restent dans la copie');
+    cc.close();
+    assert(has(other.id) === 1, 'base vivante intacte');
   } catch (e) {
     T.failed++; console.log('  FAIL exception : ' + (e && e.stack || e));
   } finally {

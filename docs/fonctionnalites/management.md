@@ -15,7 +15,7 @@ Décision de Gaspard, déc. 2026. Maquette interactive v9 portée dans `public/j
 ## Données (Loi 25)
 - Un document JSON par (compte, activité) : table `management_act_docs` (userId, activityId, doc, version), 1 Mo au plus, version de base (409 si périmée). Routes : `GET /api/management?activityId=`, `PUT /api/management { activityId, doc, baseVersion }` ; 403 `management_off` si l'activité n'a pas l'interrupteur, 403 si compte non entreprise.
 - Ancienne table `management_docs` (un document par compte, avant le 16 déc.) : reprise par la première activité qui enregistre, puis la ligne est effacée.
-- Supprimé avec le compte ou l'activité, exporté par activité (clé `management` de l'export). Les sauvegardes ne purgent pas ces tables (à décider avant `main`).
+- Supprimé avec le compte ou l'activité, exporté par activité (clé `management` de l'export). Sauvegardes : ces deux tables sont vidées dans l'instantané envoyé à R2 (`scrubHoraireTables` de `server/lib/backup.js`, comme les tables Horaire) ; la base vivante est intacte, une base restaurée démarre avec un module Management vide.
 
 ## Limites
-Données d'exemple (boulangerie) créées dans un compte réel à la première modification ; pas de création de groupe, d'entreprise ni de site ; les rôles Responsable / Acteur / Visionneur ne sont qu'un aperçu ; invitations et rappels = messages d'interface seulement. Tests : `test/management-test.js`.
+Aucune donnée d’exemple (retirée en déc. 2026) : une activité sans document affiche un état vide (« Aucune équipe pour l’instant ») avec un document vide valide ; un ancien document d’exemple (drapeau `seed`) est lu comme vide. Pas de création de groupe, d'entreprise ni de site ; les rôles Responsable / Acteur / Visionneur ne sont qu'un aperçu ; invitations et rappels = messages d'interface seulement. Tests : `test/management-test.js`.
