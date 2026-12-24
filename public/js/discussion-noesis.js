@@ -173,17 +173,26 @@
     scrollEnd();
   }
   function stopWait() { if (waitTick) { window.clearInterval(waitTick); waitTick = null; } if (waitEl && waitEl.parentNode) waitEl.remove(); waitEl = null; waitT0 = 0; }
-  function appliquerModeles(list) { // une réponse arrivée pendant l'absence remplit quand même la fiche (une seule fois par réponse)
-    if (volet !== 'graphique' || !modeles) return;
-    var last = 0; try { last = Number(sessionStorage.getItem('dnModeleApplied')) || 0; } catch (e) { last = 0; }
+  // Une réponse qui arrive pendant l'absence applique quand même ses effets (modèle créé par le serveur : on le montre ; variable : enregistrée), une seule fois :
+  // au départ on note le dernier message connu (attendu), au retour on applique ce qui est plus récent.
+  var attendu = null;
+  function appliquerNouveaux(list) {
+    if (!attendu || attendu.volet !== volet) return;
+    var depuis = attendu.depuis, fini = false;
     list.forEach(function (m) {
-      if (m.role !== 'assistant' || !m.proposals || m.id <= last || Date.now() - new Date(m.createdAt).getTime() > 1800000) return;
-      m.proposals.forEach(function (p) { if (p.type === 'modele' && p.data) modeles.applique(p.data); });
-      try { sessionStorage.setItem('dnModeleApplied', String(m.id)); } catch (e) { /* stockage indisponible */ }
+      if (m.role !== 'assistant' || !(m.id > depuis)) return;
+      fini = true;
+      (m.proposals || []).forEach(function (p) {
+        if (p.type === 'modele' && p.data && TMT.objectifsTemps && TMT.objectifsTemps.rafraichir) { TMT.objectifsTemps.rafraichir(); if (p.data.id && p.status === 'done' && p.data.nouveau !== false) ouvrirModele(p.data.id); }
+        if (p.type === 'variable' && p.data) creerVariable(p.data);
+      });
     });
+    if (fini) attendu = null;
   }
+  function dernierId(list) { return list.reduce(function (n, m) { return Math.max(n, Number(m.id) || 0); }, 0); }
+  var listeCourante = [];
   function draw(list) {
-    ui.thread.textContent = '';
+    listeCourante = list; ui.thread.textContent = '';
     list.forEach(function (m) { ui.thread.appendChild(bubble(m)); });
     if (waitT0) startWait(Date.now() - waitT0);
     scrollEnd();
@@ -195,7 +204,7 @@
       if (v !== volet) return;
       var list = r.messages || [];
       if (r.pendingMs == null) { stopWait(); busy = false; ui.send.disabled = false; } else { busy = true; ui.send.disabled = true; if (!waitT0) waitT0 = Date.now() - r.pendingMs; }
-      draw(list); appliquerModeles(list);
+      draw(list); appliquerNouveaux(list);
       if (r.pendingMs != null) pollT = window.setTimeout(function () { if (v === volet && ui && !ui.root.classList.contains('hidden')) refresh().catch(function () { /* nouvel essai au prochain tour */ }); }, 2000);
     });
   }
@@ -243,25 +252,16 @@
     busy = true; ui.send.disabled = true;
     var empty = ui.thread.querySelector('.dnEmpty'); if (empty) empty.remove();
     var sent = files.slice(), sv = volet;
+    attendu = { volet: sv, depuis: dernierId(listeCourante) };
     ui.thread.appendChild(bubble({ role: 'user', text: t, files: sent.map(function (f) { return { name: f.name }; }) })); startWait(0);
     ui.text.value = ''; fit(); files = []; drawChips();
-<<<<<<< HEAD
-    TMT.api('POST', '/api/discussion-noesis', { volet: volet, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: (volet === 'graphique' && modeles) ? modeles.snapshot() : undefined }).then(function (r) {
-      wait.remove();
-      if (r.messages && r.messages[1]) { ui.thread.appendChild(bubble(r.messages[1])); scrollEnd(); ((r.messages[1].proposals) || []).forEach(function (p) { if (p.type === 'modele' && p.data && TMT.objectifsTemps && TMT.objectifsTemps.rafraichir) { TMT.objectifsTemps.rafraichir(); if (p.data.id && p.status === 'done' && p.data.nouveau !== false) ouvrirModele(p.data.id); /* un modèle tout juste créé s'affiche tout de suite sur le graphique */ } if (p.type === 'variable' && p.data) creerVariable(p.data); }); } // le modèle est déjà enregistré par le serveur : on rafraîchit la Bibliothèque
-      else if (r.messages && r.messages[0]) { /* pas de réponse : l'avis s'affiche */ }
-      if (r.notice) notice(r.notice);
-    }, function (e) { wait.remove(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); })
-      .then(function () { busy = false; ui.send.disabled = false; });
-=======
-    TMT.api('POST', '/api/discussion-noesis', { volet: sv, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: (sv === 'graphique' && modeles) ? modeles.snapshot() : undefined }).then(function (r) {
+    TMT.api('POST', '/api/discussion-noesis', { volet: sv, text: t, files: sent, tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } })(), modele: undefined }).then(function (r) {
       busy = false; ui.send.disabled = false;
       if (sv !== volet) return; // on est ailleurs : la réponse est déjà enregistrée, elle s'affichera au retour
       stopWait();
       if (ui.root.classList.contains('hidden')) return; // fenêtre fermée : même chose, à la réouverture
       return refresh().then(function () { if (r.notice) notice(r.notice); }); // l'historique du serveur fait foi ; la fiche se remplit ; rien n'est enregistré
     }, function (e) { busy = false; ui.send.disabled = false; if (sv !== volet) return; stopWait(); notice((e && e.message) || tr('Envoi impossible pour l’instant.')); });
->>>>>>> aa21fdd9 (Discussion avec Noèsis : chrono discret pendant l'attente (mm:ss), le tour va jusqu'au bout sur le serveur même si le client part, reprise à la réouverture (historique + marqueur en cours, sondage 2 s))
   }
 
   // Noèsis crée une variable de la Bibliothèque (nom, unité, valeur d'aujourd'hui) : enregistrée tout de suite, comme à la main.
@@ -273,12 +273,7 @@
   // Pastille déroulante : passer à la discussion d'un autre volet (la même Noèsis, un fil par volet).
   function allerVolet(k) {
     volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k === 'temps-capital' ? origine : k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));
-<<<<<<< HEAD
-    ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = '';
-=======
     ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = ''; stopWait(); window.clearTimeout(pollT);
-    paged(k === 'graphique');
->>>>>>> aa21fdd9 (Discussion avec Noèsis : chrono discret pendant l'attente (mm:ss), le tour va jusqu'au bout sur le serveur même si le client part, reprise à la réouverture (historique + marqueur en cours, sondage 2 s))
     refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
   }
   function show() {
