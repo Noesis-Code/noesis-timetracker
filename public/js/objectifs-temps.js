@@ -1028,6 +1028,10 @@
         var e = q[q.length - 1]; out += '<circle r="3" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" style="fill:' + col + '"/><text class="otTl" x="' + (e[0] - 6).toFixed(1) + '" y="' + (e[1] - 8).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:' + col + '">' + (function (v) { return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); })(x.pts[x.pts.length - 1].v) + (x.u ? ' ' + x.u : '') + '</text>';
       }
     });
+    (function () { // axe Y : graduations « rondes » avec leur valeur (dans le cadre, à gauche : jamais coupé) ; l'unité est écrite en haut de l'axe
+      var raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), nf = raw / mag, stp = (nf <= 1 ? 1 : nf <= 2 ? 2 : nf <= 5 ? 5 : 10) * mag;
+      for (var v = Math.ceil(lo / stp) * stp, n = 0; v <= hi + 1e-9 && n < 12; v += stp, n++) { var yy = bot - (bot - top) * ((v - lo) / (hi - lo)); out += '<line class="otGridH" x1="' + c.pL.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/><text class="otTl" x="' + (c.pL + 3).toFixed(1) + '" y="' + (yy - 3).toFixed(1) + '" font-size="10" text-anchor="start">' + (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v)) + '</text>'; }
+    })();
     buts.forEach(function (g) { var yy = bot - (bot - top) * ((g.v - lo) / (hi - lo)); out += '<line class="otGoalLn" x1="' + c.pL.toFixed(1) + '" x2="' + c.xR.toFixed(1) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="4 4" style="stroke:var(--good)"/><text class="otTl" x="' + (c.xR - 4).toFixed(1) + '" y="' + (yy - 5).toFixed(1) + '" font-size="10" text-anchor="end" style="fill:var(--good)">' + tr('But') + ' ' + (Math.abs(g.v) >= 100 ? Math.round(g.v).toLocaleString('fr-CA') : fmtA(g.v)) + (g.u ? ' ' + String(g.u).replace(/[<>&"]/g, '') : '') + '</text>'; });
     var us = []; ser.forEach(function (x) { if (x.u && us.indexOf(x.u) < 0) us.push(x.u); });
     if (us.length) out += '<text class="otTl" x="' + (c.pL + 4).toFixed(1) + '" y="' + (top - 6).toFixed(1) + '" font-size="10" text-anchor="start" style="fill:var(--text-light)">' + us.join(' · ').replace(/[<>&"]/g, '') + '</text>'; // axe Y : l'unité de la variable tracée (l'axe X est le temps)
@@ -1059,7 +1063,8 @@
     }
     entete(ed.etape()); barre(ed.etape());
   }
-  function showScenario(m) { scPut(m); kick(); } // « Afficher au graphique » depuis la fenêtre Noèsis
+  function showScenario(m) { scPut(m); kick(); }
+  function afficherModele(m) { closeAll(); if (m && m.id) { st.modeles = st.modeles || []; if (!st.modeles.some(function (x) { return x.id === m.id; })) st.modeles.push(m); } showScenario(m); } // « Ouvrir le modèle » (carte de la Discussion) : tout se ferme et le graphique montre le modèle // « Afficher au graphique » depuis la fenêtre Noèsis
 
   // Feuille Paramètres (toucher la mesure) : les valeurs de l'activité affichée pour cette mesure, une ligne par objectif. Prévision : curseurs (le tracé bouge en direct, en mémoire) ; Analyse : lecture seule.
   function paramRows() {
@@ -1195,5 +1200,5 @@
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)
   function tryPre() { if (st.loaded || pre > 8) return; pre += 1; var p = null; try { p = TMT.getProfile && TMT.getProfile(); } catch (e) { p = null; } if (p && p.id && !st.shown) { if (!st.born) initState(); load(); } window.setTimeout(tryPre, 3000); }
   window.setTimeout(tryPre, 2000);
-  TMT.objectifsTemps = { rafraichir: function () { fetchMes(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); }, openModels: modLibrary, showScenario: showScenario, tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
+  TMT.objectifsTemps = { rafraichir: function () { fetchMes(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); }, openModels: modLibrary, showScenario: showScenario, afficherModele: afficherModele, tip: function () { return chTip; }, show: show, prepare: prepare, hide: hide, isShown: function () { return st.shown; }, setParam: setParam, toggleActivity: togAct, closeSheet: closeSheet, state: function () { return st; }, model: function () { return { lanes: lanes, vmax: vmax, hits: hits }; }, redraw: draw, svg: function () { return lastSvg; }, geo: function () { return geo; } };
 })();

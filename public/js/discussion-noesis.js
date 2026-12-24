@@ -108,14 +108,14 @@
     hide(); if (b) b.click();
     if ((cible === 'modeles' || cible === 'nouveau_modele') && TMT.objectifsTemps && TMT.objectifsTemps.openModels) window.setTimeout(function () { TMT.objectifsTemps.openModels(); }, 500); // les modèles vivent dans la Bibliothèque du Graphique (à gauche de la Discussion) : on y conduit
   }
-  function ouvrirModele(id) { // le modèle s'ouvre sur le graphique avec ses courbes (le graphique est celui de ce volet)
-    return TMT.api('GET', '/api/objectifs/modeles').then(function (l) { var mo = (Array.isArray(l) ? l : []).filter(function (x) { return x.id === id; })[0]; if (mo && TMT.objectifsTemps && TMT.objectifsTemps.showScenario) { var go = function () { TMT.objectifsTemps.showScenario(mo); }; if (TMT.objectifsTemps.rafraichir) TMT.objectifsTemps.rafraichir(); go(); } }).catch(function () { /* la Bibliothèque reste accessible */ });
+  function ouvrirModele(id, fermer) { // le modèle s'ouvre sur le graphique avec ses courbes (le graphique est celui de ce volet)
+    return TMT.api('GET', '/api/objectifs/modeles').then(function (l) { var mo = (Array.isArray(l) ? l : []).filter(function (x) { return x.id === id; })[0]; if (mo && TMT.objectifsTemps && TMT.objectifsTemps.showScenario) { var go = function () { TMT.objectifsTemps.showScenario(mo); }; if (fermer && TMT.objectifsTemps.afficherModele) TMT.objectifsTemps.afficherModele(mo); else { if (TMT.objectifsTemps.rafraichir) TMT.objectifsTemps.rafraichir(); go(); } } }).catch(function () { /* la Bibliothèque reste accessible */ });
   }
   function proposal(m, p, i) {
     var box = el('div', 'dnProp'); box.appendChild(el('div', 'dnPropTitle', tr(p.titre || '')));
     if (p.avant) { var a = el('div', 'dnPropRow'); a.appendChild(el('span', 'dnPropLbl', tr('Avant'))); a.appendChild(el('span', '', tr(p.avant))); box.appendChild(a); }
     var n = el('div', 'dnPropRow'); n.appendChild(el('span', 'dnPropLbl', tr(p.avant ? 'Après' : p.type === 'aller' ? 'Aller à' : 'Contenu'))); n.appendChild(el('span', '', p.apres || '')); box.appendChild(n);
-    if (p.status === 'done' && p.type === 'modele' && p.data && p.data.id) { var ou = el('button', 'dnBtn', tr('Ouvrir le modèle')); ou.type = 'button'; ou.addEventListener('click', function () { ouvrirModele(p.data.id); }); box.appendChild(ou); }
+    if (p.status === 'done' && p.type === 'modele' && p.data && p.data.id) { var ou = el('button', 'cmpBtn dnOuvrir', tr('Ouvrir le modèle')); ou.type = 'button'; ou.addEventListener('click', function () { ouvrirModele(p.data.id, true); }); box.appendChild(ou); }
     if (p.status === 'done') { box.appendChild(el('div', 'dnPropState', tr(p.type === 'aller' ? 'Ouvert' : p.type === 'modele' ? 'Modèle créé : il est dans la Bibliothèque' : p.type === 'variable' ? 'Variable créée : elle est dans la Bibliothèque' : 'Enregistré'))); return box; }
     if (p.status === 'refused') { box.appendChild(el('div', 'dnPropState', tr('Refusé'))); return box; }
     var row = el('div', 'dnPropBtns'), ok = el('button', 'dnBtn', tr(p.type === 'aller' ? 'Ouvrir' : 'Valider')), no = el('button', 'dnBtn dnBtnNo', tr('Refuser'));
