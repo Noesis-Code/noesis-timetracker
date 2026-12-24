@@ -13,3 +13,4 @@
 .cbTitle { margin: 0 0 -8px; } /* R41 : 8 px sous le titre de bloc */
 #tab-compta .cbMark { padding: 8px 16px; min-height: 56px; cursor: pointer; }
 .cbMark > .comptaLineMain { flex: 1 1 auto; }
+.cbReelBlock { margin-top: 16px; min-width: 0; } /* bloc « Prévu contre réel » sous l’état des résultats */

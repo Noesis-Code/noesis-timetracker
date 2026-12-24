@@ -128,10 +128,51 @@ const T = makeCounter(); const assert = T.assert;
     // limite de mois : dernier jour du mois (tout le budget restant tombe ce jour-là) et premier jour
     await put({ month: '2026-11', lines: [{ account: '6400', cents: 12000 }] });
     const last = B.treasury(u.id, A, '2026-11-30');
-    assert(last.budgetRemaining === 3000 && last.weeks[0].outflow >= 3000 && last.today === '2026-11-30', 'dernier jour du mois : le budget restant de novembre (12 000 - 9 000 de réel = 3 000 cents) tombe ce jour-là');
+    assert(last.budgetMonths[0].month === '2026-11' && last.budgetMonths[0].cents === 3000 && last.weeks[0].outflow >= 3000 && last.today === '2026-11-30', 'dernier jour du mois : le budget restant de novembre (12 000 - 9 000 de réel = 3 000 cents) tombe ce jour-là');
     const first = B.treasury(u.id, A, '2026-12-01');
     assert(first.budgetRemaining === 30000 && first.weeks[0].from === '2026-12-01', 'premier jour du mois : le budget de décembre s’applique en entier');
     await put({ month: '2026-11', lines: [{ account: '6400', cents: 9000 }, { account: '6200', cents: 6000 }] });
+
+    // ----- Prévu contre réel dans Résultats (24 déc. 2026) : /api/compta/budget-vs-actual, mêmes calculs que la page Budget -----
+    const bva = async (qs, aid, who) => (await (who || c).get(q('budget-vs-actual?' + qs, aid))).body;
+    const rn = await bva('gran=month&ref=2026-11-15');
+    assert(rn.estimate === true && rn.months === 1 && rn.categories.map((x) => x.account).join() === '6200,6400' && rn.categories[0].budget === 6000 && rn.categories[0].actual === 8000 && rn.categories[0].gap === 2000 && rn.categories[0].gapPct === 33 && rn.categories[0].position === 'above' && rn.categories[1].gap === 0 && rn.categories[1].position === 'on', 'Résultats, novembre : seules les charges budgétées, prévu 60 $ / réel 80 $ = +20 $ (+33 %) ; fournitures à égalité');
+    assert(rn.totals.budget === 15000 && rn.totals.actual === 17000 && rn.totals.gap === 2000 && rn.totals.gapPct === 13, 'Résultats, novembre : totaux des charges budgétées');
+    const nv = (await c.get(q('budget?month=2026-11'))).body;
+    assert(rn.categories.every((x) => cat(nv, x.account).budget === x.budget && cat(nv, x.account).actual === x.actual && cat(nv, x.account).gap === x.gap), 'mêmes chiffres que la page Budget (une seule logique)');
+    const rd = await bva('month=2026-12');
+    assert(rd.categories.map((x) => x.account).join() === '6100,6300,6400' && cat(rd, '6300').gap === -20000 && cat(rd, '6300').position === 'below' && cat(rd, '6400').gapPct === -100 && !cat(rd, '4000') && rd.totals.budget === 150000 && rd.totals.actual === 100000 && rd.totals.gap === -50000, 'Résultats, décembre : écarts exacts, ventes exclues');
+    const ry = await bva('gran=year&ref=2026-06-01');
+    assert(ry.months === 12 && cat(ry, '6200').budget === 6000 && cat(ry, '6100').budget === 100000 && ry.totals.budget === 165000, 'Résultats, année : somme des mois entiers budgétés');
+    assert((await bva('gran=week&ref=2026-11-15')).categories.length === 0 && (await bva('gran=day&ref=2026-11-15')).categories.length === 0 && (await bva('gran=month&ref=2026-08-10')).categories.length === 0, 'sans mois entier ou sans budget : aucune catégorie (le bloc n’apparaît pas)');
+    const ro = await bva('gran=month&ref=2026-12-10', OA, o.c);
+    assert(ro.categories.length === 1 && ro.categories[0].account === '6100' && ro.categories[0].budget === 7 && ro.categories[0].actual === 0 && cat(rd, '6100').budget === 100000, 'autre compte : son seul budget (7 cents), ni le mien ni mon réel');
+    assert((await c.get(q('budget-vs-actual?gran=month&ref=2026-12-10', OA))).status === 403 && (await c.get('/api/compta/budget-vs-actual?gran=month&ref=2026-12-10')).status === 400 && (await c.get(q('budget-vs-actual?gran=mois&ref=2026-12-10'))).status === 400 && (await client(s.base).get(q('budget-vs-actual?month=2026-12'))).status === 401, 'prévu contre réel : 403 autre activité, 400 sans activité ou période invalide, 401 sans session');
+    await c.put('/api/activities/' + A, { userId: u.id, comptaOn: false });
+    assert((await c.get(q('budget-vs-actual?month=2026-12'))).status === 403, 'Comptabilité éteinte : 403');
+    await c.put('/api/activities/' + A, { userId: u.id, comptaOn: true });
+
+    // ----- Trésorerie avec le budget des mois suivants : pas de double compte (aujourd'hui injecté : 2026-12-15) -----
+    const e = await newUser(s.base, 'bud5'); await e.c.put('/api/activities/' + e.activityId, { userId: e.id, comptaOn: true });
+    const E = e.activityId, pe = (m, lines) => e.c.put('/api/compta/budget', { activityId: E, month: m, lines });
+    const ent = async (b) => { const r = await entry(e.c, E, Object.assign({ type: 'ach', paid: false }, b)); if (r.status !== 200) throw new Error('saisie refusée : ' + JSON.stringify(r.body)); };
+    await pe('2026-12', [{ account: '6400', cents: 60000 }, { account: '6200', cents: 30000 }, { account: '4000', cents: 900000 }]);
+    await pe('2027-01', [{ account: '6400', cents: 31000 }, { account: '6200', cents: 10000 }, { account: '4000', cents: 900000 }]);
+    await pe('2027-03', [{ account: '6400', cents: 99000 }]); // hors des 8 semaines : ignoré
+    await ent({ date: '2026-12-02', supplier: 'Papeterie A', category: '6400', amount: 10000, dueDate: '2027-01-10' }); // saisie en décembre (déjà dans le réel de décembre), à payer en janvier
+    await ent({ date: '2026-11-20', supplier: 'Papeterie B', category: '6400', amount: 5000, dueDate: '2027-01-10' });       // saisie en novembre, à payer en janvier : déduite du budget de janvier
+    const te = B.treasury(e.id, E, '2026-12-15');
+    const mDec = te.budgetMonths.find((x) => x.month === '2026-12'), mJan = te.budgetMonths.find((x) => x.month === '2027-01');
+    assert(mDec.cents === 80000 && mJan.cents === 26000 && te.budgetMonths.length === 3 && te.budgetMonths[2].cents === 0 && te.budgetRemaining === 106000, 'budget des mois à venir : décembre 600 - 100 déjà réalisés + 300 = 800 $ ; janvier 310 - 100 - 50 déjà dus (achats à payer) + 100 = 260 $');
+    assert(te.weeks.reduce((a2, w2) => a2 + w2.budget, 0) === 106000 && te.weeks.every((w2) => w2.budget >= 0 && w2.budget <= w2.outflow) && te.weeks.reduce((a2, w2) => a2 + w2.inflow, 0) === 0, 'toutes les semaines : budget estimé réparti sur les jours restants, jamais de ventes prévues à partir du budget (entrées à 0)');
+    const out = te.weeks.reduce((a2, w2) => a2 + w2.outflow, 0);
+    assert(out === 106000 + 15000, 'sorties totales = budget estimé 1 060 $ + achats à payer comptés une fois à leur échéance (150 $), pas deux');
+    assert(te.weeks[0].budget === Math.floor(80000 * 7 / 17) && te.weeks[0].outflow === te.weeks[0].budget, 'semaine 1 : 7 jours sur 17 restants de décembre (répartition uniforme, au cent près)');
+    const tj2 = B.treasury(e.id, E, '2027-01-20');
+    assert(tj2.budgetMonths[0].month === '2027-01' && tj2.budgetMonths[0].cents === 26000 && te.weeks.every((w2) => Number.isInteger(w2.budget)), 'montants en cents entiers ; le mois courant est traité comme les suivants');
+    const he = (await e.c.get(q('treasury', E))).body;
+    assert(Array.isArray(he.budgetMonths) && he.weeks.every((w2) => typeof w2.budget === 'number') && he.estimate === true, 'la route renvoie budgetMonths et le budget estimé de chaque semaine');
+    assert(B.treasury(o.id, OA, '2026-12-15').budgetRemaining === 7 && B.treasury(e.id, E, '2026-12-15').budgetRemaining === 106000, 'isolation : chaque compte ne voit que son budget (7 cents pour l’autre, 1 060 $ pour moi)');
 
     // ----- Seuil de rentabilité -----
     let be = B.breakeven(u.id, A, TODAY);
