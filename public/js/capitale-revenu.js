@@ -42,31 +42,32 @@
   }
   function step(dir) { if (R.loading || !R.data) return; R.ref = dir < 0 ? addDays(R.data.range.from, -1) : addDays(R.data.range.to, 1); load(); }
 
-  function header(d) {
+  function header(d, S, ops) {
+    S = S || R; ops = ops || { step: step, paint: paint, load: load };
     var box = el('header', 'capRevHead'), nav = el('div', 'cmpNav capRevNav');
     var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr('Période précédente'));
     var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr('Période suivante'));
     next.disabled = d.range.to >= isoOf(new Date());
     nav.appendChild(prev); nav.appendChild(el('span', 'cmpNavLabel', periodLabel(d.range, d.gran))); nav.appendChild(next);
-    prev.addEventListener('click', function () { step(-1); }); next.addEventListener('click', function () { step(1); });
+    prev.addEventListener('click', function () { ops.step(-1); }); next.addEventListener('click', function () { ops.step(1); });
     box.appendChild(nav);
-    if (d.activities.length > 1) box.appendChild(scope(d)); // une seule activité rémunératrice : rien à filtrer (R8)
+    if (d.activities.length > 1) box.appendChild(scope(d, S, ops)); // une seule activité rémunératrice : rien à filtrer (R8)
     return box;
   }
   // Filtre discret « Toutes les activités ▾ » : même menu que le choix d'activité de la Comptabilité (.tasksFilter*).
-  function scope(d) {
+  function scope(d, S, ops) {
     var box = el('div', 'tasksFilter capRevScope'), cur = null;
-    d.activities.forEach(function (a) { if (a.id === R.act) cur = a; });
-    var b = el('button', 'capRevScopeBtn'); b.type = 'button'; b.setAttribute('aria-expanded', R.scopeOpen ? 'true' : 'false');
-    b.appendChild(el('span', null, cur ? cur.name : tr('Toutes les activités'))); b.appendChild(el('span', 'capRevCaret', R.scopeOpen ? '▴' : '▾'));
-    b.addEventListener('click', function (e) { e.stopPropagation(); R.scopeOpen = !R.scopeOpen; paint(); });
+    d.activities.forEach(function (a) { if (a.id === S.act) cur = a; });
+    var b = el('button', 'capRevScopeBtn'); b.type = 'button'; b.setAttribute('aria-expanded', S.scopeOpen ? 'true' : 'false');
+    b.appendChild(el('span', null, cur ? cur.name : tr('Toutes les activités'))); b.appendChild(el('span', 'capRevCaret', S.scopeOpen ? '▴' : '▾'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); S.scopeOpen = !S.scopeOpen; ops.paint(); });
     box.appendChild(b);
-    if (R.scopeOpen) {
+    if (S.scopeOpen) {
       var panel = el('div', 'tasksFilterPanel cmpGlass capRevScopePanel');
       function choice(label, id, color) {
-        var r = el('button', 'tasksChoice' + (id === R.act ? ' on' : ''), label); r.type = 'button';
+        var r = el('button', 'tasksChoice' + (id === S.act ? ' on' : ''), label); r.type = 'button';
         if (color) { var dot = el('span', 'tasksDot'); dot.style.background = color; r.insertBefore(dot, r.firstChild); }
-        r.addEventListener('click', function (e) { e.stopPropagation(); R.scopeOpen = false; R.act = id; load(); paint(); });
+        r.addEventListener('click', function (e) { e.stopPropagation(); S.scopeOpen = false; S.act = id; ops.load(); ops.paint(); });
         panel.appendChild(r);
       }
       choice(tr('Toutes les activités'), null, '');
@@ -146,12 +147,77 @@
     sec.appendChild(el('p', 'capRevNote', tr('Estimation d’après les heures déjà faites : le montant définitif dépend de votre paie.')));
     return sec;
   }
+  // ---------- Historique de Capitale (lecture seule) : les seuls quarts rémunérés, avec leurs montants ----------
+  // Reprend la période, le filtre et les menus de Revenu (header/scope) ; le détail d'une ligne s'ouvre dans une fenêtre sans aucun champ. L'Historique du chrono reste l'endroit où l'on corrige.
   function openHistory() {
-    if (typeof TMT.switchTab === 'function') TMT.switchTab('chrono');
-    window.setTimeout(function () {
-      var panel = document.getElementById('chronoHistoryPanel'), head = document.getElementById('chronoHistoryHeader');
-      if (panel && head && panel.classList.contains('hidden')) head.click();
-    }, 250);
+    var K = C(), H = { gran: R.gran, ref: R.ref, act: R.act, scopeOpen: false, data: null, error: '', loading: false, seq: 0 };
+    var m = K.modal(tr('Historique'), function () { document.removeEventListener('click', away); });
+    m.card.classList.add('capHistWin');
+    function away() { if (H.scopeOpen) { H.scopeOpen = false; draw(); } }
+    document.addEventListener('click', away);
+    function hload() {
+      var n = ++H.seq; H.loading = true;
+      var q = '?x=1' + (H.gran ? '&gran=' + H.gran : '') + (H.ref ? '&ref=' + H.ref : '') + (H.act ? '&activityId=' + H.act : '');
+      return K.call('GET', '/api/capitale/history' + q).then(function (d) {
+        if (n !== H.seq) return; H.data = d; H.error = ''; H.loading = false; H.gran = d.gran; H.ref = H.ref || d.range.from; draw();
+      }, function (e) { if (n !== H.seq) return; H.error = e.message; H.loading = false; draw(); });
+    }
+    var ops = { paint: draw, load: hload, step: function (dir) { if (H.loading || !H.data) return; H.ref = dir < 0 ? addDays(H.data.range.from, -1) : addDays(H.data.range.to, 1); hload(); } };
+    function draw() {
+      var b = m.body; b.textContent = '';
+      if (H.error) { b.appendChild(el('p', 'msg comptaMsg', H.error)); return; }
+      if (!H.data) { b.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
+      var d = H.data, mon = d.revenueVisible === false ? Object.assign({}, K, { money: function () { return '••••'; } }) : K;
+      b.appendChild(header(d, H, ops));
+      d.totals.forEach(function (t, i) { // un bloc par devise (jamais d'addition de devises)
+        var card = el('div', 'capRevCard cmpGlass'), top = el('div', 'capRevCardTop');
+        top.appendChild(el('p', 'cmpBlockTitle', tr('Total') + (i ? ' · ' + t.currency : '')));
+        if (i === 0) top.appendChild(TMT.ui.dotsMenu(tr('Période'), GRANS.map(function (g) { return { label: tr(g[1]), onClick: function () { H.gran = g[0]; var today = isoOf(new Date()); H.ref = d.range.from <= today && today <= d.range.to ? today : d.range.from; hload(); } }; })));
+        card.appendChild(top);
+        var det = el('div', 'capRevDetail');
+        det.appendChild(detailRow(tr('Heures payées'), false, mon.dur(t.durationSeconds), ''));
+        det.appendChild(detailRow(tr('Pourboires'), true, mon.money(t.tipCents, t.currency), ''));
+        det.appendChild(detailRow(tr('Montant'), false, mon.money(t.totalCents, t.currency), ''));
+        card.appendChild(det); b.appendChild(card);
+      });
+      if (!d.shifts.length) { b.appendChild(el('p', 'comptaEmpty', tr('Aucun quart rémunéré sur cette période.'))); return; }
+      var list = null, day = '';
+      d.shifts.forEach(function (s) {
+        if (s.date !== day) { day = s.date; b.appendChild(el('p', 'cmpBlockTitle capHistDay', dayWord(s.date))); list = el('div', 'capList'); b.appendChild(list); }
+        var row = el('button', 'capHistRow cmpSepRow'); row.type = 'button';
+        var left = el('div', 'capSumLeft'); left.appendChild(el('b', null, s.activityName)); left.appendChild(el('span', 'capLight', hm(s.startTime) + ' – ' + hm(s.endTime) + ' · ' + mon.dur(s.durationSeconds)));
+        row.appendChild(left); row.appendChild(el('b', 'capSumAmt', mon.money(s.grossCents, s.currency)));
+        row.addEventListener('click', function () { openShiftDetail(s, mon); });
+        list.appendChild(row);
+      });
+      if (d.truncated) b.appendChild(el('p', 'capRevNote', tr('Affichage limité aux 500 quarts les plus récents.')));
+    }
+    draw(); hload();
+  }
+  function hm(iso) { return localParts(iso).t.slice(0, 5).replace('.', ':'); }
+  // Détail d'un quart rémunéré : lecture seule (aucun champ, aucun Enregistrer) ; la correction reste dans l'Historique du chrono.
+  function openShiftDetail(s, mon) {
+    var K = C(), w = K.modal(dayWord(s.date) + ' · ' + s.activityName, null), money = function (c) { return mon.money(c, s.currency); };
+    w.card.classList.add('capShift');
+    w.body.appendChild(el('p', 'capTotal', money(s.hasDeductions ? s.netCents : s.grossCents)));
+    w.body.appendChild(el('p', 'capLine capCenter', mon.dur(s.durationSeconds) + ' · ' + tr(s.hasDeductions ? 'net' : 'brut')));
+    var det = el('div', 'capRevDetail');
+    det.appendChild(detailRow(tr('Horaire'), false, hm(s.startTime) + ' – ' + hm(s.endTime), ''));
+    det.appendChild(detailRow(tr('Heures payées'), false, mon.dur(s.durationSeconds), ''));
+    det.appendChild(detailRow(tr('Taux'), false, money(s.hourlyCents) + '/h', s.wageManual ? tr('Corrigé à la main') : ''));
+    det.appendChild(detailRow(tr('Salaire'), false, money(s.wageCents), ''));
+    if (s.overtimeCents > 0) det.appendChild(detailRow(tr('Heures supplémentaires'), false, money(s.overtimeCents), ''));
+    if (s.tipCents > 0) det.appendChild(detailRow(tr('Pourboires'), true, money(s.tipCents), ''));
+    if (s.extraCents > 0) det.appendChild(detailRow(tr('Montant exceptionnel'), false, money(s.extraCents), ''));
+    if (s.vacationCents > 0) det.appendChild(detailRow(tr('Congés payés'), false, money(s.vacationCents), ''));
+    if (s.hasDeductions) {
+      det.appendChild(detailRow(tr('Brut'), false, money(s.grossCents), ''));
+      s.deductions.forEach(function (r) { det.appendChild(detailRow(r.name, false, '−' + money(r.cents), '')); });
+      det.appendChild(detailRow(tr('Net'), false, money(s.netCents), ''));
+    }
+    var pp = s.paidOn ? parts(s.paidOn) : null;
+    det.appendChild(detailRow(tr('Statut'), false, tr(s.status === 'confirmed' ? 'confirmé' : 'provisoire'), pp ? tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) : ''));
+    w.body.appendChild(det);
   }
   function paint() {
     if (!R.host) return;

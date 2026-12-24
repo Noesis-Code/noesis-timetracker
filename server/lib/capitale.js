@@ -237,6 +237,50 @@ function revenue(userId, q, tz) {
   return { gran, range, activityId, activities, blocks, forecast: sal.forecast(userId, isoDateOf(new Date(), tz), activityId), revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false }; // lot 5 : « Visibilité du revenu » (montants masqués sur la page Revenu si éteint)
 }
 
+// ---- Historique de Capitale (lecture seule) ----
+// Les seuls quarts rémunérés (capitale_shifts d'une activité rémunératrice active) d'une période, du plus récent au plus ancien, avec leur détail (heures supplémentaires, congés payés,
+// retenues, net, statut). Mêmes période, filtre, calculs et arrondis que revenue() : le total d'une devise = le total de Revenu. Un bloc de totaux PAR devise ; plafond de lignes renvoyées.
+const HISTORY_MAX = 500;
+function history(userId, q, tz) {
+  q = q || {};
+  const gran = q.gran || require('./capitale-reglages').getPrefs(userId).period;
+  if (!GRANS.includes(gran)) throw new CapitaleError(400, 'Période invalide.');
+  const ref = q.ref || isoDateOf(new Date(), tz);
+  if (!DATE_RE.test(ref) || isNaN(new Date(ref + 'T12:00:00Z')) || new Date(ref + 'T12:00:00Z').toISOString().slice(0, 10) !== ref || ref < '2000-01-01' || ref > '2099-12-31') throw new CapitaleError(400, 'Date invalide.');
+  const activityId = q.activityId ? activityIdOf(q.activityId) : null;
+  const range = rangeOf(gran, ref);
+  const settings = listSettings(userId).filter((s) => s.enabled);
+  const names = {};
+  db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id AND m.userId = ? WHERE a.active = 1').all(userId).forEach((a) => { names[a.id] = a.name; });
+  const activities = settings.map((s) => ({ id: s.activityId, name: names[s.activityId] || '', currency: s.currency }));
+  if (activityId && !activities.some((a) => a.id === activityId)) throw new CapitaleError(404, 'Activité rémunératrice introuvable.');
+  syncShifts(userId, { from: range.from, to: range.to, activityId });
+  const where = ['s.userId = ?', 'e.isoDate >= ?', 'e.isoDate <= ?']; const args = [userId, range.from, range.to];
+  if (activityId) { where.push('e.activityId = ?'); args.push(activityId); }
+  const rows = db.prepare(`${shiftSql} WHERE ${where.join(' AND ')} ORDER BY e.startTime DESC, s.id DESC`).all(...args).map(shiftView);
+  const sal = require('./capitale-salarie'), adjOf = {}, retOf = {};
+  rows.forEach((s) => {
+    if (!adjOf[s.activityId]) { adjOf[s.activityId] = sal.adjustments(userId, s.activityId, range.from, range.to); retOf[s.activityId] = sal.retenuesOf(userId, s.activityId); }
+  });
+  const payouts = db.prepare("SELECT activityId, currency, payDate, periodFrom, periodTo FROM capitale_payouts WHERE userId = ? AND status = 'confirmed' AND periodTo >= ? AND periodFrom <= ?").all(userId, range.from, range.to);
+  const byCur = {};
+  const items = rows.map((s) => {
+    const x = adjOf[s.activityId].get(s.timeEntryId) || { overtimeCents: 0, vacationCents: 0 }, gross = s.totalCents + x.overtimeCents + x.vacationCents;
+    const am = sal.amountsOf({ wage: gross }, retOf[s.activityId]); // mêmes retenues que Revenu (appliquées sur le brut)
+    const confirmed = s.status === 'confirme' || s.status === 'confirmed';
+    const p = confirmed ? payouts.filter((o) => o.activityId === s.activityId && o.currency === s.currency && o.periodFrom <= s.date && s.date <= o.periodTo).map((o) => o.payDate).sort().pop() : null;
+    const t = byCur[s.currency] || (byCur[s.currency] = { currency: s.currency, totalCents: 0, durationSeconds: 0, tipCents: 0, shifts: 0 });
+    t.totalCents += gross; t.durationSeconds += s.durationSeconds; t.tipCents += s.tipCents; t.shifts += 1;
+    return {
+      timeEntryId: s.timeEntryId, activityId: s.activityId, activityName: s.activityName, date: s.date, startTime: s.startTime, endTime: s.endTime, durationSeconds: s.durationSeconds,
+      currency: s.currency, hourlyCents: s.hourlyCents, wageManual: s.wageManual, wageCents: s.wageCents, overtimeCents: x.overtimeCents, tipCents: s.tipCents, extraCents: s.extraCents, vacationCents: x.vacationCents,
+      grossCents: gross, hasDeductions: am.deductions.length > 0, deductions: am.deductions, deductionsCents: am.deductionsCents, netCents: am.net.total,
+      status: confirmed ? 'confirmed' : 'provisional', paidOn: p || null,
+    };
+  });
+  return { gran, range, activityId, activities, totals: Object.keys(byCur).sort().map((k) => byCur[k]), shifts: items.slice(0, HISTORY_MAX), truncated: items.length > HISTORY_MAX, revenueVisible: require('./capitale-reglages').getPrefs(userId).revenueVisible !== false };
+}
+
 function ownedEntry(userId, entryId) {
   const e = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(entryId);
   if (!e || e.userId !== userId) throw new CapitaleError(404, 'Quart introuvable.');
@@ -289,4 +333,4 @@ function editShift(userId, entryId, body, tz) {
 
 // Export Loi 25 : lu directement par server/lib/dataexport.js (clé « capitale »).
 
-module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, enablePaid, syncShifts, listShifts, revenue, getShift, saveAmounts, editShift };
+module.exports = { CapitaleError, CURRENCIES, wageOf, tipOf, computeShift, getSettings, listSettings, saveSettings, enablePaid, syncShifts, listShifts, revenue, history, getShift, saveAmounts, editShift };
