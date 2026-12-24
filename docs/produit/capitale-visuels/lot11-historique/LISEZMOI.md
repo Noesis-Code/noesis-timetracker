@@ -8,6 +8,7 @@ R30 : plan visuel = cette demande, feu vert général d'Émilien sur Capitale re
 - `02` : AVANT = cible de l'ancien bouton, l'Historique du Chrono (toutes les entrées). Il est conservé tel quel, montants des quarts compris.
 - `03` : APRÈS = nouvel Historique de Capitale : période ‹ ›, filtre « Toutes les activités », totaux (heures payées, pourboires, montant), quarts rémunérés groupés par jour.
 - `04` : détail d'un quart en lecture seule (horaire, heures payées, taux, salaire, puis, si présents : heures supplémentaires, pourboires, exceptionnel, congés payés, brut/retenues/net ; statut).
+- `05`, `06` : menu ⋮ « Période » ouvert, hors fenêtre (Revenu, inchangé) et dans la fenêtre Historique (relevé au-dessus du voile par une règle de `capitale-revenu.css` ; Mois et Année testés, le menu se ferme).
 
 ## Fonctionnement
 - Serveur : `GET /api/capitale/history?gran=&ref=&activityId=` (`history()` de `server/lib/capitale.js`), mêmes validations, période, calculs et arrondis que `/revenue` ; plafond de 500 lignes ; un bloc de totaux par devise.

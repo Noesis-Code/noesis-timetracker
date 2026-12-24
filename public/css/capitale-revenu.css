@@ -45,3 +45,5 @@
 .capHistRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; box-sizing: border-box; background: none; border: 0; border-radius: 0; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
 .capHistRow .capSumLeft > .capLight { font-size: 13px; }
 .capHistRow > .capSumAmt { flex: none; font-variant-numeric: tabular-nums; }
+/* Le menu ⋮ « Période » posé sur la page (composants.js) passe au-dessus de la fenêtre Historique (voile à 500) ; les autres écrans ne changent pas */
+:root body:has(.capHistWin) .statsPeriodMenu.cmpMenuFloat { z-index: 600; }
