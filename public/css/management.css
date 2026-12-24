@@ -12,6 +12,7 @@
 #tab-management .pageT { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 6px 0 2px; }
 #tab-management .pageS { font-size: 13px; color: var(--text-light); margin-bottom: 8px; }
 #tab-management .mgPad { margin-bottom: 16px; }
+#tab-management .wh .mgLink { flex: none; white-space: nowrap; }
 #tab-management .mgTop { display: flex; justify-content: flex-end; margin: -8px 0 8px; }
 #tab-management .mgLink, #tab-management .crumb { min-height: 44px; padding: 0; border: 0; background: none; color: var(--violet-soft); font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #tab-management .crumb { display: block; }
@@ -36,6 +37,7 @@
 /* Chiffres clés */
 #tab-management .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 24px; }
 #tab-management .stats > div { padding: 12px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; }
+#tab-management .stats > div[data-a] { cursor: pointer; }
 #tab-management .big { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
 #tab-management .lbl { margin-top: 4px; font-size: 13px; color: var(--text-light); }
 #tab-management .pbar { height: 4px; margin: -8px 0 16px; border-radius: 2px; background: var(--track-bg); }
@@ -72,7 +74,14 @@
 #tab-management .segScroll { overflow-x: auto; margin-bottom: 8px; }
 #tab-management .segScroll .cmpSeg { width: max-content; min-width: 100%; margin-bottom: 8px; }
 #tab-management .segScroll .cmpSeg > * { flex: none; white-space: nowrap; }
-#tab-management .entryCard input[type="text"] { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 8px 0 16px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
+#tab-management .entryCard :is(input[type="text"], input[type="number"], input[type="date"], select) { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 8px 0 16px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
+#tab-management .entryCard select { appearance: auto; }
+#tab-management .entryCard .mgIn { display: inline-block; width: 96px; margin: 4px 0 0; flex: none; box-sizing: border-box; min-height: 44px; padding: 0 8px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
+#tab-management .entryCard input.mgIn[type] { display: inline-block; width: 96px; max-width: 100%; margin: 4px 0 0; padding: 0 8px; }
+#tab-management .row2 > input.mgIn[type] { margin: 0; flex: none; }
+#tab-management .mgFT { margin: 0 0 4px; }
+#tab-management .row2 > .hint, #tab-management .entryCard .hint:last-child { margin-bottom: 0; }
+#tab-management .mgEmpty { margin: 8px 0 16px; }
 
 /* Comparaison du groupe */
 #tab-management .mgBlock { padding: 16px; margin-bottom: 24px; border-radius: var(--radius-lg); background: var(--glass-bg); border: 1px solid transparent; }
@@ -103,8 +112,10 @@
 #tab-management .mgQty { margin-bottom: 12px; gap: 8px; }
 #tab-management .mgNum { min-width: 28px; text-align: center; }
 #tab-management .mgTotal { font-size: 18px; }
-#tab-management .mgNH, #tab-management .mgNR { gap: 4px; margin-bottom: 8px; }
-#tab-management .mgNC { flex: none; width: 76px; margin: 0; text-align: center; }
+#tab-management .mgNH, #tab-management .mgNR { gap: 8px; margin-bottom: 8px; }
+#tab-management .mgNH .mgNC { font-size: 12px; }
+#tab-management .mgNR .grow .mgIn { width: 100%; max-width: 96px; padding: 0 4px 0 8px; }
+#tab-management .mgNC { flex: none; width: 64px; margin: 0; text-align: center; }
 #tab-management .mgNC .mini { min-width: 56px; }
 
 /* Messages et fenêtres */
@@ -115,15 +126,14 @@
 #tab-management .mgModalBody { margin-top: 12px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #tab-management .mgModalBody .gl { margin-bottom: 0; }
 @media (max-width: 360px) {
-  #tab-management .mgNC { width: 64px; }
+  #tab-management .mgNH, #tab-management .mgNR { gap: 4px; }
+  #tab-management .mgNH .mgNC { font-size: 11px; }
+  #tab-management .mgNC { width: 60px; }
   #tab-management .big { font-size: 22px; }
 }
 @media (min-width: 1024px) { #tab-management { max-width: 640px; margin: 0 auto; } }
 
 /* Activation par activité (16 déc. 2026) : pilule d'accès de l'onglet Communauté, puce « Tous ▾ » du module. Mêmes composants que Comptabilité (.tasksFilterRow, .tasksFilter) ; rien de nouveau hors ces règles. */
-.mgmtPillBtn { width: 124px; justify-content: center; text-align: center; } /* même largeur pour « Management » et « Communauté » */
-.mgmtPillBtn::after { content: none; } /* pas de flèche : un seul bouton, aucun panneau */
 #tab-management .mgTopS { justify-content: space-between; align-items: center; margin: 0 0 12px; }
 #tab-management .mgScope { position: relative; }
 #tab-management .mgScopePanel { position: absolute; top: 100%; left: 0; z-index: 50; margin-top: 6px; min-width: 200px; width: max-content; max-width: calc(100vw - 36px); }
-/* Pilule « Management » en bas de l'onglet Communauté (17 déc. 2026) : même gabarit et même verre que #chronoHistoryHeader (Historique) et #goalsTodayArchiveHeader (Archives). */

@@ -5,6 +5,7 @@
 const db = require('../db');
 
 const MAX_BYTES = 1024 * 1024;
+const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
 
 // L'activité existe, la personne en est membre et y a allumé « Management ».
 function isOn(userId, activityId) {
@@ -25,6 +26,8 @@ function get(userId, activityId) {
 function put(userId, activityId, doc, baseVersion) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, status: 400, error: 'Document invalide.' };
   if (!Number.isInteger(baseVersion) || baseVersion < 0) return { ok: false, status: 400, error: 'Version invalide.' };
+  if (Array.isArray(doc.LOG) && doc.LOG.length > MAX_LOG) doc.LOG = doc.LOG.slice(0, MAX_LOG);
+  if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
   let json;
   try { json = JSON.stringify(doc); } catch (e) { return { ok: false, status: 400, error: 'Document invalide.' }; }
   if (Buffer.byteLength(json, 'utf8') > MAX_BYTES) return { ok: false, status: 400, error: 'Document trop volumineux (1 Mo au plus).' };
@@ -44,4 +47,4 @@ function put(userId, activityId, doc, baseVersion) {
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 
-module.exports = { get, put, isOn, MAX_BYTES };
+module.exports = { get, put, isOn, MAX_BYTES, MAX_LOG };

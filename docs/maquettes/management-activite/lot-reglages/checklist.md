@@ -1,0 +1,45 @@
+# Lot Réglages Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = maquette v9 + directives de Gaspard (`LISEZMOI.md`). Captures finales 390 et 360 px : `final-*`. Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : un seul bouton violet (Enregistrer ou Ajouter), le reste discret.
+- [x] R2 Au plus 7 éléments : lignes de réglages regroupées par page, une page par sujet.
+- [x] R3 Groupes séparés par l'espace, le plus fréquent en haut.
+- [x] R4 Suppression en bas de l'éditeur, en rouge, avec confirmation.
+- [x] R5 Mots courts et constants : « Postes » partout (ex-organisation).
+- [x] R6 Espacements 8/12/16/24 px.
+- [x] R7 Cibles ≥ 44 px, texte ≥ 13 px.
+- [x] R8 Les valeurs par défaut ne sont pas affichées (renouvellement 12 mois, envoi immédiat).
+- [x] R9 Modèle de journée type retiré en échange des nouvelles pages ; aucune fonction retirée sans demande.
+- [x] R10 Captures avant/après : plan (maquette v9) et finales à 390 et 360 px dans ce dossier.
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Rouge pour supprimer seulement ; seuils de retard avec les couleurs sémantiques existantes.
+- [x] R13 ✕ de fermeture en haut à droite ; sortie du module par la ✕ de l'accueil.
+- [x] R14 Verre existant, aucun fond plein nouveau.
+- [x] R15 Icônes actuelles réutilisées (réglages en haut à droite, modifier).
+- [x] R16 Couleur du pôle pour les pôles ; jamais de couleur de secteur.
+- [x] R17 Aucun verre fort nouveau ajouté.
+- [x] R18 Barre des volets non touchée ; Management n'a toujours pas de volet.
+- [x] R19 Non concerné : pas de changement de la section Activités des Réglages.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite, comme la ✎.
+- [x] R22 Séparateurs pleine largeur.
+- [x] R23 Mêmes boutons « + », croix et flèches que le reste de l'app.
+- [x] R24 Un seul verre fort à la fois ; éléments inactifs sans fond.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Fonctions retirées (modèle de journée, incident escaladé de l'accueil, bouton Communauté) : leurs contrôles ont disparu avec elles.
+- [x] R27 Éditeur en ligne et mécaniques existantes réutilisés.
+- [x] R28 Rouge réservé à supprimer ; confirmation par `TMT.ui.confirm`.
+- [x] R29 Composants partagés réutilisés (`.cmpRemove`, `.cmpSeg`, `.tasksFilterRow`), aucun recopié.
+- [x] R30 Plan = maquette v9 + directives écrites de Gaspard citées dans `LISEZMOI.md` ; pas de maquette séparée (dit honnêtement) ; finales conformes.
+- [x] R46 Non concerné : aucun nouveau libellé à flèches ‹ › ; ceux du module gardent le balayage existant.
+- [x] R47 Pôle avec sa nuance standard, activité avec sa couleur, via la source unique existante.
+- [x] R48-R49 Retirées de la règle (voile de chargement) : sans objet.
+- [x] R50 Enregistrer d'un pop-up : bouton existant décollé, non modifié.
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Bouton inactif en violet pâle.
+- [x] R57 Vouvoiement dans tous les textes ajoutés.
+- [x] F1 Aucun onglet ajouté (Management reste hors barre).
+- [x] F2 Chaque fonction vit à un endroit (objectifs : ouverture du module Objectifs, pas de copie).
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglages rares rangés dans les pages de réglages, pas sur l'accueil.
+- [x] F5 Déplacement sans retrait : les réglages gardent leurs fonctions.

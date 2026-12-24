@@ -14,8 +14,9 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, MOD, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR;
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL;
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
+  var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
   var PL = { create: 'Créer des tâches', check: 'Cocher les tâches', reassign: 'Réassigner', validate: 'Valider les tâches', obj: 'Voir les objectifs' };
   var PR = [{ id: 'bag', n: 'Baguette', p: 1.6 }, { id: 'cro', n: 'Croissant', p: 1.4 }, { id: 'lev', n: 'Pain au levain', p: 5.5 }, { id: 'ecl', n: 'Éclair', p: 3.2 }];
@@ -25,19 +26,30 @@
   var ME = { act: 'julie', vis: 'samir' };
 
   // Document vide valide : un compte réel ne reçoit jamais de données d'exemple (déc. 2026).
+  function defVoc() { return { lv: [{ n: 'Groupe', h: 'Regroupe plusieurs entreprises' }, { n: 'Entreprise', h: 'Une activité, une direction' }, { n: 'Site', h: 'Là où l’équipe travaille' }, { n: 'Équipe', h: 'Les personnes d’un site' }], postes: [], sec: [] }; }
+  function defThl() { return [{ n: 'Dès le retard', h: 0 }, { n: 'Après 1 h de retard', h: 1 }, { n: 'Après 2 h de retard', h: 2 }]; }
   function emptyDoc() {
     return {
       v: 1, SITES: {}, ENT: [], HIST: {}, P: [], T: [], OB: [],
       PERM: { resp: { create: 1, check: 1, reassign: 1, validate: 1, obj: 1 }, act: { create: 1, check: 1, reassign: 0, validate: 0, obj: 0 }, vis: { create: 0, check: 1, reassign: 0, validate: 0, obj: 0 } },
-      MOD: { v: 1, items: [], sites: {}, local: {} }, CERT: [], ESC: { delay: 2, grp: 1 }, PLAN: {}, NOTIF: { on: {}, hour: '20 h' }, BIL: {}, ABS: {}, THR: 0, LOG: []
+      VOC: defVoc(), CERT: [], ESC: { grp: 1, lv: {} }, PLAN: {}, NOTIF: { on: {}, hrs: {} }, BIL: {}, ABS: {}, THR: 0, THL: defThl(), LOG: []
     };
   }
   // Un ancien document d'exemple (drapeau seed) est lu comme vide.
   function isEmpty() { return !P.length && !ENT.length && !T.length; }
+  function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function setDoc(d) {
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = d.PERM; MOD = d.MOD; CERT = d.CERT; ESC = d.ESC; PLAN = d.PLAN; NOTIF = d.NOTIF; BIL = d.BIL; LOG = d.LOG; ABS = d.ABS || {}; THR = d.THR || 0;
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = d.PERM; CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; LOG = Array.isArray(d.LOG) ? d.LOG : []; ABS = d.ABS || {};
+    VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
+    if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
+    if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
+    if (!Array.isArray(VOC.sec)) VOC.sec = uniq(T.map(function (x) { return x.sec; }));
+    ESC = d.ESC && typeof d.ESC === 'object' ? d.ESC : {}; if (!ESC.lv || typeof ESC.lv !== 'object') ESC.lv = {}; if (ESC.grp === undefined) ESC.grp = 1;
+    NOTIF = d.NOTIF && typeof d.NOTIF === 'object' ? d.NOTIF : { on: {} }; if (!NOTIF.on) NOTIF.on = {};
+    if (!NOTIF.hrs) { NOTIF.hrs = {}; var m = /^(\d{1,2}) h$/.exec(NOTIF.hour || ''); if (m) NOTIF.hrs[2] = ('0' + m[1]).slice(-2) + ':00'; } delete NOTIF.hour;
+    THL = Array.isArray(d.THL) && d.THL.length ? d.THL : defThl(); THR = Math.min(Math.max(+d.THR || 0, 0), THL.length - 1);
   }
-  function docOut() { return { v: 1, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, MOD: MOD, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, 200), ABS: ABS, THR: THR }; }
+  function docOut() { return { v: 1, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, VOC: VOC, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, MAX_LOG), ABS: ABS, THR: THR, THL: THL }; }
 
   // ---------- réseau : chargement, enregistrement débattu ----------
   var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '', act: null };
@@ -132,11 +144,11 @@
       var m = ACT.sums[a.id]; if (m) { tot.d += m.d; tot.t += m.t; tot.a += m.a; }
       return gr('<span class="dotc" style="background:' + C(a.color) + '"></span>', E(a.name), m ? m.d + ' / ' + m.t + ' faites' + (m.a ? ' · ' + m.a + ' à traiter' : '') : (ACT.sumsBusy ? 'Chargement…' : 'Aucune donnée pour le moment'), 'pick:' + a.id, m && m.t ? '<b>' + Math.round(100 * m.d / m.t) + ' %</b>' : '');
     }).join('');
-    return '<div class="mgTop mgTopS">' + chip() + '</div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
+    return '<div class="mgTop mgTopS">' + chip() + '<span class="grow"></span><button class="cmpClose" data-a="quit" aria-label="Fermer">✕</button></div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
   }
 
   // ---------- état d'écran (jamais enregistré) ----------
-  var S = { role: 'dir', grp: true, view: 'grp', preview: false, stack: [], tab: 'today', filter: 'all', toast: '', modal: null, draft: {}, nw: { n: '', poste: 'Boulanger', lvl: 'Acteur', site: 'cv' }, gt: 'ap', allA: false, jf: { who: 'all', per: 'all' } };
+  var S = { role: 'dir', grp: true, view: 'grp', preview: false, stack: [], tab: 'today', filter: 'all', toast: '', modal: null, draft: {}, ed: null, nw: { n: '', poste: '', lvl: 'Acteur', site: 'cv' }, gt: 'ap', allA: false, jf: { who: 'all', per: 'all', act: 'all' } };
   function resetView(v) {
     S.view = v; S.role = (v === 'grp' || v === 'ent') ? 'dir' : v; S.grp = v === 'grp';
     S.stack = v === 'grp' ? [{ p: 'group' }] : v === 'ent' ? [{ p: 'home' }] : (v === 'act' || v === 'vis') ? [{ p: 'me' }] : [{ p: 'pdv', k: 'cv' }];
@@ -144,7 +156,7 @@
   }
 
   // ---------- aides ----------
-  function C(c) { return /^#[0-9a-fA-F]{3,8}$/.test(String(c)) ? c : 'transparent'; } // couleur de donnée : seule une valeur hexadécimale va dans un style
+  function C(c) { return /^(#[0-9a-fA-F]{3,8}|var\(--[a-z-]+\))$/.test(String(c)) ? c : 'transparent'; } // couleur de donnée : seule une valeur hexadécimale va dans un style
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var vr = function () { return S.role === 'dir' ? 3 : 2; };
   var scope = function () { return S.role === 'dir' ? ['cv', 'q'] : ['cv']; };
@@ -152,19 +164,29 @@
   var seeObj = function (o) { return (o.lvl !== 'Groupe' || S.grp) && RK[o.vis] <= vr() && (S.role === 'dir' || ((!o.site || o.site === 'cv') && PERM.resp.obj)); };
   var person = function (id) { return P.filter(function (x) { return x.id === id; })[0]; };
   var cur = function () { return S.stack[S.stack.length - 1]; };
-  var WHO = function () { return { dir: 'Direction', resp: 'Marc', act: 'Julie', vis: 'Samir' }[S.role]; };
-  function lg(w) { LOG.unshift({ d: 'Aujourd’hui', t: new Date().toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }), who: WHO(), w: w }); if (LOG.length > 200) LOG.length = 200; }
+  var WHO = function () { var pr = (TMT.getProfile && TMT.getProfile()) || {}; return { dir: pr.name || 'Direction', resp: 'Marc', act: 'Julie', vis: 'Samir' }[S.role]; };
+  function isoDay(n) { return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2); }
+  function cut(x, n) { x = String(x == null ? '' : x); return x.length > n ? x.slice(0, n - 1) + '…' : x; }
+  // Journal : qui, quand, quoi, valeur avant -> après (o : a = ajout | modif | suppr, k = rubrique, b = avant, f = après). Borné : textes coupés, MAX_LOG entrées au plus.
+  function lg(w, o) {
+    o = o || {}; var n = new Date();
+    LOG.unshift({ d: isoDay(n), t: n.toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' }), who: cut(WHO(), 60), w: cut(w, 300), a: o.a || 'modif', k: cut(o.k || '', 40), b: cut(o.b, 160), f: cut(o.f, 160) });
+    if (LOG.length > MAX_LOG) LOG.length = MAX_LOG;
+  }
+  function isToday(l) { return !l.d || l.d === 'Aujourd’hui' || l.d === isoDay(new Date()); }
+  function dayLbl(l) { if (isToday(l)) return 'Aujourd’hui'; var a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(l.d || ''); return a ? new Date(+a[1], a[2] - 1, +a[3]).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : String(l.d); }
+  var thrH = function () { return (THL[THR] || { h: 0 }).h; };
   function need(k, msg) { if (S.role !== 'dir' && !PERM[S.role === 'resp' ? 'resp' : S.role][k]) { toast('Droit retiré par la direction : ' + msg); return true; } return false; }
   function toast(m) { S.toast = m; draw(); clearTimeout(toast.t); toast.t = setTimeout(function () { S.toast = ''; draw(); }, 2400); }
   var av = function (n, sz) { sz = sz || 34; return '<span class="mgAv" style="width:' + sz + 'px;height:' + sz + 'px;font-size:' + Math.round(sz / 2.4) + 'px">' + E(String(n)[0]) + '</span>'; };
   var dot = function (c) { return '<span class="sbar" style="background:' + C(c) + '"></span>'; };
   var btn = function (t, a, pri) { return '<button class="btn ' + (pri === false ? 'ghost' : 'btn-primary') + ' btnx" data-a="' + a + '">' + t + '</button>'; };
   var wide = function (t, a, pri) { return '<button class="btn ' + (pri === false ? 'ghost' : 'btn-primary') + '" data-a="' + a + '">' + t + '</button>'; };
-  var lateList = function () { return T.filter(function (x) { return x.late && x.st !== 'done' && (x.lateH || 0) >= THR; }); };
+  var lateList = function () { return T.filter(function (x) { return x.late && x.st !== 'done' && (x.lateH || 0) >= thrH(); }); };
   function st(s) {
     var t = T.filter(function (x) { return x.site === s && vt(x); });
     var f = function (fn) { return t.filter(fn).length; };
-    return { n: t.length, done: f(function (x) { return x.st === 'done'; }), late: f(function (x) { return x.late && x.st !== 'done' && (x.lateH || 0) >= THR; }), pend: f(function (x) { return x.st === 'pending'; }), blk: f(function (x) { return x.st === 'blocked'; }), none: f(function (x) { return !x.who; }) };
+    return { n: t.length, done: f(function (x) { return x.st === 'done'; }), late: f(function (x) { return x.late && x.st !== 'done' && (x.lateH || 0) >= thrH(); }), pend: f(function (x) { return x.st === 'pending'; }), blk: f(function (x) { return x.st === 'blocked'; }), none: f(function (x) { return !x.who; }) };
   }
   function cd(c) { var a = c.exp.split('-').map(Number); var n = new Date(); return Math.round((Date.UTC(a[0], a[1] - 1, a[2]) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / DAY_MS); }
   function certs() { return CERT.filter(function (c) { return person(c.p) && scope().indexOf(person(c.p).site) !== -1 && cd(c) <= 30; }); }
@@ -183,9 +205,9 @@
   function bt(t, h) { return '<div class="cmpBlockTitle mgBt">' + t + '</div>' + (h ? '<div class="hint mgBtHint">' + h + '</div>' : ''); }
   function gl(r) { return '<div class="gl">' + r + '</div>'; }
   function gr(lead, t, h, a, right) { return '<div class="gr"' + (a ? ' data-a="' + a + '" role="button" tabindex="0"' : '') + '>' + (lead || '') + '<div class="grow"><b>' + t + '</b>' + (h ? '<small>' + h + '</small>' : '') + '</div>' + (right || '') + (a ? '<span class="chev">›</span>' : '') + '</div>'; }
-  function stats(L) { return '<div class="stats">' + L.map(function (x) { return '<div><div class="big"' + (x[2] ? ' style="color:' + x[2] + '"' : '') + '>' + x[0] + '</div><div class="lbl">' + x[1] + '</div></div>'; }).join('') + '</div>'; }
+  function stats(L) { return '<div class="stats">' + L.map(function (x) { return '<div' + (x[3] ? ' data-a="' + x[3] + '" role="button" tabindex="0"' : '') + '><div class="big"' + (x[2] ? ' style="color:' + x[2] + '"' : '') + '>' + x[0] + '</div><div class="lbl">' + x[1] + '</div></div>'; }).join('') + '</div>'; }
   var crumb = function (t) { return '<button class="crumb" data-a="back">‹ ' + t + '</button>'; };
-  function head(title, subt, back) { return '<div class="wh"><div class="grow">' + (title ? '<div class="pageT">' + title + '</div>' : '') + (subt ? '<div class="pageS">' + subt + '</div>' : '') + '</div>' + (back ? '<button class="cmpClose" data-a="back" aria-label="Fermer">✕</button>' : '') + '</div>'; }
+  function head(title, subt, back) { return '<div class="wh"><div class="grow">' + (title ? '<div class="pageT">' + title + '</div>' : '') + (subt ? '<div class="pageS">' + subt + '</div>' : '') + '</div>' + (back && S.role === 'dir' && (cur() || {}).p !== 'reglages' ? '<button class="mgLink" data-a="go:reglages">Réglages ›</button>' : '') + (back ? '<button class="cmpClose" data-a="back" aria-label="Fermer">✕</button>' : '') + '</div>'; }
   function seg(items, active, pre) { return '<div class="segScroll"><div class="cmpSeg">' + items.map(function (i) { return '<button class="' + (i[0] === active ? 'on' : '') + '" data-a="' + pre + ':' + i[0] + '">' + i[1] + '</button>'; }).join('') + '</div></div>'; }
   var money = function (n) { return n.toFixed(2).replace('.', ','); };
   var lk = function (t, h, a) { return '<div class="entryCard mgLk" data-a="' + a + '" role="button" tabindex="0"><div class="row2"><div class="grow"><b>' + t + '</b><div class="hint">' + h + '</div></div><span class="hint">›</span></div></div>'; };
@@ -196,7 +218,7 @@
     var p = t.who ? person(t.who) : null;
     var s = '↻ ' + E(t.rec) + (t.late && t.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (t.st === 'pending' ? ' · à valider' : '') + (t.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') +
       (t.lock ? ' · <span style="color:var(--purple)">verrouillée' + (t.lockWhy ? ' (' + E(t.lockWhy) + (t.lockEnd ? ', ' + E(t.lockEnd.toLowerCase()) : '') + ')' : '') + '</span>' : '') +
-      (t.valBy && t.valBy !== 'auto' ? ' · validation : ' + E(VL[t.valBy] || '').toLowerCase() : '') + (t.fromMod ? ' · modèle v' + t.fromMod : '') + (t.vis && t.vis !== 'Tous' && S.role === 'dir' ? ' · caché (' + E(t.vis) + ')' : '');
+      (t.valBy && t.valBy !== 'auto' ? ' · validation : ' + E(VL[t.valBy] || '').toLowerCase() : '') + (t.vis && t.vis !== 'Tous' && S.role === 'dir' ? ' · caché (' + E(t.vis) + ')' : '');
     return '<div class="tasksPopRow"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (t.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + t.id + '"></button><div class="tasksPopText"><b>' + E(t.l) + '</b><small>' + s + '</small></div>' +
       (p ? '<span data-a="person:' + p.id + '" class="mgPerson" role="button" tabindex="0" aria-label="' + E(p.n) + '">' + av(p.n, 28) + '</span>' : '<button class="brq" data-a="pick:' + t.id + '">Assigner</button>') +
       (S.role === 'dir' ? '<button class="mini" data-a="opt:' + t.id + '" aria-label="Options de la tâche">⋯</button>' : '') + '</div>';
@@ -206,21 +228,38 @@
     var s = e.sites; return { d: s.reduce(function (a, x) { return a + x.d; }, 0), t: s.reduce(function (a, x) { return a + x.t; }, 0), a: s.reduce(function (a, x) { return a + x.a; }, 0) };
   }
   function spark(v) { return '<div class="mgSpark">' + v.map(function (x, k) { return '<i style="height:' + Math.max(3, Math.round(x * 0.34)) + 'px;' + (k === v.length - 1 ? 'background:var(--purple)' : '') + '"></i>'; }).join('') + '</div>'; }
-  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop' + (acts().length > 1 ? ' mgTopS' : '') + '">' + chip() + '<button class="mgLink" data-a="go:reglages">Réglages du module ›</button></div>' : ''; };
+  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop' + (acts().length > 1 ? ' mgTopS' : '') + '">' + chip() + '<button class="mgLink" data-a="go:reglages">Réglages du module ›</button><button class="cmpClose" data-a="quit" aria-label="Fermer">✕</button></div>' : ''; };
   var pctO = function (o) { return Math.min(100, Math.round(100 * o.val / o.cible)); };
 
   // ---------- pages ----------
+  // Pôles et secteurs réels de l'activité affichée (même route que le Chrono et Objectifs) ; un secteur n'a jamais de couleur : celle de son pôle.
+  var POLES = {};
+  function loadPoles(id) {
+    if (POLES[id] !== undefined || !TMT.api) return;
+    POLES[id] = null;
+    TMT.api('GET', '/api/activities/' + id + '/goals/categories').then(function (d) { POLES[id] = ((d && d.categories) || []).filter(function (c) { return c.inScope !== false; }); }).catch(function () { POLES[id] = []; }).then(function () { if (ACT.cur === id && NET.loaded && !S.stack.length) draw(); });
+  }
+  function polesBlock() {
+    var id = ACT.cur, l = POLES[id], act = acts().filter(function (x) { return x.id === id; })[0] || {};
+    loadPoles(id);
+    if (!l) return bt('Pôles') + '<div class="hint">' + (POLES[id] === null ? 'Chargement…' : 'Pôles indisponibles pour le moment.') + '</div>';
+    if (!l.length) return bt('Pôles') + '<div class="hint">Aucun pôle dans cette activité.</div>';
+    return bt('Pôles') + gl(l.map(function (c, i) {
+      var col = (TMT.poleColor && act.color ? TMT.poleColor(act.color, i) : act.color) || '';
+      return gr('<span class="dotc" style="background:' + C(col) + '"></span>', E(c.label), (c.secteurs || []).length ? (c.secteurs || []).map(function (x) { return E(x.label); }).join(' · ') : 'Aucun secteur');
+    }).join(''));
+  }
   function group() {
+    if (isEmpty()) return topLink() + '<div class="hint mgEmpty">Aucune équipe pour l’instant. Les employés, les sites et les tâches de cette activité apparaîtront ici. Les réglages du module restent disponibles ci-dessus.</div>';
     var nums = ENT.map(entNums), D = nums.reduce(function (a, x) { return a + x.d; }, 0), Tt = nums.reduce(function (a, x) { return a + x.t; }, 0), A = nums.reduce(function (a, x) { return a + x.a; }, 0);
-    var esc = T.filter(function (t) { return t.st === 'blocked' && ESC.grp && t.blockedH >= ESC.delay * 2; });
+    var esc = T.filter(function (t) { return t.st === 'blocked' && ESC.grp && t.blockedH >= escH('grp'); });
     var pc = function (n) { return n.t ? Math.round(100 * n.d / n.t) : 0; };
     var sites = [].concat(ENT.filter(function (e) { return e.sites; }).reduce(function (a, e) { return a.concat(e.sites.map(function (x) { return { n: x.n, e: e.n.split(' ')[0], p: x.t ? Math.round(100 * x.d / x.t) : 0, w: 70 }; })); }, []),
       ['cv', 'q'].map(function (k) { var x = st(k); return { n: SITES[k].n, e: 'Boulangerie', p: x.n ? Math.round(100 * x.done / x.n) : 0, w: k === 'cv' ? 61 : 58 }; })).sort(function (a, b) { return b.p - a.p; });
     var gt = S.gt || 'ap', b;
     if (gt === 'ap') {
-      b = stats([[Tt ? Math.round(100 * D / Tt) + ' %' : '0 %', 'Avancement'], [A, 'À traiter', A ? O : ''], [esc.length, 'Escaladé' + (esc.length > 1 ? 's' : ''), esc.length ? R : '']]) +
-        (esc.length ? gl(gr(dot(R), 'Incident escaladé au groupe', esc.map(function (t) { return E(t.l) + ' · ' + E(SITES[t.site].n) + ' · ' + t.blockedH + ' h'; }).join(' ; '), 'go:escalade')) : '') +
-        bt('Entreprises', 'Touchez une entreprise pour l’ouvrir') + gl(ENT.map(function (e, i) { var n = nums[i]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.d + ' / ' + n.t + ' faites' + (n.a ? ' · ' + n.a + ' à traiter' : ''), (e.id === 'bak' ? 'ent:' : 'aper:') + e.id, '<b>' + pc(n) + ' %</b>'); }).join('')) +
+      b = stats([[Tt ? Math.round(100 * D / Tt) + ' %' : '0 %', 'Avancement', '', 'go:avancg'], [A, 'À traiter', A ? O : '', 'go:atraiter'], [esc.length, 'Escaladé' + (esc.length > 1 ? 's' : ''), esc.length ? R : '', 'go:escalade']]) + jourLine() +
+        (typeof ACT.cur === 'number' ? polesBlock() : bt('Entreprises', 'Touchez une entreprise pour l’ouvrir') + gl(ENT.map(function (e, i) { var n = nums[i]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.d + ' / ' + n.t + ' faites' + (n.a ? ' · ' + n.a + ' à traiter' : ''), (e.id === 'bak' ? 'ent:' : 'aper:') + e.id, '<b>' + pc(n) + ' %</b>'); }).join(''))) +
         '<div class="hint">Seule la direction du groupe voit cette page. Chaque entreprise ne voit que ses données.</div>';
     } else {
       b = '<div class="mgBlock"><b>Comparaison sur 7 jours</b><div class="mgGap"></div>' + ENT.map(function (e, i) {
@@ -231,6 +270,34 @@
     }
     return topLink() + sub([['ap', 'Aperçu'], ['cp', 'Comparaison']], gt, 'gt') + b;
   }
+  // Détails des tuiles de statistiques (Avancement / À traiter / En retard), en lignes de liste communes.
+  function avancg() {
+    var nums = ENT.map(entNums);
+    return head('Avancement', 'Tâches faites sur le total, par entreprise', 1) + gl(ENT.map(function (e, i) { var n = nums[i]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.d + ' / ' + n.t + ' faites', '', '<b>' + (n.t ? Math.round(100 * n.d / n.t) : 0) + ' %</b>'); }).join(''));
+  }
+  function atraiter() {
+    var nums = ENT.map(entNums), l = ENT.filter(function (e, i) { return nums[i].a; });
+    return head('À traiter', 'Éléments en attente, par entreprise', 1) + (l.length ? gl(l.map(function (e) { var n = nums[ENT.indexOf(e)]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.a + ' à traiter', (e.id === 'bak' ? 'ent:' : 'aper:') + e.id); }).join('')) : '<div class="entryCard"><b>Tout est à jour</b></div>');
+  }
+  // Rapport du jour : tâches du jour seulement (ni incidents, ni certificats, ni formations, ni messages), groupées par statut.
+  function jourSt(t) { return t.st === 'done' ? 'done' : t.st === 'blocked' ? 'blk' : t.st === 'pending' ? 'pend' : t.late ? 'late' : 'todo'; }
+  function jourList() { var I = ids(); return T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t); }); }
+  function jourLine() { var l = jourList(); return gl(gr(null, 'Rapport du jour', l.filter(function (t) { return t.st === 'done'; }).length + ' / ' + l.length + ' tâches faites aujourd’hui', 'go:rapportj')); }
+  function rapportj() {
+    var l = jourList(), G_ = [['done', 'Faites'], ['todo', 'En cours'], ['pend', 'À valider'], ['late', 'En retard'], ['blk', 'Bloquées']], multi = ids().length > 1;
+    return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1) + (l.length ? G_.map(function (g) {
+      var m = l.filter(function (t) { return jourSt(t) === g[0]; }); if (!m.length) return '';
+      return bt(g[1] + ' (' + m.length + ')') + '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(SITES[t.site].n) + '</small>') : r; }).join('') + '</div>';
+    }).join('') : '<div class="hint">Aucune tâche prévue aujourd’hui.</div>');
+  }
+  function avanch() {
+    var I = ids(), T_ = T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t); });
+    return head('Avancement', 'Tâches faites sur le total, par site', 1) + gl(I.map(function (k) { var l = T_.filter(function (t) { return t.site === k; }), d = l.filter(function (t) { return t.st === 'done'; }).length; return gr(null, E(SITES[k].n), d + ' / ' + l.length + ' faites', '', '<b>' + (l.length ? Math.round(100 * d / l.length) : 0) + ' %</b>'); }).join(''));
+  }
+  function retard() {
+    var I = ids(), l = T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t) && t.late && t.st !== 'done' && (t.lateH || 0) >= thrH(); });
+    return head('En retard', l.length ? l.length + ' tâche' + (l.length > 1 ? 's' : '') : '', 1) + (l.length ? '<div class="tasksPopList">' + l.map(trow).join('') + '</div>' + wide('Relancer', 'relance', false) : '<div class="entryCard"><b>Aucune tâche en retard</b></div>');
+  }
   function aper(id) {
     var e = ENT.filter(function (x) { return x.id === id; })[0]; if (!e || !e.sites) return crumb('Groupe') + '<div class="hint">Entreprise introuvable.</div>';
     var d = e.sites.reduce(function (a, x) { return a + x.d; }, 0), t = e.sites.reduce(function (a, x) { return a + x.t; }, 0);
@@ -240,10 +307,10 @@
   }
   function home() {
     var I = ids(), a = alerts(), inS = function (t) { return I.indexOf(t.site) !== -1; }, mgr = S.role === 'dir';
-    var T_ = T.filter(function (t) { return inS(t) && vt(t); }), done = T_.filter(function (t) { return t.st === 'done'; }).length, late = T_.filter(function (t) { return t.late && t.st !== 'done' && (t.lateH || 0) >= THR; }).length;
+    var T_ = T.filter(function (t) { return inS(t) && vt(t); }), done = T_.filter(function (t) { return t.st === 'done'; }).length, late = T_.filter(function (t) { return t.late && t.st !== 'done' && (t.lateH || 0) >= thrH(); }).length;
     var pvl = mgr ? a.pend.filter(inS) : T_.filter(function (t) { return t.st === 'pending' && t.valBy === 'resp'; });
     var h = topLink() + (S.grp && S.stack.length > 1 ? crumb('Groupe') : '') + (mgr ? seg([['all', 'Tous'], ['cv', E(SITES.cv.n)], ['q', E(SITES.q.n)]], S.filter, 'flt') : '<div class="hint">' + E(SITES.cv.n) + ' · votre site</div>') +
-      stats([[T_.length ? Math.round(100 * done / T_.length) + ' %' : '0 %', 'Avancement'], [late, 'En retard', late ? R : ''], [pvl.length, 'À valider', pvl.length ? O : '']]) +
+      stats([[T_.length ? Math.round(100 * done / T_.length) + ' %' : '0 %', 'Avancement', '', 'go:avanch'], [late, 'En retard', late ? R : '', 'go:retard'], [pvl.length, 'À valider', pvl.length ? O : '', 'go:valider']]) + jourLine() +
       sub([['today', 'Aujourd’hui'], ['team', 'Équipe'], ['plan', 'Planning'], ['res', 'Résultats']], S.tab, 'tab');
     if (S.tab === 'today') {
       var rows = [], pl = function (n) { return n > 1 ? 's' : ''; };
@@ -267,16 +334,17 @@
     } else if (S.tab === 'plan') {
       h += I.map(function (k) { return (I.length > 1 ? bt(E(SITES[k].n)) : '') + planView(k); }).join('');
     } else {
-      h += bt('Objectifs') + (I.map(function (k) { return OB.filter(function (o) { return o.site === k && seeObj(o); }).map(function (o) { return objc(o); }).join(''); }).join('') || '<div class="hint">Aucun objectif visible.</div>') + gl(gr(null, 'Arbre complet des objectifs', 'Du groupe aux sites', 'go:obj')) + I.map(function (k) { return bilCard(k); }).join('');
+      h += bt('Objectifs') + (I.map(function (k) { return OB.filter(function (o) { return o.site === k && seeObj(o); }).map(function (o) { return objc(o); }).join(''); }).join('') || '<div class="hint">Aucun objectif visible.</div>') + gl(gr(null, 'Objectifs de l’activité', 'Ouvrir le module Objectifs', 'goalsmod')) + I.map(function (k) { return bilCard(k); }).join('');
     }
     return h;
   }
   function secs(l) { return Object.keys(l.reduce(function (m, t) { m[t.sec] = 1; return m; }, {})); }
   function reglages() {
-    return head('Réglages du module', '', 1) + bt('Organisation') + gl(gr(null, 'Vocabulaire et organisation', 'Niveaux, postes, sections', 'go:voc') + gr(null, 'Modèle de journée type', 'Tâches communes · version ' + MOD.v, 'go:modele') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu')) +
-      gl(gr(null, 'Objectifs', 'Du groupe aux sites · ' + OB.filter(seeObj).length, 'go:obj')) + bt('Suivi et conformité') + gl(gr(null, 'Formation et conformité', CERT.length + ' certificats suivis', 'go:formation')) +
-      gl(gr(null, 'Journal des changements', LOG.length + ' entrées · exportable', 'go:journal') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs')) +
-      bt('Alertes et règles') + gl(gr(null, 'Escalade des incidents', 'Délai : ' + ESC.delay + ' h', 'go:escalade') + gr(null, 'Seuil de retard', ['Dès le retard', 'Après 1 h', 'Après 2 h'][THR], 'thrm'));
+    var nl = escLevels().length;
+    return head('Réglages du module', '', 1) + bt('Postes') + gl(gr(null, 'Vocabulaire et postes', VOC.postes.length + ' poste' + (VOC.postes.length > 1 ? 's' : '') + ' · ' + VOC.sec.length + ' section' + (VOC.sec.length > 1 ? 's' : ''), 'go:voc') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu')) +
+      gl(gr(null, 'Objectifs', 'Ouvrir le module Objectifs de cette activité', 'goalsmod')) + bt('Suivi et conformité') + gl(gr(null, 'Formation et conformité', CERT.length + ' formation' + (CERT.length > 1 ? 's' : '') + ' suivie' + (CERT.length > 1 ? 's' : ''), 'go:formation')) +
+      gl(gr(null, 'Journal des changements', LOG.length + ' entrée' + (LOG.length > 1 ? 's' : '') + ' · exportable', 'go:journal') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs')) +
+      bt('Alertes et règles') + gl(gr(null, 'Escalade des incidents', nl + ' niveau' + (nl > 1 ? 'x' : '') + ' · un délai par niveau', 'go:escalade') + gr(null, 'Seuil de retard', E((THL[THR] || {}).n || ''), 'go:seuils'));
   }
   function apercu() {
     var L = [['grp', 'Direction du groupe', 'Toutes les entreprises'], ['ent', 'Direction d’entreprise', 'Les sites d’une entreprise'], ['resp', 'Responsable (Marc)', 'Son site seulement'], ['act', 'Acteur (Julie)', 'Ses tâches'], ['vis', 'Visionneur (Samir)', 'Lecture et cochage']];
@@ -309,11 +377,6 @@
     return '<div class="entryCard" style="margin-left:' + d * 14 + 'px;' + (d ? 'border-left:3px solid var(--purple)' : '') + '"><div class="row2"><div class="grow"><b>' + E(o.t) + '</b><div class="hint">' + o.lvl + (o.site ? ' · ' + E(SITES[o.site].n) : '') + ' · échéance ' + E(o.due) + '</div></div><b>' + pctO(o) + ' %</b></div><div class="hint">' + o.val + ' / ' + o.cible + ' ' + E(o.unit) + '</div><div class="pbar"><i style="width:' + pctO(o) + '%"></i></div>' +
       (par && seeObj(par) ? '<div class="hint">Contribue à : ' + E(par.t) + '</div>' : '') + ctl + '</div>';
   }
-  function obj() {
-    var vis = OB.filter(seeObj), roots = vis.filter(function (o) { return !vis.filter(function (z) { return z.id === o.parent; })[0]; });
-    var rec = function (o, d) { return objc(o, d) + vis.filter(function (z) { return z.parent === o.id; }).map(function (z) { return rec(z, d + 1); }).join(''); };
-    return head('Objectifs', 'Du groupe aux sites', 1) + (roots.map(function (o) { return rec(o, 0); }).join('') || '<div class="hint">Aucun objectif visible pour votre niveau.</div>');
-  }
   function pers(id) {
     var p = person(id); if (!p) return head('', '', 1) + '<div class="hint">Personne introuvable.</div>';
     var t = T.filter(function (x) { return x.who === id; }), b = t.filter(function (x) { return x.st === 'blocked'; })[0];
@@ -331,12 +394,7 @@
   }
   function assign() {
     var l = T.filter(function (x) { return !x.who && vt(x); });
-    return head('Assigner', 'Tâches sans personne', 1) + (l.map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E(SITES[t.site].n) + '</div><div class="row2 mgChips">' + P.filter(function (p) { return p.site === t.site && !ABS[p.id]; }).map(function (p) { return '<button class="mini" data-a="set:' + t.id + ':' + p.id + '">' + E(p.n) + '</button>'; }).join('') + '</div></div>'; }).join('') || '<div class="entryCard"><b>Tout est assigné</b></div>');
-  }
-  function modele() {
-    return head('Modèle de journée type', 'Modèle central, version ' + MOD.v, 1) + '<h2 class="sectionTitle mgSec">Tâches du modèle</h2>' + MOD.items.map(function (i, n) { return '<div class="entryCard"><div class="row2"><div class="grow"><b>' + E(i.l) + '</b><div class="hint">' + E(i.sec) + ' · ' + E(i.rec) + '</div></div><button class="mini ' + (i.on ? 'on' : '') + '" data-a="mt:' + n + '">' + (i.on ? 'Incluse' : 'Exclue') + '</button></div></div>'; }).join('') +
-      '<h2 class="sectionTitle mgSec">Diffusion et dérogations</h2>' + ['cv', 'q'].map(function (k) { return '<div class="entryCard" style="border-left:4px solid ' + SITES[k].c + '"><div class="row2"><div class="grow"><b>' + E(SITES[k].n) + '</b></div><button class="mini ' + (MOD.sites[k] ? 'on' : '') + '" data-a="ms:' + k + '">' + (MOD.sites[k] ? 'Diffusé' : 'Non diffusé') + '</button></div><div class="row2 mgCtl"><div class="grow hint">Le responsable peut modifier les tâches du modèle</div><button class="mini ' + (MOD.local[k] ? 'on' : '') + '" data-a="ml:' + k + '">' + (MOD.local[k] ? 'Oui' : 'Non') + '</button></div></div>'; }).join('') +
-      wide('Diffuser (version ' + (MOD.v + 1) + ')', 'dif') + '<div class="hint">Sans dérogation, les tâches du modèle sont verrouillées pour les responsables (motif : modèle central).</div>';
+    return head('Assigner', 'Tâches sans personne', 1) + (l.map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E(SITES[t.site].n) + '</div><div class="row2 mgChips">' + P.filter(function (p) { return p.site === t.site && !ABS[p.id] && (S.role === 'dir' || p.role !== 'Responsable'); }).map(function (p) { return '<button class="mini" data-a="set:' + t.id + ':' + p.id + '">' + E(p.n) + '</button>'; }).join('') + '</div></div>'; }).join('') || '<div class="entryCard"><b>Tout est assigné</b></div>');
   }
   function droits() {
     return head('Droits des rôles', 'Réglables par la direction', 1) + [['resp', 'Responsable'], ['act', 'Acteur'], ['vis', 'Visionneur']].map(function (rn) {
@@ -364,40 +422,127 @@
   }
   function arrivee() {
     var w = S.nw, chips = function (arr, c, pre) { return '<div class="row2 mgChips">' + arr.map(function (x) { return '<button class="mini ' + (x[0] === c ? 'on' : '') + '" data-a="' + pre + ':' + x[0] + '">' + (x[1] || x[0]) + '</button>'; }).join('') + '</div>'; };
-    return head('Arrivée d’un employé', 'Création de l’accès', 1) + '<div class="entryCard"><b>Nom</b><input id="mgNwn" type="text" maxlength="80" value="' + E(w.n) + '" placeholder="Prénom et nom" aria-label="Nom de l’employé"><b>Poste</b>' + chips(['Boulanger', 'Vendeur(se)'].map(function (x) { return [x]; }), w.poste, 'np') + '<b>Droits</b>' + chips(['Acteur', 'Visionneur'].map(function (x) { return [x]; }), w.lvl, 'nl') + '<b>Site</b>' + chips([['cv', E(SITES.cv.n)], ['q', E(SITES.q.n)]], w.site, 'ns') + '</div>' +
+    return head('Arrivée d’un employé', 'Création de l’accès', 1) + '<div class="entryCard"><b>Nom</b><input id="mgNwn" type="text" maxlength="80" value="' + E(w.n) + '" placeholder="Prénom et nom" aria-label="Nom de l’employé"><b>Poste</b>' + (VOC.postes.length ? chips(VOC.postes.map(function (x) { return [encodeURIComponent(x), E(x)]; }), encodeURIComponent(w.poste), 'np') : '<div class="hint">Aucun poste : ajoutez-en dans Réglages du module, Vocabulaire et postes.</div>') + '<b>Droits</b>' + chips(['Acteur', 'Visionneur'].map(function (x) { return [x]; }), w.lvl, 'nl') + '<b>Site</b>' + chips([['cv', E(SITES.cv.n)], ['q', E(SITES.q.n)]], w.site, 'ns') + '</div>' +
       wide('Créer l’accès et inviter', 'mk') + '<div class="hint">La personne reçoit une invitation et ne voit que son site. Au départ, ses tâches sont reprises par un collègue.</div>';
   }
   function formation() {
     var L = CERT.filter(function (c) { return person(c.p) && scope().indexOf(person(c.p).site) !== -1; });
-    return head('Formation et conformité', L.length + ' certificats suivis', 1) + L.slice().sort(function (a, b) { return cd(a) - cd(b); }).map(function (c) {
+    var add = S.ed && S.ed.k === 'cert' ? edForm() : P.length ? '<button class="cmpAdd" data-a="ed:cert:-1"><b>+</b> Ajouter une formation</button>' : '<div class="hint mgEmpty">Aucune personne dans l’équipe : ajoutez d’abord un employé pour suivre sa formation.</div>';
+    return head('Formation et conformité', L.length + ' formation' + (L.length > 1 ? 's' : '') + ' suivie' + (L.length > 1 ? 's' : ''), 1) + add + (L.length ? '' : '<div class="hint mgEmpty">Aucune formation suivie pour l’instant.</div>') + L.slice().sort(function (a, b) { return cd(a) - cd(b); }).map(function (c) {
       var d = cd(c), x = d < 0 ? ['Expiré', R] : d <= 30 ? ['Expire bientôt', O] : ['Valide', G], pr = person(c.p), i = CERT.indexOf(c);
-      return '<div class="entryCard"><div class="row2">' + dot(x[1]) + '<div class="grow"><b>' + E(pr.n) + ' · ' + E(c.n) + '</b><div class="hint">' + x[0] + ' · ' + (d < 0 ? 'expiré depuis ' + (-d) + ' jours' : 'dans ' + d + ' jours') + ' (' + E(c.exp) + ')</div></div></div>' + (d <= 30 ? '<div class="row2 mgCtl">' + btn('Rappeler', 'crm:' + i, false) + btn('Marquer renouvelé', 'crn:' + i) + '</div>' : '') + '</div>';
-    }).join('') + '<div class="hint">Une alerte apparaît dans « À traiter » 30 jours avant l’expiration.</div>';
+      return '<div class="entryCard mgLk" data-a="ed:cert:' + i + '" role="button" tabindex="0"><div class="row2">' + dot(x[1]) + '<div class="grow"><b>' + E(pr.n) + ' · ' + E(c.n) + '</b><div class="hint">' + (d < 0 ? 'Expiré depuis ' + (-d) + ' jours' : x[0] + ' · dans ' + d + ' jours') + ' (' + E(c.exp) + ')' + (c.freq ? ' · tous les ' + c.freq + ' mois' : '') + '</div></div><span class="hint">›</span></div>' + (d <= 30 ? '<div class="row2 mgCtl">' + btn('Rappeler', 'crm:' + i, false) + btn('Marquer renouvelé', 'crn:' + i) + '</div>' : '') + '</div>';
+    }).join('') + '<div class="hint">Touchez une formation pour la modifier ou la supprimer. Une alerte apparaît dans « À traiter » 30 jours avant l’expiration.</div>';
   }
   function certCard(id) {
     var L = CERT.filter(function (c) { return c.p === id; }); if (!L.length) return '';
     return '<div class="entryCard"><b>Formation et conformité</b>' + L.map(function (c) { var d = cd(c); return '<div class="row2 mgCtl">' + dot(d < 0 ? R : d <= 30 ? O : G) + '<div class="grow hint">' + E(c.n) + ' · ' + (d < 0 ? 'expiré' : 'dans ' + d + ' jours') + '</div></div>'; }).join('') + '</div>';
   }
+  function escLevels() {
+    var L = P.filter(function (p) { return p.role === 'Responsable'; }).map(function (p) { return { k: 'resp:' + p.id, n: 'Responsable · ' + p.n + (SITES[p.site] ? ' (' + SITES[p.site].n + ')' : ''), d: 0 }; });
+    var b = +ESC.delay || 2;
+    L.push({ k: 'dir', n: 'Direction de l’entreprise', d: b });
+    if (ESC.grp) L.push({ k: 'grp', n: 'Direction du groupe', d: b * 2 });
+    return L;
+  }
+  function escH(k) { var v = ESC.lv && ESC.lv[k]; if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) return +v; var l = escLevels().filter(function (x) { return x.k === k; })[0]; return l ? l.d : (+ESC.delay || 2) * 2; }
   function escalade() {
-    return head('Escalade des incidents', 'Une tâche bloquée remonte au niveau supérieur', 1) + '<div class="entryCard"><b>Délai avant escalade</b><div class="row2 mgChips">' + [1, 2, 4].map(function (h) { return '<button class="mini ' + (ESC.delay === h ? 'on' : '') + '" data-a="escd:' + h + '">' + h + ' h</button>'; }).join('') + '</div><div class="hint">Responsable, puis direction de l’entreprise après ce délai.</div></div>' +
-      '<div class="entryCard"><div class="row2"><div class="grow"><b>Escalade à la direction du groupe</b><div class="hint">Après le double du délai (' + ESC.delay * 2 + ' h)</div></div><button class="mini ' + (ESC.grp ? 'on' : '') + '" data-a="escg">' + (ESC.grp ? 'Active' : 'Inactive') + '</button></div></div><h2 class="sectionTitle mgSec">Incidents en cours</h2>' +
-      (T.filter(function (t) { return t.st === 'blocked'; }).map(function (t) { var lvl = t.blockedH >= ESC.delay * 2 && ESC.grp ? 'Direction du groupe' : t.blockedH >= ESC.delay ? 'Direction' : 'Responsable'; return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E(SITES[t.site].n) + ' · bloquée depuis ' + t.blockedH + ' h · niveau actuel : ' + lvl + '</div></div>'; }).join('') || '<div class="hint">Aucun incident en cours.</div>') + wide('Simuler 2 h de plus', 'escsim', false);
+    var L = escLevels();
+    var lvl = function (h) { var r = 'Aucun niveau'; L.slice().sort(function (a, b) { return escH(a.k) - escH(b.k); }).forEach(function (x) { if (escH(x.k) <= h) r = x.n; }); return r; };
+    return head('Escalade des incidents', 'Une tâche bloquée remonte, niveau par niveau, jusqu’à la direction', 1) +
+      '<div class="entryCard"><div class="row2"><div class="grow"><b>Escalade à la direction du groupe</b></div><button class="mini ' + (ESC.grp ? 'on' : '') + '" data-a="escg">' + (ESC.grp ? 'Active' : 'Inactive') + '</button></div></div>' +
+      '<h2 class="sectionTitle mgSec">Délai par niveau</h2>' + L.map(function (x) {
+        return '<div class="entryCard"><div class="row2"><div class="grow"><b>' + E(x.n) + '</b><div class="hint">Atteint après ce nombre d’heures de blocage</div></div><input class="mgIn" type="number" min="0" max="999" step="0.5" inputmode="decimal" data-f="esc:' + E(x.k) + '" value="' + escH(x.k) + '" aria-label="Délai en heures : ' + E(x.n) + '"><span class="hint">h</span></div></div>';
+      }).join('') + '<div class="hint">Une ligne par niveau : un responsable par personne au-dessus de l’équipe, puis la direction. Saisissez le délai de votre choix.</div><h2 class="sectionTitle mgSec">Incidents en cours</h2>' +
+      (T.filter(function (t) { return t.st === 'blocked'; }).map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E((SITES[t.site] || {}).n || '') + ' · bloquée depuis ' + t.blockedH + ' h · niveau actuel : ' + E(lvl(t.blockedH)) + '</div></div>'; }).join('') || '<div class="hint mgEmpty">Aucun incident en cours.</div>') + wide('Simuler 2 h de plus', 'escsim', false);
   }
   function notifs() {
-    return head('Notifications par rôle', 'Qui reçoit quoi', 1) + '<div class="entryCard"><div class="row2 mgNH"><div class="grow"></div>' + NR.map(function (r) { return '<div class="mgNC hint"><b>' + r + '</b></div>'; }).join('') + '</div>' +
-      NT.map(function (t, i) { return '<div class="row2 mgNR"><div class="grow hint">' + t + '</div>' + NR.map(function (r, j) { return '<div class="mgNC"><button class="mini ' + (NOTIF.on[i + '|' + j] ? 'on' : '') + '" data-a="nt:' + i + ':' + j + '">' + (NOTIF.on[i + '|' + j] ? 'Oui' : 'Non') + '</button></div>'; }).join('') + '</div>'; }).join('') + '</div>' +
-      '<div class="entryCard"><b>Heure du résumé de fin de journée</b><div class="row2 mgChips">' + ['18 h', '20 h', '22 h'].map(function (h) { return '<button class="mini ' + (NOTIF.hour === h ? 'on' : '') + '" data-a="nh:' + h.replace(' ', '') + '">' + h + '</button>'; }).join('') + '</div></div>';
+    return head('Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 1) + '<div class="entryCard"><div class="row2 mgNH"><div class="grow"></div>' + NR.map(function (r) { return '<div class="mgNC hint"><b>' + r + '</b></div>'; }).join('') + '</div>' +
+      NT.map(function (t, i) { return '<div class="row2 mgNR"><div class="grow hint">' + t + '<br><input class="mgIn" type="time" data-f="nh:' + i + '" value="' + E(NOTIF.hrs[i] || '') + '" aria-label="Heure : ' + E(t) + '"></div>' + NR.map(function (r, j) { return '<div class="mgNC"><button class="mini ' + (NOTIF.on[i + '|' + j] ? 'on' : '') + '" data-a="nt:' + i + ':' + j + '">' + (NOTIF.on[i + '|' + j] ? 'Oui' : 'Non') + '</button></div>'; }).join('') + '</div>'; }).join('') + '</div>' +
+      '<div class="hint">Choisissez l’heure de chaque notification. Sans heure, elle part dès que l’événement a lieu.</div>';
   }
+  var AL = { ajout: 'Ajout', modif: 'Modification', suppr: 'Suppression' };
+  function jfilter(l) { return (S.jf.who === 'all' || l.who === S.jf.who) && (S.jf.per === 'all' || isToday(l)) && (S.jf.act === 'all' || (l.a || 'modif') === S.jf.act); }
   function journal() {
-    var L = LOG.filter(function (l) { return (S.jf.who === 'all' || l.who === S.jf.who) && (S.jf.per === 'all' || (l.d || 'Aujourd’hui') === 'Aujourd’hui'); });
-    return head('Journal des changements', 'Qui a changé quoi, et quand', 1) + seg([['all', 'Tout le monde'], ['Direction', 'Direction'], ['Marc', 'Marc']], S.jf.who, 'jf') + seg([['all', 'Toute la période'], ['today', 'Aujourd’hui']], S.jf.per, 'jp') +
-      L.map(function (l) { return '<div class="entryCard"><div class="row2"><b>' + E(l.who) + '</b><span class="grow"></span><span class="hint">' + E(l.d || 'Aujourd’hui') + ' · ' + E(l.t) + '</span></div><div class="hint">' + E(l.w) + '</div></div>'; }).join('') + wide('Exporter (' + L.length + ' lignes, CSV)', 'jx');
+    var L = LOG.filter(jfilter), whos = uniq(LOG.map(function (l) { return l.who; }));
+    return head('Journal des changements', 'Qui a changé quoi, quand, et de quelle valeur à quelle valeur', 1) + seg([['all', 'Tout le monde']].concat(whos.map(function (w) { return [encodeURIComponent(w), E(w)]; })), S.jf.who === 'all' ? 'all' : encodeURIComponent(S.jf.who), 'jf') +
+      seg([['all', 'Toute la période'], ['today', 'Aujourd’hui']], S.jf.per, 'jp') + seg([['all', 'Tout'], ['ajout', 'Ajouts'], ['modif', 'Modifications'], ['suppr', 'Suppressions']], S.jf.act, 'ja') +
+      (L.length ? '' : '<div class="hint mgEmpty">Aucun changement enregistré pour l’instant.</div>') +
+      L.map(function (l) { return '<div class="entryCard"><div class="row2"><b>' + E(l.who) + '</b><span class="grow"></span><span class="hint">' + E(dayLbl(l)) + ' · ' + E(l.t) + '</span></div><div class="hint"><b>' + AL[l.a || 'modif'] + '</b>' + (l.k ? ' · ' + E(l.k) : '') + '</div><div class="hint">' + E(l.w) + '</div>' + (l.b || l.f ? '<div class="hint">Avant : ' + E(l.b || '—') + '</div><div class="hint">Après : ' + E(l.f || '—') + '</div>' : '') + '</div>'; }).join('') + wide('Exporter (' + L.length + ' lignes, CSV)', 'jx');
+  }
+  function fld(label, name, val, type, extra) { return '<b>' + label + '</b><input data-f="' + name + '" type="' + (type || 'text') + '" value="' + E(val) + '"' + (extra || '') + ' aria-label="' + E(label) + '">'; }
+  function edInit(k, i) {
+    if (k === 'lv') return i >= 0 ? Object.assign({}, VOC.lv[i]) : { n: '', h: '' };
+    if (k === 'poste') return { n: i >= 0 ? VOC.postes[i] : '' };
+    if (k === 'sec') return { n: i >= 0 ? VOC.sec[i] : '' };
+    if (k === 'thr') return i >= 0 ? { n: THL[i].n, h: THL[i].h } : { n: '', h: 1 };
+    return i >= 0 ? Object.assign({}, CERT[i]) : { p: P[0] ? P[0].id : '', n: '', exp: '', freq: 12 };
+  }
+  var EDT = { lv: 'Niveau', poste: 'Poste', sec: 'Section', thr: 'Seuil de retard', cert: 'Formation' };
+  function edForm() {
+    var e = S.ed, v = e.v, f = '';
+    if (e.k === 'lv') f = fld('Nom', 'n', v.n, 'text', ' maxlength="40"') + fld('Description', 'h', v.h, 'text', ' maxlength="80"');
+    else if (e.k === 'poste' || e.k === 'sec') f = fld('Nom', 'n', v.n, 'text', ' maxlength="40"');
+    else if (e.k === 'thr') f = fld('Nom du niveau', 'n', v.n, 'text', ' maxlength="40"') + fld('Retard avant alerte (heures)', 'h', v.h, 'number', ' min="0" max="999" step="0.5" inputmode="decimal"');
+    else f = '<b>Personne</b><select data-f="p" aria-label="Personne">' + P.map(function (x) { return '<option value="' + E(x.id) + '"' + (x.id === v.p ? ' selected' : '') + '>' + E(x.n) + '</option>'; }).join('') + '</select>' + fld('Formation ou certificat', 'n', v.n, 'text', ' maxlength="80"') + fld('Date d’expiration', 'exp', v.exp, 'date') + fld('Fréquence de renouvellement (mois, 0 = aucune)', 'freq', v.freq, 'number', ' min="0" max="120" step="1" inputmode="numeric"');
+    return '<div class="entryCard"><div class="sectionTitle mgFT">' + (e.i >= 0 ? 'Modifier' : 'Ajouter') + ' : ' + EDT[e.k].toLowerCase() + '</div>' + f + '<div class="row2 mgCtl">' + (e.i >= 0 ? btn('Supprimer', 'eddel', false) : '') + '<span class="grow"></span>' + btn('Annuler', 'edno', false) + btn('Enregistrer', 'edsave') + '</div></div>';
+  }
+  function edDesc(k, o) {
+    if (o == null) return '';
+    if (k === 'lv') return o.n + (o.h ? ' (' + o.h + ')' : '');
+    if (k === 'thr') return o.n + ' : ' + o.h + ' h';
+    if (k === 'cert') return (person(o.p) ? person(o.p).n : '?') + ' · ' + o.n + ' · expire le ' + o.exp + (o.freq ? ' · tous les ' + o.freq + ' mois' : ' · sans renouvellement');
+    return String(o);
+  }
+  function edList(k) { return k === 'lv' ? VOC.lv : k === 'poste' ? VOC.postes : k === 'sec' ? VOC.sec : k === 'thr' ? THL : CERT; }
+  function edSave() {
+    var e = S.ed, v = e.v, n = String(v.n || '').trim(), L = edList(e.k), old = e.i >= 0 ? L[e.i] : null, it;
+    if (!n) { toast('Saisissez un nom'); return; }
+    if (e.k === 'lv') it = { n: n, h: String(v.h || '').trim() };
+    else if (e.k === 'poste' || e.k === 'sec') {
+      if (L.some(function (x, j) { return j !== e.i && String(x).toLowerCase() === n.toLowerCase(); })) { toast('Ce nom existe déjà'); return; }
+      it = n;
+      if (old && old !== n) { if (e.k === 'poste') P.forEach(function (x) { if (x.role === old) x.role = n; }); else T.forEach(function (x) { if (x.sec === old) x.sec = n; }); }
+    } else if (e.k === 'thr') {
+      var h = Number(v.h); if (v.h === '' || isNaN(h) || h < 0 || h > 999) { toast('Saisissez un nombre d’heures entre 0 et 999'); return; }
+      it = { n: n, h: h };
+    } else {
+      var fq = Math.round(Number(v.freq === '' ? 0 : v.freq));
+      if (!person(v.p)) { toast('Choisissez une personne'); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.exp || '') || isNaN(Date.parse(v.exp))) { toast('Saisissez la date d’expiration'); return; }
+      if (isNaN(fq) || fq < 0 || fq > 120) { toast('Fréquence : de 0 à 120 mois'); return; }
+      it = { p: v.p, n: n, exp: v.exp, freq: fq };
+    }
+    if (old) L[e.i] = it; else L.push(it);
+    S.ed = null;
+    lg(EDT[e.k] + ' « ' + n + ' » ' + (old ? 'modifié' : 'ajouté'), { a: old ? 'modif' : 'ajout', k: EDT[e.k], b: edDesc(e.k, old), f: edDesc(e.k, it) });
+    toast(old ? 'Modification enregistrée' : 'Ajout enregistré');
+  }
+  function edDel() {
+    var e = S.ed, L = edList(e.k), old = L[e.i]; if (old == null) return;
+    var nm = e.k === 'lv' || e.k === 'thr' || e.k === 'cert' ? old.n : old;
+    if (e.k === 'thr' && L.length < 2) { toast('Gardez au moins un niveau'); return; }
+    var go = function () {
+      L.splice(e.i, 1);
+      if (e.k === 'thr') { if (e.i < THR) THR--; else if (e.i === THR) THR = 0; THR = Math.min(Math.max(THR, 0), THL.length - 1); }
+      S.ed = null; lg(EDT[e.k] + ' « ' + nm + ' » supprimé', { a: 'suppr', k: EDT[e.k], b: edDesc(e.k, old), f: '' }); toast('Suppression enregistrée'); schedule(); draw();
+    };
+    if (TMT.ui && typeof TMT.ui.confirm === 'function') TMT.ui.confirm('Supprimer « ' + nm + ' » ?', { danger: true, ok: 'Supprimer' }).then(function (y) { if (y) go(); });
+    else go();
+  }
+  function vrow(k, label, hint, i) { return gr(null, E(label), E(hint), 'ed:' + k + ':' + i); }
+  function seuils() {
+    return head('Seuil de retard', 'Choisissez et nommez vos niveaux', 1) + (S.ed && S.ed.k === 'thr' ? edForm() : '<button class="cmpAdd" data-a="ed:thr:-1"><b>+</b> Ajouter un niveau</button>') +
+      gl(THL.map(function (l, i) { return gr(null, E(l.n), l.h ? 'Alerte après ' + l.h + ' h de retard' : 'Alerte dès le retard', 'ed:thr:' + i, '<button class="mini' + (i === THR ? ' on' : '') + '" data-a="thrs:' + i + '">' + (i === THR ? 'Actif' : 'Choisir') + '</button>'); }).join('')) +
+      '<div class="hint">Une tâche en retard n’apparaît dans les alertes qu’une fois le niveau actif atteint. Touchez un niveau pour le modifier ou le supprimer.</div>';
   }
   function voc() {
-    var roles = Object.keys(P.reduce(function (m, p) { m[p.role] = 1; return m; }, {})), sc = secs(T);
-    return head('Vocabulaire et organisation', 'Les noms s’adaptent à votre secteur', 1) + bt('Niveaux de l’organisation') + gl(gr(null, 'Groupe', 'Regroupe plusieurs entreprises') + gr(null, 'Entreprise', 'Une activité, une direction') + gr(null, 'Site', 'Là où l’équipe travaille') + gr(null, 'Équipe', 'Les personnes d’un site')) +
-      bt('Postes') + gl(roles.map(function (r) { return gr(null, E(r), 'Poste proposé à l’arrivée d’un employé'); }).join('')) + '<button class="cmpAdd" data-a="vocadd"><b>+</b> Ajouter un poste</button>' +
-      bt('Sections de tâches') + gl(sc.map(function (r) { return gr(null, E(r), 'Regroupe les tâches du modèle'); }).join('')) + '<button class="cmpAdd" data-a="vocadd"><b>+</b> Ajouter une section</button><div class="hint">Les droits (Responsable, Acteur, Visionneur) restent les mêmes dans tous les secteurs.</div>';
+    var open = S.ed && (S.ed.k === 'lv' || S.ed.k === 'poste' || S.ed.k === 'sec') ? S.ed.k : '';
+    var blk = function (k, title, arr, row, addLbl, none) { return bt(title) + (open === k ? edForm() : '') + (arr.length ? gl(arr.map(row).join('')) : '<div class="hint mgEmpty">' + none + '</div>') + (open ? '' : '<button class="cmpAdd" data-a="ed:' + k + ':-1"><b>+</b> ' + addLbl + '</button>'); };
+    return head('Vocabulaire et postes', 'Les noms s’adaptent à votre secteur', 1) +
+      blk('lv', 'Niveaux de l’organisation', VOC.lv, function (x, i) { return vrow('lv', x.n, x.h, i); }, 'Ajouter un niveau', 'Aucun niveau.') +
+      blk('poste', 'Postes', VOC.postes, function (x, i) { return vrow('poste', x, 'Poste proposé à l’arrivée d’un employé', i); }, 'Ajouter un poste', 'Aucun poste pour l’instant.') +
+      blk('sec', 'Sections de tâches', VOC.sec, function (x, i) { return vrow('sec', x, 'Regroupe les tâches', i); }, 'Ajouter une section', 'Aucune section pour l’instant.') +
+      '<div class="hint">Touchez un élément pour le modifier ou le supprimer. Les droits (Responsable, Acteur, Visionneur) restent les mêmes dans tous les secteurs.</div>';
   }
   function me() {
     var id = ME[S.role], p = person(id); if (!p) return '<div class="hint">Profil introuvable.</div>';
@@ -413,7 +558,7 @@
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, me: me, group: group, arrivee: arrivee, formation: formation, escalade: escalade, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, pdv: function () { return pdv(cur().k); }, pers: function () { return pers(cur().k); }, valider: valider, assign: assign, obj: obj, modele: modele, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var PAGES = { reglages: reglages, me: me, group: group, arrivee: arrivee, formation: formation, escalade: escalade, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, pdv: function () { return pdv(cur().k); }, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
   var PV = { grp: 'Direction du groupe', ent: 'Direction d’entreprise', resp: 'Responsable (Marc)', act: 'Acteur (Julie)', vis: 'Visionneur (Samir)' };
   function draw() {
     var h;
@@ -421,8 +566,6 @@
       h = tousPage();
     } else if (!NET.loaded) {
       h = '<div class="mgState">' + (NET.error ? '<p class="hint">' + E(NET.error) + '</p>' + (/réservé|Allumez|éteint/.test(NET.error) ? '' : '<button class="btn btn-primary btnx" data-a="reload">Réessayer</button>') : '<p class="hint">Chargement…</p>') + '</div>';
-    } else if (isEmpty()) {
-      h = '<div class="mgState"><p class="hint">Aucune équipe pour l’instant. Les employés, les sites et les tâches de cette activité apparaîtront ici.</p></div>';
     } else {
       var f = PAGES[cur().p] || group, body = '';
       try { body = f(); } catch (e) { body = '<div class="mgState"><p class="hint">Cet écran n’a pas pu s’afficher.</p><button class="btn btn-primary btnx" data-a="reset">Revenir à l’accueil</button></div>'; }
@@ -439,13 +582,16 @@
   function act(a, x, y, z) {
     var grd = function (t) { if (S.role !== 'dir' && t.lock) { toast('Tâche verrouillée' + (t.lockWhy ? ' : ' + t.lockWhy : ' par la direction')); return true; } return false; };
     var nextId = function () { return T.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1; };
+    if (a === 'back' || a === 'go' || a === 'reset' || a === 'view' || a === 'tab') S.ed = null;
     if (a === 'pick') { pickAct(x); return; }
+    if (a === 'quit') { save(true); if (typeof TMT.switchTab === 'function') TMT.switchTab('community'); return; }
+    if (a === 'goalsmod') { openObjectives(); return; }
     if (a === 'scope') { ACT.open = !ACT.open; draw(); return; }
     if (a === 'back') { if (S.stack.length > 1) S.stack.pop(); }
     else if (a === 'reload') { NET.loaded = false; load(); return; }
     else if (a === 'reset') { resetView(S.view); }
     else if (a === 'go') push(x);
-    else if (a === 'view') { resetView(x); S.preview = true; }
+    else if (a === 'view') { if (!SITES.cv || !SITES.q) { toast('Ajoutez d’abord des sites et des employés pour voir un aperçu.'); return; } resetView(x); S.preview = true; }
     else if (a === 'endprev') { S.preview = false; resetView('grp'); }
     else if (a === 'ent') { push('home'); S.filter = 'all'; S.tab = 'today'; }
     else if (a === 'gt') S.gt = x;
@@ -455,8 +601,11 @@
     else if (a === 'person') push('pers', x);
     else if (a === 'tab') S.tab = x;
     else if (a === 'flt') S.filter = x;
-    else if (a === 'thrm') S.modal = { t: 'Seuil de retard avant alerte', items: [['Dès le retard', 'thr:0'], ['Après 1 h de retard', 'thr:1'], ['Après 2 h de retard', 'thr:2']] };
-    else if (a === 'thr') { THR = +x; S.modal = null; lg('Seuil de retard réglé : ' + ['dès le retard', 'après 1 h', 'après 2 h'][THR]); }
+    else if (a === 'ed') { var ei = +y; if (x === 'cert' && !P.length) { toast('Ajoutez d’abord un employé'); return; } S.ed = { k: x, i: ei, v: edInit(x, ei) }; }
+    else if (a === 'edno') S.ed = null;
+    else if (a === 'edsave') edSave();
+    else if (a === 'eddel') { edDel(); return; }
+    else if (a === 'thrs') { var thb = THL[THR] ? THL[THR].n : ''; THR = +x; lg('Seuil de retard actif : « ' + THL[THR].n + ' »', { a: 'modif', k: 'Seuil de retard', b: thb, f: THL[THR].n }); }
     else if (a === 'chk') { var t = tk(x); if (!t || grd(t) || need('check', 'cocher')) return; if (t.st === 'done' || t.st === 'pending') t.st = 'todo'; else if (t.valBy === 'dir' || t.valBy === 'resp') { t.st = 'pending'; t.ago = 'à l’instant'; t.late = 0; toast('Envoyée en validation (' + VL[t.valBy].toLowerCase() + ')'); } else { t.st = 'done'; t.late = 0; } }
     else if (a === 'ok') { if (need('validate', 'valider')) return; tk(x).st = 'done'; lg('Tâche « ' + tk(x).l + ' » validée'); toast('Tâche validée'); }
     else if (a === 'no') { if (need('validate', 'valider')) return; tk(x).st = 'todo'; lg('Tâche « ' + tk(x).l + ' » refusée'); toast('Tâche refusée, renvoyée à ' + person(tk(x).who).n); }
@@ -467,7 +616,7 @@
     else if (a === 'reas') { var t2 = tk(x); if (grd(t2) || need('reassign', 'réassigner')) return; S.modal = { t: 'Réassigner « ' + t2.l + ' » à', items: P.filter(function (p) { return p.site === t2.site && p.id !== t2.who && p.role !== 'Responsable' && !ABS[p.id]; }).map(function (p) { return [p.n, 'set:' + t2.id + ':' + p.id]; }) }; }
     else if (a === 'add') { if (need('reassign', 'assigner')) return; var p3 = person(x); S.modal = { t: 'Assigner à ' + p3.n, items: T.filter(function (t) { return !t.who && t.site === p3.site; }).map(function (t) { return [t.l, 'set:' + t.id + ':' + p3.id]; }) }; }
     else if (a === 'pick') { if (need('reassign', 'assigner')) return; var t4 = tk(x); S.modal = { t: 'Assigner « ' + t4.l + ' » à', items: P.filter(function (p) { return p.site === t4.site && !ABS[p.id]; }).map(function (p) { return [p.n, 'set:' + t4.id + ':' + p.id]; }) }; }
-    else if (a === 'set') { var t5 = tk(x), p5 = person(y); if (grd(t5)) { S.modal = null; draw(); return; } t5.who = y; if (t5.st === 'blocked') { t5.st = 'todo'; t5.msg = ''; } S.modal = null; lg('Tâche « ' + t5.l + ' » assignée à ' + p5.n); toast('Tâche assignée à ' + p5.n); }
+    else if (a === 'set') { var t5 = tk(x), p5 = person(y); if (grd(t5)) { S.modal = null; draw(); return; } if (S.role !== 'dir' && (scope().indexOf(p5.site) === -1 || p5.role === 'Responsable')) { S.modal = null; toast('Un responsable n’assigne qu’aux membres de son équipe'); return; } t5.who = y; if (t5.st === 'blocked') { t5.st = 'todo'; t5.msg = ''; } S.modal = null; lg('Tâche « ' + t5.l + ' » assignée à ' + p5.n); toast('Tâche assignée à ' + p5.n); }
     else if (a === 'abs') { if (ABS[x]) { var n6 = person(x).n; delete ABS[x]; lg(n6 + ' marqué(e) présent(e)'); } else S.modal = { t: 'Absence de ' + person(x).n, items: [['Aujourd’hui', 'abd:' + x + ':0'], ['Cette semaine', 'abd:' + x + ':1'], ['Congé planifié', 'abd:' + x + ':2']] }; }
     else if (a === 'abd') {
       var L7 = ['aujourd’hui', 'cette semaine', 'congé planifié'], p7 = person(x); ABS[x] = L7[y]; lg(p7.n + ' absent(e) : ' + L7[y]);
@@ -492,29 +641,19 @@
     else if (a === 'slky') { S.modal = null; var t17 = T.filter(function (z) { return z.site === x; }), all = t17.every(function (z) { return z.lock; }); t17.forEach(function (z) { z.lock = all ? 0 : 1; z.lockWhy = all ? '' : 'Contrôle qualité'; z.lockEnd = all ? '' : 'Jusqu’à dimanche'; }); lg(SITES[x].n + ' : ' + (all ? 'tâches déverrouillées' : 'site verrouillé (Contrôle qualité)')); toast(all ? 'Site déverrouillé' : 'Tout le site est verrouillé'); }
     else if (a === 'ovz') { var o18 = OB.filter(function (z) { return z.id == x; })[0]; o18.vis = NX[o18.vis]; lg('Objectif « ' + o18.t + ' » visible pour : ' + o18.vis); }
     else if (a === 'olk') { var o19 = OB.filter(function (z) { return z.id == x; })[0]; o19.lock = o19.lock ? 0 : 1; lg('Objectif « ' + o19.t + ' » ' + (o19.lock ? 'verrouillé' : 'déverrouillé')); }
-    else if (a === 'pm') { PERM[x][y] = PERM[x][y] ? 0 : 1; lg('Droit « ' + PL[y] + ' » ' + (PERM[x][y] ? 'accordé' : 'retiré') + ' : ' + { resp: 'Responsable', act: 'Acteur', vis: 'Visionneur' }[x]); }
-    else if (a === 'mt') MOD.items[x].on = MOD.items[x].on ? 0 : 1;
-    else if (a === 'ms') MOD.sites[x] = MOD.sites[x] ? 0 : 1;
-    else if (a === 'ml') MOD.local[x] = MOD.local[x] ? 0 : 1;
-    else if (a === 'dif') {
-      var ks = ['cv', 'q'].filter(function (k) { return MOD.sites[k]; }), its = MOD.items.filter(function (i) { return i.on; });
-      if (!ks.length || !its.length) { toast('Choisissez au moins un site et une tâche'); return; }
-      MOD.v++; var id20 = nextId();
-      ks.forEach(function (k) { its.forEach(function (i) { T.push({ id: id20++, l: i.l, site: k, sec: i.sec, who: null, st: 'todo', rec: i.rec, lock: MOD.local[k] ? 0 : 1, lockWhy: MOD.local[k] ? '' : 'Modèle central', lockEnd: '', fromMod: MOD.v }); }); });
-      lg('Modèle de journée type v' + MOD.v + ' diffusé : ' + ks.length * its.length + ' tâches'); toast('Modèle v' + MOD.v + ' diffusé : ' + ks.length * its.length + ' tâches créées, sans personne');
-    }
+    else if (a === 'pm') { var pb = PERM[x][y] ? 'Oui' : 'Non'; PERM[x][y] = PERM[x][y] ? 0 : 1; lg('Droit « ' + PL[y] + ' » ' + (PERM[x][y] ? 'accordé' : 'retiré') + ' : ' + { resp: 'Responsable', act: 'Acteur', vis: 'Visionneur' }[x], { k: 'Droits', b: pb, f: PERM[x][y] ? 'Oui' : 'Non' }); }
     else if (a === 'bs') { S.draft[x] = S.draft[x] || {}; push('saisie', x); }
     else if (a === 'q') { var d21 = S.draft[x] = S.draft[x] || {}, id21 = y.slice(0, -1), dl = y.slice(-1) === '+' ? 1 : -1; d21[id21] = Math.max(0, (d21[id21] || 0) + dl); }
     else if (a === 'bsend') { var d22 = S.draft[x] || {}; if (!Object.keys(d22).some(function (k) { return d22[k] > 0; })) { toast('Saisissez au moins un produit'); return; } BIL[x] = JSON.parse(JSON.stringify(d22)); S.draft[x] = {}; S.stack.pop(); lg('Bilan de fin de journée reçu : ' + SITES[x].n); toast('Bilan envoyé'); }
     else if (a === 'cell') { var p23 = person(x); S.modal = { t: p23.n + ' · ' + DAYS[y], items: Object.keys(PC).map(function (c) { return [PC[c], 'cl:' + x + ':' + y + ':' + c]; }) }; }
     else if (a === 'cl') { if (!PLAN[x]) PLAN[x] = ['R', 'R', 'R', 'R', 'R', 'R', 'R']; PLAN[x][y] = z; S.modal = null; lg('Planning de ' + person(x).n + ' (' + DAYS[y] + ') : ' + PC[z].toLowerCase()); toast('Planning mis à jour : ' + PC[z]); }
-    else if (a === 'arr') { if (need('create', 'ajouter un employé')) return; S.nw = { n: '', poste: 'Boulanger', lvl: 'Acteur', site: x }; push('arrivee'); }
-    else if (a === 'np') S.nw.poste = x;
+    else if (a === 'arr') { if (need('create', 'ajouter un employé')) return; S.nw = { n: '', poste: VOC.postes[0] || '', lvl: 'Acteur', site: x }; push('arrivee'); }
+    else if (a === 'np') S.nw.poste = decodeURIComponent(x);
     else if (a === 'nl') S.nw.lvl = x;
     else if (a === 'ns') S.nw.site = x;
     else if (a === 'mk') {
       var w = S.nw; if (!w.n.trim()) { toast('Saisissez le nom de l’employé'); return; }
-      var id24 = 'n' + Date.now(); P.push({ id: id24, n: w.n.trim().split(' ')[0], role: w.poste, site: w.site, c: '#6A8CC8' }); PLAN[id24] = ['M', 'M', 'M', 'M', 'M', 'R', 'R'];
+      var id24 = 'n' + Date.now(); P.push({ id: id24, n: w.n.trim().split(' ')[0], role: w.poste || 'Employé', site: w.site, c: '#6A8CC8' }); PLAN[id24] = ['M', 'M', 'M', 'M', 'M', 'R', 'R'];
       lg('Accès créé : ' + w.n.trim() + ' (' + w.poste + ', ' + w.lvl + ', ' + SITES[w.site].n + ')'); S.stack.pop(); toast('Accès créé pour ' + w.n.trim() + '. L’invitation sera envoyée par courriel.');
     }
     else if (a === 'dep') {
@@ -523,23 +662,30 @@
     }
     else if (a === 'depy') { var p26 = person(x); T.forEach(function (t) { if (t.who === x && t.st !== 'done') t.who = y === '-' ? null : y; }); P.splice(P.indexOf(p26), 1); CERT = CERT.filter(function (c) { return c.p !== x; }); delete PLAN[x]; S.modal = null; S.stack.pop(); lg('Départ de ' + p26.n + ' : accès retiré' + (y === '-' ? '' : ', tâches confiées à ' + person(y).n)); toast('Accès de ' + p26.n + ' retiré'); }
     else if (a === 'crm') toast('Rappel envoyé à ' + person(CERT[x].p).n);
-    else if (a === 'crn') { var c27 = CERT[x], q = c27.exp.split('-').map(Number); c27.exp = (q[0] + 1) + '-' + String(q[1]).padStart(2, '0') + '-' + String(q[2]).padStart(2, '0'); lg('Certificat « ' + c27.n + ' » renouvelé : ' + person(c27.p).n); toast('Certificat renouvelé jusqu’au ' + c27.exp); }
-    else if (a === 'escd') { ESC.delay = +x; lg('Délai d’escalade réglé à ' + x + ' h'); }
-    else if (a === 'escg') { ESC.grp = ESC.grp ? 0 : 1; lg('Escalade au groupe ' + (ESC.grp ? 'activée' : 'désactivée')); }
+    else if (a === 'crn') { var c27 = CERT[x], b27 = c27.exp; c27.exp = addM(c27.exp, c27.freq || 12); lg('Certificat « ' + c27.n + ' » renouvelé : ' + person(c27.p).n, { k: 'Formation', b: b27, f: c27.exp }); toast('Certificat renouvelé jusqu’au ' + c27.exp); }
+    else if (a === 'escg') { ESC.grp = ESC.grp ? 0 : 1; lg('Escalade au groupe ' + (ESC.grp ? 'activée' : 'désactivée'), { k: 'Escalade', b: ESC.grp ? 'Inactive' : 'Active', f: ESC.grp ? 'Active' : 'Inactive' }); }
     else if (a === 'escsim') { T.forEach(function (t) { if (t.st === 'blocked') t.blockedH = (t.blockedH || 0) + 2; if (t.late && t.st !== 'done') t.lateH = (t.lateH || 0) + 2; }); toast('Deux heures de plus se sont écoulées'); }
-    else if (a === 'nt') { var k28 = x + '|' + y; NOTIF.on[k28] = NOTIF.on[k28] ? 0 : 1; lg('Notification « ' + NT[x] + ' » pour ' + NR[y] + ' : ' + (NOTIF.on[k28] ? 'oui' : 'non')); }
-    else if (a === 'nh') { NOTIF.hour = x.replace('h', ' h'); lg('Heure du résumé : ' + NOTIF.hour); }
-    else if (a === 'jf') S.jf.who = x;
+    else if (a === 'nt') { var k28 = x + '|' + y, b28 = NOTIF.on[k28] ? 'Oui' : 'Non'; NOTIF.on[k28] = NOTIF.on[k28] ? 0 : 1; lg('Notification « ' + NT[x] + ' » pour ' + NR[y] + ' : ' + (NOTIF.on[k28] ? 'oui' : 'non'), { k: 'Notifications', b: b28, f: NOTIF.on[k28] ? 'Oui' : 'Non' }); }
+    else if (a === 'jf') S.jf.who = x === 'all' ? 'all' : decodeURIComponent(x);
     else if (a === 'jp') S.jf.per = x;
-    else if (a === 'vocadd') toast('Cet ajout se fera depuis les réglages dans une prochaine version.');
+    else if (a === 'ja') S.jf.act = x;
     else if (a === 'jx') exportCsv();
     schedule(); draw();
+  }
+  function addM(s, m) { var a = s.split('-').map(Number), d = new Date(Date.UTC(a[0], a[1] - 1 + m, 1)), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(a[2], last)); return d.toISOString().slice(0, 10); }
+  // Objectifs : on renvoie au module Objectifs, sur l'activité de ce document (fenêtre de l'activité, fonction publique de fenetre-activite.js).
+  function openObjectives() {
+    save(true);
+    var l = (TMT.getActivitiesCache && TMT.getActivitiesCache()) || [], id = String(NET.act != null ? NET.act : ACT.cur), i = -1;
+    l.forEach(function (a, n) { if (String(a.id) === id) i = n; });
+    if (typeof TMT.switchTab === 'function') TMT.switchTab('objectives');
+    if (i >= 0 && typeof TMT.openGoalsForActivity === 'function') setTimeout(function () { TMT.openGoalsForActivity(i); }, 0);
   }
   function freest(p) { return P.filter(function (q) { return q.site === p.site && q.id !== p.id && q.role !== 'Responsable' && !ABS[q.id]; }).sort(function (u, v) { return T.filter(function (t) { return t.who === u.id; }).length - T.filter(function (t) { return t.who === v.id; }).length; })[0]; }
   function exportCsv() {
     var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
-    var L = LOG.filter(function (l) { return (S.jf.who === 'all' || l.who === S.jf.who) && (S.jf.per === 'all' || (l.d || 'Aujourd’hui') === 'Aujourd’hui'); });
-    var csv = '﻿Jour;Heure;Qui;Changement\n' + L.map(function (l) { return [l.d || 'Aujourd’hui', l.t, l.who, l.w].map(q).join(';'); }).join('\n');
+    var L = LOG.filter(jfilter);
+    var csv = '﻿Jour;Heure;Qui;Action;Rubrique;Changement;Avant;Après\n' + L.map(function (l) { return [l.d || 'Aujourd’hui', l.t, l.who, AL[l.a || 'modif'], l.k || '', l.w, l.b || '', l.f || ''].map(q).join(';'); }).join('\n');
     try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'journal-management.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Journal exporté'); } catch (e) { toast('Export impossible sur cet appareil.'); }
   }
 
@@ -551,7 +697,26 @@
     act(a[0], a[1], a[2], a[3]);
   });
   root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-a]')) { e.preventDefault(); e.target.click(); } });
-  root.addEventListener('input', function (e) { if (e.target.id === 'mgNwn') S.nw.n = e.target.value; });
+  root.addEventListener('input', function (e) {
+    if (e.target.id === 'mgNwn') S.nw.n = e.target.value;
+    var f = e.target.dataset && e.target.dataset.f; if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
+  });
+  // Délais d'escalade et heures de notification : enregistrés à la fin de la saisie (sans redessiner pendant la frappe).
+  root.addEventListener('change', function (e) {
+    var f = e.target.dataset && e.target.dataset.f; if (!f) return;
+    if (f.indexOf(':') === -1) { if (S.ed) S.ed.v[f] = e.target.value; return; }
+    var k = f.slice(f.indexOf(':') + 1), v = e.target.value;
+    if (f.indexOf('esc:') === 0) {
+      var h = Number(v); if (v === '' || isNaN(h) || h < 0 || h > 999) { toast('Saisissez un délai en heures (0 à 999)'); return; }
+      var b = escH(k); ESC.lv[k] = h;
+      var nm = (escLevels().filter(function (x) { return x.k === k; })[0] || {}).n || k;
+      lg('Délai d’escalade « ' + nm + ' » modifié', { k: 'Escalade', b: b + ' h', f: h + ' h' });
+    } else if (f.indexOf('nh:') === 0) {
+      var bb = NOTIF.hrs[k] || ''; if (v) NOTIF.hrs[k] = v; else delete NOTIF.hrs[k];
+      lg('Heure de « ' + NT[k] + ' » modifiée', { k: 'Notifications', b: bb || 'Sans heure', f: v || 'Sans heure' });
+    }
+    schedule(); draw();
+  });
 
   // ---------- ouverture du volet (on suit la classe .hidden de la section, comme Horaire) ----------
   function onShow() {
@@ -561,32 +726,12 @@
   new MutationObserver(onShow).observe(root, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', function () { if (document.hidden) save(true); });
   window.addEventListener('pagehide', function () { save(true); });
-  // ---------- Pilule d'accès (16 déc. 2026) : seule porte d'entrée du module, en haut de l'onglet Communauté ----------
-  // Même composant que la pilule « Comptabilité » d'Objectifs (.tasksFilterRow réduit à l'avatar + un bouton). Visible seulement si une activité a allumé Management et si Communauté est allumée dans la barre ;
-  // le libellé suit l'écran : « Management » -> « Communauté ». La puce « Tous ▾ » n'existe jamais ici, seulement dans le module.
-  var pillRow = document.createElement('div'), pillBtn = document.createElement('button');
-  pillRow.className = 'tasksFilterRow mgmtPill hidden'; pillBtn.type = 'button'; pillBtn.className = 'caSubProjectBtn tasksFilterBtn mgmtPillBtn';
-  pillRow.appendChild(pillBtn); document.body.appendChild(pillRow);
+  // Plus de pilule « Communauté » (Gaspard, déc. 2026) : on entre par la ligne « Team » du tiroir, on sort par la ✕ de l'écran d'accueil ou par le tiroir.
   function inModule() { return !root.classList.contains('hidden'); }
-  // 19 déc. 2026 (Émilien) : plus de bouton « Management » en bas de Communauté (le tiroir suffit) ; la pilule du haut ne sert que de retour « Communauté »
-  function paintPill() {
-    var comOn = !!document.querySelector('.tabBtn.active[data-tab="community"]');
-    pillRow.classList.toggle('hidden', !(hasAny() && comOn && inModule()));
-    var tr = typeof window.t === 'function' ? window.t : function (x) { return x; };
-    pillBtn.textContent = tr('Communauté');
-  }
-  pillBtn.addEventListener('click', function () { if (typeof TMT.switchTab === 'function') TMT.switchTab('community'); });
-  if (window.MutationObserver) {
-    var po = new MutationObserver(paintPill);
-    po.observe(root, { attributes: true, attributeFilter: ['class'] });
-    document.querySelectorAll('.tabBtn').forEach(function (b) { po.observe(b, { attributes: true, attributeFilter: ['class'] }); });
-  }
   function onActivities() {
-    paintPill();
     if (inModule()) { var prev = ACT.cur; ensureCur(); if (prev !== ACT.cur) { NET.loaded = false; NET.loading = false; S.stack.length = 0; load(); } else draw(); }
   }
-  document.addEventListener('tmt:activites', onActivities); document.addEventListener('tmt:modules', paintPill);
-  paintPill();
+  document.addEventListener('tmt:activites', onActivities);
   TMT.management = { hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
   onShow();
 })();

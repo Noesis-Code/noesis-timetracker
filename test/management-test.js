@@ -58,6 +58,15 @@ const T = makeCounter(); const assert = T.assert;
     const big = await ent.c.put('/api/management', { activityId: A, doc: { x: 'a'.repeat(1024 * 1024 + 10) }, baseVersion: 2 });
     assert(big.status === 400 || big.status === 413, 'document de plus de 1 Mo refusé');
 
+    // Journal borné et modèle de journée type supprimé : le serveur garde les 500 entrées les plus récentes et retire MOD.
+    const lg = Array.from({ length: 600 }, (_, i) => ({ d: '2026-12-01', t: '10:00', who: 'W', w: 'e' + i, a: 'modif', b: 'x', f: 'y' }));
+    const pl = await ent.c.put('/api/management', { activityId: A, doc: { people: [], tasks: [1], LOG: lg, MOD: { v: 1 } }, baseVersion: 2 });
+    assert(pl.status === 200 && pl.body.version === 3, 'document avec journal de 600 entrées accepté');
+    const gl = (await ent.c.get(q(A))).body.doc;
+    assert(gl.LOG.length === 500 && gl.LOG[0].w === 'e0' && gl.LOG[499].w === 'e499', 'journal purgé : 500 entrées, les plus récentes conservées');
+    assert(!('MOD' in gl), 'MOD (modèle de journée type) retiré du document');
+    assert((await ent.c.put('/api/management', { activityId: A, doc: { people: [], tasks: [1] }, baseVersion: 3 })).status === 200, 'retour au document simple (version 4)');
+
     // Un document par activité : une seconde activité a le sien.
     const a2 = await ent.c.post('/api/activities', { name: 'Seconde' });
     await ent.c.put('/api/activities/' + a2.body.id, { managementOn: true });
@@ -70,18 +79,18 @@ const T = makeCounter(); const assert = T.assert;
     await ent.c.put('/api/activities/' + A, { managementOn: false });
     assert((await ent.c.get(q(A))).status === 403, 'éteint : 403');
     await ent.c.put('/api/activities/' + A, { managementOn: true });
-    assert((await ent.c.get(q(A))).body.version === 2, 'rallumé : le document est resté');
+    assert((await ent.c.get(q(A))).body.version === 4, 'rallumé : le document est resté');
 
     // Isolation entre comptes (et entre activités d'autrui).
     await other.c.put('/api/activities/' + other.activityId, { managementOn: true });
     const og = await other.c.get(q(other.activityId));
     assert(og.status === 200 && og.body.doc === null && og.body.version === 0, "un autre compte ne voit pas le document d'autrui");
     assert((await other.c.get(q(A))).status === 403, "l'activité d'un autre compte : 403");
-    assert((await other.c.put('/api/management', { activityId: A, doc: { evil: 1 }, baseVersion: 2 })).status === 403, "écrire dans l'activité d'autrui : 403");
+    assert((await other.c.put('/api/management', { activityId: A, doc: { evil: 1 }, baseVersion: 4 })).status === 403, "écrire dans l'activité d'autrui : 403");
 
     // Export : les documents sont inclus, par activité.
     const ex = await ent.c.get('/api/profile/export');
-    if (ex.status === 200 && ex.body) assert(Array.isArray(ex.body.management) && ex.body.management.length === 2 && ex.body.management.some((m) => m.activityId === A && m.version === 2), "l'export contient un document Management par activité");
+    if (ex.status === 200 && ex.body) assert(Array.isArray(ex.body.management) && ex.body.management.length === 2 && ex.body.management.some((m) => m.activityId === A && m.version === 4), "l'export contient un document Management par activité");
     else console.log('  (export non vérifié par HTTP : ' + ex.status + ')');
 
     // Cascade : suppression du compte (même base que le serveur, accès direct).
