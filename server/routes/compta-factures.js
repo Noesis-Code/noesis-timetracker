@@ -9,7 +9,7 @@ const f = require('../lib/compta-factures');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions'], base.guard);
+router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -31,6 +31,13 @@ router.put('/compta/mentions', (req, res) => {
   const b = req.body || {}, name = opt(b.name, 80), address = opt(b.address, 200, true), em = email(b.email), tpsNo = taxNo(b.tpsNo), tvqNo = taxNo(b.tvqNo);
   if (name === null || address === null || em === null || tpsNo === null || tvqNo === null) return bad(res, 'Mentions invalides (nom 80 caractères, adresse 200, courriel valide, n° de taxe en lettres et chiffres).');
   handle(res, () => f.setBiz(req.userId, req.aid, { name, address, email: em, tpsNo, tvqNo }));
+});
+
+// ----- Rapport du jour (Accueil) : ?activityId=&date=AAAA-MM-JJ (défaut : aujourd'hui) -----
+router.get('/compta/rapport-jour', (req, res) => {
+  const date = req.query.date === undefined ? c.today() : req.query.date;
+  if (!c.isDate(date)) return bad(res, 'Date invalide.');
+  handle(res, () => f.dayReport(req.userId, req.aid, date));
 });
 
 // ----- Clients -----
