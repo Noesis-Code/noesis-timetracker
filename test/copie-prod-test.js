@@ -114,6 +114,15 @@ const O = copie.ID_OFFSET;
   try { run.copyFromFile(emptyP, dst, { dstUserId: 'sE' }); assert(false, 'refus sans activité'); } catch (e) { assert(/aucune activité/.test(e.message), 'sauvegarde sans activité du compte source refusée'); }
   const noUser = path.join(dir, 'sansuser.db'); dst.exec("VACUUM INTO '" + noUser.replace(/\\/g, '/') + "'");
   try { run.copyFromFile(noUser, dst, { dstUserId: 'sE' }); assert(false, 'refus sans compte'); } catch (e) { assert(/Emilien morel|Compte source/i.test(e.message), 'sauvegarde sans le compte « Emilien Morel » refusée'); }
+  // 6b. Compte introuvable : liste masquée des comptes + correspondance sans accents / partielle
+  const PQ = new DatabaseSync(prodFile, { readOnly: true });
+  assert(copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'ÉMILIEN morel' }).id === 'pE', 'nom insensible aux accents et à la casse');
+  assert(copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'emilien' }).id === 'pE', 'prénom seul : un seul compte correspond');
+  try { copie.findSourceUser(PQ, { PROD_COPY_SOURCE_NAME: 'Inconnu Zzz' }); assert(false, 'refus inconnu'); } catch (e) { 
+    assert(/pE \| E\. M\. \(13\) \| \d+ activités, \d+ tâches, 2 entrées/.test(e.message) && /pO \| A\. \(5\)/.test(e.message), 'liste masquée : id, initiales + longueur, comptages');
+    assert(!/Emilien|Morel|prod@example/i.test(e.message.split('\n').slice(1).join('\n')), 'la liste ne contient ni nom complet ni courriel');
+  }
+  PQ.close();
   // 7. Choix du fichier : --apres, nom forcé, taille minimale (faux client S3, lecture seule)
   const zlib = require('zlib'), crypto = require('crypto');
   const key = crypto.randomBytes(32), { decryptBuffer } = require('../server/lib/backup');

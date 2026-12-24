@@ -343,17 +343,47 @@ function formatReport(r) {
   return L.join('\n');
 }
 
-// Cherche le compte source (nom complet « Emilien Morel » par défaut, ou identifiant explicite).
+// Minuscules sans accents.
+const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+// « Émilien Morel » → « E. M. (12) » : initiales + longueur, jamais le nom complet.
+function maskName(u) {
+  const parts = (String(u.name || '') + ' ' + String(u.lastName || '')).trim().split(/\s+/).filter(Boolean);
+  const full = parts.join(' ');
+  return (parts.map((p) => p[0].toUpperCase() + '.').join(' ') || '?') + ' (' + full.length + ')';
+}
+function countFor(src, sql, id) { try { return src.prepare(sql).get(id).n; } catch (_) { return '?'; } }
+// Liste masquée des comptes d'une sauvegarde (id, nom masqué, activités, tâches, entrées de temps), les plus riches d'abord.
+function listAccounts(src) {
+  return src.prepare('SELECT id, name, lastName FROM users').all().map((u) => ({
+    id: u.id, nom: maskName(u),
+    activites: countFor(src, 'SELECT COUNT(*) n FROM activities WHERE ownerId = ?', u.id),
+    taches: countFor(src, 'SELECT COUNT(*) n FROM sub_project_items i JOIN sub_projects p ON p.id = i.subProjectId JOIN activities a ON a.id = p.activityId WHERE a.ownerId = ?', u.id),
+    entrees: countFor(src, 'SELECT COUNT(*) n FROM time_entries WHERE userId = ?', u.id),
+  })).sort((x, y) => (Number(y.entrees) || 0) - (Number(x.entrees) || 0) || (Number(y.activites) || 0) - (Number(x.activites) || 0));
+}
+function accountsMessage(src) {
+  return 'Comptes de la sauvegarde (nom masqué ; le vôtre = celui qui a le plus de données) :\n' + listAccounts(src).map((a) => '  ' + a.id + ' | ' + a.nom + ' | ' + a.activites + ' activités, ' + a.taches + ' tâches, ' + a.entrees + ' entrées de temps').join('\n');
+}
+
+// Cherche le compte source : identifiant explicite, sinon nom (sans accents ni casse) :
+// exact, puis tous les mots contenus dans prénom/nom. Un seul résultat exigé, sinon on liste les comptes (masqués).
 function findSourceUser(src, env = process.env) {
   if (env.PROD_COPY_SOURCE_USER_ID) {
     const u = src.prepare('SELECT id, name, lastName FROM users WHERE id = ?').get(env.PROD_COPY_SOURCE_USER_ID);
-    if (!u) throw new Error('PROD_COPY_SOURCE_USER_ID introuvable dans la sauvegarde.');
+    if (!u) throw new Error('PROD_COPY_SOURCE_USER_ID introuvable dans la sauvegarde.\n' + accountsMessage(src));
     return u;
   }
-  const full = (env.PROD_COPY_SOURCE_NAME || 'Emilien Morel').trim().toLowerCase();
-  const rows = src.prepare('SELECT id, name, lastName FROM users').all().filter((u) => (String(u.name || '') + ' ' + String(u.lastName || '')).trim().toLowerCase() === full);
-  if (rows.length !== 1) throw new Error('Compte source « ' + full + ' » : ' + rows.length + ' correspondance(s) dans la sauvegarde (attendu : 1). Précisez PROD_COPY_SOURCE_USER_ID.');
+  const want = norm(env.PROD_COPY_SOURCE_NAME || 'Emilien Morel');
+  const tokens = want.split(/\s+/).filter(Boolean);
+  const all = src.prepare('SELECT id, name, lastName FROM users').all();
+  const hay = (u) => norm(String(u.name || '') + ' ' + String(u.lastName || ''));
+  let rows = all.filter((u) => hay(u) === want);
+  if (rows.length !== 1) rows = all.filter((u) => tokens.every((t) => hay(u).includes(t)));
+  if (rows.length !== 1) {
+    const any = all.filter((u) => tokens.some((t) => hay(u).includes(t)));
+    throw new Error('Compte source « ' + want + ' » : ' + rows.length + ' correspondance(s) sûre(s) dans la sauvegarde (' + any.length + ' partielle(s)). Précisez PROD_COPY_SOURCE_USER_ID.\n' + accountsMessage(src));
+  }
   return rows[0];
 }
 
-module.exports = { assertStaging, syncAccount, formatReport, findSourceUser, computeScope, tableMeta, exclusionReason, KEEP_STAGING_ONLY, ID_OFFSET, ID_BUMP, EXCLUDED_TABLES, EXCLUDED_PREFIXES, SECRET_COL };
+module.exports = { assertStaging, syncAccount, formatReport, findSourceUser, listAccounts, maskName, computeScope, tableMeta, exclusionReason, KEEP_STAGING_ONLY, ID_OFFSET, ID_BUMP, EXCLUDED_TABLES, EXCLUDED_PREFIXES, SECRET_COL };
