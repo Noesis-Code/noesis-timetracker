@@ -23,3 +23,8 @@ F1 [x] aucun onglet. F2 [~] voir point 1. F4-F5 [x] rien retiré.
 
 ## Pas encore décidé
 Banque : Flinks fait saisir le mot de passe dans sa fenêtre (contraire à « jamais de mot de passe d'un tiers ») : décision d'Émilien avant de brancher. Voir `connexions-comparatif.md`.
+
+## Écran réel (24 déc. 2026, staging) : `ui-*.png` et `verifier.js`
+Codé dans `public/js/connexions.js` (+ `css/connexions.css`, ligne dans `index.html`, assets dans `sw.js`). La ligne reste MASQUÉE tant qu'aucun fournisseur n'est ouvert au compte (liste d'accès + clés) : rien ne change pour les autres. `node docs/produit/connexions-visuels/verifier.js` rejoue tout le parcours dans Chromium (390 et 360 px) avec le fournisseur fictif : 30 vérifications.
+Écarts avec la maquette (R64) : (1) le pop-up est compact (hauteur du contenu), la maquette montrait 80 % de l'écran ; (2) un message « Connexion établie. » / « La connexion a échoué. Réessayez. » s'affiche en haut de la liste au retour du fournisseur (absent de la maquette, nécessaire) ; (3) le fournisseur fictif remplace Banque, Questrade et Meta tant que les vrais fournisseurs ne sont pas branchés ; (4) « Reconnecter » relance la connexion sans redemander le consentement déjà donné. Le sous-écran « ‹ Retour » vient du mécanisme standard de Réglages (la ligne est une section dépliable que l'app présente en sous-écran), donc identique à la maquette.
+

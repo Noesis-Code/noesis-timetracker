@@ -1,0 +1,8 @@
+/* Connexions (24 déc. 2026) : seulement les espacements propres à l'écran ; tout le reste vient des composants existants (maquette docs/produit/connexions-visuels/). Espacements : 8, 12, 16, 24 px (R6). */
+.connHint { margin: 16px 8px 0; }
+.connMsg { margin: 0 8px 12px; text-align: left; }
+.connPop { padding: 0 8px; }
+.connPopText { margin: 0 0 12px; }
+.connPop .connPopSpace { margin-top: 16px; }
+.connPop .connPopGap { margin-top: 24px; } /* plus spécifique que .settingsDeleteBtn : « Retirer » reste séparé de l'action principale (R4) */
+.connPopMsg { margin: 12px 0 0; text-align: left; }

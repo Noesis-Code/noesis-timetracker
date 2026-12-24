@@ -1117,6 +1117,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <link rel="stylesheet" href="/css/capitale-salarie.css">
 <link rel="stylesheet" href="/css/capitale-patrimoine.css">
 <link rel="stylesheet" href="/css/capitale-reglages.css">
+<link rel="stylesheet" href="/css/connexions.css">
 <link rel="stylesheet" href="/css/management.css">
 <link rel="stylesheet" href="/css/verre-calme.css">
 <link rel="stylesheet" href="/css/barre-volets.css">
@@ -3401,6 +3402,15 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
               </div>
               </div>
             </div>
+<!-- Connexions (24 déc. 2026) : ligne « Connexions » des Paramètres, masquée tant qu'aucun fournisseur n'est ouvert au compte ; contenu dessiné par js/connexions.js (maquette : docs/produit/connexions-visuels/). -->
+<div class="settingsGroup hidden" id="connReglGroup">
+              <button type="button" class="settingsSectionHeader" id="connReglHead" aria-expanded="false">
+                <span class="sectionTitle">Connexions</span>
+                <span class="settingsRowValue">Banque, courtier, Meta</span>
+                <span class="cmpChev" aria-hidden="true"></span>
+              </button>
+              <div class="settingsGroupBody hidden"><div id="connReglBody"></div></div>
+            </div>
 <!-- Capitale, lot 5 (22 déc. 2026) : ligne « Capitale » des Paramètres ; le contenu est dessiné par js/capitale-reglages.js (modules, activités rémunératrices, Paramétrage avancé). -->
 <div class="settingsGroup" id="capReglGroup">
               <button type="button" class="settingsSectionHeader" id="capReglHead" aria-expanded="false">
@@ -4302,6 +4312,7 @@ html.bsFromBig #bootSplash.bsUnsheet .spN { animation: bsSettleQ .6s cubic-bezie
 <script src="/js/capitale-salarie.js"></script>
 <script src="/js/capitale-patrimoine.js"></script>
 <script src="/js/capitale-reglages.js"></script>
+<script src="/js/connexions.js"></script>
 <script src="/js/management.js"></script>
 <script src="/js/barre-volets.js"></script>
 <script src="/js/boucle.js"></script>
