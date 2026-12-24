@@ -281,6 +281,7 @@ app.use('/api', require('./routes/compta-versements')); // Comptabilité, lot 8 
 app.use('/api', require('./routes/compta-budget')); // Comptabilité, lot 9 : budget par catégorie, prévu contre réel, trésorerie prévue, seuil de rentabilité (estimations calculées du journal)
 app.use('/api', require('./routes/patrimoine')); // volet Capital : comptes et actifs personnels, partage Total / Pourcentages (consentement daté)
 app.use('/api', require('./routes/trade2')); // module « Trade » (Trade 2, lot 1 : portefeuille, positions, achats, historique ; refusé si inactif : modulegate.js)
+app.use('/api', require('./routes/connexions')); // couche commune des connexions (OAuth/PKCE, jetons chiffrés, retrait réel) ; fournisseur fictif seulement : server/lib/connexions/
 app.use('/api', require('./routes/capitale')); // Capitale lot 1 : activité rémunératrice, montants d'un quart (server/lib/capitale.js)
 
 // Le service worker ne doit JAMAIS être servi depuis le cache du navigateur :

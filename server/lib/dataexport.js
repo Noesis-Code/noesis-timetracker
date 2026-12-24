@@ -51,6 +51,7 @@ const db = require('../db');
 // Ces modules créent/migrent au chargement des colonnes/tables lues ci-dessous.
 require('./goals');
 require('./taskrecurrence');
+require('./connexions'); // crée les tables des connexions avant la lecture ci-dessous
 
 function rows(sql, ...params) {
   return db.prepare(sql).all(...params);
@@ -279,6 +280,11 @@ function buildUserExport(userId) {
       : [];
     return { subscriptions: urls, settings: settings || null, events };
   })();
+  // Connexions à des services tiers (couche commune, 24 déc. 2026) : fournisseur, état, portées, dates de consentement et de connexion, journal. Jamais de jeton.
+  const connexions = tableExists('connexions') ? {
+    connections: rows('SELECT provider, status, scopes, accountLabel, consentAt, consentVersion, createdAt, lastSyncAt FROM connexions WHERE userId = ? ORDER BY id', userId),
+    log: tableExists('connexions_log') ? rows('SELECT provider, at, kind, status, message, items FROM connexions_log WHERE userId = ? ORDER BY id', userId) : [],
+  } : { connections: [], log: [] };
   const oauthLinks = tableExists('user_oauth') ? rows('SELECT provider, createdAt FROM user_oauth WHERE userId = ? ORDER BY createdAt', userId).map((r) => ({ provider: r.provider, createdAt: isoz(r.createdAt) })) : [];
 
   // ---- Autres données personnelles (ajout 20 oct. 2026, garde test/privacy-tables-test.js) ----
@@ -552,6 +558,7 @@ function buildUserExport(userId) {
     calendarFeed,
     externalCalendar,
     oauthLinks,
+    connexions,
     goalPeriods,
     goalWeekly,
     goalYearGoals,

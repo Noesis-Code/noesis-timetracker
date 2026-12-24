@@ -129,6 +129,10 @@ P.external_calendar_urls = { cols: ['userId'], erase: 'explicit', exp: 'external
 P.external_calendar_subscriptions = { cols: ['userId'], erase: 'explicit', exp: 'NON: ancienne table d\'une adresse par personne, vidée au démarrage (reprise chiffrée vers external_calendar_urls)' };
 P.user_events = { cols: ['userId'], erase: 'explicit', exp: 'externalCalendar' };
 P.user_oauth = { cols: ['userId'], erase: 'cascade', exp: 'oauthLinks' }; // fournisseur et date seulement : jamais l'identifiant Apple/Google
+P.connexions = { cols: ['userId'], erase: 'cascade', exp: 'connexions' };
+P.connexions_tokens = { cols: [], erase: 'via', exp: 'NON: jetons chiffrés de services tiers, secrets (jamais exportés)' };
+P.connexions_states = { cols: ['userId'], erase: 'cascade', exp: 'NON: états OAuth transitoires (10 minutes), empreinte et vérificateur chiffré' };
+P.connexions_log = { cols: ['userId'], erase: 'cascade', exp: 'connexions' };
 // Module « Horaire » : données du personnel saisies par le gestionnaire, exportées sous la clé « horaire ».
 for (const t of ['horaire_employees', 'horaire_positions', 'horaire_qualifications', 'horaire_events', 'horaire_needs',
   'horaire_settings', 'horaire_category_rules', 'horaire_employee_rules', 'horaire_zones', 'horaire_floor_counts', 'horaire_inbound_threads', 'horaire_event_types', 'horaire_event_type_ratios', 'horaire_notes']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'horaire' };
