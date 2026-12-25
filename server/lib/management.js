@@ -99,6 +99,7 @@ function put(userId, activityId, doc, baseVersion) {
   if (!Number.isInteger(baseVersion) || baseVersion < 0) return { ok: false, status: 400, error: 'Version invalide.' };
   if (Array.isArray(doc.LOG) && doc.LOG.length > MAX_LOG) doc.LOG = doc.LOG.slice(0, MAX_LOG);
   if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
+  stampBlocked(doc);
   const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
@@ -118,8 +119,25 @@ function put(userId, activityId, doc, baseVersion) {
       db.prepare('DELETE FROM management_docs WHERE userId = ?').run(userId); // l'ancien document du compte est désormais dans cette activité
     }
     db.exec('COMMIT');
+    notifyChange(activityId, prev, doc, userId);
     return { ok: true, version: next };
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+
+// Rappels (lot D) : l'instant du blocage est posé par le serveur (blockedAt) pour que l'escalade se mesure en temps réel ; retiré dès que la tâche n'est plus bloquée.
+// Une tâche déjà bloquée à la main (blockedH seul, ancien client) reçoit un blockedAt déduit de ses heures de blocage.
+function stampBlocked(doc) {
+  if (!doc || !Array.isArray(doc.T)) return;
+  const now = Date.now();
+  doc.T.forEach((t) => {
+    if (!isObj(t)) return;
+    if (t.st !== 'blocked') { delete t.blockedAt; return; }
+    if (typeof t.blockedAt !== 'string' || isNaN(Date.parse(t.blockedAt))) t.blockedAt = new Date(now - (Number(t.blockedH) > 0 ? Number(t.blockedH) : 0) * 36e5).toISOString();
+  });
+}
+// Notifications déclenchées par un changement (tâche assignée, tâche à valider) : ne lève jamais et n'attend rien (require tardif : managementnotif dépend de ce fichier).
+function notifyChange(activityId, before, after, actorId) {
+  try { require('./managementnotif').onChange(activityId, before, after, actorId); } catch (e) { console.warn('[management] notifications :', e.message); }
 }
 
 // ---- Rôles réels (24 déc. 2026) : le serveur est l'autorité. Le document reste UN par activité, sa clé est le propriétaire de l'activité. ----
@@ -259,7 +277,7 @@ function applyOp(doc, r, me, op, b, userId) {
       if (!dir && st === 'done' && (t.valBy === 'dir' || t.valBy === 'resp')) next = 'pending'; // à valider : jamais « faite » directement
       if (next === 'done' && t.st === 'pending' && r.role !== 'dir' && !perm('validate')) return bad(403, 'Droit retiré par la direction.');
       const prev = t.st; t.st = next;
-      if (next === 'blocked') { t.msg = note || t.msg || ''; t.blockedH = 0; } else if (note !== undefined) t.msg = note;
+      if (next === 'blocked') { t.msg = note || t.msg || ''; t.blockedH = 0; if (prev !== 'blocked') t.blockedAt = new Date().toISOString(); } else if (note !== undefined) t.msg = note;
       pushLog(doc, who, 'Tâche « ' + t.l + ' » : ' + prev + ' → ' + next, { k: 'Tâches', b: prev, f: next });
       return null;
     }
@@ -317,6 +335,7 @@ function op(userId, activityId, name, body) {
     const r = roleOf(userId, activityId, doc);
     if (!r) { db.exec('ROLLBACK'); return bad(403, 'Accès refusé.'); }
     const me = r.personId ? people(doc).find((x) => x.id === r.personId) : null;
+    const before = parse(row.doc);
     const out = applyOp(doc, r, me, name, body || {}, userId);
     if (out) { db.exec('ROLLBACK'); return out; }
     const json = JSON.stringify(doc);
@@ -324,6 +343,7 @@ function op(userId, activityId, name, body) {
     const next = row.version + 1;
     db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(json, next, new Date().toISOString(), owner, activityId);
     db.exec('COMMIT');
+    notifyChange(activityId, before, doc, userId);
     return { ok: true, version: next, doc: viewFor(r.role, r.personId, doc), me: r };
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
@@ -342,6 +362,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS management_invites (
   revokedAt TEXT
 )`);
 db.exec('CREATE INDEX IF NOT EXISTS idx_mgmt_invites_act ON management_invites(activityId, personId)');
+// Rappels (lot D) : mémoire des envois, clé sans donnée personnelle (identifiants de fiche et de tâche, date), purgée après 30 jours ; cascade avec l'activité ; vidée des sauvegardes.
+db.exec(`CREATE TABLE IF NOT EXISTS management_notif_log (
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  dedupKey TEXT NOT NULL,
+  sentAt TEXT NOT NULL,
+  PRIMARY KEY (activityId, dedupKey)
+)`);
 const INVITE_DAYS = 7;
 const hashToken = (t) => require('crypto').createHash('sha256').update(String(t)).digest('hex');
 

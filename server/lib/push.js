@@ -322,6 +322,51 @@ function notifyActivityInvite(toUserId, fromUserId, activityName) {
   }
 }
 
+// Module Management (lot D, déc. 2026) : tâche assignée, tâche à valider, incident escaladé, formation, résumé du jour.
+// Même canal et mêmes réglages que le reste (sendToUsers : module « notifications » de la personne). Le choix des destinataires (qui peut voir quoi, réglages du
+// module, activité éteinte) est fait par server/lib/managementnotif.js ; ici : texte au vouvoiement dans la langue de la personne, une adresse, un envoi par personne.
+// Adresse : /?notif=management&activityId=.. (le client doit reconnaître « management » pour ouvrir le module ; sans cela l'app s'ouvre simplement).
+const MGMT_TEXTS = {
+  fr: {
+    assign: () => 'Une tâche vous est assignée.',
+    validate: () => 'Une tâche attend votre validation.',
+    escalade: () => 'Une tâche bloquée atteint votre niveau d’escalade.',
+    certSoon: (d) => d.self ? `Une de vos formations expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.` : `Une formation de votre équipe expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.`,
+    certExp: (d) => d.self ? 'Une de vos formations est expirée.' : 'Une formation de votre équipe est expirée.',
+    resume: (d) => `Résumé du jour : ${d.done} faite${d.done > 1 ? 's' : ''}, ${d.todo} à faire, ${d.pending} à valider, ${d.blocked} bloquée${d.blocked > 1 ? 's' : ''}.`,
+  },
+  en: {
+    assign: () => 'A task is assigned to you.',
+    validate: () => 'A task is waiting for your validation.',
+    escalade: () => 'A blocked task has reached your escalation level.',
+    certSoon: (d) => d.self ? `One of your trainings expires in ${d.days} day${d.days > 1 ? 's' : ''}.` : `A training in your team expires in ${d.days} day${d.days > 1 ? 's' : ''}.`,
+    certExp: (d) => d.self ? 'One of your trainings has expired.' : 'A training in your team has expired.',
+    resume: (d) => `Today's summary: ${d.done} done, ${d.todo} to do, ${d.pending} to validate, ${d.blocked} blocked.`,
+  },
+};
+const MGMT_TYPES = ['assign', 'validate', 'escalade', 'certSoon', 'certExp', 'resume'];
+function notifyManagement(userIds, type, data) {
+  if (!configured) return;
+  try {
+    if (!MGMT_TYPES.includes(type) || !data || !data.activityId) return;
+    const ids = Array.from(new Set((userIds || []).filter(Boolean)));
+    ids.forEach((userId) => {
+      const row = db.prepare('SELECT lang FROM users WHERE id = ?').get(userId);
+      if (!row) return; // compte supprimé : rien
+      const tx = MGMT_TEXTS[row.lang === 'fr' ? 'fr' : 'en'];
+      const d = Object.assign({}, data, { task: truncate(data.task, 80), cert: truncate(data.cert, 80), person: truncate(data.person, 60) });
+      sendToUsers([userId], {
+        title: truncate(data.activityName || 'Management', 60),
+        body: tx[type](d),
+        tag: 'mgmt-' + type + '-' + data.activityId + (data.key ? '-' + data.key : ''),
+        url: '/?notif=management&activityId=' + data.activityId,
+      });
+    });
+  } catch (err) {
+    console.warn('[push] notifyManagement :', err.message);
+  }
+}
+
 // Demande de suivi reçue : la personne visée uniquement.
 function notifyFollowRequest(toUserId, fromUserId) {
   if (!configured) return;
@@ -414,5 +459,5 @@ function notifyTradeSecurity(toUserId, ev) {
 module.exports = {
   TRADE_SECURITY_KINDS, notifyTradeSecurity,
   pushEnabled, publicKey, sendToUsers, allSubscribedUserIds, notifyAnnouncement,
-  notifyActivityMessage, notifyCommunityPost, notifyActivityInvite, notifyFollowRequest, notifyTradePurchase,
+  notifyActivityMessage, notifyCommunityPost, notifyActivityInvite, notifyManagement, notifyFollowRequest, notifyTradePurchase,
 };

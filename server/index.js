@@ -376,6 +376,7 @@ app.listen(PORT, HOST, () => {
   // configuré (clés VAPID), et rien non plus si NOESIS_DUE_REMINDERS=0.
   // Voir server/lib/duereminders.js.
   require('./lib/duereminders').startDueReminders();
+  require('./lib/managementnotif').startManagementNotif(); // rappels Management (escalade, formations, résumé) ; NOESIS_MANAGEMENT_NOTIF=0 pour les couper
 
   // Planning d'objectifs annuel : report automatique des objectifs
   // hebdomadaires non atteints + publication AUTOMATIQUE du bilan de fin de

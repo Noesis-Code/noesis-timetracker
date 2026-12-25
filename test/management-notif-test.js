@@ -1,0 +1,110 @@
+// Rappels Management (lot D) : fonctions pures planImmediate / planDue (instant et contexte injectés) + balayage avec envoi simulé et table management_notif_log.
+// Usage : node test/management-notif-test.js (aucun envoi réel, base temporaire).
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-mgn-');
+process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+const db = require('../server/db');
+const N = require('../server/lib/managementnotif');
+const mg = require('../server/lib/management');
+let failed = 0;
+const assert = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
+
+const ROLES = { D1: 'dir', R1: 'resp', A1: 'act', V1: 'vis', A2: 'act' };
+const baseCtx = (extra) => Object.assign({ direction: ['D1'], roleFor: (u) => ROLES[u] || null, sent: new Set() }, extra);
+const on = {}; for (const t of [1, 2, 3, 4]) for (const r of [0, 1, 2]) on[t + '|' + r] = 1;
+const mk = (over) => Object.assign({
+  P: [{ id: 'r', n: 'Rita', role: 'Responsable', site: 's', uid: 'R1' }, { id: 'a', n: 'Alain', role: 'Employé', site: 's', boss: 'r', uid: 'A1' }, { id: 'b', n: 'Bob', role: 'Employé', site: 's', boss: 'r' }, { id: 'v', n: 'Vic', site: 's', boss: 'r', uid: 'V1', ro: 'vis' }],
+  T: [], CERT: [], ESC: { grp: 1, lv: {} }, NOTIF: { on, hrs: {} },
+}, over || {});
+const at = (h, m) => new Date(2026, 11, 25, h, m || 0);
+
+// (a) assignation et (b) validation
+let before = mk(), after = mk({ T: [{ id: 1, l: 'Nettoyer', who: 'a', st: 'todo' }, { id: 2, l: 'Libre', who: 'b', st: 'todo' }] });
+let o = N.planImmediate(before, after, baseCtx());
+assert(o.length === 1 && o[0].type === 'assign' && o[0].uids[0] === 'A1', 'assignation : seul l’employé relié est notifié (Bob sans compte ignoré)');
+assert(N.planImmediate(after, after, baseCtx()).length === 0, 'aucun changement : rien');
+assert(N.planImmediate(before, after, baseCtx({ actor: 'A1' })).length === 0, 'l’auteur du changement n’est pas notifié');
+assert(N.planImmediate(before, after, baseCtx({ roleFor: (u) => (u === 'A1' ? null : 'dir') })).length === 0, 'compte supprimé / module éteint / notifications refusées : rien');
+const bef2 = mk({ T: [{ id: 1, l: 'X', who: 'a', st: 'todo', valBy: 'resp' }, { id: 3, l: 'Y', who: 'a', st: 'todo', valBy: 'dir' }] });
+const aft2 = mk({ T: [{ id: 1, l: 'X', who: 'a', st: 'pending', valBy: 'resp' }, { id: 3, l: 'Y', who: 'a', st: 'pending', valBy: 'dir' }] });
+o = N.planImmediate(bef2, aft2, baseCtx());
+assert(o.length === 2 && o[0].type === 'validate' && o[0].uids[0] === 'R1' && o[1].uids[0] === 'D1', 'validation : responsable direct (valBy resp) ou Direction (valBy dir)');
+aft2.NOTIF = { on: {}, hrs: {} };
+assert(N.planImmediate(bef2, aft2, baseCtx()).length === 0, 'réglage « Non » : rien');
+
+// (c) escalade une seule fois par niveau
+let doc = mk({ T: [{ id: 5, l: 'Panne', who: 'a', st: 'blocked', blockedAt: at(8).toISOString() }], ESC: { grp: 1, lv: { 'resp:r': 0, dir: 2 } } });
+const ctx = baseCtx();
+let p1 = N.planDue(doc, at(9), ctx);
+const esc1 = p1.filter((x) => x.type === 'escalade');
+assert(esc1.length === 1 && esc1[0].uids[0] === 'R1', 'après 1 h : seul le responsable (délai 0) est prévenu, pas la Direction (délai 2 h)');
+esc1.forEach((x) => ctx.sent.add(x.key));
+assert(N.planDue(doc, at(9, 30), ctx).filter((x) => x.type === 'escalade').length === 0, 'même niveau : une seule fois');
+const esc2 = N.planDue(doc, at(10, 30), ctx).filter((x) => x.type === 'escalade');
+assert(esc2.length === 1 && esc2[0].uids[0] === 'D1', 'après 2 h : la Direction est prévenue (niveau suivant)');
+esc2.forEach((x) => ctx.sent.add(x.key));
+assert(N.planDue(doc, at(15), ctx).filter((x) => x.type === 'escalade').length === 0, 'chaque niveau une seule fois');
+doc.T[0].blockedAt = at(14).toISOString();
+assert(N.planDue(doc, at(14, 5), ctx).filter((x) => x.type === 'escalade').length === 1, 'nouveau blocage : escalade réarmée');
+doc = mk({ T: [{ id: 6, l: 'Sans horodatage', who: 'a', st: 'blocked', blockedH: 3 }] });
+assert(N.planDue(doc, at(9), baseCtx()).filter((x) => x.type === 'escalade').length === 2, 'ancien blocage (blockedH seul) : heures prises en compte');
+doc.NOTIF.hrs[4] = '10:00';
+assert(N.planDue(doc, at(9), baseCtx()).filter((x) => x.type === 'escalade').length === 0 && N.planDue(doc, at(10), baseCtx()).filter((x) => x.type === 'escalade').length === 2, 'heure réglée : rien avant, envoi après');
+
+// (d) formation
+doc = mk({ CERT: [{ p: 'a', n: 'SIMDUT', exp: '2026-12-30' }, { p: 'b', n: 'Premiers soins', exp: '2026-12-01' }, { p: 'a', n: 'Loin', exp: '2027-06-01' }] });
+let d = N.planDue(doc, at(9), baseCtx());
+const cs = d.filter((x) => /^cert/.test(x.type));
+assert(cs.some((x) => x.type === 'certSoon' && x.uids[0] === 'A1' && x.data.self) && cs.some((x) => x.type === 'certSoon' && x.uids[0] === 'R1' && !x.data.self), 'formation bientôt : la personne et son responsable');
+assert(cs.some((x) => x.type === 'certExp' && x.uids[0] === 'R1') && !cs.some((x) => x.type === 'certExp' && x.uids.includes('B1')), 'formation expirée : le responsable ; Bob sans compte ignoré');
+assert(cs.length === 3 && !cs.some((x) => x.data.cert === 'Loin'), 'formation lointaine : rien');
+assert(N.planDue(doc, at(9), baseCtx({ sent: new Set(cs.map((x) => x.key)) })).filter((x) => /^cert/.test(x.type)).length === 0, 'formation : dédoublonnée');
+doc.CERT[0].exp = '2027-12-30';
+assert(!N.planDue(doc, at(9), baseCtx()).some((x) => x.data.cert === 'SIMDUT'), 'renouvelée : plus d’alerte');
+
+// (e) résumé
+doc = mk({ T: [{ id: 1, l: 'A', who: 'a', st: 'done' }, { id: 2, l: 'B', who: 'a', st: 'todo' }, { id: 3, l: 'C', who: 'b', st: 'blocked' }, { id: 4, l: 'D', who: 'v', st: 'todo' }] });
+assert(N.planDue(doc, at(17, 59), baseCtx()).filter((x) => x.type === 'resume').length === 0, 'résumé : pas avant 18 h (défaut)');
+d = N.planDue(doc, at(18), baseCtx()).filter((x) => x.type === 'resume');
+const sum = (u) => d.find((x) => x.uids.includes(u));
+assert(sum('D1') && sum('D1').data.done === 1 && sum('D1').data.blocked === 1, 'résumé Direction : tout');
+assert(sum('A1') && sum('A1').data.done === 1 && sum('A1').data.todo === 1 && sum('A1').data.blocked === 0, 'résumé Acteur : seulement ses tâches');
+assert(sum('V1'), 'Visionneur : reçoit le résumé');
+assert(N.planDue(doc, at(18), baseCtx()).filter((x) => x.type !== 'resume' && x.uids.includes('V1')).length === 0, 'Visionneur : rien d’autre');
+doc.NOTIF.hrs[2] = '20:30';
+assert(N.planDue(doc, at(20, 29), baseCtx()).every((x) => x.type !== 'resume') && N.planDue(doc, at(20, 30), baseCtx()).some((x) => x.type === 'resume'), 'résumé : heure du réglage');
+assert(N.planDue(doc, at(21), baseCtx({ sent: new Set(['sum:2026-12-25:dir', 'sum:2026-12-25:a', 'sum:2026-12-25:b', 'sum:2026-12-25:r', 'sum:2026-12-25:v']) })).every((x) => x.type !== 'resume'), 'résumé : une fois par jour');
+
+// Balayage réel (base temporaire, envoi simulé) : table de mémoire, purge, non-reliés.
+const now = new Date().toISOString();
+const ins = (sql, ...a) => db.prepare(sql).run(...a);
+const cols = db.prepare('PRAGMA table_info(users)').all().filter((c) => c.notnull && c.dflt_value === null && !c.pk).map((c) => c.name);
+const mkUser = (id, lang) => { const v = { id, name: id, lang, createdAt: now }; const names = Object.keys(v).concat(cols.filter((c) => !(c in v))); ins('INSERT INTO users (' + names.join(',') + ') VALUES (' + names.map(() => '?').join(',') + ')', ...names.map((c) => (c in v ? v[c] : (typeof 0 === 'number' && /At$/.test(c) ? now : '')))); };
+try {
+  ['O1', 'E1'].forEach((u) => mkUser(u, 'fr'));
+  ins('INSERT INTO activities (name, ownerId, active, createdAt) VALUES (?, ?, 1, ?)', 'Atelier', 'O1', now);
+  const A = db.prepare('SELECT id FROM activities WHERE name = ?').get('Atelier').id;
+  ['O1', 'E1'].forEach((u) => ins('INSERT INTO activity_members (activityId, userId, color, joinedAt, managementOn) VALUES (?, ?, ?, ?, 1)', A, u, '#fff', now));
+  const D = mk({ P: [{ id: 'e', n: 'Eve', role: 'Employé', site: 's', uid: 'E1' }, { id: 'z', n: 'Zoe', role: 'Employé', site: 's' }], CERT: [{ p: 'e', n: 'SIMDUT', exp: '2026-12-26' }, { p: 'z', n: 'RCR', exp: '2026-12-26' }] });
+  ins('INSERT INTO management_act_docs (userId, activityId, doc, version, updatedAt) VALUES (?, ?, ?, 1, ?)', 'O1', A, JSON.stringify(D), now);
+  const calls = [], send = (u, t, dt) => calls.push({ u, t, dt });
+  const r1 = N.runManagementNotif(at(9), { send });
+  assert(r1.sent >= 1 && calls.some((c) => c.t === 'certSoon' && c.u.includes('E1') && c.dt.activityId === A), 'balayage : la personne reliée est notifiée');
+  assert(!calls.some((c) => c.u.some((x) => !['O1', 'E1'].includes(x))), 'balayage : personne d’autre (fiche non reliée ignorée)');
+  const n1 = calls.length;
+  N.runManagementNotif(at(9, 10), { send });
+  assert(calls.length === n1, 'balayage répété : dédoublonné par management_notif_log');
+  assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE activityId = ?').get(A).n === n1, 'management_notif_log : une ligne par envoi');
+  assert(!db.prepare('SELECT dedupKey FROM management_notif_log').all().some((r) => /E1|O1/.test(r.dedupKey)), 'clés sans identifiant de compte');
+  ins('UPDATE management_notif_log SET sentAt = ?', new Date(Date.now() - 31 * 864e5).toISOString());
+  N.runManagementNotif(at(9, 20), { send: () => {} });
+  assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE sentAt < ?').get(new Date(Date.now() - 30 * 864e5).toISOString()).n === 0, 'entrées de plus de 30 jours purgées');
+  ins('DELETE FROM activity_members WHERE userId = ?', 'E1');
+  const c2 = []; ins('DELETE FROM management_notif_log');
+  N.runManagementNotif(at(9), { send: (u, t) => c2.push(u) });
+  assert(!c2.some((u) => u.includes('E1')), 'ancien membre : plus rien');
+  ins('DELETE FROM activities WHERE id = ?', A);
+  assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE activityId = ?').get(A).n === 0, 'cascade avec l’activité');
+  assert(typeof mg.put === 'function', 'management.js chargé');
+} catch (e) { failed += 1; console.log('  FAIL balayage : ' + e.stack); }
+console.log(failed ? failed + ' échec(s)' : 'OK');
+process.exit(failed ? 1 : 0);
