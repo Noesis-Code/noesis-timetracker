@@ -257,7 +257,14 @@ const T = makeCounter(); const assert = T.assert;
     const tokRow = db.prepare('SELECT * FROM management_invites WHERE activityId = ?').all(I);
     assert(tokRow.length === 1 && tokRow[0].tokenHash !== l1.body.token && !JSON.stringify(tokRow).includes(l1.body.token) && tokRow[0].tokenHash.length === 64, 'jeton HACHÉ en base (jamais en clair)');
     assert(Math.abs(new Date(tokRow[0].expiresAt) - Date.now() - 7 * 864e5) < 60000, 'expire dans 7 jours');
+    const gInv = (await dirI.c.get(q(I))).body;
+    assert(Array.isArray(gInv.invites) && gInv.invites.length === 1 && gInv.invites[0].personId === 'e1' && gInv.invites[0].expiresAt === l1.body.expiresAt && Object.keys(gInv.invites[0]).sort().join() === 'expiresAt,personId' && !JSON.stringify(gInv).includes(l1.body.token) && !JSON.stringify(gInv).includes(tokRow[0].tokenHash), 'GET Direction : invites [{ personId, expiresAt }], jamais le jeton ni son empreinte');
     assert((await acc(sal, 'x'.repeat(30))).status === 404, 'accepter : jeton inconnu 404');
+    const inf = (u, token) => u.c.post('/api/management/invite/info', { token });
+    const i1 = await inf(sal, l1.body.token);
+    assert(i1.status === 200 && i1.body.personName === 'Léa' && i1.body.activityName && Object.keys(i1.body).sort().join() === 'activityName,personName,role', 'aperçu du lien : activité, fiche et poste seulement');
+    assert((await inf(sal, 'x'.repeat(30))).status === 404 && (await inf(dirI, l1.body.token)).status === 409 && (await client(s.base).post('/api/management/invite/info', { token: l1.body.token })).status === 401, 'aperçu : jeton inconnu 404, Direction 409, sans session 401');
+    assert(db.prepare('SELECT usedAt FROM management_invites WHERE activityId = ?').get(I).usedAt === null, 'aperçu : rien n’est consommé');
     assert((await client(s.base).post('/api/management/invite/accept', { token: l1.body.token })).status === 401, 'accepter : sans session 401');
     assert((await acc(dirI, l1.body.token)).status === 409, 'accepter : la Direction ne se relie pas à une fiche (409)');
     const ok = await acc(sal, l1.body.token);
@@ -267,8 +274,10 @@ const T = makeCounter(); const assert = T.assert;
     const dI = (await dirI.c.get(q(I))).body;
     assert(dI.doc.P[0].uid === sal.id && dI.version === 2, 'fiche reliée (uid) et version +1');
     assert(db.prepare('SELECT usedAt FROM management_invites WHERE activityId = ?').get(I).usedAt, 'jeton consommé');
+    assert(db.prepare('SELECT managementOn FROM activity_members WHERE activityId = ? AND userId = ?').get(I, sal.id).managementOn === 1, 'acceptation : managementOn allumé pour le compte');
     const me1 = (await sal.c.get(q(I))).body;
     assert(me1.me.role === 'act' && me1.me.personId === 'e1', 'l’employé relié a le rôle Acteur sur sa fiche');
+    assert(!('invites' in me1) && (await dirI.c.get(q(I))).body.invites.length === 0, 'invites : absent pour l’employé, vide pour la Direction une fois le lien utilisé');
     // Isolement : il ne voit RIEN d'autre de l'activité.
     const sc = port.scope(sal.id, I);
     assert(!sc.all && sc.roots.length === 0 && !port.managed(sal.id, I).all && !port.estResponsable(sal.id, I), 'portée : aucune catégorie, aucune gestion');
@@ -280,6 +289,10 @@ const T = makeCounter(); const assert = T.assert;
     const cl = require('../server/lib/community'), ci = (u) => JSON.stringify(cl.sharedActivitiesForUser(u, 'week', null, 'UTC'));
     assert(ci(dirI.id).includes('Activité iv1') && !ci(sal.id).includes('Activité iv1') && !ci(sal.id).includes(dirI.id), 'isolement : Communauté et classement sans cette activité (témoin : la Direction la voit)');
     assert(!JSON.stringify((await sal.c.get('/api/activities/' + I + '/membres')).body).includes(dirI.id), 'isolement : liste des membres sans la Direction');
+    // Fusion après 409 (client) : uid / ancien / ancienDate viennent du serveur, le reste du brouillon local.
+    const mg = require('../public/js/management-merge.js').mergeOwned;
+    const mm = mg({ P: [{ id: 'a', n: 'Local', uid: 'vieux' }, { id: 'b', n: 'Neuf' }, { id: 'c', n: 'C', ancien: true }], x: 1 }, { P: [{ id: 'a', n: 'Serveur', uid: 'U1' }, { id: 'c', n: 'C', ancienDate: '2026-12-12' }] });
+    assert(mm.P[0].n === 'Local' && mm.P[0].uid === 'U1' && !('uid' in mm.P[1]) && !mm.P[2].ancien && mm.P[2].ancienDate === '2026-12-12' && mm.x === 1, 'fusion 409 : champs du serveur repris par id, brouillon local gardé');
     // Lien réutilisé / révoqué / expiré / fiche déjà reliée / compte déjà relié.
     assert((await acc(sal2, l1.body.token)).status === 410, 'lien déjà utilisé : 410');
     assert((await invL(dirI, { personId: 'e1' })).status === 409, 'invite : fiche déjà reliée 409');

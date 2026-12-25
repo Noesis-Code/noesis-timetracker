@@ -1,0 +1,230 @@
+<title>Maquette Team : invitations et rôles</title>
+<meta name="claude:search" content="Maquette interactive du module Team de TimeTracker : fiche d'employé avec lien d'invitation (sans compte, en attente, relié, ancien employé), héritier, page d'acceptation du lien, et accueil vu par un employé et par un responsable. Chaque écran a une zone pour donner son avis.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Concept : l'app en sombre (violet cendré), chaque écran dans un cadre de téléphone ; avis sous chaque cadre. Choix d'un seul look (sombre) comme l'application. */
+:root {
+  --page: #0f0c14; --page-fg: #ece7f2; --page-muted: #a59fb3; --page-line: #2c2638;
+  --bg: #15111c; --text: #f3eee8; --text-light: #a59e96; --glass: rgba(243,238,232,.07); --line: rgba(243,238,232,.12);
+  --violet: #9c8cc8; --violet-soft: #c4b9e6; --on-violet: #15111c; --good: #6fc9a0; --warn: #f0ad4e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--page-fg); font: 15px/1.5 -apple-system, "Segoe UI", Inter, system-ui, sans-serif;
+  padding-block: 24px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1 { margin: 0; font-size: 1.7rem; line-height: 1.2; text-wrap: balance; }
+.lead { margin: 6px 0 0; color: var(--page-muted); max-width: 70ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 28px 24px; align-items: start; }
+.slot { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cap { display: flex; flex-direction: column; gap: 2px; }
+.cap b { font-size: 15px; } .cap span { color: var(--page-muted); font-size: 13px; }
+.phone { width: 100%; max-width: 380px; margin: 0 auto; background: var(--bg); color: var(--text); border: 1px solid var(--page-line); border-radius: 28px; padding: 18px 16px 22px; min-height: 520px; font-size: 14px; display: flex; flex-direction: column; gap: 12px; }
+.top { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.grow { flex: 1; min-width: 0; }
+.link { background: none; border: 0; color: var(--violet-soft); font: inherit; font-size: 14px; padding: 6px 0; cursor: pointer; min-height: 36px; }
+.t { font-size: 21px; font-weight: 700; letter-spacing: -.01em; margin: 2px 0 0; }
+.s { font-size: 13px; color: var(--text-light); margin: 0; }
+.bt { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-light); margin: 6px 0 -4px; font-weight: 600; }
+.gl { background: var(--glass); border-radius: 16px; overflow: hidden; }
+.gr { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.gr:first-child { border-top: 0; }
+.gr .m { flex: 1; min-width: 0; } .gr .m b { display: block; font-weight: 600; } .gr .m span { display: block; color: var(--text-light); font-size: 12.5px; }
+.av { width: 34px; height: 34px; border-radius: 50%; background: var(--violet); color: var(--on-violet); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.pill { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-light); white-space: nowrap; }
+.pill.ok { color: var(--good); border-color: rgba(111,201,160,.4); } .pill.wait { color: var(--warn); border-color: rgba(240,173,78,.4); } .pill.off { opacity: .7; }
+.btn { background: var(--violet); color: var(--on-violet); border: 0; border-radius: 12px; font: inherit; font-weight: 600; min-height: 46px; padding: 0 16px; cursor: pointer; width: 100%; }
+.btn.ghost { background: transparent; color: var(--violet-soft); border: 1px solid var(--line); }
+.btn.sm { min-height: 40px; width: auto; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.url { font-size: 12.5px; background: rgba(0,0,0,.28); border-radius: 10px; padding: 10px 12px; word-break: break-all; color: var(--violet-soft); user-select: all; }
+.note { font-size: 12.5px; color: var(--text-light); margin: 0; }
+.box { background: var(--glass); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.seg { display: flex; gap: 4px; background: var(--glass); border-radius: 12px; padding: 3px; }
+.seg button { flex: 1; border: 0; background: none; color: var(--text-light); font: inherit; font-size: 13px; min-height: 36px; border-radius: 9px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--violet); color: var(--on-violet); font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--glass); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; } .stat b { font-size: 20px; } .stat span { font-size: 12px; color: var(--text-light); }
+.sel { width: 100%; min-height: 46px; border-radius: 12px; background: var(--glass); color: var(--text); border: 1px solid var(--line); padding: 0 12px; font: inherit; }
+.chk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--violet); flex: none; } .chk.d { background: var(--violet); }
+.fb { background: #1a1623; border: 1px solid var(--page-line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 380px; width: 100%; margin: 0 auto; }
+.fb .seg button { font-size: 13px; }
+.fb .seg { background: #241f30; }
+textarea { width: 100%; min-height: 56px; resize: vertical; font: inherit; font-size: 14px; color: var(--page-fg); background: #120f19; border: 1px solid var(--page-line); border-radius: 10px; padding: 8px 10px; }
+.fbs { font-size: 12px; color: var(--page-muted); min-height: 16px; }
+.hl { outline: 2px solid var(--violet); outline-offset: 2px; border-radius: 10px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Team : invitations et rôles</h1>
+    <p class="lead">Maquette des écrans du lot « interface ». Les textes sont des exemples. Touchez les boutons pour voir les états. Sous chaque écran, dites s'il vous convient et ce qu'il faut changer. Tout s'enregistre seul.</p>
+  </header>
+
+  <div class="grid" id="grid">
+
+    <!-- A : fiche employé (Direction) -->
+    <div class="slot" data-id="a"><div class="cap"><b>Fiche d'un employé (vue Direction)</b><span>Le lien d'invitation se crée ici. Quatre états possibles.</span></div>
+      <div class="phone" id="phA">
+        <div class="top"><button class="link">‹ Équipe</button><span class="grow"></span><button class="link">Réglages ›</button></div>
+        <div style="display:flex;gap:12px;align-items:center"><div class="av" style="width:48px;height:48px;font-size:17px">JL</div><div class="grow"><div class="t">Julie Lambert</div><p class="s">Vendeuse · Boulangerie Centre-ville</p></div></div>
+        <div class="seg" id="segA" role="group" aria-label="État du compte (exemple)">
+          <button aria-pressed="true" data-s="none">Sans compte</button><button aria-pressed="false" data-s="wait">En attente</button><button aria-pressed="false" data-s="linked">Reliée</button><button aria-pressed="false" data-s="old">Ancienne</button>
+        </div>
+        <div class="bt">Accès à l'application</div>
+        <div class="box" id="boxA"></div>
+        <div class="bt">Fiche</div>
+        <div class="gl"><div class="gr"><div class="m"><b>Responsable direct</b><span>Marc Roy</span></div><span>›</span></div><div class="gr"><div class="m"><b>Formation et conformité</b><span>2 formations</span></div><span>›</span></div></div>
+      </div>
+      <div class="fb" data-fb="a"></div></div>
+
+    <!-- B : liste équipe -->
+    <div class="slot" data-id="b"><div class="cap"><b>Liste de l'équipe</b><span>Une pastille indique l'état de chaque personne.</span></div>
+      <div class="phone">
+        <div class="top"><button class="link">‹ Réglages</button></div>
+        <div class="t">Équipe et groupes</div>
+        <div class="gl">
+          <div class="gr"><div class="av">MR</div><div class="m"><b>Marc Roy</b><span>Responsable · Centre-ville</span></div><span class="pill ok">Relié</span></div>
+          <div class="gr"><div class="av">JL</div><div class="m"><b>Julie Lambert</b><span>Vendeuse · Centre-ville</span></div><span class="pill wait">Invitation envoyée</span></div>
+          <div class="gr"><div class="av">SB</div><div class="m"><b>Samir Benali</b><span>Boulanger · Quartier Est</span></div><span class="pill">Sans compte</span></div>
+          <div class="gr" style="opacity:.6"><div class="av" style="background:#4a4358">AD</div><div class="m"><b>Alice Dupuis</b><span>Ancien employé · 12 déc.</span></div><span class="pill off">Ancienne</span></div>
+        </div>
+        <button class="btn ghost">+ Ajouter un employé</button>
+        <p class="note">Un ancien employé reste dans l'historique. Vous pouvez supprimer sa fiche.</p>
+      </div>
+      <div class="fb" data-fb="b"></div></div>
+
+    <!-- C : réglages héritier -->
+    <div class="slot" data-id="c"><div class="cap"><b>Réglages du module : héritier</b><span>Qui reçoit le module si la Direction supprime son compte (votre décision).</span></div>
+      <div class="phone">
+        <div class="top"><button class="link">‹ Module</button></div>
+        <div class="t">Réglages du module</div>
+        <div class="bt">Compte</div>
+        <div class="box">
+          <label for="her" style="font-weight:600">Héritier du module</label>
+          <select id="her" class="sel"><option>Aucun</option><option selected>Marc Roy (responsable)</option></select>
+          <p class="note">Si vous supprimez votre compte, le module de l'équipe passe à cette personne. Seules les personnes reliées à un compte peuvent être choisies. Sans héritier, les données de l'équipe sont effacées.</p>
+        </div>
+        <div class="gl"><div class="gr"><div class="m"><b>Vocabulaire et postes</b><span>4 postes · 3 sections</span></div><span>›</span></div><div class="gr"><div class="m"><b>Formation et conformité</b><span>2 formations suivies</span></div><span>›</span></div></div>
+      </div>
+      <div class="fb" data-fb="c"></div></div>
+
+    <!-- D : acceptation -->
+    <div class="slot" data-id="d"><div class="cap"><b>L'employé ouvre le lien</b><span>Après connexion ou création de son compte. Texte d'information à valider côté légal.</span></div>
+      <div class="phone" style="justify-content:center">
+        <div class="av" style="width:56px;height:56px;font-size:20px;align-self:center">BC</div>
+        <div class="t" style="text-align:center">Boulangerie Centre-ville vous invite</div>
+        <p class="s" style="text-align:center">Vous rejoignez l'équipe en tant que Vendeuse. Julie Lambert, est-ce bien vous ?</p>
+        <div class="box">
+          <b>Ce que votre employeur voit</b>
+          <p class="note">Votre nom, votre poste, vos tâches de l'équipe, vos formations et vos objectifs d'équipe, votre salaire. Vous voyez les mêmes informations vous concernant.</p>
+          <b>Ce qui reste privé</b>
+          <p class="note">Vos autres activités, vos objectifs personnels, votre chrono et votre classement ne sont jamais visibles ni accessibles depuis cette équipe.</p>
+        </div>
+        <button class="btn">Accepter l'invitation</button>
+        <button class="btn ghost">Refuser</button>
+        <p class="note" style="text-align:center">Vous pourrez quitter l'équipe quand vous voulez. Votre fiche passera au statut « ancien employé ».</p>
+      </div>
+      <div class="fb" data-fb="d"></div></div>
+
+    <!-- E : accueil employé -->
+    <div class="slot" data-id="e"><div class="cap"><b>Accueil d'un employé (rôle Acteur)</b><span>Il ne voit que ses tâches et sa fiche. Aucun réglage.</span></div>
+      <div class="phone">
+        <div class="top"><span class="grow"><b>Boulangerie Centre-ville</b></span></div>
+        <div class="stats"><div class="stat"><b>2 / 4</b><span>Faites</span></div><div class="stat"><b>1</b><span>En retard</span></div><div class="stat"><b>1</b><span>Bloquée</span></div></div>
+        <div class="bt">Mes tâches du jour</div>
+        <div class="gl">
+          <div class="gr"><span class="chk d"></span><div class="m"><b>Ouvrir la caisse</b><span>Terminée</span></div></div>
+          <div class="gr"><span class="chk"></span><div class="m"><b>Étiquettes de prix</b><span>En retard · 1 h</span></div></div>
+          <div class="gr"><span class="chk"></span><div class="m"><b>Commande de farine</b><span>À faire</span></div></div>
+        </div>
+        <div class="bt">Mon dossier</div>
+        <div class="gl">
+          <div class="gr"><div class="m"><b>Formation et conformité</b><span>Hygiène alimentaire · expire dans 17 jours</span></div><span>›</span></div>
+          <div class="gr"><div class="m"><b>Mes objectifs</b><span>Dans l'entreprise · modifiables par vous</span></div><span>›</span></div>
+          <div class="gr"><div class="m"><b>Signaler un incident, donner un avis</b><span>Bientôt</span></div><span>›</span></div>
+        </div>
+      </div>
+      <div class="fb" data-fb="e"></div></div>
+
+    <!-- F : accueil responsable -->
+    <div class="slot" data-id="f"><div class="cap"><b>Accueil d'un responsable</b><span>Son équipe seulement. Il assigne des tâches à son équipe, pas à d'autres. Pas de réglages du module.</span></div>
+      <div class="phone">
+        <div class="top"><span class="grow"><b>Boulangerie Centre-ville</b></span></div>
+        <div class="stats"><div class="stat"><b>58 %</b><span>Avancement</span></div><div class="stat"><b>3</b><span>À valider</span></div><div class="stat"><b>1</b><span>En retard</span></div></div>
+        <div class="gl"><div class="gr"><div class="m"><b>Rapport du jour</b><span>7 / 12 tâches faites aujourd'hui</span></div><span>›</span></div></div>
+        <div class="bt">Mon équipe</div>
+        <div class="gl">
+          <div class="gr"><div class="av">JL</div><div class="m"><b>Julie Lambert</b><span>2 / 4 faites · 1 en retard</span></div><span>›</span></div>
+          <div class="gr"><div class="av">PN</div><div class="m"><b>Paul Noël</b><span>5 / 8 faites</span></div><span>›</span></div>
+        </div>
+        <button class="btn ghost">+ Assigner une tâche à mon équipe</button>
+        <p class="note">La liste d'assignation ne montre que les membres de votre équipe.</p>
+      </div>
+      <div class="fb" data-fb="f"></div></div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  var boxA = document.getElementById('boxA');
+  var states = {
+    none: function () { return '<p class="note">Julie n\'a pas de compte relié à cette fiche. Créez un lien et envoyez-le-lui : elle crée son compte (ou se connecte) et accepte.</p><button class="btn" data-go="wait">Créer le lien d\'invitation</button>'; },
+    wait: function () { return '<span class="pill wait" style="align-self:flex-start">Invitation en attente · expire dans 7 jours</span><div class="url" id="u">https://timetracker.noesis.app/?mgmtInvite=Xk3…9fA</div><div class="row"><button class="btn sm" id="cp">Copier le lien</button><button class="btn sm ghost" data-go="none">Révoquer</button></div><p class="note">Le lien ne sert qu\'une fois. Un nouveau lien annule l\'ancien.</p>'; },
+    linked: function () { return '<span class="pill ok" style="align-self:flex-start">Reliée à un compte</span><p class="note">Julie voit ses tâches et sa fiche. Elle ne voit rien d\'autre de cette activité.</p><button class="btn ghost" data-go="none">Retirer l\'accès</button>'; },
+    old: function () { return '<span class="pill off" style="align-self:flex-start">Ancienne employée · depuis le 12 déc.</span><p class="note">Son compte n\'est plus relié. Sa fiche et son historique restent chez vous.</p><button class="btn ghost">Supprimer la fiche</button>'; }
+  };
+  function showA(k) {
+    boxA.innerHTML = states[k]();
+    document.querySelectorAll('#segA button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.s === k ? 'true' : 'false'); });
+    var cp = document.getElementById('cp');
+    if (cp) cp.addEventListener('click', function () {
+      var t = document.getElementById('u').textContent, done = function () { cp.textContent = 'Lien copié'; };
+      try { navigator.clipboard.writeText(t).then(done, done); } catch (e) { done(); }
+    });
+  }
+  document.getElementById('segA').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) showA(b.dataset.s); });
+  boxA.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) showA(b.dataset.go); });
+  showA('none');
+
+  // Avis par écran
+  var db = null, timers = {};
+  document.querySelectorAll('.fb').forEach(function (f) {
+    var id = f.dataset.fb;
+    f.innerHTML = '<div class="seg" role="group" aria-label="Avis sur cet écran"><button type="button" data-c="ok" aria-pressed="false">Me convient</button><button type="button" data-c="chg" aria-pressed="false">À changer</button></div>' +
+      '<textarea id="n-' + id + '" placeholder="Ce qu\'il faut changer ou ajouter (facultatif)" aria-label="Précisions sur cet écran"></textarea><div class="fbs" id="s-' + id + '"></div>';
+    f.querySelector('.seg').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var on = b.getAttribute('aria-pressed') === 'true';
+      f.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', on ? 'false' : 'true'); push(id);
+    });
+    var ta = f.querySelector('textarea');
+    ta.addEventListener('input', function () { clearTimeout(timers[id]); timers[id] = setTimeout(function () { push(id); }, 700); });
+    ta.addEventListener('blur', function () { clearTimeout(timers[id]); push(id); });
+  });
+  function val(id) { var p = document.querySelector('[data-fb="' + id + '"] .seg button[aria-pressed="true"]'); return { choice: p ? p.dataset.c : '', note: document.getElementById('n-' + id).value.trim() }; }
+  function say(id, t) { document.getElementById('s-' + id).textContent = t; }
+  function push(id) {
+    if (!db) return; var v = val(id); say(id, 'Enregistrement…');
+    var ref = db.doc('avis/' + id);
+    var p = (v.choice || v.note) ? ref.set({ choice: v.choice, note: v.note, at: new Date().toISOString() }) : ref.delete();
+    p.then(function () { say(id, 'Enregistré'); }, function () { say(id, 'Échec de l’enregistrement'); });
+  }
+  function apply(id, d) {
+    var f = document.querySelector('[data-fb="' + id + '"]'); if (!f) return;
+    f.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', d && d.choice === b.dataset.c ? 'true' : 'false'); });
+    var ta = document.getElementById('n-' + id);
+    if (document.activeElement !== ta && ta.value.trim() !== (d ? d.note || '' : '')) ta.value = d ? d.note || '' : '';
+  }
+  if (window.claude && claude.use) claude.use('db').then(function (d) {
+    if (!d) return; db = d;
+    db.collection('avis').onSnapshot(function (snap) {
+      var seen = {};
+      snap.docs.forEach(function (x) { seen[x.id] = 1; apply(x.id, x.data()); });
+      ['a', 'b', 'c', 'd', 'e', 'f'].forEach(function (id) { if (!seen[id] && !snap.metadata.fromCache) apply(id, null); });
+    });
+  }, function () {});
+})();
+</script>

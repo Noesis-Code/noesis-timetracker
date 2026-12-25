@@ -1,0 +1,45 @@
+# Lot C Interface des rôles et des invitations Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = maquette `maquette.html` validée par Gaspard le 25 déc. 2026 (`LISEZMOI.md`). Captures du plan : `plan-*` ; captures finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : « Créer le lien d’invitation » (fiche), « Accepter l’invitation » (acceptation), « Assigner une tâche à mon équipe » (Responsable) ; le reste est discret.
+- [x] R2 Au plus 7 éléments : le bloc d’accès n’a que 1 à 2 boutons ; l’écran d’acceptation en a 2.
+- [x] R3 Groupes séparés par l’espace : bloc « Accès à l’application », puis statistiques, puis tâches.
+- [x] R4 Actions rares ou destructrices en bas et séparées : « Retirer l’accès » dans son bloc, « Supprimer la fiche » seulement pour un ancien employé ; « Départ de l’employé » reste tout en bas. Aucun bouton rouge ajouté (les confirmations passent par `TMT.ui.confirm`).
+- [x] R5 Mots courts et constants : Relié, Invitation envoyée, Sans compte, Ancien, Copier le lien, Révoquer.
+- [x] R6 Espacements 8/12/16/24 px existants (classes `.entryCard`, `.mgCtl`).
+- [x] R7 Cibles ≥ 44 px, texte ≥ 13 px (vérifié sur les captures ; les indications d’aide font 13 px).
+- [x] R8 Valeurs par défaut non affichées : l’héritier « Aucun » est la valeur par défaut d’un choix, pas un réglage supplémentaire ; le lien n’est montré qu’à sa création.
+- [x] R9 Aucune fonction retirée ; ajout (accès à l’application, héritier) demandé par Gaspard et validé sur la maquette ; l’affichage du mot « salaire » de l’acceptation est retiré sur demande.
+- [x] R10 Captures plan et final à 390 et 360 px dans ce dossier ; écarts décrits dans `LISEZMOI.md`.
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Vert, ambre et gris existants pour les états de compte ; aucune couleur nouvelle ; le rouge n’est pas utilisé.
+- [x] R13 ✕ en haut à droite des pages de détail ; l’écran d’acceptation n’a PAS de ✕ : c’est un écran de décision (Accepter / Refuser, qui le ferme), comme une confirmation ; fermer sans choisir laisserait l’invitation en suspens sans réponse claire. L’écran d’erreur de lien a un bouton « Fermer ».
+- [x] R14 Verre existant (`.entryCard`, lignes de liste), aucun fond plein nouveau.
+- [x] R15 Icônes et flèches existantes réutilisées ; aucune icône créée.
+- [x] R16 Non concerné : aucune couleur de pôle ni de secteur ajoutée.
+- [x] R17 Aucun verre fort ajouté.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : section Activités des Réglages non modifiée.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des lignes (liste Équipe), comme ailleurs.
+- [x] R22 Séparateurs pleine largeur entre lignes d’une liste (Équipe, tâches).
+- [x] R23 Mêmes boutons larges et mêmes états (violet d’action, contour) que le reste du module.
+- [x] R24 Un seul verre fort à la fois : aucun ajouté.
+- [x] R25 Non concerné : aucune marque secondaire ni croix de retrait ajoutée.
+- [x] R26 Non concerné : aucune fonction retirée ; le texte « salaire » de l’acceptation disparaît avec la mention.
+- [x] R27 Mécaniques existantes réutilisées : `TMT.ui.confirm` (retrait d’accès), `TMT.switchTab`, tiroir des volets.
+- [x] R28 Retrait d’accès derrière `TMT.ui.confirm` (bouton « Retirer », danger) ; aucune action destructrice sans confirmation.
+- [x] R29 Composants partagés réutilisés (`.entryCard`, `.gr/.gl`, boutons `wide`/`btn`), aucun recopié ; la fusion est un petit module pur et testé (`management-merge.js`).
+- [x] R30 Plan = maquette `maquette.html` validée par Gaspard le 25 déc. 2026 (tous les écrans « Me convient », sans remarque) ; captures `plan-*` et `final-*` à 390 et 360 px ; écarts dits dans `LISEZMOI.md`.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ › de changement de valeur.
+- [x] R47 Non concerné : couleurs d’entreprise et de pôles inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun pop-up avec bouton Enregistrer ajouté (le lien se crée par un bouton direct ; l’héritier se choisit dans une liste qui enregistre seule).
+- [x] R51 Dernière ligne de chaque liste sans trait (Équipe, tâches).
+- [x] R52 Aucun bouton inactif ajouté ; « Accepter l’invitation » est toujours actif.
+- [x] R57 Vouvoiement dans tous les textes ajoutés (« Vous rejoignez l’équipe… », « Créez un lien et envoyez-le-lui », « Demandez-en un nouveau à la Direction »).
+- [x] F1 Aucun onglet ajouté : l’arrivée par lien ouvre le volet Team existant.
+- [x] F2 Chaque fonction vit à un endroit : l’accès d’un employé dans sa fiche, l’héritier dans les Réglages du module.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglage rare rangé dans les Réglages du module (héritier) ; l’accueil montre l’essentiel.
+- [x] F5 Déplacement sans retrait : aucune fonction retirée.

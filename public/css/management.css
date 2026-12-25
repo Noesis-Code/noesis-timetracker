@@ -137,3 +137,12 @@
 #tab-management .mgTopS { justify-content: space-between; align-items: center; margin: 0 0 12px; }
 #tab-management .mgScope { position: relative; }
 #tab-management .mgScopePanel { position: absolute; top: 100%; left: 0; z-index: 50; margin-top: 6px; min-width: 200px; width: max-content; max-width: calc(100vw - 36px); }
+
+/* Invitation par lien (25 déc. 2026) : écran d'acceptation de l'employé, lien d'invitation de la fiche (Direction). Composants communs seulement ; ici la mise en page. */
+#tab-management .mgInv { display: flex; flex-direction: column; gap: 12px; padding-top: 24px; }
+#tab-management .mgInv .mgAv { align-self: center; }
+#tab-management .mgInvC { text-align: center; }
+#tab-management .mgInv .entryCard { margin: 0; }
+#tab-management .mgInv .pageT, #tab-management .mgInv .pageS { margin: 0; }
+#tab-management .mgUrl { margin: 12px 0; font-size: 13px; color: var(--violet-soft); word-break: break-all; user-select: all; }
+#tab-management .mgCtl + .hint { margin-top: 12px; }

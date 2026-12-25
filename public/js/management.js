@@ -4,6 +4,7 @@
  * de l'onglet Communauté ouvre le module (« Communauté » pour en sortir). Plusieurs activités allumées : puce « Tous ▾ » DANS le module seulement (Tous = résumé par activité ; sinon une activité à la fois).
  * Persistance : UN document par activité, GET/PUT /api/management?activityId= (server/routes/management.js) ; PUT débattu (800 ms), version de base, 409 = « modifié ailleurs ».
  * Données du personnel confidentielles (Loi 25) : appels fetch directs, aucune copie hors ligne (ni localStorage ni cache), rien en console.
+ * Rôles réels (25 déc. 2026) : le serveur renvoie `me` (Direction, Responsable, Acteur, Visionneur) ; hors Direction, vue filtrée, aucune écriture du document complet (PUT réservé à la Direction), tout passe par POST /api/management/op. Invitation par lien : fiche employé (Direction), arrivée par /?mgmtInvite=.
  * Mise en page : css/management.css (jetons seulement) ; composants partagés : .cmpClose, .cmpSeg, .cmpSubTabs, .cmpAdd, .btn, .tasksPopRow, TMT.ui.confirm. */
 (function () {
   'use strict';
@@ -14,7 +15,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL;
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, HER = ''; // HER : héritier du module (uid d'un compte relié)
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
@@ -37,8 +38,8 @@
   // Un ancien document d'exemple (drapeau seed) est lu comme vide.
   function isEmpty() { return !P.length && !ENT.length && !T.length && !Object.keys(SITES).length; }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
-  function setDoc(d) {
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = d.PERM; CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; LOG = Array.isArray(d.LOG) ? d.LOG : []; ABS = d.ABS || {};
+  function setDoc(d) { // droits (PERM) : les clés absentes (vue filtrée, ancien document) prennent la valeur par défaut
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; LOG = Array.isArray(d.LOG) ? d.LOG : []; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
     VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
     if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
     if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
@@ -49,10 +50,11 @@
     if (!NOTIF.hrs) { NOTIF.hrs = {}; var m = /^(\d{1,2}) h$/.exec(NOTIF.hour || ''); if (m) NOTIF.hrs[2] = ('0' + m[1]).slice(-2) + ':00'; } delete NOTIF.hour;
     THL = Array.isArray(d.THL) && d.THL.length ? d.THL : defThl(); THR = Math.min(Math.max(+d.THR || 0, 0), THL.length - 1);
   }
-  function docOut() { return { v: 1, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, VOC: VOC, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, MAX_LOG), ABS: ABS, THR: THR, THL: THL }; }
+  function docOut() { return { v: 1, SITES: SITES, ENT: ENT, HIST: HIST, P: P, T: T, OB: OB, PERM: PERM, VOC: VOC, CERT: CERT, ESC: ESC, PLAN: PLAN, NOTIF: NOTIF, BIL: BIL, LOG: LOG.slice(0, MAX_LOG), ABS: ABS, THR: THR, THL: THL, heritier: HER }; }
 
   // ---------- réseau : chargement, enregistrement débattu ----------
-  var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '', act: null };
+  var NET = { loaded: false, loading: false, error: '', version: 0, saved: '', timer: null, saving: false, again: false, note: '', act: null, me: null, invites: [], links: {}, retry: false }; // me : rôle réel (serveur) ; invites : liens en attente (Direction) ; links : URL montrée à la création seulement
+  function REAL() { return !!NET.me && NET.me.role !== 'dir'; } // employé relié (Responsable, Acteur, Visionneur) : vue filtrée, écritures par opérations ciblées
   // Activités qui ont allumé « Management » (cache des activités de app.js) ; ACT.cur = id de l'activité affichée, ou 'all' (« Tous », résumé) quand il y en a plusieurs.
   var ACT = { cur: null, open: false, sums: {}, sumsBusy: false };
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.managementOn === true; }); }
@@ -79,15 +81,18 @@
     req('GET', undefined, false, NET.act).then(function (x) {
       NET.loading = false;
       if (x.status === 403 && x.d && x.d.code === 'management_off') { NET.error = 'Management est éteint pour cette activité (réglages de l’activité, Avancé).'; return draw(); }
+      if (x.status === 403 && x.d && x.d.code === 'management_forbidden') { NET.error = 'Vous n’avez pas accès à Management pour cette activité.'; return draw(); }
       if (!x.ok) { NET.error = x.status >= 500 ? 'Serveur en redémarrage. Réessayez dans un instant.' : (x.d && x.d.error) || 'Erreur serveur.'; return draw(); }
       var doc = x.d.doc && typeof x.d.doc === 'object' && Array.isArray(x.d.doc.P) ? x.d.doc : null;
       if (NET.act !== ACT.cur) { NET.loaded = false; return load(); } // l'activité a changé pendant le chargement
+      NET.me = x.d.me && x.d.me.role ? x.d.me : { role: 'dir', personId: '' }; NET.invites = Array.isArray(x.d.invites) ? x.d.invites : [];
       setDoc(doc && !doc.seed ? doc : emptyDoc()); NET.version = x.d.version || 0; NET.saved = doc && !doc.seed ? JSON.stringify(docOut()) : ''; NET.loaded = true;
-      if (!S.stack.length) resetView('grp');
+      if (REAL()) { S.preview = false; if (S.role !== NET.me.role) S.stack.length = 0; }
+      if (!S.stack.length) resetView(REAL() ? NET.me.role : 'grp');
       draw();
     }, function () { NET.loading = false; NET.error = 'Connexion impossible. Réessayez.'; draw(); });
   }
-  function dirty() { return NET.loaded && JSON.stringify(docOut()) !== NET.saved; }
+  function dirty() { return NET.loaded && !REAL() && JSON.stringify(docOut()) !== NET.saved; }
   function schedule() { if (!dirty()) return; clearTimeout(NET.timer); NET.timer = setTimeout(save, 800); }
   function save(keep) {
     clearTimeout(NET.timer);
@@ -97,11 +102,15 @@
     var snap = JSON.stringify(docOut());
     req('PUT', { doc: JSON.parse(snap), baseVersion: NET.version }, keep === true, NET.act).then(function (x) {
       NET.saving = false;
-      if (x.ok) { NET.version = x.d.version || NET.version + 1; NET.saved = snap; NET.note = ''; if (NET.again || dirty()) schedule(); return; }
-      if (x.status === 409) { // modifié ailleurs : on reprend la version du serveur
-        NET.note = 'Ce module a été modifié ailleurs : la version la plus récente est affichée.';
-        if (x.d && x.d.doc && Array.isArray(x.d.doc.P)) { setDoc(x.d.doc); NET.version = x.d.version || NET.version; NET.saved = JSON.stringify(docOut()); draw(); }
-        else { NET.loaded = false; NET.loading = false; load(); }
+      if (x.ok) { NET.version = x.d.version || NET.version + 1; NET.saved = snap; NET.note = ''; NET.retry = false; if (NET.again || dirty()) schedule(); return; }
+      if (x.status === 409) { // modifié ailleurs (ex. un employé a accepté un lien) : on recharge, on garde le brouillon local et on reprend du serveur ce qu'il possède (liens employé-compte), puis UN seul nouvel essai
+        if (NET.retry) { NET.retry = false; NET.note = 'Une modification simultanée empêche l’enregistrement : vos changements restent à l’écran, ils seront renvoyés à votre prochaine modification.'; draw(); return; }
+        NET.retry = true;
+        req('GET', undefined, false, NET.act).then(function (g) {
+          if (!g.ok || !g.d.doc || !Array.isArray(g.d.doc.P) || !TMT.managementMerge) { NET.retry = false; NET.note = 'Ce module a été modifié ailleurs : rechargez pour voir la version la plus récente. Vos changements restent à l’écran.'; draw(); return; }
+          setDoc(TMT.managementMerge.mergeOwned(docOut(), g.d.doc)); NET.version = g.d.version || NET.version; NET.invites = Array.isArray(g.d.invites) ? g.d.invites : NET.invites; NET.saved = ''; NET.note = '';
+          save(); draw();
+        }, function () { NET.retry = false; NET.note = 'Connexion impossible : vos changements seront enregistrés dès le retour du réseau.'; draw(); });
         return;
       }
       NET.note = 'Enregistrement impossible pour le moment. Nouvel essai dans un instant.';
@@ -136,13 +145,13 @@
     var cur = ACT.cur === 'all' ? 'Tous' : ((l.filter(function (a) { return a.id === ACT.cur; })[0] || {}).name || 'Tous');
     var items = [['all', 'Tous', null]].concat(l.map(function (a) { return [a.id, a.name, a.color]; }));
     return '<div class="tasksFilter comptaScope mgScope"><button type="button" class="caSubProjectBtn tasksFilterBtn on" data-a="scope" aria-expanded="' + (ACT.open ? 'true' : 'false') + '"><span>' + E(cur) + '</span></button>' +
-      (ACT.open ? '<div class="tasksFilterPanel cmpGlass mgScopePanel">' + items.map(function (x) { return '<button type="button" class="tasksChoice' + (String(x[0]) === String(ACT.cur) ? ' on' : '') + '" data-a="pick:' + x[0] + '">' + (x[2] ? '<span class="tasksDot" style="background:' + C(x[2]) + '"></span>' : '') + E(x[1]) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+      (ACT.open ? '<div class="tasksFilterPanel cmpGlass mgScopePanel">' + items.map(function (x) { return '<button type="button" class="tasksChoice' + (String(x[0]) === String(ACT.cur) ? ' on' : '') + '" data-a="actpick:' + x[0] + '">' + (x[2] ? '<span class="tasksDot" style="background:' + C(x[2]) + '"></span>' : '') + E(x[1]) + '</button>'; }).join('') + '</div>' : '') + '</div>';
   }
   function tousPage() {
     var l = acts(), tot = { d: 0, t: 0, a: 0 };
     var rows = l.map(function (a) {
       var m = ACT.sums[a.id]; if (m) { tot.d += m.d; tot.t += m.t; tot.a += m.a; }
-      return gr('<span class="dotc" style="background:' + C(a.color) + '"></span>', E(a.name), m ? m.d + ' / ' + m.t + ' faites' + (m.a ? ' · ' + m.a + ' à traiter' : '') : (ACT.sumsBusy ? 'Chargement…' : 'Aucune donnée pour le moment'), 'pick:' + a.id, m && m.t ? '<b>' + Math.round(100 * m.d / m.t) + ' %</b>' : '');
+      return gr('<span class="dotc" style="background:' + C(a.color) + '"></span>', E(a.name), m ? m.d + ' / ' + m.t + ' faites' + (m.a ? ' · ' + m.a + ' à traiter' : '') : (ACT.sumsBusy ? 'Chargement…' : 'Aucune donnée pour le moment'), 'actpick:' + a.id, m && m.t ? '<b>' + Math.round(100 * m.d / m.t) + ' %</b>' : '');
     }).join('');
     return '<div class="mgTop mgTopS">' + chip() + '<span class="grow"></span></div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
   }
@@ -151,7 +160,7 @@
   var S = { role: 'dir', grp: true, view: 'grp', preview: false, stack: [], tab: 'today', filter: 'all', toast: '', modal: null, draft: {}, ed: null, gt: 'ap', allA: false, jf: { who: 'all', per: 'all', act: 'all' } };
   function resetView(v) {
     S.view = v; S.role = (v === 'grp' || v === 'ent') ? 'dir' : v; S.grp = v === 'grp';
-    S.stack = v === 'grp' ? [{ p: 'group' }] : v === 'ent' ? [{ p: 'home' }] : (v === 'act' || v === 'vis') ? [{ p: 'me' }] : [{ p: 'pdv', k: rs() }];
+    S.stack = v === 'grp' ? [{ p: 'group' }] : v === 'ent' ? [{ p: 'home' }] : (v === 'act' || v === 'vis') ? [{ p: 'me' }] : [{ p: 'rhome' }];
     S.tab = 'today'; S.filter = v === 'resp' ? rs() : 'all'; S.modal = null; S.gt = 'ap'; S.allA = false;
   }
 
@@ -167,9 +176,9 @@
   function entSites(e) { return siteKeys().filter(function (k) { return siteEnt(k) === e.id; }); }
   // Un responsable = un employé qui a au moins un subordonné direct (les noms de postes sont libres). Ancien document sans hiérarchie : le poste « Responsable » vaut toujours responsable.
   function isResp(x) { return P.some(function (q) { return q.boss === x.id; }) || (!P.some(function (q) { return q.boss; }) && x.role === 'Responsable'); }
-  function respPerson() { var l = P.filter(isResp); return l.filter(function (x) { return x.boss; })[0] || l[0]; }
-  function rs() { var r = respPerson() || P[0]; return r && SITES[r.site] ? r.site : siteKeys()[0]; } // site du responsable (aperçu et rôle Responsable)
-  function meId(role) { var np = P.filter(function (x) { return !isResp(x); }), p = role === 'vis' ? (np[np.length - 1] || P[0]) : (np[0] || P[0]); return p ? p.id : ''; }
+  function respPerson() { if (REAL() && NET.me.role === 'resp') return person(NET.me.personId) || null; var l = P.filter(isResp); return l.filter(function (x) { return x.boss; })[0] || l[0]; }
+  function rs() { if (REAL()) { var m0 = person(NET.me.personId); return m0 && SITES[m0.site] ? m0.site : siteKeys()[0]; } var r = respPerson() || P[0]; return r && SITES[r.site] ? r.site : siteKeys()[0]; } // site du responsable (aperçu et rôle Responsable)
+  function meId(role) { if (REAL()) return NET.me.personId; var np = P.filter(function (x) { return !isResp(x); }), p = role === 'vis' ? (np[np.length - 1] || P[0]) : (np[0] || P[0]); return p ? p.id : ''; }
   function chain(p) { var o = [], c = p, n = 0; while (c && c.boss && n++ < 50) { o.push(c.boss); c = person(c.boss); } return o; } // responsables successifs au-dessus de p
   function inTeam(p) { var r = respPerson(); if (!r) return true; return p.boss ? chain(p).indexOf(r.id) !== -1 : p.site === r.site; } // l'équipe d'un responsable : ses subordonnés (sinon son site)
   var scope = function () { return S.role === 'dir' ? siteKeys() : (rs() ? [rs()] : []); };
@@ -190,7 +199,7 @@
   function isToday(l) { return !l.d || l.d === 'Aujourd’hui' || l.d === isoDay(new Date()); }
   function dayLbl(l) { if (isToday(l)) return 'Aujourd’hui'; var a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(l.d || ''); return a ? new Date(+a[1], a[2] - 1, +a[3]).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }) : String(l.d); }
   var thrH = function () { return (THL[THR] || { h: 0 }).h; };
-  function need(k, msg) { if (S.role !== 'dir' && !PERM[S.role === 'resp' ? 'resp' : S.role][k]) { toast('Droit retiré par la direction : ' + msg); return true; } return false; }
+  function need(k, msg) { if (REAL() && S.role === 'vis') { toast('Votre rôle est en lecture seule.'); return true; } if (S.role !== 'dir' && !PERM[S.role === 'resp' ? 'resp' : S.role][k]) { toast('Droit retiré par la direction : ' + msg); return true; } return false; }
   function toast(m) { S.toast = m; draw(); clearTimeout(toast.t); toast.t = setTimeout(function () { S.toast = ''; draw(); }, 2400); }
   var av = function (n, sz) { sz = sz || 34; return '<span class="mgAv" style="width:' + sz + 'px;height:' + sz + 'px;font-size:' + Math.round(sz / 2.4) + 'px">' + E(String(n)[0]) + '</span>'; };
   var dot = function (c) { return '<span class="sbar" style="background:' + C(c) + '"></span>'; };
@@ -233,7 +242,7 @@
     var s = '↻ ' + E(t.rec) + (t.late && t.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (t.st === 'pending' ? ' · à valider' : '') + (t.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') +
       (t.lock ? ' · <span style="color:var(--purple)">verrouillée' + (t.lockWhy ? ' (' + E(t.lockWhy) + (t.lockEnd ? ', ' + E(t.lockEnd.toLowerCase()) : '') + ')' : '') + '</span>' : '') +
       (t.valBy && t.valBy !== 'auto' ? ' · validation : ' + E(VL[t.valBy] || '').toLowerCase() : '') + (t.vis && t.vis !== 'Tous' && S.role === 'dir' ? ' · caché (' + E(t.vis) + ')' : '');
-    return '<div class="tasksPopRow"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (t.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + t.id + '"></button><div class="tasksPopText"><b>' + E(t.l) + '</b><small>' + s + '</small></div>' +
+    return '<div class="tasksPopRow' + (t.st === 'done' ? ' done' : '') + '"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (t.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + t.id + '"></button><div class="tasksPopText"><b>' + E(t.l) + '</b><small>' + s + '</small></div>' +
       (p ? '<span data-a="person:' + p.id + '" class="mgPerson" role="button" tabindex="0" aria-label="' + E(p.n) + '">' + av(p.n, 28) + '</span>' : (t.st === 'done' ? '' : '<button class="brq" data-a="pick:' + t.id + '">Assigner</button>')) +
       (S.role === 'dir' ? '<button class="mini" data-a="opt:' + t.id + '" aria-label="Options de la tâche">⋯</button>' : '') + '</div>';
   }
@@ -373,9 +382,15 @@
     return h;
   }
   function secs(l) { return Object.keys(l.reduce(function (m, t) { m[t.sec] = 1; return m; }, {})); }
+  // Héritier du module : une personne reliée à un compte reprend l'activité et le module si la Direction supprime son compte (enregistré dans le document, champ heritier).
+  function heritierCard() {
+    var L = P.filter(function (x) { return x.uid && !x.ancien; }), known = L.some(function (x) { return x.uid === HER; });
+    var o = [['', 'Aucun']].concat(L.map(function (x) { return [x.uid, x.n + (isResp(x) ? ' (responsable)' : '')]; })).concat(HER && !known ? [[HER, 'Compte non relié à une fiche']] : []);
+    return '<div class="entryCard"><b>Héritier du module</b><select data-f="her:x" aria-label="Héritier du module">' + o.map(function (x) { return '<option value="' + E(x[0]) + '"' + (x[0] === HER ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join('') + '</select><div class="hint">Si vous supprimez votre compte, le module de l’équipe passe à cette personne. Seules les personnes reliées à un compte peuvent être choisies. Sans héritier, les données de l’équipe sont effacées.</div></div>';
+  }
   function reglages() {
     var nl = escLevels().length;
-    return head('Réglages du module', '', 1) + bt('Postes') + gl(gr(null, 'Équipe et groupes', plural(ENT.length, 'entreprise') + ' · ' + plural(siteKeys().length, 'site') + ' · ' + plural(P.length, 'employé'), 'go:equipe') + gr(null, 'Vocabulaire et postes', VOC.postes.length + ' poste' + (VOC.postes.length > 1 ? 's' : '') + ' · ' + VOC.sec.length + ' section' + (VOC.sec.length > 1 ? 's' : ''), 'go:voc') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu')) +
+    return head('Réglages du module', '', 1) + bt('Compte') + heritierCard() + bt('Postes') + gl(gr(null, 'Équipe et groupes', plural(ENT.length, 'entreprise') + ' · ' + plural(siteKeys().length, 'site') + ' · ' + plural(P.length, 'employé'), 'go:equipe') + gr(null, 'Vocabulaire et postes', VOC.postes.length + ' poste' + (VOC.postes.length > 1 ? 's' : '') + ' · ' + VOC.sec.length + ' section' + (VOC.sec.length > 1 ? 's' : ''), 'go:voc') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu')) +
       gl(gr(null, 'Objectifs', 'Ouvrir le module Objectifs de cette activité', 'goalsmod')) + bt('Suivi et conformité') + gl(gr(null, 'Formation et conformité', CERT.length + ' formation' + (CERT.length > 1 ? 's' : '') + ' suivie' + (CERT.length > 1 ? 's' : ''), 'go:formation')) +
       gl(gr(null, 'Journal des changements', LOG.length + ' entrée' + (LOG.length > 1 ? 's' : '') + ' · exportable', 'go:journal') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs')) +
       bt('Alertes et règles') + gl(gr(null, 'Escalade des incidents', nl + ' niveau' + (nl > 1 ? 'x' : '') + ' · un délai par niveau', 'go:escalade') + gr(null, 'Seuil de retard', E((THL[THR] || {}).n || ''), 'go:seuils'));
@@ -385,26 +400,19 @@
     var L = [['grp', 'Toutes les entreprises'], ['ent', 'Les sites d’une entreprise'], ['resp', 'Son site seulement'], ['act', 'Ses tâches'], ['vis', 'Lecture et cochage']];
     return head('Aperçu par rôle', 'Voir le module comme un autre rôle', 1) + (P.length ? '' : '<div class="hint mgEmpty">Ajoutez d’abord un site et des employés pour voir un aperçu.</div>') + gl(L.map(function (x) { return gr(null, pvName(x[0]), x[1], 'view:' + x[0], S.view === x[0] ? '<span class="hint">Affiché</span>' : ''); }).join('')) + '<div class="hint">Un bandeau vous permet de quitter l’aperçu à tout moment. Vos changements restent enregistrés.</div>';
   }
-  function pdv(k) {
-    var s = SITES[k] || { n: '' }, t = T.filter(function (x) { return x.site === k && vt(x); }), b = '', todo = st(k);
-    var pv = t.filter(function (x) { return x.st === 'pending' && x.valBy === (S.role === 'dir' ? 'dir' : 'resp'); }).length;
-    if (S.tab === 'today') {
-      b += stats([[todo.done + ' / ' + todo.n, 'Faites', todo.done === todo.n ? G : ''], [todo.late, 'En retard', todo.late ? R : G], [pv, 'À valider', pv ? O : G]]) + '<div class="pbar"><i style="width:' + (todo.n ? Math.round(100 * todo.done / todo.n) : 0) + '%"></i></div>' +
-        (pv ? '<div class="entryCard" style="border-color:' + R + '"><div class="row2"><div class="grow"><b>' + pv + ' tâche' + (pv > 1 ? 's' : '') + ' à valider</b><div class="hint">Terminées, en attente d’accord</div></div>' + btn('Valider', 'go:valider') + '</div></div>' : '');
-      secs(t).forEach(function (sec) { var l = t.filter(function (x) { return x.sec === sec; }); b += '<h2 class="sectionTitle mgSec">' + E(sec) + '</h2><div class="tasksPopList">' + l.map(trow).join('') + '</div>'; });
-      b += bilCard(k);
-      if (S.role === 'dir' && t.length) b += wide(t.every(function (x) { return x.lock; }) ? 'Déverrouiller tout le site' : 'Verrouiller tout le site', 'slk:' + k, false);
-    } else if (S.tab === 'team') {
-      var ks = S.role !== 'dir' ? [rs()] : S.filter === 'all' ? siteKeys() : [S.filter];
-      b += (S.role !== 'dir' ? '' : seg([['all', 'Tous']].concat(siteKeys().map(function (q) { return [q, E(siteName(q))]; })), S.filter, 'flt')) + '<div class="grid2">' + P.filter(function (p) { return ks.indexOf(p.site) !== -1; }).map(function (p) {
-        var x = pstat(p), tt = T.filter(function (y) { return y.who === p.id; });
-        return '<div class="entryCard" data-a="person:' + p.id + '" role="button" tabindex="0" style="' + (ABS[p.id] ? 'opacity:.6' : '') + '">' + av(p.n, 44) + '<div class="mgName"><b>' + E(p.n) + '</b></div><div class="hint">' + E(p.role) + ' · ' + E(siteName(p.site)) + '</div><div class="row2 mgCenter">' + dot(x[1]) + '<span class="hint">' + x[0] + '</span></div>' +
-          (!isResp(p) ? '<div class="hint">' + tt.filter(function (y) { return y.st === 'done'; }).length + ' / ' + tt.length + ' faite' + (tt.length > 1 ? 's' : '') + '</div>' : '') + '</div>';
-      }).join('') + '</div>' + wide('+ Ajouter un employé', 'arr:' + k) + lk('Formation et conformité', 'Certificats de l’équipe', 'go:formation');
-    } else if (S.tab === 'plan') b += planView(k);
-    else b += OB.filter(function (o) { return o.site === k && seeObj(o); }).map(function (o) { return objc(o); }).join('') || '<div class="hint">Aucun objectif visible pour ce site.</div>';
-    var rp = P.filter(function (x) { return x.site === k && isResp(x); })[0];
-    return head(E(s.n), rp ? 'Responsable : ' + E(rp.n) : '', S.stack.length > 1) + seg([['today', 'Aujourd’hui'], ['team', 'Équipe'], ['plan', 'Planning'], ['obj', 'Objectifs']], S.tab, 'tab') + b;
+  // Accueil du Responsable (maquette « interface », 25 déc. 2026) : son équipe seulement ; il assigne à son équipe, jamais à d'autres ; aucun réglage du module.
+  function actName() { return (acts().filter(function (x) { return x.id === ACT.cur; })[0] || {}).name || ''; }
+  function rhome() {
+    var r = respPerson(), k = rs(), T_ = T.filter(vt), done = T_.filter(function (t) { return t.st === 'done'; }).length;
+    var late = T_.filter(function (t) { return t.late && t.st !== 'done' && (t.lateH || 0) >= thrH(); }).length, pv = T_.filter(function (t) { return t.st === 'pending' && t.valBy === 'resp'; }).length;
+    var team = P.filter(function (x) { return r && x.id !== r.id && !x.ancien && inTeam(x); });
+    return '<div class="pageT mgPad">' + E(actName()) + '</div>' +
+      stats([[T_.length ? Math.round(100 * done / T_.length) + ' %' : '0 %', 'Avancement', '', 'go:avanch'], [pv, 'À valider', pv ? O : '', 'go:valider'], [late, 'En retard', late ? R : '', 'go:retard']]) + jourLine() +
+      bt('Mon équipe') + (team.length ? gl(team.map(function (p) {
+        var tt = T.filter(function (y) { return y.who === p.id; }), l = tt.filter(function (y) { return y.late && y.st !== 'done'; }).length;
+        return gr(av(p.n, 36), E(p.n), tt.filter(function (y) { return y.st === 'done'; }).length + ' / ' + tt.length + ' faites' + (l ? ' · ' + l + ' en retard' : ''), 'person:' + p.id);
+      }).join('')) : '<div class="hint mgEmpty">Aucun employé dans votre équipe.</div>') +
+      wide('+ Assigner une tâche à mon équipe', 'go:assign', false) + '<div class="hint">La liste d’assignation ne montre que les membres de votre équipe.</div>' + bilCard(k);
   }
   function objc(o, d) {
     d = d || 0;
@@ -413,15 +421,33 @@
     return '<div class="entryCard" style="margin-left:' + d * 14 + 'px;' + (d ? 'border-left:3px solid var(--purple)' : '') + '"><div class="row2"><div class="grow"><b>' + E(o.t) + '</b><div class="hint">' + o.lvl + (o.site ? ' · ' + E(siteName(o.site)) : '') + ' · échéance ' + E(o.due) + '</div></div><b>' + pctO(o) + ' %</b></div><div class="hint">' + o.val + ' / ' + o.cible + ' ' + E(o.unit) + '</div><div class="pbar"><i style="width:' + pctO(o) + '%"></i></div>' +
       (par && seeObj(par) ? '<div class="hint">Contribue à : ' + E(par.t) + '</div>' : '') + ctl + '</div>';
   }
+  // ---------- accès à l'application (lien d'invitation) : fiche employé, liste Équipe ----------
+  function inv(id) { return NET.invites.filter(function (x) { return x.personId === id; })[0]; }
+  function fday(d) { var a = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return a ? new Date(+a[1], a[2] - 1, +a[3]).toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) : ''; }
+  // État de la fiche : ancien employé, compte relié, invitation en attente ou sans compte.
+  function acctSt(p) { if (p.ancien) return { k: 'old', t: 'Ancien' }; if (p.uid) return { k: 'linked', t: 'Relié', c: G }; if (inv(p.id)) return { k: 'wait', t: 'Invitation envoyée', c: O }; return { k: 'none', t: 'Sans compte' }; }
+  function lblSt(s) { return '<span class="hint"' + (s.c ? ' style="color:' + s.c + '"' : '') + '>' + s.t + '</span>'; }
+  function accessBlock(p) {
+    var s = acctSt(p), i = inv(p.id), body;
+    if (s.k === 'old') body = '<span class="hint">Ancien employé' + (p.ancienDate ? ' · depuis le ' + E(fday(p.ancienDate)) : '') + '</span><div class="hint">Son compte n’est plus relié. Sa fiche et son historique restent chez vous.</div><div class="mgCtl">' + wide('Supprimer la fiche', 'delf:' + p.id, false) + '</div>';
+    else if (s.k === 'linked') body = '<span class="hint" style="color:' + G + '">Compte relié</span><div class="hint">Cette personne voit ses tâches et sa fiche. Elle ne voit rien d’autre de cette activité.</div><div class="mgCtl">' + wide('Retirer l’accès', 'rmacc:' + p.id, false) + '</div>';
+    else if (s.k === 'wait') {
+      var d = Math.max(1, Math.ceil((new Date(i.expiresAt) - Date.now()) / DAY_MS)), u = NET.links[p.id];
+      body = '<span class="hint" style="color:' + O + '">Invitation en attente · expire dans ' + d + ' jour' + (d > 1 ? 's' : '') + '</span>' +
+        (u ? '<div class="mgUrl">' + E(u) + '</div><div class="row2 mgCtl">' + btn('Copier le lien', 'invcp:' + p.id) + btn('Révoquer', 'invr:' + p.id, false) + '</div>' : '<div class="hint">Le lien n’est montré qu’à sa création. Créez-en un nouveau pour le renvoyer.</div><div class="row2 mgCtl">' + btn('Nouveau lien', 'invc:' + p.id) + btn('Révoquer', 'invr:' + p.id, false) + '</div>') +
+        '<div class="hint">Le lien ne sert qu’une fois. Un nouveau lien annule l’ancien.</div>';
+    } else body = '<div class="hint">Cette personne n’a pas de compte relié à cette fiche. Créez un lien et envoyez-le-lui : elle crée son compte (ou se connecte) et accepte.</div><div class="mgCtl">' + wide('Créer le lien d’invitation', 'invc:' + p.id) + '</div>';
+    return bt('Accès à l’application') + '<div class="entryCard">' + body + '</div>';
+  }
   function pers(id) {
     var p = person(id); if (!p) return head('', '', 1) + '<div class="hint">Personne introuvable.</div>';
     var t = T.filter(function (x) { return x.who === id; }), b = t.filter(function (x) { return x.st === 'blocked'; })[0];
     var n = function (s) { return t.filter(function (y) { return y.st === s; }).length; };
-    return head('', '', 1) + (S.ed && S.ed.k === 'emp' ? edForm() : '') + '<div class="row2 mgPad">' + av(p.n, 48) + '<div class="grow"><b>' + E(p.n) + '</b><div class="hint">' + E(p.role) + ' · ' + E(siteName(p.site)) + (p.boss && person(p.boss) ? ' · responsable : ' + E(pn(p.boss)) : '') + ' · ' + (ABS[id] ? 'absent(e) · ' + E(ABS[id]) : 'présent(e)') + '</div></div></div>' +
+    return head('', '', 1) + (S.ed && S.ed.k === 'emp' ? edForm() : '') + '<div class="row2 mgPad">' + av(p.n, 48) + '<div class="grow"><b>' + E(p.n) + '</b><div class="hint">' + E(p.role) + ' · ' + E(siteName(p.site)) + (p.boss && person(p.boss) ? ' · responsable : ' + E(pn(p.boss)) : '') + ' · ' + (ABS[id] ? 'absent(e) · ' + E(ABS[id]) : 'présent(e)') + '</div></div></div>' + (S.role === 'dir' && !REAL() ? accessBlock(p) : '') +
       '<div class="row2 mgKpis"><div class="entryCard grow"><b>' + n('done') + ' / ' + t.length + '</b><div class="hint">faites</div></div><div class="entryCard grow"><b style="color:' + R + '">' + n('blocked') + '</b><div class="hint">bloquée</div></div><div class="entryCard grow"><b>' + n('pending') + '</b><div class="hint">à valider</div></div></div>' +
       (b ? '<div class="entryCard" style="border-color:' + R + '"><b>' + E(b.l) + '</b><div class="hint" style="color:' + R + '">Bloquée : « ' + E(b.msg) + ' »</div><div class="row2 mgCtl">' + btn('Répondre', 'reply:' + b.id, false) + btn('Réassigner', 'reas:' + b.id, false) + '</div></div>' : '') +
       '<div class="tasksPopList">' + (t.filter(function (y) { return y !== b; }).map(trow).join('') || '<div class="hint">Aucune tâche assignée.</div>') + '</div>' + certCard(id) +
-      wide('+ Assigner une tâche à ' + E(p.n), 'add:' + id) + wide(ABS[id] ? 'Marquer présent(e)' : 'Marquer absent(e)', 'abs:' + id, false) + (S.role === 'dir' ? wide('Modifier l’employé', 'ed:emp:' + P.indexOf(p), false) + wide('Départ de l’employé', 'dep:' + id, false) : '');
+      (p.ancien ? '' : wide('+ Assigner une tâche à ' + E(p.n), 'add:' + id) + wide(ABS[id] ? 'Marquer présent(e)' : 'Marquer absent(e)', 'abs:' + id, false)) + (S.role === 'dir' ? wide('Modifier l’employé', 'ed:emp:' + P.indexOf(p), false) + (p.ancien ? '' : wide('Départ de l’employé', 'dep:' + id, false)) : '');
   }
   function valider() {
     var l = T.filter(function (x) { return x.st === 'pending' && vt(x) && (S.role === 'dir' ? x.valBy !== 'resp' : x.valBy === 'resp'); });
@@ -430,7 +456,7 @@
   }
   function assign() {
     var l = T.filter(function (x) { return !x.who && x.st !== 'done' && vt(x); });
-    return head('Assigner', 'Tâches sans personne', 1) + (l.map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E(siteName(t.site)) + '</div><div class="row2 mgChips">' + P.filter(function (p) { return p.site === t.site && !ABS[p.id] && (S.role === 'dir' || (!isResp(p) && inTeam(p))); }).map(function (p) { return '<button class="mini" data-a="set:' + t.id + ':' + p.id + '">' + E(p.n) + '</button>'; }).join('') + '</div></div>'; }).join('') || '<div class="entryCard"><b>Tout est assigné</b></div>');
+    return head('Assigner', 'Tâches sans personne', 1) + (l.map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E(siteName(t.site)) + '</div><div class="row2 mgChips">' + P.filter(function (p) { return p.site === t.site && !ABS[p.id] && !p.ancien && (S.role === 'dir' || (!isResp(p) && inTeam(p))); }).map(function (p) { return '<button class="mini" data-a="set:' + t.id + ':' + p.id + '">' + E(p.n) + '</button>'; }).join('') + '</div></div>'; }).join('') || '<div class="entryCard"><b>Tout est assigné</b></div>');
   }
   function droits() {
     return head('Droits des rôles', 'Réglables par la direction', 1) + [['resp', 'Responsable'], ['act', 'Acteur'], ['vis', 'Visionneur']].map(function (rn) {
@@ -649,7 +675,7 @@
     if (TMT.ui && typeof TMT.ui.confirm === 'function') TMT.ui.confirm('Supprimer « ' + nm + ' » ?', { danger: true, ok: 'Supprimer' }).then(function (y) { if (y) go(); });
     else go();
   }
-  function vrow(k, label, hint, i) { return gr(null, E(label), E(hint), 'ed:' + k + ':' + i); }
+  function vrow(k, label, hint, i, right, a) { return gr(null, E(label), E(hint), a || 'ed:' + k + ':' + i, right); }
   function seuils() {
     return head('Seuil de retard', 'Choisissez et nommez vos niveaux', 1) + (S.ed && S.ed.k === 'thr' ? edForm() : '<button class="cmpAdd" data-a="ed:thr:-1"><b>+</b> Ajouter un niveau</button>') +
       gl(THL.map(function (l, i) { return gr(null, E(l.n), l.h ? 'Alerte après ' + l.h + ' h de retard' : 'Alerte dès le retard', 'ed:thr:' + i, '<button class="mini' + (i === THR ? ' on' : '') + '" data-a="thrs:' + i + '">' + (i === THR ? 'Actif' : 'Choisir') + '</button>'); }).join('')) +
@@ -662,8 +688,8 @@
     return head('Équipe et groupes', 'Entreprises, sites et employés', 1) +
       edBlk(open, 'ent', 'Entreprises', ENT, function (x, i) { return vrow('ent', x.n, plural(entSites(x).length, 'site'), i); }, 'Ajouter une entreprise', 'Aucune entreprise pour l’instant.') +
       edBlk(open, 'site', 'Sites', siteKeys(), function (k, i) { return vrow('site', siteName(k), (entOf(siteEnt(k)) || {}).n || '', i); }, 'Ajouter un site', ENT.length ? 'Aucun site pour l’instant.' : 'Ajoutez d’abord une entreprise.') +
-      edBlk(open, 'emp', 'Employés', P, function (x, i) { return vrow('emp', x.n, x.role + ' · ' + siteName(x.site) + (x.boss && person(x.boss) ? ' · responsable : ' + pn(x.boss) : ''), i); }, 'Ajouter un employé', siteKeys().length ? 'Aucun employé pour l’instant.' : 'Ajoutez d’abord un site.') +
-      '<div class="hint">Touchez un élément pour le modifier ou le supprimer. Le responsable direct fixe l’équipe de chacun (assignation des tâches) et l’escalade des incidents. Un élément encore utilisé ne peut pas être supprimé.</div>';
+      edBlk(open, 'emp', 'Employés', P, function (x, i) { var s = acctSt(x), r = vrow('emp', x.n, s.k === 'old' ? 'Ancien employé' + (x.ancienDate ? ' · ' + fday(x.ancienDate) : '') : x.role + ' · ' + siteName(x.site) + (x.boss && person(x.boss) ? ' · responsable : ' + pn(x.boss) : ''), i, lblSt(s), 'person:' + x.id); return s.k === 'old' ? r.replace('<div class="gr"', '<div class="gr" style="opacity:.6"') : r; }, 'Ajouter un employé', siteKeys().length ? 'Aucun employé pour l’instant.' : 'Ajoutez d’abord un site.') +
+      '<div class="hint">Touchez un élément pour le modifier ou le supprimer ; la fiche d’un employé donne aussi son accès à l’application. Le responsable direct fixe l’équipe de chacun (assignation des tâches) et l’escalade des incidents. Un élément encore utilisé ne peut pas être supprimé.</div>';
   }
   function voc() {
     var open = S.ed && (S.ed.k === 'lv' || S.ed.k === 'poste' || S.ed.k === 'sec') ? S.ed.k : '';
@@ -676,26 +702,30 @@
   }
   function me() {
     var id = meId(S.role), p = person(id); if (!p) return '<div class="hint">Profil introuvable.</div>';
-    var t = T.filter(function (x) { return x.who === id; }), pr = PERM[S.role], rn = S.role === 'act' ? 'Acteur' : 'Visionneur', free = T.filter(function (x) { return !x.who && x.site === p.site; });
-    var row = function (x) { return '<div class="tasksPopRow"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (x.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + x.id + '"></button><div class="tasksPopText"><b>' + E(x.l) + '</b><small>↻ ' + x.rec + (x.late && x.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (x.st === 'pending' ? ' · en attente de validation' : '') + (x.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') + (x.lock ? ' · <span style="color:var(--purple)">verrouillée</span>' : '') + '</small></div>' + (x.st === 'blocked' ? '' : '<button class="mini" data-a="mb:' + x.id + '">Bloquée ?</button>') + '</div>'; };
-    var perm = Object.keys(PL).filter(function (k) { return k !== 'obj'; }).map(function (k) { return '<div class="row2 mgCtl">' + dot(pr[k] ? G : R) + '<div class="grow hint">' + PL[k] + '</div><span class="hint">' + (pr[k] ? 'Autorisé' : 'Non autorisé') + '</span></div>'; }).join('');
-    return '<div class="row2 mgPad">' + av(p.n, 44) + '<div class="grow"><b class="mgBig">' + E(p.n) + '</b><div class="hint">' + E(p.role) + ' · ' + E(siteName(p.site)) + ' · ' + rn + '</div></div></div>' +
-      stats([[t.filter(function (x) { return x.st === 'done'; }).length + ' / ' + t.length, 'Faites'], [t.filter(function (x) { return x.st === 'todo'; }).length, 'À faire', t.some(function (x) { return x.late && x.st !== 'done'; }) ? O : ''], [t.filter(function (x) { return x.st === 'blocked'; }).length, 'Bloquée', t.some(function (x) { return x.st === 'blocked'; }) ? R : G]]) +
+    var t = T.filter(function (x) { return x.who === id; }), L = CERT.filter(function (c) { return c.p === id; }).sort(function (u, v) { return cd(u) - cd(v); }), obj = OB.filter(seeObj);
+    var row = function (x) { return '<div class="tasksPopRow' + (x.st === 'done' ? ' done' : '') + '"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (x.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + x.id + '"></button><div class="tasksPopText"><b>' + E(x.l) + '</b><small>↻ ' + E(x.rec) + (x.late && x.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (x.st === 'pending' ? ' · en attente de validation' : '') + (x.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') + (x.lock ? ' · <span style="color:var(--purple)">verrouillée</span>' : '') + '</small></div>' + (x.st === 'blocked' ? '' : '<button class="mini" data-a="mb:' + x.id + '">Bloquée ?</button>') + '</div>'; };
+    var cm = L.length ? E(L[0].n) + ' · ' + (cd(L[0]) < 0 ? 'expirée' : 'expire dans ' + cd(L[0]) + ' jours') + (L.length > 1 ? ' · ' + (L.length - 1) + ' autre' + (L.length > 2 ? 's' : '') : '') : 'Aucune formation suivie';
+    return '<div class="pageT mgPad">' + E(actName()) + '</div><div class="pageS">' + E(p.n) + ' · ' + E(p.role) + ' · ' + E(siteName(p.site)) + (S.role === 'vis' ? ' · lecture seule' : '') + '</div>' +
+      stats([[t.filter(function (x) { return x.st === 'done'; }).length + ' / ' + t.length, 'Faites'], [t.filter(function (x) { return x.late && x.st !== 'done'; }).length, 'En retard', t.some(function (x) { return x.late && x.st !== 'done'; }) ? O : ''], [t.filter(function (x) { return x.st === 'blocked'; }).length, 'Bloquée', t.some(function (x) { return x.st === 'blocked'; }) ? R : G]]) +
       (ABS[id] ? '<div class="entryCard" style="border-color:' + R + '"><b>Vous êtes marqué(e) absent(e)</b><div class="hint">' + E(ABS[id]) + '</div></div>' : '') +
-      bt('À faire aujourd’hui', 'Cochez une tâche quand elle est terminée') + '<div class="tasksPopList">' + (t.map(row).join('') || '<div class="hint">Aucune tâche pour aujourd’hui.</div>') + '</div>' +
-      (pr.create ? bt('Créer une tâche', 'Votre rôle vous permet d’ajouter vos propres tâches') + wide('+ Créer une tâche pour moi', 'mk2', false) + (free.length ? '<div class="hint mgPad">Tâches sans personne dans votre site</div>' + free.map(function (x) { return '<div class="entryCard"><div class="row2"><div class="grow"><b>' + E(x.l) + '</b></div>' + btn('Je la prends', 'take:' + x.id, false) + '</div></div>'; }).join('') : '') : bt('Créer une tâche', 'Votre rôle ne permet pas d’en créer') + '<div class="hint">Demandez à votre responsable. Vous pouvez seulement cocher les tâches qui vous sont attribuées.</div>') +
-      bt('Mes droits : ' + rn, 'Réglés par la direction') + '<div class="entryCard">' + perm + '</div>' + bt('Ma formation') + (certCard(id) || '<div class="hint">Aucun certificat suivi.</div>');
+      bt('Mes tâches du jour', 'Cochez une tâche quand elle est terminée') + '<div class="tasksPopList">' + (t.map(row).join('') || '<div class="hint">Aucune tâche pour aujourd’hui.</div>') + '</div>' +
+      bt('Mon dossier') + gl(gr(null, 'Formation et conformité', cm) + gr(null, 'Signaler un incident, donner un avis', 'Bientôt')) +
+      (obj.length ? bt('Mes objectifs') + obj.map(function (o) { return objc(o); }).join('') : '');
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, pdv: function () { return pdv(cur().k); }, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'saisie']; // pages ouvertes aux employés reliés
   function draw() {
     var h;
-    if (ACT.cur === 'all') {
+    if (INV.info || INV.err) {
+      h = inviteHtml();
+    } else if (ACT.cur === 'all') {
       h = tousPage();
     } else if (!NET.loaded) {
       h = '<div class="mgState">' + (NET.error ? '<p class="hint">' + E(NET.error) + '</p>' + (/réservé|Allumez|éteint/.test(NET.error) ? '' : '<button class="btn btn-primary btnx" data-a="reload">Réessayer</button>') : '<p class="hint">Chargement…</p>') + '</div>';
     } else {
+      if (REAL() && ALLOWED.indexOf(cur().p) === -1) { S.stack.length = 0; resetView(NET.me.role); } // un employé n'atteint jamais les réglages ni les pages de la Direction
       var f = PAGES[cur().p] || group, body = '';
       try { body = f(); } catch (e) { body = '<div class="mgState"><p class="hint">Cet écran n’a pas pu s’afficher.</p><button class="btn btn-primary btnx" data-a="reset">Revenir à l’accueil</button></div>'; }
       h = (S.preview ? '<div class="mgBanner"><span class="grow">Aperçu : ' + pvName(S.view) + '</span><button class="mgLink" data-a="endprev">Quitter l’aperçu</button></div>' : '') + (NET.note ? '<div class="mgNote hint">' + E(NET.note) + '</div>' : '') + body;
@@ -705,14 +735,15 @@
       (S.modal ? '<div class="mgModalBg" data-a="close"><div class="mgModal cmpGlass" role="dialog" aria-modal="true"><div class="row2"><b class="grow mgMT">' + E(S.modal.t) + '</b><button class="cmpClose" data-a="mclose" aria-label="Fermer">✕</button></div><div class="mgModalBody">' + gl(S.modal.items.map(function (i) { return gr(null, E(i[0]), '', i[1]); }).join('')) + '</div></div></div>' : '');
     root.scrollTop = top;
   }
-  function push(p, k) { S.stack.push({ p: p, k: k }); if (p === 'pdv') { S.tab = 'today'; S.filter = k; } window.scrollTo(0, 0); }
+  function push(p, k) { S.stack.push({ p: p, k: k }); window.scrollTo(0, 0); }
 
   // ---------- actions (délégation) ----------
   function act(a, x, y, z) {
     var grd = function (t) { if (S.role !== 'dir' && t.lock) { toast('Tâche verrouillée' + (t.lockWhy ? ' : ' + t.lockWhy : ' par la direction')); return true; } return false; };
     var nextId = function () { return T.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1; };
     if (a === 'back' || a === 'go' || a === 'reset' || a === 'view' || a === 'tab' || a === 'aper' || a === 'person' || a === 'site' || a === 'flt' || a === 'ent') S.ed = null;
-    if (a === 'pick') { pickAct(x); return; }
+    if (a === 'actpick') { pickAct(x); return; } // choix d'activité (puce « Tous ▾ » et résumé) ; « pick » reste l'assignation d'une tâche
+    if (REAL() && OPA[a]) { opAct(a, x, y, z); return; } // employé relié : opérations ciblées du serveur, jamais le PUT du document
     if (a === 'quit') { save(true); if (typeof TMT.switchTab === 'function') TMT.switchTab('community'); return; }
     if (a === 'goalsmod') { openObjectives(); return; }
     if (a === 'scope') { ACT.open = !ACT.open; draw(); return; }
@@ -744,9 +775,9 @@
     else if (a === 'dlg') { T.forEach(function (t) { if (t.st === 'pending' && t.valBy !== 'resp') t.valBy = 'resp'; }); lg('Validations déléguées aux responsables'); toast('Validations déléguées aux responsables'); }
     else if (a === 'relance') toast('Rappel envoyé aux personnes en retard');
     else if (a === 'reply') { var tr1 = tk(x); tr1.st = 'todo'; tr1.msg = ''; lg('Réponse à ' + person(tr1.who).n + ' : tâche « ' + tr1.l + ' » débloquée'); toast('Réponse envoyée à ' + person(tr1.who).n + ', tâche débloquée'); }
-    else if (a === 'reas') { var t2 = tk(x); if (grd(t2) || need('reassign', 'réassigner')) return; S.modal = { t: 'Réassigner « ' + t2.l + ' » à', items: P.filter(function (p) { return p.site === t2.site && p.id !== t2.who && !isResp(p) && !ABS[p.id] && (S.role === 'dir' || inTeam(p)); }).map(function (p) { return [p.n, 'set:' + t2.id + ':' + p.id]; }) }; }
+    else if (a === 'reas') { var t2 = tk(x); if (grd(t2) || need('reassign', 'réassigner')) return; S.modal = { t: 'Réassigner « ' + t2.l + ' » à', items: P.filter(function (p) { return p.site === t2.site && p.id !== t2.who && !isResp(p) && !ABS[p.id] && !p.ancien && (S.role === 'dir' || inTeam(p)); }).map(function (p) { return [p.n, 'set:' + t2.id + ':' + p.id]; }) }; }
     else if (a === 'add') { if (need('reassign', 'assigner')) return; var p3 = person(x); S.modal = { t: 'Assigner à ' + p3.n, items: T.filter(function (t) { return !t.who && t.site === p3.site; }).map(function (t) { return [t.l, 'set:' + t.id + ':' + p3.id]; }) }; }
-    else if (a === 'pick') { if (need('reassign', 'assigner')) return; var t4 = tk(x); S.modal = { t: 'Assigner « ' + t4.l + ' » à', items: P.filter(function (p) { return p.site === t4.site && !ABS[p.id] && (S.role === 'dir' || (!isResp(p) && inTeam(p))); }).map(function (p) { return [p.n, 'set:' + t4.id + ':' + p.id]; }) }; }
+    else if (a === 'pick') { if (need('reassign', 'assigner')) return; var t4 = tk(x); S.modal = { t: 'Assigner « ' + t4.l + ' » à', items: P.filter(function (p) { return p.site === t4.site && !ABS[p.id] && !p.ancien && (S.role === 'dir' || (!isResp(p) && inTeam(p))); }).map(function (p) { return [p.n, 'set:' + t4.id + ':' + p.id]; }) }; }
     else if (a === 'set') { var t5 = tk(x), p5 = person(y); if (grd(t5)) { S.modal = null; draw(); return; } if (S.role !== 'dir' && (scope().indexOf(p5.site) === -1 || isResp(p5) || !inTeam(p5))) { S.modal = null; toast('Un responsable n’assigne qu’aux membres de son équipe'); return; } t5.who = y; if (t5.st === 'blocked') { t5.st = 'todo'; t5.msg = ''; } S.modal = null; lg('Tâche « ' + t5.l + ' » assignée à ' + p5.n); toast('Tâche assignée à ' + p5.n); }
     else if (a === 'abs') { if (ABS[x]) { var n6 = person(x).n; delete ABS[x]; lg(n6 + ' marqué(e) présent(e)'); } else S.modal = { t: 'Absence de ' + person(x).n, items: [['Aujourd’hui', 'abd:' + x + ':0'], ['Cette semaine', 'abd:' + x + ':1'], ['Congé planifié', 'abd:' + x + ':2']] }; }
     else if (a === 'abd') {
@@ -765,9 +796,6 @@
     else if (a === 'vl') { var t13 = tk(x); t13.valBy = VN[t13.valBy || 'auto']; S.modal = null; lg('Tâche « ' + t13.l + ' » : validation ' + VL[t13.valBy].toLowerCase()); toast('Validation : ' + VL[t13.valBy].toLowerCase()); }
     else if (a === 'mb') S.modal = { t: 'Pourquoi la tâche est-elle bloquée ?', items: ['Matériel en panne', 'Produit manquant', 'J’ai besoin d’aide'].map(function (m) { return [m, 'mbk:' + x + ':' + encodeURIComponent(m)]; }) };
     else if (a === 'mbk') { var t14 = tk(x); t14.st = 'blocked'; t14.msg = decodeURIComponent(y); t14.blockedH = 0; S.modal = null; lg('Tâche « ' + t14.l + ' » signalée bloquée : ' + t14.msg); toast('Signalée à votre responsable'); }
-    else if (a === 'mk2') { if (need('create', 'créer une tâche')) return; S.modal = { t: 'Créer une tâche pour moi', items: ['Nettoyer le plan de travail', 'Ranger la réserve', 'Contrôler les dates de péremption'].map(function (m) { return [m, 'mk3:' + encodeURIComponent(m)]; }) }; }
-    else if (a === 'mk3') { var id15 = meId(S.role), p15 = person(id15); if (!p15) return; T.push({ id: nextId(), l: decodeURIComponent(x), site: p15.site, sec: VOC.sec[0] || 'Général', who: id15, st: 'todo', rec: 'une fois' }); S.modal = null; lg(p15.n + ' crée la tâche « ' + decodeURIComponent(x) + ' »'); toast('Tâche ajoutée à votre liste'); }
-    else if (a === 'take') { if (need('create', 'prendre une tâche')) return; var t16 = tk(x); t16.who = meId(S.role); lg(person(t16.who).n + ' prend la tâche « ' + t16.l + ' »'); toast('Tâche ajoutée à votre liste'); }
     else if (a === 'slk') { var all0 = T.filter(function (z) { return z.site === x; }).every(function (z) { return z.lock; }); S.modal = { t: (all0 ? 'Déverrouiller' : 'Verrouiller') + ' tout ' + SITES[x].n + ' ?', items: [[all0 ? 'Oui, déverrouiller' : 'Oui, verrouiller (motif : Contrôle qualité)', 'slky:' + x], ['Annuler', 'close']] }; }
     else if (a === 'slky') { S.modal = null; var t17 = T.filter(function (z) { return z.site === x; }), all = t17.every(function (z) { return z.lock; }); t17.forEach(function (z) { z.lock = all ? 0 : 1; z.lockWhy = all ? '' : 'Contrôle qualité'; z.lockEnd = all ? '' : 'Jusqu’à dimanche'; }); lg(SITES[x].n + ' : ' + (all ? 'tâches déverrouillées' : 'site verrouillé (Contrôle qualité)')); toast(all ? 'Site déverrouillé' : 'Tout le site est verrouillé'); }
     else if (a === 'ovz') { var o18 = OB.filter(function (z) { return z.id == x; })[0]; o18.vis = NX[o18.vis]; lg('Objectif « ' + o18.t + ' » visible pour : ' + o18.vis); }
@@ -793,6 +821,14 @@
     else if (a === 'jp') S.jf.per = x;
     else if (a === 'ja') S.jf.act = x;
     else if (a === 'jx') exportCsv();
+    else if (a === 'invc') { invCreate(x); return; }
+    else if (a === 'invcp') { invCopy(x); return; }
+    else if (a === 'invr') { invRevoke(x); return; }
+    else if (a === 'rmacc') { rmAccess(x); return; }
+    else if (a === 'delf') { var di = P.indexOf(person(x)); if (di < 0) return; S.ed = { k: 'emp', i: di, v: edInit('emp', di) }; edDel(); return; }
+    else if (a === 'invok') { invAccept(); return; }
+    else if (a === 'invno') { invDecline(); return; }
+    else if (a === 'invx') { invDecline(); return; }
     schedule(); draw();
   }
   function addM(s, m) { var a = s.split('-').map(Number), d = new Date(Date.UTC(a[0], a[1] - 1 + m, 1)), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(a[2], last)); return d.toISOString().slice(0, 10); }
@@ -804,7 +840,7 @@
     if (typeof TMT.switchTab === 'function') TMT.switchTab('objectives');
     if (i >= 0 && typeof TMT.openGoalsForActivity === 'function') setTimeout(function () { TMT.openGoalsForActivity(i); }, 0);
   }
-  function freest(p) { return P.filter(function (q) { return q.site === p.site && q.id !== p.id && !isResp(q) && !ABS[q.id]; }).sort(function (u, v) { return T.filter(function (t) { return t.who === u.id; }).length - T.filter(function (t) { return t.who === v.id; }).length; })[0]; }
+  function freest(p) { return P.filter(function (q) { return q.site === p.site && q.id !== p.id && !isResp(q) && !ABS[q.id] && !q.ancien; }).sort(function (u, v) { return T.filter(function (t) { return t.who === u.id; }).length - T.filter(function (t) { return t.who === v.id; }).length; })[0]; }
   function exportCsv() {
     var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
     var L = LOG.filter(jfilter);
@@ -833,12 +869,173 @@
       var b = escH(k); ESC.lv[k] = h;
       var nm = (escLevels().filter(function (x) { return x.k === k; })[0] || {}).n || k;
       lg('Délai d’escalade « ' + nm + ' » modifié', { k: 'Escalade', b: b + ' h', f: h + ' h' });
+    } else if (f === 'her:x') {
+      var uname = function (u) { var q = P.filter(function (x) { return x.uid && x.uid === u; })[0]; return q ? q.n : u ? 'Compte non relié' : 'Aucun'; }, oh = HER; HER = v;
+      lg('Héritier du module modifié', { k: 'Réglages', b: uname(oh), f: uname(v) });
     } else if (f.indexOf('nh:') === 0) {
       var bb = NOTIF.hrs[k] || ''; if (v) NOTIF.hrs[k] = v; else delete NOTIF.hrs[k];
       lg('Heure de « ' + NT[k] + ' » modifiée', { k: 'Notifications', b: bb || 'Sans heure', f: v || 'Sans heure' });
     }
     schedule(); draw();
   });
+
+  // ---------- employé relié : écritures par opérations ciblées (POST /api/management/op) ----------
+  // Le serveur contrôle droit et périmètre, signe le journal et renvoie la vue filtrée ; jamais de PUT du document complet hors Direction (403).
+  var OPA = { chk: 1, ok: 1, no: 1, okall: 1, set: 1, abd: 1, abs: 1, rpl: 1, mbk: 1, reply: 1, bsend: 1 };
+  function post(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ activityId: NET.act }, body)) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+    }, function () { return { ok: false, status: 0, d: {} }; });
+  }
+  function fail(x, dflt) { toast(x.status === 0 ? 'Connexion impossible. Réessayez.' : x.status === 403 ? (x.d && x.d.error) || 'Votre rôle ne permet pas cette action.' : (x.d && x.d.error) || dflt || 'Action impossible pour le moment.'); }
+  function opDone(x) {
+    if (!x.ok) { fail(x); return false; }
+    setDoc(x.d.doc); NET.version = x.d.version || NET.version; NET.saved = JSON.stringify(docOut()); NET.note = ''; if (x.d.me && x.d.me.role) NET.me = x.d.me;
+    return true;
+  }
+  function runOps(list, after) {
+    var i = 0;
+    (function next() {
+      if (i >= list.length) { if (after) after(); draw(); return; }
+      post('/api/management/op', list[i++]).then(function (x) { if (opDone(x)) next(); else draw(); });
+    })();
+  }
+  function opAct(a, x, y) {
+    var lockd = function (t) { if (t && t.lock) { toast('Tâche verrouillée' + (t.lockWhy ? ' : ' + t.lockWhy : ' par la direction')); return true; } return false; };
+    var L7 = ['aujourd’hui', 'cette semaine', 'congé planifié'], t, p;
+    if (a === 'chk') {
+      t = tk(x); if (!t || lockd(t) || need('check', 'cocher')) return;
+      return runOps([{ op: 'task.set', id: t.id, st: t.st === 'done' || t.st === 'pending' ? 'todo' : 'done' }], function () { var n = tk(x); if (n && n.st === 'pending') toast('Envoyée en validation (' + (VL[n.valBy] || '').toLowerCase() + ')'); });
+    }
+    if (a === 'ok' || a === 'no') { if (need('validate', 'valider')) return; t = tk(x); return runOps([{ op: 'task.validate', id: t.id, ok: a === 'ok' }], function () { toast(a === 'ok' ? 'Tâche validée' : 'Tâche refusée'); }); }
+    if (a === 'okall') {
+      if (need('validate', 'valider')) return;
+      return runOps(T.filter(function (q) { return q.st === 'pending' && vt(q) && q.valBy === 'resp'; }).map(function (q) { return { op: 'task.validate', id: q.id, ok: true }; }), function () { toast('Toutes les tâches sont validées'); });
+    }
+    if (a === 'set') {
+      t = tk(x); p = person(y); S.modal = null; if (!t || !p || lockd(t)) return draw();
+      return runOps([{ op: 'task.assign', id: t.id, who: p.id }], function () { toast('Tâche assignée à ' + p.n); });
+    }
+    if (a === 'mbk') { t = tk(x); S.modal = null; return runOps([{ op: 'task.set', id: t.id, st: 'blocked', note: decodeURIComponent(y) }], function () { toast('Signalée à votre responsable'); }); }
+    if (a === 'reply') { t = tk(x); return runOps([{ op: 'task.set', id: t.id, st: 'todo', note: '' }], function () { toast('Tâche débloquée'); }); }
+    if (a === 'abs') {
+      p = person(x); if (!p) return;
+      if (!ABS[x]) { S.modal = { t: 'Absence de ' + p.n, items: [['Aujourd’hui', 'abd:' + x + ':0'], ['Cette semaine', 'abd:' + x + ':1'], ['Congé planifié', 'abd:' + x + ':2']] }; return draw(); }
+      return runOps([{ op: 'abs.set', personId: x, value: '' }]);
+    }
+    if (a === 'abd') {
+      p = person(x); S.modal = null;
+      return runOps([{ op: 'abs.set', personId: x, value: L7[y] }], function () {
+        var rest = T.filter(function (q) { return q.who === x && q.st !== 'done'; }), c = freest(p);
+        S.modal = rest.length && c ? { t: p.n + ' est absent(e) : remplacement', items: [['Réassigner ses ' + rest.length + ' tâche' + (rest.length > 1 ? 's' : '') + ' à ' + c.n + ' (proposé)', 'rpl:' + x + ':' + c.id], ['Garder les tâches', 'close']] } : null;
+      });
+    }
+    if (a === 'rpl') {
+      S.modal = null; var to = person(y);
+      return runOps(T.filter(function (q) { return q.who === x && q.st !== 'done' && !q.lock; }).map(function (q) { return { op: 'task.assign', id: q.id, who: y }; }), function () { toast('Tâches réassignées à ' + (to ? to.n : '')); });
+    }
+    if (a === 'bsend') {
+      var d = S.draft[x] || {}; if (!Object.keys(d).some(function (k) { return d[k] > 0; })) { toast('Saisissez au moins un produit'); return; }
+      return runOps([{ op: 'bilan.send', site: x, data: JSON.parse(JSON.stringify(d)) }], function () { S.draft[x] = {}; S.stack.pop(); toast('Bilan envoyé'); });
+    }
+  }
+
+  // ---------- Direction : lien d'invitation d'un employé, retrait d'accès ----------
+  function invCreate(id) {
+    flush(function () { // la fiche doit exister côté serveur avant d'y attacher un lien
+      post('/api/management/invite', { personId: id }).then(function (x) {
+        if (!x.ok) return fail(x, 'Création du lien impossible.');
+        NET.links[id] = x.d.url; NET.invites = NET.invites.filter(function (q) { return q.personId !== id; }).concat([{ personId: id, expiresAt: x.d.expiresAt }]); draw();
+      });
+    });
+  }
+  function invCopy(id) {
+    var u = NET.links[id]; if (!u) return;
+    try { navigator.clipboard.writeText(u).then(function () { toast('Lien copié'); }, function () { toast('Copie impossible : sélectionnez le lien.'); }); } catch (e) { toast('Copie impossible : sélectionnez le lien.'); }
+  }
+  function invRevoke(id) {
+    post('/api/management/invite/revoke', { personId: id }).then(function (x) {
+      if (!x.ok) return fail(x, 'Révocation impossible.');
+      delete NET.links[id]; NET.invites = NET.invites.filter(function (q) { return q.personId !== id; }); toast('Lien révoqué');
+    });
+  }
+  // « Retirer l'accès » : même route que l'exclusion d'un membre de l'activité ; la fiche reste, au statut « ancien employé » (serveur : detachAccount).
+  function rmAccess(id) {
+    var p = person(id); if (!p || !p.uid) return;
+    var go = function () {
+      flush(function () {
+        fetch('/api/activities/' + encodeURIComponent(NET.act) + '/members/' + encodeURIComponent(p.uid), { method: 'DELETE', credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+        }, function () { return { ok: false, status: 0, d: {} }; }).then(function (x) {
+          if (!x.ok) return fail(x, 'Retrait impossible pour le moment.');
+          toast('Accès retiré'); NET.loaded = false; NET.loading = false; load();
+        });
+      });
+    };
+    if (TMT.ui && typeof TMT.ui.confirm === 'function') TMT.ui.confirm('Retirer l’accès de ' + p.n + ' ? Sa fiche est conservée, au statut « ancien employé ».', { danger: true, ok: 'Retirer' }).then(function (y) { if (y) go(); });
+    else go();
+  }
+
+  // ---------- arrivée par lien : /?mgmtInvite=<jeton> ----------
+  // Le jeton est gardé (sans donnée personnelle) jusqu'à la connexion ou la création du compte, puis l'écran d'acceptation s'ouvre ; il est retiré de l'adresse dès l'arrivée.
+  var INV_KEY = 'tmt:mgmtInvite', INV = { info: null, err: '', tok: '', busy: false, shown: false };
+  (function grab() {
+    try {
+      var u = new URLSearchParams(location.search), t = u.get('mgmtInvite');
+      if (!t) return;
+      localStorage.setItem(INV_KEY, JSON.stringify({ t: t, at: Date.now() }));
+      u.delete('mgmtInvite'); var qs = u.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    } catch (e) { /* stockage indisponible : le lien devra être rouvert après connexion */ }
+  })();
+  function invTok() { try { var o = JSON.parse(localStorage.getItem(INV_KEY) || 'null'); if (o && o.t && Date.now() - o.at < 7 * DAY_MS) return String(o.t); localStorage.removeItem(INV_KEY); } catch (e) { /* illisible */ } return ''; }
+  function invDrop() { try { localStorage.removeItem(INV_KEY); } catch (e) { /* rien à retirer */ } INV.info = null; INV.err = ''; INV.tok = ''; INV.shown = false; }
+  function invCheck() {
+    if (INV.shown || INV.busy) return;
+    var t = invTok(); if (!t || !(TMT.getProfile && TMT.getProfile())) return; // pas encore connecté : le jeton attend
+    INV.busy = true; INV.tok = t;
+    fetch('/api/management/invite/info', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+    }, function () { return { ok: false, status: 0, d: {} }; }).then(function (x) {
+      INV.busy = false;
+      if (x.status === 0 || x.status === 401) return; // hors ligne ou pas connecté : on réessaiera
+      INV.shown = true;
+      if (x.ok) INV.info = x.d; else INV.err = (x.d && x.d.error) || 'Ce lien d’invitation ne peut pas être utilisé.';
+      invOpen(0);
+    });
+  }
+  // L'écran s'ouvre quand l'app a fini de s'afficher (l'écran de chargement a disparu et l'app a choisi son premier volet) : sinon elle reprendrait la main sur le volet.
+  function invOpen(n) {
+    if (!INV.info && !INV.err) return;
+    if (document.getElementById('bootSplash') && n < 60) return void setTimeout(function () { invOpen(n + 1); }, 300);
+    setTimeout(function () { if (!INV.info && !INV.err) return; if (typeof TMT.switchTab === 'function') TMT.switchTab('management'); else draw(); }, 500);
+  }
+  function inviteHtml() {
+    if (INV.err) return '<div class="mgInv"><div class="pageT mgInvC">Invitation</div><div class="hint mgInvC">' + E(INV.err) + '</div>' + wide('Fermer', 'invx', false) + '</div>';
+    var i = INV.info, ini = String(i.activityName || '?').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+    return '<div class="mgInv"><span class="mgAv" style="width:56px;height:56px;font-size:20px">' + E(ini) + '</span>' +
+      '<div class="pageT mgInvC">' + E(i.activityName) + ' vous invite</div>' +
+      '<div class="pageS mgInvC">Vous rejoignez l’équipe' + (i.role ? ' en tant que ' + E(i.role) : '') + '. ' + E(i.personName) + ', est-ce bien vous ?</div>' +
+      '<div class="entryCard"><b>Ce que votre employeur voit</b><div class="hint">Votre nom, votre poste, vos tâches de l’équipe, vos formations et vos objectifs d’équipe. Vous voyez les mêmes informations vous concernant.</div>' +
+      '<b>Ce qui reste privé</b><div class="hint">Vos autres activités, vos objectifs personnels, votre chrono et votre classement ne sont jamais visibles ni accessibles depuis cette équipe.</div></div>' +
+      wide('Accepter l’invitation', 'invok') + wide('Refuser', 'invno', false) +
+      '<div class="hint mgInvC">Vous pourrez quitter l’équipe quand vous voulez. Votre fiche passera au statut « ancien employé ».</div></div>';
+  }
+  function invAccept() {
+    if (INV.busy) return; INV.busy = true;
+    fetch('/api/management/invite/accept', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: INV.tok }) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; });
+    }, function () { return { ok: false, status: 0, d: {} }; }).then(function (x) {
+      INV.busy = false;
+      if (x.status === 0) return toast('Connexion impossible. Réessayez.');
+      if (!x.ok) { INV.info = null; INV.err = (x.d && x.d.error) || 'Cette invitation ne peut pas être acceptée.'; return draw(); }
+      var aid = x.d.activityId; invDrop();
+      var open = function () { NET.loaded = false; NET.loading = false; NET.error = ''; S.stack.length = 0; ensureCur(); if (acts().some(function (q) { return q.id === aid; })) ACT.cur = aid; load(); };
+      if (typeof TMT.refreshActivities === 'function') TMT.refreshActivities().then(open, open); else open();
+      toast('Invitation acceptée');
+    });
+  }
+  function invDecline() { invDrop(); NET.loaded = false; NET.loading = false; if (typeof TMT.switchTab === 'function') TMT.switchTab('chrono'); else draw(); }
+  document.addEventListener('tmt:activites', invCheck);
 
   // ---------- ouverture du volet (on suit la classe .hidden de la section, comme Horaire) ----------
   function onShow() {
@@ -856,4 +1053,5 @@
   document.addEventListener('tmt:activites', onActivities);
   TMT.management = { hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
   onShow();
+  invCheck();
 })();

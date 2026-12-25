@@ -22,7 +22,9 @@ function resolve(req, res, v) {
 router.get('/management', requireAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
   const x = resolve(req, res, req.query.activityId); if (!x) return;
-  res.json({ doc: m.viewFor(x.r.role, x.r.personId, x.cur.doc), version: x.cur.version, me: x.r });
+  const out = { doc: m.viewFor(x.r.role, x.r.personId, x.cur.doc), version: x.cur.version, me: x.r };
+  if (x.r.role === 'dir') out.invites = m.pendingInvites(x.id); // liens en attente (fiche + échéance, jamais le jeton) : Direction seulement
+  res.json(out);
 });
 
 router.put('/management', requireAuth, (req, res) => {
@@ -61,6 +63,14 @@ router.post('/management/invite/revoke', requireAuth, (req, res) => {
   const x = resolve(req, res, b.activityId); if (!x) return;
   if (x.r.role !== 'dir') return forbidden(res);
   res.json(m.inviteRevoke(x.id, b.personId));
+});
+
+// Aperçu du lien pour l'écran d'acceptation (lecture seule, rien n'est consommé).
+router.post('/management/invite/info', requireAuth, (req, res) => {
+  const out = m.inviteInfo(req.userId, (req.body || {}).token);
+  res.set('Cache-Control', 'no-store');
+  if (!out.ok) return res.status(out.status).json({ error: out.error });
+  res.json({ activityName: out.activityName, personName: out.personName, role: out.role });
 });
 
 // Le compte connecté (créé ou existant) utilise le lien reçu : pas de resolve() (il n'a encore aucun accès).
