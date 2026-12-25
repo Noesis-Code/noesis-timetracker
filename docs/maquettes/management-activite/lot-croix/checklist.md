@@ -1,0 +1,46 @@
+# Lot Croix, incidents escaladés, pôles Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = état de staging avant le lot (`LISEZMOI.md`). Captures du plan : `plan-*` ; captures finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : aucun bouton ajouté ; la page Incidents est une liste, l’accueil perd la croix.
+- [x] R2 Au plus 7 éléments : 3 pôles de l’exemple, une ligne par incident.
+- [x] R3 Groupes séparés par l’espace : Faites puis À faire sur la page du pôle.
+- [x] R4 Non concerné : aucune suppression ajoutée.
+- [x] R5 Mots courts et constants : « faites », « À faire », « Incidents escaladés ».
+- [x] R6 Espacements 8/12/16/24 px existants.
+- [x] R7 Cibles ≥ 44 px, texte ≥ 13 px (vérifié sur les captures).
+- [x] R8 Les valeurs par défaut ne sont pas affichées ; « Aucun incident escaladé. » seulement quand la liste est vide.
+- [x] R9 Aucune fonction retirée : seule la croix de l’accueil l’est, sur demande ; les réglages de l’escalade restent atteignables (« Réglages › »).
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier ; sans plan : tuile-escalade-vide et page-pole (dit dans LISEZMOI).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle ; le rouge de « Escaladé » existe déjà.
+- [x] R13 ✕ des pages de détail conservées ; l’accueil du module n’a plus de croix, sur demande de Gaspard.
+- [x] R14 Verre existant, aucun fond plein nouveau.
+- [x] R15 Icônes et flèches existantes réutilisées.
+- [x] R16 Couleur du pôle pour les pôles ; aucune couleur de secteur ajoutée.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : section Activités des Réglages non modifiée.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des pôles, comme les autres lignes.
+- [x] R22 Séparateurs pleine largeur entre lignes d'une liste.
+- [x] R23 Mêmes boutons « + », croix et flèches que le reste de l'app.
+- [x] R24 Un seul verre fort à la fois : aucun ajouté.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée ; rien à supprimer côté contrôles.
+- [x] R27 Non concerné : aucun éditeur ajouté ; pages en lecture seule.
+- [x] R28 Non concerné : aucune action destructrice ajoutée ; rouge existant seulement pour le compteur « Escaladé ».
+- [x] R29 Composants partagés réutilisés (lignes gr/gl, .cmpClose), aucun recopié.
+- [x] R30 Plan = état de staging avant le lot (plan-*), pas de maquette séparée (dit dans LISEZMOI) ; final-* conformes.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées ; pôles avec leur couleur existante.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun formulaire ajouté.
+- [x] R51 Dernière ligne de chaque liste sans trait (pôles, incidents).
+- [x] R52 Non concerné : aucun bouton inactif ajouté.
+- [x] R57 Vouvoiement dans tous les textes ajoutés (« Touchez un pôle pour voir ses tâches »).
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : incidents sur leur page, réglages de l’escalade dans les réglages.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglages rares rangés dans les réglages ; l’accueil montre l’essentiel (compteurs par pôle).
+- [x] F5 Déplacement sans retrait : les réglages de l’escalade restent accessibles.
+

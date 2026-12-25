@@ -144,7 +144,7 @@
       var m = ACT.sums[a.id]; if (m) { tot.d += m.d; tot.t += m.t; tot.a += m.a; }
       return gr('<span class="dotc" style="background:' + C(a.color) + '"></span>', E(a.name), m ? m.d + ' / ' + m.t + ' faites' + (m.a ? ' · ' + m.a + ' à traiter' : '') : (ACT.sumsBusy ? 'Chargement…' : 'Aucune donnée pour le moment'), 'pick:' + a.id, m && m.t ? '<b>' + Math.round(100 * m.d / m.t) + ' %</b>' : '');
     }).join('');
-    return '<div class="mgTop mgTopS">' + chip() + '<span class="grow"></span><button class="cmpClose" data-a="quit" aria-label="Fermer">✕</button></div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
+    return '<div class="mgTop mgTopS">' + chip() + '<span class="grow"></span></div>' + stats([[tot.t ? Math.round(100 * tot.d / tot.t) + ' %' : '0 %', 'Avancement'], [tot.a, 'À traiter', tot.a ? O : '']]) + bt('Activités', 'Touchez une activité pour l’ouvrir') + gl(rows) + '<div class="hint">Chaque activité a son propre Management.</div>';
   }
 
   // ---------- état d'écran (jamais enregistré) ----------
@@ -243,7 +243,7 @@
     return { d: d, t: t, a: a };
   }
   function spark(v) { return '<div class="mgSpark">' + v.map(function (x, k) { return '<i style="height:' + Math.max(3, Math.round(x * 0.34)) + 'px;' + (k === v.length - 1 ? 'background:var(--purple)' : '') + '"></i>'; }).join('') + '</div>'; }
-  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop' + (acts().length > 1 ? ' mgTopS' : '') + '">' + chip() + '<button class="mgLink" data-a="go:reglages">Réglages du module ›</button><button class="cmpClose" data-a="quit" aria-label="Fermer">✕</button></div>' : ''; };
+  var topLink = function () { return S.role === 'dir' && S.stack.length === 1 ? '<div class="mgTop' + (acts().length > 1 ? ' mgTopS' : '') + '">' + chip() + '<button class="mgLink" data-a="go:reglages">Réglages du module ›</button></div>' : ''; };
   var pctO = function (o) { return Math.min(100, Math.round(100 * o.val / o.cible)); };
 
   // ---------- pages ----------
@@ -254,15 +254,33 @@
     POLES[id] = null;
     TMT.api('GET', '/api/activities/' + id + '/goals/categories').then(function (d) { POLES[id] = ((d && d.categories) || []).filter(function (c) { return c.inScope !== false; }); }).catch(function () { POLES[id] = []; }).then(function () { if (ACT.cur === id && NET.loaded && !S.stack.length) draw(); });
   }
+  // Tâches réelles de l'activité (route existante, déjà limitée à la portée de l'utilisateur) ; celles d'un secteur comptent dans leur pôle.
+  var PTASKS = {};
+  function loadPoleTasks(id) {
+    if (PTASKS[id] !== undefined || !TMT.api) return;
+    PTASKS[id] = null;
+    TMT.api('GET', '/api/activities/' + id + '/goals/tasks/overview').then(function (d) {
+      var m = {};
+      ((d && d.groups) || []).forEach(function (g) { (m[g.poleKey] = m[g.poleKey] || []).push.apply(m[g.poleKey], (g.tasks || []).map(function (t) { return { label: t.label, done: !!t.done, sec: g.isPole ? '' : g.label }; })); });
+      PTASKS[id] = m;
+    }).catch(function () { PTASKS[id] = false; }).then(function () { if (ACT.cur === id && NET.loaded && ['group', 'pole'].indexOf((cur() || {}).p) !== -1) draw(); });
+  }
   function polesBlock() {
-    var id = ACT.cur, l = POLES[id], act = acts().filter(function (x) { return x.id === id; })[0] || {};
+    var id = ACT.cur, l = POLES[id], act = acts().filter(function (x) { return x.id === id; })[0] || {}, pt;
     loadPoles(id);
+    if (S.role === 'dir') loadPoleTasks(id);
+    pt = PTASKS[id];
     if (!l) return bt('Pôles') + '<div class="hint">' + (POLES[id] === null ? 'Chargement…' : 'Pôles indisponibles pour le moment.') + '</div>';
     if (!l.length) return bt('Pôles') + '<div class="hint">Aucun pôle dans cette activité.</div>';
-    return bt('Pôles') + gl(l.map(function (c, i) {
-      var col = (TMT.poleColor && act.color ? TMT.poleColor(act.color, i) : act.color) || '';
-      return gr('<span class="dotc" style="background:' + C(col) + '"></span>', E(c.label), (c.secteurs || []).length ? (c.secteurs || []).map(function (x) { return E(x.label); }).join(' · ') : 'Aucun secteur');
+    return bt('Pôles', S.role === 'dir' ? (pt === null || pt === undefined ? 'Chargement des tâches…' : pt === false ? 'Tâches indisponibles pour le moment.' : 'Touchez un pôle pour voir ses tâches') : '') + gl(l.map(function (c, i) {
+      var col = (TMT.poleColor && act.color ? TMT.poleColor(act.color, i) : act.color) || '', ts = pt && pt[c.key], nb = ts ? ts.filter(function (t) { return t.done; }).length + ' / ' + ts.length + ' faites' : pt ? '0 / 0 faites' : '';
+      return gr('<span class="dotc" style="background:' + C(col) + '"></span>', E(c.label), (c.secteurs || []).length ? (c.secteurs || []).map(function (x) { return E(x.label); }).join(' · ') : 'Aucun secteur', S.role === 'dir' && pt ? 'pole:' + c.key : '', nb ? '<span class="hint">' + nb + '</span>' : '');
     }).join(''));
+  }
+  function pole() {
+    var id = ACT.cur, k = cur().k, c = ((POLES[id] || []).filter(function (x) { return x.key === k; })[0]) || {}, ts = (PTASKS[id] || {})[k] || [];
+    var grp = function (t, f) { var r = ts.filter(f); return bt(t + ' (' + r.length + ')') + (r.length ? gl(r.map(function (x) { return gr(null, E(x.label), x.sec ? E(x.sec) : ''); }).join('')) : '<div class="hint">Aucune tâche.</div>'); };
+    return head(E(c.label || 'Pôle'), ts.length ? ts.filter(function (t) { return t.done; }).length + ' / ' + ts.length + ' faites' : '', 1) + (ts.length ? grp('Faites', function (t) { return t.done; }) + grp('À faire', function (t) { return !t.done; }) : '<div class="hint mgEmpty">Aucune tâche dans ce pôle.</div>');
   }
   function group() {
     if (isEmpty()) return topLink() + '<div class="hint mgEmpty">Aucune équipe pour l’instant. Commencez par une entreprise, puis ses sites, puis ses employés. Les réglages du module restent disponibles ci-dessus.</div>' + ((S.ed && (S.ed.k === 'ent' || S.ed.k === 'site' || S.ed.k === 'emp')) ? edForm() : '<button class="cmpAdd" data-a="ed:ent:-1"><b>+</b> Ajouter une entreprise</button><button class="cmpAdd" data-a="ed:site:-1"><b>+</b> Ajouter un site</button><button class="cmpAdd" data-a="ed:emp:-1"><b>+</b> Ajouter un employé</button>');
@@ -272,7 +290,7 @@
     var sites = siteKeys().map(function (k) { var x = st(k); return { n: siteName(k), e: (entOf(siteEnt(k)) || {}).n || '', p: x.n ? Math.round(100 * x.done / x.n) : 0 }; }).sort(function (a, b) { return b.p - a.p; });
     var gt = S.gt || 'ap', b;
     if (gt === 'ap') {
-      b = stats([[Tt ? Math.round(100 * D / Tt) + ' %' : '0 %', 'Avancement', '', 'go:avancg'], [A, 'À traiter', A ? O : '', 'go:atraiter'], [esc.length, 'Escaladé' + (esc.length > 1 ? 's' : ''), esc.length ? R : '', 'go:escalade']]) + jourLine() +
+      b = stats([[Tt ? Math.round(100 * D / Tt) + ' %' : '0 %', 'Avancement', '', 'go:avancg'], [A, 'À traiter', A ? O : '', 'go:atraiter'], [esc.length, 'Escaladé' + (esc.length > 1 ? 's' : ''), esc.length ? R : '', 'go:incidents']]) + jourLine() +
         (typeof ACT.cur === 'number' ? polesBlock() : bt('Entreprises', 'Touchez une entreprise pour l’ouvrir') + gl(ENT.map(function (e, i) { var n = nums[i]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.d + ' / ' + n.t + ' faites' + (n.a ? ' · ' + n.a + ' à traiter' : ''), 'aper:' + e.id, '<b>' + pc(n) + ' %</b>'); }).join(''))) +
         gl(gr(null, 'Équipe et groupes', plural(ENT.length, 'entreprise') + ' · ' + plural(siteKeys().length, 'site') + ' · ' + plural(P.length, 'employé'), 'go:equipe')) + (S.ed && (S.ed.k === 'ent' || S.ed.k === 'site' || S.ed.k === 'emp') ? edForm() : !siteKeys().length ? '<button class="cmpAdd" data-a="ed:site:-1"><b>+</b> Ajouter un site</button>' : !P.length ? '<button class="cmpAdd" data-a="ed:emp:-1"><b>+</b> Ajouter un employé</button>' : '') + '<div class="hint">Seule la direction du groupe voit cette page. Chaque entreprise ne voit que ses données.</div>';
     } else {
@@ -461,13 +479,20 @@
   function escH(k) { var v = ESC.lv && ESC.lv[k]; if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) return +v; var l = escLevels().filter(function (x) { return x.k === k; })[0]; return l ? l.d : (+ESC.delay || 2) * 2; }
   function escalade() {
     var L = escLevels();
-    var lvl = function (h) { var r = 'Aucun niveau'; L.slice().sort(function (a, b) { return escH(a.k) - escH(b.k); }).forEach(function (x) { if (escH(x.k) <= h) r = x.n; }); return r; };
     return head('Escalade des incidents', 'Une tâche bloquée remonte, niveau par niveau, jusqu’à la direction', 1) +
       '<div class="entryCard"><div class="row2"><div class="grow"><b>Escalade à la direction du groupe</b></div><button class="mini ' + (ESC.grp ? 'on' : '') + '" data-a="escg">' + (ESC.grp ? 'Active' : 'Inactive') + '</button></div></div>' +
       '<h2 class="sectionTitle mgSec">Délai par niveau</h2>' + L.map(function (x) {
         return '<div class="entryCard"><div class="row2"><div class="grow"><b>' + E(x.n) + '</b><div class="hint">Atteint après ce nombre d’heures de blocage</div></div><input class="mgIn" type="number" min="0" max="999" step="0.5" inputmode="decimal" data-f="esc:' + E(x.k) + '" value="' + escH(x.k) + '" aria-label="Délai en heures : ' + E(x.n) + '"><span class="hint">h</span></div></div>';
-      }).join('') + '<div class="hint">Une ligne par niveau : un responsable par personne au-dessus de l’équipe, puis la direction. Saisissez le délai de votre choix.</div><h2 class="sectionTitle mgSec">Incidents en cours</h2>' +
-      (T.filter(function (t) { return t.st === 'blocked'; }).map(function (t) { return '<div class="entryCard"><b>' + E(t.l) + '</b><div class="hint">' + E((SITES[t.site] || {}).n || '') + ' · bloquée depuis ' + t.blockedH + ' h · niveau actuel : ' + E(lvl(t.blockedH)) + '</div></div>'; }).join('') || '<div class="hint mgEmpty">Aucun incident en cours.</div>') + wide('Simuler 2 h de plus', 'escsim', false);
+      }).join('') + '<div class="hint">Une ligne par niveau : un responsable par personne au-dessus de l’équipe, puis la direction. Saisissez le délai de votre choix.</div>' +
+      gl(gr(null, 'Incidents escaladés', 'Voir les tâches bloquées qui ont atteint un niveau', 'go:incidents')) + wide('Simuler 2 h de plus', 'escsim', false);
+  }
+  function incidents() {
+    var L = escLevels();
+    var lvl = function (h) { var r = 'Aucun niveau'; L.slice().sort(function (a, b) { return escH(a.k) - escH(b.k); }).forEach(function (x) { if (escH(x.k) <= h) r = x.n; }); return r; };
+    var I = T.filter(function (t) { return t.st === 'blocked' && ESC.grp && t.blockedH >= escH('grp'); });
+    return head('Incidents escaladés', 'Tâches bloquées dont le délai d’escalade est atteint', 1) +
+      (I.length ? gl(I.map(function (t) { return gr(null, E(t.l), E((SITES[t.site] || {}).n || '') + ' · ' + E(person(t.who).n) + ' · bloquée depuis ' + t.blockedH + ' h · niveau : ' + E(lvl(t.blockedH)) + (t.msg ? ' · ' + E(t.msg) : '')); }).join('')) : '<div class="hint mgEmpty">Aucun incident escaladé.</div>') +
+      '<button class="mgLink" data-a="go:escalade">Réglages de l’escalade ›</button>';
   }
   function notifs() {
     return head('Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 1) + '<div class="entryCard"><div class="row2 mgNH"><div class="grow"></div>' + NR.map(function (r) { return '<div class="mgNC hint"><b>' + r + '</b></div>'; }).join('') + '</div>' +
@@ -663,7 +688,7 @@
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, arrivee: arrivee, formation: formation, escalade: escalade, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, pdv: function () { return pdv(cur().k); }, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, pdv: function () { return pdv(cur().k); }, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
   function draw() {
     var h;
     if (ACT.cur === 'all') {
@@ -702,6 +727,7 @@
     else if (a === 'allA') S.allA = !S.allA;
     else if (a === 'mclose') S.modal = null;
     else if (a === 'aper') push('aper', x);
+    else if (a === 'pole') push('pole', x);
     else if (a === 'site') { S.filter = x; S.tab = 'team'; push('home'); }
     else if (a === 'person') push('pers', x);
     else if (a === 'tab') S.tab = x;
