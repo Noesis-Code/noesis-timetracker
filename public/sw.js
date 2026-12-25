@@ -46,7 +46,7 @@
 // demande d'Emilien) : v6 → v7 ; objectifs-page2.js/.css remplacés par
 // fenetre-activite.js/.css et objectifs-page2-objectif.js/.css.
 // 2 oct. 2026 : v9 → v10, ajout de stats-avance.js/.css (Statistiques, page 2).
-const CACHE_VERSION = 'noesis-v2081';
+const CACHE_VERSION = 'noesis-v2082';
 
 // File d'attente des tâches capturées hors ligne (voir l'en-tête de
 // public/offline-queue.js). Chargée ici pour que Background Sync puisse la
@@ -145,6 +145,7 @@ const SHELL = [
   '/css/compta-factures.css',
   '/js/compta-budget.js',
   '/css/compta-budget.css',
+  '/js/management-merge.js',
   '/js/management.js',
   '/css/composants.css',
   '/js/limites.js',

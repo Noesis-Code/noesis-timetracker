@@ -370,9 +370,32 @@ function inviteCreate(userId, activityId, personId) {
   return { ok: true, token, expiresAt: exp };
 }
 
+// Liens en attente (non utilisés, non révoqués, non expirés) d'une activité : fiche et échéance seulement, jamais le jeton ni son empreinte. Pour la vue Direction.
+function pendingInvites(activityId) {
+  return db.prepare('SELECT personId, expiresAt FROM management_invites WHERE activityId = ? AND usedAt IS NULL AND revokedAt IS NULL AND expiresAt > ? ORDER BY id').all(activityId, new Date().toISOString()).map((r) => ({ personId: r.personId, expiresAt: r.expiresAt }));
+}
+
 function inviteRevoke(activityId, personId) {
   const r = db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND personId = ? AND usedAt IS NULL AND revokedAt IS NULL').run(new Date().toISOString(), activityId, String(personId || ''));
   return { ok: true, revoked: Number(r.changes) || 0 };
+}
+
+// Lecture seule d'un lien (écran « vous êtes invité » avant d'accepter) : nom de l'activité, poste et nom de la fiche pour le porteur du lien connecté ; mêmes refus que l'acceptation, rien n'est consommé.
+function inviteInfo(userId, token) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 200) return bad(404, 'Lien d’invitation introuvable.');
+  const inv = db.prepare('SELECT * FROM management_invites WHERE tokenHash = ?').get(hashToken(token));
+  if (!inv) return bad(404, 'Lien d’invitation introuvable.');
+  if (inv.revokedAt) return bad(410, 'Ce lien a été révoqué par la Direction.');
+  if (inv.usedAt) return bad(410, 'Ce lien a déjà été utilisé.');
+  if (inv.expiresAt < new Date().toISOString()) return bad(410, 'Ce lien a expiré. Demandez-en un nouveau à la Direction.');
+  const act = db.prepare('SELECT id, name, active FROM activities WHERE id = ?').get(inv.activityId);
+  if (!act || !act.active) return bad(404, 'Cette activité n’existe plus.');
+  const { doc } = ownerRow(inv.activityId), P = people(doc), p = P.find((x) => x.id === inv.personId);
+  if (!p) return bad(404, 'Cette fiche n’existe plus.');
+  if (p.uid || p.ancien) return bad(409, 'Cette fiche est déjà reliée à un compte.');
+  if (responsables.isManager(userId, inv.activityId)) return bad(409, 'Votre compte dirige déjà cette activité : il ne peut pas être relié à une fiche d’employé.');
+  if (P.some((x) => x.uid === userId)) return bad(409, 'Votre compte est déjà relié à une autre fiche de cette activité.');
+  return { ok: true, activityName: act.name, personName: p.n, role: p.role || '' };
 }
 
 // Le compte connecté utilise le lien : membre de l'activité à portée « aucune » ('-' : ni objectifs, ni chrono, ni classement, ni Communauté), fiche reliée, jeton consommé, le tout en une transaction.
@@ -401,6 +424,7 @@ function inviteAccept(userId, token) {
       db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(inv.activityId, userId, palette[n % palette.length], now);
       require('./portee').poserALAcceptation(inv.activityId, userId, require('./portee').AUCUNE, inv.createdBy); // portée '-' : l'employé ne voit RIEN d'autre de l'activité
     } // déjà membre (compte existant de l'activité) : sa portée actuelle n'est jamais réduite en silence
+    db.prepare('UPDATE activity_members SET managementOn = 1 WHERE activityId = ? AND userId = ?').run(inv.activityId, userId); // l'employé doit retrouver le module même s'il l'avait éteint
     p.uid = userId;
     db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), row.version + 1, now, owner, inv.activityId);
     db.prepare('UPDATE management_invites SET usedAt = ? WHERE id = ?').run(now, inv.id);
@@ -431,4 +455,4 @@ function heritierOf(activityId, fromUserId) {
   return typeof h === 'string' && h && h !== fromUserId && isMember(h, activityId) ? h : null;
 }
 
-module.exports = { inviteCreate, inviteAccept, inviteRevoke, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };
+module.exports = { inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };
