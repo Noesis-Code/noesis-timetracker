@@ -2,7 +2,13 @@
    .cmpGlass, .cmpBlockTitle, .cmpSepRow, .cmpConfirmVeil/.cmpConfirmCard) ; ici seulement la mise en page. Jetons seulement, aucune couleur en dur. Espacements 8/12/16/24. */
 .comptaHead { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .comptaHead > .comptaNav { width: 100%; }
-#tab-compta .comptaTabs { justify-content: space-between; gap: 12px; margin: 0; }
+/* Rangée « Saisir » (gauche) + menu des sous-pages (droite) ; le panneau se pose sous la rangée, aligné à droite */
+.comptaBar { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.comptaBar > .cmpAdd { flex: 1 1 0; width: auto; min-width: 0; }
+.comptaPageMenu { flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; }
+.comptaPageMenu > .tasksFilterBtn { max-width: 100%; min-height: 44px; }
+.comptaPagePanel { position: absolute; left: 0; right: 0; top: calc(100% + 6px); margin: 0; z-index: 3; }
+.tasksFilterPanel.comptaPagePanel { background: var(--bg-raised); -webkit-backdrop-filter: none; backdrop-filter: none; } /* panneau opaque : il passe au-dessus de la liste sans laisser transparaître son texte */
 .comptaPage { display: flex; flex-direction: column; gap: 16px; }
 
 /* Accueil : quatre grands chiffres (Oura), puis « Vue d'ensemble » */
