@@ -6,7 +6,7 @@
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
  * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
  * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
- * Sous-pages (texte souligné .cmpSubTabs, R44, rangée qui défile à l'horizontale) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js), Budget (lot 9, js/compta-budget.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
+ * Sous-pages (menu déroulant à droite de « Saisir », mécanisme du choix d'activité) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js), Budget (lot 9, js/compta-budget.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
   'use strict';
@@ -111,19 +111,38 @@
     if (list.length > 1) head.appendChild(scopeChip(list, cur));
     else lab.appendChild(document.createTextNode(' · ' + (cur ? cur.name : '')));
     pMain.appendChild(head);
-    var tabs = el('div', 'cmpSubTabs comptaTabs'); tabs.setAttribute('role', 'tablist');
-    PAGES.forEach(function (p) {
-      var b = el('button', S.page === p[0] ? 'on' : '', tr(p[1])); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', S.page === p[0] ? 'true' : 'false');
-      b.addEventListener('click', function () { S.page = p[0]; build(); }); tabs.appendChild(b);
-    });
-    pMain.appendChild(tabs);
-    var onTab = tabs.querySelector('.on'); if (onTab && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, onTab.offsetLeft - (tabs.clientWidth - onTab.offsetWidth) / 2); // six sous-pages ne tiennent pas à 360 px : la rangée défile et garde l'onglet actif en vue
+    // Rangée unique : « Saisir » à gauche (accès rapide à la saisie, sur toutes les sous-pages), menu déroulant des sous-pages à droite (même mécanisme que le choix d'activité).
+    var bar = el('div', 'comptaBar');
+    bar.appendChild(TMT.ui.addBtn(tr('Saisir'), function () { openForm(); }));
+    bar.appendChild(pageMenu());
+    pMain.appendChild(bar);
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
     ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, facturation: pageFacturation, budget: pageBudget })[S.page](page);
     pMain.appendChild(page);
   }
+
+  // Menu des sous-pages (remplace la rangée d'onglets) : même bouton et même panneau que le choix d'activité (.tasksFilterBtn / .tasksFilterPanel / .tasksChoice).
+  var pageOpen = false;
+  function pageMenu() {
+    var box = el('div', 'tasksFilter comptaPageMenu'), curP = PAGES.filter(function (p) { return p[0] === S.page; })[0] || PAGES[0];
+    var b = el('button', 'caSubProjectBtn tasksFilterBtn on'); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', pageOpen ? 'true' : 'false');
+    b.appendChild(el('span', null, tr(curP[1]))); b.setAttribute('aria-label', tr('Sous-page') + ' : ' + tr(curP[1]));
+    b.addEventListener('click', function (e) { e.stopPropagation(); pageOpen = !pageOpen; build(); var nb = pMain.querySelector('.comptaPageMenu .tasksFilterBtn'); if (nb) nb.focus(); });
+    box.appendChild(b);
+    if (pageOpen) {
+      var panel = el('div', 'tasksFilterPanel cmpGlass comptaPagePanel'); panel.setAttribute('role', 'menu');
+      PAGES.forEach(function (p) {
+        var r = el('button', 'tasksChoice' + (p[0] === S.page ? ' on' : ''), tr(p[1])); r.type = 'button'; r.setAttribute('role', 'menuitemradio'); r.setAttribute('aria-checked', p[0] === S.page ? 'true' : 'false');
+        r.addEventListener('click', function (e) { e.stopPropagation(); pageOpen = false; S.page = p[0]; build(); });
+        panel.appendChild(r);
+      });
+      box.appendChild(panel);
+    }
+    return box;
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pageOpen) { pageOpen = false; if (!root.classList.contains('hidden')) build(); } });
 
   // Choix de l'activité (plusieurs activités allumées) : même bouton et même panneau que le filtre de Tâches (classes communes .tasksFilterBtn / .tasksFilterPanel / .tasksChoice).
   var scopeOpen = false;
@@ -145,7 +164,10 @@
     }
     return box;
   }
-  document.addEventListener('click', function (e) { if (scopeOpen && !(e.target.closest && e.target.closest('.comptaScope'))) { scopeOpen = false; if (!root.classList.contains('hidden')) build(); } });
+  document.addEventListener('click', function (e) {
+    var inScope = e.target.closest && e.target.closest('.comptaScope'), inPage = e.target.closest && e.target.closest('.comptaPageMenu');
+    if ((scopeOpen && !inScope) || (pageOpen && !inPage)) { scopeOpen = false; pageOpen = false; if (!root.classList.contains('hidden')) build(); }
+  });
 
   // ----- Rapport du jour (24 déc. 2026, demande de Gaspard) : ventes et factures d'UNE journée, calculées par le serveur (GET /api/compta/rapport-jour) ; ‹ › jour par jour, jamais après aujourd'hui -----
   function rapportJour() {
@@ -240,7 +262,6 @@
   function pageSaisies(box) {
     var vis = S.journal.entries.filter(visible), tot = vis.filter(function (e) { return !e.cancelled; }).reduce(function (a, e) { return a + e.total; }, 0);
     box.appendChild(el('p', 'comptaDetailSub', vis.length + ' ' + tr(vis.length > 1 ? 'saisies' : 'saisie') + ' · ' + money(tot)));
-    var add = TMT.ui.addBtn(tr('Saisir'), function () { openForm(); }); box.appendChild(add);
     var seg = el('div', 'cmpSeg comptaFilters'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Filtre'));
     FILTERS.forEach(function (f) {
       var b = el('button', S.filter === f[0] ? 'on' : '', tr(f[1])); b.type = 'button'; b.setAttribute('aria-pressed', S.filter === f[0] ? 'true' : 'false');
