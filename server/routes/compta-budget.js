@@ -9,7 +9,7 @@ const b = require('../lib/compta-budget');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/budget', '/compta/treasury', '/compta/breakeven'], base.guard);
+router.use(['/compta/budget', '/compta/budget-vs-actual', '/compta/treasury', '/compta/breakeven'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -36,6 +36,11 @@ router.put('/compta/budget', (req, res) => {
     seen.add(l.account);
   }
   handle(res, () => b.saveBudget(req.userId, req.aid, body.month, body.lines.map((l) => ({ account: l.account, cents: l.cents }))));
+});
+// Prévu contre réel de la plage affichée par Résultats (mêmes paramètres que /compta/results : gran + ref, from + to ou month).
+router.get('/compta/budget-vs-actual', (req, res) => {
+  const r = base.rangeOfReq(req); if (!r) return bad(res, 'Période invalide.');
+  handle(res, () => b.budgetVsActual(req.userId, req.aid, r));
 });
 router.get('/compta/treasury', (req, res) => handle(res, () => b.treasury(req.userId, req.aid)));
 router.get('/compta/breakeven', (req, res) => handle(res, () => b.breakeven(req.userId, req.aid)));

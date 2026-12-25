@@ -9,6 +9,33 @@
   var VIEWS = [['budget', 'Budget'], ['reel', 'Prévu / réel'], ['treso', 'Trésorerie'], ['seuil', 'Seuil']];
   var B = { view: 'budget', act: null, month: null, token: 0, data: null, treso: null, seuil: null, edit: {}, msg: '' };
 
+  var cmpSigned = function (money, c) { return (c > 0 ? '+' : '') + money(c); };
+  // Ligne « prévu contre réel » (3 lignes : nom et écart en $, « Réel … · Prévu … », écart en % et sa position) : partagée par la vue Prévu / réel et par le bloc de la page Résultats.
+  function reelRow(a, name, budget, actual, gap, extra) {
+    var el = a.el, tr = a.tr, money = a.money, r = el('div', 'cbReel cmpSepRow'), top = el('div', 'cbReelTop');
+    top.appendChild(el('b', null, name)); top.appendChild(el('span', 'comptaAmount', cmpSigned(money, gap))); r.appendChild(top);
+    r.appendChild(el('span', 'comptaLineSub', tr('Réel') + ' ' + money(actual) + ' · ' + tr('Prévu') + ' ' + money(budget)));
+    if (extra) r.appendChild(el('span', 'comptaLineSub', extra)); return r;
+  }
+  function gapText(tr, c) {
+    var word = c.position === 'above' ? 'au-dessus du budget' : c.position === 'below' ? 'sous le budget' : 'dans le budget';
+    return c.gapPct == null ? tr('sans budget') : (c.gapPct > 0 ? '+' : c.gapPct < 0 ? '−' : '') + Math.abs(c.gapPct) + '\u00a0% · ' + tr(word);
+  }
+  // Bloc « Prévu contre réel » sous l'état des résultats : charges budgétées de la plage affichée (GET /api/compta/budget-vs-actual, calculé par le serveur) ; rien s'il n'y a aucune charge budgétée.
+  function renderReelBlock(box, a) {
+    var act = a.act(), q = a.query();
+    a.call('GET', '/api/compta/budget-vs-actual?activityId=' + encodeURIComponent(act) + q).then(function (d) {
+      if (!box.isConnected || act !== a.act() || !d.categories.length) return;
+      var el = a.el, tr = a.tr, wrap = el('div', 'cbReelBlock');
+      wrap.appendChild(el('p', 'cmpBlockTitle cbTitle', tr('Prévu contre réel')));
+      var card = el('div', 'comptaList cmpGlass');
+      d.categories.forEach(function (c) { card.appendChild(reelRow(a, tr(c.name), c.budget, c.actual, c.gap, gapText(tr, c))); });
+      var t = d.totals; card.appendChild(reelRow(a, tr('Charges'), t.budget, t.actual, t.gap, gapText(tr, { gapPct: t.gapPct, position: t.gap > 0 ? 'above' : t.gap < 0 ? 'below' : 'on' })));
+      wrap.appendChild(card); wrap.appendChild(el('p', 'comptaDetailSub', tr('Estimation : écart = réel moins prévu, charges budgétées seulement.')));
+      box.appendChild(wrap);
+    }, function () { /* bloc facultatif : rien à afficher en cas d'erreur */ });
+  }
+
   function render(box, a) {
     var el = a.el, tr = a.tr, money = a.money;
     var act = a.act(), month = a.month();
@@ -80,15 +107,9 @@
       var d = B.data;
       if (!d.hasBudget) { box.appendChild(el('p', 'comptaEmpty', tr('Aucun budget pour ce mois. Saisissez-le dans « Budget ».'))); return; }
       var card = el('div', 'comptaList cmpGlass');
-      function reelLine(name, budget, actual, gap, extra) { // 3 lignes : nom et écart en $, « Réel … · Prévu … », puis l'écart en % et sa position
-        var r = el('div', 'cbReel cmpSepRow'), top = el('div', 'cbReelTop');
-        top.appendChild(el('b', null, name)); top.appendChild(el('span', 'comptaAmount', signed(gap))); r.appendChild(top);
-        r.appendChild(el('span', 'comptaLineSub', tr('Réel') + ' ' + money(actual) + ' · ' + tr('Prévu') + ' ' + money(budget)));
-        if (extra) r.appendChild(el('span', 'comptaLineSub', extra)); return r;
-      }
+      var reelLine = function (name, budget, actual, gap, extra) { return reelRow(a, name, budget, actual, gap, extra); };
       d.categories.filter(function (c) { return c.budget > 0 || c.actual !== 0; }).forEach(function (c) {
-        var word = c.position === 'above' ? 'au-dessus du budget' : c.position === 'below' ? 'sous le budget' : 'dans le budget';
-        card.appendChild(reelLine(tr(c.name), c.budget, c.actual, c.gap, c.gapPct == null ? tr('sans budget') : (c.gapPct > 0 ? '+' : c.gapPct < 0 ? '−' : '') + Math.abs(c.gapPct) + '\u00a0% · ' + tr(word)));
+        card.appendChild(reelLine(tr(c.name), c.budget, c.actual, c.gap, gapText(tr, c)));
       });
       var t = d.totals; card.appendChild(reelLine(tr('Résultat'), t.resultBudget, t.resultActual, t.resultActual - t.resultBudget));
       box.appendChild(card);
@@ -98,14 +119,14 @@
     // ----- Trésorerie prévue -----
     function viewTreso() {
       var d = B.treso;
-      box.appendChild(note('Estimation : votre solde bancaire, plus les factures à recevoir, moins les factures à payer à leur échéance, moins les charges récurrentes détectées et le budget restant du mois.'));
+      box.appendChild(note('Estimation : votre solde bancaire, plus les factures à recevoir, moins les factures à payer à leur échéance, moins les charges récurrentes détectées et le budget restant des mois à venir (estimation, sans ventes prévues).'));
       if (d.empty) { box.appendChild(el('p', 'comptaEmpty', tr('Aucune écriture pour l’instant : la prévision apparaît dès votre première saisie.'))); return; }
       var g = el('div', 'comptaFigures');
       g.appendChild(figure('Solde actuel', money(d.bank), tr('Banque')));
       g.appendChild(figure('Solde le plus bas', money(d.lowest.cents), tr('semaine du') + ' ' + a.shortDay(d.lowest.from)));
       box.appendChild(g);
       var card = el('div', 'comptaList cmpGlass');
-      d.weeks.forEach(function (w) { card.appendChild(line(tr('Semaine du') + ' ' + a.shortDay(w.from), (w.inflow > 0 ? '+' + money(w.inflow) : money(0)) + ' · ' + (w.outflow > 0 ? '−' + money(w.outflow) : money(0)), money(w.balance))); });
+      d.weeks.forEach(function (w) { card.appendChild(line(tr('Semaine du') + ' ' + a.shortDay(w.from), (w.inflow > 0 ? '+' + money(w.inflow) : money(0)) + ' · ' + (w.outflow > 0 ? '−' + money(w.outflow) : money(0)) + (w.budget > 0 ? ' · ' + tr('dont budget estimé') + ' ' + money(w.budget) : ''), money(w.balance))); });
       box.appendChild(card);
       if (d.overdue.count > 0) box.appendChild(note(d.overdue.count + ' ' + tr(d.overdue.count > 1 ? 'factures en retard comptées aujourd’hui' : 'facture en retard comptée aujourd’hui') + ' (' + money(d.overdue.cents) + ').'));
     }
@@ -151,5 +172,5 @@
     load();
   }
 
-  TMT.comptaBudget = { render: render };
+  TMT.comptaBudget = { render: render, renderReelBlock: renderReelBlock };
 })();
