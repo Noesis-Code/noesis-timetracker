@@ -324,8 +324,26 @@
     line(tr('Résultat'), r.result, true);
     box.appendChild(card);
     if (!r.sales) box.appendChild(el('p', 'comptaDetailSub', tr('Les ventes sont alimentées par le Bilan de fin de journée (à venir).')));
+    taxBlock(box); // T01 (27 déc. 2026) : taxes perçues, récupérables et net de la plage
     // Prévu contre réel (24 déc. 2026) : sous les chiffres, charges budgétées de la plage ; le bloc n'apparaît que s'il y en a (rien d'ajouté sinon).
     if (TMT.comptaBudget && TMT.comptaBudget.renderReelBlock) TMT.comptaBudget.renderReelBlock(box, { act: function () { return S.act; }, query: function () { return qs().replace(/^\?activityId=[^&]*/, ''); }, el: el, tr: tr, money: money, call: call });
+  }
+
+  // Taxes (TPS/TVQ), T01 : chiffres du journal pour la plage affichée (GET /api/compta/tax-report) ; le signe du net donne « à remettre » ou « à recouvrer ».
+  function taxBlock(box) {
+    var act = S.act, wrap = el('div', 'cbReelBlock');
+    call('GET', '/api/compta/tax-report' + qs()).then(function (d) {
+      if (!box.isConnected || act !== S.act) return;
+      wrap.appendChild(el('p', 'cmpBlockTitle', tr('Taxes (TPS/TVQ)')));
+      var card = el('div', 'comptaList cmpGlass');
+      function row(label, amount, strong) { var rw = el('div', 'comptaRow cmpSepRow' + (strong ? ' strong' : '')); rw.appendChild(el('span', null, label)); rw.appendChild(el('b', 'comptaNum', money(amount))); card.appendChild(rw); }
+      function netLabel(n, name) { return tr(name) + ' · ' + tr(n < 0 ? 'à recouvrer' : 'à remettre'); }
+      [['TPS', d.tps], ['TVQ', d.tvq]].forEach(function (k) {
+        row(tr(k[0]) + ' · ' + tr('perçue'), k[1].collected); row(tr(k[0]) + ' · ' + tr('récupérable'), k[1].recoverable); row(netLabel(k[1].net, k[0]), Math.abs(k[1].net), true);
+      });
+      row(netLabel(d.total.net, 'Total'), Math.abs(d.total.net), true);
+      wrap.appendChild(card); box.appendChild(wrap);
+    }, function () { /* bloc facultatif */ });
   }
 
   // ----- Facturation (lot 7, 23 déc. 2026) : clients, factures, soumissions ; la page vit dans js/compta-factures.js, qui reçoit les outils communs de cet écran -----
@@ -543,7 +561,7 @@
   // ---------- Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages ; remplace la pilule « Outils » (comparer, saisie rapide, exporter) ----------
   // Fenêtre : pages à cocher (la page courante d'avance), format PDF | CSV, mode « un seul document » | « documents séparés » (si plusieurs pages), plage de l'écran (le choix Jour / Sem. / Période / Mois / Année vit ici).
   // Serveur : GET /api/compta/export/page (server/lib/compta-export.js). PDF = page imprimable ouverte dans un onglet (« Enregistrer en PDF » du navigateur) ; CSV = téléchargement.
-  var EXPORT_PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
+  var EXPORT_PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['taxes', 'Rapport TPS/TVQ'], ['facturation', 'Facturation'], ['budget', 'Budget']];
   var EXPORT_SUBS = [['ventes', 'Ventes'], ['achats', 'Achats'], ['soumissions', 'Soumissions'], ['clients', 'Clients']];
   function exportBtn() {
     var b = el('button', 'cmpEdit comptaExportBtn'); b.type = 'button'; b.setAttribute('aria-label', tr('Exporter')); b.setAttribute('title', tr('Exporter'));
@@ -557,7 +575,7 @@
     var m = modal(tr('Exporter')), E = { sel: {}, subs: {}, fmt: 'pdf', mode: 'one' }, msg = el('p', 'msg comptaMsg'), busy = false;
     EXPORT_PAGES.forEach(function (p) { E.sel[p[0]] = p[0] === S.page; });
     EXPORT_SUBS.forEach(function (p) { E.subs[p[0]] = true; });
-    function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
+    function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats', 'taxes'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
     var go = el('button', 'cmpBtn cmpBtnInactif', tr('Exporter')); go.type = 'button'; go.disabled = true;
     function seg(label, options, get, set) {
       var s = el('div', 'cmpSeg'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', tr(label));

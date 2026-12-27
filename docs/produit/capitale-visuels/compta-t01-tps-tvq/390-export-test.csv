@@ -1,0 +1,14 @@
+﻿Résultats (du 2026-12-01 au 2026-12-31)
+Compte;Nom du compte;Montant
+4000;Ventes;2000,00
+;Ventes;2000,00
+;Marge brute;2000,00
+6400;Fournitures;706,78
+;Charges;706,78
+;Résultat;1293,22
+
+Rapport TPS/TVQ (du 2026-12-01 au 2026-12-31)
+Taxe;Perçue (à remettre);Récupérable (à recouvrer);Net;Sens
+TPS;75,00;32,84;42,16;À remettre
+TVQ;99,75;65,51;34,24;À remettre
+Total;174,75;98,35;76,40;À remettre
