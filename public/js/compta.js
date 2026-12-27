@@ -52,6 +52,20 @@
   // 22 déc. 2026 : la Comptabilité est un volet à part, une seule page (Accueil, Saisies, Journal, Résultats) ; Revenu, Comptes et actifs, Partage vivent dans le volet Capital (js/capital.js, #tab-capital).
   var pagesHost = el('div', 'comptaPages'), pMain = el('div', 'comptaPanel');
   pagesHost.appendChild(pMain); root.appendChild(pagesHost);
+  var pNb = el('div', 'comptaPanel hidden'); pagesHost.appendChild(pNb); // page voisine pendant le balayage : seulement son titre (aucun chargement, la vraie page se construit à l'arrivée)
+  // Balayage entre les sous-pages (27 déc. 2026, Gaspard) : technique commune TMT.slidePager (comme Capital et Horaire), gauche = page suivante de PAGES, droite = précédente, sans boucle. Le menu et le balayage partagent S.page.
+  function neighborPage(page, dir) { var i = -1; PAGES.forEach(function (p, k) { if (p[0] === page) i = k; }); var t = i + dir; return i < 0 || t < 0 || t >= PAGES.length ? null : PAGES[t][0]; }
+  function resetNb() { pNb.className = 'comptaPanel hidden'; pNb.style.cssText = ''; pNb.textContent = ''; } // après un balayage la page voisine redevient cachée et sans style en ligne (sinon son titre reste affiché sous la page)
+  var pagerBound = false;
+  function bindPager() {
+    if (pagerBound || !(window.TMT && TMT.slidePager)) return; pagerBound = true;
+    TMT.slidePager({ zone: pagesHost, neighbor: function (dir) {
+      var cur = pMain.querySelector('.comptaPage'), to = neighborPage(S.page, dir);
+      if (!cur || !to || pageOpen) return null;
+      pNb.textContent = ''; pNb.appendChild(el('p', 'cmpBlockTitle', tr(PAGES.filter(function (p) { return p[0] === to; })[0][1])));
+      return { cur: cur, nb: pNb, host: pagesHost, commit: function () { S.page = to; pageOpen = false; resetNb(); build(); } };
+    } });
+  }
   var S = { rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
@@ -94,12 +108,14 @@
 
   // ---------- écran ----------
   function build() {
+    bindPager(); // js/stats-avance.js (TMT.slidePager) se charge après ce fichier : on branche au premier affichage
     pMain.textContent = '';
     if (S.act == null) return;
     var list = acts(), cur = list.filter(function (a) { return a.id === S.act; })[0];
     // En-tête : puce « mois · activité » avec ‹ › (composant .cmpNav--sm, R45) ; le choix d'activité n'existe que s'il y en a plusieurs.
     var head = el('header', 'comptaHead');
     var nav = el('div', 'cmpNav cmpNav--sm comptaNav');
+    nav.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le balayage du libellé du mois actionne les flèches (R46) : il ne change pas de sous-page
     var prev = el('button', 'cmpNavArrow', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', tr(curGran() === 'month' ? 'Mois précédent' : 'Période précédente'));
     var next = el('button', 'cmpNavArrow', '›'); next.type = 'button'; next.setAttribute('aria-label', tr(curGran() === 'month' ? 'Mois suivant' : 'Période suivante'));
     var lab = el('span', 'cmpNavLabel'); lab.appendChild(document.createTextNode(S.range ? rangeLabel(S.range) : monthLabel(S.ref.slice(0, 7))));
@@ -127,7 +143,7 @@
   var pageOpen = false;
   function pageMenu() {
     var box = el('div', 'tasksFilter comptaPageMenu'), curP = PAGES.filter(function (p) { return p[0] === S.page; })[0] || PAGES[0];
-    var b = el('button', 'caSubProjectBtn tasksFilterBtn on'); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', pageOpen ? 'true' : 'false');
+    var b = el('button', 'caSubProjectBtn tasksFilterBtn on' + (S.page === 'home' ? '' : ' comptaPageOn')); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); if (S.page !== 'home') b.setAttribute('aria-current', 'page'); b.setAttribute('aria-expanded', pageOpen ? 'true' : 'false');
     b.appendChild(el('span', null, tr(curP[1]))); b.setAttribute('aria-label', tr('Sous-page') + ' : ' + tr(curP[1]));
     b.addEventListener('click', function (e) { e.stopPropagation(); pageOpen = !pageOpen; build(); var nb = pMain.querySelector('.comptaPageMenu .tasksFilterBtn'); if (nb) nb.focus(); });
     box.appendChild(b);
