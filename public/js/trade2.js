@@ -1501,9 +1501,7 @@
   // ---------- ouverture / fermeture ----------
   function buildHeader() {
     head.textContent = '';
-    var src = document.querySelector('#profileSettingsBtn svg'); // R15 : l'engrenage existant, jamais redessiné
-    var g = btn('menuBtn', '', openSettings); g.setAttribute('aria-label', 'Paramètres de Trade'); g.title = 'Paramètres de Trade';
-    if (src) g.appendChild(src.cloneNode(true)); else g.textContent = '⚙';
+    var g = btn('cmpBtn cmpBtnIdle', 'Réglage module', openSettings); g.setAttribute('aria-label', 'Réglage module'); // 27 déc. 2026 (Gaspard) : le libellé remplace l'engrenage
     head.appendChild(g); head.appendChild(TMT.ui.closeBtn(close, 'Fermer'));
   }
   function open() {
