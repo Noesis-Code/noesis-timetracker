@@ -147,3 +147,16 @@
 #tab-management .mgInv .pageT, #tab-management .mgInv .pageS { margin: 0; }
 #tab-management .mgUrl { margin: 12px 0; font-size: 13px; color: var(--violet-soft); word-break: break-all; user-select: all; }
 #tab-management .mgCtl + .hint { margin-top: 12px; }
+
+/* Rapport du jour : vue imprimable (Exporter > PDF) ; invisible à l'écran, seule visible à l'impression. */
+#mgPrint { display: none; }
+@media print {
+  body.mgPrinting > *:not(#mgPrint) { display: none !important; }
+  body.mgPrinting { background: #fff !important; }
+  body.mgPrinting #mgPrint { display: block; color: #000; background: #fff; font: 12px/1.4 sans-serif; padding: 16px; }
+  #mgPrint h1 { font-size: 20px; margin: 0 0 4px; }
+  #mgPrint h2 { font-size: 14px; margin: 16px 0 6px; }
+  #mgPrint table { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+  #mgPrint tr { page-break-inside: avoid; }
+  #mgPrint th, #mgPrint td { border: 1px solid #999; padding: 3px 6px; text-align: left; }
+}

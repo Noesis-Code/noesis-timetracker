@@ -332,6 +332,7 @@
   function lvlOf(h) { var L = escLevels().sort(function (a, b) { return escH(a.k) - escH(b.k); }), c = null, n = null; L.forEach(function (x) { if (escH(x.k) <= h) c = x; else if (!n) n = x; }); return { c: c, n: n }; }
   function whoN(t) { var p = t.who ? person(t.who) : null; return p ? p.n : 'Sans personne'; }
   function rline(t, extra, multi) { return E(whoN(t)) + (multi && SITES[t.site] ? ' · ' + E(siteName(t.site)) : '') + (extra ? ' · ' + extra : ''); }
+  var RJ = null; // dernier Rapport du jour affiché : l'export reprend exactement ces listes (rien de plus que l'écran)
   function rapportj() {
     var l = jourList(), multi = ids().length > 1, canAs = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign);
     var inc = l.filter(isInc), done = l.filter(function (t) { return t.st === 'done'; }), undone = l.filter(function (t) { return t.st !== 'done'; });
@@ -340,7 +341,8 @@
     var late = l.filter(function (t) { return t.st !== 'done' && (dueLate(t) || t.late) && lateOf(t) >= thrH(); });
     var ahead = done.filter(function (t) { return t.aheadH > 0; }), hasDue = l.some(function (t) { return t.due; });
     var empty = function (m) { return '<div class="hint mgEmpty">' + m + '</div>'; }, rows = function (a) { return a.length ? gl(a.join('')) : ''; }, rl = function (m) { return '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(siteName(t.site)) + '</small>') : r; }).join('') + '</div>'; };
-    return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1) +
+    RJ = { inc: inc, done: done, undone: undone, none: none, prob: prob, late: late, ahead: ahead, lateOf: lateOf, multi: multi };
+    return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1).replace('<button class="cmpClose"', '<button class="mgLink" data-a="rpx">Exporter</button><button class="cmpClose"') +
       bt('Incidents (' + inc.length + ')') + (inc.length ? rows(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); })) : empty(S.role === 'dir' ? 'Aucun incident escaladé.' : 'Les incidents escaladés sont suivis par la direction.')) +
       bt('Tâches réalisées et non réalisées', done.length + ' faite' + (done.length > 1 ? 's' : '') + ' / ' + undone.length + ' non faite' + (undone.length > 1 ? 's' : '')) +
       bt('Réalisées (' + done.length + ')') + (done.length ? rl(done) : empty('Aucune tâche réalisée.')) +
@@ -858,6 +860,8 @@
     else if (a === 'jp') S.jf.per = x;
     else if (a === 'ja') S.jf.act = x;
     else if (a === 'jx') exportCsv();
+    else if (a === 'rpx') S.modal = { t: 'Exporter le rapport du jour', items: [['Fichier CSV (Excel)', 'rpx1:csv'], ['PDF (impression)', 'rpx1:pdf']] };
+    else if (a === 'rpx1') { S.modal = null; exportRapport(x); }
     else if (a === 'invc') { invCreate(x); return; }
     else if (a === 'invcp') { invCopy(x); return; }
     else if (a === 'invr') { invRevoke(x); return; }
@@ -878,6 +882,34 @@
     if (i >= 0 && typeof TMT.openGoalsForActivity === 'function') setTimeout(function () { TMT.openGoalsForActivity(i); }, 0);
   }
   function freest(p) { return P.filter(function (q) { return q.site === p.site && q.id !== p.id && !isResp(q) && !ABS[q.id] && !q.ancien; }).sort(function (u, v) { return T.filter(function (t) { return t.who === u.id; }).length - T.filter(function (t) { return t.who === v.id; }).length; })[0]; }
+  // Export du Rapport du jour (CSV ou PDF par l'impression du navigateur) : mêmes listes que l'écran, rien n'est envoyé au serveur.
+  function exportRapport(fmt) {
+    var X = TMT.managementExport; if (!RJ || !X) { toast('Export impossible sur cet appareil.'); draw(); return; }
+    var d = new Date(), date = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var hm = function (iso) { if (!iso) return ''; var x = new Date(iso); return isNaN(x) ? '' : ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); };
+    var item = function (t, st, dur, dl) { return { l: t.l, who: whoN(t) + (coN(t).length ? ', ' + coN(t).join(', ') : ''), site: RJ.multi || ids().length === 1 ? siteName(t.site) : '', st: st, dur: dur, due: hm(t.due), done: hm(t.doneAt), dl: dl }; };
+    var stOf = function (t) { return t.st === 'done' ? 'Faite' : t.st === 'blocked' ? 'Bloquée' : t.st === 'pending' ? 'À valider' : 'À faire'; };
+    var map = function (a, f) { return a.map(f); }, M = {
+      inc: map(RJ.inc, function (t) { return item(t, 'Bloquée' + (t.msg ? ' : ' + t.msg : ''), t.blockedH || 0); }),
+      done: map(RJ.done, function (t) { return item(t, stOf(t)); }),
+      undone: map(RJ.undone, function (t) { return item(t, stOf(t)); }),
+      none: map(RJ.none, function (t) { return item(t, 'Sans personne'); }),
+      prob: map(RJ.prob, function (t) { return item(t, t.msg || 'Sans motif', t.blockedH || 0); }),
+      late: map(RJ.late, function (t) { return item(t, 'En retard', undefined, RJ.lateOf(t) || ''); }),
+      ahead: map(RJ.ahead, function (t) { return item(t, 'En avance', undefined, -t.aheadH); })
+    };
+    var a0 = acts().filter(function (a) { return a.id === ACT.cur; })[0], meta = { act: ACT.cur === 'all' ? 'Toutes les activités' : (a0 && a0.name) || '', date: date, by: ({ dir: 'Direction', resp: 'Responsable', act: 'Acteur', vis: 'Visionneur' })[(NET.me && NET.me.role) || S.role] || S.role };
+    if (fmt === 'csv') {
+      try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([X.toCsv(meta, M)], { type: 'text/csv;charset=utf-8' })); a.download = X.fileName(date, 'csv'); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Rapport exporté'); } catch (e) { toast('Export impossible sur cet appareil.'); }
+      return;
+    }
+    // PDF : vue imprimable limitée au rapport (css/management.css, @media print) puis « Enregistrer en PDF » du navigateur.
+    draw();
+    var box = document.createElement('div'); box.id = 'mgPrint'; box.innerHTML = X.toPrintHtml(meta, M); document.body.appendChild(box); document.body.classList.add('mgPrinting');
+    var title = document.title; document.title = X.fileName(date, 'pdf').replace(/\.pdf$/, '');
+    var end = function () { window.removeEventListener('afterprint', end); box.remove(); document.body.classList.remove('mgPrinting'); document.title = title; };
+    window.addEventListener('afterprint', end); setTimeout(function () { try { window.print(); } catch (e) { end(); toast('Impression impossible sur cet appareil.'); } }, 50);
+  }
   function exportCsv() {
     var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
     var L = LOG.filter(jfilter);

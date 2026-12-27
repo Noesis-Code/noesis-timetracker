@@ -1,0 +1,45 @@
+# Lot Export du Rapport du jour Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = page actuelle de staging (`LISEZMOI.md`). Captures du plan : `plan-*` ; finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : page de lecture ; « Exporter » est un lien d’en-tête, comme « Réglages ›».
+- [x] R2 Au plus 7 éléments : en-tête à trois contrôles (Réglages ›, Exporter, ✕) ; la fenêtre d’export n’a que deux choix.
+- [x] R3 Aucun séparateur ajouté : la fenêtre réutilise la liste de verre existante.
+- [x] R4 Non concerné : aucune suppression ajoutée.
+- [x] R5 Mots courts et constants : « Exporter », « Fichier CSV (Excel) », « PDF (impression) ».
+- [x] R6 Espacements existants (8/12/16/24 px) ; écart d’au moins 12 px entre Réglages ›, Exporter et ✕ mesuré à 390 et 360 px.
+- [x] R7 Cible du lien identique à « Réglages › » (44 px de haut), lignes de la fenêtre en verre ≥ 44 px, texte ≥ 13 px.
+- [x] R8 Rien d’affiché par défaut sans données : le bouton est celui de la page ; un rapport vide produit un fichier sans lignes (PDF : « Aucun élément à afficher. »).
+- [x] R9 Aucune fonction retirée : la page et ses cinq sections sont inchangées.
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier (plan = staging sans bouton).
+- [x] R11 Palette violet cendré, jetons existants seulement (lien `mgLink` existant).
+- [x] R12 Aucune couleur nouvelle ; la vue imprimable est noir sur blanc, seulement en impression.
+- [x] R13 ✕ de fermeture en haut à droite conservé sur la page et sur la fenêtre d’export.
+- [x] R14 Verre existant (fenêtre `S.modal` du module), aucun fond plein nouveau à l’écran.
+- [x] R15 Flèches › existantes réutilisées dans la fenêtre.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : Réglages non modifiés.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des deux choix de la fenêtre.
+- [x] R22 Séparateur pleine largeur entre les deux choix, comme les autres listes.
+- [x] R23 Mêmes boutons, liens et flèches que le reste du module.
+- [x] R24 Un seul verre fort à la fois : la fenêtre remplace la page, rien d’ajouté.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée ; rien à supprimer côté contrôles.
+- [x] R27 Non concerné : aucun éditeur ajouté.
+- [x] R28 Non concerné : aucune action destructrice ; l’export ne modifie aucune donnée.
+- [x] R29 Composants partagés réutilisés (`head`, `mgLink`, fenêtre `S.modal`) ; aucun recopié, seule la vue imprimable est nouvelle (CSS limité à @media print).
+- [x] R30 Plan = page actuelle de staging (plan-*), pas de nouvelle maquette séparée (dit dans LISEZMOI) ; final-* conformes à la demande « bouton Exporter, CSV et PDF ».
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun formulaire ajouté.
+- [x] R51 Dernière ligne de la liste de la fenêtre sans trait.
+- [x] R52 Non concerné : aucun bouton inactif ajouté.
+- [x] R57 Vouvoiement : textes ajoutés neutres (« Exporter le rapport du jour », « Export impossible sur cet appareil. », « Impression impossible sur cet appareil. »), aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : l’export est sur la page du rapport, pas ailleurs (le journal garde son propre export CSV).
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Aucun réglage ajouté : deux formats proposés au moment de l’export.
+- [x] F5 Non concerné : aucun déplacement ni retrait de fonction.
