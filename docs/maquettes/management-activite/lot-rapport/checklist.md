@@ -1,0 +1,45 @@
+# Lot Rapport du jour Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = page actuelle de staging (`LISEZMOI.md`). Captures du plan : `plan-*` ; finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : page de lecture, une ligne = un détail ; aucun bouton ajouté.
+- [x] R2 Au plus 7 éléments : cinq sections ; les listes sont celles des tâches du jour (comme avant).
+- [x] R3 Sections séparées par l’espace, titres de bloc existants.
+- [x] R4 Non concerné : aucune suppression ajoutée.
+- [x] R5 Mots courts et constants : « Incidents », « Réalisées », « Non réalisées », « Problèmes », « Retards ».
+- [x] R6 Espacements existants (8/12/16/24 px).
+- [x] R7 Cibles ≥ 44 px (lignes de verre), texte ≥ 13 px sur les captures.
+- [x] R8 Rien d’affiché par défaut sans données ; sections vides : une ligne « Aucun… » discrète.
+- [x] R9 Aucune fonction retirée : les tâches du jour restent listées (Réalisées / Non réalisées), seul le regroupement change.
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier ; sans plan : détail d’un incident (page nouvelle, dit dans LISEZMOI).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle (ambre « en retard », rouge « bloquée » existants).
+- [x] R13 ✕ de fermeture en haut à droite sur la page et sur le détail, comme les autres pages du module.
+- [x] R14 Verre existant, aucun fond plein nouveau.
+- [x] R15 Icônes et flèches › existantes réutilisées.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : Réglages non modifiés.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des lignes qui ouvrent un détail ou la page Assigner.
+- [x] R22 Séparateurs pleine largeur entre lignes d’une liste.
+- [x] R23 Mêmes boutons et flèches que le reste de l’app.
+- [x] R24 Un seul verre fort à la fois : aucun ajouté.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée ; rien à supprimer côté contrôles.
+- [x] R27 Non concerné : aucun éditeur ajouté ; pages en lecture seule (hors lignes de tâches existantes).
+- [x] R28 Non concerné : aucune action destructrice ajoutée.
+- [x] R29 Composants partagés réutilisés (lignes gr/gl, trow, bt, head), aucun recopié.
+- [x] R30 Plan = page actuelle de staging (plan-*), pas de nouvelle maquette séparée (dit dans LISEZMOI) ; final-* conformes aux cinq sections demandées.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun formulaire ajouté.
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Non concerné : aucun bouton inactif ajouté.
+- [x] R57 Vouvoiement : textes ajoutés neutres (« Aucun incident escaladé. », « Les incidents escaladés sont suivis par la direction. »), aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : le rapport reste une page, l’escalade et ses réglages ailleurs.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglages rares rangés dans les réglages ; le rapport montre l’essentiel.
+- [x] F5 Déplacement sans retrait : le détail des tâches du jour reste atteignable (Réalisées / Non réalisées).
