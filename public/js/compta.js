@@ -20,7 +20,7 @@
   var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
   var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
-  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
+  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['bilan', 'Bilan'], ['facturation', 'Facturation'], ['budget', 'Budget']];
   var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['ver', 'Versements'], ['nodoc', 'Sans justificatif']];
   var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures' };
 
@@ -66,7 +66,7 @@
       return { cur: cur, nb: pNb, host: pagesHost, commit: function () { S.page = to; pageOpen = false; resetNb(); build(); } };
     } });
   }
-  var S = { rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
+  var S = { bil: { key: '', date: '', data: null, n: 0 }, rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
   function hasAny() { return acts().length > 0; }
@@ -143,7 +143,7 @@
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
-    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, facturation: pageFacturation, budget: pageBudget })[S.page](page);
+    ({ home: pageHome, saisies: pageSaisies, journal: pageJournal, resultats: pageResultats, bilan: pageBilan, facturation: pageFacturation, budget: pageBudget })[S.page](page);
     pMain.appendChild(page);
   }
 
@@ -339,6 +339,36 @@
     taxBlock(box); // T01 (27 déc. 2026) : taxes perçues, récupérables et net de la plage
     // Prévu contre réel (24 déc. 2026) : sous les chiffres, charges budgétées de la plage ; le bloc n'apparaît que s'il y en a (rien d'ajouté sinon).
     if (TMT.comptaBudget && TMT.comptaBudget.renderReelBlock) TMT.comptaBudget.renderReelBlock(box, { act: function () { return S.act; }, query: function () { return qs().replace(/^\?activityId=[^&]*/, ''); }, el: el, tr: tr, money: money, call: call });
+  }
+
+  // ----- Bilan comptable (T05, 27 déc. 2026) : actif, passif et capitaux propres à une date (GET /api/compta/balance-sheet) ; le résultat cumulé court depuis le début de l'activité (aucune clôture d'exercice) -----
+  function pageBilan(box) {
+    var b = S.bil, key = S.act + '|' + (S.range ? S.range.to : ''), act = S.act;
+    if (b.key !== key || !b.date) { b.key = key; b.date = S.range && S.range.to < todayIso() ? S.range.to : todayIso(); b.data = null; } // défaut : fin de la plage affichée, plafonnée à aujourd'hui
+    var fw = el('label', 'comptaField'), di = el('input'); di.type = 'date'; di.value = b.date; di.min = '2000-01-01'; di.max = '2100-12-31';
+    fw.appendChild(el('span', 'comptaFieldLabel', tr('Bilan au'))); fw.appendChild(di); box.appendChild(fw);
+    var out = el('div', 'comptaBilan'); box.appendChild(out);
+    function paint() {
+      out.textContent = ''; var d = b.data; if (!d) return;
+      var card = el('div', 'comptaStatement cmpGlass');
+      function row(label, amount, strong) { var r = el('div', 'comptaRow cmpSepRow' + (strong ? ' strong' : '')); r.appendChild(el('span', null, label)); r.appendChild(el('b', 'comptaNum', money(amount))); card.appendChild(r); }
+      [['Actif', d.actif, 'Total de l’actif'], ['Passif', d.passif, 'Total du passif'], ['Capitaux propres', d.capitaux, 'Total des capitaux propres']].forEach(function (s) {
+        card.appendChild(el('p', 'comptaSecTitle', tr(s[0])));
+        s[1].lines.forEach(function (l) { row(l.account ? l.account + ' ' + tr(l.name) : tr(l.name), l.amount); });
+        row(tr(s[2]), s[1].total, true);
+      });
+      row(d.equilibre === 0 ? tr('Actif = Passif + Capitaux propres') + ' ✓' : tr('Écart : actif − (passif + capitaux propres)'), d.equilibre, true);
+      out.appendChild(card);
+      out.appendChild(el('p', 'comptaDetailSub', tr('Résultat cumulé depuis le début de l’activité (aucune clôture d’exercice).')));
+    }
+    function fetchBil() {
+      var n = ++b.n, day = b.date; b.data = null; out.textContent = '';
+      call('GET', '/api/compta/balance-sheet?activityId=' + encodeURIComponent(act) + '&date=' + day).then(function (r) {
+        if (n !== b.n || act !== S.act || !out.isConnected) return; b.data = r; paint();
+      }, function (e) { if (n !== b.n || !out.isConnected) return; out.textContent = ''; out.appendChild(el('p', 'msg comptaMsg', e.message)); });
+    }
+    di.addEventListener('change', function () { if (!di.value) { di.value = b.date; return; } b.date = di.value; fetchBil(); });
+    fetchBil();
   }
 
   // Taxes (TPS/TVQ), T01 : chiffres du journal pour la plage affichée (GET /api/compta/tax-report) ; le signe du net donne « à remettre » ou « à recouvrer ».
@@ -754,7 +784,7 @@
   // ---------- Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages ; remplace la pilule « Outils » (comparer, saisie rapide, exporter) ----------
   // Fenêtre : pages à cocher (la page courante d'avance), format PDF | CSV, mode « un seul document » | « documents séparés » (si plusieurs pages), plage de l'écran (le choix Jour / Sem. / Période / Mois / Année vit ici).
   // Serveur : GET /api/compta/export/page (server/lib/compta-export.js). PDF = page imprimable ouverte dans un onglet (« Enregistrer en PDF » du navigateur) ; CSV = téléchargement.
-  var EXPORT_PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['taxes', 'Rapport TPS/TVQ'], ['facturation', 'Facturation'], ['budget', 'Budget']];
+  var EXPORT_PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['bilan', 'Bilan'], ['taxes', 'Rapport TPS/TVQ'], ['facturation', 'Facturation'], ['budget', 'Budget']];
   var EXPORT_SUBS = [['ventes', 'Ventes'], ['achats', 'Achats'], ['soumissions', 'Soumissions'], ['clients', 'Clients']];
   function exportBtn() {
     var b = el('button', 'cmpEdit comptaExportBtn'); b.type = 'button'; b.setAttribute('aria-label', tr('Exporter')); b.setAttribute('title', tr('Exporter'));
@@ -768,7 +798,7 @@
     var m = modal(tr('Exporter')), E = { sel: {}, subs: {}, fmt: 'pdf', mode: 'one' }, msg = el('p', 'msg comptaMsg'), busy = false;
     EXPORT_PAGES.forEach(function (p) { E.sel[p[0]] = p[0] === S.page; });
     EXPORT_SUBS.forEach(function (p) { E.subs[p[0]] = true; });
-    function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats', 'taxes'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
+    function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats', 'bilan', 'taxes'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
     var go = el('button', 'cmpBtn cmpBtnInactif', tr('Exporter')); go.type = 'button'; go.disabled = true;
     function seg(label, options, get, set) {
       var s = el('div', 'cmpSeg'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', tr(label));
@@ -791,6 +821,7 @@
         b.appendChild(check(p[1], function () { return E.sel[p[0]]; }, function (v) { E.sel[p[0]] = v; }));
         if (p[0] === 'facturation' && E.sel.facturation) EXPORT_SUBS.forEach(function (q) { b.appendChild(check(q[1], function () { return E.subs[q[0]]; }, function (v) { E.subs[q[0]] = v; }, true)); });
       });
+      if (E.sel.bilan) b.appendChild(el('p', 'comptaDetailSub', tr('Le bilan exporté est celui de la fin de la plage.')));
       if (E.sel.budget) b.appendChild(el('p', 'comptaDetailSub', tr('Le budget exporté est celui du mois où commence la plage.')));
       b.appendChild(el('p', 'cmpBlockTitle', tr('Format')));
       b.appendChild(seg('Format', [['pdf', 'PDF'], ['csv', 'CSV']], function () { return E.fmt; }, function (v) { E.fmt = v; }));

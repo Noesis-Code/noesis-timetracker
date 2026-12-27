@@ -547,6 +547,23 @@ function results(userId, aid, x) {
   return { month: r.from.slice(0, 7), range: r, revenue, cogs, opex, sales, costs, grossMargin: sales - costs, charges, result: sales - costs - charges };
 }
 
+// ----- Bilan comptable (T05, 27 déc. 2026) : actif, passif et capitaux propres AU `date` inclus, lus dans le journal (même source de soldes que figures() / taxFigures : balances(), une annulation est neutralisée par son écriture inverse) -----
+// Actif = comptes 1xxx (débit − crédit) ; passif = 2xxx (crédit − débit) ; capitaux = 3xxx (crédit − débit : 3100 Prélèvements et 3500 Dividendes, à sens inverse, ressortent en NÉGATIF, donc en déduction)
+// + une ligne « Résultat cumulé » = produits 4xxx − charges 5xxx / 6xxx de TOUTES les écritures dont la date ≤ date (depuis le début de l'activité, années confondues : aucune clôture d'exercice n'existe encore, T13 la prévoit).
+// Seuls les comptes au solde non nul figurent (masqués compris) ; un solde anormal garde son signe. Date : toute date valide (2000 à 2100), future comprise (elle montre alors le journal déjà daté jusque-là). equilibre = actif − (passif + capitaux) : 0 si le journal est équilibré.
+function balanceSheet(userId, aid, date) {
+  if (!isDate(date)) fail(400, 'Date invalide (AAAA-MM-JJ).');
+  const m = balances(userId, aid, { from: '0000-01-01', to: date }), names = planOf(userId, aid).names;
+  const section = (pre, side, extra) => {
+    const lines = Object.keys(m).filter((a) => a[0] === pre && net(m, a, side) !== 0).sort().map((a) => ({ account: a, name: names[a] || a, amount: net(m, a, side) }));
+    if (extra && extra.amount !== 0) lines.push(extra);
+    return { lines, total: lines.reduce((s, l) => s + l.amount, 0) };
+  };
+  const result = Object.keys(m).filter((a) => a[0] === '4').reduce((s, a) => s + net(m, a, 'c'), 0) - Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
+  const actif = section('1', 'd'), passif = section('2', 'c'), capitaux = section('3', 'c', { account: '', name: 'Résultat cumulé', amount: result });
+  return { date, actif, passif, capitaux, equilibre: actif.total - (passif.total + capitaux.total) };
+}
+
 // ----- Saisie rapide : « 42,50 Tim Hortons » ou « Tim Hortons 42,50 » (le premier nombre est le montant) -----
 // Le modèle n'accepte pas de brouillon : la saisie est créée complète avec les valeurs les plus sûres (date du jour, achat de « Fournitures » 6400,
 // montant avant taxes, TPS + TVQ, À payer, sans facture, n° de taxe absents : la saisie est marquée « n° de taxe absent » et se corrige en l'annulant puis en la ressaisissant).
@@ -622,5 +639,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

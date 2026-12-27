@@ -83,3 +83,4 @@
 .comptaOpenBody .comptaEntry { margin-bottom: 0; padding: 12px 8px; }
 .comptaOpenBody .comptaLn { gap: 6px; }
 .comptaOpenBody .comptaLn > :first-child { overflow-wrap: break-word; }
+.comptaBilan .comptaNum { white-space: nowrap; flex: none; } /* T05 : le « $ » ne passe jamais seul à la ligne */
