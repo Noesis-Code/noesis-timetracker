@@ -5,8 +5,6 @@
 #trade2Page.hidden { display: none; }
 #trade2Page .hidden { display: none; }
 .trade2Header { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; padding: var(--top-inset) 16px 8px; }
-.trade2Header .menuBtn { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
-.trade2Header .menuBtn svg { width: 22px; height: 22px; }
 .trade2Body { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 8px 16px calc(52px + max(16px, env(safe-area-inset-bottom)) + 12px + 52px + 24px); } /* bas : barre des volets (52 px) + bouton de synchronisation (52 px) + marges, rien ne passe dessous */
 .trade2Body > * { flex-shrink: 0; } /* le corps défile : aucune section ne s'écrase (les onglets défilants .cmpSubTabs tombaient à 0 px) */
 .t2Loading, .t2Empty { margin: 0; padding: 24px 0; text-align: center; color: var(--text-light); }
@@ -83,7 +81,6 @@ button.t2Row:focus-visible, .t2Link:focus-visible, .t2Fab:focus-visible { outlin
 .t2Fab:disabled { background: var(--btn-idle-bg); color: var(--btn-idle-fg); cursor: default; }
 @keyframes t2Spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .t2Fab.busy svg { animation: none; } }
-.modulesNoHandle { visibility: hidden; } /* ligne « Trade » de Réglages > Modules : même colonne que les volets, sans poignée */
 
 /* Historique (lot 5, 22 déc. 2026) : courbes SVG de trade2.js. Jetons seulement : trait --purple (ou nuances du violet par TMT.poleColor), repères --sep, textes --text-light. */
 .t2ChartCard { padding: 8px 12px; border-radius: var(--radius-lg); }
@@ -176,3 +173,4 @@ button.t2Tap:focus-visible { outline: 2px solid var(--purple); outline-offset: 2
 /* Lot 8b (24 déc. 2026) : lien d'action aligné à gauche (export dans la suppression globale). Jetons seulement, aucune couleur nouvelle. */
 .t2LinkStart { align-self: flex-start; padding: 0; }
 .t2LinkStart:disabled { color: var(--text-light); cursor: default; }
+.trade2Header .cmpBtn { width: auto; flex: 0 0 auto; margin-right: auto; padding: 0 16px; min-height: 36px; } /* « Réglage module » : bouton texte à sa largeur naturelle, à gauche ; la croix reste à droite */
