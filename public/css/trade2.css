@@ -81,7 +81,6 @@ button.t2Row:focus-visible, .t2Link:focus-visible, .t2Fab:focus-visible { outlin
 .t2Fab:disabled { background: var(--btn-idle-bg); color: var(--btn-idle-fg); cursor: default; }
 @keyframes t2Spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .t2Fab.busy svg { animation: none; } }
-.modulesNoHandle { visibility: hidden; } /* ligne « Trade » de Réglages > Modules : même colonne que les volets, sans poignée */
 
 /* Historique (lot 5, 22 déc. 2026) : courbes SVG de trade2.js. Jetons seulement : trait --purple (ou nuances du violet par TMT.poleColor), repères --sep, textes --text-light. */
 .t2ChartCard { padding: 8px 12px; border-radius: var(--radius-lg); }

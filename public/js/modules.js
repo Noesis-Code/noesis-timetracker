@@ -137,7 +137,7 @@
     });
     if (trade2Allowed) { // module « Trade » (Trade 2) : réservé aux comptes autorisés ; l'interrupteur l'allume, sa ligne apparaît alors dans le tiroir (barre-volets.js)
       var t2 = document.createElement('div'); t2.className = 'notifRow';
-      var t2h = document.createElement('span'); t2h.className = 'activityDragHandle modulesNoHandle'; t2h.textContent = '≡'; t2h.setAttribute('aria-hidden', 'true'); // même colonne que les autres lignes, sans glisser (Trade n'est pas un volet de la barre)
+      var t2h = document.createElement('span'); t2h.className = 'activityDragHandle'; t2h.textContent = '≡'; t2h.setAttribute('aria-hidden', 'true'); // même rendu que les autres lignes (poignée visible, décision de Gaspard 27 déc.) ; Trade n'est pas un volet de la barre, la poignée n'a pas d'effet
       var t2l = document.createElement('span'); t2l.className = 'notifRowLabel modulesRowLabel'; t2l.textContent = tr('Trade');
       var t2s = document.createElement('label'); t2s.className = 'toggleSwitch';
       var t2i = document.createElement('input'); t2i.type = 'checkbox'; t2i.checked = on('trade2'); t2i.setAttribute('role', 'switch'); t2i.setAttribute('aria-label', tr('Trade'));
