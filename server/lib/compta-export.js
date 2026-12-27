@@ -5,8 +5,8 @@ const c = require('./compta');
 const f = require('./compta-factures');
 const b = require('./compta-budget');
 
-const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'taxes', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
-const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', taxes: 'Rapport TPS/TVQ', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
+const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'bilan', 'taxes', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
+const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', bilan: 'Bilan comptable', taxes: 'Rapport TPS/TVQ', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
 const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', payee: 'Payée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
 const ACH_STATUS = { apayer: 'À payer', retard: 'En retard', payee: 'Payée' };
 const inRange = (d, r) => d >= r.from && d <= r.to;
@@ -31,6 +31,14 @@ function rowsOf(id, userId, aid, r) {
     const x = c.results(userId, aid, r), rows = [['Compte', 'Nom du compte', 'Montant']];
     const sec = (ls) => ls.forEach((l) => rows.push([l.account, l.name, c.dec(l.amount)]));
     sec(x.revenue); rows.push(['', 'Ventes', c.dec(x.sales)]); sec(x.cogs); rows.push(['', 'Marge brute', c.dec(x.grossMargin)]); sec(x.opex); rows.push(['', 'Charges', c.dec(x.charges)]); rows.push(['', 'Résultat', c.dec(x.result)]);
+    return rows;
+  }
+  if (id === 'bilan') { // T05 : bilan à la fin de la plage (r.to), même fonction que l'écran
+    const x = c.balanceSheet(userId, aid, r.to), rows = [['Section', 'Compte', 'Nom du compte', 'Montant']];
+    [['Actif', x.actif, 'Total de l’actif'], ['Passif', x.passif, 'Total du passif'], ['Capitaux propres', x.capitaux, 'Total des capitaux propres']].forEach((s) => {
+      s[1].lines.forEach((l) => rows.push([s[0], l.account, l.name, c.dec(l.amount)])); rows.push([s[0], '', s[2], c.dec(s[1].total)]);
+    });
+    rows.push(['Contrôle', '', 'Actif − (Passif + Capitaux propres)', c.dec(x.equilibre)]);
     return rows;
   }
   if (id === 'taxes') {
@@ -61,7 +69,7 @@ function rowsOf(id, userId, aid, r) {
   return rows;
 }
 
-const label = (id, r) => TITLES[id] + (id === 'budget' ? ' (' + r.from.slice(0, 7) + ')' : ' (du ' + r.from + ' au ' + r.to + ')');
+const label = (id, r) => TITLES[id] + (id === 'budget' ? ' (' + r.from.slice(0, 7) + ')' : id === 'bilan' ? ' (au ' + r.to + ')' :' (du ' + r.from + ' au ' + r.to + ')');
 
 // CSV : une page = le tableau seul ; plusieurs = une ligne de titre avant chaque section, une ligne vide entre deux sections.
 function csvOf(ids, userId, aid, r) {

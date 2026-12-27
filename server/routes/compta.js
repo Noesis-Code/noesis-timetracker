@@ -61,6 +61,12 @@ router.get('/compta/results', (req, res) => {
   const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
   handle(res, () => c.results(req.userId, req.aid, r));
 });
+// Bilan comptable (T05) : ?date=AAAA-MM-JJ (défaut : aujourd'hui) ; soldes cumulés depuis le début, résultat cumulé inclus.
+router.get('/compta/balance-sheet', (req, res) => {
+  const date = req.query.date === undefined ? c.today() : req.query.date;
+  if (!c.isDate(date)) return bad(res, 'Date invalide (AAAA-MM-JJ).');
+  handle(res, () => c.balanceSheet(req.userId, req.aid, date));
+});
 
 // Saisie rapide : « 42,50 Tim Hortons » ou « Tim Hortons 42,50 » (voir compta.parseQuick pour les valeurs par défaut).
 router.post('/compta/quick', (req, res) => {
