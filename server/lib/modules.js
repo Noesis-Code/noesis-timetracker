@@ -59,7 +59,13 @@ function isTradeAllowed(userId) { return !!userId && tradeAllowedIds().includes(
 function trade2AllowedIds() {
   return String(process.env.TRADE2_ALLOWED_USER_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
 }
-function isTrade2Allowed(userId) { return !!userId && trade2AllowedIds().includes(String(userId)); }
+// Sur staging (RAILWAY_ENVIRONMENT_NAME = 'staging', environnement de test), tous les comptes y ont accès (27 déc. 2026, demande de Gaspard) ;
+// en production et hors serveur hébergé, seule la liste TRADE2_ALLOWED_USER_IDS compte. Le module reste éteint tant que le compte ne l'allume pas.
+function isTrade2Allowed(userId) {
+  if (!userId) return false;
+  if (process.env.RAILWAY_ENVIRONMENT_NAME === 'staging') return true;
+  return trade2AllowedIds().includes(String(userId));
+}
 
 // Horaire (28 oct. 2026, décision d'Émilien) : réservé aux comptes ENTREPRISE (users.accountType = 'entreprise'). Exception hors
 // production seulement : HORAIRE_ALLOW_USER_IDS (ids séparés par des virgules), lue à chaque appel, ignorée quand

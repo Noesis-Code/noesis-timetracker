@@ -84,4 +84,17 @@ assert(M.getModules('t1').stats === true && M.getModules('t1').roadmap === true,
 delete process.env.TRADE_ALLOWED_USER_IDS;
 assert(!M.isEnabled('t1', 'trade'), 'trade : retiré de la variable = inactif même si la colonne dit vrai');
 assert(M.setModules('t1', { trade: false }).ok, 'trade : désactivation toujours permise');
+// Trade 2 : sur staging, tous les comptes y ont accès ; en production et hors serveur hébergé, seule la liste compte.
+delete process.env.TRADE2_ALLOWED_USER_IDS;
+const envAvant = process.env.RAILWAY_ENVIRONMENT_NAME;
+process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+assert(M.isTrade2Allowed('t1') && M.isTrade2Allowed('u1') && !M.isTrade2Allowed(''), 'trade2 : staging = tous les comptes (jamais sans id)');
+process.env.RAILWAY_ENVIRONMENT_NAME = 'production';
+assert(!M.isTrade2Allowed('t1'), 'trade2 : production = liste vide, personne');
+delete process.env.RAILWAY_ENVIRONMENT_NAME;
+assert(!M.isTrade2Allowed('t1'), 'trade2 : hors serveur hébergé = liste seulement');
+process.env.TRADE2_ALLOWED_USER_IDS = 't1';
+assert(M.isTrade2Allowed('t1') && !M.isTrade2Allowed('u1'), 'trade2 : la liste fonctionne toujours');
+delete process.env.TRADE2_ALLOWED_USER_IDS;
+if (envAvant !== undefined) process.env.RAILWAY_ENVIRONMENT_NAME = envAvant;
 process.exit(failed ? 1 : 0);

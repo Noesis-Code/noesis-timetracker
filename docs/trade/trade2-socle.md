@@ -3,7 +3,7 @@
 Module « Trade » (nom provisoire) dans le serveur TMT, distinct de `trade-tracker/` (non modifié). Maquette validée : `docs/trade/module-complet-maquette.html`. Aucun fichier `public/` à ce lot.
 
 ## Ce qui existe
-- Module activable `trade2` (libellé « Trade ») : désactivé par défaut, activable seulement pour les ids de `TRADE2_ALLOWED_USER_IDS` (séparés par des virgules, lue à chaque appel ; vide = personne). Routes refusées sinon : 403 `module_off` (`server/lib/modulegate.js`).
+- Module activable `trade2` (libellé « Trade ») : désactivé par défaut, activable seulement pour les ids de `TRADE2_ALLOWED_USER_IDS` (séparés par des virgules, lue à chaque appel ; vide = personne). **Exception staging (27 déc. 2026)** : quand `RAILWAY_ENVIRONMENT_NAME` vaut `staging`, tous les comptes y ont accès (le module reste éteint tant que le compte ne l'allume pas) ; en production la liste seule compte. Routes refusées sinon : 403 `module_off` (`server/lib/modulegate.js`).
 - `server/lib/trade2/index.js` (tables, validation, accès base) et `server/lib/trade2/calc.js` (calculs purs, testables). Tout en cents entiers, CAD seulement.
 - Tables : `trade2_positions` (symbole, nom, secteur, compte CELI|REER|CELIAPP|AUTRE, devise CAD, source manuel|questrade), `trade2_purchases` (date, quantité réelle, prix en cents, source), `trade2_prices` (symbole, date, prix ; **avec `userId`** : un prix saisi est personnel, il ne doit jamais valoriser le portefeuille d'un autre compte).
 - Autres investissements (cash, or, argent, achats physiques) : lus dans `patrimoine_accounts` (kinds `invest`, `or`, `pieces`, `autre` ; `bank` = épargne, exclu). Aucune seconde table. Le partage Total/Pourcentages de Patrimoine est inchangé.
