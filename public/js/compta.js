@@ -292,7 +292,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -307,12 +307,13 @@
     var byDay = {}; es.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().forEach(function (d) {
       var grp = el('section', 'comptaDay'); grp.appendChild(el('p', 'cmpBlockTitle', dayLabel(d)));
-      byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); if (e.type === 'man') c.appendChild(el('p', 'comptaDetailSub', tr('Manuelle'))); c.appendChild(linesTable(e)); grp.appendChild(c); });
+      byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); if (e.type === 'man') c.appendChild(el('p', 'comptaDetailSub', tr('Manuelle'))); if (e.type === 'ouv') c.appendChild(el('p', 'comptaDetailSub', tr('Soldes de départ'))); c.appendChild(linesTable(e)); grp.appendChild(c); });
       box.appendChild(grp);
     });
     var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); // T02 : accès discret, en bas du Journal
     var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
-    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(pc); box.appendChild(foot);
+    var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
+    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(pc); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -628,6 +629,66 @@
       call('POST', '/api/compta/manual-entries', { activityId: S.act, date: F.date, label: F.label.trim(), lines: F.lines.map(function (l) { return { account: l.account, debit: toCents(l.debit) || 0, credit: toCents(l.credit) || 0 }; }) })
         .then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
+  }
+
+  // ---------- Soldes de départ (T04, 27 déc. 2026) : date de début + solde de chaque compte de bilan ; le serveur calcule le Capital (3000) et refuse tout le reste. Une seule écriture active : sinon lecture seule + « Annuler » ----------
+  var OPEN_SKIP = { '3000': 1, '1300': 1, '1310': 1, '2200': 1, '2210': 1 }; // Capital calculé ; taxes : écriture manuelle datée dans la période (le serveur refuse aussi)
+  var OPEN_DEBIT = { '3100': 1, '3500': 1 };
+  function openOpening() {
+    if (S.act == null) return;
+    var m = modal(tr('Soldes de départ')), msg = el('p', 'msg comptaMsg');
+    var help = el('p', 'comptaDetailSub', tr('Indiquez le solde de chaque compte à votre date de début. Le Capital se calcule seul. Les produits et les charges n’ont pas de solde de départ.')); m.body.appendChild(help);
+    var q = '?activityId=' + encodeURIComponent(S.act);
+    Promise.all([call('GET', '/api/compta/opening-balances' + q), call('GET', '/api/compta/accounts' + q)]).then(function (r) {
+      applyPlan(r[1]);
+      if (r[0]) return showExisting(r[0]);
+      showForm(r[1].accounts.filter(function (a) { return !a.hidden && /^[123]/.test(a.number) && !OPEN_SKIP[a.number]; }).sort(function (x, y) { return x.number < y.number ? -1 : 1; }));
+    }, function (er) { msg.textContent = er.message; m.body.appendChild(msg); });
+    function showExisting(e) {
+      help.remove(); m.body.classList.add('comptaOpenBody'); // lecture seule : pas d'aide de saisie
+      m.body.appendChild(el('p', 'cmpBlockTitle', tr('Au') + ' ' + shortDay(e.date) + ' ' + e.date.slice(0, 4)));
+      var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(linesTable(e)); m.body.appendChild(c);
+      m.body.appendChild(el('p', 'comptaDetailSub', tr('Les comptes clients et fournisseurs ne sont liés à aucune facture.')));
+      m.body.appendChild(msg);
+      var cx = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler les soldes de départ')); cx.type = 'button'; // R28 : confirmation
+      cx.addEventListener('click', function () {
+        TMT.ui.confirm(tr('Annuler les soldes de départ') + ' ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr('Annuler les soldes de départ') }).then(function (ok) {
+          if (!ok) return; cx.disabled = true; msg.textContent = '';
+          call('POST', '/api/compta/entries/' + e.id + '/cancel', { activityId: S.act }).then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; cx.disabled = false; });
+        });
+      });
+      m.body.appendChild(cx);
+    }
+    function showForm(accts) {
+      var F = { date: todayIso(), v: {} }, b = el('div', 'comptaFormFields'), cap = el('div', 'comptaFacts'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer'));
+      save.type = 'button'; save.disabled = true;
+      function totals() { var d = 0, c = 0, bad = false, n = 0; Object.keys(F.v).forEach(function (k) { var t = String(F.v[k]).trim(); if (!t) return; var x = toCents(t); if (!x) { bad = true; return; } n++; if (k[0] === '1' || OPEN_DEBIT[k]) d += x; else c += x; }); return { d: d, c: c, bad: bad, n: n }; }
+      function refresh() {
+        var t = totals(), w = [];
+        if (!F.date) w.push('date');
+        if (t.bad) w.push('montants valides'); else if (!t.n) w.push('au moins un solde');
+        save.textContent = w.length ? tr('Il manque') + ' : ' + w.map(tr).join(', ') : tr('Enregistrer'); save.disabled = !!w.length; save.classList.toggle('cmpBtnInactif', !!w.length);
+        cap.textContent = ''; var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr('Capital (calculé)'))); r.appendChild(el('b', null, money(t.d - t.c))); cap.appendChild(r);
+      }
+      var df = el('label', 'comptaField'), di = el('input'); di.type = 'date'; di.value = F.date; di.addEventListener('change', function () { F.date = di.value; refresh(); });
+      df.appendChild(el('span', 'comptaFieldLabel', tr('Date de début'))); df.appendChild(di); b.appendChild(df);
+      [['1', 'Actif'], ['2', 'Passif'], ['3', 'Capitaux propres']].forEach(function (k) {
+        var list = accts.filter(function (a) { return a.number[0] === k[0]; }); if (!list.length) return;
+        b.appendChild(el('p', 'cmpBlockTitle', tr(k[1])));
+        list.forEach(function (a) {
+          var f = el('label', 'comptaField'), i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.placeholder = '0,00'; i.maxLength = 14;
+          i.addEventListener('input', function () { F.v[a.number] = i.value; refresh(); });
+          f.appendChild(el('span', 'comptaFieldLabel', a.number + ' ' + tr(a.name))); f.appendChild(i); b.appendChild(f);
+        });
+      });
+      b.appendChild(cap); m.body.appendChild(b); m.body.appendChild(msg); m.body.appendChild(save); refresh();
+      TMT.ui.dockEnregistrer(save, m.veil); // R50
+      save.addEventListener('click', function () {
+        save.disabled = true; msg.textContent = '';
+        var lines = Object.keys(F.v).filter(function (k) { return String(F.v[k]).trim(); }).map(function (k) { return { account: k, amount: toCents(F.v[k]) }; });
+        call('POST', '/api/compta/opening-balances', { activityId: S.act, date: F.date, lines: lines }).then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; refresh(); });
+      });
+    }
   }
 
   // ---------- Plan comptable (T02, 27 déc. 2026) : fenêtre ouverte depuis le bas du Journal ; comptes par classe, ajouter / renommer / masquer (jamais supprimer) ----------

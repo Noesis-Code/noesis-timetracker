@@ -32,7 +32,7 @@ Ordre qui tient compte des dépendances.
 - [x] T01 · Rapport TPS/TVQ (27 déc., staging)
 - [x] T02 · Plan comptable modifiable (27 déc., staging)
 - [x] T03 · Écriture de journal manuelle (27 déc., staging)
-- [ ] T04 · Soldes de départ (après T02 et T03)
+- [x] T04 · Soldes de départ (après T02 et T03) (27 déc., staging)
 - [ ] T05 · Bilan comptable (après T04)
 - [ ] T06 · Rapprochement bancaire par CSV (après T02)
 - [ ] T07 · Accès comptable en lecture seule

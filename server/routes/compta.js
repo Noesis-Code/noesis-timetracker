@@ -135,6 +135,9 @@ router.post('/compta/entries', (req, res) => {
 });
 // Écriture manuelle (T03) : { activityId, date, label, lines: [{ account, debit, credit }] } ; validation stricte dans c.createManual (champs inconnus refusés, totaux jamais fournis par le client).
 router.post('/compta/manual-entries', (req, res) => handle(res, () => c.createManual(req.userId, req.aid, req.body)));
+// Soldes de départ (T04) : GET = l'écriture d'ouverture active ou null ; POST { activityId, date, lines: [{ account, amount }] } (bilan seulement, Capital calculé par le serveur ; 409 si déjà active : l'annuler d'abord par POST /compta/entries/:id/cancel).
+router.get('/compta/opening-balances', (req, res) => handle(res, () => c.getOpening(req.userId, req.aid)));
+router.post('/compta/opening-balances', (req, res) => handle(res, () => c.createOpening(req.userId, req.aid, req.body)));
 // Liste des achats (factures à payer) de l'activité, avec statut calculé par le serveur : apayer | retard | payee (les annulés sont exclus).
 router.get('/compta/achats', (req, res) => handle(res, () => c.listAchats(req.userId, req.aid)));
 router.get('/compta/achats/:id', (req, res) => { const id = /^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null; if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => c.achat(req.userId, req.aid, id)); });
