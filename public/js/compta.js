@@ -98,8 +98,16 @@
     S.ref = S.range ? (n < 0 ? addDays(S.range.from, -1) : addDays(S.range.to, 1)) : addMonths(S.ref.slice(0, 7), n) + '-01';
     load();
   }
+  // Plan comptable de l'activité (T02) : catégories de saisie et noms des comptes personnalisés ; les listes par défaut ci-dessus servent tant que le plan n'est pas lu (ou s'il échoue).
+  function applyPlan(d) {
+    if (!d || !d.accounts || !d.categories) return;
+    d.accounts.forEach(function (a) { if (!a.protected) CAT[a.number] = a.name; });
+    CATS = { ach: d.categories.ach.map(function (a) { return a.number; }), chg: d.categories.chg.map(function (a) { return a.number; }) };
+  }
+  function loadPlan() { return call('GET', '/api/compta/accounts?activityId=' + encodeURIComponent(S.act)).then(applyPlan, function () { /* le plan par défaut reste utilisé */ }); }
   function load() {
     if (S.act == null) { build(); return Promise.resolve(); }
+    loadPlan();
     var n = ++seq; S.loading = true; S.error = '';
     return Promise.all([call('GET', '/api/compta/summary' + qs()), call('GET', '/api/compta/journal' + qs()), call('GET', '/api/compta/results' + qs())]).then(function (r) {
       if (n !== seq) return; S.summary = r[0]; S.journal = r[1]; S.results = r[2]; S.range = r[0].range; S.loading = false; build();
@@ -295,19 +303,20 @@
   // ----- Journal : par jour, débit / crédit -----
   function pageJournal(box) {
     var es = S.journal.entries;
-    if (!es.length) { box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune écriture ce mois-ci.' : 'Aucune écriture sur cette période.'))); return; }
+    if (!es.length) box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune écriture ce mois-ci.' : 'Aucune écriture sur cette période.')));
     var byDay = {}; es.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().forEach(function (d) {
       var grp = el('section', 'comptaDay'); grp.appendChild(el('p', 'cmpBlockTitle', dayLabel(d)));
       byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); c.appendChild(linesTable(e)); grp.appendChild(c); });
       box.appendChild(grp);
     });
+    var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); box.appendChild(pc); // T02 : accès discret, en bas du Journal
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
     var h = el('div', 'comptaLn comptaLnHead'); h.appendChild(el('span', null, tr('Compte'))); h.appendChild(el('span', null, tr('Débit'))); h.appendChild(el('span', null, tr('Crédit'))); t.appendChild(h);
     e.lines.forEach(function (l) {
-      var r = el('div', 'comptaLn'); r.appendChild(el('span', null, l.account + ' ' + tr(ACC[l.account] || l.name)));
+      var r = el('div', 'comptaLn'); r.appendChild(el('span', null, l.account + ' ' + tr(l.name || ACC[l.account] || '')));
       r.appendChild(el('span', 'comptaNum', l.debit ? money(l.debit) : '')); r.appendChild(el('span', 'comptaNum', l.credit ? money(l.credit) : '')); t.appendChild(r);
     });
     return t;
@@ -317,7 +326,7 @@
   function pageResultats(box) {
     var r = S.results, card = el('div', 'comptaStatement cmpGlass');
     function line(label, amount, strong) { var row = el('div', 'comptaRow cmpSepRow' + (strong ? ' strong' : '')); row.appendChild(el('span', null, label)); row.appendChild(el('b', 'comptaNum', money(amount))); card.appendChild(row); }
-    function sec(title, items) { if (!items.length) return; card.appendChild(el('p', 'comptaSecTitle', tr(title))); items.forEach(function (l) { line(tr(ACC[l.account] || l.name), l.amount); }); }
+    function sec(title, items) { if (!items.length) return; card.appendChild(el('p', 'comptaSecTitle', tr(title))); items.forEach(function (l) { line(tr(l.name || ACC[l.account] || ''), l.amount); }); }
     sec('Produits', r.revenue); line(tr('Ventes'), r.sales, true);
     sec('Coût des produits vendus', r.cogs); line(tr('Marge brute'), r.grossMargin, true);
     sec('Charges d’exploitation', r.opex); line(tr('Charges'), r.charges, true);
@@ -556,6 +565,66 @@
         return p;
       }, function (e) { msg.textContent = e.message; save.disabled = false; });
     });
+  }
+
+  // ---------- Plan comptable (T02, 27 déc. 2026) : fenêtre ouverte depuis le bas du Journal ; comptes par classe, ajouter / renommer / masquer (jamais supprimer) ----------
+  // Les comptes « protégés » (utilisés par le moteur : banque, taxes, clients, fournisseurs, ventes, etc.) ne se modifient pas ; masquer un compte le retire des choix sans toucher aux écritures. Serveur : /api/compta/accounts.
+  var CLASSES = [['1', 'Actif'], ['2', 'Passif'], ['3', 'Capitaux'], ['4', 'Revenus'], ['5', 'Coûts'], ['6', 'Charges']];
+  var TYPE_FR = { actif: 'Actif', passif: 'Passif', capitaux: 'Capitaux', revenu: 'Revenu', charge: 'Charge' };
+  function typeOfNumber(n) { return /^[1-6]\d{3}$/.test(n) ? { 1: 'actif', 2: 'passif', 3: 'capitaux', 4: 'revenu', 5: 'charge', 6: 'charge' }[n[0]] : ''; }
+  function openPlan() {
+    if (S.act == null) return;
+    var m = modal(tr('Plan comptable')), msg = el('p', 'msg comptaMsg'), plan = null;
+    function apply(d) { applyPlan(d); plan = d; paint(); if (S.journal) load(); }
+    function url(n) { return '/api/compta/accounts' + (n ? '/' + n : ''); }
+    function row(a) {
+      var r = el('div', 'comptaLine comptaPlanRow cmpSepRow'), main = el('span', 'comptaLineMain');
+      main.appendChild(el('b', null, a.number + ' ' + tr(a.name)));
+      var marks = [tr(TYPE_FR[a.type])]; if (a.protected) marks.push(tr('protégé')); if (a.used) marks.push(tr('utilisé')); if (a.hidden) marks.push(tr('masqué'));
+      main.appendChild(el('span', 'comptaLineSub', marks.join(' · '))); r.appendChild(main);
+      if (!a.protected) {
+        var acts = el('div', 'cbActions'), rn = el('button', 'cmpBtn cmpBtnIdle', tr('Renommer')), hd = el('button', 'cmpBtn cmpBtnIdle', tr(a.hidden ? 'Afficher' : 'Masquer'));
+        rn.type = hd.type = 'button'; rn.addEventListener('click', function () { openRename(a); });
+        hd.addEventListener('click', function () { msg.textContent = ''; hd.disabled = true; call('PATCH', url(a.number), { activityId: S.act, hidden: !a.hidden }).then(apply, function (er) { msg.textContent = er.message; hd.disabled = false; }); });
+        acts.appendChild(rn); acts.appendChild(hd); r.appendChild(acts);
+      }
+      return r;
+    }
+    function paint() {
+      var b = m.body; b.textContent = '';
+      b.appendChild(el('p', 'comptaDetailSub', tr('Masquer un compte le retire des choix, sans toucher à vos écritures. Les comptes protégés sont utilisés par la comptabilité : ils ne se modifient pas.')));
+      b.appendChild(TMT.ui.addBtn(tr('Ajouter un compte'), openAdd));
+      CLASSES.forEach(function (k) {
+        var list = plan.accounts.filter(function (a) { return a.number[0] === k[0]; }); if (!list.length) return;
+        b.appendChild(el('p', 'cmpBlockTitle', k[0] + ' · ' + tr(k[1])));
+        var card = el('div', 'comptaList cmpGlass'); list.forEach(function (a) { card.appendChild(row(a)); }); b.appendChild(card);
+      });
+      b.appendChild(msg);
+    }
+    function openRename(a) {
+      var w = modal(tr('Renommer le compte')), inp = el('input'), wm = el('p', 'msg comptaMsg'), ok = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); ok.type = 'button'; ok.disabled = true;
+      inp.type = 'text'; inp.value = a.name; inp.maxLength = 60; inp.autocomplete = 'off';
+      inp.addEventListener('input', function () { var v = inp.value.trim(), can = !!v && v !== a.name; ok.disabled = !can; ok.classList.toggle('cmpBtnInactif', !can); });
+      var f = el('label', 'comptaField'); f.appendChild(el('span', 'comptaFieldLabel', a.number + ' · ' + tr('Nom du compte'))); f.appendChild(inp);
+      w.body.appendChild(f); w.body.appendChild(wm); w.body.appendChild(ok);
+      ok.addEventListener('click', function () { ok.disabled = true; call('PATCH', url(a.number), { activityId: S.act, name: inp.value.trim() }).then(function (d) { w.close(); apply(d); }, function (er) { wm.textContent = er.message; ok.disabled = false; }); });
+    }
+    function openAdd() {
+      var w = modal(tr('Ajouter un compte')), num = el('input'), nm = el('input'), ty = el('p', 'comptaDetailSub'), wm = el('p', 'msg comptaMsg'), ok = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); ok.type = 'button'; ok.disabled = true;
+      num.type = 'text'; num.inputMode = 'numeric'; num.maxLength = 4; num.autocomplete = 'off'; num.placeholder = '6150'; nm.type = 'text'; nm.maxLength = 60; nm.autocomplete = 'off';
+      function refresh() {
+        var n = num.value.trim(), t = typeOfNumber(n), miss = [];
+        ty.textContent = t ? tr('Type') + ' : ' + tr(TYPE_FR[t]) : tr('Le type se déduit du premier chiffre : 1 actif, 2 passif, 3 capitaux, 4 revenu, 5 et 6 charge.');
+        if (!t) miss.push('numéro'); if (!nm.value.trim()) miss.push('nom');
+        ok.textContent = miss.length ? tr('Il manque') + ' : ' + miss.map(tr).join(', ') : tr('Enregistrer'); ok.disabled = !!miss.length; ok.classList.toggle('cmpBtnInactif', !!miss.length);
+      }
+      num.addEventListener('input', function () { num.value = num.value.replace(/\D/g, '').slice(0, 4); refresh(); }); nm.addEventListener('input', refresh);
+      var f1 = el('label', 'comptaField'), f2 = el('label', 'comptaField');
+      f1.appendChild(el('span', 'comptaFieldLabel', tr('Numéro (4 chiffres, 1000 à 6999)'))); f1.appendChild(num); f2.appendChild(el('span', 'comptaFieldLabel', tr('Nom du compte'))); f2.appendChild(nm);
+      w.body.appendChild(f1); w.body.appendChild(f2); w.body.appendChild(ty); w.body.appendChild(wm); w.body.appendChild(ok); refresh();
+      ok.addEventListener('click', function () { ok.disabled = true; call('POST', url(), { activityId: S.act, number: num.value.trim(), name: nm.value.trim() }).then(function (d) { w.close(); apply(d); }, function (er) { wm.textContent = er.message; ok.disabled = false; }); });
+    }
+    call('GET', url() + '?activityId=' + encodeURIComponent(S.act)).then(function (d) { plan = d; applyPlan(d); paint(); }, function (er) { m.body.appendChild(el('p', 'msg comptaMsg', er.message)); });
   }
 
   // ---------- Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages ; remplace la pilule « Outils » (comparer, saisie rapide, exporter) ----------

@@ -30,7 +30,7 @@ router.put('/compta/budget', (req, res) => {
   if (!Array.isArray(body.lines) || body.lines.length === 0 || body.lines.length > b.MAX_LINES) return bad(res, 'Budget invalide (une à ' + b.MAX_LINES + ' catégories).');
   const seen = new Set();
   for (const l of body.lines) {
-    if (!l || typeof l !== 'object' || !b.isBudgetAccount(l.account)) return bad(res, 'Catégorie invalide.');
+    if (!l || typeof l !== 'object' || !b.isBudgetAccount(l.account, req.userId, req.aid)) return bad(res, 'Catégorie invalide.');
     if (!Number.isInteger(l.cents) || l.cents < 0 || l.cents > c.MAX_CENTS) return bad(res, 'Montant invalide (0 à 10 000 000 $).');
     if (seen.has(l.account)) return bad(res, 'Catégorie en double.');
     seen.add(l.account);
@@ -47,7 +47,7 @@ router.get('/compta/breakeven', (req, res) => handle(res, () => b.breakeven(req.
 // Marque d'une charge : { activityId, account, kind: 'fixe' | 'variable' | 'auto' } (auto = détection automatique).
 router.put('/compta/breakeven/mark', (req, res) => {
   const body = req.body || {};
-  if (!b.isBudgetAccount(body.account) || !b.isExpense(body.account)) return bad(res, 'Catégorie de charge invalide.');
+  if (!b.isBudgetAccount(body.account, req.userId, req.aid) || !b.isExpense(body.account)) return bad(res, 'Catégorie de charge invalide.');
   if (!['fixe', 'variable', 'auto'].includes(body.kind)) return bad(res, 'Choisissez fixe, variable ou automatique.');
   handle(res, () => { b.setMark(req.userId, req.aid, body.account, body.kind); return b.breakeven(req.userId, req.aid); });
 });

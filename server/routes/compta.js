@@ -97,6 +97,18 @@ router.get('/compta/export/page', (req, res) => {
   } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 
+// Plan comptable (T02) : GET = plan effectif de l'activité (drapeaux protected / hidden / used / custom + catégories de saisie) ; POST = ajouter un compte { number, name, type? } ;
+// PATCH /:number = renommer et / ou masquer { name?, hidden? }. Pas de DELETE : on masque. Les comptes du moteur sont protégés (403), le journal n'est jamais touché.
+router.get('/compta/accounts', (req, res) => handle(res, () => c.accountsList(req.userId, req.aid)));
+router.post('/compta/accounts', (req, res) => {
+  const b = req.body || {};
+  handle(res, () => c.addAccount(req.userId, req.aid, { number: b.number, name: b.name, type: b.type }));
+});
+router.patch('/compta/accounts/:number', (req, res) => {
+  const b = req.body || {};
+  handle(res, () => c.updateAccount(req.userId, req.aid, req.params.number, { name: b.name, hidden: b.hidden, number: b.number }));
+});
+
 router.post('/compta/entries', (req, res) => {
   const b = req.body || {};
   if (!['ach', 'chg', 'enc'].includes(b.type)) return bad(res, 'Type de saisie invalide.');
@@ -108,7 +120,7 @@ router.post('/compta/entries', (req, res) => {
   }
   const supplier = text(b.supplier, 80);
   if (!supplier) return bad(res, 'Le fournisseur est obligatoire.');
-  if (!c.CATEGORIES[b.type].includes(b.category)) return bad(res, 'Catégorie invalide.');
+  if (!c.categoriesOf(req.userId, req.aid)[b.type].includes(b.category)) return bad(res, 'Catégorie invalide.');
   if (!cents(b.amount) || b.amount <= 0) return bad(res, 'Le montant doit être supérieur à 0.');
   if (!c.TAX_MODES.includes(b.taxMode)) return bad(res, 'Taxes invalides.');
   const tpsNo = taxNo(b.tpsNo), tvqNo = taxNo(b.tvqNo);

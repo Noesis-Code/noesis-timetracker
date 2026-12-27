@@ -30,9 +30,9 @@ const fail = c.fail;
 const HORIZON_WEEKS = 8;
 const MAX_LINES = 40;
 // Catégories budgétables : produits (4xxx), coûts (5xxx) et charges (6xxx) du plan comptable. Les charges 6xxx et les ventes sont toujours proposées ; les coûts 5xxx seulement s'ils ont un montant.
-const isBudgetAccount = (a) => typeof a === 'string' && Object.prototype.hasOwnProperty.call(c.ACCOUNTS, a) && /^[456]/.test(a);
+// T02 : le plan est celui de l'activité (comptes par défaut + personnalisés) ; un compte masqué sort des choix mais garde son budget et ses chiffres (rien n'est perdu).
+const isBudgetAccount = (a, userId, aid) => typeof a === 'string' && Object.prototype.hasOwnProperty.call(c.planOf(userId, aid).names, a) && /^[456]/.test(a);
 const isExpense = (a) => a[0] === '5' || a[0] === '6';
-const ALWAYS = Object.keys(c.ACCOUNTS).filter((a) => a[0] === '4' || a[0] === '6').sort();
 
 // ----- Dates (chaînes AAAA-MM-JJ, calcul en UTC : aucune dérive de fuseau) -----
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -91,13 +91,13 @@ function budget(userId, aid, month) {
   const lb = lookback(userId, aid, month), prevM = addMonths(month, -1);
   const bal = monthlyBalances(userId, aid, addMonths(month, -3) + '-01', monthEnd(month));
   const cur = budgetsOf(userId, aid, month), prev = budgetsOf(userId, aid, prevM);
-  const accounts = new Set(ALWAYS);
-  Object.keys(c.ACCOUNTS).filter((a) => a[0] === '5').forEach((a) => { if (cur[a] || prev[a] || amountOf(bal, month, a) || lb.months.some((m) => amountOf(bal, m, a))) accounts.add(a); });
+  const plan = c.planOf(userId, aid), names = plan.names, accounts = new Set(Object.keys(names).filter((a) => (a[0] === '4' || a[0] === '6') && !plan.hidden.has(a)));
+  Object.keys(names).filter((a) => a[0] === '5' || (plan.hidden.has(a) && /^[46]/.test(a))).forEach((a) => { if (cur[a] || prev[a] || amountOf(bal, month, a) || lb.months.some((m) => amountOf(bal, m, a))) accounts.add(a); });
   const cats = [...accounts].sort().map((a) => {
     const actual = amountOf(bal, month, a), b = cur[a] || 0;
     const avg3 = lb.n ? Math.round(lb.months.reduce((s, m) => s + amountOf(bal, m, a), 0) / lb.n) : 0;
     const gap = actual - b;
-    return { account: a, name: c.ACCOUNTS[a], kind: a[0] === '4' ? 'revenu' : 'charge', budget: b, prevBudget: prev[a] || 0, avg3: Math.max(0, avg3), actual, gap, gapPct: pct(gap, b), position: gap > 0 ? 'above' : gap < 0 ? 'below' : 'on' };
+    return { account: a, name: names[a], kind: a[0] === '4' ? 'revenu' : 'charge', budget: b, prevBudget: prev[a] || 0, avg3: Math.max(0, avg3), actual, gap, gapPct: pct(gap, b), position: gap > 0 ? 'above' : gap < 0 ? 'below' : 'on' };
   });
   const sum = (kind, k) => cats.filter((x) => x.kind === kind).reduce((s, x) => s + x[k], 0);
   const totals = { revenueBudget: sum('revenu', 'budget'), revenueActual: sum('revenu', 'actual'), chargeBudget: sum('charge', 'budget'), chargeActual: sum('charge', 'actual') };
@@ -234,10 +234,11 @@ function breakeven(userId, aid, today) {
   const bal = monthlyBalances(userId, aid, addMonths(month, -3) + '-01', monthEnd(month));
   const auto = new Set(recurringCharges(userId, aid, month).map((r) => r.account).filter(Boolean));
   const accounts = new Set(Object.keys(marks).filter(isExpense));
-  Object.keys(c.ACCOUNTS).filter(isExpense).forEach((a) => { if (lb.months.some((m) => amountOf(bal, m, a) !== 0)) accounts.add(a); });
+  const names = c.planOf(userId, aid).names;
+  Object.keys(names).filter(isExpense).forEach((a) => { if (lb.months.some((m) => amountOf(bal, m, a) !== 0)) accounts.add(a); });
   const charges = [...accounts].sort().map((a) => {
     const total = lb.months.reduce((s, m) => s + amountOf(bal, m, a), 0), detected = auto.has(a), mark = marks[a] || null;
-    return { account: a, name: c.ACCOUNTS[a], avg: lb.n ? Math.round(total / lb.n) : 0, total, fixed: mark ? mark === 'fixe' : detected, detected, mark };
+    return { account: a, name: names[a], avg: lb.n ? Math.round(total / lb.n) : 0, total, fixed: mark ? mark === 'fixe' : detected, detected, mark };
   });
   const out = { month, months: lb.n, charges, currentSales: amountOf(bal, month, '4000'), estimate: true, threshold: null, reason: null };
   if (!lb.n) { out.reason = 'no_data'; return out; }

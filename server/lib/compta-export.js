@@ -29,7 +29,7 @@ function rowsOf(id, userId, aid, r) {
   }
   if (id === 'resultats') {
     const x = c.results(userId, aid, r), rows = [['Compte', 'Nom du compte', 'Montant']];
-    const sec = (ls) => ls.forEach((l) => rows.push([l.account, c.ACCOUNTS[l.account] || l.name, c.dec(l.amount)]));
+    const sec = (ls) => ls.forEach((l) => rows.push([l.account, l.name, c.dec(l.amount)]));
     sec(x.revenue); rows.push(['', 'Ventes', c.dec(x.sales)]); sec(x.cogs); rows.push(['', 'Marge brute', c.dec(x.grossMargin)]); sec(x.opex); rows.push(['', 'Charges', c.dec(x.charges)]); rows.push(['', 'Résultat', c.dec(x.result)]);
     return rows;
   }
@@ -46,7 +46,8 @@ function rowsOf(id, userId, aid, r) {
   }
   if (id === 'achats') {
     const rows = [['Date', 'Échéance', 'Fournisseur', 'N° du fournisseur', 'Catégorie', 'Total', 'Statut', 'Payée le']];
-    c.listAchats(userId, aid).filter((a) => inRange(a.date, r)).forEach((a) => rows.push([a.date, a.dueDate, a.supplier || '', a.supplierRef || '', a.category ? a.category + ' ' + (c.ACCOUNTS[a.category] || '') : '', c.dec(a.total), ACH_STATUS[a.status] || a.status, a.paidOn || '']));
+    const names = c.planOf(userId, aid).names;
+    c.listAchats(userId, aid).filter((a) => inRange(a.date, r)).forEach((a) => rows.push([a.date, a.dueDate, a.supplier || '', a.supplierRef || '', a.category ? a.category + ' ' + (names[a.category] || '') : '', c.dec(a.total), ACH_STATUS[a.status] || a.status, a.paidOn || '']));
     return rows;
   }
   if (id === 'clients') {
