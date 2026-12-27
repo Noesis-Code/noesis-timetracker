@@ -16,7 +16,10 @@ ok(/if \(st\.model\) modelInto\(by\)/.test(corps('buildLanes')), 'buildLanes ali
 const sans = ['clampTr', 'setScale', 'tapAt', 'chRows'];
 ok(!/st\.model/.test(corps('clampTr')), 'défilement : mêmes bornes avec et sans modèle');
 ok(/st\.model \? \[ZMIN, ZMAX\]/.test(corps('clampLs')), 'zoom du temps d\'un modèle : libre (ZMIN à ZMAX), aucune borne par fréquence');
-ok(/YS_MIN_MOD = \.02, YS_MAX_MOD = 400/.test(src) && /st\.model \? YS_MAX_MOD : YS_MAX/.test(src) && /if \(st\.model\) return YS_MIN_MOD/.test(src), 'zoom des valeurs (axe vertical) d\'un modèle : plage élargie, la fenêtre de 24 périodes n\'est que le cadrage initial');
+ok(!/st\.model/.test(corps('bindGestures')), 'gestes : un seul chemin pour le graphique et le modèle (aucune variante modèle dans bindGestures)');
+ok(/mode = py >= geo\.Lc - 4 \? 'dates' : \(st\.pw > \.5 && px >= geo\.xR && py > 10 \? 'valeurs'/.test(corps('bindGestures')), 'glisser sur l\'axe des ordonnées (zone à droite de geo.xR) = zoom/échelle verticale : même zone et même code qu\'au graphique existant');
+ok(/mode === 'valeurs'\) \{ st\.ys = cl\(st\.ys \* Math\.exp\(-dy \* \.008\), ysMin\(\), ysMax\(\)\)/.test(corps('bindGestures')), 'le zoom vertical passe par ysMin()/ysMax() (seules bornes, élargies pour un modèle)');
+ok(/YS_MIN_MOD = \.02, YS_MAX_MOD = 400/.test(src) && /function ysMax\(\) \{ return st\.model \? YS_MAX_MOD : YS_MAX; \}/.test(src) && /if \(st\.model\) return YS_MIN_MOD/.test(src), 'zoom des valeurs (axe vertical) d\'un modèle : plage élargie, la fenêtre de 24 périodes n\'est que le cadrage initial');
 ok(!/st\.model/.test(corps('tapAt')), 'toucher / sélection : la même fonction avec et sans modèle (trait vertical + valeurs sur l’axe des ordonnées)');
 ok(!/st\.model/.test(corps('setScale')) && /prepare\(\)/.test(corps('setScale')), 'changer la fréquence recalcule les points du modèle à la fréquence affichée par le même chemin');
 ok(/function isCH\(\) \{ return !!st\.model \|\|/.test(src), 'un modèle prend le tracé des courbes datées (lignes, barres, repère, étiquettes au bord droit)');

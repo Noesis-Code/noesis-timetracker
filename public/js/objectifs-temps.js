@@ -272,6 +272,7 @@
   }
   // Plafond du dézoom vertical en Chrono (heures) : le nombre d'heures RÉEL d'une case de la fréquence — jour 24 h, semaine 168 h, période 672 h, année 8 760 h (8 784 si bissextile, selon l'année affichée) ; le plancher est 0, le zoom max ne change pas.
   function hoursCap() { var h = { J: 24, S: 168, P: 672 }[st.scale]; if (h) return h; var y = new Date((st.today + Math.round(st.tr || 0)) * DAY).getUTCFullYear(); return (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 8784 : 8760; }
+  function ysMax() { return st.model ? YS_MAX_MOD : YS_MAX; }
   function ysMin() { if (st.model) return YS_MIN_MOD; return st.param === 'chrono' && geoV > 0 ? Math.min(1, geoV / hoursCap()) : YS_MIN; }
   function isCH() { return !!st.model || st.param === 'chrono' || st.param === 'mesures'; } /* tracé dédié des courbes datées (Chrono, ou Mesures cochées) */
 
@@ -608,7 +609,7 @@
       if (n() === 1) {
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
-        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), st.model ? YS_MAX_MOD : YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
+        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), ysMax()); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
         else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
       } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
       kick();
