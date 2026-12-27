@@ -7,7 +7,12 @@
 // est refusé ; sinon l'identifiant est lu segment par segment sur le chemin décodé, des deux façons (Number et parseInt).
 const portee = require('./portee');
 
-const LIBRE = [['api', 'management'], ['api', 'invites'], ['api', 'push'], ['api', 'session'], ['api', 'profile'], ['api', 'oauth'], ['api', 'passkeys'], ['api', 'activities', 'reorder']];
+// Chemins libres SANS examen des champs d'activité (le module Management désigne justement l'activité en fiche seule) ; invitations et fiche de l'activité
+// restent libres par le chemin, mais leurs champs (mergeActivityId…) sont examinés.
+const LIBRE_CHAMPS_LIBRES = [['api', 'management'], ['api', 'push'], ['api', 'session'], ['api', 'profile'], ['api', 'oauth'], ['api', 'passkeys']];
+const LIBRE = [['api', 'invites'], ['api', 'activities', 'reorder']];
+// Champs (corps et query, casse ignorée) qui désignent une activité : source unique (grep des routes : activityId, activityIds, intoActivityId, mergeActivityId, fromActivityId).
+const CHAMPS = ['activityid', 'activityids', 'intoactivityid', 'mergeactivityid', 'fromactivityid'];
 const LIBRE_SOUS = ['members', 'separate'];
 
 // Segments décodés (jusqu'à 3 fois), en minuscules ; null = forme suspecte ou indécodable (refus).
@@ -31,12 +36,10 @@ function candidats(v, acc) {
   [Number(v), parseInt(v, 10)].forEach((n) => { if (Number.isInteger(n) && n > 0) acc.push(n); });
   return acc;
 }
-function activitesVisees(req, segs) {
+function activitesVisees(req, segs, libre) {
   const ids = [];
-  if (segs[1] === 'activities' && segs.length > 3 && !LIBRE_SOUS.includes(segs[3])) candidats(segs[2], ids);
-  candidats(req.query && req.query.activityid, ids); // clés en minuscules aussi
-  candidats(req.query && req.query.activityId, ids);
-  if (req.body && typeof req.body === 'object') { candidats(req.body.activityId, ids); }
+  if (!libre && segs[1] === 'activities' && segs.length > 3 && !LIBRE_SOUS.includes(segs[3])) candidats(segs[2], ids);
+  [req.query, req.body].forEach((o) => { if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (CHAMPS.includes(k.toLowerCase())) candidats(o[k], ids); }); });
   return ids;
 }
 
@@ -49,8 +52,9 @@ function ficheGate(req, res, next) {
   try { segs = segments(req.originalUrl || req.url); } catch (e) { return res.status(400).json({ error: 'Adresse invalide.' }); }
   if (segs === null) return refus(); // « . », « .. », séparateur encodé : jamais normalisé, refusé
   if (segs[0] !== 'api') return next();
-  if (LIBRE.some((pre) => pre.every((x, i) => segs[i] === x)) || (segs[1] === 'activities' && segs.length === 2)) return next();
-  if (activitesVisees(req, segs).some((id) => portee.sansAcces(req.userId, id))) return refus();
+  if (LIBRE_CHAMPS_LIBRES.some((pre) => pre.every((x, i) => segs[i] === x))) return next();
+  const libre = LIBRE.some((pre) => pre.every((x, i) => segs[i] === x)) || (segs[1] === 'activities' && segs.length === 2);
+  if (activitesVisees(req, segs, libre).some((id) => portee.sansAcces(req.userId, id))) return refus();
   next();
 }
 
