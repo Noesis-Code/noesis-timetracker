@@ -320,16 +320,40 @@
     var nums = ENT.map(entNums), l = ENT.filter(function (e, i) { return nums[i].a; });
     return head('À traiter', 'Éléments en attente, par entreprise', 1) + (l.length ? gl(l.map(function (e) { var n = nums[ENT.indexOf(e)]; return gr('<span class="dotc" style="background:' + C(e.c) + '"></span>', E(e.n), n.a + ' à traiter', 'aper:' + e.id); }).join('')) : '<div class="entryCard"><b>Tout est à jour</b></div>');
   }
-  // Rapport du jour : tâches du jour seulement (ni incidents, ni certificats, ni formations, ni messages), groupées par statut.
-  function jourSt(t) { return t.st === 'done' ? 'done' : t.st === 'blocked' ? 'blk' : t.st === 'pending' ? 'pend' : t.late ? 'late' : 'todo'; }
+  // Rapport du jour (27 déc. 2026) : cinq sections (incidents, réalisées / non réalisées, non affiliées, problèmes, retards et avances), tout filtré comme le reste de la page (ids(), vt) et par le serveur selon le rôle.
   function jourList() { var I = ids(); return T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t); }); }
   function jourLine() { var l = jourList(); return gl(gr(null, 'Rapport du jour', l.filter(function (t) { return t.st === 'done'; }).length + ' / ' + l.length + ' tâches faites aujourd’hui', 'go:rapportj')); }
+  // Incident = tâche bloquée dont le délai d'escalade (direction du groupe) est atteint ; l'escalade n'est connue que de la Direction (ESC n'est pas envoyé aux employés).
+  function isInc(t) { return S.role === 'dir' && t.st === 'blocked' && !!ESC.grp && t.blockedH >= escH('grp'); }
+  function lvlOf(h) { var L = escLevels().sort(function (a, b) { return escH(a.k) - escH(b.k); }), c = null, n = null; L.forEach(function (x) { if (escH(x.k) <= h) c = x; else if (!n) n = x; }); return { c: c, n: n }; }
+  function whoN(t) { var p = t.who ? person(t.who) : null; return p ? p.n : 'Sans personne'; }
+  function rline(t, extra, multi) { return E(whoN(t)) + (multi && SITES[t.site] ? ' · ' + E(siteName(t.site)) : '') + (extra ? ' · ' + extra : ''); }
   function rapportj() {
-    var l = jourList(), G_ = [['done', 'Faites'], ['todo', 'En cours'], ['pend', 'À valider'], ['late', 'En retard'], ['blk', 'Bloquées']], multi = ids().length > 1;
-    return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1) + (l.length ? G_.map(function (g) {
-      var m = l.filter(function (t) { return jourSt(t) === g[0]; }); if (!m.length) return '';
-      return bt(g[1] + ' (' + m.length + ')') + '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(siteName(t.site)) + '</small>') : r; }).join('') + '</div>';
-    }).join('') : '<div class="hint">Aucune tâche prévue aujourd’hui.</div>');
+    var l = jourList(), multi = ids().length > 1, canAs = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign);
+    var inc = l.filter(isInc), done = l.filter(function (t) { return t.st === 'done'; }), undone = l.filter(function (t) { return t.st !== 'done'; });
+    var none = undone.filter(function (t) { return !t.who; }), prob = l.filter(function (t) { return t.st === 'blocked' && !isInc(t); });
+    var late = l.filter(function (t) { return t.late && t.st !== 'done' && (t.lateH || 0) >= thrH(); });
+    var empty = function (m) { return '<div class="hint mgEmpty">' + m + '</div>'; }, rows = function (a) { return a.length ? gl(a.join('')) : ''; }, rl = function (m) { return '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(siteName(t.site)) + '</small>') : r; }).join('') + '</div>'; };
+    return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1) +
+      bt('Incidents (' + inc.length + ')') + (inc.length ? rows(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); })) : empty(S.role === 'dir' ? 'Aucun incident escaladé.' : 'Les incidents escaladés sont suivis par la direction.')) +
+      bt('Tâches réalisées et non réalisées', done.length + ' faite' + (done.length > 1 ? 's' : '') + ' / ' + undone.length + ' non faite' + (undone.length > 1 ? 's' : '')) +
+      bt('Réalisées (' + done.length + ')') + (done.length ? rl(done) : empty('Aucune tâche réalisée.')) +
+      bt('Non réalisées (' + undone.length + ')') + (undone.length ? rl(undone) : empty('Aucune tâche non réalisée.')) +
+      bt('Tâches non affiliées (' + none.length + ')') + (none.length ? rows(none.map(function (t) { return gr(null, E(t.l), (multi && SITES[t.site] ? E(siteName(t.site)) + ' · ' : '') + 'Sans personne' + (canAs ? ' · à assigner' : ''), canAs ? 'go:assign' : ''); })) : empty('Aucune tâche non affiliée.')) +
+      bt('Problèmes (' + prob.length + ')', 'Blocages et pannes déclarés, hors incidents escaladés') + (prob.length ? rows(prob.map(function (t) { return gr(null, E(t.l), rline(t, (t.msg ? E(t.msg) : 'sans motif') + ' · depuis ' + (t.blockedH || 0) + ' h', multi), 'incident:' + t.id); })) : empty('Aucun problème déclaré.')) +
+      bt('Retards et avances', late.length + ' en retard') + (late.length ? rows(late.map(function (t) { return gr(null, E(t.l), rline(t, 'en retard' + (t.lateH ? ' de ' + t.lateH + ' h' : ''), multi)); })) : empty('Aucun retard.')) +
+      empty('Aucune avance à signaler : les tâches n’ont pas d’heure prévue, l’avance ne peut pas être calculée.');
+  }
+  // Détail d'un incident ou d'un blocage (tâche bloquée) : niveau d'escalade actuel et suivant, historique du journal sur cette tâche (Direction seulement : le journal et l'escalade ne sont pas envoyés aux autres rôles).
+  function incident() {
+    var t = tk(cur().k);
+    if (!t || t.st !== 'blocked' || !vt(t)) return head('Incident', '', 1) + '<div class="hint mgEmpty">Cet incident n’existe plus ou la tâche n’est plus bloquée.</div>';
+    var dir = S.role === 'dir', lv = dir ? lvlOf(t.blockedH || 0) : {}, key = '« ' + t.l + ' »', hist = dir ? LOG.filter(function (x) { return String(x.w || '').indexOf(key) !== -1; }).slice(0, 12) : [];
+    return head(E(t.l), isInc(t) ? 'Incident escaladé' : 'Tâche bloquée', 1) + gl(
+      gr(null, 'Site', E(siteName(t.site)) || '—') + gr(null, 'Personne', E(whoN(t)), t.who && person(t.who) ? 'person:' + t.who : '') + gr(null, 'Bloquée depuis', (t.blockedH || 0) + ' h') +
+      (dir ? gr(null, 'Niveau actuel', lv.c ? E(lv.c.n) + ' · dès ' + escH(lv.c.k) + ' h' : 'Aucun niveau atteint') + gr(null, 'Niveau suivant', lv.n ? E(lv.n.n) + ' · dans ' + Math.max(0, +(escH(lv.n.k) - (t.blockedH || 0)).toFixed(1)) + ' h (à ' + escH(lv.n.k) + ' h)' : 'Dernier niveau atteint') : '') +
+      gr(null, 'Message de blocage', t.msg ? E(t.msg) : 'Aucun message')) +
+      (dir ? bt('Historique (' + hist.length + ')') + (hist.length ? gl(hist.map(function (x) { return gr(null, E(x.w), E(dayLbl(x)) + ' · ' + E(x.t || '') + ' · ' + E(x.who || '')); }).join('')) : '<div class="hint mgEmpty">Aucune entrée du journal pour cette tâche.</div>') : '');
   }
   function avanch() {
     var I = ids(), T_ = T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t); });
@@ -714,8 +738,8 @@
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
-  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'saisie']; // pages ouvertes aux employés reliés
+  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'saisie']; // pages ouvertes aux employés reliés
   function draw() {
     var h;
     if (INV.info || INV.err) {
@@ -761,6 +785,7 @@
     else if (a === 'pole') push('pole', x);
     else if (a === 'site') { S.filter = x; S.tab = 'team'; push('home'); }
     else if (a === 'person') push('pers', x);
+    else if (a === 'incident') push('inc', x);
     else if (a === 'tab') S.tab = x;
     else if (a === 'flt') S.filter = x;
     else if (a === 'ed') { var ei = +y; if (x === 'cert' && !P.length) { toast('Ajoutez d’abord un employé'); return; } if (x === 'site' && !ENT.length) { toast('Ajoutez d’abord une entreprise'); return; } if (x === 'emp' && ei < 0 && !siteKeys().length) { toast('Ajoutez d’abord un site'); return; } if (x === 'emp' && ei < 0 && !VOC.postes.length) { toast('Ajoutez d’abord un poste (Vocabulaire et postes)'); return; } S.ed = { k: x, i: ei, v: edInit(x, ei, z) }; }
