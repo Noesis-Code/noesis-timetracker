@@ -53,6 +53,10 @@ router.get('/compta/summary', (req, res) => {
   const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
   handle(res, () => c.summary(req.userId, req.aid, r, req.query.compare === '1'));
 });
+router.get('/compta/tax-report', (req, res) => {
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  handle(res, () => c.taxReport(req.userId, req.aid, r));
+});
 router.get('/compta/results', (req, res) => {
   const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
   handle(res, () => c.results(req.userId, req.aid, r));

@@ -113,3 +113,9 @@ Sous l'en-tête (mois/activité), une seule rangée : le bouton « Saisir » à 
 ## Balayage entre sous-pages et menu violet (27 déc. 2026, demande de Gaspard)
 
 Un balayage horizontal dans le volet change de sous-page dans l'ordre Accueil, Saisies, Journal, Résultats, Facturation, Budget (gauche = suivante, droite = précédente, sans boucle) : technique commune `TMT.slidePager` (comme Capital et Horaire), zone = toute la hauteur (`.comptaPages`), verrouillage d'axe commun. Pas de points de pagination (le menu les remplace). Sont exclus par le composant commun : champs de saisie, fenêtres ouvertes, rangées défilantes (`.comptaFiltersScroll`) ; le libellé du mois (R46) garde son propre geste. La page voisine n'est montrée que par son titre pendant le glissement. Le bouton du menu est violet plein (`--purple`, texte `--on-action`, comme `.cmpBtn`) hors Accueil, avec `aria-current`.
+
+## Rapport TPS/TVQ (T01, 27 déc. 2026)
+
+- Page Résultats : bloc « Taxes (TPS/TVQ) » sous l'état des résultats, pour la même plage que l'écran. Par taxe : perçue (2200 / 2210), récupérable (1300 / 1310), net ; puis le total net. Le net est libellé « à remettre » (positif) ou « à recouvrer » (négatif). Chiffres du journal, pas des estimations.
+- Serveur : `taxReport` de `lib/compta.js` (cents, `{ tps, tvq, total: { collected, recoverable, net }, entries }`) sur les mêmes soldes que le résumé (`taxFigures`, aussi utilisée par `taxesDue`) : une écriture annulée est neutralisée par son écriture inverse, jamais comptée deux fois. Route `GET /api/compta/tax-report` (mêmes gardes et mêmes paramètres de plage que `/results`).
+- Export : page « Rapport TPS/TVQ » (`taxes`) dans `GET /api/compta/export/page` (CSV et PDF) et dans la fenêtre « Exporter ». Aucune table nouvelle. Test : `test/fonctionnel-compta-taxes.js`.

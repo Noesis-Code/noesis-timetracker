@@ -189,6 +189,7 @@ const SUITE_FILES = [
   'fonctionnel-compta.js',
   'fonctionnel-compta-factures.js',
   'fonctionnel-compta-export.js',
+  'fonctionnel-compta-taxes.js',
   'fonctionnel-compta-rapport.js',
   'fonctionnel-compta-versements.js',
   'fonctionnel-compta-budget.js',

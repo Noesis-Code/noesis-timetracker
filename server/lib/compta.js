@@ -358,11 +358,26 @@ function balances(userId, aid, r) {
 }
 const net = (m, a, side) => { const x = m[a] || { debit: 0, credit: 0 }; return side === 'c' ? x.credit - x.debit : x.debit - x.credit; };
 
+// Taxes d'une plage (T01) : perçues = 2200 / 2210 (crédit moins débit), récupérables = 1300 / 1310 (débit moins crédit), net = perçues − récupérables (positif = à remettre, négatif = à recouvrer).
+// Source unique, aussi utilisée par figures() (taxesDue) : mêmes soldes que le journal, une annulation neutralisée par son écriture inverse.
+function taxFigures(m) {
+  const one = (p, rc) => { const collected = net(m, p, 'c'), recoverable = net(m, rc, 'd'); return { collected, recoverable, net: collected - recoverable }; };
+  const tps = one('2200', '1300'), tvq = one('2210', '1310');
+  return { tps, tvq, total: { collected: tps.collected + tvq.collected, recoverable: tps.recoverable + tvq.recoverable, net: tps.net + tvq.net } };
+}
+function taxReport(userId, aid, x) {
+  const r = rng(x), t = taxFigures(balances(userId, aid, r));
+  t.entries = db.prepare(`SELECT COUNT(DISTINCT e.id) AS n FROM compta_entries e JOIN compta_lines l ON l.entryId = e.id
+    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? AND l.account IN ('2200', '2210', '1300', '1310')`).get(userId, aid, r.from, r.to).n;
+  t.range = r;
+  return t;
+}
+
 function figures(userId, aid, r) {
   const m = balances(userId, aid, r);
   const sales = net(m, '4000', 'c');
   const expenses = Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
-  const taxesDue = net(m, '2200', 'c') + net(m, '2210', 'c') - net(m, '1300', 'd') - net(m, '1310', 'd'); // négatif = à recouvrer
+  const taxesDue = taxFigures(m).total.net; // négatif = à recouvrer
   const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, r.from, r.to, 'saisie', 'pay').n;
   const month = r.from.slice(0, 7);
   return { month, range: r, sales, expenses, result: sales - expenses, taxesDue, entries, lock: month === r.to.slice(0, 7) && isLocked(userId, aid, month) };
@@ -457,5 +472,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

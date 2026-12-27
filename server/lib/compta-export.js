@@ -1,12 +1,12 @@
-// Comptabilité : export d'UNE ou de PLUSIEURS pages (Accueil, Saisies, Journal, Résultats, Ventes, Achats, Soumissions, Clients, Budget), 27 déc. 2026 (Gaspard).
+// Comptabilité : export d'UNE ou de PLUSIEURS pages (Accueil, Saisies, Journal, Résultats, Rapport TPS/TVQ, Ventes, Achats, Soumissions, Clients, Budget), 27 déc. 2026 (Gaspard).
 // Lecture seule des données du compte connecté (userId + activityId), rien de journalisé, aucun envoi à un tiers, aucune dépendance. Chaque page est un tableau (première ligne = en-têtes) ;
 // CSV : mêmes conventions que les exports existants (BOM, point-virgule, virgule décimale, cellules « = + - @ » protégées) ; « PDF » : une page HTML imprimable (« Enregistrer en PDF » du navigateur).
 const c = require('./compta');
 const f = require('./compta-factures');
 const b = require('./compta-budget');
 
-const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
-const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
+const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'taxes', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
+const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', taxes: 'Rapport TPS/TVQ', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
 const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', payee: 'Payée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
 const ACH_STATUS = { apayer: 'À payer', retard: 'En retard', payee: 'Payée' };
 const inRange = (d, r) => d >= r.from && d <= r.to;
@@ -31,6 +31,12 @@ function rowsOf(id, userId, aid, r) {
     const x = c.results(userId, aid, r), rows = [['Compte', 'Nom du compte', 'Montant']];
     const sec = (ls) => ls.forEach((l) => rows.push([l.account, c.ACCOUNTS[l.account] || l.name, c.dec(l.amount)]));
     sec(x.revenue); rows.push(['', 'Ventes', c.dec(x.sales)]); sec(x.cogs); rows.push(['', 'Marge brute', c.dec(x.grossMargin)]); sec(x.opex); rows.push(['', 'Charges', c.dec(x.charges)]); rows.push(['', 'Résultat', c.dec(x.result)]);
+    return rows;
+  }
+  if (id === 'taxes') {
+    const t = c.taxReport(userId, aid, r), rows = [['Taxe', 'Perçue (à remettre)', 'Récupérable (à recouvrer)', 'Net', 'Sens']];
+    const sens = (n) => (n > 0 ? 'À remettre' : n < 0 ? 'À recouvrer' : 'Aucun solde');
+    [['TPS', t.tps], ['TVQ', t.tvq], ['Total', t.total]].forEach((k) => rows.push([k[0], c.dec(k[1].collected), c.dec(k[1].recoverable), c.dec(k[1].net), sens(k[1].net)]));
     return rows;
   }
   if (id === 'ventes' || id === 'soumissions') {
