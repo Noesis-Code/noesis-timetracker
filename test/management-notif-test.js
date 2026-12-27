@@ -31,6 +31,12 @@ assert(o.length === 2 && o[0].type === 'validate' && o[0].uids[0] === 'R1' && o[
 aft2.NOTIF = { on: {}, hrs: {} };
 assert(N.planImmediate(bef2, aft2, baseCtx()).length === 0, 'réglage « Non » : rien');
 
+// (a2) tâche partagée : les co-assignés sont notifiés à l'assignation, une seule fois
+const sh0 = mk({ T: [{ id: 7, l: 'Inventaire', who: 'b', st: 'todo' }] }), sh1 = mk({ T: [{ id: 7, l: 'Inventaire', who: 'b', st: 'todo', co: ['a', 'v'] }] });
+o = N.planImmediate(sh0, sh1, baseCtx());
+assert(o.length === 1 && o[0].type === 'assign' && o[0].uids.join() === 'A1', 'tâche partagée : le co-assigné relié est notifié (Visionneur et fiche sans compte exclus)');
+assert(N.planImmediate(sh1, sh1, baseCtx()).length === 0, 'tâche partagée inchangée : rien');
+
 // (c) escalade une seule fois par niveau
 let doc = mk({ T: [{ id: 5, l: 'Panne', who: 'a', st: 'blocked', blockedAt: at(8).toISOString() }], ESC: { grp: 1, lv: { 'resp:r': 0, dir: 2 } } });
 const ctx = baseCtx();
@@ -95,9 +101,9 @@ try {
   assert(calls.length === n1, 'balayage répété : dédoublonné par management_notif_log');
   assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE activityId = ?').get(A).n === n1, 'management_notif_log : une ligne par envoi');
   assert(!db.prepare('SELECT dedupKey FROM management_notif_log').all().some((r) => /E1|O1/.test(r.dedupKey)), 'clés sans identifiant de compte');
-  ins('UPDATE management_notif_log SET sentAt = ?', new Date(Date.now() - 31 * 864e5).toISOString());
+  ins('UPDATE management_notif_log SET sentAt = ?', new Date(+at(9, 20) - 31 * 864e5).toISOString());
   N.runManagementNotif(at(9, 20), { send: () => {} });
-  assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE sentAt < ?').get(new Date(Date.now() - 30 * 864e5).toISOString()).n === 0, 'entrées de plus de 30 jours purgées');
+  assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE sentAt < ?').get(new Date(+at(9, 20) - 30 * 864e5).toISOString()).n === 0, 'entrées de plus de 30 jours purgées');
   ins('DELETE FROM activity_members WHERE userId = ?', 'E1');
   const c2 = []; ins('DELETE FROM management_notif_log');
   N.runManagementNotif(at(9), { send: (u, t) => c2.push(u) });

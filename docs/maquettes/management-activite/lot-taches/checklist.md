@@ -1,0 +1,45 @@
+# Lot E Tâches partagées et heure prévue Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = `origin/staging` avant le lot (`LISEZMOI.md`) ; le menu ⋯ avec « Ajouter une personne » et « Heure prévue » n’avait pas de plan antérieur. Captures : `plan-*` et `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Aucun écran ajouté ; une modale d’heure (un champ, une action) et des lignes dans le menu ⋯ existant.
+- [x] R2 Menu ⋯ : trois entrées de plus au plus (Ajouter, Retirer par co-responsable, Heure prévue) ; au plus 6 lignes en pratique.
+- [x] R3 Aucun bloc nouveau : une sous-section « En avance » avec le titre de bloc existant.
+- [x] R4 Non concerné : « Retirer » une personne est une action simple, réversible (on la rajoute).
+- [x] R5 Mots courts : « Ajouter une personne », « Retirer Léa Gagné », « Heure prévue », « En avance ».
+- [x] R6 Espacements existants (8/12/16/24 px).
+- [x] R7 Cibles ≥ 44 px (lignes de verre, champ d’heure), texte ≥ 13 px sur les captures.
+- [x] R8 Rien d’affiché par défaut sans heure prévue : la sous-section « En avance » n’apparaît que si une tâche a une heure.
+- [x] R9 Aucune fonction retirée ; les trois entrées du menu ⋯ existantes sont conservées.
+- [x] R10 Captures plan et finales à 390 et 360 px dans ce dossier ; sans plan : menu ⋯ complet et modale d’heure (dit dans LISEZMOI).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle (ambre « en retard » existant).
+- [x] R13 ✕ de fermeture en haut à droite de la modale d’heure, comme les autres modales.
+- [x] R14 Verre existant (modale `cmpGlass`), aucun fond plein nouveau.
+- [x] R15 Flèches › et icônes existantes réutilisées.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : Réglages non modifiés.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèches de déroulement à droite des lignes du menu, comme les autres modales.
+- [x] R22 Séparateurs pleine largeur entre lignes d’une liste.
+- [x] R23 Mêmes boutons et flèches que le reste de l’app.
+- [x] R24 Un seul verre fort à la fois : aucun ajouté.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée ; rien à supprimer côté contrôles.
+- [x] R27 Champ d’heure natif (`input type="time"`) enregistré à la fin de la saisie, comme les délais d’escalade ; aucun éditeur nouveau.
+- [x] R28 Non concerné : aucune action destructrice ajoutée (retirer une personne ou l’heure se défait).
+- [x] R29 Composants partagés réutilisés (modale `mgModal`, lignes gr/gl, trow), aucun recopié.
+- [x] R30 Plan = captures de staging (plan-*), sans maquette séparée ; menu ⋯ complet et modale d’heure sans plan antérieur (dit dans LISEZMOI) ; final-* conformes à la demande.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun formulaire ajouté (un champ d’heure dans une modale).
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Non concerné : aucun bouton inactif ajouté (« Retirer l’heure prévue » seulement si une heure existe).
+- [x] R57 Vouvoiement : « Ajouter une personne », « Aucune tâche terminée avant son heure prévue. », aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : le partage et l’heure sont dans le menu ⋯ de la tâche, l’avance dans le Rapport du jour.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Réglage rare (heure prévue) rangé dans le menu ⋯ ; le rapport montre l’essentiel.
+- [x] F5 Ajout sans retrait : le menu ⋯ et la ligne d’avance « non calculée » restent (cette dernière seulement sans heure prévue).

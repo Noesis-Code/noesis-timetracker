@@ -125,6 +125,7 @@
 #tab-management .mgMT { font-size: 16px; overflow-wrap: anywhere; }
 #tab-management .mgModalBody { margin-top: 12px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #tab-management .mgModalBody .gl { margin-bottom: 0; }
+#tab-management .mgModalBody input.mgTime { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 12px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
 @media (max-width: 360px) {
   #tab-management .mgNH, #tab-management .mgNR { gap: 4px; }
   #tab-management .mgNH .mgNC { font-size: 11px; }
