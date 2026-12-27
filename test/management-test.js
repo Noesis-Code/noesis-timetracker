@@ -473,6 +473,21 @@ const T = makeCounter(); const assert = T.assert;
     assert(cc.prepare('SELECT COUNT(*) n FROM users WHERE id = ?').get(other.id).n === 1, 'les autres données restent dans la copie');
     cc.close();
     assert(has(other.id) === 1, 'base vivante intacte');
+    // Export du Rapport du jour : CSV (échappement, injection de formule, BOM) et vue imprimable.
+    const X = require('../public/js/management-export.js');
+    const meta = { act: 'Resto "Nord"', date: '2026-12-27', by: 'Direction' };
+    const M = { inc: [{ l: '=SOMME(A1)', who: 'Julie', site: 'S1', st: 'Bloquée : a;b\nc', dur: 3.5 }], done: [{ l: '+1', who: '@x', site: '', st: 'Faite', due: '09:00', done: '08:30' }], late: [{ l: '-t', who: 'Z', st: 'En retard', dl: 1.5 }], ahead: [{ l: 'ok', who: 'Z', st: 'En avance', dl: -0.5 }] };
+    const csv = X.toCsv(meta, M);
+    assert(csv.charCodeAt(0) === 0xFEFF, 'CSV : BOM UTF-8');
+    assert(X.safe('=1') === "'=1" && X.safe('+1') === "'+1" && X.safe('-1') === "'-1" && X.safe('@a') === "'@a" && X.safe('abc') === 'abc', 'CSV : préfixe apostrophe sur = + - @');
+    assert(csv.includes('"\'=SOMME(A1)"') && csv.includes('"\'+1"') && csv.includes('"\'@x"') && csv.includes('"\'-t"'), 'CSV : formules neutralisées');
+    assert(csv.includes('"Resto ""Nord"""') && csv.includes('"Bloquée : a;b\nc"'), 'CSV : guillemets doublés, retour à la ligne gardé entre guillemets');
+    assert(csv.includes('"Incident"') && csv.includes('"3,5"') && csv.includes('"Retard"') && csv.includes('"1,5"') && csv.includes('"-0,5"'), 'CSV : sections et durées/écarts (retard positif, avance négative)');
+    assert(csv.includes('Exporté par Direction') && X.rowsOf(M).length === 4 && X.rowsOf({}).length === 0, 'CSV : en-tête et nombre de lignes');
+    assert(X.fileName('2026-12-27', 'csv') === 'rapport-du-jour-2026-12-27.csv', 'nom de fichier du rapport');
+    const ph = X.toPrintHtml({ act: '<b>A</b>', date: 'd', by: 'Direction' }, { inc: [{ l: '<script>x</script>' }] });
+    assert(!ph.includes('<script>') && ph.includes('&lt;script&gt;') && ph.includes('&lt;b&gt;A'), 'vue imprimable : HTML échappé');
+    assert(X.toPrintHtml(meta, {}).includes('Aucun élément'), 'vue imprimable : état vide');
   } catch (e) {
     T.failed++; console.log('  FAIL exception : ' + (e && e.stack || e));
   } finally {
