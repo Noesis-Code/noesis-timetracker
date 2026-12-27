@@ -294,8 +294,8 @@ function applyOp(doc, r, me, op, b, userId) {
     if (!Array.isArray(list) || list.length > 10) return { error: bad(400, 'Personnes de la tâche invalides (10 au plus).') };
     const out = [];
     for (const id of list) {
-      const p = person(id);
-      if (!p || p.ancien) return { error: bad(400, 'Employé inexistant.') };
+      const p = person(id), kept = !!(prevCo && prevCo.includes(id)); // une personne déjà sur la tâche reste (même devenue ancien employé)
+      if (!p || (p.ancien && !kept)) return { error: bad(400, 'Employé inexistant.') };
       if (id === whoId || out.includes(id)) continue;
       if (!dir && !(prevCo && prevCo.includes(id)) && !assignable(p) && id !== me.id) return { error: bad(403, 'Un responsable n’assigne qu’aux membres de son équipe.') };
       out.push(id);
@@ -539,6 +539,7 @@ function detachAccount(activityId, userId) {
       const doc = parse(r.doc), hit = people(doc).filter((x) => x.uid === userId);
       if (!hit.length) return;
       hit.forEach((x) => { delete x.uid; x.ancien = true; x.ancienDate = day; });
+      if (Array.isArray(doc.T)) doc.T.forEach((t) => { if (isObj(t) && Array.isArray(t.co)) { t.co = t.co.filter((c) => !hit.some((x) => x.id === c)); if (!t.co.length) delete t.co; } }); // plus de partage avec un ancien employé
       db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), r.version + 1, now, r.userId, activityId);
     });
     db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND createdBy = ? AND usedAt IS NULL AND revokedAt IS NULL').run(new Date().toISOString(), activityId, userId);

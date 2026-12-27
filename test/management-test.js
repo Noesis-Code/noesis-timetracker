@@ -256,6 +256,15 @@ const T = makeCounter(); const assert = T.assert;
     const nt = await op(uR, { op: 'task.add', l: 'Commune', who: 'n2', co: ['n3'], due: future });
     assert(nt.status === 200 && nt.body.doc.T[nt.body.doc.T.length - 1].co[0] === 'n3' && nt.body.doc.T[nt.body.doc.T.length - 1].due === future, 'task.add : co et heure prévue');
     assert((await op(uR, { op: 'task.add', l: 'Hors', who: 'n2', co: ['n5'] })).status === 403, 'task.add : co hors équipe : 403');
+    // Ancien employé déjà en co : la Direction peut toujours enregistrer ; le détachement le retire des co.
+    const an0 = (await ent.c.get(q(B))).body, anD = an0.doc; anD.P.find((p) => p.id === 'n3').ancien = true; anD.T.find((t) => t.id === 20).co = ['n3'];
+    assert((await ent.c.put('/api/management', { activityId: B, doc: anD, baseVersion: an0.version })).status === 200, 'co : un ancien employé déjà présent ne bloque pas l’enregistrement');
+    assert((await op(ent, { op: 'task.co', id: 20, co: ['n3', 'n4'] })).status === 200, 'task.co : l’ancien déjà présent est conservé');
+    assert((await op(ent, { op: 'task.co', id: 20, co: ['n3', 'n4', 'n1'] })).status === 200 && (await op(ent, { op: 'task.co', id: 21, co: ['n3'] })).status === 400, 'task.co : un ancien ne s’ajoute pas');
+    const an1 = (await ent.c.get(q(B))).body.doc; an1.P.find((p) => p.id === 'n3').ancien = false; an1.P.find((p) => p.id === 'n3').uid = uA2.id;
+    db.prepare('UPDATE management_act_docs SET doc = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(an1), ent.id, B);
+    lib.detachAccount(B, uA2.id);
+    assert((await ent.c.get(q(B))).body.doc.T.every((t) => !(t.co || []).includes('n3')), 'detachAccount : retiré de tous les co');
 
     // Transfert du document avec la propriété : les 4 chemins qui changent activities.ownerId.
     const seedDoc = (actId, owner, doc) => db.prepare('INSERT OR REPLACE INTO management_act_docs (userId, activityId, doc, version, updatedAt) VALUES (?, ?, ?, 1, ?)').run(owner, actId, JSON.stringify(doc), new Date().toISOString());
