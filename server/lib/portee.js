@@ -95,6 +95,8 @@ function sansAcces(userId, activityId) {
   const s = scope(userId, id);
   return !s.all && s.roots.length === 0;
 }
+// Liste d'activités (lignes { id } ou clé `cle`) sans celles où le compte est limité à sa fiche d'employé.
+const sansFicheSeule = (userId, rows, cle) => rows.filter((r) => !sansAcces(userId, r[cle || 'id']));
 const estResponsable = (userId, activityId) => { const m = managed(userId, activityId); return m.all || m.roots.length > 0; };
 
 // Filtre commun : liste d'objets portant une clé de catégorie -> ne garde que ce que la portée couvre (null = « sans catégorie » : portée activité seulement).
@@ -317,4 +319,4 @@ function oublier(activityId, userId) {
   db.prepare('DELETE FROM activity_managers WHERE activityId = ? AND userId = ?').run(Number(activityId), userId);
 }
 
-module.exports = { sansAcces, croise, membresVisibles, successeur, exigerSuccesseur, oublier, peutLireTache, exigerModificationTache, estPartagee, peutEcrireTache, exigerEcritureTache, filterTasks, objectifVisible, exigerObjectif, ACTIVITE, AUCUNE, migrer, scope, managed, estResponsable, isActivityManager, filterByKey, checkChoice, membresDe, membres, ajouter, retirer, peutInviter, poserALAcceptation, levelOf, expand };
+module.exports = { sansAcces, sansFicheSeule, croise, membresVisibles, successeur, exigerSuccesseur, oublier, peutLireTache, exigerModificationTache, estPartagee, peutEcrireTache, exigerEcritureTache, filterTasks, objectifVisible, exigerObjectif, ACTIVITE, AUCUNE, migrer, scope, managed, estResponsable, isActivityManager, filterByKey, checkChoice, membresDe, membres, ajouter, retirer, peutInviter, poserALAcceptation, levelOf, expand };

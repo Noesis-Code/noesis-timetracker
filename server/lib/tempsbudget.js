@@ -18,7 +18,7 @@ function today() { return require('./dates').userToday(); }
 function objectifs() { return require('./objectifs'); } // chargé à l'appel (évite une dépendance circulaire)
 
 function userActivities(userId) {
-  return db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY a.name').all(userId);
+  return db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY a.name').all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id));
 }
 function inScope(userId, activityId) {
   const a = userActivities(userId).find((x) => x.id === Number(activityId));

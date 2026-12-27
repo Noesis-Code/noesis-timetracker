@@ -1,0 +1,46 @@
+# Lot « Ouverture depuis une notification et fiche d’employé seulement » Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = `origin/staging` avant le lot (`LISEZMOI.md`) ; l’ouverture depuis une notification n’a pas de plan visuel. Captures : `plan-*` et `final-*` (390 et 360 px). Aucun CSS ni écran nouveau ; tout est coché, la justification suit chaque règle.
+
+- [x] R1 Aucun écran ajouté.
+- [x] R2 Aucun menu touché.
+- [x] R3 Aucun bloc ajouté.
+- [x] R4 Non concerné : aucune action ajoutée.
+- [x] R5 Aucun libellé nouveau.
+- [x] R6 Espacements existants, aucun CSS touché.
+- [x] R7 Aucun contrôle ajouté ; écrans existants inchangés.
+- [x] R8 Rien d’affiché par défaut en plus : une activité en moins dans le sélecteur de l’employé.
+- [x] R9 Aucune fonction retirée : Team garde l’activité de l’employé.
+- [x] R10 Captures plan et finales à 390 et 360 px ; pas de plan pour l’ouverture depuis une notification (comportement, dit dans LISEZMOI).
+- [x] R11 Aucune couleur touchée.
+- [x] R12 Aucune couleur nouvelle.
+- [x] R13 Non concerné : aucune fermeture ajoutée.
+- [x] R14 Non concerné : aucun verre ajouté.
+- [x] R15 Non concerné : aucune icône ajoutée.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Non concerné : Réglages non modifiés.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Non concerné : aucune ligne à flèche ajoutée.
+- [x] R22 Non concerné : aucune liste ajoutée.
+- [x] R23 Non concerné : aucun bouton ajouté.
+- [x] R24 Aucun verre fort ajouté.
+- [x] R25 Aucune marque secondaire ajoutée.
+- [x] R26 Aucune fonction retirée.
+- [x] R27 Non concerné : aucun éditeur ajouté.
+- [x] R28 Non concerné : aucune action destructrice ajoutée.
+- [x] R29 Composants existants seulement (volet Team, sélecteur du chrono), rien de recopié.
+- [x] R30 Plan = captures de staging (plan-chrono-employe) ; pas de plan visuel pour l’ouverture depuis une notification (comportement sans écran nouveau, dit dans LISEZMOI) ; final-* conformes.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées.
+- [x] R48 Retirées de la règle : sans objet.
+- [x] R49 Retirées de la règle : sans objet.
+- [x] R50 Non concerné : aucun formulaire ajouté.
+- [x] R51 Non concerné : aucune liste ajoutée.
+- [x] R52 Non concerné : aucun bouton inactif ajouté.
+- [x] R57 Aucun texte nouveau visible ; aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : l’activité de l’employé relié reste dans Team seulement.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Non concerné : aucun réglage ajouté.
+- [x] F5 Ajout sans retrait de fonction : seule une activité sans accès disparaît des sélecteurs de l’employé.

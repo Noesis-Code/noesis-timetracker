@@ -70,7 +70,7 @@ function cleanFiles(raw) {
 }
 
 function activitiesOf(userId) {
-  return db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? ORDER BY a.name LIMIT 40').all(userId);
+  return db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? ORDER BY a.name LIMIT 40').all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id));
 }
 
 function tzOf(v) { return typeof v === 'string' && isValidTimezone(v) ? v : DEFAULT_TIMEZONE; }
@@ -185,7 +185,7 @@ function creerModeles(userId, parsed) {
 }
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 const ALLER = ['temps', 'graphique', 'modeles', 'nouveau_modele', 'objectifs', 'taches'];
-function member(userId, aid) { const id = Number(aid); return Number.isInteger(id) ? db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE a.id = ? AND m.userId = ?').get(id, userId) : null; }
+function member(userId, aid) { const id = Number(aid); return Number.isInteger(id) && !require('./portee').sansAcces(userId, id) ? db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE a.id = ? AND m.userId = ?').get(id, userId) : null; }
 function resolveCat(aid, wanted) {
   const w = String(wanted || '').trim().toLowerCase(); if (!w) return null;
   const poles = goals.categoriesForActivity(aid) || [];

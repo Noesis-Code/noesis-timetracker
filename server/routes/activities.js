@@ -50,6 +50,7 @@ function serializeActivity(a, userId) {
     confidential: membership ? !!membership.confidential : false,
     treeHidden: membership ? !!membership.treeHidden : false, // masquée de l'arbre des objectifs (personnel ; les objectifs restent)
     managementOn: membership ? !!membership.managementOn : false, // module Management activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les données restent si éteint)
+    ficheSeule: require('../lib/portee').sansAcces(userId, a.id), // employé relié (portée '-') : le client masque l'activité partout sauf dans Team (js/management.js)
     activityType: membership && membership.activityType ? membership.activityType : null, // 'perso' | 'salarie' | 'projet' ; null = pas encore choisi (personnel, un seul par activité)
     comptaOn: membership ? !!membership.comptaOn : false, // module Comptabilité activé pour cette activité (personnel, défaut allumé depuis le 19 déc. 2026 ; les écritures restent si éteint)
   };

@@ -25,6 +25,7 @@ const O = () => require('./objectifs');
 
 function member(userId, activityId) {
   const a = db.prepare('SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.id = ? AND a.active = 1').get(userId, Number(activityId));
+  if (a && require('./portee').sansAcces(userId, a.id)) throw err('Choisissez une de vos activités.', 403);
   if (!a) throw err('Choisissez une de vos activités.', 403);
   return a;
 }
@@ -85,7 +86,7 @@ function moyenneTaches(userId, activityId, today, cat) {
 // Tâches urgentes à venir, une période de 4 semaines par page : offset 0 = la période en cours, 1 = la suivante, etc. (jamais avant la période en cours).
 function urgentes(userId, offset, today) {
   const t = today || require('./dates').userToday(), off = Math.max(0, Math.min(26, Math.round(Number(offset) || 0))), cur = O().periodStartOf(t), start = addDays(cur, 28 * off), g = O().gridOf(start);
-  const ids = db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1').all(userId).map((x) => x.id);
+  const ids = db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1').all(userId).filter((x) => !require('./portee').sansAcces(userId, x.id)).map((x) => x.id);
   const weeks = [];
   for (let i = 0; i < 4; i += 1) {
     const ws = addDays(start, 7 * i), we = addDays(ws, 6), gw = O().gridOf(ws);

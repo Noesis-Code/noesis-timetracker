@@ -26,7 +26,7 @@ function tasksToday(userId, todayParam, dayParam) {
   const other = !all && day !== realToday;
   const today = day;
   const acts = db.prepare(`SELECT a.id, a.name, m.color FROM activities a JOIN activity_members m ON m.activityId = a.id
-    WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id`).all(userId); // ordre des activités dans l'application (même ordre que la liste des activités)
+    WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id`).all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id)); // ordre des activités dans l'application (même ordre que la liste des activités)
   if (!other) acts.forEach((a) => { try { require('./goalsoverload').rebalance(userId, a.id); } catch (e) { /* non bloquant */ } try { require('./goalsperiodlate').verifier(userId, a.id); } catch (e) { /* non bloquant */ } }); // rééquilibrage silencieux à l'ouverture de la liste (au plus 1 fois / 30 s / activité)
   const actIndex = new Map(acts.map((a, i) => [a.id, i])); const sharedActs = new Set(acts.filter((a) => db.prepare('SELECT COUNT(*) AS c FROM activity_members WHERE activityId = ?').get(a.id).c > 1).map((a) => a.id)); // activités partagées : le panneau de modification propose alors « Responsable »
   const todo = [], done = [], others = []; // others : tâches à faire confiées à un autre membre (tri « Responsable » seulement ; jamais comptées)
@@ -118,7 +118,7 @@ function tasksToday(userId, todayParam, dayParam) {
 // Archive de la vue Aujourd'hui : tâches faites des 7 derniers jours, TOUTES les activités de l'utilisateur (la liste de l'onglet Tâches, goalstasks.archivesForActivity, pour chaque activité),
 // la plus récente d'abord. Passé 7 jours, une tâche n'apparaît plus (verrouillée) mais reste en base : export des données, outil MCP lister_taches (statut terminees/toutes).
 function archiveAll(userId) {
-  const acts = db.prepare('SELECT a.id, a.name, m.color FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id').all(userId);
+  const acts = db.prepare('SELECT a.id, a.name, m.color FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id').all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id));
   const out = [];
   acts.forEach((a) => {
     const shared = db.prepare('SELECT COUNT(*) AS c FROM activity_members WHERE activityId = ?').get(a.id).c > 1;
@@ -138,7 +138,7 @@ function archiveAll(userId) {
 function daysRange(userId, from, to, activityId) {
   const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   if (!ok(from) || !ok(to) || to < from || (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000 > 42) return { days: [] };
-  const acts = db.prepare(`SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id`).all(userId)
+  const acts = db.prepare(`SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY m.position, a.id`).all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id))
     .filter((a) => !Number.isFinite(activityId) || a.id === activityId);
   const by = {};
   acts.forEach((a) => {

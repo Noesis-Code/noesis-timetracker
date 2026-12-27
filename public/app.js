@@ -12,7 +12,7 @@
   // ===================== ÉTAT / STOCKAGE PROFIL =====================
   var STORAGE_KEY = 'noesis_profile';
   var profile = null; // { id, name, color, theme }
-  var activitiesCache = [];
+  var activitiesCache = [], activitiesAll = []; /* activitiesAll : avec les activités en « fiche seulement » (Team) */
   var timerInterval = null;
   var timerStartMs = null;
   // Écart (ms) entre l'horloge du serveur et celle du téléphone, appris des réponses du chrono (serverNow) et gardé pour l'hors ligne. Corrige le chrono d'un téléphone en avance/en retard ; ignoré sous 5 s.
@@ -2794,6 +2794,8 @@
 
   function refreshActivities() {
     return api('GET', '/api/activities?userId=' + profile.id).then(function (acts) {
+      activitiesAll = acts;
+      acts = acts.filter(function (a) { return !(a && a.ficheSeule); }); // fiche d'employé seulement : masquée partout (TMT.getActivitiesCache) ; Team lit TMT.getAllActivities
       activitiesCache = acts;
       // 8 activités au plus (js/limites.js) : à la limite, « Ajouter une activité » n'est plus proposé ; rien n'est retiré.
       var limiteAtteinte = acts.length >= Limites.MAX_ACTIVITES;
@@ -2806,8 +2808,9 @@
       // dernière liste connue pour pouvoir quand même lancer un chrono.
       var cached = err && err.offline ? offlineStoreGet('activities') : null;
       if (!cached) throw err;
-      activitiesCache = cached;
-      return cached;
+      activitiesAll = cached;
+      activitiesCache = cached.filter(function (a) { return !(a && a.ficheSeule); });
+      return activitiesCache;
     });
   }
 
@@ -10718,6 +10721,7 @@
     // L'adresse est nettoyée tout de suite : un rechargement ultérieur ne doit
     // pas rejouer la même bascule.
     if (location.search.indexOf('notif=') !== -1) {
+      TMT.notifOpening = true; // js/modules.js#openFirstTab : ne pas rouvrir le premier volet par-dessus la cible (ouverture à froid)
       history.replaceState(null, '', location.pathname);
     }
 
@@ -10731,6 +10735,13 @@
     // Nouvel achat Trade Tracker (POST /api/trade-events -> push.js#notifyTradePurchase) : ouvre la page plein écran Trade Tracker.
     if (target === 'trade') {
       if (TMT.openTrade) { TMT.openTrade(); focusWhenReady('#tradePageTitle', 20); }
+      return;
+    }
+
+    // Management (?notif=management&activityId=N) : volet Team sur l'activité N si le module y est allumé pour la personne, sinon l'app s'ouvre normalement.
+    if (target === 'management') {
+      var mgId = notifIdParam(params, 'activityId');
+      refreshActivities().then(function () { if (TMT.management && TMT.management.openActivity && TMT.management.openActivity(mgId)) switchTab('management'); }, function () {});
       return;
     }
 
@@ -16999,6 +17010,7 @@
   window.TMT.setActivityPageSection = setActivityPageSection;
   window.TMT.getProfile = function () { return profile; };
   window.TMT.getActivitiesCache = function () { return activitiesCache; };
+  window.TMT.getAllActivities = function () { return activitiesAll; };
   window.TMT.getCurrentTheme = function () { return currentTheme; };
 
 })();
