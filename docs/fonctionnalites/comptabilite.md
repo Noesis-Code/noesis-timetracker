@@ -109,3 +109,7 @@ Tests : `test/fonctionnel-compta.js`. Écran : `public/js/compta.js`, `public/cs
 ## Rangée « Saisir » et menu des sous-pages (25 déc. 2026, demande de Gaspard)
 
 Sous l'en-tête (mois/activité), une seule rangée : le bouton « Saisir » à gauche (même action que l'ancien bouton de Saisies, présent sur toutes les sous-pages) et, à droite, un menu déroulant qui remplace la rangée d'onglets défilante : le bouton affiche la sous-page courante avec ▾, le panneau liste Accueil, Saisies, Journal, Résultats, Facturation, Budget (courante marquée) ; toucher ailleurs ou Échap referme. Mécanisme et classes du choix d'activité (.tasksFilterBtn/.tasksFilterPanel/.tasksChoice). Capital inchangé.
+
+## Balayage entre sous-pages et menu violet (27 déc. 2026, demande de Gaspard)
+
+Un balayage horizontal dans le volet change de sous-page dans l'ordre Accueil, Saisies, Journal, Résultats, Facturation, Budget (gauche = suivante, droite = précédente, sans boucle) : technique commune `TMT.slidePager` (comme Capital et Horaire), zone = toute la hauteur (`.comptaPages`), verrouillage d'axe commun. Pas de points de pagination (le menu les remplace). Sont exclus par le composant commun : champs de saisie, fenêtres ouvertes, rangées défilantes (`.comptaFiltersScroll`) ; le libellé du mois (R46) garde son propre geste. La page voisine n'est montrée que par son titre pendant le glissement. Le bouton du menu est violet plein (`--purple`, texte `--on-action`, comme `.cmpBtn`) hors Accueil, avec `aria-current`.
