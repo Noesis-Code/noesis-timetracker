@@ -422,6 +422,7 @@
     'Résultats': 'Results',
     // Outils de la Comptabilité (17 déc. 2026)
     'Outils': 'Tools', 'Comparer avec la période précédente': 'Compare with the previous period', 'Saisie rapide': 'Quick entry', 'Montant · fournisseur…': 'Amount · supplier…', 'Exporter': 'Export',
+    'Plage': 'Range', 'Pages': 'Pages', 'Format': 'Format', 'Mode': 'Mode', 'Un seul document': 'Single document', 'Documents séparés': 'Separate documents', 'Choisissez une page': 'Choose a page', 'Facturation': 'Invoicing', 'Budget': 'Budget', 'Ventes': 'Sales', 'Soumissions': 'Quotes', 'Le budget exporté est celui du mois où commence la plage.': 'The exported budget is for the month the range starts in.', 'Le PDF s’ouvre dans un onglet : choisissez Imprimer, puis Enregistrer en PDF.': 'The PDF opens in a tab: choose Print, then Save as PDF.', 'Autorisez l’ouverture de plusieurs pages pour ce site, puis réessayez.': 'Allow this site to open several pages, then try again.',
     'Sem.': 'Wk', 'préc.': 'prev.', 'Enregistré': 'Saved', 'avant taxes': 'before tax',
     'Période précédente': 'Previous period', 'Période suivante': 'Next period', 'Saisies du mois': 'Entries this month', 'Aucune saisie sur cette période.': 'No entries in this period.', 'Aucune écriture sur cette période.': 'No journal entries in this period.',
     'Autorisez l’ouverture de la page pour enregistrer en PDF.': 'Allow the page to open to save it as a PDF.',

@@ -4,8 +4,7 @@
  * Accès (15 déc. 2026, Gaspard) : AUCUN bouton dans la barre des volets ; une pilule (composant .tasksFilterRow de l'onglet Tâches, réduite à l'avatar + un bouton) en haut de l'onglet Objectifs
  * (pilule retirée le 23 déc. 2026 : plus aucun lien vers Objectifs dans l'écran).
  * Serveur : server/routes/compta.js (montants en cents, écritures jamais supprimées ni modifiées : l'annulation passe une écriture inverse). Fiche : docs/fonctionnalites/comptabilite.md.
- * Outils (17 déc. 2026, Gaspard) : pilule « Outils » posée à droite du « + » de la barre des volets (dans #tabbarSlot, mode « compta » de barre-volets.js) ; elle ouvre une carte : comparer avec la
- * période précédente (Jour, Sem., Période, Mois, Année : plage et ‹ › suivent ce choix, grille du serveur), saisie rapide, exports CSV / PDF / Journal (routes /api/compta/quick et /export).
+ * Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages, fenêtre « Exporter » (pages à cocher, PDF ou CSV, un seul document ou documents séparés ; route /api/compta/export/page). La pilule « Outils » (comparer, saisie rapide) est retirée.
  * Sous-pages (menu déroulant à droite de « Saisir », mécanisme du choix d'activité) : Accueil, Saisies, Journal, Résultats, Facturation (lot 7, js/compta-factures.js), Budget (lot 9, js/compta-budget.js). Composants communs : .cmpNav--sm (mois, R45/R46), TMT.ui.closeBtn, TMT.ui.confirm,
  * TMT.ui.addBtn, TMT.ui.dockEnregistrer (R50), .cmpSeg, .cmpBtn, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
@@ -53,7 +52,7 @@
   // 22 déc. 2026 : la Comptabilité est un volet à part, une seule page (Accueil, Saisies, Journal, Résultats) ; Revenu, Comptes et actifs, Partage vivent dans le volet Capital (js/capital.js, #tab-capital).
   var pagesHost = el('div', 'comptaPages'), pMain = el('div', 'comptaPanel');
   pagesHost.appendChild(pMain); root.appendChild(pagesHost);
-  var S = { rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, cmp: false, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
+  var S = { rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
   var lastKey = '';
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
   function hasAny() { return acts().length > 0; }
@@ -72,7 +71,7 @@
   var seq = 0;
   var GRANS = [['day', 'Jour'], ['week', 'Sem.'], ['period', 'Période'], ['month', 'Mois'], ['year', 'Année']];
   function curGran() { return S.gran || 'month'; } // le mois reste le défaut ; la plage (de X à Y) est calculée par le serveur (grille commune)
-  function qs(cmp) { return '?activityId=' + encodeURIComponent(S.act) + '&gran=' + curGran() + '&ref=' + S.ref + (cmp && S.cmp ? '&compare=1' : ''); }
+  function qs() { return '?activityId=' + encodeURIComponent(S.act) + '&gran=' + curGran() + '&ref=' + S.ref; }
   function rangeLabel(r) {
     var g = curGran();
     if (g === 'month') return monthLabel(r.from.slice(0, 7));
@@ -88,8 +87,8 @@
   function load() {
     if (S.act == null) { build(); return Promise.resolve(); }
     var n = ++seq; S.loading = true; S.error = '';
-    return Promise.all([call('GET', '/api/compta/summary' + qs(true)), call('GET', '/api/compta/journal' + qs()), call('GET', '/api/compta/results' + qs())]).then(function (r) {
-      if (n !== seq) return; S.summary = r[0]; S.journal = r[1]; S.results = r[2]; S.range = r[0].range; S.loading = false; build(); paintTools();
+    return Promise.all([call('GET', '/api/compta/summary' + qs()), call('GET', '/api/compta/journal' + qs()), call('GET', '/api/compta/results' + qs())]).then(function (r) {
+      if (n !== seq) return; S.summary = r[0]; S.journal = r[1]; S.results = r[2]; S.range = r[0].range; S.loading = false; build();
     }, function (e) { if (n !== seq) return; S.loading = false; S.error = e.message; build(); });
   }
 
@@ -115,6 +114,7 @@
     var bar = el('div', 'comptaBar');
     bar.appendChild(TMT.ui.addBtn(tr('Saisir'), function () { openForm(); }));
     bar.appendChild(pageMenu());
+    bar.appendChild(exportBtn());
     pMain.appendChild(bar);
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
@@ -212,19 +212,10 @@
     var s = S.summary, grid = el('div', 'comptaFigures');
     // Ventes et Résultat attendent le Bilan de fin de journée (à venir) : tant que les ventes sont à 0, le résultat n'est pas affiché (un résultat négatif serait trompeur).
     var noSales = !s.sales, later = tr('alimentées par le Bilan de fin de journée (à venir)');
-    var pv = s.prev; // comparaison (Outils) : « préc. X $ · +Y % » sous le montant, écart avec la plage précédente de même nature
-    function vs(now, before, abs) { // abs : montant affiché sans signe (taxes) ; l'écart se lit alors sur les valeurs absolues tant que le sens (à recouvrer / à remettre) ne change pas
-      if (!pv) return null;
-      if (abs && (now < 0) === (before < 0)) { now = Math.abs(now); before = Math.abs(before); }
-      var small = el('small'), pct = before ? Math.round((now - before) / Math.abs(before) * 100) : null;
-      small.appendChild(document.createTextNode(tr('préc.') + ' ' + money(before)));
-      if (pct != null) small.appendChild(el('span', 'comptaDelta', (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '\u00a0%')); // sur sa ligne : « préc. 2 100,00 $ » ne se coupe jamais
-      return small;
-    }
-    [['Ventes', money(s.sales), noSales ? later : '', vs(s.sales, pv && pv.sales)], ['Charges', money(s.expenses), tr('Achats de fournitures et charges'), vs(s.expenses, pv && pv.expenses)],
-      ['Résultat', noSales ? '—' : money(s.result), noSales ? tr('après les ventes du Bilan (à venir)') : '', noSales ? null : vs(s.result, pv && pv.result)],
-      [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', money(Math.abs(s.taxesDue)), tr('TPS + TVQ, net'), vs(s.taxesDue, pv && pv.taxesDue, true)]].forEach(function (f) {
-      var c = el('div', 'comptaFigure cmpGlass'); c.appendChild(el('span', null, tr(f[0]))); c.appendChild(el('b', null, f[1])); if (f[3]) c.appendChild(f[3]); else if (f[2]) c.appendChild(el('small', null, f[2])); grid.appendChild(c);
+    [['Ventes', money(s.sales), noSales ? later : ''], ['Charges', money(s.expenses), tr('Achats de fournitures et charges')],
+      ['Résultat', noSales ? '—' : money(s.result), noSales ? tr('après les ventes du Bilan (à venir)') : ''],
+      [s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', money(Math.abs(s.taxesDue)), tr('TPS + TVQ, net')]].forEach(function (f) {
+      var c = el('div', 'comptaFigure cmpGlass'); c.appendChild(el('span', null, tr(f[0]))); c.appendChild(el('b', null, f[1])); if (f[2]) c.appendChild(el('small', null, f[2])); grid.appendChild(c);
     });
     box.appendChild(grid);
     box.appendChild(el('p', 'cmpBlockTitle', tr('Vue d’ensemble')));
@@ -533,85 +524,85 @@
     });
   }
 
-  // ---------- Outils (17 déc. 2026) : pilule à droite du « + » + carte (comparer, saisie rapide, exporter) ----------
-  // La pilule vit dans #tabbarSlot (à la place de la pilule des volets repliée, mode « compta » de barre-volets.js) ; elle n'est affichée que dans l'écran Comptabilité, barre repliée.
-  var toolsOpen = false, tools = el('div', 'tabbarOutils'), toolsBtn = el('button', 'tabbarOutilsBtn'), card = el('div', 'comptaTools cmpGlass'), toolsSeg = el('div', 'cmpSeg'), qMsg = el('p', 'comptaDetailSub comptaToolsMsg'), qTimer = 0;
-  toolsBtn.type = 'button'; toolsBtn.setAttribute('aria-expanded', 'false'); toolsBtn.setAttribute('aria-controls', 'comptaToolsCard');
-  toolsBtn.setAttribute('aria-label', tr('Outils')); toolsBtn.setAttribute('title', tr('Outils'));
-  var toolIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); toolIcon.setAttribute('viewBox', '0 0 24 24'); toolIcon.setAttribute('aria-hidden', 'true'); toolIcon.setAttribute('class', 'tabbarOutilsIcon');
-  var toolPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); toolPath.setAttribute('d', 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'); toolIcon.appendChild(toolPath); toolsBtn.appendChild(toolIcon);
-  card.id = 'comptaToolsCard';
-  card.appendChild(el('p', 'cmpBlockTitle', tr('Comparer avec la période précédente')));
-  toolsSeg.setAttribute('role', 'group'); toolsSeg.setAttribute('aria-label', tr('Comparer avec la période précédente'));
-  GRANS.forEach(function (g) {
-    var b = el('button', '', tr(g[1])); b.type = 'button'; b.dataset.gran = g[0];
-    b.addEventListener('click', function () {
-      if (S.gran === g[0] && S.cmp) { S.gran = null; S.cmp = false; } // un second toucher retire la comparaison et ramène au mois
-      else { S.gran = g[0]; S.cmp = true; }
-      S.ref = S.range && S.range.from <= todayIso() && todayIso() <= S.range.to ? todayIso() : (S.range ? S.range.from : todayIso()); S.range = null;
-      paintTools(); load();
+  // ---------- Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages ; remplace la pilule « Outils » (comparer, saisie rapide, exporter) ----------
+  // Fenêtre : pages à cocher (la page courante d'avance), format PDF | CSV, mode « un seul document » | « documents séparés » (si plusieurs pages), plage de l'écran (le choix Jour / Sem. / Période / Mois / Année vit ici).
+  // Serveur : GET /api/compta/export/page (server/lib/compta-export.js). PDF = page imprimable ouverte dans un onglet (« Enregistrer en PDF » du navigateur) ; CSV = téléchargement.
+  var EXPORT_PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
+  var EXPORT_SUBS = [['ventes', 'Ventes'], ['achats', 'Achats'], ['soumissions', 'Soumissions'], ['clients', 'Clients']];
+  function exportBtn() {
+    var b = el('button', 'cmpEdit comptaExportBtn'); b.type = 'button'; b.setAttribute('aria-label', tr('Exporter')); b.setAttribute('title', tr('Exporter'));
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '22'); svg.setAttribute('height', '22');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M12 4v11M7 10l5 5 5-5M5 20h14'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(path); b.appendChild(svg); b.addEventListener('click', openExport); return b;
+  }
+  function exportUrl(ids, fmt) { return '/api/compta/export/page?activityId=' + encodeURIComponent(S.act) + '&pages=' + ids.join(',') + '&format=' + fmt + '&from=' + S.range.from + '&to=' + S.range.to; }
+  function openExport() {
+    if (S.act == null) return;
+    var m = modal(tr('Exporter')), E = { sel: {}, subs: {}, fmt: 'pdf', mode: 'one' }, msg = el('p', 'msg comptaMsg'), busy = false;
+    EXPORT_PAGES.forEach(function (p) { E.sel[p[0]] = p[0] === S.page; });
+    EXPORT_SUBS.forEach(function (p) { E.subs[p[0]] = true; });
+    function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
+    var go = el('button', 'cmpBtn cmpBtnInactif', tr('Exporter')); go.type = 'button'; go.disabled = true;
+    function seg(label, options, get, set) {
+      var s = el('div', 'cmpSeg'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', tr(label));
+      options.forEach(function (o) { var x = el('button', get() === o[0] ? 'on' : '', tr(o[1])); x.type = 'button'; x.setAttribute('aria-pressed', get() === o[0] ? 'true' : 'false'); x.addEventListener('click', function () { set(o[0]); paint(); }); s.appendChild(x); });
+      return s;
+    }
+    function check(label, get, set, sub) {
+      var row = el('label', 'activityEditRow activityEditVis' + (sub ? ' comptaExportSub' : '')); row.appendChild(el('span', null, tr(label)));
+      var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!get(); cb.setAttribute('role', 'switch'); sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(sw);
+      cb.addEventListener('change', function () { set(cb.checked); paint(); }); return row;
+    }
+    function paint() {
+      var b = m.body, n = ids().length; b.textContent = '';
+      b.appendChild(el('p', 'comptaDetailSub', S.range ? rangeLabel(S.range) : monthLabel(S.ref.slice(0, 7))));
+      b.appendChild(seg('Plage', GRANS, function () { return curGran(); }, function (g) { // la plage affichée dans l'écran suit ce choix (seul endroit où elle se règle : Jour, Sem., Période, Mois, Année)
+        S.gran = g === 'month' ? null : g; S.ref = S.range && S.range.from <= todayIso() && todayIso() <= S.range.to ? todayIso() : (S.range ? S.range.from : todayIso()); S.range = null; load().then(function () { if (m.veil.isConnected) paint(); });
+      }));
+      b.appendChild(el('p', 'cmpBlockTitle', tr('Pages')));
+      EXPORT_PAGES.forEach(function (p) {
+        b.appendChild(check(p[1], function () { return E.sel[p[0]]; }, function (v) { E.sel[p[0]] = v; }));
+        if (p[0] === 'facturation' && E.sel.facturation) EXPORT_SUBS.forEach(function (q) { b.appendChild(check(q[1], function () { return E.subs[q[0]]; }, function (v) { E.subs[q[0]] = v; }, true)); });
+      });
+      if (E.sel.budget) b.appendChild(el('p', 'comptaDetailSub', tr('Le budget exporté est celui du mois où commence la plage.')));
+      b.appendChild(el('p', 'cmpBlockTitle', tr('Format')));
+      b.appendChild(seg('Format', [['pdf', 'PDF'], ['csv', 'CSV']], function () { return E.fmt; }, function (v) { E.fmt = v; }));
+      if (E.fmt === 'pdf') b.appendChild(el('p', 'comptaDetailSub', tr('Le PDF s’ouvre dans un onglet : choisissez Imprimer, puis Enregistrer en PDF.')));
+      if (n > 1) { b.appendChild(el('p', 'cmpBlockTitle', tr('Mode'))); b.appendChild(seg('Mode', [['one', 'Un seul document'], ['sep', 'Documents séparés']], function () { return E.mode; }, function (v) { E.mode = v; })); }
+      b.appendChild(msg); b.appendChild(go);
+      go.disabled = !n || busy || !S.range; go.classList.toggle('cmpBtnInactif', go.disabled); go.textContent = tr(n ? 'Exporter' : 'Choisissez une page');
+      TMT.ui.dockEnregistrer(go, m.veil);
+    }
+    function save(url, name) {
+      return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(tr(d.error || 'Erreur.')); });
+        return r.blob();
+      }).then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      });
+    }
+    go.addEventListener('click', function () {
+      var list = ids(); if (!list.length || !S.range || busy) return; msg.textContent = '';
+      var parts = E.mode === 'sep' && list.length > 1 ? list.map(function (k) { return [k]; }) : [list], span = S.range.from + '_' + S.range.to;
+      if (E.fmt === 'pdf') { // une page imprimable par document, ouverte sur le geste ; si le navigateur bloque les suivantes, un message le dit
+        var blocked = 0;
+        parts.forEach(function (p) { var w = window.open(exportUrl(p, 'pdf'), '_blank'); if (!w) blocked++; else { try { w.opener = null; } catch (e) { /* ignoré */ } } });
+        if (blocked) { msg.textContent = tr('Autorisez l’ouverture de plusieurs pages pour ce site, puis réessayez.'); return; }
+        m.close(); return;
+      }
+      busy = true; go.disabled = true;
+      parts.reduce(function (chain, p) { return chain.then(function () { return save(exportUrl(p, 'csv'), 'compta-' + (p.length === 1 ? p[0] : 'pages') + '-' + span + '.csv'); }).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }); }, Promise.resolve())
+        .then(function () { busy = false; m.close(); }, function (er) { busy = false; msg.textContent = er && er.message ? er.message : tr('Connexion impossible. Réessayez.'); paint(); });
     });
-    toolsSeg.appendChild(b);
-  });
-  card.appendChild(toolsSeg);
-  card.appendChild(el('p', 'cmpBlockTitle', tr('Saisie rapide')));
-  var qRow = el('div', 'comptaQuick'), qIn = el('input'), qSend = el('button', 'cmpSend'), qBusy = false;
-  qIn.type = 'text'; qIn.placeholder = tr('Montant · fournisseur…'); qIn.maxLength = 120; qIn.autocomplete = 'off'; qIn.enterKeyHint = 'send'; qIn.setAttribute('aria-label', tr('Saisie rapide'));
-  qSend.type = 'button'; qSend.setAttribute('aria-label', tr('Ajouter')); qSend.disabled = true;
-  qIn.addEventListener('input', function () { qSend.disabled = !qIn.value.trim(); });
-  function say(txt) { qMsg.textContent = txt; clearTimeout(qTimer); if (txt) qTimer = setTimeout(function () { qMsg.textContent = ''; }, 6000); }
-  function sendQuick() {
-    var t = qIn.value.trim(); if (!t || qBusy || S.act == null) return;
-    qBusy = true; qSend.disabled = true;
-    call('POST', '/api/compta/quick', { activityId: S.act, text: t }).then(function (e) {
-      var ht = e.lines.filter(function (l) { return l.account === e.category; })[0];
-      qIn.value = ''; qBusy = false; say(tr('Enregistré') + ' : ' + e.supplier + ' · ' + money(ht ? ht.debit : e.total) + ' ' + tr('avant taxes'));
-      load();
-    }, function (er) { qBusy = false; qSend.disabled = !qIn.value.trim(); say(er.message); });
+    paint();
   }
-  qSend.addEventListener('click', sendQuick);
-  qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendQuick(); } });
-  qRow.appendChild(qIn); qRow.appendChild(qSend); card.appendChild(qRow); card.appendChild(qMsg);
-  card.appendChild(el('p', 'cmpBlockTitle', tr('Exporter')));
-  var exRow = el('div', 'comptaExport');
-  [['csv', 'CSV'], ['pdf', 'PDF'], ['journal', 'Journal']].forEach(function (f) {
-    var b = el('button', 'cmpBtn cmpBtnIdle', tr(f[1])); b.type = 'button'; b.addEventListener('click', function () { exportAs(f[0]); }); exRow.appendChild(b);
-  });
-  card.appendChild(exRow);
-  tools.appendChild(card); tools.appendChild(toolsBtn); (slotEl() || document.body).appendChild(tools);
-  function slotEl() { return document.getElementById('tabbarSlot'); }
-  // Export de la plage affichée : CSV et Journal en téléchargement (UTF-8 avec BOM, point-virgule), PDF = page imprimable ouverte dans un onglet (« Enregistrer en PDF »).
-  function exportAs(fmt) {
-    if (S.act == null || !S.range) return;
-    var url = '/api/compta/export?activityId=' + encodeURIComponent(S.act) + '&format=' + fmt + '&from=' + S.range.from + '&to=' + S.range.to;
-    if (fmt === 'pdf') { var w = window.open(url, '_blank'); if (!w) say(tr('Autorisez l’ouverture de la page pour enregistrer en PDF.')); else { try { w.opener = null; } catch (e) { /* ignoré */ } } return; }
-    fetch(url, { credentials: 'same-origin' }).then(function (r) {
-      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(tr(d.error || 'Erreur.')); });
-      return r.blob();
-    }).then(function (blob) {
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'compta-' + (fmt === 'csv' ? 'saisies' : 'journal') + '-' + S.range.from + '_' + S.range.to + '.csv';
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-    }, function (er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); });
-  }
-  function paintTools() {
-    toolsBtn.setAttribute('aria-expanded', toolsOpen ? 'true' : 'false'); tools.classList.toggle('open', toolsOpen);
-    Array.prototype.forEach.call(toolsSeg.children, function (b) { var on = S.cmp && curGran() === b.dataset.gran; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-  }
-  function setTools(v) { toolsOpen = !!v; paintTools(); }
-  toolsBtn.addEventListener('click', function () { setTools(!toolsOpen); });
-  document.addEventListener('pointerdown', function (e) { if (toolsOpen && !(e.target.closest && e.target.closest('.tabbarOutils'))) setTools(false); }); // un toucher ailleurs referme
-  document.addEventListener('keydown', function (e) { // Échap ferme la carte d'Outils (posé une seule fois) : seulement si elle est ouverte et qu'aucune autre fenêtre ne l'a déjà traité ; le focus revient au bouton Outils
-    if (e.key !== 'Escape' || e.defaultPrevented || !toolsOpen) return;
-    e.preventDefault(); setTools(false); try { toolsBtn.focus(); } catch (er) { /* bouton absent de l'écran */ }
-  });
-  document.addEventListener('tmt:barre', function () { setTools(false); }); // la barre des volets s'ouvre : la pilule lui cède la place
-  paintTools();
 
   // Ouverture du volet : (re)chargement ; l'état de la barre suit les activités.
   function onShow() { syncActs(); if (S.act != null) load(); }
   if (window.MutationObserver) {
     var was = root.classList.contains('hidden');
-    new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); if (h) setTools(false); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () { var h = root.classList.contains('hidden'); if (was && !h) onShow(); was = h; }).observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 
   // 23 déc. 2026 (Gaspard) : la pilule « Objectifs » (retour vers la vue Objectifs) est retirée ; le tiroir des volets suffit pour quitter l'écran.

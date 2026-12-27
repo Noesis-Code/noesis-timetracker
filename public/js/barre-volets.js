@@ -9,7 +9,7 @@
  * Trade Tracker est un onglet ajoutable : l'ajouter connecte le module « trade » (TMT.modules.setTrade).
  * 26 oct. 2026 (Émilien) : volet Horaire (module « horaire »).
  * 18 déc. 2026 (Émilien) : le profil (#whoami) et les réglages (#profileSettingsBtn) quittent la barre du haut : lignes « Profil » et « Réglages » en haut du tiroir (index.html), toujours présentes (plus de règle « profil seulement avec Communauté »).
- * 17 déc. 2026 (Gaspard) : dans l'écran Comptabilité, la pilule « Outils » (js/compta.js) occupe l'emplacement (mode « compta »), à droite du « + » qui garde sa place. */
+ * 27 déc. 2026 (Gaspard) : la pilule « Outils » de l'écran Comptabilité (mode « compta ») est retirée ; l'export est une icône dans l'écran (js/compta.js). */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
@@ -140,8 +140,7 @@
     var kind = actionKind(), nShown = visibleOrder().length;
     publishSlot(); paintMods();
     var bl =btnOf('bilan'), graph = !barOpen && !!bl && bl.classList.contains('active') && !!byId('tabbarGraph'); // volet Graphique : ses réglages (activité, temps, mesure) prennent la place de la pilule repliée
-    var outils = !barOpen && shown(byId('tab-compta')) && !!slot.querySelector('.tabbarOutils'); // écran Comptabilité (js/compta.js) : sa pilule « Outils » prend la place de la pilule repliée, à droite du « + »
-    var mode = barOpen ? 'pill' : graph ? 'graph' : outils ? 'compta' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
+    var mode = barOpen ? 'pill' : graph ? 'graph' : kind === 'tasks' ? 'compose' : kind === 'tree' ? 'edit' : 'none';
     if (slot.getAttribute('data-mode') !== mode) slot.setAttribute('data-mode', mode);
     setCls(document.documentElement, 'barOpen', barOpen);
     if (fab.getAttribute('aria-expanded') !== String(barOpen)) { fab.setAttribute('aria-expanded', String(barOpen)); fab.setAttribute('aria-label', tr(barOpen ? 'Fermer' : 'Modules')); } // le « + » devient ✕ : « Fermer »

@@ -1,0 +1,47 @@
+﻿Accueil (du 2026-12-01 au 2026-12-31)
+Indicateur;Valeur
+Ventes;1584,56
+Charges;75,00
+Résultat;1509,56
+Taxes à remettre;226,07
+Saisies;6
+
+Saisies (du 2026-12-01 au 2026-12-31)
+Date;Type;Libellé;Fournisseur;Compte;Montant avant taxes;TPS;TVQ;Total;Paiement;Facture;Statut
+2026-12-24;Vente;Facture F-2026-001 — Boulangerie Les Délices inc.;Boulangerie Les Délices inc.;;;;;1419,44;;;Valide
+2026-12-25;Achat;Staples;Staples;6400 Fournitures;45,00;2,25;4,49;51,74;À payer;Absente;Valide
+2026-12-26;Vente;Facture F-2026-002 — Client Deux;Client Deux;;;;;114,98;;;Valide
+2026-12-26;Charge;'+SUM(1);'+SUM(1);6300 Assurance;30,00;1,50;2,99;34,49;Payée le 2026-12-26;Absente;Valide
+2026-12-27;Vente;Facture F-2026-003 — Boulangerie Les Délices inc.;Boulangerie Les Délices inc.;;;;;287,44;;;Valide
+2026-12-27;Encaissement;Encaissements du jour;;;;;;250,00;;;Valide
+
+Journal (du 2026-12-01 au 2026-12-31)
+Date;Écriture;Compte;Nom du compte;Débit;Crédit
+2026-12-24;Facture F-2026-001 — Boulangerie Les Délices inc.;1100;Comptes clients;1419,44;
+2026-12-24;Facture F-2026-001 — Boulangerie Les Délices inc.;4000;Ventes;;1234,56
+2026-12-24;Facture F-2026-001 — Boulangerie Les Délices inc.;2200;TPS à remettre;;61,73
+2026-12-24;Facture F-2026-001 — Boulangerie Les Délices inc.;2210;TVQ à remettre;;123,15
+2026-12-25;Staples;6400;Fournitures;45,00;
+2026-12-25;Staples;1300;TPS à recouvrer;2,25;
+2026-12-25;Staples;1310;TVQ à recouvrer;4,49;
+2026-12-25;Staples;2100;Fournisseurs;;51,74
+2026-12-26;Facture F-2026-002 — Client Deux;1100;Comptes clients;114,98;
+2026-12-26;Facture F-2026-002 — Client Deux;4000;Ventes;;100,00
+2026-12-26;Facture F-2026-002 — Client Deux;2200;TPS à remettre;;5,00
+2026-12-26;Facture F-2026-002 — Client Deux;2210;TVQ à remettre;;9,98
+2026-12-26;'+SUM(1);6300;Assurance;30,00;
+2026-12-26;'+SUM(1);1300;TPS à recouvrer;1,50;
+2026-12-26;'+SUM(1);1310;TVQ à recouvrer;2,99;
+2026-12-26;'+SUM(1);2100;Fournisseurs;;34,49
+2026-12-26;Paiement — +SUM(1);2100;Fournisseurs;34,49;
+2026-12-26;Paiement — +SUM(1);1010;Banque;;34,49
+2026-12-27;Paiement — Facture F-2026-001;1010;Banque;1419,44;
+2026-12-27;Paiement — Facture F-2026-001;1100;Comptes clients;;1419,44
+2026-12-27;Facture F-2026-003 — Boulangerie Les Délices inc.;1100;Comptes clients;287,44;
+2026-12-27;Facture F-2026-003 — Boulangerie Les Délices inc.;4000;Ventes;;250,00
+2026-12-27;Facture F-2026-003 — Boulangerie Les Délices inc.;2200;TPS à remettre;;12,50
+2026-12-27;Facture F-2026-003 — Boulangerie Les Délices inc.;2210;TVQ à remettre;;24,94
+2026-12-27;Encaissements du jour;1010;Banque;200,00;
+2026-12-27;Encaissements du jour;1020;Caisse;50,00;
+2026-12-27;Encaissements du jour;1030;Encaissements à rapprocher;;250,00
+Total;;;;3612,02;3612,02

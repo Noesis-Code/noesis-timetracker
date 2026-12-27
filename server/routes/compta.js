@@ -5,6 +5,7 @@
 const express = require('express');
 const { requireAuth } = require('../lib/session');
 const c = require('../lib/compta');
+const x = require('../lib/compta-export');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -76,6 +77,20 @@ router.get('/compta/export', (req, res) => {
     const body = fmt === 'csv' ? c.exportSaisies(req.userId, req.aid, r) : c.exportJournal(req.userId, req.aid, r);
     res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="compta-' + (fmt === 'csv' ? 'saisies' : 'journal') + '-' + r.from + '_' + r.to + '.csv"').send(body);
   } catch (e) { res.status(500).json({ error: 'Erreur du serveur.' }); }
+});
+
+// Export d'une ou de plusieurs pages (27 déc. 2026) : pages = liste d'identifiants (home, saisies, journal, resultats, ventes, achats, soumissions, clients, budget), format = csv | pdf ;
+// plusieurs pages = UN seul document (sections). Les documents séparés = un appel par page (client). Même plage que l'écran, mêmes gardes que /compta/export.
+router.get('/compta/export/page', (req, res) => {
+  const r = rangeOfReq(req); if (!r) return bad(res, BAD_RANGE);
+  const ids = x.parsePages(req.query.pages); if (!ids) return bad(res, 'Pages invalides.');
+  const fmt = req.query.format;
+  if (!['csv', 'pdf'].includes(fmt)) return bad(res, 'Format invalide (csv ou pdf).');
+  try {
+    res.set('Cache-Control', 'no-store');
+    if (fmt === 'pdf') return res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'").type('html').send(x.htmlOf(ids, req.userId, req.aid, r));
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="compta-' + (ids.length === 1 ? ids[0] : 'pages') + '-' + r.from + '_' + r.to + '.csv"').send(x.csvOf(ids, req.userId, req.aid, r));
+  } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 
 router.post('/compta/entries', (req, res) => {

@@ -415,7 +415,7 @@ const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r
 const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
-function exportSaisies(userId, aid, r) {
+function saisiesRows(userId, aid, r) {
   const rows = [['Date', 'Type', 'Libellé', 'Fournisseur', 'Compte', 'Montant avant taxes', 'TPS', 'TVQ', 'Total', 'Paiement', 'Facture', 'Statut']];
   entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
     const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
@@ -424,15 +424,17 @@ function exportSaisies(userId, aid, r) {
     rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + ACCOUNTS[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
       inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
   });
-  return csv(rows);
+  return rows;
 }
-function exportJournal(userId, aid, r) {
+const exportSaisies = (userId, aid, r) => csv(saisiesRows(userId, aid, r));
+function journalRows(userId, aid, r) {
   const rows = [['Date', 'Écriture', 'Compte', 'Nom du compte', 'Débit', 'Crédit']];
   let d = 0, c = 0;
   entriesIn(userId, aid, r).forEach((e) => e.lines.forEach((l) => { d += l.debit; c += l.credit; rows.push([e.date, e.label, l.account, ACCOUNTS[l.account], l.debit ? dec(l.debit) : '', l.credit ? dec(l.credit) : '']); }));
   rows.push(['Total', '', '', '', dec(d), dec(c)]);
-  return csv(rows);
+  return rows;
 }
+const exportJournal = (userId, aid, r) => csv(journalRows(userId, aid, r));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 // Page HTML sobre pour « Enregistrer en PDF » du navigateur (aucune bibliothèque PDF installée, aucune dépendance ajoutée). Aucun script, aucune ressource externe.
 function exportPage(userId, aid, r, title) {
@@ -455,5 +457,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
