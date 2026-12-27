@@ -281,6 +281,7 @@ app.use('/api', require('./routes/compta')); // module « Comptabilité » (entr
 app.use('/api', require('./routes/compta-factures')); // Comptabilité, lot 7 : clients, factures, soumissions (server/lib/compta-factures.js)
 app.use('/api', require('./routes/compta-versements')); // Comptabilité, lot 8 : versements à soi d'un Projet (journal + revenu provisoire de Capitale)
 app.use('/api', require('./routes/compta-budget')); // Comptabilité, lot 9 : budget par catégorie, prévu contre réel, trésorerie prévue, seuil de rentabilité (estimations calculées du journal)
+app.use('/api', require('./routes/compta-banque')); // Comptabilité, T06 : rapprochement bancaire par CSV (lignes de relevé locales, correspondances proposées, chaque ligne validée par l'utilisateur)
 app.use('/api', require('./routes/patrimoine')); // volet Capital : comptes et actifs personnels, partage Total / Pourcentages (consentement daté)
 app.use('/api', require('./routes/trade2')); // module « Trade » (Trade 2, lot 1 : portefeuille, positions, achats, historique ; refusé si inactif : modulegate.js)
 app.use('/api', require('./routes/connexions')); // couche commune des connexions (OAuth/PKCE, jetons chiffrés, retrait réel) ; fournisseur fictif seulement : server/lib/connexions/
