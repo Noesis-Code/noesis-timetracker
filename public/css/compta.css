@@ -68,11 +68,18 @@
 
 
 /* T03 : écriture manuelle (fenêtre) et pied du Journal. Débit et crédit côte à côte (2 colonnes), compte et « Retirer » empilés si l'espace manque : rien ne déborde à 360 px. */
-.comptaJournalFoot { display: flex; flex-wrap: wrap; gap: 8px; }
-.comptaJournalFoot > .cmpBtn { flex: 1 1 0; min-width: 140px; }
+.comptaJournalFoot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* T04 : trois boutons empilés à pleine largeur, même hauteur, libellé sur une ligne */
+.comptaJournalFoot > .cmpBtn { width: 100%; min-height: 44px; white-space: nowrap; }
 .comptaManLines { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .comptaManLine { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0; }
 .comptaManHead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; }
 .comptaManHead > .comptaField { flex: 1 1 180px; min-width: 0; }
 .comptaManAmts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-width: 0; }
 .comptaManAmts input { text-align: right; }
+
+/* T04 : fenêtre « Soldes de départ » en lecture seule : tableau plus large, nom de compte à la ligne par mot, bouton Annuler toujours entièrement visible. */
+.comptaOpenBody { padding-bottom: 16px; }
+.comptaOpenBody > * { flex-shrink: 0; }
+.comptaOpenBody .comptaEntry { margin-bottom: 0; padding: 12px 8px; }
+.comptaOpenBody .comptaLn { gap: 6px; }
+.comptaOpenBody .comptaLn > :first-child { overflow-wrap: break-word; }

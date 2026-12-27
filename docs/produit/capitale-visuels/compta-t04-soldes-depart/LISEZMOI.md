@@ -1,0 +1,9 @@
+# Comptabilité — T04 Soldes de départ (27 déc. 2026)
+
+Tâche T04 de `docs/compta/feuille-de-route.md` (demande explicite d'Émilien). Feu vert général d'Émilien sur Capitale relayé par Gaspard.
+
+Livré : écriture d'ouverture « Soldes de départ » (`POST` et `GET /api/compta/opening-balances`) : comptes de bilan du plan effectif (1xxx, 2xxx, 3xxx hors 3000), montant = solde normal du compte, Capital 3000 calculé par le serveur (crédit ou débit selon l'écart, sans ligne si zéro), une seule écriture active par activité (annulation par écriture inverse, puis nouvelle saisie possible). Refusés : 4xxx/5xxx/6xxx, 3000, comptes de taxes (« Les soldes de taxes se saisissent par écriture manuelle datée dans la période »), soldes anormaux (à saisir par écriture manuelle), compte inconnu ou masqué, doublons, montants invalides, 0 ou 51 lignes, mois verrouillé. 1100 et 2100 permis, sans lien avec les factures ni les achats. Bouton « Soldes de départ » au pied du Journal (trois boutons empilés), fenêtre à ✕ avec Actif / Passif / Capitaux propres, capital calculé en direct, lecture seule et « Annuler les soldes de départ » avec confirmation.
+
+Vérifié par le testeur : 56 sorties d'une activité sans soldes de départ identiques à staging ; avant/après une ouverture (datée avant tout, début de période, mois courant) summary, results, taxes, budget et prévu contre réel identiques (seul le solde bancaire de la trésorerie change, attendu) ; capital recalculé à la main. Deux ajustements pour garder les sorties identiques : le compteur « Saisies » du résumé et le premier mois du budget ignorent les ouvertures. Captures 390 et 360 px (16), refaites après correction des défauts visuels à 360 px ; aucun débordement. Écart connu : ✕ de 32 px (composant commun). Traitement « à valider par un comptable ».
+
+Checklist R1–R30, R44–R52, F1–F5 : composants existants seulement, aucune couleur nouvelle, vouvoiement R57, aucun texte légal. R30 : plan = captures ci-dessus.

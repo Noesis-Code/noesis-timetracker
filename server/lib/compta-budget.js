@@ -59,7 +59,7 @@ function amountOf(bal, month, account) {
   return account[0] === '4' ? x.credit - x.debit : x.debit - x.credit;
 }
 function firstMonth(userId, aid) {
-  const r = db.prepare('SELECT MIN(date) AS d FROM compta_entries WHERE userId = ? AND activityId = ?').get(userId, aid);
+  const r = db.prepare('SELECT MIN(date) AS d FROM compta_entries WHERE userId = ? AND activityId = ? AND type != \'ouv\'').get(userId, aid);
   return r && r.d ? r.d.slice(0, 7) : null;
 }
 // Les trois mois complets qui précèdent `month`, sans remonter avant le premier mois de saisies : { months, n }.

@@ -374,6 +374,43 @@ function createManual(userId, aid, b) {
   return tx(() => view(loadEntry(userId, aid, insertEntry(userId, aid, { date: b.date, label, source: 'saisie', type: 'man' }, lines))));
 }
 
+// ----- Soldes de départ (T04, 27 déc. 2026) : UNE écriture d'ouverture « Soldes de départ » (type « ouv », source « saisie » : annulable par écriture inverse comme toute saisie, jamais modifiée ni supprimée) -----
+// body : { activityId, date, lines: [{ account, amount }] } ; amount = cents entiers > 0 = solde NORMAL du compte (actif, 3100 et 3500 : débit ; passif et autres capitaux : crédit). Un solde anormal (négatif) est REFUSÉ : saisissez une écriture manuelle datée.
+// Seuls les comptes de bilan (1xxx, 2xxx, 3xxx) du plan effectif non masqués, hors 3000 (Capital, calculé ici : jamais fourni par le client) et hors comptes de taxes 1300 / 1310 / 2200 / 2210 (un solde de taxes doit entrer dans le rapport TPS/TVQ de la période : écriture manuelle datée dans la période).
+// 1100 (clients) et 2100 (fournisseurs) sont permis mais ne sont liés à AUCUNE facture ni achat. Jamais de ligne 4xxx / 5xxx / 6xxx : ventes, charges, résultat, budget, seuil et taxes de période restent identiques (figures(), results() et le budget ne lisent que 4xxx / 5xxx / 6xxx et les taxes).
+const OPEN_MAX_LINES = 50, OPEN_TAX = ['1300', '1310', '2200', '2210'], OPEN_DEBIT_EQUITY = ['3100', '3500'];
+function openingActive(userId, aid) {
+  return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY id DESC LIMIT 1').get(userId, aid, 'ouv', 'saisie');
+}
+function createOpening(userId, aid, b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => !['activityId', 'date', 'lines'].includes(k))) fail(400, 'Champ inconnu.');
+  if (!isDate(b.date)) fail(400, 'Date invalide.');
+  if (!Array.isArray(b.lines) || b.lines.length < 1 || b.lines.length > OPEN_MAX_LINES) fail(400, 'Indiquez de 1 à ' + OPEN_MAX_LINES + ' soldes.');
+  const plan = planOf(userId, aid), seen = new Set(), lines = [];
+  let d = 0, c = 0;
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).some((k) => !['account', 'amount'].includes(k))) fail(400, 'Ligne invalide.');
+    if (typeof l.account !== 'string' || !/^\d{4}$/.test(l.account)) fail(400, 'Compte inconnu ou masqué.');
+    if (l.account[0] >= '4') fail(400, 'Seuls les comptes de bilan (1xxx, 2xxx, 3xxx) reçoivent un solde de départ : les produits et les charges n’en ont pas.', 'compte_resultat');
+    if (l.account === '3000') fail(400, 'Le Capital (3000) est calculé : ne le saisissez pas.', 'capital_calcule');
+    if (OPEN_TAX.includes(l.account)) fail(400, 'Les soldes de taxes se saisissent par écriture manuelle datée dans la période.', 'compte_taxe');
+    if (!plan.names[l.account] || plan.hidden.has(l.account)) fail(400, 'Compte inconnu ou masqué.');
+    if (seen.has(l.account)) fail(400, 'Un compte ne figure qu’une fois.');
+    seen.add(l.account);
+    if (!Number.isInteger(l.amount) || l.amount <= 0 || l.amount > MAX_CENTS) fail(400, 'Montant invalide : un nombre de cents entier supérieur à 0 (un solde anormal se saisit par écriture manuelle).');
+    const debit = l.account[0] === '1' || OPEN_DEBIT_EQUITY.includes(l.account);
+    if (debit) d += l.amount; else c += l.amount;
+    lines.push({ account: l.account, debit: debit ? l.amount : 0, credit: debit ? 0 : l.amount });
+  }
+  assertOpen(userId, aid, b.date);
+  if (d !== c) lines.push({ account: '3000', debit: c > d ? c - d : 0, credit: d > c ? d - c : 0 }); // Capital d'équilibre : crédit si les actifs dépassent, débit sinon
+  return tx(() => {
+    if (openingActive(userId, aid)) fail(409, 'Des soldes de départ existent déjà : annulez-les avant d’en saisir d’autres.', 'ouverture_existe');
+    return view(loadEntry(userId, aid, insertEntry(userId, aid, { date: b.date, label: 'Soldes de départ', source: 'saisie', type: 'ouv' }, lines)));
+  });
+}
+function getOpening(userId, aid) { const e = openingActive(userId, aid); return e ? view(e) : null; }
+
 // Paiement d'un achat / d'une charge : écriture liée D 2100 / C 1010.
 function payEntry(userId, aid, id, date) {
   const e = loadEntry(userId, aid, id);
@@ -490,7 +527,7 @@ function figures(userId, aid, r) {
   const sales = Object.keys(m).filter((a) => a[0] === '4').reduce((s, a) => s + net(m, a, 'c'), 0); // 4000 et, le cas échéant, les produits personnalisés (T02)
   const expenses = Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
   const taxesDue = taxFigures(m).total.net; // négatif = à recouvrer
-  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, r.from, r.to, 'saisie', 'pay').n;
+  const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type NOT IN (?, ?)').get(userId, aid, r.from, r.to, 'saisie', 'pay', 'ouv').n; // les soldes de départ (T04) ne comptent pas comme une saisie
   const month = r.from.slice(0, 7);
   return { month, range: r, sales, expenses, result: sales - expenses, taxesDue, entries, lock: month === r.to.slice(0, 7) && isLocked(userId, aid, month) };
 }
@@ -539,7 +576,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
@@ -585,5 +622,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
