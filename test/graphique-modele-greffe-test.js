@@ -18,7 +18,7 @@ ok(!/st\.model/.test(corps('clampTr')), 'défilement : mêmes bornes avec et san
 ok(/st\.model \? \[ZMIN, ZMAX\]/.test(corps('clampLs')), 'zoom du temps d\'un modèle : libre (ZMIN à ZMAX), aucune borne par fréquence');
 const sc = fs.readFileSync(require('path').join(__dirname, '../public/js/scenarios.js'), 'utf8');
 ok(/Prudent: 'var\(--danger\)', 'Réaliste': 'var\(--text\)', Ambitieux: 'var\(--good\)'/.test(sc), 'Bas = rouge, Moyen = ligne blanche (couleur du texte), Haut = vert (couleurs sémantiques existantes)');
-ok(/class=\\"otZone\\"/.test(src) && /zone\(kM, kH, 'var\(--good\)'\) \+ zone\(kM, kB, 'var\(--danger\)'\)/.test(src), 'zones translucides vert (Moyen→Haut) et rouge (Moyen→Bas) dessinées par chronoPaint du moteur');
+ok(/class="otZone"/.test(src) && /zone\(kM, kH, 'var\(--good\)'\) \+ zone\(kM, kB, 'var\(--danger\)'\)/.test(src), 'zones translucides vert (Moyen→Haut) et rouge (Moyen→Bas) dessinées par chronoPaint du moteur');
 ok(/da > 0 && !st\.model/.test(corps('chronoPaint')), 'un modèle : pas de points');
 ok(!/st\.model/.test(corps('bindGestures')), 'gestes : un seul chemin pour le graphique et le modèle (aucune variante modèle dans bindGestures)');
 ok(/mode = py >= geo\.Lc - 4 \? 'dates' : \(st\.pw > \.5 && px >= geo\.xR && py > 10 \? 'valeurs'/.test(corps('bindGestures')), 'glisser sur l\'axe des ordonnées (zone à droite de geo.xR) = zoom/échelle verticale : même zone et même code qu\'au graphique existant');
