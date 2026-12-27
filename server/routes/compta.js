@@ -133,6 +133,8 @@ router.post('/compta/entries', (req, res) => {
   if (supplierRef === null) return bad(res, 'N° de facture du fournisseur invalide (40 caractères au plus).');
   handle(res, () => c.createEntry(req.userId, req.aid, { type: b.type, date: b.date, supplier, category: b.category, amount: b.amount, taxMode: b.taxMode, tpsNo, tvqNo, paid: b.paid, receipt: !!b.receipt, dueDate: hasDue ? b.dueDate : null, supplierRef }));
 });
+// Écriture manuelle (T03) : { activityId, date, label, lines: [{ account, debit, credit }] } ; validation stricte dans c.createManual (champs inconnus refusés, totaux jamais fournis par le client).
+router.post('/compta/manual-entries', (req, res) => handle(res, () => c.createManual(req.userId, req.aid, req.body)));
 // Liste des achats (factures à payer) de l'activité, avec statut calculé par le serveur : apayer | retard | payee (les annulés sont exclus).
 router.get('/compta/achats', (req, res) => handle(res, () => c.listAchats(req.userId, req.aid)));
 router.get('/compta/achats/:id', (req, res) => { const id = /^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null; if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => c.achat(req.userId, req.aid, id)); });

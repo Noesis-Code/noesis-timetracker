@@ -67,3 +67,12 @@
 .comptaFileAside { color: var(--text-light); padding: 0 4px; }
 
 
+/* T03 : écriture manuelle (fenêtre) et pied du Journal. Débit et crédit côte à côte (2 colonnes), compte et « Retirer » empilés si l'espace manque : rien ne déborde à 360 px. */
+.comptaJournalFoot { display: flex; flex-wrap: wrap; gap: 8px; }
+.comptaJournalFoot > .cmpBtn { flex: 1 1 0; min-width: 140px; }
+.comptaManLines { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.comptaManLine { display: flex; flex-direction: column; gap: 8px; padding: 12px; min-width: 0; }
+.comptaManHead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; }
+.comptaManHead > .comptaField { flex: 1 1 180px; min-width: 0; }
+.comptaManAmts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; min-width: 0; }
+.comptaManAmts input { text-align: right; }

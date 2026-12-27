@@ -292,7 +292,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -307,10 +307,12 @@
     var byDay = {}; es.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().forEach(function (d) {
       var grp = el('section', 'comptaDay'); grp.appendChild(el('p', 'cmpBlockTitle', dayLabel(d)));
-      byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); c.appendChild(linesTable(e)); grp.appendChild(c); });
+      byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); if (e.type === 'man') c.appendChild(el('p', 'comptaDetailSub', tr('Manuelle'))); c.appendChild(linesTable(e)); grp.appendChild(c); });
       box.appendChild(grp);
     });
-    var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); box.appendChild(pc); // T02 : accès discret, en bas du Journal
+    var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); // T02 : accès discret, en bas du Journal
+    var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
+    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(pc); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -457,13 +459,13 @@
     }
     if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
     else if (!e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
-      var cx = el('button', 'cmpBtn cmpBtnDanger', tr('Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
+      var man = e.type === 'man', cx = el('button', 'cmpBtn cmpBtnDanger', tr(man ? 'Annuler l’écriture' : 'Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
-        TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr('Annuler la saisie') }).then(function (ok) {
+        TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr(man ? 'Annuler l’écriture' : 'Annuler la saisie') }).then(function (ok) {
           if (ok) done(call('POST', '/api/compta/entries/' + e.id + '/cancel', { activityId: S.act }));
         });
       });
-      m.body.appendChild(cx); m.body.appendChild(el('p', 'comptaDetailSub', tr('Une saisie enregistrée ne se supprime pas : l’annulation passe une écriture inverse, datée et signée.')));
+      m.body.appendChild(cx); m.body.appendChild(el('p', 'comptaDetailSub', tr(man ? 'Une écriture enregistrée ne se supprime pas : l’annulation passe une écriture inverse, datée et signée.' : 'Une saisie enregistrée ne se supprime pas : l’annulation passe une écriture inverse, datée et signée.')));
     }
   }
 
@@ -564,6 +566,67 @@
         if (failed) openDetail(failed, tr('La saisie est enregistrée, mais la facture n’a pas pu être envoyée. Touchez Importer pour réessayer.'));
         return p;
       }, function (e) { msg.textContent = e.message; save.disabled = false; });
+    });
+  }
+
+  // ---------- Écriture manuelle (T03, 27 déc. 2026) : date, libellé, 2 à 20 lignes (compte du plan effectif, débit OU crédit) ; le serveur refuse tout déséquilibre et tout mois verrouillé ----------
+  function openManual() {
+    if (S.act == null) return;
+    var m = modal(tr('Écriture manuelle')), msg = el('p', 'msg comptaMsg'), choices = [];
+    var F = { date: todayIso(), label: '', lines: [{ account: '', debit: '', credit: '' }, { account: '', debit: '', credit: '' }] };
+    var b = el('div', 'comptaFormFields'), list = el('div', 'comptaManLines'), tot = el('div', 'comptaFacts'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer'));
+    save.type = 'button'; save.disabled = true; m.body.appendChild(b); m.body.appendChild(msg);
+    function sums() { var d = 0, c = 0; F.lines.forEach(function (l) { d += toCents(l.debit) || 0; c += toCents(l.credit) || 0; }); return { d: d, c: c }; }
+    function lineOk(l) { var d = toCents(l.debit) || 0, c = toCents(l.credit) || 0; return !!l.account && (d > 0) !== (c > 0); }
+    function missing() { // « Il manque : … »
+      var w = [], t = sums();
+      if (!F.label.trim()) w.push('libellé');
+      if (!F.date) w.push('date');
+      if (!F.lines.every(lineOk)) w.push('comptes et montants');
+      else if (t.d !== t.c) w.push('équilibre');
+      return w.length ? tr('Il manque') + ' : ' + w.map(tr).join(', ') : '';
+    }
+    function refresh() {
+      var w = missing(), t = sums(); save.textContent = w || tr('Enregistrer'); save.disabled = !!w; save.classList.toggle('cmpBtnInactif', !!w);
+      tot.textContent = '';
+      [[tr('Total débits'), t.d], [tr('Total crédits'), t.c], [tr('Écart'), Math.abs(t.d - t.c)]].forEach(function (k) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', k[0])); r.appendChild(el('b', null, money(k[1]))); tot.appendChild(r); });
+    }
+    function amount(l, key, label, other) { // un seul côté par ligne : saisir l'un vide l'autre
+      var w = el('label', 'comptaField'), i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.placeholder = '0,00'; i.value = l[key]; i.maxLength = 14;
+      i.addEventListener('input', function () { l[key] = i.value; if (i.value.trim()) { l[other] = ''; if (l.inputs[other]) l.inputs[other].value = ''; } refresh(); });
+      l.inputs[key] = i; w.appendChild(el('span', 'comptaFieldLabel', tr(label))); w.appendChild(i); return w;
+    }
+    function paint() {
+      list.textContent = '';
+      F.lines.forEach(function (l, k) {
+        var card = el('div', 'comptaManLine cmpGlass'), head = el('div', 'comptaManHead'), sel = el('select'), f = el('label', 'comptaField');
+        sel.setAttribute('aria-label', tr('Compte') + ' ' + (k + 1));
+        sel.appendChild(el('option', null, tr('Choisir un compte'))).value = '';
+        choices.forEach(function (a) { var o = el('option', null, a.number + ' ' + tr(a.name)); o.value = a.number; sel.appendChild(o); });
+        sel.value = l.account; sel.addEventListener('change', function () { l.account = sel.value; refresh(); });
+        f.appendChild(el('span', 'comptaFieldLabel', tr('Compte') + ' ' + (k + 1))); f.appendChild(sel); head.appendChild(f);
+        if (F.lines.length > 2) { var rm = el('button', 'cmpBtn cmpBtnIdle', tr('Retirer')); rm.type = 'button'; rm.setAttribute('aria-label', tr('Retirer la ligne') + ' ' + (k + 1)); rm.addEventListener('click', function () { F.lines.splice(k, 1); paint(); }); head.appendChild(rm); }
+        card.appendChild(head);
+        var amts = el('div', 'comptaManAmts'); l.inputs = {}; amts.appendChild(amount(l, 'debit', 'Débit', 'credit')); amts.appendChild(amount(l, 'credit', 'Crédit', 'debit')); card.appendChild(amts);
+        list.appendChild(card);
+      });
+      if (F.lines.length < 20) { var add = el('button', 'cmpBtn cmpBtnIdle', tr('+ Ajouter une ligne')); add.type = 'button'; add.addEventListener('click', function () { F.lines.push({ account: '', debit: '', credit: '' }); paint(); }); list.appendChild(add); }
+      refresh();
+    }
+    call('GET', '/api/compta/accounts?activityId=' + encodeURIComponent(S.act)).then(function (d) {
+      applyPlan(d); choices = d.accounts.filter(function (a) { return !a.hidden; }).sort(function (x, y) { return x.number < y.number ? -1 : 1; });
+      var df = el('label', 'comptaField'), di = el('input'); di.type = 'date'; di.value = F.date; di.addEventListener('change', function () { F.date = di.value; refresh(); });
+      df.appendChild(el('span', 'comptaFieldLabel', tr('Date'))); df.appendChild(di); b.appendChild(df);
+      var lf = el('label', 'comptaField'), li = el('input'); li.type = 'text'; li.maxLength = 80; li.autocomplete = 'off'; li.addEventListener('input', function () { F.label = li.value; refresh(); });
+      lf.appendChild(el('span', 'comptaFieldLabel', tr('Libellé'))); lf.appendChild(li); b.appendChild(lf);
+      b.appendChild(list); b.appendChild(tot); paint();
+    }, function (er) { msg.textContent = er.message; });
+    m.body.appendChild(save);
+    TMT.ui.dockEnregistrer(save, m.veil); // R50
+    save.addEventListener('click', function () {
+      save.disabled = true; msg.textContent = '';
+      call('POST', '/api/compta/manual-entries', { activityId: S.act, date: F.date, label: F.label.trim(), lines: F.lines.map(function (l) { return { account: l.account, debit: toCents(l.debit) || 0, credit: toCents(l.credit) || 0 }; }) })
+        .then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
   }
 

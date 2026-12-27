@@ -348,6 +348,32 @@ function createEntry(userId, aid, b) {
   });
 }
 
+// ----- Écriture manuelle (T03, 27 déc. 2026) : type « man », source « saisie » (donc annulable par écriture inverse comme toute saisie, jamais modifiée ni supprimée) -----
+// body : { date, label, lines: [{ account, debit, credit }] } (cents entiers, UN seul côté > 0 par ligne, 2 à 20 lignes). Comptes du plan EFFECTIF de l'activité, non masqués (un compte masqué reste lisible dans les anciennes écritures).
+// Tous les comptes sont permis, y compris 1010, 1100, 2100 : une écriture manuelle sur 1100 (clients) ou 2100 (fournisseurs) n'est liée à AUCUNE facture ni achat (elle ne change ni leur statut ni leurs soldes de facture).
+const MAN_MAX_LINES = 20;
+const manLabel = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 80 && !/[\u0000-\u001f\u007f<>]/.test(v) ? v.trim() : null);
+function createManual(userId, aid, b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => !['activityId', 'date', 'label', 'lines'].includes(k))) fail(400, 'Champ inconnu.');
+  if (!isDate(b.date)) fail(400, 'Date invalide.');
+  const label = manLabel(b.label);
+  if (!label) fail(400, 'Le libellé doit compter de 1 à 80 caractères, sans caractère de contrôle ni < >.');
+  if (!Array.isArray(b.lines) || b.lines.length < 2 || b.lines.length > MAN_MAX_LINES) fail(400, 'Une écriture compte de 2 à ' + MAN_MAX_LINES + ' lignes.');
+  const plan = planOf(userId, aid), lines = [];
+  let d = 0, c = 0;
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).some((k) => !['account', 'debit', 'credit'].includes(k))) fail(400, 'Ligne comptable invalide.');
+    const debit = l.debit === undefined ? 0 : l.debit, credit = l.credit === undefined ? 0 : l.credit;
+    if (typeof l.account !== 'string' || !plan.names[l.account] || plan.hidden.has(l.account)) fail(400, 'Compte inconnu ou masqué.');
+    if (!Number.isInteger(debit) || !Number.isInteger(credit) || debit < 0 || credit < 0 || debit > MAX_CENTS || credit > MAX_CENTS) fail(400, 'Montant invalide.');
+    if ((debit > 0) === (credit > 0)) fail(400, 'Chaque ligne porte un montant au débit OU au crédit, supérieur à 0.');
+    d += debit; c += credit; lines.push({ account: l.account, debit, credit });
+  }
+  if (d !== c) fail(400, 'Écriture déséquilibrée : débits et crédits doivent être égaux.', 'desequilibre');
+  assertOpen(userId, aid, b.date);
+  return tx(() => view(loadEntry(userId, aid, insertEntry(userId, aid, { date: b.date, label, source: 'saisie', type: 'man' }, lines))));
+}
+
 // Paiement d'un achat / d'une charge : écriture liée D 2100 / C 1010.
 function payEntry(userId, aid, id, date) {
   const e = loadEntry(userId, aid, id);
@@ -513,7 +539,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
@@ -559,5 +585,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
