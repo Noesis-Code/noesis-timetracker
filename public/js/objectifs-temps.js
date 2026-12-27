@@ -304,6 +304,11 @@
       return out;
     }
     var tEnd = Math.min(c.pos(0), c.xR); // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
+    if (st.model && lrows.length > 1) { // zones translucides entre la ligne du milieu (Moyen) et celles du haut (verte) et du bas (rouge) : même moteur, pas de rendu propre au modèle
+      var kM = -1, kH = -1, kB = -1; c.L2.forEach(function (Lk, k) { var T = TMT.scenarios.TONE; if (Lk.L.color === T['Réaliste']) kM = k; else if (Lk.L.color === T.Ambitieux) kH = k; else if (Lk.L.color === T.Prudent) kB = k; });
+      var zone = function (kA, kZ, col) { if (kA < 0 || kZ < 0) return ''; var a = lrows.map(function (r) { return r.x + ',' + c.yS(r.v[kA] || 0); }), z = lrows.map(function (r) { return r.x + ',' + c.yS(r.v[kZ] || 0); }).reverse(); return '<polygon class="otZone" points="' + a.concat(z).join(' ') + '" style="fill:' + col + '" opacity=".16"/>'; };
+      out += zone(kM, kH, 'var(--good)') + zone(kM, kB, 'var(--danger)');
+    }
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (lrows.length < 2) return;
       var lastAll = lrows[lrows.length - 1];
@@ -311,7 +316,7 @@
     });
     var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
     var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
-    if (da > 0) c.L2.forEach(function (Lk, k) { rows.forEach(function (r) { if (r.x < c.pL || r.x > c.xR) return; out += '<circle class="otDot" cx="' + r.x + '" cy="' + c.yS(r.v[k] || 0) + '" r="4" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + da + '"/>'; }); });
+    if (da > 0 && !st.model) c.L2.forEach(function (Lk, k) { rows.forEach(function (r) { if (r.x < c.pL || r.x > c.xR) return; out += '<circle class="otDot" cx="' + r.x + '" cy="' + c.yS(r.v[k] || 0) + '" r="4" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + da + '"/>'; }); });
     return out;
   }
   function placeTip() { // fenêtre de détails d'une barre ou du repère (mode Lignes) : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
@@ -952,7 +957,7 @@
         if (rel) { var rr = SC.courbePas(m, i, { pasJ: SC.BASE_J[st.scale], uJ: SC.BASE_J[base], dLo: 0, dHi: hz, max: 500, aff: st.scale }); if (!rr.pts) return; rr.pts.forEach(function (q) { if (q.v != null && q.d <= hz + 1e-6) pts.push({ y: 0, d: Math.round(q.d), own: q.v, id: null }); }); }
         else { var nom = TMT.boucle.tracee(SC.vue(m, i)), r = SC.calcul(SC.vue(m, i)), sr = nom && r.series[nom]; if (!sr) return; var ds = TMT.boucle.dates(sr.length, new Date(st.today * DAY).toISOString().slice(0, 10)); sr.forEach(function (v, k) { if (v == null) return; var q = ds[k].split('-'); pts.push({ y: 0, d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, own: v, id: null }); }); }
         if (!pts.length) return;
-        by['mod' + mi + '_' + i] = { id: 'mod' + mi + '_' + i, name: (plusieurs ? (m.nom || '') + ' · ' : '') + SC.etiq(x.nom), color: SC.TONE[x.nom] || TONES[(mi + i) % TONES.length], ann: {}, pr: pts, tot: pts.length, kind: 'mod' };
+        by['mod' + mi + '_' + i] = { id: 'mod' + mi + '_' + i, name: (plusieurs ? (m.nom || '') + ' · ' : '') + SC.etiq(x.nom), sc: x.nom, color: SC.TONE[x.nom] || TONES[(mi + i) % TONES.length], ann: {}, pr: pts, tot: pts.length, kind: 'mod' };
       });
     });
   }

@@ -150,7 +150,7 @@
   // Une phrase par scénario : [{ nom, texte }] ('' sans seuil). Un modèle sans scénario nommé n'a qu'une phrase, sans nom.
   function phrases(m) { return liste(m).map(function (s, i) { return { nom: s.nom, texte: phrase(vue(m, i)) }; }); }
   // Mini-graphique d'un modèle (carte de la Bibliothèque) : les courbes de ses scénarios sur une échelle commune ; Prudent rouge, Réaliste blanc, Ambitieux vert (jetons --danger, --text, --good).
-  var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--partial)', Ambitieux: 'var(--good)' };
+  var TONE = { Prudent: 'var(--danger)', 'Réaliste': 'var(--text)', Ambitieux: 'var(--good)' };
   function mini(m) {
     var W = 120, H = 56, ser = [], lo = Infinity, hi = -Infinity;
     var d0 = m.donnees || {}, avecRel = d0.relation != null && String(d0.relation).trim() !== '', pasJ = BASE_J[baseDe(m)], duree = Math.max(1, d0.mois || 18);
