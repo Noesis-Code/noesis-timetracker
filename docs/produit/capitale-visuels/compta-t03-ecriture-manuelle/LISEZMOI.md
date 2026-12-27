@@ -1,0 +1,9 @@
+# Comptabilité — T03 Écriture de journal manuelle (27 déc. 2026)
+
+Tâche T03 de `docs/compta/feuille-de-route.md` (demande explicite d'Émilien). Feu vert général d'Émilien sur Capitale relayé par Gaspard.
+
+Livré : type d'écriture « Manuelle » (`POST /api/compta/manual-entries`) ; boutons « Écriture manuelle » et « Plan comptable » en bas du Journal (pas de bouton flottant) ; fenêtre à ✕ : date, libellé, 2 à 20 lignes débit ou crédit (compte du plan effectif non masqué), totaux et écart en direct, Enregistrer bloqué tant que déséquilibré (« Il manque : … »). Refus serveur : déséquilibre, une ligne, débit et crédit sur la même ligne, montant non entier ou ≤ 0, compte inconnu ou masqué, champ inconnu, libellé ou date invalides, mois verrouillé. Annulation par écriture inverse (journal immuable), double annulation refusée ; comme pour toutes les saisies, l'inverse d'une écriture d'un mois verrouillé est datée d'aujourd'hui. Tous les comptes sont permis, y compris 1010, 1100 et 2100 ; les écritures sur 1100 et 2100 ne sont liées à aucune facture ni achat.
+
+Vérifié par le testeur : 29 sorties d'une activité sans écriture manuelle identiques à staging, une vente manuelle comptée une fois (Résultats, taxes), annulation remet tout à zéro, aucun double compte au Budget. Captures 390 et 360 px (20) : pied du Journal, fenêtre vide, équilibrée, déséquilibrée, 20 lignes, détail, annulation ; aucun débordement. Écarts mineurs connus : ✕ de 32 px (composant commun) ; « Retirer » passe sur sa ligne à 360 px ; le détail d'une écriture manuelle n'affiche pas la marque « Manuelle » (visible au Journal). Traitement comptable « à valider par un comptable ».
+
+Checklist R1–R30, R44–R52, F1–F5 : composants existants seulement, aucune couleur nouvelle, vouvoiement R57, aucun texte légal. R30 : plan = captures ci-dessus.
