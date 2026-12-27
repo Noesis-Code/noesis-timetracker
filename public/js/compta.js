@@ -324,8 +324,8 @@
     line(tr('Résultat'), r.result, true);
     box.appendChild(card);
     if (!r.sales) box.appendChild(el('p', 'comptaDetailSub', tr('Les ventes sont alimentées par le Bilan de fin de journée (à venir).')));
+    taxBlock(box); // T01 (27 déc. 2026) : taxes perçues, récupérables et net de la plage
     // Prévu contre réel (24 déc. 2026) : sous les chiffres, charges budgétées de la plage ; le bloc n'apparaît que s'il y en a (rien d'ajouté sinon).
-    taxBlock(box);
     if (TMT.comptaBudget && TMT.comptaBudget.renderReelBlock) TMT.comptaBudget.renderReelBlock(box, { act: function () { return S.act; }, query: function () { return qs().replace(/^\?activityId=[^&]*/, ''); }, el: el, tr: tr, money: money, call: call });
   }
 
