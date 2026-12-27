@@ -214,6 +214,58 @@ const T = makeCounter(); const assert = T.assert;
     const newUid = JSON.parse(JSON.stringify(g5.doc)); newUid.P[3].uid = uX.id;
     assert((await ent.c.put('/api/management', { activityId: B, doc: newUid, baseVersion: g5.version + 1 })).status === 400, 'nouvel uid non membre : toujours 400');
 
+    // Tâches partagées (co) et heure prévue (due / doneAt / aheadH).
+    const sd0 = (await ent.c.get(q(B))).body, sd = sd0.doc, future = new Date(Date.now() + 3 * 36e5).toISOString();
+    sd.PERM.act.check = 1; sd.PERM.act.reassign = 0;
+    sd.T.push({ id: 20, l: 'Inventaire', site: 's1', who: 'n2', co: ['n3'], st: 'todo', due: future }, { id: 21, l: 'Vitrine', site: 's1', who: 'n3', st: 'todo' });
+    const badPut = async (mut, label) => { const d = JSON.parse(JSON.stringify(sd)); mut(d.T.find((t) => t.id === 20)); assert((await ent.c.put('/api/management', { activityId: B, doc: d, baseVersion: sd0.version })).status === 400, label); };
+    await badPut((t) => { t.co = ['zz']; }, 'co : employé inexistant : 400');
+    await badPut((t) => { t.co = ['n3', 'n3']; }, 'co : doublon : 400');
+    await badPut((t) => { t.co = ['n2']; }, 'co : le responsable de la tâche ne s’ajoute pas à lui-même : 400');
+    await badPut((t) => { t.co = Array.from({ length: 11 }, (_, i) => 'n' + i); }, 'co : plus de 10 personnes : 400');
+    await badPut((t) => { t.co = 'n3'; }, 'co : pas un tableau : 400');
+    await badPut((t) => { t.due = 'pas une date'; }, 'due : format invalide : 400');
+    await badPut((t) => { t.due = '1999-01-01T00:00:00Z'; }, 'due : hors bornes : 400');
+    assert((await ent.c.put('/api/management', { activityId: B, doc: sd, baseVersion: sd0.version })).status === 200, 'Direction : tâche partagée avec heure prévue enregistrée');
+    const vSam = (await uA2.c.get(q(B))).body.doc, vJulie = (await uA.c.get(q(B))).body.doc;
+    assert(vSam.T.some((t) => t.id === 20) && vSam.T.some((t) => t.id === 21) && vJulie.T.some((t) => t.id === 20) && !vJulie.T.some((t) => t.id === 21), 'Acteur : voit les tâches dont il est responsable OU co-responsable');
+    assert(vSam.P.some((p) => p.id === 'n2' && Object.keys(p).sort().join() === 'id,n,site'), 'Acteur : le nom du responsable d’une tâche partagée reste visible');
+    assert((await uR.c.get(q(B))).body.doc.T.some((t) => t.id === 20), 'Responsable : voit la tâche partagée de son équipe');
+    assert((await op(uV, { op: 'task.set', id: 20, st: 'done' })).status === 403, 'Visionneur hors tâche : 403');
+    assert((await op(uA2, { op: 'task.assign', id: 20, who: 'n3' })).status === 403, 'co-assigné : ne réassigne pas (403)');
+    assert((await op(uA2, { op: 'task.co', id: 20, co: [] })).status === 403 && (await op(uA, { op: 'task.co', id: 20, co: [] })).status === 403, 'Acteur (co ou responsable de la tâche) : ne modifie pas les personnes (403)');
+    assert((await op(uA2, { op: 'task.due', id: 20, due: '' })).status === 403, 'Acteur : ne change pas l’heure prévue (403)');
+    assert((await op(uA, { op: 'task.set', id: 21, st: 'done' })).status === 403, 'Acteur hors responsable et co : 403');
+    const scO = await op(uA2, { op: 'task.set', id: 20, st: 'done' });
+    const t20 = scO.body.doc.T.find((t) => t.id === 20);
+    assert(scO.status === 200 && t20.st === 'done' && t20.who === 'n2' && typeof t20.doneAt === 'string' && t20.aheadH >= 2.9 && t20.aheadH <= 3, 'co-assigné : coche la tâche, doneAt et aheadH (≈ 3 h) posés par le serveur');
+    const sr = await op(uA2, { op: 'task.set', id: 20, st: 'todo' });
+    assert(!('doneAt' in sr.body.doc.T.find((t) => t.id === 20)) && !('aheadH' in sr.body.doc.T.find((t) => t.id === 20)), 'décochée : doneAt et aheadH retirés');
+    assert((await op(ent, { op: 'task.due', id: 21, due: 'xx' })).status === 400, 'task.due invalide : 400');
+    assert((await op(uR, { op: 'task.due', id: 21, due: new Date(Date.now() - 36e5).toISOString() })).status === 200, 'Responsable : fixe une heure prévue');
+    const late21 = await op(uA2, { op: 'task.set', id: 21, st: 'done' });
+    assert(!('aheadH' in late21.body.doc.T.find((t) => t.id === 21)) && late21.body.doc.T.find((t) => t.id === 21).doneAt, 'terminée après l’heure prévue : pas d’avance');
+    const ca = await op(uR, { op: 'task.co', id: 21, co: ['n2', 'n2'] });
+    assert(ca.status === 200 && JSON.stringify(ca.body.doc.T.find((t) => t.id === 21).co) === '["n2"]', 'Responsable : ajoute une personne de son équipe (doublon ignoré)');
+    assert((await op(uR, { op: 'task.co', id: 21, co: ['n2', 'n5'] })).status === 403, 'Responsable : personne hors équipe sur co : 403');
+    assert((await op(uR, { op: 'task.co', id: 21, co: ['n2', 'n1'] })).status === 200, 'Responsable : peut se compter lui-même');
+    assert((await op(ent, { op: 'task.co', id: 21, co: ['n2', 'n5'] })).status === 200, 'Direction : co sur tout le site');
+    assert((await op(ent, { op: 'task.co', id: 21, co: ['n2', 'zz'] })).status === 400, 'co : employé inexistant : 400');
+    const ra = await op(ent, { op: 'task.assign', id: 21, who: 'n2' });
+    assert(ra.status === 200 && JSON.stringify(ra.body.doc.T.find((t) => t.id === 21).co) === '["n5"]', 'réassignation : le nouveau responsable quitte la liste co');
+    const nt = await op(uR, { op: 'task.add', l: 'Commune', who: 'n2', co: ['n3'], due: future });
+    assert(nt.status === 200 && nt.body.doc.T[nt.body.doc.T.length - 1].co[0] === 'n3' && nt.body.doc.T[nt.body.doc.T.length - 1].due === future, 'task.add : co et heure prévue');
+    assert((await op(uR, { op: 'task.add', l: 'Hors', who: 'n2', co: ['n5'] })).status === 403, 'task.add : co hors équipe : 403');
+    // Ancien employé déjà en co : la Direction peut toujours enregistrer ; le détachement le retire des co.
+    const an0 = (await ent.c.get(q(B))).body, anD = an0.doc; anD.P.find((p) => p.id === 'n3').ancien = true; anD.T.find((t) => t.id === 20).co = ['n3'];
+    assert((await ent.c.put('/api/management', { activityId: B, doc: anD, baseVersion: an0.version })).status === 200, 'co : un ancien employé déjà présent ne bloque pas l’enregistrement');
+    assert((await op(ent, { op: 'task.co', id: 20, co: ['n3', 'n4'] })).status === 200, 'task.co : l’ancien déjà présent est conservé');
+    assert((await op(ent, { op: 'task.co', id: 20, co: ['n3', 'n4', 'n1'] })).status === 200 && (await op(ent, { op: 'task.co', id: 21, co: ['n3'] })).status === 400, 'task.co : un ancien ne s’ajoute pas');
+    const an1 = (await ent.c.get(q(B))).body.doc; an1.P.find((p) => p.id === 'n3').ancien = false; an1.P.find((p) => p.id === 'n3').uid = uA2.id;
+    db.prepare('UPDATE management_act_docs SET doc = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(an1), ent.id, B);
+    lib.detachAccount(B, uA2.id);
+    assert((await ent.c.get(q(B))).body.doc.T.every((t) => !(t.co || []).includes('n3')), 'detachAccount : retiré de tous les co');
+
     // Transfert du document avec la propriété : les 4 chemins qui changent activities.ownerId.
     const seedDoc = (actId, owner, doc) => db.prepare('INSERT OR REPLACE INTO management_act_docs (userId, activityId, doc, version, updatedAt) VALUES (?, ?, ?, 1, ?)').run(owner, actId, JSON.stringify(doc), new Date().toISOString());
     const owns = (actId) => (db.prepare('SELECT userId FROM management_act_docs WHERE activityId = ?').all(actId).map((r) => r.userId)).join();

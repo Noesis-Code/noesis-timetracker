@@ -27,6 +27,29 @@ function get(userId, activityId) {
 // document partiel reste accepté) ; les références doivent exister et la hiérarchie ne doit pas boucler. Renvoie un message d'erreur ou null.
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const str = (x, min, max) => typeof x === 'string' && x.trim().length >= min && x.length <= max;
+// Instant ISO (UTC, posé par le client pour l'heure prévue `due`, par le serveur pour `doneAt`), borné à 2000-2099.
+const isoOk = (x) => { if (typeof x !== 'string' || x.length > 40) return false; const m = Date.parse(x); return !isNaN(m) && m >= Date.UTC(2000, 0, 1) && m < Date.UTC(2100, 0, 1); };
+const hasCo = (t, id) => !!id && Array.isArray(t.co) && t.co.includes(id);
+// Fin d'une tâche : doneAt (instant) et, si terminée avant l'heure prévue, aheadH (heures d'avance, 0,1 près) ; effacés si la tâche n'est plus terminée.
+function setAhead(t) {
+  delete t.aheadH;
+  if (!isoOk(t.due) || !isoOk(t.doneAt)) return;
+  const h = Math.round((Date.parse(t.due) - Date.parse(t.doneAt)) / 36e5 * 10) / 10;
+  if (h > 0) t.aheadH = h;
+}
+function markDone(t, done) {
+  if (!done) { delete t.doneAt; delete t.aheadH; return; }
+  t.doneAt = new Date().toISOString(); setAhead(t);
+}
+function stampDone(doc) { // document enregistré en entier (Direction) : mêmes champs, posés par le serveur
+  if (!doc || !Array.isArray(doc.T)) return;
+  doc.T.forEach((t) => {
+    if (!isObj(t)) return;
+    if (t.st !== 'done') { delete t.doneAt; delete t.aheadH; return; }
+    if (!isoOk(t.doneAt)) t.doneAt = new Date().toISOString();
+    setAhead(t);
+  });
+}
 function validateOrg(doc, memberIds, oldUids, oldHeritier) {
   const ents = new Set(), sites = new Set(), people = new Map(), uids = new Set();
   if ('heritier' in doc && doc.heritier !== '' && doc.heritier !== null) { // héritier désigné : membre de l'activité qui reprend le module si le compte de la Direction est supprimé
@@ -87,6 +110,19 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (!isObj(t)) return 'Tâche invalide.';
       if (t.site !== undefined && ('SITES' in doc) && !sites.has(t.site)) return 'Tâche rattachée à un site inexistant.';
       if (t.who && ('P' in doc) && !people.has(t.who)) return 'Tâche assignée à un employé inexistant.';
+      if (t.co !== undefined) { // tâche partagée : personnes qui s'ajoutent au responsable `who`
+        if (!Array.isArray(t.co) || t.co.length > 10) return 'Personnes de la tâche invalides (10 au plus).';
+        const seenCo = new Set();
+        for (const c of t.co) {
+          if (!str(c, 1, 40)) return 'Personne de la tâche invalide.';
+          if (seenCo.has(c) || c === t.who) return 'Personne en double sur la tâche.';
+          if (('P' in doc) && !people.has(c)) return 'Tâche partagée avec un employé inexistant.';
+          seenCo.add(c);
+        }
+      }
+      if (t.due !== undefined && !isoOk(t.due)) return 'Heure prévue invalide.';
+      if (t.doneAt !== undefined && !isoOk(t.doneAt)) return 'Heure de fin invalide.';
+      if (t.aheadH !== undefined && !(Number.isFinite(t.aheadH) && t.aheadH > 0 && t.aheadH <= 8800)) return 'Avance invalide.';
     }
   }
   if ('CERT' in doc && Array.isArray(doc.CERT) && ('P' in doc) && doc.CERT.some((c) => !isObj(c) || !people.has(c.p))) return 'Formation rattachée à un employé inexistant.';
@@ -99,7 +135,7 @@ function put(userId, activityId, doc, baseVersion) {
   if (!Number.isInteger(baseVersion) || baseVersion < 0) return { ok: false, status: 400, error: 'Version invalide.' };
   if (Array.isArray(doc.LOG) && doc.LOG.length > MAX_LOG) doc.LOG = doc.LOG.slice(0, MAX_LOG);
   if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
-  stampBlocked(doc);
+  stampBlocked(doc); stampDone(doc);
   const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
@@ -187,15 +223,16 @@ function viewFor(role, personId, doc) {
     d.SITES = byKey(d.SITES, (k) => sk.has(k));
     d.ENT = Array.isArray(d.ENT) ? d.ENT.filter((e) => e.id === ent) : [];
     d.HIST = byKey(d.HIST, (k) => k === ent);
-    d.T = (d.T || []).filter((t) => t.site === me.site || team.has(t.who));
+    d.T = (d.T || []).filter((t) => t.site === me.site || team.has(t.who) || (Array.isArray(t.co) && t.co.some((c) => team.has(c))));
     d.OB = (d.OB || []).filter((o) => !o.site || o.site === me.site);
     d.BIL = byKey(d.BIL, (k) => k === me.site);
     d.CERT = (d.CERT || []).filter((c) => vis.has(c.p));
     d.P = P.filter((x) => vis.has(x.id));
   } else { // acteur ou visionneur : ses tâches, les collègues du site (noms seulement), ses propres formation et absence
     vis = new Set([me.id]);
-    d.P = P.filter((x) => x.id === me.id || x.site === me.site).map((x) => x.id === me.id ? x : { id: x.id, n: x.n, site: x.site });
-    d.T = (d.T || []).filter((t) => t.who === me.id);
+    d.T = (d.T || []).filter((t) => t.who === me.id || hasCo(t, me.id)); // ses tâches, y compris celles qu'il partage
+    const shared = new Set(); d.T.forEach((t) => { shared.add(t.who); (t.co || []).forEach((c) => shared.add(c)); }); // les personnes de ces tâches restent nommées
+    d.P = P.filter((x) => x.id === me.id || x.site === me.site || shared.has(x.id)).map((x) => x.id === me.id ? x : { id: x.id, n: x.n, site: x.site });
     d.CERT = (d.CERT || []).filter((c) => c.p === me.id);
     d.SITES = byKey(d.SITES, (k) => k === me.site);
     d.ENT = []; d.HIST = {}; d.OB = []; d.BIL = {};
@@ -225,7 +262,7 @@ function transferDoc(activityId, fromUserId, toUserId) {
 const bad = (status, error) => ({ ok: false, status, error });
 const ABS_VALUES = ['aujourd’hui', 'cette semaine', 'congé planifié'];
 const TASK_ST = ['todo', 'done', 'pending', 'blocked'];
-const OP_RIGHT = { 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate' };
+const OP_RIGHT = { 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate', 'task.co': 'reassign', 'task.due': 'reassign' };
 
 function authorName(userId, role, me) {
   if (me) return me.n;
@@ -249,9 +286,22 @@ function applyOp(doc, r, me, op, b, userId) {
   if (right && !perm(right)) return bad(403, 'Droit retiré par la direction.');
   const who = authorName(userId, r.role, me);
   const person = (id) => P.find((x) => x.id === id);
-  const inScope = (t) => dir || (r.role === 'act' ? t.who === me.id : (t.who ? inTeam(doc, me, person(t.who)) || t.who === me.id : t.site === me.site));
+  const inScope = (t) => dir || (r.role === 'act' ? t.who === me.id || hasCo(t, me.id) : (t.who ? inTeam(doc, me, person(t.who)) || t.who === me.id || (Array.isArray(t.co) && t.co.some((c) => c === me.id || inTeam(doc, me, person(c)))) : t.site === me.site));
   const task = () => { const t = T.find((x) => x.id === b.id); return t; };
   const assignable = (p) => !!p && (dir || (r.role === 'resp' ? !isRespP(doc, p) && inTeam(doc, me, p) : p.site === me.site && !isRespP(doc, p)));
+  // Personnes qui partagent la tâche avec `who` : une liste d'au plus 10 identifiants d'employés, jamais le responsable lui-même ; hors Direction, uniquement son équipe (ou soi-même).
+  const cleanCo = (list, whoId, prevCo) => {
+    if (!Array.isArray(list) || list.length > 10) return { error: bad(400, 'Personnes de la tâche invalides (10 au plus).') };
+    const out = [];
+    for (const id of list) {
+      const p = person(id), kept = !!(prevCo && prevCo.includes(id)); // une personne déjà sur la tâche reste (même devenue ancien employé)
+      if (!p || (p.ancien && !kept)) return { error: bad(400, 'Employé inexistant.') };
+      if (id === whoId || out.includes(id)) continue;
+      if (!dir && !(prevCo && prevCo.includes(id)) && !assignable(p) && id !== me.id) return { error: bad(403, 'Un responsable n’assigne qu’aux membres de son équipe.') };
+      out.push(id);
+    }
+    return { co: out };
+  };
   if (op === 'task.add') {
     if (typeof b.l !== 'string' || !b.l.trim() || b.l.length > 200) return bad(400, 'Intitulé invalide.');
     let site = typeof b.site === 'string' ? b.site : '', whoId = typeof b.who === 'string' ? b.who : '';
@@ -260,15 +310,33 @@ function applyOp(doc, r, me, op, b, userId) {
     if (whoId && !person(whoId)) return bad(400, 'Employé inexistant.');
     if (site && doc.SITES && !Object.prototype.hasOwnProperty.call(doc.SITES, site)) return bad(400, 'Site inexistant.');
     const id = T.reduce((m, x) => Math.max(m, Number(x.id) || 0), 0) + 1;
-    T.push({ id, l: b.l.trim(), site, sec: typeof b.sec === 'string' ? b.sec.slice(0, 40) : '', who: whoId, st: 'todo', rec: 'une fois' });
+    const nt = { id, l: b.l.trim(), site, sec: typeof b.sec === 'string' ? b.sec.slice(0, 40) : '', who: whoId, st: 'todo', rec: 'une fois' };
+    if (b.due !== undefined && b.due !== '') { if (!isoOk(b.due)) return bad(400, 'Heure prévue invalide.'); nt.due = b.due; }
+    if (b.co !== undefined && r.role !== 'act') { const c = cleanCo(b.co, whoId); if (c.error) return c.error; if (c.co.length) nt.co = c.co; }
+    T.push(nt);
     pushLog(doc, who, 'Tâche « ' + b.l.trim() + ' » créée', { a: 'ajout', k: 'Tâches' });
     return null;
   }
-  if (op === 'task.set' || op === 'task.assign' || op === 'task.validate') {
+  if (op === 'task.set' || op === 'task.assign' || op === 'task.validate' || op === 'task.co' || op === 'task.due') {
     const t = task();
     if (!t) return bad(404, 'Tâche introuvable.');
     if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
     if (!dir && t.lock) return bad(403, 'Tâche verrouillée par la direction.');
+    if ((op === 'task.assign' || op === 'task.co' || op === 'task.due') && r.role === 'act') return bad(403, 'Seuls la direction et les responsables assignent et planifient.'); // un co-responsable coche, il ne réassigne pas
+    if (op === 'task.co') { // b.co = nouvelle liste complète (ajout ou retrait d'une personne)
+      const c = cleanCo(b.co, t.who, t.co); if (c.error) return c.error;
+      const prev = Array.isArray(t.co) ? t.co : [];
+      if (c.co.length) t.co = c.co; else delete t.co;
+      const nm = (ids) => ids.map((i) => (person(i) || {}).n || '').filter(Boolean).join(', ');
+      pushLog(doc, who, 'Tâche « ' + t.l + ' » partagée avec : ' + (nm(c.co) || 'personne d’autre'), { k: 'Tâches', b: nm(prev), f: nm(c.co) });
+      return null;
+    }
+    if (op === 'task.due') {
+      if (b.due === '' || b.due === null) delete t.due; else if (isoOk(b.due)) t.due = b.due; else return bad(400, 'Heure prévue invalide.');
+      if (t.st === 'done') setAhead(t);
+      pushLog(doc, who, 'Tâche « ' + t.l + ' » : heure prévue ' + (t.due ? new Date(t.due).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'retirée'), { k: 'Tâches' });
+      return null;
+    }
     if (op === 'task.set') {
       const st = b.st === undefined ? t.st : b.st;
       if (!TASK_ST.includes(st)) return bad(400, 'Statut invalide.');
@@ -277,6 +345,7 @@ function applyOp(doc, r, me, op, b, userId) {
       if (!dir && st === 'done' && (t.valBy === 'dir' || t.valBy === 'resp')) next = 'pending'; // à valider : jamais « faite » directement
       if (next === 'done' && t.st === 'pending' && r.role !== 'dir' && !perm('validate')) return bad(403, 'Droit retiré par la direction.');
       const prev = t.st; t.st = next;
+      if (next === 'done' && prev !== 'done') markDone(t, true); else if (next !== 'done') markDone(t, false);
       if (next === 'blocked') { t.msg = note || t.msg || ''; t.blockedH = 0; if (prev !== 'blocked') t.blockedAt = new Date().toISOString(); } else if (note !== undefined) t.msg = note;
       pushLog(doc, who, 'Tâche « ' + t.l + ' » : ' + prev + ' → ' + next, { k: 'Tâches', b: prev, f: next });
       return null;
@@ -287,13 +356,14 @@ function applyOp(doc, r, me, op, b, userId) {
       if (target && !assignable(target)) return bad(403, 'Un responsable n’assigne qu’aux membres de son équipe.');
       if (!target && !dir) return bad(403, 'Seule la direction retire l’assignation.');
       const prev = t.who; t.who = target ? target.id : '';
+      if (target && Array.isArray(t.co)) { t.co = t.co.filter((c) => c !== target.id); if (!t.co.length) delete t.co; } // le nouveau responsable n'est plus « en plus »
       if (t.st === 'blocked') { t.st = 'todo'; t.msg = ''; }
       pushLog(doc, who, 'Tâche « ' + t.l + ' » assignée à ' + (target ? target.n : 'personne'), { k: 'Tâches', b: (person(prev) || {}).n || '', f: target ? target.n : '' });
       return null;
     }
     if (t.st !== 'pending') return bad(400, 'La tâche n’est pas en attente de validation.');
     if (!dir && t.valBy !== 'resp') return bad(403, 'Cette tâche est validée par la direction.');
-    t.st = b.ok === false ? 'todo' : 'done';
+    t.st = b.ok === false ? 'todo' : 'done'; markDone(t, t.st === 'done');
     pushLog(doc, who, 'Tâche « ' + t.l + ' » ' + (b.ok === false ? 'refusée' : 'validée'), { k: 'Tâches', b: 'pending', f: t.st });
     return null;
   }
@@ -469,6 +539,7 @@ function detachAccount(activityId, userId) {
       const doc = parse(r.doc), hit = people(doc).filter((x) => x.uid === userId);
       if (!hit.length) return;
       hit.forEach((x) => { delete x.uid; x.ancien = true; x.ancienDate = day; });
+      if (Array.isArray(doc.T)) doc.T.forEach((t) => { if (isObj(t) && Array.isArray(t.co)) { t.co = t.co.filter((c) => !hit.some((x) => x.id === c)); if (!t.co.length) delete t.co; } }); // plus de partage avec un ancien employé
       db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), r.version + 1, now, r.userId, activityId);
     });
     db.prepare('UPDATE management_invites SET revokedAt = ? WHERE activityId = ? AND createdBy = ? AND usedAt IS NULL AND revokedAt IS NULL').run(new Date().toISOString(), activityId, userId);

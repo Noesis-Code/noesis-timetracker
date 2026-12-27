@@ -65,9 +65,10 @@ function planImmediate(before, after, ctx) {
   const old = new Map(tasks(before).map((t) => [String(t.id), t]));
   tasks(after).forEach((t) => {
     const b = old.get(String(t.id));
-    if (t.who && (!b || b.who !== t.who) && t.st !== 'done') {
-      const p = personOf(after, t.who);
-      const uids = pick(after, ctx, [uidOf(p)], null);
+    const crew = (x) => (x ? [x.who].concat(list(x.co)).filter(Boolean) : []); // responsable + personnes qui partagent la tâche
+    const fresh = crew(t).filter((id) => !crew(b).includes(id));
+    if (fresh.length && t.st !== 'done') {
+      const uids = pick(after, ctx, fresh.map((id) => uidOf(personOf(after, id))), null);
       if (uids.length) out.push({ type: 'assign', uids, data: { task: t.l, key: 't' + t.id } });
     }
     if (t.st === 'pending' && (t.valBy === 'resp' || t.valBy === 'dir') && (!b || b.st !== 'pending')) {

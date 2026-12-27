@@ -67,5 +67,12 @@ Rapport du jour (27 déc. 2026, refonte) : demande de Gaspard : « Rapport du jo
 2. Réalisées / non réalisées (« X faites / Y non faites »), lignes de tâche communes.
 3. Non affiliées : tâches ouvertes sans personne ; la Direction (et le Responsable ayant le droit « Réassigner ») touche la ligne pour ouvrir la page Assigner.
 4. Problèmes : tâches bloquées non escaladées avec leur motif tel quel (« panne », etc., aucune saisie nouvelle) ; touchées, elles ouvrent le même détail.
-5. Retards : tâches en retard au-dessus du seuil de retard. Avances : non calculables, les tâches n’ont aucune heure ou échéance prévue (aucun champ `aheadH` ajouté) ; une ligne le dit.
+5. Retards et avances (27 déc. 2026, lot E) : retard = tâche non terminée au-dessus du seuil (si `due` est présent, maintenant − `due`, sinon `late`/`lateH`) ; avance = tâche terminée avant son heure prévue (`aheadH`), sous-section « En avance ». La ligne « avance non calculée » ne reste que si aucune tâche n’a d’heure prévue.
 Le serveur filtre par rôle (`viewFor`), le client ne montre rien de plus : un Acteur ne voit que ses tâches.
+
+Tâches partagées et heure prévue (27 déc. 2026, lot E, demande de Gaspard : « Tâches partagées »)
+- `T[].co` : au plus 10 identifiants d’employés qui s’ajoutent au responsable `who` (jamais lui-même, pas de doublon, fiches existantes). Chaque co-responsable voit la tâche et peut la cocher (`task.set`) ; la validation (`valBy`) est inchangée. Il ne réassigne pas, ne change ni les personnes ni l’heure (403 pour un Acteur).
+- Ajout et retrait : menu ⋯ de la tâche (Direction, et Responsable ayant le droit « assigner »), « Ajouter une personne » ; un Responsable n’ajoute que son équipe (ou lui-même), jamais un responsable. Ops `task.co` (liste complète) et `task.due` ; `task.add` accepte `co` et `due`. Assigner `who` retire cette personne de `co`.
+- Affichage : « Julie + 1 » (une autre personne), les noms jusqu’à deux autres, sinon « Julie + N » ; aussi dans « Non réalisées » du Rapport du jour.
+- Notifications (lot D) : les co-assignés sont prévenus à l’ajout, comme le responsable.
+- `T[].due` : instant ISO UTC de l’heure prévue du jour (champ d’heure natif dans le menu ⋯, facultatif ; 2000-2099). À la complétion le serveur pose `doneAt` et, si `doneAt < due`, `aheadH` (heures, 0,1 près) ; ils sont retirés si la tâche est rouverte.
