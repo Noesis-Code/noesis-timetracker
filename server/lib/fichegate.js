@@ -2,24 +2,27 @@
 // Toute route qui vise une activité (chemin /api/activities/:id/..., ou activityId en paramètre ou dans le corps) répond 403 ACCES_FICHE_SEULE
 // pour ce compte. Exceptions : le module Management lui-même, la fiche de l'activité (/api/activities/:id exact), quitter / se séparer
 // (/members, /separate) et les invitations. Les listes (userActivities…) excluent ces activités à leur propre endroit.
-// Le chemin est normalisé comme Express le lit (décodé, sans casse, sans « // », « ./ », « ../ » ni « ;paramètre »), et l'identifiant est lu
-// des deux façons possibles (Number et parseInt) : aucune forme forgée (%35, /API/, //api, 5.0, tableau) ne contourne le refus.
+// Express route sur le chemin BRUT et ne décode que les paramètres : on ne normalise donc JAMAIS (pas de réduction de « .. »). Pour un compte limité
+// à sa fiche (seul concerné : une ligne de portée '-'), tout segment « . » ou « .. » (même encodé, double-encodé), ou contenant / \ ; une fois décodé,
+// est refusé ; sinon l'identifiant est lu segment par segment sur le chemin décodé, des deux façons (Number et parseInt).
 const portee = require('./portee');
 
-const LIBRE = /^\/api\/(management|invites|activities$|activities\/reorder$|push|session|profile|oauth|passkeys)(\/|$)/;
-const LIBRE_SOUS = /^\/(members|separate)(\/|$)/;
+const LIBRE = [['api', 'management'], ['api', 'invites'], ['api', 'push'], ['api', 'session'], ['api', 'profile'], ['api', 'oauth'], ['api', 'passkeys'], ['api', 'activities', 'reorder']];
+const LIBRE_SOUS = ['members', 'separate'];
 
-function normaliser(url) {
-  let p = String(url || '').split('?')[0].split('#')[0];
-  p = decodeURIComponent(p).toLowerCase(); // peut lever : traité par l'appelant
+// Segments décodés (jusqu'à 3 fois), en minuscules ; null = forme suspecte ou indécodable (refus).
+function segments(url) {
+  const brut = String(url || '').split('?')[0].split('#')[0];
   const out = [];
-  p.split('/').forEach((seg) => {
-    seg = seg.split(';')[0];
-    if (seg === '' || seg === '.') return;
-    if (seg === '..') { out.pop(); return; }
-    out.push(seg);
-  });
-  return '/' + out.join('/');
+  for (const raw of brut.split('/')) {
+    if (raw === '') continue;
+    let v = raw;
+    for (let n = 0; n < 3; n++) { const d = decodeURIComponent(v); if (d === v) break; v = d; }
+    v = v.toLowerCase();
+    if (v === '.' || v === '..' || /[\\/;]/.test(v) || v.trim() === '' || /^[.\s]+$/.test(v)) return null;
+    out.push(v);
+  }
+  return out;
 }
 function candidats(v, acc) {
   if (v == null) return acc;
@@ -28,10 +31,9 @@ function candidats(v, acc) {
   [Number(v), parseInt(v, 10)].forEach((n) => { if (Number.isInteger(n) && n > 0) acc.push(n); });
   return acc;
 }
-function activitesVisees(req, chemin) {
+function activitesVisees(req, segs) {
   const ids = [];
-  const m = /^\/api\/activities\/([^/]+)(\/.*)?$/.exec(chemin);
-  if (m && m[2] && !LIBRE_SOUS.test(m[2])) candidats(m[1], ids);
+  if (segs[1] === 'activities' && segs.length > 3 && !LIBRE_SOUS.includes(segs[3])) candidats(segs[2], ids);
   candidats(req.query && req.query.activityid, ids); // clés en minuscules aussi
   candidats(req.query && req.query.activityId, ids);
   if (req.body && typeof req.body === 'object') { candidats(req.body.activityId, ids); }
@@ -40,13 +42,16 @@ function activitesVisees(req, chemin) {
 
 function ficheGate(req, res, next) {
   if (!req.userId) return next();
-  let chemin;
-  try { chemin = normaliser(req.originalUrl || req.url); } catch (e) { return res.status(400).json({ error: 'Adresse invalide.' }); }
-  if (!chemin.startsWith('/api/') || LIBRE.test(chemin)) return next();
-  if (activitesVisees(req, chemin).some((id) => portee.sansAcces(req.userId, id))) {
-    return res.status(403).json({ error: 'Votre accès à cette activité se limite à votre fiche d’employé (Management).', code: 'ACCES_FICHE_SEULE' });
-  }
+  // Seul un compte avec une ligne de portée '-' peut être « fiche seule » (portee.sansAcces) : les autres ne paient rien.
+  if (!require('../db').prepare("SELECT 1 FROM member_scopes WHERE userId = ? AND categoryKey = '-' LIMIT 1").get(req.userId)) return next();
+  const refus = () => res.status(403).json({ error: 'Votre accès à cette activité se limite à votre fiche d’employé (Management).', code: 'ACCES_FICHE_SEULE' });
+  let segs;
+  try { segs = segments(req.originalUrl || req.url); } catch (e) { return res.status(400).json({ error: 'Adresse invalide.' }); }
+  if (segs === null) return refus(); // « . », « .. », séparateur encodé : jamais normalisé, refusé
+  if (segs[0] !== 'api') return next();
+  if (LIBRE.some((pre) => pre.every((x, i) => segs[i] === x)) || (segs[1] === 'activities' && segs.length === 2)) return next();
+  if (activitesVisees(req, segs).some((id) => portee.sansAcces(req.userId, id))) return refus();
   next();
 }
 
-module.exports = { ficheGate, normaliser };
+module.exports = { ficheGate, segments };

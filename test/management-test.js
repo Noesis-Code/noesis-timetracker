@@ -360,6 +360,14 @@ const T = makeCounter(); const assert = T.assert;
     const forgesOk = (await Promise.all(['/API/activities/' + I + '/membres', '/api/activities/' + idEnc + '/membres', '//api/activities/' + I + '/membres'].map((u) => sal.c.get(u)))).map((r) => r.status);
     assert(forgesOk.every((x) => x === 403 || x === 404), 'forgé : 403 (ou 404 si Express ne route pas) ' + forgesOk.join(','));
     assert((await dirI.c.get('/api/activities/' + idEnc + '/membres')).status === 200 && (await dirI.c.get('/API/activities/' + I + '/membres')).status === 200, 'Direction : chemins encodés ou en majuscules inchangés (200)');
+    const pts = ['/api/activities/' + I + '/rendez-vous/..%2F..%2Fx/historique', '/api/activities/' + I + '/rendez-vous/..%2Fhistorique', '/api/activities/' + I + '/x/%2e%2e/historique',
+      '/api/activities/' + I + '/x/%252e%252e/historique', '/api/activities/' + I + '%2F..%2F..%2Fmanagement', '/api/activities/' + I + '/membres\\..\\x', '/api/management/%2e%2e/activities/' + I + '/membres',
+      '/api/activities/' + I + '/x/..%252f..%252fx/historique', '/api/activities/' + I + '/x/.;/historique'];
+    const pf = [];
+    for (const u of pts) { const r = await sal.c.get(u); if (r.status !== 403) pf.push(u + ' -> ' + r.status); }
+    assert(!pf.length, 'segments . et .. (encodés, double-encodés, %2f, \\, ;) : tous refusés (403) pour l’employé relié ' + pf.join(' | '));
+    assert((await sal.c.get('/api/management?activityId=' + I)).status === 200, 'employé relié : chemin légitime Management inchangé (200)');
+    assert((await dirI.c.get('/api/activities/' + I + '/membres')).status === 200, 'Direction : chemin valide inchangé (200)');
     assert((await sal.c.get('/api/activities/%zz/membres')).status === 400, 'chemin mal encodé : 400');
     assert((await sal.c.get('/api/management?activityId=' + I)).status === 200 && (await sal.c.put('/api/activities/' + I, { notifyEnabled: true })).status === 200, 'fiche seule : Management et la fiche de l’activité restent accessibles');
     const tdS = (await sal.c.get('/api/goals/today')).body, ctS = (await sal.c.get('/api/category-stats/activities?from=2020-01-01&to=2099-01-01')).body, ttS = (await sal.c.get('/api/objectifs/temps')).body;
