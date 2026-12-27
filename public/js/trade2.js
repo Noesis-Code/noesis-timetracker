@@ -162,6 +162,7 @@
       w.appendChild(el('p', 't2Note', CONSENT));
       w.appendChild(ob); w.appendChild(msg);
       w.appendChild(btn('cmpBtn cmpBtnIdle', 'Coller un jeton à la place', function () { S.paste = true; render(); }));
+      w.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
     } else {
       w.appendChild(el('p', null, 'Connectez Questrade pour voir tous vos placements au même endroit. Le jeton est chiffré et ne peut que lire vos comptes : Trade ne passe aucun ordre.'));
       var tok = input('', 'Collez votre jeton', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Jeton Questrade');
@@ -171,6 +172,7 @@
       go.addEventListener('click', function () { connect(tok.value.trim(), go, msg); });
       w.appendChild(go); w.appendChild(msg);
       if (oa) w.appendChild(ob);
+      w.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
     }
     w.appendChild(TMT.ui.addBtn('Saisir mes positions à la main', function () { S.skip = true; render(); openPositionForm(); }));
     body.appendChild(w);
@@ -925,6 +927,20 @@
   }
 
   // ---------- Courtier Questrade ----------
+  // ---------- Guide de connexion (27 déc. 2026, demande de Gaspard) : pas à pas pour Questrade, texte aligné sur docs/connecteurs/questrade.md ----------
+  function openGuide() {
+    var m = popup('Guide : connecter Questrade'), oa = !!S.broker.oauthAvailable;
+    function section(title, steps) {
+      m.body.appendChild(el('p', 'cmpBlockTitle', title));
+      var ol = el('ol', 't2Steps'); steps.forEach(function (t) { ol.appendChild(el('li', 't2Note', t)); }); m.body.appendChild(ol);
+    }
+    m.body.appendChild(el('p', 't2Note', 'Trade lit vos comptes, vos positions et vos achats passés, en lecture seule. Il ne peut ni acheter, ni vendre, ni rien modifier chez Questrade, et il ne voit jamais votre mot de passe Questrade.'));
+    section('Avant de commencer', ['Ayez un compte Questrade actif.', 'Pour la méthode du jeton, ayez accès au portail Questrade (section « API centre »).']);
+    if (oa) section('Méthode du bouton', ['Touchez « Connecter Questrade ».', 'Connectez-vous chez Questrade et autorisez l’accès en lecture.', 'Vous revenez dans Trade : « Questrade est connecté. » La première synchronisation démarre.']);
+    section('Méthode du jeton' + (oa ? ' (si le bouton ne marche pas)' : ''), ['Connectez-vous au portail Questrade, ouvrez l’« API centre », puis créez ou ouvrez votre application personnelle.', 'Générez un jeton d’actualisation et ne cochez que les droits de lecture.', 'Dans Trade, touchez « Coller un jeton à la place », collez le jeton, puis touchez « Connecter ».', 'Un jeton ne sert qu’une fois : Trade garde le nouveau, chiffré, après chaque synchronisation. Ne réutilisez pas l’ancien.']);
+    section('Retirer l’accès', ['Dans Trade : Paramètres de Trade > Courtier Questrade > « Retirer Questrade et ses données ».', 'Chez Questrade : portail > API centre > révoquez l’application ou le jeton.']);
+    section('Si ça ne marche pas', ['« La connexion a été refusée » : réessayez et acceptez l’accès, ou collez un jeton.', '« La connexion a expiré » : touchez de nouveau « Connecter Questrade ».', '« Questrade a refusé le jeton » : générez un nouveau jeton et collez-le.']);
+  }
   function openBroker() {
     var m = popup('Courtier Questrade'), tok = null, paste = false;
     m.render = function () {
@@ -943,6 +959,7 @@
         m.body.appendChild(el('p', 't2Note', CONSENT));
         m.body.appendChild(ob); m.body.appendChild(msg);
         m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Coller un jeton à la place', function () { paste = true; m.render(); }));
+        m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
       } else {
         tok = input('', 'Collez votre jeton', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Jeton Questrade');
         m.body.appendChild(field(c ? 'Nouveau jeton' : 'Jeton Questrade', tok));
@@ -962,6 +979,7 @@
           }, function (e) { msg.textContent = e.message; go.disabled = false; });
         });
         if (oa) m.body.appendChild(ob);
+        m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
       }
       if (c) {
         var dr = el('div', 't2Danger'); dr.appendChild(el('span', null, 'Retirer Questrade et ses données'));
