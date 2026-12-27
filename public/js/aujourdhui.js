@@ -631,7 +631,7 @@
     var cache = (TMT.getActivitiesCache && TMT.getActivitiesCache()) || [];
     var source = cache.length ? Promise.resolve(cache) : TMT.api('GET', '/api/activities?all=1&userId=' + TMT.getProfile().id).catch(function () { return []; });
     return source.then(function (acts) {
-      acts = (acts || []).filter(function (a) { return a && a.id != null; });
+      acts = (acts || []).filter(function (a) { return a && a.id != null && !a.ficheSeule; });
       return Promise.all(acts.map(function (a) {
         return TMT.api('GET', '/api/activities/' + a.id + '/offer1').then(function (r) { return { id: a.id, name: a.name, essor: !!(r && r.essor) }; }).catch(function () { return { id: a.id, name: a.name, essor: false, err: true }; });
       }));

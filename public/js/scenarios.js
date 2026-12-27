@@ -309,7 +309,7 @@
       }
       function creation(nom) { // d'abord le DOMAINE, puis l'UNITÉ (menu déroulant) seulement si le domaine en propose plusieurs
         qIn.style.display = 'none'; list.style.display = 'none'; mk.style.display = ''; mkDom = null; mkUni = null; var mkAct = null;
-        if (!acts) TMT.api('GET', '/api/activities').then(function (r) { acts = (Array.isArray(r) ? r : []).map(function (a) { return { id: a.id, name: a.name }; }); if (acts.length) dm(); }).catch(function () { acts = []; });
+        if (!acts) TMT.api('GET', '/api/activities').then(function (r) { acts = (Array.isArray(r) ? r : []).filter(function (a) { return !a.ficheSeule; }).map(function (a) { return { id: a.id, name: a.name }; }); if (acts.length) dm(); }).catch(function () { acts = []; });
         function dm() {
           mk.textContent = ''; mk.appendChild(el('p', 'scMkP', '« ' + nom + ' »'));
           var sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr('Domaine'));

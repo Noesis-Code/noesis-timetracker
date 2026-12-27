@@ -25,11 +25,11 @@ function err(msg, code) { return Object.assign(new Error(msg), { statusCode: cod
 // Colonnes existantes du périmètre, dans l'ordre existant (clés texte).
 function existingColumns(userId, level, scope) {
   if (level === 'activite') {
-    return db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY COALESCE(m.position, 0), a.id').all(userId).map((r) => String(r.id));
+    return db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.active = 1 ORDER BY COALESCE(m.position, 0), a.id').all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id)).map((r) => String(r.id));
   }
   if (level === 'pole') {
     const aid = Number(scope);
-    if (!Number.isInteger(aid) || !db.prepare('SELECT 1 FROM activity_members WHERE userId = ? AND activityId = ?').get(userId, aid)) throw err('Activité introuvable.', 404);
+    if (!Number.isInteger(aid) || !db.prepare('SELECT 1 FROM activity_members WHERE userId = ? AND activityId = ?').get(userId, aid) || require('./portee').sansAcces(userId, aid)) throw err('Activité introuvable.', 404);
     return goals.categoriesForActivity(aid).map((p) => p.key);
   }
   const m = /^(\d+):(.+)$/.exec(String(scope || ''));

@@ -57,7 +57,7 @@
   function REAL() { return !!NET.me && NET.me.role !== 'dir'; } // employé relié (Responsable, Acteur, Visionneur) : vue filtrée, écritures par opérations ciblées
   // Activités qui ont allumé « Management » (cache des activités de app.js) ; ACT.cur = id de l'activité affichée, ou 'all' (« Tous », résumé) quand il y en a plusieurs.
   var ACT = { cur: null, open: false, sums: {}, sumsBusy: false };
-  function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.managementOn === true; }); }
+  function acts() { return ((TMT.getAllActivities ? TMT.getAllActivities() : TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.managementOn === true; }); }
   function hasAny() { return acts().length > 0; }
   function ensureCur() {
     var l = acts();
@@ -1108,7 +1108,12 @@
     if (inModule()) { var prev = ACT.cur; ensureCur(); if (prev !== ACT.cur) { NET.loaded = false; NET.loading = false; S.stack.length = 0; load(); } else draw(); }
   }
   document.addEventListener('tmt:activites', onActivities);
-  TMT.management = { hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
+  function openActivity(id) { // notification : choisit l'activité si le module y est allumé ; false sinon
+    var a = acts().filter(function (x) { return String(x.id) === String(id); })[0];
+    if (!a) return false;
+    ACT.cur = a.id; NET.loaded = false; NET.loading = false; S.stack.length = 0; return true;
+  }
+  TMT.management = { openActivity: openActivity, hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
   onShow();
   invCheck();
 })();

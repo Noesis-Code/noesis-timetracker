@@ -183,7 +183,7 @@ function words(s) { return fold(s).split(/[^a-z0-9]+/).filter((w) => w.length >=
 function stemOf(w) { return w.slice(0, 5); }
 function userActivities(userId) {
   return db.prepare(`SELECT a.id, a.name, m.color FROM activities a JOIN activity_members m ON m.activityId = a.id
-    WHERE m.userId = ? AND a.active = 1 ORDER BY COALESCE(m.position, 0), a.id`).all(userId);
+    WHERE m.userId = ? AND a.active = 1 ORDER BY COALESCE(m.position, 0), a.id`).all(userId).filter((a) => !require('./portee').sansAcces(userId, a.id));
 }
 function labelsOf(activityId) {
   try { return db.prepare('SELECT label FROM activity_goal_categories WHERE activityId = ? AND removedAt IS NULL').all(activityId).map((r) => r.label); } catch (e) { return []; }

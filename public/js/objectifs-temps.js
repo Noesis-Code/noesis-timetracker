@@ -1204,7 +1204,7 @@
     var pid = null; try { pid = TMT.getProfile && TMT.getProfile() && TMT.getProfile().id; } catch (e) { pid = null; }
     return Promise.all([TMT.api('GET', '/api/objectifs?filtre=tous'), TMT.api('GET', '/api/objectifs/valeurs').catch(function () { return { parametres: [], valeurs: {} }; }), pid ? TMT.api('GET', '/api/activities?all=1&userId=' + pid).catch(function () { return []; }) : Promise.resolve([]), TMT.api('GET', '/api/stats?granularity=day').catch(function () { return { dailyBreakdown: [] }; }), TMT.api('GET', '/api/community').catch(function () { return { activities: [] }; })]).then(function (rs) {
       if (n !== st.seq) return;
-      st.allActs = Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || []);
+      st.allActs = (Array.isArray(rs[2]) ? rs[2] : ((rs[2] && rs[2].activities) || [])).filter(function (a) { return !(a && a.ficheSeule); });
       st.items = ((rs[0] && rs[0].objectifs) || []).filter(function (o) { return !o.isMacro && !o.abandoned; }); // sans date : posé à aujourd'hui
       st.chrono = (rs[3] && rs[3].dailyBreakdown) || []; fetchSess();
       st.shared = {}; ((rs[4] && rs[4].activities) || []).forEach(function (a) { if (a && a.activityId != null && (a.members || []).length >= 2) st.shared[a.activityId] = true; });

@@ -27,7 +27,7 @@ function isDay(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s
 
 function userActivities(userId) {
   return db.prepare(`SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id
-    WHERE m.userId = ? AND a.active = 1 ORDER BY a.name`).all(userId);
+    WHERE m.userId = ? AND a.active = 1 ORDER BY a.name`).all(userId).filter((a) => !require('../lib/portee').sansAcces(userId, a.id));
 }
 // Activité demandée, uniquement si l'utilisateur en est membre.
 function memberActivity(userId, activityId) {
@@ -35,6 +35,7 @@ function memberActivity(userId, activityId) {
   if (!Number.isInteger(id)) throw toolError('activityId requis (voir lister_activites).');
   const a = db.prepare(`SELECT a.id, a.name FROM activities a JOIN activity_members m ON m.activityId = a.id
     WHERE a.id = ? AND m.userId = ?`).get(id, userId);
+  if (a && require('../lib/portee').sansAcces(userId, id)) throw toolError('Accès limité à la fiche d’employé (Management).');
   if (!a) throw toolError("Activité introuvable ou tu n'en es pas membre.");
   return a;
 }

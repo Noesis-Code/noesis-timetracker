@@ -145,7 +145,7 @@ function delaiDe(userId, famille, heuresParSemaine, rythme) {
 async function proposer(userId, body, opts) {
   const itemId = posInt(body && body.itemId);
   const it = itemId && db.prepare('SELECT i.id, i.label, i.objectiveId, p.activityId, p.goalCategory FROM sub_project_items i JOIN sub_projects p ON p.id = i.subProjectId WHERE i.id = ?').get(itemId);
-  if (!it || !db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(it.activityId, userId)) { const e = new Error('Tâche introuvable.'); e.statusCode = 404; throw e; }
+  if (!it || !db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(it.activityId, userId) || require('./portee').sansAcces(userId, it.activityId)) { const e = new Error('Tâche introuvable.'); e.statusCode = 404; throw e; }
   const objectiveId = posInt(body && body.objectiveId) || it.objectiveId;
   const obj = objectiveId && db.prepare('SELECT * FROM user_objectives WHERE id = ? AND userId = ?').get(objectiveId, userId);
   if (!obj) return { rangement: null, raison: 'sans objectif', decales: [], chaine: [], depassements: [] };
@@ -191,7 +191,7 @@ function appliquer(userId, body) {
   const fail = (m, s) => { const e = new Error(m); e.statusCode = s || 400; return e; };
   const itemId = posInt(body && body.itemId);
   const it = itemId && db.prepare('SELECT i.id, i.label, p.activityId FROM sub_project_items i JOIN sub_projects p ON p.id = i.subProjectId WHERE i.id = ?').get(itemId);
-  if (!it || !db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(it.activityId, userId)) throw fail('Tâche introuvable.', 404);
+  if (!it || !db.prepare('SELECT 1 FROM activity_members WHERE activityId = ? AND userId = ?').get(it.activityId, userId) || require('./portee').sansAcces(userId, it.activityId)) throw fail('Tâche introuvable.', 404);
   const objectiveId = posInt(body.objectiveId);
   if (objectiveId && !db.prepare('SELECT 1 FROM user_objectives WHERE id = ? AND userId = ?').get(objectiveId, userId)) throw fail('Objectif introuvable.', 404);
   const A = require('./taches-apprentissage'), R = require('./taches-rangement');

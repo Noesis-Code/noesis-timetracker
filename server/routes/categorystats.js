@@ -195,7 +195,7 @@ router.get('/category-stats/activities', (req, res) => {
     return res.status(400).json({ error: 'Période invalide.' });
   }
 
-  res.json({ from, to, activityIds: activitiesWithCategoryTime(userId, from, to) });
+  res.json({ from, to, activityIds: activitiesWithCategoryTime(userId, from, to).filter((id) => !require('../lib/portee').sansAcces(userId, id)) });
 });
 
 // Temps par membre (8 nov. 2026, Émilien) : tableau de tous les temps (activité, pôles, membres) + historique continu

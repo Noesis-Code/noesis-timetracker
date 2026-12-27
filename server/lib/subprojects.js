@@ -223,6 +223,7 @@ function checkSubProjectAccess(userId, subProjectId) {
   if (!isActivityMember(userId, subProject.activityId)) {
     return { error: { status: 403, body: { error: "Vous n'êtes pas membre de cette activité." } } };
   }
+  if (require('./portee').sansAcces(userId, subProject.activityId)) return { error: { status: 403, body: { error: 'Votre accès à cette activité se limite à votre fiche d’employé (Management).', code: 'ACCES_FICHE_SEULE' } } };
   return { subProject };
 }
 
