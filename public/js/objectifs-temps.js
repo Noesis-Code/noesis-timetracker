@@ -19,7 +19,7 @@
   var TMT = window.TMT = window.TMT || {};
   function tr(s) { return typeof window.t === 'function' ? window.t(s) : s; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  var DAY = 86400000, MINS = 40, MAXS = 4400, ZMIN = 1, ZMAX = 7300, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, SENS = 2.6, PINCH = 1, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
+  var DAY = 86400000, MINS = 40, MAXS = 4400, ZMIN = 1, ZMAX = 7300, SPAN0 = 3650, FADE = 36, PAST = .4, TMIN = 20, TMAX = 64, YS_MIN = .25, YS_MAX = 12, YS_MIN_MOD = .02, YS_MAX_MOD = 400, SENS = 2.6, PINCH = 1, WR = 28; // fenêtre visible en jours : de 40 jours à environ 12 ans
   var LV = [], LEV = [[5, 9], [3, 7, 11], [2, 4, 6, 8, 10, 12, 13]], G = [4, 2, 1]; // niveau d'apparition de chaque période (P1 = repère de l'année)
   LEV.forEach(function (a, l) { a.forEach(function (i) { LV[i - 1] = l; }); });
   var CHRONO = { cle: 'chrono', nom: 'Chrono', unite: 'h' }, MESURES = { cle: 'mesures', nom: 'Mesures', unite: '' }, MCOL = ((window.NOESIS_THEME_PALETTES && window.NOESIS_THEME_PALETTES.DARK_PALETTE) || []).slice(2, 8); /* palette de DONNÉES des activités (theme-palette.js) : celle de l'interface est trop proche pour distinguer des courbes */
@@ -272,7 +272,7 @@
   }
   // Plafond du dézoom vertical en Chrono (heures) : le nombre d'heures RÉEL d'une case de la fréquence — jour 24 h, semaine 168 h, période 672 h, année 8 760 h (8 784 si bissextile, selon l'année affichée) ; le plancher est 0, le zoom max ne change pas.
   function hoursCap() { var h = { J: 24, S: 168, P: 672 }[st.scale]; if (h) return h; var y = new Date((st.today + Math.round(st.tr || 0)) * DAY).getUTCFullYear(); return (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 8784 : 8760; }
-  function ysMin() { return st.param === 'chrono' && geoV > 0 ? Math.min(1, geoV / hoursCap()) : YS_MIN; }
+  function ysMin() { if (st.model) return YS_MIN_MOD; return st.param === 'chrono' && geoV > 0 ? Math.min(1, geoV / hoursCap()) : YS_MIN; }
   function isCH() { return !!st.model || st.param === 'chrono' || st.param === 'mesures'; } /* tracé dédié des courbes datées (Chrono, ou Mesures cochées) */
 
   // ---------- Chrono : tracé dédié (lignes par activité + total blanc, ou barres empilées) ----------
@@ -568,7 +568,7 @@
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
   var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
-  function clampLs(v) { var b = ZB[st.scale] || [ZMIN, ZMAX]; return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
+  function clampLs(v) { var b = st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
@@ -608,7 +608,7 @@
       if (n() === 1) {
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
-        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
+        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), st.model ? YS_MAX_MOD : YS_MAX); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
         else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
       } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
       kick();
@@ -789,12 +789,12 @@
     disc.busy = true; nb.classList.remove('hidden');
     var btns = []; // « Afficher » et le N font partie de la page des Modèles : ils glissent avec elle
     btns.forEach(function (b) { if (p === 0) b.classList.remove('dis'); b.style.transition = 'none'; b.style.transform = p === 0 ? 'translateX(' + dir * w + 'px)' : 'translateX(0)'; });
-    nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
+    nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;height:' + cr.height + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
     sheet.style.overflowX = 'hidden'; void nb.offsetWidth;
     void sheet.offsetWidth; btns.forEach(function (b) { b.style.transition = ease; b.style.transform = p === 0 ? 'translateX(0)' : 'translateX(' + (-dir * w) + 'px)'; });
     cur.style.transition = ease; nb.style.transition = ease; cur.style.transform = 'translateX(' + (-dir * w) + 'px)'; nb.style.transform = 'translateX(0)';
     window.setTimeout(function () {
-      [cur, nb].forEach(function (v) { v.style.transition = ''; v.style.transform = ''; }); ['position', 'left', 'top', 'width', 'pointerEvents'].forEach(function (k) { nb.style[k] = ''; });
+      [cur, nb].forEach(function (v) { v.style.transition = ''; v.style.transform = ''; }); ['position', 'left', 'top', 'width', 'height', 'pointerEvents'].forEach(function (k) { nb.style[k] = ''; });
       sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p); btns.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; });
     }, 300);
   }

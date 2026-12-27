@@ -13,8 +13,10 @@ ok(/function modelInto\(by\)/.test(src), 'le modèle fournit ses séries par mod
 ok(/if \(st\.model\) modelInto\(by\)/.test(corps('buildLanes')), 'buildLanes alimente le moteur avec les séries du modèle');
 
 // 2. le moteur est partagé : zoom, défilement, sélection, axe Y n'ont AUCUNE variante modèle
-const sans = ['clampLs', 'clampTr', 'setScale', 'tapAt', 'chRows'];
-ok(!/st\.model/.test(corps('clampLs')) && !/st\.model/.test(corps('clampTr')), 'zoom et défilement : mêmes bornes avec et sans modèle (niveaux de zoom max et min inclus)');
+const sans = ['clampTr', 'setScale', 'tapAt', 'chRows'];
+ok(!/st\.model/.test(corps('clampTr')), 'défilement : mêmes bornes avec et sans modèle');
+ok(/st\.model \? \[ZMIN, ZMAX\]/.test(corps('clampLs')), 'zoom du temps d\'un modèle : libre (ZMIN à ZMAX), aucune borne par fréquence');
+ok(/YS_MIN_MOD = \.02, YS_MAX_MOD = 400/.test(src) && /st\.model \? YS_MAX_MOD : YS_MAX/.test(src) && /if \(st\.model\) return YS_MIN_MOD/.test(src), 'zoom des valeurs (axe vertical) d\'un modèle : plage élargie, la fenêtre de 24 périodes n\'est que le cadrage initial');
 ok(!/st\.model/.test(corps('tapAt')), 'toucher / sélection : la même fonction avec et sans modèle (trait vertical + valeurs sur l’axe des ordonnées)');
 ok(!/st\.model/.test(corps('setScale')) && /prepare\(\)/.test(corps('setScale')), 'changer la fréquence recalcule les points du modèle à la fréquence affichée par le même chemin');
 ok(/function isCH\(\) \{ return !!st\.model \|\|/.test(src), 'un modèle prend le tracé des courbes datées (lignes, barres, repère, étiquettes au bord droit)');

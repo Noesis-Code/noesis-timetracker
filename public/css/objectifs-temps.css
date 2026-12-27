@@ -369,3 +369,7 @@ svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 .scRow .scCell { align-self: center; }
 .otSelDot { stroke: var(--bg); } /* point choisi : contour du fond pour le détacher de la courbe */
 .scTrash { width: 44px; height: 44px; margin-top: 8px; color: var(--text); } /* la corbeille standard de l’app (historyRowIconBtn danger, icône 13 px du réglage d’un dossier), sous « + Variable » */
+/* Bibliothèque : la barre d'écriture de Noèsis a exactement la hauteur, la ligne et le bas des boutons « + Modèle » et N (52 px, bas = --bar-bottom) */
+.otDiscPage .dnCard.dnEmb .dnBar { left: 16px; right: 16px; bottom: var(--bar-bottom, 16px); min-height: var(--bar-h, 52px); padding: 8px; align-items: center; }
+.otDiscPage .dnCard.dnEmb .dnBar .dnClip, .otDiscPage .dnCard.dnEmb .dnBar .cmpSend { width: 36px; height: 36px; }
+:root .otDiscPage .dnCard.dnEmb .dnBar .dnText { height: 36px; min-height: 36px; padding: 8px 4px; }
