@@ -30,7 +30,7 @@ Les règles de `CLAUDE.md` priment. Ce document vaut demande explicite pour les 
 ## Suivi
 Ordre qui tient compte des dépendances.
 - [x] T01 · Rapport TPS/TVQ (27 déc., staging)
-- [ ] T02 · Plan comptable modifiable
+- [x] T02 · Plan comptable modifiable (27 déc., staging)
 - [ ] T03 · Écriture de journal manuelle
 - [ ] T04 · Soldes de départ (après T02 et T03)
 - [ ] T05 · Bilan comptable (après T04)

@@ -69,6 +69,23 @@ const entryCols = db.prepare('PRAGMA table_info(compta_entries)').all().map((x) 
 if (!entryCols.includes('dueDate')) db.exec('ALTER TABLE compta_entries ADD COLUMN dueDate TEXT');
 if (!entryCols.includes('supplierRef')) db.exec('ALTER TABLE compta_entries ADD COLUMN supplierRef TEXT');
 
+// T02 (27 déc. 2026) : plan comptable modifiable PAR ACTIVITÉ. Une ligne = un compte personnalisé (numéro hors du plan par défaut) OU le nom / l'état masqué d'un compte par défaut non protégé
+// (6100, 6200, 6300). Jamais de suppression : on masque. Le journal reste immuable (aucune écriture modifiée). Migration additive et idempotente, ON DELETE CASCADE (Loi 25).
+db.exec(`
+CREATE TABLE IF NOT EXISTS compta_accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  number TEXT NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('actif', 'passif', 'capitaux', 'revenu', 'charge')),
+  hidden INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL,
+  UNIQUE (activityId, number)
+);
+CREATE INDEX IF NOT EXISTS idx_compta_accounts_user ON compta_accounts(userId, activityId);
+`);
+
 // Plan comptable « Commerce » (comptes utilisés au lot 1).
 const ACCOUNTS = {
   '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1100': 'Comptes clients', '1200': 'Stocks de matières',
@@ -77,8 +94,17 @@ const ACCOUNTS = {
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
   '2300': 'Avances d’actionnaire', '3100': 'Prélèvements du propriétaire', '3500': 'Dividendes déclarés', '6500': 'Salaires', // lot 8 : versements à soi (compta-versements.js)
 };
-// Catégories permises par type de saisie.
+// Catégories permises par type de saisie (plan par défaut ; le plan d'une activité les étend : categoriesOf).
 const CATEGORIES = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
+// Comptes protégés (T02) : référencés en dur par le moteur (saisies, paiements, taxes, factures, versements, soumissions, budget, saisie rapide) ; ni masqués, ni renommés, ni renumérotés.
+// Le NOM est protégé aussi : les écrans, exports et libellés de journal les affichent tels quels. Seuls 6100, 6200 et 6300 (simples catégories de charge) restent renommables et masquables.
+//   1010 1020 1030 (saisies, encaissements) · 1100 (factures) · 1200 (achats) · 1300 1310 2200 2210 (taxes) · 2100 (fournisseurs) · 2300 3100 3500 6500 (versements à soi) · 3000 (capital)
+//   4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
+const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3500', '4000', '5000', '5100', '5200', '6400', '6500'];
+const ACCOUNT_TYPES = ['actif', 'passif', 'capitaux', 'revenu', 'charge'];
+const TYPE_OF_CLASS = { 1: 'actif', 2: 'passif', 3: 'capitaux', 4: 'revenu', 5: 'charge', 6: 'charge' };
+const MAX_CUSTOM_ACCOUNTS = 200;
+const NO_HIDDEN = new Set();
 const TAX_MODES = ['detaxe', 'tps', 'tpstvq', 'exonere'];
 const MAX_CENTS = 1000000000; // 10 M$ par saisie
 
@@ -100,6 +126,65 @@ function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/
 class ComptaError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
 const fail = (status, message, code) => { throw new ComptaError(status, message, code); };
 
+// Plan effectif d'une activité (relu à chaque appel : une requête indexée) : { names: { numéro: nom } (par défaut + personnalisés + noms renommés, masqués compris), hidden: Set, rows }.
+// Sans compte personnalisé, names EST ACCOUNTS : mêmes sorties qu'avant T02, octet pour octet.
+function planOf(userId, aid) {
+  const rows = db.prepare('SELECT number, name, type, hidden FROM compta_accounts WHERE userId = ? AND activityId = ? ORDER BY number').all(userId, aid);
+  if (!rows.length) return { names: ACCOUNTS, hidden: NO_HIDDEN, rows };
+  const names = Object.assign({}, ACCOUNTS), hidden = new Set();
+  rows.forEach((r) => { names[r.number] = r.name; if (r.hidden === 1) hidden.add(r.number); });
+  return { names, hidden, rows };
+}
+// Catégories de saisie de l'activité : les comptes par défaut non masqués + les comptes personnalisés de produits (4xxx) et de charges (5xxx, 6xxx) non masqués, par numéro.
+function categoriesOf(userId, aid) {
+  const plan = planOf(userId, aid);
+  if (!plan.rows.length) return CATEGORIES;
+  const chg = Object.keys(plan.names).filter((a) => !plan.hidden.has(a) && (CATEGORIES.chg.includes(a) || (!ACCOUNTS[a] && /^[56]/.test(a))));
+  return { ach: CATEGORIES.ach, chg };
+}
+function usedAccounts(userId, aid) {
+  return new Set(db.prepare('SELECT DISTINCT l.account AS a FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? AND e.activityId = ?').all(userId, aid).map((r) => r.a));
+}
+// Plan à afficher (GET /compta/accounts) : tous les comptes, avec drapeaux protected / hidden / used / custom.
+function accountsList(userId, aid) {
+  const plan = planOf(userId, aid), used = usedAccounts(userId, aid), cats = categoriesOf(userId, aid);
+  const accounts = Object.keys(plan.names).map((n) => ({ number: n, name: plan.names[n], type: TYPE_OF_CLASS[n[0]], protected: PROTECTED.includes(n), hidden: plan.hidden.has(n), used: used.has(n), custom: !ACCOUNTS[n] }));
+  const pick = (l) => l.map((n) => ({ number: n, name: plan.names[n] }));
+  return { accounts, categories: { ach: pick(cats.ach), chg: pick(cats.chg) } };
+}
+const cleanName = (v) => (typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 60 && !/[\u0000-\u001f\u007f<>]/.test(v) ? v.trim() : null);
+function addAccount(userId, aid, b) {
+  const name = cleanName(b.name);
+  if (!name) fail(400, 'Le nom du compte doit compter de 1 à 60 caractères, sans caractère de contrôle ni < >.');
+  const number = b.number;
+  if (typeof number !== 'string' || !/^\d{4}$/.test(number) || number < '1000' || number > '6999') fail(400, 'Le numéro doit avoir 4 chiffres, de 1000 à 6999.');
+  const type = TYPE_OF_CLASS[number[0]];
+  if (b.type !== undefined && b.type !== null && b.type !== type) fail(400, ACCOUNT_TYPES.includes(b.type) ? 'Le type ne correspond pas au premier chiffre du numéro (1 actif, 2 passif, 3 capitaux, 4 revenu, 5 et 6 charge).' : 'Type invalide.');
+  if (ACCOUNTS[number] || db.prepare('SELECT 1 FROM compta_accounts WHERE activityId = ? AND number = ?').get(aid, number)) fail(409, 'Ce numéro de compte est déjà utilisé.', 'numero_pris');
+  if (db.prepare('SELECT COUNT(*) AS n FROM compta_accounts WHERE userId = ? AND activityId = ?').get(userId, aid).n >= MAX_CUSTOM_ACCOUNTS) fail(409, 'Limite de ' + MAX_CUSTOM_ACCOUNTS + ' comptes personnalisés atteinte.', 'limite');
+  db.prepare('INSERT INTO compta_accounts (userId, activityId, number, name, type, hidden, createdAt) VALUES (?, ?, ?, ?, ?, 0, ?)').run(userId, aid, number, name, type, new Date().toISOString());
+  return accountsList(userId, aid);
+}
+// patch : { name?, hidden? }. Un compte protégé ne se change pas (403) ; le numéro ne change jamais. Aucune écriture du journal n'est touchée.
+function updateAccount(userId, aid, number, patch) {
+  if (typeof number !== 'string' || !/^\d{4}$/.test(number)) fail(400, 'Numéro de compte invalide.');
+  if (PROTECTED.includes(number)) fail(403, 'Ce compte est utilisé par la comptabilité : il ne peut être ni renommé, ni masqué, ni renuméroté.', 'compte_protege');
+  if (patch.number !== undefined && patch.number !== number) fail(409, 'Le numéro d’un compte ne change pas : ajoutez un nouveau compte au besoin.', 'numero_fixe');
+  const plan = planOf(userId, aid);
+  if (!plan.names[number]) fail(404, 'Compte introuvable.');
+  const hasName = patch.name !== undefined, hasHidden = patch.hidden !== undefined;
+  if (!hasName && !hasHidden) fail(400, 'Indiquez un nouveau nom ou masquer / afficher.');
+  const name = hasName ? cleanName(patch.name) : null;
+  if (hasName && !name) fail(400, 'Le nom du compte doit compter de 1 à 60 caractères, sans caractère de contrôle ni < >.');
+  if (hasHidden && typeof patch.hidden !== 'boolean') fail(400, 'Indiquez masqué ou affiché.');
+  const cur = db.prepare('SELECT id, name, hidden FROM compta_accounts WHERE userId = ? AND activityId = ? AND number = ?').get(userId, aid, number);
+  if (!cur) { // compte par défaut (non protégé) : la ligne est créée au premier changement
+    db.prepare('INSERT INTO compta_accounts (userId, activityId, number, name, type, hidden, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, aid, number, name || ACCOUNTS[number], TYPE_OF_CLASS[number[0]], hasHidden && patch.hidden ? 1 : 0, new Date().toISOString());
+  } else db.prepare('UPDATE compta_accounts SET name = ?, hidden = ? WHERE id = ? AND userId = ? AND activityId = ?').run(name || cur.name, hasHidden ? (patch.hidden ? 1 : 0) : cur.hidden, cur.id, userId, aid);
+  return accountsList(userId, aid);
+}
+
 function isLocked(userId, aid, month) {
   const r = db.prepare('SELECT locked FROM compta_lock_log WHERE userId = ? AND activityId = ? AND month = ? ORDER BY id DESC LIMIT 1').get(userId, aid, month);
   return !!r && r.locked === 1;
@@ -110,10 +195,10 @@ function assertOpen(userId, aid, date) {
 
 // Enregistre une écriture équilibrée ; refuse tout déséquilibre. `lines` = [{ account, debit, credit }] (cents entiers).
 function insertEntry(userId, aid, e, lines) {
-  const ls = lines.filter((l) => l.debit > 0 || l.credit > 0);
+  const ls = lines.filter((l) => l.debit > 0 || l.credit > 0), names = planOf(userId, aid).names;
   let d = 0, c = 0;
   for (const l of ls) {
-    if (!ACCOUNTS[l.account] || !Number.isInteger(l.debit) || !Number.isInteger(l.credit) || l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0)) fail(400, 'Ligne comptable invalide.');
+    if (!names[l.account] || !Number.isInteger(l.debit) || !Number.isInteger(l.credit) || l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0)) fail(400, 'Ligne comptable invalide.');
     d += l.debit; c += l.credit;
   }
   if (ls.length < 2 || d !== c || d <= 0) fail(400, 'Écriture déséquilibrée : débits et crédits doivent être égaux.', 'desequilibre');
@@ -211,9 +296,9 @@ function payableStatus(e, paid) {
   return (e.dueDate || e.date) < today() ? 'retard' : 'apayer';
 }
 
-function view(e) {
-  const rc = receiptMeta(e.userId, e.activityId, e.id);
-  const lines = linesOf(e.id).map((l) => ({ account: l.account, name: ACCOUNTS[l.account], debit: l.debit, credit: l.credit }));
+function view(e, plan) {
+  const rc = receiptMeta(e.userId, e.activityId, e.id), names = (plan || planOf(e.userId, e.activityId)).names;
+  const lines = linesOf(e.id).map((l) => ({ account: l.account, name: names[l.account], debit: l.debit, credit: l.credit }));
   const total = lines.reduce((s, l) => s + l.credit, 0);
   const out = {
     id: e.id, date: e.date, label: e.label, source: e.source, type: e.type, supplier: e.supplier, category: e.category,
@@ -341,7 +426,8 @@ function prevRange(r) {
 const rng = (x) => (typeof x === 'string' ? rangeOf('month', x + '-01') : x);
 
 function entriesIn(userId, aid, r) {
-  return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? ORDER BY date, id').all(userId, aid, r.from, r.to).map(view);
+  const plan = planOf(userId, aid);
+  return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? ORDER BY date, id').all(userId, aid, r.from, r.to).map((e) => view(e, plan));
 }
 function journal(userId, aid, x) {
   const r = rng(x), month = r.from.slice(0, 7);
@@ -375,7 +461,7 @@ function taxReport(userId, aid, x) {
 
 function figures(userId, aid, r) {
   const m = balances(userId, aid, r);
-  const sales = net(m, '4000', 'c');
+  const sales = Object.keys(m).filter((a) => a[0] === '4').reduce((s, a) => s + net(m, a, 'c'), 0); // 4000 et, le cas échéant, les produits personnalisés (T02)
   const expenses = Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
   const taxesDue = taxFigures(m).total.net; // négatif = à recouvrer
   const entries = db.prepare('SELECT COUNT(*) AS n FROM compta_entries WHERE userId = ? AND activityId = ? AND date >= ? AND date <= ? AND source = ? AND type != ?').get(userId, aid, r.from, r.to, 'saisie', 'pay').n;
@@ -390,8 +476,8 @@ function summary(userId, aid, x, compare) {
 }
 
 function results(userId, aid, x) {
-  const r = rng(x), m = balances(userId, aid, r);
-  const pick = (pre) => Object.keys(ACCOUNTS).filter((a) => a[0] === pre).map((a) => ({ account: a, name: ACCOUNTS[a], amount: pre === '4' ? net(m, a, 'c') : net(m, a, 'd') })).filter((l) => m[l.account]);
+  const r = rng(x), m = balances(userId, aid, r), names = planOf(userId, aid).names;
+  const pick = (pre) => Object.keys(names).filter((a) => a[0] === pre).map((a) => ({ account: a, name: names[a], amount: pre === '4' ? net(m, a, 'c') : net(m, a, 'd') })).filter((l) => m[l.account]);
   const revenue = pick('4'), cogs = pick('5'), opex = pick('6');
   const sum = (ls) => ls.reduce((s, l) => s + l.amount, 0);
   const sales = sum(revenue), costs = sum(cogs), charges = sum(opex);
@@ -431,12 +517,13 @@ const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paieme
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
+  const names = planOf(userId, aid).names;
   const rows = [['Date', 'Type', 'Libellé', 'Fournisseur', 'Compte', 'Montant avant taxes', 'TPS', 'TVQ', 'Total', 'Paiement', 'Facture', 'Statut']];
   entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
     const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
     const side = sgn > 0 ? 'debit' : 'credit', tot = sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
     const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
-    rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + ACCOUNTS[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
+    rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + names[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
       inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
   });
   return rows;
@@ -445,7 +532,7 @@ const exportSaisies = (userId, aid, r) => csv(saisiesRows(userId, aid, r));
 function journalRows(userId, aid, r) {
   const rows = [['Date', 'Écriture', 'Compte', 'Nom du compte', 'Débit', 'Crédit']];
   let d = 0, c = 0;
-  entriesIn(userId, aid, r).forEach((e) => e.lines.forEach((l) => { d += l.debit; c += l.credit; rows.push([e.date, e.label, l.account, ACCOUNTS[l.account], l.debit ? dec(l.debit) : '', l.credit ? dec(l.credit) : '']); }));
+  entriesIn(userId, aid, r).forEach((e) => e.lines.forEach((l) => { d += l.debit; c += l.credit; rows.push([e.date, e.label, l.account, l.name, l.debit ? dec(l.debit) : '', l.credit ? dec(l.credit) : '']); }));
   rows.push(['Total', '', '', '', dec(d), dec(c)]);
   return rows;
 }
@@ -461,7 +548,7 @@ function exportPage(userId, aid, r, title) {
     + 'table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{font-size:12px;color:#444}.n{text-align:right;white-space:nowrap}.x{text-decoration:line-through;color:#777}'
     + '@media print{body{margin:0}}</style></head><body><h1>' + esc(title) + '</h1><p>Du ' + esc(r.from) + ' au ' + esc(r.to) + '</p><p>Pour enregistrer en PDF : Imprimer, puis « Enregistrer en PDF ».</p>'
     + '<h2>Résumé</h2><table>' + line('Ventes', s.sales) + line('Charges', s.expenses) + line(s.sales ? 'Résultat' : 'Résultat (ventes à venir)', s.sales ? s.result : 0) + line(s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', Math.abs(s.taxesDue)) + '</table>'
-    + '<h2>État des résultats</h2><table>' + res.revenue.concat(res.cogs, res.opex).map((l) => line(l.account + ' ' + ACCOUNTS[l.account], l.amount)).join('') + line('Résultat', res.result) + '</table>'
+    + '<h2>État des résultats</h2><table>' + res.revenue.concat(res.cogs, res.opex).map((l) => line(l.account + ' ' + l.name, l.amount)).join('') + line('Résultat', res.result) + '</table>'
     + '<h2>Saisies (' + es.length + ')</h2><table><tr><th>Date</th><th>Libellé</th><th class="n">Total</th></tr>'
     + es.map((e) => '<tr' + (e.cancelled ? ' class="x"' : '') + '><td>' + esc(e.date) + '</td><td>' + esc(e.label) + '</td><td class="n">' + money(e.source === 'annulation' ? -e.lines.reduce((a, l) => a + l.debit, 0) : e.total) + '</td></tr>').join('') + '</table></body></html>';
 }
@@ -472,5 +559,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
   tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

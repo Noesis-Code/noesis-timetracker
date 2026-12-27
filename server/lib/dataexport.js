@@ -397,6 +397,7 @@ function buildUserExport(userId) {
     // Budget et prévisions (lot 9) : budget par catégorie et par mois, marques fixe / variable des charges (les prévisions sont calculées à la volée, jamais stockées).
     recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],
     budgets: has('compta_budgets') ? rows('SELECT activityId, month, account, cents FROM compta_budgets WHERE userId = ? ORDER BY activityId, month, account', userId) : [],
+    accounts: has('compta_accounts') ? rows('SELECT activityId, number, name, type, hidden, createdAt FROM compta_accounts WHERE userId = ? ORDER BY activityId, number', userId) : [], // plan comptable personnalisé (T02)
     costMarks: has('compta_cost_marks') ? rows('SELECT activityId, account, kind FROM compta_cost_marks WHERE userId = ? ORDER BY activityId, account', userId) : [],
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.
     receipts: has('compta_receipts') ? rows('SELECT activityId, entryId, fileName, mimeType, size, createdAt, data FROM compta_receipts WHERE userId = ? ORDER BY entryId', userId).map((r) => ({ activityId: r.activityId, entryId: r.entryId, fileName: r.fileName, mimeType: r.mimeType, size: r.size, createdAt: r.createdAt, dataBase64: Buffer.from(r.data).toString('base64') })) : [],
