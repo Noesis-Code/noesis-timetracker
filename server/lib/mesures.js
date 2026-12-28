@@ -75,7 +75,7 @@ function dansLapp(userId) { // séries mensuelles { 'AAAA-MM': valeur } : calcul
         SUM(CASE WHEN l.account = '4000' THEN l.credit - l.debit WHEN substr(l.account, 1, 1) IN ('5', '6') THEN l.credit - l.debit ELSE 0 END) AS r,
         SUM(CASE WHEN l.account = '4000' THEN l.credit - l.debit ELSE 0 END) AS rev,
         SUM(CASE WHEN l.account != '4000' AND substr(l.account, 1, 1) IN ('5', '6') THEN l.debit - l.credit ELSE 0 END) AS dep
-      FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? GROUP BY m`).all(userId).forEach((r) => { out.argent[r.m] = Math.round(r.r) / 100; out.argentRevenus[r.m] = Math.round(r.rev) / 100; out.argentDepenses[r.m] = Math.round(r.dep) / 100; });
+      FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? AND e.type <> 'clo' GROUP BY m`).all(userId).forEach((r) => { out.argent[r.m] = Math.round(r.r) / 100; out.argentRevenus[r.m] = Math.round(r.rev) / 100; out.argentDepenses[r.m] = Math.round(r.dep) / 100; });
   } catch (e) { /* table absente : aucune série */ }
   return out;
 }

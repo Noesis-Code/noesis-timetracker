@@ -327,10 +327,11 @@
     });
     var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); // T02 : accès discret, en bas du Journal
     var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
+    var cb = el('button', 'cmpBtn cmpBtnIdle', tr('Clôture d’exercice')); cb.type = 'button'; cb.addEventListener('click', openClosing); // T13 : clôture d'exercice et dossier de fin d'année (l'invité n'y voit que le dossier)
     var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
     var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
     var ac = el('button', 'cmpBtn cmpBtnIdle', tr('Accès comptable')); ac.type = 'button'; ac.addEventListener('click', openAccess); // T07 : propriétaire = inviter / retirer ; invité = voir son accès et le quitter
-    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(ac); box.appendChild(foot);
+    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ac); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -943,6 +944,51 @@
         call('POST', '/api/compta/opening-balances', { activityId: S.act, date: F.date, lines: lines }).then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; refresh(); });
       });
     }
+  }
+
+  // ---------- Clôture d'exercice (T13, 28 déc. 2026) : fenêtre ouverte depuis le bas du Journal. Une ligne par année civile ayant des écritures : résultat, statut, Clôturer / Rouvrir (propriétaire), Dossier de fin d'année (PDF imprimable) et CSV (aussi pour l'invité).
+  // Le serveur impose l'ordre (clôture dans l'ordre, réouverture en sens inverse) et verrouille les 12 mois. Traitement à valider par un comptable. Serveur : /api/compta/closing, /api/compta/year-end.
+  function openClosing() {
+    if (S.act == null) return;
+    var m = modal(tr('Clôture d’exercice')), list = el('div', 'comptaClosing'), q = '?activityId=' + encodeURIComponent(S.act);
+    m.body.appendChild(el('p', 'comptaDetailSub', tr('Clôturer une année passe une écriture de clôture au 31 décembre, reporte le résultat au compte 3200 Bénéfices non répartis et verrouille les 12 mois. Traitement à valider par un comptable.'))); m.body.appendChild(list);
+    function dossierUrl(y, fmt) { return '/api/compta/year-end' + q + '&year=' + y + (fmt ? '&format=' + fmt : ''); }
+    function download(url, name, say) {
+      return fetch(url, { credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(tr(d.error || 'Erreur.')); });
+        return r.blob();
+      }).then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }, function (er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); });
+    }
+    function paint(d) {
+      list.textContent = '';
+      if (!d.years.length) list.appendChild(el('p', 'comptaEmpty', tr('Aucune écriture : rien à clôturer.')));
+      d.years.slice().reverse().forEach(function (y) {
+        var blk = el('div', 'comptaEntry cmpGlass'), msg = el('p', 'msg comptaMsg'), acts = el('div', 'comptaJournalFoot');
+        function say(t) { msg.textContent = t; if (t && msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); }
+        blk.appendChild(el('p', 'comptaEntryTitle', String(y.year)));
+        blk.appendChild(el('p', 'comptaDetailSub', [tr(y.status === 'cloturee' ? 'Clôturée' : 'Ouverte'), tr('Résultat') + ' : ' + money(y.result)].concat(y.closedAt ? [tr('le') + ' ' + y.closedAt.slice(0, 10)] : []).join(' · ')));
+        if (!S.readOnly && y.status === 'ouverte' && !y.closable) blk.appendChild(el('p', 'comptaDetailSub', tr(!y.pnl ? 'Aucun produit ni charge à clôturer.' : y.year >= d.currentYear ? 'Clôture possible une fois l’année terminée.' : 'Clôturez d’abord l’année précédente.')));
+        function btn(label, idle, fn) { var b = el('button', idle ? 'cmpBtn cmpBtnIdle' : 'cmpBtn', tr(label)); b.type = 'button'; b.addEventListener('click', function () { fn(b); }); acts.appendChild(b); return b; }
+        function act(b, run) { b.disabled = true; say(''); run().then(function () { return load(); }).then(function () { return call('GET', '/api/compta/closing' + q); }).then(paint, function (er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); b.disabled = false; }); }
+        if (!S.readOnly && y.closable) btn('Clôturer l’année', false, function (b) {
+          TMT.ui.confirm(tr('Clôturer l’année') + ' ' + y.year + ' ?\n' + tr('Une écriture de clôture est passée au 31 décembre, le résultat est reporté au compte 3200 Bénéfices non répartis et les 12 mois sont verrouillés. Traitement à valider par un comptable.'), { ok: tr('Clôturer l’année') }).then(function (ok) {
+            if (ok) act(b, function () { return call('POST', '/api/compta/closing', { activityId: S.act, year: y.year }); });
+          });
+        });
+        if (!S.readOnly && y.reopenable) btn('Rouvrir', true, function (b) {
+          TMT.ui.confirm(tr('Rouvrir l’année') + ' ' + y.year + ' ?\n' + tr('L’écriture de clôture est annulée par une écriture inverse (l’originale reste visible) et les 12 mois sont déverrouillés.'), { ok: tr('Rouvrir') }).then(function (ok) {
+            if (ok) act(b, function () { return call('POST', '/api/compta/closing/' + y.closingId + '/reopen', { activityId: S.act }); });
+          });
+        });
+        btn('Dossier de fin d’année', true, function () { var w = window.open(dossierUrl(y.year), '_blank'); if (!w) say(tr('Autorisez l’ouverture de pages pour ce site, puis réessayez.')); else { try { w.opener = null; } catch (e) { /* ignoré */ } } });
+        btn('CSV', true, function (b) { b.disabled = true; download(dossierUrl(y.year, 'csv'), 'compta-fin-annee-' + y.year + '.csv', say).then(function () { b.disabled = false; }); });
+        blk.appendChild(acts); blk.appendChild(msg); list.appendChild(blk);
+      });
+    }
+    call('GET', '/api/compta/closing' + q).then(paint, function (er) { list.appendChild(el('p', 'msg comptaMsg', er && er.message ? er.message : tr('Connexion impossible. Réessayez.'))); });
   }
 
   // ---------- Plan comptable (T02, 27 déc. 2026) : fenêtre ouverte depuis le bas du Journal ; comptes par classe, ajouter / renommer / masquer (jamais supprimer) ----------

@@ -41,7 +41,7 @@ Ordre qui tient compte des dépendances.
 - [x] T10 · Plusieurs justificatifs par saisie (28 déc., staging)
 - [x] T11 · Ventes hors facture (bilan de fin de journée) (28 déc., staging)
 - [x] T12 · Facture à partir du temps (28 déc., staging)
-- [ ] T13 · Clôture d'exercice et dossier de fin d'année (après T05)
+- [x] T13 · Clôture d'exercice et dossier de fin d'année (après T05) (28 déc., staging)
 - [ ] T14 · Factures récurrentes : autres fréquences
 - [ ] T15 · Pièce jointe aux factures et soumissions
 - [ ] T16 · Immobilisations et amortissement (après T02)

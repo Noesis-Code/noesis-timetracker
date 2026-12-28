@@ -7,6 +7,8 @@ const { requireAuth } = require('../lib/session');
 const c = require('../lib/compta');
 const x = require('../lib/compta-export');
 const acces = require('../lib/compta-acces');
+const clo = require('../lib/compta-cloture');
+const finAnnee = require('../lib/compta-fin-annee');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -233,6 +235,31 @@ router.delete('/compta/receipts/:id', (req, res) => {
 router.delete('/compta/entries/:id/receipt', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   handle(res, () => c.deleteReceipt(req.userId, req.aid, id));
+});
+// Clôture d'exercice (T13) : GET = état par année ; POST { activityId, year } clôture l'année (écriture « clo », report à 3200, 12 mois verrouillés) ; POST /:id/reopen la rouvre (ordre inverse) ; invité : GET seulement (la garde répond 403 au POST).
+// GET /compta/year-end?year=AAAA[&format=csv] : dossier de fin d'année (page HTML imprimable par défaut), lecture seule, valable pour une année clôturée ou non. Traitement à valider par un comptable.
+const yearOf = (v) => (typeof v === 'number' ? v : NaN); // corps JSON : un nombre entier seulement
+const yearQ = (v) => (typeof v === 'string' && /^\d{4}$/.test(v) ? Number(v) : NaN); // paramètre d'URL : 4 chiffres
+router.get('/compta/closing', (req, res) => handle(res, () => clo.state(req.userId, req.aid)));
+router.post('/compta/closing', (req, res) => {
+  const year = yearOf((req.body || {}).year);
+  if (!clo.yearOk(year)) return bad(res, 'Année invalide (de 2000 à 2100).');
+  handle(res, () => clo.close(req.userId, req.aid, year));
+});
+router.post('/compta/closing/:id/reopen', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => clo.reopen(req.userId, req.aid, id));
+});
+router.get('/compta/year-end', (req, res) => {
+  const year = yearQ(req.query.year);
+  if (!clo.yearOk(year)) return bad(res, 'Année invalide (de 2000 à 2100).');
+  const fmt = req.query.format === undefined ? 'html' : req.query.format;
+  if (!['html', 'csv'].includes(fmt)) return bad(res, 'Format invalide (html ou csv).');
+  try {
+    res.set('Cache-Control', 'no-store');
+    if (fmt === 'csv') return res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="compta-fin-annee-' + year + '.csv"').send(finAnnee.csvOf(req.userId, req.aid, year));
+    res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'").type('html').send(finAnnee.htmlOf(req.userId, req.aid, year));
+  } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 router.put('/compta/months/:month/lock', (req, res) => {
   if (!c.isMonth(req.params.month)) return bad(res, 'Mois invalide (AAAA-MM).');

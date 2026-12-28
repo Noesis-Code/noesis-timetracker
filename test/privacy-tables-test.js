@@ -145,6 +145,7 @@ P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // factures importées (fichier conservé), exportées en base64
 // Comptabilité, lot 7 (facturation) : fiches clients, factures et soumissions, mentions de l'activité ; rien de stocké en fichier (le PDF est généré à la volée).
 for (const t of ['compta_biz', 'compta_clients', 'compta_docs']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
+P.compta_closings = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T13 : clôtures d'exercice (exportées sous compta.closings)
 P.compta_billed_time = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T12 : heures du chrono facturées (exportées sous compta.billedTime)
 P.compta_doc_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_credit_notes = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T09 : notes de crédit (exportées sous compta.creditNotes)
