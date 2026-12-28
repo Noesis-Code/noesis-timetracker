@@ -380,17 +380,19 @@
     if (!best) best = { x: cl(bar.x - tw / 2, b.x0, b.x1 - tw), y: cl(bar.top - 12 - th, b.y0, b.y1 - th) }; // aucune place entière : au plus près, toujours dans le tracé
     tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
-  function crossMod(c) { // grande croix de repérage d'une courbe de modèle : sa hauteur est celle de la courbe choisie ; période et valeur sont affichées en haut (placeCross)
-    var cr = st.cross, k = -1; c.L2.forEach(function (Lk, i) { if (Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null; st.crYTag = null;
-    if (k < 0 || !c.L2[k].L.fn || !c.L2[k].L.pr.length) return '';
-    var L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); var v = L.fn(st.today + cr.d), x = c.pos(cr.d), y = c.yS(v);
-    st.crossPt = { x: x, y: y, d: cr.d, v: v, lid: cr.lid };
-    if (x < c.pL || x > c.xR) return '';
-    var u = modUnit(), vt = hh(v) + (u ? ' ' + u : ''), vw = vt.length * 6.6 + 20, vx = cl(x - vw / 2, c.pL + 2, c.xR - vw - 2), dl = chLabel(cr.d + (CHHALF[st.scale] || 0)), dw = dl.length * 6 + 14, dx = cl(x, c.pL + dw / 2, c.W - dw / 2), wT = c.W - c.xR - 2, ty = cl(y, 12, c.Lc - 8);
-    st.crCell = { x: vx, y: 0, w: vw, h: 44 }; st.crYTag = wT > 12 ? { x: c.xR, y: ty, v: v } : null;
-    return '<line class="otCross" x1="' + x + '" y1="4" x2="' + x + '" y2="' + c.Lc + '"/><line class="otCross" x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '"/><circle class="otCrDot" cx="' + x + '" cy="' + y + '" r="3" style="fill:' + esc(L.color || '') + '"/>' +
-      '<rect class="otCrTag" x="' + vx + '" y="4" width="' + vw + '" height="20" rx="6"/><text class="otCrTxt" x="' + (vx + vw / 2) + '" y="17.5" font-size="11" font-weight="700" text-anchor="middle">' + esc(vt) + '</text>' +
-      (wT > 12 ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (ty + 3.5) + '" font-size="10" text-anchor="middle">' + esc(hh(v)) + '</text>' : '') +
+  function crossMod(c) { // la croix : posée PARTOUT (libre : date et valeur sous le doigt) ; à moins de STICK px d'une courbe elle s'y COLLE (point gardé, valeur lue sur la courbe, cellule blanche en haut) ; dans les deux cas : date à l'axe du bas, valeur à l'axe de droite, et le petit « + » qui pose une cible
+    var cr = st.cross, k = -1, L = null, x, y, v, stuck = false; c.L2.forEach(function (Lk, i) { if (cr.lid != null && Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null; st.crYTag = null;
+    if (k >= 0 && c.L2[k].L.fn && c.L2[k].L.pr.length) { L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); v = L.fn(st.today + cr.d); stuck = true; }
+    else { if (cr.lid != null) { cr.lid = null; if (cr.v == null) cr.v = 0; } v = cr.v; } // la courbe n'est plus là : la croix reste où elle était, libre
+    x = c.pos(cr.d); y = c.yS(v); st.crossPt = { x: x, y: y, d: cr.d, v: v, lid: stuck ? cr.lid : null };
+    if (x < c.pL || x > c.xR || y < 4 || y > c.Lc) return '';
+    var u = modUnit(), vt = hh(v) + (u ? ' ' + u : ''), vw = vt.length * 6.6 + 20, vx = cl(x - vw / 2, c.pL + 2, c.xR - vw - 2), dl = chLabel(snapD(cr.d) + (CHHALF[st.scale] || 0)), dw = dl.length * 6 + 14, dx = cl(x, c.pL + dw / 2, c.W - dw / 2), wT = c.W - c.xR - 2, ty = cl(y, 12, c.Lc - 8);
+    if (stuck) st.crCell = { x: vx, y: 0, w: vw, h: 44 };
+    st.crYTag = wT > 12 ? { x: c.xR - 40, y: ty, v: v } : null; // zone du « + » et de l'étiquette : 44 px de haut, 40 px à gauche de l'axe
+    return '<line class="otCross" x1="' + x + '" y1="4" x2="' + x + '" y2="' + c.Lc + '"/><line class="otCross" x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '"/>' + (stuck ? '<circle class="otCrDot" cx="' + x + '" cy="' + y + '" r="3" style="fill:' + esc(L.color || '') + '"/>' : '') +
+      (stuck ? '<rect class="otCrTag" x="' + vx + '" y="4" width="' + vw + '" height="20" rx="6"/><text class="otCrTxt" x="' + (vx + vw / 2) + '" y="17.5" font-size="11" font-weight="700" text-anchor="middle">' + esc(vt) + '</text>' : '') +
+      (wT > 12 ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (ty + 3.5) + '" font-size="10" text-anchor="middle">' + esc(hh(v)) + '</text>' +
+        '<rect class="otCrTag otCrPlus" x="' + (c.xR - 20) + '" y="' + (ty - 8) + '" width="16" height="16" rx="4"/><path class="otCrPlusP" d="M' + (c.xR - 12) + ' ' + (ty - 4) + 'v8M' + (c.xR - 16) + ' ' + ty + 'h8" fill="none" stroke-width="1.6" stroke-linecap="round"/>' : '') +
       '<rect class="otCrTag" x="' + (dx - dw / 2) + '" y="' + (c.Lc + 4) + '" width="' + dw + '" height="16" rx="4"/><text class="otCrTxt" x="' + dx + '" y="' + (c.Lc + 15.5) + '" font-size="10" text-anchor="middle">' + esc(dl) + '</text>';
   }
   function chronoOverlay(c) {
@@ -641,7 +643,7 @@
       var rp0 = rect(); closeBand(); // toucher le tracé referme la barre de puces
       if (tgYHit(e.clientX - rp0.left, e.clientY - rp0.top)) { tgPend = { x: e.clientX, y: e.clientY }; return; }
       if (cellHit(e.clientX - rp0.left, e.clientY - rp0.top)) { st.crEdit = true; crKey = ''; kick(); return; }
-      if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; xc = { fx: e.clientX - rp0.left, cx: st.crossPt.x, moved: false }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix de repérage : glisser en touchant un peu à côté la déplace le long de sa courbe
+      if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; xc = { fx: e.clientX - rp0.left, fy: e.clientY - rp0.top, lx: e.clientX - rp0.left, ly: e.clientY - rp0.top, px: st.crossPt.x, py: st.crossPt.y, pull: 0, moved: false }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix : glisser en touchant un peu à côté la déplace (libre, ou le long de la courbe où elle est collée)
       if (st.cross && !st.cross.mod) { st.cross = null; schedule(); } // un nouveau toucher retire le réticule (celui des modèles se retire en touchant à côté d'une courbe)
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
       if (!running) st.tls = st.ls;
@@ -664,7 +666,7 @@
     plot.addEventListener('pointermove', function (e) {
       if (!ptr[e.pointerId]) return;
       var prev = ptr[e.pointerId]; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (mode === 'xc') { var fx = e.clientX - rect().left; if (Math.abs(fx - xc.fx) > 4) xc.moved = true; if (xc.moved) crossTo(xc.cx + fx - xc.fx); return; } // déplacement RELATIF : la croix ne saute pas sous le doigt, elle suit son mouvement horizontal
+      if (mode === 'xc') { var rq = rect(), fx = e.clientX - rq.left, fy = e.clientY - rq.top, ddx = fx - xc.lx, ddy = fy - xc.ly; xc.lx = fx; xc.ly = fy; if (Math.abs(fx - xc.fx) > 4 || Math.abs(fy - xc.fy) > 4) xc.moved = true; if (xc.moved) crossDrag(xc, ddx, ddy); return; } // déplacement RELATIF : la croix ne saute pas sous le doigt, elle suit son mouvement
       if (cr) { var rr = rect(); st.cross = { x: e.clientX - rr.left, y: e.clientY - rr.top }; kick(); return; } // le doigt déplace le réticule, la vue ne bouge pas
       if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) { tap.ok = false; window.clearTimeout(crTm); }
       if (n() === 1) {
@@ -685,7 +687,7 @@
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
       kick();
     }
-    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; kick(); } } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
+    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; tgToast(tr('Cible ajoutée')); kick(); } else tgToast(tr('8 cibles au plus')); } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
     plot.addEventListener('wheel', function (e) { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.tr += e.deltaX / geo.Lm * Math.exp(st.ls); st.ttr = null; vel = 0; kick(); return; } if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
@@ -1056,6 +1058,11 @@
     }); if (ch) tgSave(a);
   }
   function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, u: revUnit() }; a.push(g); tgSave(a); return g; }
+  var tgToastEl = null, tgToastTm = 0;
+  function tgToast(txt) { // message court (le même verre que la bulle de la barre d'ajout des tâches), au-dessus du bouton du bas
+    if (!plot) return; if (!tgToastEl) { tgToastEl = el('p', 'otToast tasksToast cmpGlass hidden'); tgToastEl.setAttribute('role', 'status'); plot.appendChild(tgToastEl); }
+    tgToastEl.textContent = txt; tgToastEl.classList.remove('hidden'); window.clearTimeout(tgToastTm); tgToastTm = window.setTimeout(function () { tgToastEl.classList.add('hidden'); }, 1800);
+  }
   function tgDel(id) { tgSave(tgAll().filter(function (g) { return g.id !== id; })); if (st.tgSel === id) st.tgSel = null; schedule(); }
   function revCibleMax() { var m = 0; tgList().forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function exDays(srcs, td) { var o = []; srcs.forEach(function (x) { (x.pts || []).forEach(function (q) { o.push(q[0] - td); }); (x.loc || []).forEach(function (e) { o.push(e.j - td - e.w, e.j - td, e.j - td + e.w); }); }); return o; } // jours échantillonnés en plus du pas de 7 jours : les valeurs posées restent exactes sur la courbe
@@ -1100,9 +1107,32 @@
     return Math.max(0, Math.round(r / DAY) - st.today);
   }
   function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 64); } // une zone d'environ 1 cm autour du point : le pouce posé à côté déplace la croix sans la cacher
-  function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && revAny() && x >= t.x && Math.abs(y - t.y) <= 22); } // l'étiquette de valeur sur l'axe des ordonnées : la toucher pose une cible à cette valeur
+  function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && revAny() && x >= t.x && Math.abs(y - t.y) <= 22); } // le petit « + » à côté de l'étiquette de valeur (axe des ordonnées) : le toucher pose une cible à la valeur de la croix
   function cellHit(x, y) { var c = st.crCell; return !!(c && revM() && st.cross && st.cross.mod && x >= c.x - 8 && x <= c.x + c.w + 8 && y >= c.y && y <= c.y + c.h); } // la petite cellule blanche de la valeur : la toucher ouvre l'édition
-  function crossTo(px) { if (!st.cross) return; st.cross.d = snapD(dayAt(cl(px, 6, geo.xR))); kick(); } // la croix suit le doigt seulement sur l'axe du temps : sa hauteur est celle de la courbe choisie
+  var STICK = 5, UNSTICK = 9; // à moins de ~1 mm (5 px) d'une courbe la croix s'y colle ; il faut tirer de 9 px pour la décoller (un peu plus, pour ne pas hésiter au bord)
+  function vAtY(py) { return (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd; } // la valeur sous une ordonnée du tracé (inverse de yS)
+  function nearLine(px, py, only) { // la courbe de modèle la plus proche d'un point du tracé : { id, dist } (distance au segment le plus proche)
+    var best = null; chLines.forEach(function (L) { if (only != null && L.id !== only) return; for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((px - a[0]) * dx + (py - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)); if (!best || d < best.dist) best = { id: L.id, dist: d }; } }); return best;
+  }
+  function crossPlace(px, py) { // pose la croix là où l'on touche : collée si une courbe est à moins de STICK px, libre sinon
+    var n0 = nearLine(px, py), x = cl(px, 6, geo.xR);
+    if (n0 && n0.dist <= STICK) st.cross = { mod: true, d: snapD(dayAt(x)), lid: n0.id };
+    else st.cross = { mod: true, d: dayAt(x), v: vAtY(cl(py, geo.yTop, geo.Lc)), lid: null };
+    st.crEdit = false;
+  }
+  function crossDrag(q, dx, dy) { // le doigt déplace la croix (relatif) : libre, elle suit le doigt ; collée, elle suit la courbe dans le temps et ne se décolle que si l'on tire de UNSTICK px
+    var cr = st.cross, p = st.crossPt; if (!cr || !p) return;
+    if (cr.lid != null) {
+      q.px = cl(q.px + dx, 6, geo.xR); q.pull += dy;
+      if (Math.abs(q.pull) > UNSTICK) { cr.skip = cr.lid; cr.lid = null; q.px = p.x; q.py = cl(p.y + q.pull, geo.yTop, geo.Lc); cr.d = dayAt(q.px); cr.v = vAtY(q.py); }
+      else cr.d = snapD(dayAt(q.px));
+    } else {
+      q.px = cl(q.px + dx, 6, geo.xR); q.py = cl(q.py + dy, geo.yTop, geo.Lc); cr.d = dayAt(q.px); cr.v = vAtY(q.py);
+      var n1 = nearLine(q.px, q.py); if (cr.skip != null && !(n1 && n1.id === cr.skip && n1.dist <= STICK)) cr.skip = null; // une courbe qu'on vient de quitter ne recolle pas tant qu'on est encore dessus
+      if (n1 && n1.dist <= STICK && n1.id !== cr.skip) { cr.lid = n1.id; cr.d = snapD(dayAt(q.px)); q.pull = 0; }
+    }
+    kick();
+  }
   var lastTap = null;
   function revTap(x, y) { // Lignes : un DOUBLE toucher sur une courbe y pose la grande croix ; un simple toucher n'importe où la retire
     if (!revAny() || st.cstyle === 'B') return false;
@@ -1113,9 +1143,8 @@
     var now = Date.now(), dbl = lastTap && now - lastTap.t < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y };
     if (!dbl) return true;
     lastTap = null;
-    var best = null, bd = 30; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
-    if (best == null) return true;
-    st.cross = { mod: true, d: snapD(dayAt(x)), lid: best }; st.crEdit = false; if (revM()) { rv().src = best; revTouch(false); revPanel(); } kick(); return true;
+    if (x < 6 || x > geo.xR || y < geo.yTop || y > geo.Lc) return true; // seulement dans le tracé
+    crossPlace(x, y); var cc = st.cross; if (cc.lid != null && revM()) { rv().src = cc.lid; revTouch(false); revPanel(); } kick(); return true;
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
   function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
@@ -1205,14 +1234,15 @@
     st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick();
     revBoxEl = el('div', 'otRev'); showSheet('rev', m.nom || tr('Modèle'), [revBoxEl], null); bibBar(tr('Enregistrer'), false, revCommit, true); revPanel();
   }
-  var libLp = 0;
-  function cardPress(card, m) { // appui long existant (500 ms, annulé au-delà de 10 px) : entre en sélection ; ensuite un toucher ajoute ou retire un modèle
+  var libLpDone = false, libLpInit = false; // vrai dès qu'un appui long a joué : le toucher qui suit (relâchement, même bien plus tard que 700 ms) n'est jamais lu comme un toucher simple
+  function cardPress(card, m) { // appui long existant (500 ms, annulé au-delà de 10 px) : entre en sélection ; ensuite un toucher ajoute ou retire un modèle ; un toucher simple ouvre la page de modification
     var tm = 0, sx = 0, sy = 0;
-    card.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; window.clearTimeout(tm); tm = window.setTimeout(function () { tm = 0; libLp = Date.now(); st.libSel = true; revToggle(m, true); }, 500); });
+    if (!libLpInit) { libLpInit = true; ['pointerup', 'pointercancel'].forEach(function (k) { document.addEventListener(k, function () { window.setTimeout(function () { libLpDone = false; }, 400); }, true); }); } // le clic suit le relâchement de quelques millisecondes ; le garde se lève ensuite
+    card.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; libLpDone = false; window.clearTimeout(tm); tm = window.setTimeout(function () { tm = 0; libLpDone = true; st.libSel = true; revToggle(m, true); }, 500); });
     card.addEventListener('pointermove', function (e) { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { window.clearTimeout(tm); tm = 0; } });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { card.addEventListener(k, function () { window.clearTimeout(tm); tm = 0; }); });
     card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    card.addEventListener('click', function () { if (Date.now() - libLp < 700) return; if (st.libSel) revToggle(m); else revEdit(m); });
+    card.addEventListener('click', function () { if (libLpDone) { libLpDone = false; return; } if (st.libSel) revToggle(m); else revEdit(m); });
   }
   function modNodes() { // la Bibliothèque : le choix d'unité (sous la recherche), puis les modèles de CETTE unité ; les anciens modèles comptent en $
     var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, u = st.libUnit === 'h' ? 'h' : '$', old = [], rev = [], LB = { '$': '$ par semaine', h: 'Heures par semaine' };

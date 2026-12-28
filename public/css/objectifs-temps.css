@@ -385,3 +385,5 @@ svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 .otCrU { color: var(--text-light); font-size: 13px; white-space: nowrap; }
 .otCrDot { stroke: var(--bg); stroke-width: 1; }
 .otBibDock > .otBibBar { margin-right: 0; } /* le N n'est plus à côté : le bouton prend toute la largeur */
+.otCrPlusP { stroke: var(--bg); } /* le « + » du carré blanc à côté de l'étiquette de valeur : même blanc / même fond que l'étiquette (R29, aucune couleur nouvelle) */
+.otToast { position: absolute; left: 50%; bottom: 64px; color: var(--text); transform: translateX(-50%); z-index: 6; margin: 0; white-space: nowrap; pointer-events: none; } /* message court sur la bulle .tasksToast existante (verre commun) */
