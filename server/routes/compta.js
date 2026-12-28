@@ -10,6 +10,7 @@ const acces = require('../lib/compta-acces');
 const clo = require('../lib/compta-cloture');
 const finAnnee = require('../lib/compta-fin-annee');
 const immo = require('../lib/compta-immo');
+const stocks = require('../lib/compta-stocks');
 const fxm = require('../lib/compta-devises');
 const router = express.Router();
 
@@ -272,6 +273,14 @@ router.post('/compta/immobilisations/amortissement', (req, res) => handle(res, (
 router.patch('/compta/immobilisations/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => immo.update(req.userId, req.aid, id, req.body)); });
 router.post('/compta/immobilisations/:id/sortir', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => immo.dispose(req.userId, req.aid, id)); });
 router.delete('/compta/immobilisations/:id', (req, res) => res.status(409).json({ error: 'Un bien ne se supprime pas : sortez-le du registre.', code: 'suppression_interdite' }));
+// Stocks (T18) : GET = articles (quantité en milli-unités, valeur en cents), mouvements récents, stockValue / ledgerValue (solde du compte 1200) / gap ; POST = ajouter un article { name, unit? } ; PATCH /:id = renommer ;
+// POST /:id/mouvements { kind: in|out|loss, date, qty, cost? (entrée), entryId? (achat 1200) } ; sortie et perte = écriture « sto » au coût moyen pondéré ; POST /mouvements/:id/annuler ; DELETE refusé (journal immuable).
+router.get('/compta/stocks', (req, res) => handle(res, () => stocks.list(req.userId, req.aid)));
+router.post('/compta/stocks', (req, res) => handle(res, () => stocks.add(req.userId, req.aid, req.body)));
+router.post('/compta/stocks/mouvements/:id/annuler', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => stocks.cancelMove(req.userId, req.aid, id)); });
+router.patch('/compta/stocks/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => stocks.update(req.userId, req.aid, id, req.body)); });
+router.post('/compta/stocks/:id/mouvements', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => stocks.move(req.userId, req.aid, id, req.body)); });
+router.delete('/compta/stocks/:id', (req, res) => res.status(409).json({ error: 'Un article ne se supprime pas : le journal est immuable.', code: 'suppression_interdite' }));
 router.put('/compta/months/:month/lock', (req, res) => {
   if (!c.isMonth(req.params.month)) return bad(res, 'Mois invalide (AAAA-MM).');
   if (!req.body || typeof req.body.locked !== 'boolean') return bad(res, 'Indiquez verrouillé ou non.');

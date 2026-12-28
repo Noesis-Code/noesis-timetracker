@@ -323,7 +323,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : e.type === 'amo' ? tr('Amortissement') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : e.type === 'amo' ? tr('Amortissement') : e.type === 'sto' ? tr('Stock') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -348,7 +348,8 @@
     var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
     var ac = el('button', 'cmpBtn cmpBtnIdle', tr('Accès comptable')); ac.type = 'button'; ac.addEventListener('click', openAccess); // T07 : propriétaire = inviter / retirer ; invité = voir son accès et le quitter
     var ib = el('button', 'cmpBtn cmpBtnIdle', tr('Immobilisations')); ib.type = 'button'; ib.addEventListener('click', openImmo); // T16 : registre des biens et amortissement (l'invité le consulte seulement)
-    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ib); foot.appendChild(ac); box.appendChild(foot);
+    var sb = el('button', 'cmpBtn cmpBtnIdle', tr('Stocks')); sb.type = 'button'; sb.addEventListener('click', openStocks); // T18 : articles, entrées, sorties et pertes (l'invité consulte seulement)
+    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ib); foot.appendChild(sb); foot.appendChild(ac); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -1097,6 +1098,104 @@
         ok.disabled = true; wm.textContent = '';
         call('POST', '/api/compta/immobilisations', { activityId: S.act, name: F.name.trim(), acquiredOn: F.date, cost: toCents(F.cost), residual: F.residual.trim() ? toCents(F.residual) : 0, lifeMonths: +F.life.trim() })
           .then(function () { w.close(); return refresh(); }, function (er) { wm.textContent = er.message; if (wm.scrollIntoView) wm.scrollIntoView({ block: 'nearest' }); check(); });
+      });
+    }
+    refresh();
+  }
+
+  // ---------- Stocks (T18, 28 déc. 2026) : articles, entrées, sorties et pertes liés aux comptes 1200, 5000 et 5100 ; fenêtre ouverte depuis le bas du Journal. L'entrée suit un achat saisi en catégorie 1200 (aucune écriture de plus) ;
+  // sortie et perte passent une écriture au coût moyen pondéré (annulable depuis le Journal ou ici). Quantités à 3 décimales au plus (stockées en milli-unités). L'invité consulte seulement. Serveur : /api/compta/stocks. -----
+  function qtyOf(str) { var t = String(str || '').replace(/\s/g, '').replace(',', '.'); if (!/^\d{1,6}(\.\d{0,3})?$/.test(t)) return null; var p = t.split('.'); var v = +p[0] * 1000 + (p[1] ? +(p[1] + '00').slice(0, 3) : 0); return v > 0 ? v : null; }
+  function qtyText(v, unit) { return (v / 1000).toLocaleString('fr-CA', { maximumFractionDigits: 3 }) + (unit ? ' ' + unit : ''); }
+  var STO_KIND = { 'in': 'Entrée', out: 'Sortie', loss: 'Perte' };
+  function openStocks() {
+    if (S.act == null) return;
+    var m = modal(tr('Stocks')), list = el('div', 'comptaClosing'), post = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg'), q = '?activityId=' + encodeURIComponent(S.act);
+    function say(t) { msg.textContent = t; if (t && msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); }
+    m.body.appendChild(el('p', 'comptaDetailSub', tr('Une entrée suit un achat saisi en catégorie 1200 Stocks de matières. Une sortie ou une perte est passée au coût moyen de l’article (débit 5000 Coût des produits vendus ou 5100 Pertes et invendus, crédit 1200). Traitement à valider par un comptable.')));
+    m.body.appendChild(list); m.body.appendChild(post); m.body.appendChild(msg);
+    function done(er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); }
+    function refresh() { return call('GET', '/api/compta/stocks' + q).then(paint, done); }
+    function paint(d) {
+      list.textContent = ''; post.textContent = '';
+      if (d.gap) list.appendChild(el('p', 'msg comptaMsg comptaImmoWarn', tr('La valeur du stock du registre') + ' (' + money(d.stockValue) + ') ' + tr('ne correspond pas au compte Stocks de matières du journal') + ' (' + money(d.ledgerValue) + '). ' + tr('Saisissez l’achat en catégorie 1200, un solde de départ ou une écriture manuelle pour les accorder.')));
+      if (!d.items.length) list.appendChild(el('p', 'comptaEmpty', tr('Aucun article enregistré.')));
+      d.items.forEach(function (a) {
+        var blk = el('div', 'comptaEntry cmpGlass'), acts = el('div', 'comptaJournalFoot comptaImmoActs');
+        blk.appendChild(el('p', 'comptaEntryTitle', a.name));
+        blk.appendChild(el('p', 'comptaDetailSub', tr('En stock') + ' ' + qtyText(a.qty, a.unit) + ' · ' + tr('Valeur') + ' ' + money(a.value)));
+        if (!S.readOnly) { var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Enregistrer un mouvement')); mb.type = 'button'; mb.addEventListener('click', function () { openMove(a); }); acts.appendChild(mb); blk.appendChild(acts); }
+        list.appendChild(blk);
+      });
+      if (d.items.length) list.appendChild(el('p', 'comptaDetailSub', tr('Valeur du stock') + ' : ' + money(d.stockValue))); list.appendChild(el('p', 'comptaDetailSub comptaStoTotal', tr('Compte 1200') + ' : ' + money(d.ledgerValue)));
+      if (d.moves.length) {
+        list.appendChild(el('p', 'cmpBlockTitle', tr('Derniers mouvements')));
+        d.moves.forEach(function (mv) {
+          var unit = (d.items.filter(function (i) { return i.id === mv.itemId; })[0] || {}).unit, r = el('div', 'comptaLine cmpSepRow comptaStoRow'), main = el('span', 'comptaLineMain');
+          main.appendChild(el('b', null, tr(STO_KIND[mv.kind]) + ' · ' + mv.itemName));
+          main.appendChild(el('span', 'comptaLineSub', dayLabel(mv.date) + ' · ' + qtyText(mv.qty, unit) + ' · ' + money(mv.cost) + (mv.status === 'annule' ? ' · ' + tr('annulé') : '')));
+          r.appendChild(main);
+          if (!S.readOnly && mv.status === 'actif') {
+            var cb = el('button', 'cmpBtn cmpBtnIdle', tr('Annuler')); cb.type = 'button';
+            cb.addEventListener('click', function () {
+              TMT.ui.confirm(tr('Annuler ce mouvement ?') + '\n' + tr(mv.kind === 'in' ? 'La quantité et la valeur de l’entrée sont retirées du registre ; l’achat reste au journal.' : 'L’écriture inverse est passée au journal et le stock est rétabli.'), { ok: tr('Annuler') }).then(function (ok) {
+                if (!ok) return; cb.disabled = true; say('');
+                call('POST', '/api/compta/stocks/mouvements/' + mv.id + '/annuler', { activityId: S.act }).then(function () { return load(); }).then(refresh, function (er) { done(er); cb.disabled = false; });
+              });
+            });
+            r.appendChild(cb);
+          }
+          list.appendChild(r);
+        });
+      }
+      if (!S.readOnly) post.appendChild(TMT.ui.addBtn(tr('Ajouter un article'), openAddItem));
+    }
+    function openAddItem() {
+      var w = modal(tr('Ajouter un article')), wm = el('p', 'msg comptaMsg'), ok = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')), b = el('div', 'comptaFormFields'), F = { name: '', unit: '' };
+      ok.type = 'button'; ok.disabled = true;
+      function field(label, key, max, ph) {
+        var f = el('label', 'comptaField'), i = el('input'); i.type = 'text'; i.autocomplete = 'off'; i.maxLength = max; i.placeholder = ph || ''; i.value = F[key];
+        i.addEventListener('input', function () { F[key] = i.value; check(); }); f.appendChild(el('span', 'comptaFieldLabel', tr(label))); f.appendChild(i); b.appendChild(f);
+      }
+      function check() { var miss = F.name.trim() ? [] : ['nom']; ok.textContent = miss.length ? tr('Il manque') + ' : ' + miss.map(tr).join(', ') : tr('Enregistrer'); ok.disabled = !!miss.length; ok.classList.toggle('cmpBtnInactif', !!miss.length); }
+      field('Nom de l’article', 'name', 80); field('Unité (facultatif)', 'unit', 12, 'kg');
+      w.body.appendChild(b); w.body.appendChild(wm); w.body.appendChild(ok); check();
+      TMT.ui.dockEnregistrer(ok, w.veil); // R50
+      ok.addEventListener('click', function () {
+        ok.disabled = true; wm.textContent = '';
+        call('POST', '/api/compta/stocks', { activityId: S.act, name: F.name.trim(), unit: F.unit.trim() })
+          .then(function () { w.close(); return refresh(); }, function (er) { wm.textContent = er.message; if (wm.scrollIntoView) wm.scrollIntoView({ block: 'nearest' }); check(); });
+      });
+    }
+    function openMove(a) {
+      var w = modal(a.name), wm = el('p', 'msg comptaMsg'), ok = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')), b = el('div', 'comptaFormFields'), F = { kind: 'in', date: todayIso(), qty: '', cost: '' };
+      ok.type = 'button'; ok.disabled = true;
+      function check() {
+        var miss = [], cost = toCents(F.cost);
+        if (!F.date) miss.push('date'); if (!qtyOf(F.qty)) miss.push('quantité'); if (F.kind === 'in' && !cost) miss.push('coût');
+        ok.textContent = miss.length ? tr('Il manque') + ' : ' + miss.map(tr).join(', ') : tr('Enregistrer'); ok.disabled = !!miss.length; ok.classList.toggle('cmpBtnInactif', !!miss.length);
+      }
+      function paintForm() {
+        b.textContent = '';
+        var sg = el('div', 'cmpSeg'); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', tr('Type'));
+        [['in', 'Entrée'], ['out', 'Sortie'], ['loss', 'Perte']].forEach(function (o) { var x = el('button', F.kind === o[0] ? 'on' : '', tr(o[1])); x.type = 'button'; x.setAttribute('aria-pressed', F.kind === o[0] ? 'true' : 'false'); x.addEventListener('click', function () { F.kind = o[0]; paintForm(); }); sg.appendChild(x); });
+        b.appendChild(sg);
+        function field(label, key, type, attrs) {
+          var f = el('label', 'comptaField'), i = el('input'); i.type = type; i.autocomplete = 'off'; Object.keys(attrs || {}).forEach(function (k) { i[k] = attrs[k]; }); i.value = F[key];
+          i.addEventListener('input', function () { F[key] = i.value; check(); }); i.addEventListener('change', function () { F[key] = i.value; check(); }); f.appendChild(el('span', 'comptaFieldLabel', tr(label))); f.appendChild(i); b.appendChild(f);
+        }
+        field('Date', 'date', 'date', { min: '2000-01-01', max: '2100-12-31' }); field('Quantité' + (a.unit ? ' (' + a.unit + ')' : ''), 'qty', 'text', { inputMode: 'decimal', maxLength: 11, placeholder: '0' });
+        if (F.kind === 'in') field('Coût total (avant taxes)', 'cost', 'text', { inputMode: 'decimal', maxLength: 14, placeholder: '0,00' });
+        else b.appendChild(el('p', 'comptaDetailSub', tr('Le coût est calculé au coût moyen de l’article. En stock') + ' : ' + qtyText(a.qty, a.unit) + '.'));
+        check();
+      }
+      paintForm(); w.body.appendChild(b); w.body.appendChild(wm); w.body.appendChild(ok);
+      TMT.ui.dockEnregistrer(ok, w.veil); // R50
+      ok.addEventListener('click', function () {
+        ok.disabled = true; wm.textContent = '';
+        var body = { activityId: S.act, kind: F.kind, date: F.date, qty: qtyOf(F.qty) }; if (F.kind === 'in') body.cost = toCents(F.cost);
+        call('POST', '/api/compta/stocks/' + a.id + '/mouvements', body)
+          .then(function () { w.close(); return load(); }).then(refresh, function (er) { wm.textContent = er.message; if (wm.scrollIntoView) wm.scrollIntoView({ block: 'nearest' }); check(); });
       });
     }
     refresh();
