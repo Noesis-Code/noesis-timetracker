@@ -10,6 +10,7 @@ const dump = require('../lib/trade2/exportdata');
 const erase = require('../lib/trade2/erase');
 const oauth = require('../lib/trade2/oauth');
 const div = require('../lib/trade2/dividends');
+const imp = require('../lib/trade2/importcsv');
 const router = express.Router();
 
 // ---- Connexion Questrade par bouton (lot 9) : retour de Questrade ----
@@ -127,5 +128,16 @@ router.delete('/trade2/experts/:id', (req, res) => expertId(req, res, (id) => ha
 router.get('/trade2/experts/:id/portfolio', (req, res) => expertId(req, res, (id) => handle(res, () => ex.expertPortfolio(req.userId, id))));
 router.get('/trade2/experts/:id/positions/:symbol', (req, res) => expertId(req, res, (id) => handle(res, () => ex.expertPosition(req.userId, id, req.params.symbol))));
 router.get('/trade2/experts/:id/compare', (req, res) => expertId(req, res, (id) => handle(res, () => ex.compare(req.userId, id))));
+
+// Import CSV (positions et achats) : aperçu sans écriture, puis enregistrement TOUT OU RIEN (le fichier est ré-analysé ici). Le texte n'est jamais conservé ni journalisé.
+const importRoute = (name) => (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  imp[name](req.userId, req.body && req.body.text).then((out) => res.status(200).json(out), (e) => {
+    if (e instanceof t.Trade2Error) return res.status(e.status).json(Object.assign({ error: e.message }, e.code ? { code: e.code } : {}, e.errors ? { errors: e.errors, errorsCount: e.errorsCount } : {}));
+    return res.status(500).json({ error: 'Erreur du serveur.' });
+  });
+};
+router.post('/trade2/import/preview', importRoute('preview'));
+router.post('/trade2/import/commit', importRoute('commit'));
 
 module.exports = router;

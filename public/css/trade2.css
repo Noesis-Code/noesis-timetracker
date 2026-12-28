@@ -176,3 +176,4 @@ button.t2Tap:focus-visible { outline: 2px solid var(--purple); outline-offset: 2
 .trade2Header .cmpBtn { width: auto; flex: 0 0 auto; margin-right: auto; padding: 0 16px; min-height: 36px; } /* « Réglage module » : bouton texte à sa largeur naturelle, à gauche ; la croix reste à droite */
 .t2Steps { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; } /* guide de connexion : étapes numérotées */
 .t2NoRemove { visibility: hidden; pointer-events: none; } /* emplacement vide du ✕ sur une ligne en lecture seule : aligne les montants */
+.t2Fields > .cmpBtn { flex: 0 0 auto; } /* bouton d'import dans « Nouvelle position » : ne se laisse pas écraser par la fenêtre qui défile */

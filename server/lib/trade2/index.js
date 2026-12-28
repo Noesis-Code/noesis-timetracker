@@ -244,7 +244,9 @@ function getHistory(userId, q, now) {
 }
 
 // ---- Écriture (saisie manuelle ; une ligne venue du courtier est en lecture seule) ----
-const posView = (userId, id, now) => { touchLine(userId, now); return getPosition(userId, id, now); };
+let bulkDepth = 0; // import CSV : pas de relecture de la position après chaque écriture ; la ligne Patrimoine est mise à jour une seule fois à la fin (bulk)
+const posView = (userId, id, now) => { if (bulkDepth) return { id }; touchLine(userId, now); return getPosition(userId, id, now); };
+function bulk(userId, fn, now) { bulkDepth++; try { return fn(); } finally { bulkDepth--; if (!bulkDepth) touchLine(userId, now); } }
 function ownPosition(userId, id) {
   const r = db.prepare('SELECT * FROM trade2_positions WHERE id = ? AND userId = ?').get(id, userId);
   if (!r) throw new Trade2Error(404, 'Position introuvable.');
@@ -322,4 +324,4 @@ function setPrice(userId, a0, now) {
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 
-module.exports = { Trade2Error, cleanSymbol, loadDividends, MAX_CENTS, noCtl, tx, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
+module.exports = { bulk, Trade2Error, cleanSymbol, loadDividends, MAX_CENTS, noCtl, tx, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };

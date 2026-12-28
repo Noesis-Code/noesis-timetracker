@@ -695,6 +695,7 @@
         box.appendChild(field('Quantité', bind('qty', input('', '0', 'decimal', 20))));
         box.appendChild(field('Prix à l’achat ($)', bind('price', input('', '0,00', 'decimal', 20))));
       }
+      if (!edit) box.appendChild(btn('cmpBtn cmpBtnIdle', 'Importer un fichier CSV', function () { holder.m.close(); openImport(); }));
       if (edit) {
         var dr = el('div', 't2Danger'); dr.appendChild(el('span', null, 'Supprimer cette position'));
         dr.appendChild(TMT.ui.removeBtn(function () {
@@ -719,6 +720,69 @@
       });
     });
     return holder.m;
+  }
+  // ---------- import d'un fichier CSV (positions et achats) : lu dans l'appareil, aperçu serveur sans écriture, puis tout ou rien ; le fichier n'est jamais conservé ----------
+  function openImport() {
+    var m = popup('Importer un fichier CSV', 't2Form'), fields = el('div', 't2Fields'), msg = el('p', 't2Msg err'), ok = btn('cmpBtn cmpBtnInactif', 'Importer'), text = null, busy = false, done = '';
+    msg.setAttribute('role', 'alert'); ok.disabled = true;
+    var inp = el('input'); inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
+    var pick = btn('cmpBtn cmpBtnIdle', 'Choisir un fichier', function () { inp.click(); });
+    var result = el('div', 't2Fields');
+    m.body.appendChild(fields); m.body.appendChild(msg); m.body.appendChild(ok);
+    fields.appendChild(el('p', 't2Note', 'Une ligne par achat. En-tête attendu :'));
+    fields.appendChild(el('p', 't2Note', 'symbole;quantité;prix;devise;date d’achat;type de compte;secteur'));
+    fields.appendChild(el('p', 't2Note', 'Prix par titre. Devise : CAD ou USD. Date : AAAA-MM-JJ. Compte : CELI, REER, CELIAPP ou AUTRE. Secteur facultatif. Séparateur ; ou ,'));
+    fields.appendChild(el('p', 't2Note', 'Le fichier est lu dans votre appareil, vérifié, puis oublié : il n’est pas conservé.'));
+    fields.appendChild(pick); fields.appendChild(inp); fields.appendChild(result);
+    function setOk(on) { ok.disabled = !on || busy; ok.classList.toggle('cmpBtnInactif', ok.disabled); }
+    function showErr(e) { msg.textContent = e.message; }
+    function paint(d) {
+      result.textContent = '';
+      var sum = d.purchases + (d.purchases > 1 ? ' achats' : ' achat') + ' dans ' + d.positions + (d.positions > 1 ? ' nouvelles positions' : ' nouvelle position');
+      if (d.positions === 0 && d.purchases > 0) sum = d.purchases + (d.purchases > 1 ? ' achats à ajouter' : ' achat à ajouter') + ' à vos positions';
+      result.appendChild(el('p', 'cmpBlockTitle', d.errorsCount ? 'Aperçu : à corriger' : 'Aperçu'));
+      result.appendChild(el('p', 't2Note', d.errorsCount ? 'Rien ne sera importé tant que le fichier contient des erreurs.' : sum + '.'));
+      if (d.ignored) result.appendChild(el('p', 't2Note', d.ignored + (d.ignored > 1 ? ' lignes déjà enregistrées seront ignorées.' : ' ligne déjà enregistrée sera ignorée.')));
+      if (!d.errorsCount && !d.purchases) result.appendChild(el('p', 't2Note', 'Il n’y a rien de nouveau à importer.'));
+      if (d.errorsCount) {
+        var le = el('div', 't2List cmpGlass');
+        d.errors.forEach(function (x) { le.appendChild(row(x.line ? 'Ligne ' + x.line : 'Fichier', x.message)); });
+        result.appendChild(le);
+        if (d.errorsCount > d.errors.length) result.appendChild(el('p', 't2Note', '… et ' + (d.errorsCount - d.errors.length) + ' autres erreurs.'));
+      }
+      if (d.rows.length) {
+        var l = el('div', 't2List cmpGlass');
+        d.rows.forEach(function (r) { l.appendChild(row(r.symbol + ' · ' + qty(r.quantity), dateLong(r.date) + ' · ' + accountLabel(r.accountType) + (r.currency === 'USD' ? ' · USD converti' : ''), money2(r.priceCents), r.status === 'duplicate' ? 'Déjà enregistré' : null)); });
+        result.appendChild(l);
+        if (d.lines > d.rowsShown) result.appendChild(el('p', 't2Note', 'Les ' + d.rowsShown + ' premières lignes valides sont affichées sur ' + d.lines + '.'));
+      }
+      setOk(d.ok);
+    }
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+      msg.textContent = ''; result.textContent = ''; setOk(false);
+      if (f.size > 1000000) { msg.textContent = 'Fichier trop volumineux : 1 Mo au plus.'; return; }
+      busy = true; pick.disabled = true;
+      f.text().then(function (txt) { text = txt; return call('POST', '/api/trade2/import/preview', { text: txt }); }).then(function (d) { busy = false; pick.disabled = false; paint(d); }, function (e) {
+        busy = false; pick.disabled = false; text = null; showErr(e);
+      });
+    });
+    ok.addEventListener('click', function () {
+      if (!text) return;
+      busy = true; setOk(false); pick.disabled = true; msg.textContent = '';
+      call('POST', '/api/trade2/import/commit', { text: text }).then(function (d) {
+        text = null; done = d.purchases + (d.purchases > 1 ? ' achats importés.' : ' achat importé.');
+        fields.textContent = ''; var f = el('p', 't2Msg', done); f.setAttribute('role', 'status'); fields.appendChild(f);
+        ok.textContent = 'Fermer'; ok.disabled = false; ok.classList.remove('cmpBtnInactif'); busy = false;
+        ok.onclick = function () { m.close(); };
+        return refresh2();
+      }, function (e) {
+        busy = false; pick.disabled = false; showErr(e);
+        if (e.data && e.data.errors) paint({ ok: false, errorsCount: e.data.errorsCount, errors: e.data.errors, rows: [], positions: 0, purchases: 0, ignored: 0, lines: 0, rowsShown: 0 }); else setOk(true);
+      });
+    });
+    TMT.ui.dockEnregistrer(ok, m.veil);
+    return m;
   }
   function openPurchaseForm(pos, u) {
     var F = { date: u ? u.date : todayIso(), qty: u ? plain(u.quantity) : '', price: u ? plain(u.priceCents / 100) : '' };
