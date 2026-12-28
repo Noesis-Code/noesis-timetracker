@@ -217,6 +217,7 @@ const SUITE_FILES = [
   'fonctionnel-patrimoine.js',
   'fonctionnel-patrimoine-partage.js',
   'patrimoine-dettes-test.js',
+  'patrimoine-rapport-test.js',
   'trade2-test.js',
   'trade2-questrade-test.js',
   'trade2-oauth-test.js',

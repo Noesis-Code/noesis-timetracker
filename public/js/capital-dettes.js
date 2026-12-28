@@ -114,6 +114,7 @@
     // Valeur nette : ligne SÉPARÉE (actifs du total ci-dessus moins les dettes), montant seulement.
     var nl = el('div', 'comptaList cmpGlass');
     nl.appendChild(k.line(tr('Valeur nette'), tr('Actifs moins dettes'), k.money(d.netCents), openTimeline, false));
+    if (TMT.capitalRapport) nl.appendChild(k.line(tr('Exporter pour le comptable'), tr('Fichier CSV d’une année'), null, TMT.capitalRapport.open, false)); // lot 4 « Rapports » (js/capital-rapport.js)
     box.appendChild(nl);
   }
   function invalidate() { D.stale = true; }

@@ -379,4 +379,4 @@ function received(userId) {
 }
 
 module.exports = { PatrimoineError, KINDS, isLinked, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received,
-  DEBT_KINDS, DEBT_LABELS, MAX_DEBTS, MAX_POINTS, listDebts, addDebt, updateDebt, removeDebt, recordPoint, networth };
+  KIND_LABELS, DEBT_KINDS, DEBT_LABELS, MAX_DEBTS, MAX_POINTS, listDebts, addDebt, updateDebt, removeDebt, recordPoint, networth };

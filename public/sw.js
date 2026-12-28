@@ -126,6 +126,7 @@ const SHELL = [
   '/js/horaire.js',
   '/js/capital-patrimoine.js',
   '/js/capital-dettes.js',
+  '/js/capital-rapport.js',
   '/js/capitale-activite.js',
   '/css/capitale-activite.css',
   '/js/capitale-revenu.js',
