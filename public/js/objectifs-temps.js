@@ -634,7 +634,8 @@
     function midPx() { var k = Object.keys(ptr); return (ptr[k[0]].x + ptr[k[1]].x) / 2 - rect().left; }
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
     ['dblclick', 'selectstart', 'contextmenu', 'dragstart'].forEach(function (k) { plot.addEventListener(k, function (e) { e.preventDefault(); }); }); // ni loupe de sélection, ni menu, ni zoom natif au double toucher : SEULEMENT sur le tracé
-    plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
+    plot.addEventListener('touchstart', function (e) { e.stopPropagation(); if (e.cancelable && e.touches.length === 1 && !(e.target.closest && e.target.closest('input, textarea, select, button, label, [contenteditable]'))) e.preventDefault(); }, { passive: false }); // le geste ne fait jamais passer à la page voisine (pager R20) ; iOS : sans preventDefault le double toucher / l'appui déclenche la loupe de sélection (bulle ovale en verre) puis un pointercancel, et la croix n'arrive jamais. Les pointeurs (pointerdown/up) restent émis.
+    ['contextmenu', 'selectstart', 'gesturestart', 'dragstart'].forEach(function (k) { plot.addEventListener(k, function (e) { e.preventDefault(); }); }); // aucune loupe ni menu natif sur le tracé
     plot.addEventListener('pointerdown', function (e) {
       var rp0 = rect(); closeBand(); // toucher le tracé referme la barre de puces
       if (tgYHit(e.clientX - rp0.left, e.clientY - rp0.top)) { tgPend = { x: e.clientX, y: e.clientY }; return; }
@@ -646,7 +647,7 @@
       ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = n(); vel = 0; lastT = e.timeStamp || 0;
       var r = rect(), px = e.clientX - r.left, py = e.clientY - r.top;
       if (n() === 1) {
-        tap = { x: e.clientX, y: e.clientY, ok: true };
+        tap = { x: e.clientX, y: e.clientY, ok: true, t: Date.now() };
         mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR && py > 10 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
         if (mode) tap.ok = false;
         anc = mode === 'dates' ? { day: dayAt(px), px: px } : null;
@@ -683,7 +684,7 @@
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
       kick();
     }
-    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; tgToast(tr('Cible ajoutée')); kick(); } else tgToast(tr('8 cibles au plus')); } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
+    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; tgToast(tr('Cible ajoutée')); kick(); } else tgToast(tr('8 cibles au plus')); } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, !!(tap && tap.ok && !cr && n() === 1 && Date.now() - tap.t < 450)); }); // iOS annule parfois le 2e toucher d'un double toucher (loupe) : un toucher immobile et court annulé compte comme un relâchement, sinon le double toucher n'est jamais compté
     plot.addEventListener('wheel', function (e) { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.tr += e.deltaX / geo.Lm * Math.exp(st.ls); st.ttr = null; vel = 0; kick(); return; } if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
