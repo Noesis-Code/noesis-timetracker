@@ -1,0 +1,45 @@
+# Lot Produits et prix du bilan de fin de journée Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = écran de bilan actuel de staging avec produits d’exemple (`LISEZMOI.md`). Captures du plan : `plan-*` ; finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : page de liste ; « Ajouter un produit » est l’action unique, comme pour Postes.
+- [x] R2 Au plus 7 éléments : liste de produits + un bouton d’ajout + une phrase d’aide ; l’écran de bilan est inchangé.
+- [x] R3 Aucun séparateur ajouté : liste de verre existante de Postes.
+- [x] R4 Suppression confirmée par la fenêtre commune (`TMT.ui.confirm`, bouton rouge « Supprimer »), jamais directe.
+- [x] R5 Mots courts et constants : « Produits et prix », « Ajouter un produit », « Nom du produit », « Prix unitaire ($) ».
+- [x] R6 Espacements existants (8/12/16/24 px), aucun nouveau style ; vérifié sans débordement à 390 et 360 px.
+- [x] R7 Lignes ≥ 44 px, texte ≥ 13 px (mêmes lignes que Postes).
+- [x] R8 État vide écrit (« Aucun produit. Ajoutez… ») ; rien d’affiché par défaut sans données.
+- [x] R9 Aucune fonction retirée ; les produits d’exemple codés en dur sont remplacés par la liste réelle (c’est la demande).
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier (plan = staging avec produits d’exemple).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle ; le bouton de suppression garde le rouge sémantique existant.
+- [x] R13 ✕ de fermeture en haut à droite conservé sur la page « Produits et prix ».
+- [x] R14 Verre existant (`gl`, `entryCard`), aucun fond plein nouveau.
+- [x] R15 Flèches › existantes réutilisées (ligne de réglages et lignes de produits).
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Réglages : une seule ligne ajoutée, au même niveau et même style que « Postes » ; aucun autre changement.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèche de déroulement à droite de la nouvelle ligne de réglages.
+- [x] R22 Séparateur pleine largeur entre les produits, comme les autres listes.
+- [x] R23 Mêmes boutons, lignes et flèches que le reste du module (composants de Postes).
+- [x] R24 Un seul verre fort à la fois : la confirmation remplace temporairement la page, rien d’ajouté.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée côté contrôles ; le « Résultat du jour » et le bouton d’envoi du bilan sont conservés.
+- [x] R27 Éditeur réutilisé (`edForm` : nom et prix) ; aucun nouvel éditeur ni mode.
+- [x] R28 Action destructrice (suppression d’un produit) : confirmation obligatoire ; un bilan déjà envoyé n’est jamais modifié.
+- [x] R29 Composants partagés réutilisés (`edBlk`, `vrow`, `edForm`, `fld`, `head`) ; aucun recopié.
+- [x] R30 Plan = captures `plan-*` de staging, pas de maquette séparée (dit dans LISEZMOI) ; final-* conformes à la tâche 2.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d’entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Formulaire réutilisé de Postes (libellés au-dessus, champs pleine largeur) ; deux champs seulement.
+- [x] R51 Dernière ligne de la liste sans trait, comme Postes.
+- [x] R52 Aucun bouton inactif ajouté ; « Envoyer le bilan » reste actif, un message explique les cas vides.
+- [x] R57 Vouvoiement : « Ajoutez vos produits… », « Saisissez un prix entre 0 et 1 000 000 », « Touchez un produit… », aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : les produits se gèrent dans Réglages du module seulement ; le bilan se saisit sur son écran.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Un seul réglage ajouté, demandé par la tâche 2 (« Produits et prix »).
+- [x] F5 Non concerné : aucun déplacement ni retrait de fonction.

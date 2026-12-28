@@ -50,6 +50,22 @@ function stampDone(doc) { // document enregistré en entier (Direction) : mêmes
     setAhead(t);
   });
 }
+const MAX_PROD = 100, MAX_PRIX = 1e6;
+const cents = (n) => Math.round(n * 100) / 100;
+// Bilan envoyé : copie figée { l: [{ n, p, q }], t } (nom et prix unitaire AU MOMENT de l'envoi). Ancien format (produits d'exemple) : { idProduit: quantité }, conservé tel quel.
+function bilanOk(b) {
+  if (!isObj(b)) return false;
+  if (Array.isArray(b.l)) {
+    return b.l.length <= MAX_PROD && b.l.every((x) => isObj(x) && str(x.n, 1, 60) && Number.isFinite(x.p) && x.p >= 0 && x.p <= MAX_PRIX && Number.isFinite(x.q) && x.q >= 0 && x.q <= 1e6) && Number.isFinite(b.t) && b.t >= 0;
+  }
+  const ks = Object.keys(b);
+  return ks.length <= 100 && ks.every((k) => /^[\w-]{1,40}$/.test(k) && Number.isFinite(b[k]) && b[k] >= 0 && b[k] <= 1e6);
+}
+// Le total d'un bilan est toujours recalculé ici (jamais pris du client).
+function stampBilans(doc) {
+  if (!doc || !isObj(doc.BIL)) return;
+  Object.keys(doc.BIL).forEach((k) => { const b = doc.BIL[k]; if (isObj(b) && Array.isArray(b.l)) b.t = cents(b.l.reduce((a, x) => a + x.p * x.q, 0)); });
+}
 function validateOrg(doc, memberIds, oldUids, oldHeritier) {
   const ents = new Set(), sites = new Set(), people = new Map(), uids = new Set();
   if ('heritier' in doc && doc.heritier !== '' && doc.heritier !== null) { // héritier désigné : membre de l'activité qui reprend le module si le compte de la Direction est supprimé
@@ -125,6 +141,20 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (t.aheadH !== undefined && !(Number.isFinite(t.aheadH) && t.aheadH > 0 && t.aheadH <= 8800)) return 'Avance invalide.';
     }
   }
+  if ('PROD' in doc) { // produits du bilan de fin de journée (Direction) : aucun produit par défaut
+    if (!Array.isArray(doc.PROD) || doc.PROD.length > MAX_PROD) return 'Produits invalides (' + MAX_PROD + ' au plus).';
+    const ids = new Set();
+    for (const x of doc.PROD) {
+      if (!isObj(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id) || !str(x.n, 1, 60)) return 'Produit invalide (nom de 1 à 60 caractères).';
+      if (!Number.isFinite(x.p) || x.p < 0 || x.p > MAX_PRIX) return 'Prix invalide (de 0 à ' + MAX_PRIX + ').';
+      if (ids.has(x.id)) return 'Produit en double.';
+      ids.add(x.id);
+    }
+  }
+  if ('BIL' in doc) {
+    if (!isObj(doc.BIL) || Object.keys(doc.BIL).length > 500) return 'Bilans invalides.';
+    for (const k of Object.keys(doc.BIL)) if (!/^[\w-]{1,40}$/.test(k) || !bilanOk(doc.BIL[k])) return 'Bilan invalide.';
+  }
   if ('CERT' in doc && Array.isArray(doc.CERT) && ('P' in doc) && doc.CERT.some((c) => !isObj(c) || !people.has(c.p))) return 'Formation rattachée à un employé inexistant.';
   return null;
 }
@@ -140,6 +170,7 @@ function put(userId, activityId, doc, baseVersion) {
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
+  stampBilans(doc);
   let json;
   try { json = JSON.stringify(doc); } catch (e) { return { ok: false, status: 400, error: 'Document invalide.' }; }
   if (Buffer.byteLength(json, 'utf8') > MAX_BYTES) return { ok: false, status: 400, error: 'Document trop volumineux (1 Mo au plus).' };
@@ -208,12 +239,12 @@ function canAccess(userId, activityId) {
   return !!roleOf(userId, activityId, get(owner, activityId).doc);
 }
 // Le document tel que ce rôle a le droit de le voir (copie : le document stocké n'est jamais modifié).
-const VIEW_KEYS = ['v', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'ABS', 'THR', 'THL'];
+const VIEW_KEYS = ['v', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'PROD', 'ABS', 'THR', 'THL'];
 function viewFor(role, personId, doc) {
   if (!doc || role === 'dir') return doc;
   const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
   VIEW_KEYS.forEach((k) => { if (k in full) d[k] = full[k]; }); // liste blanche : toute nouvelle clé reste masquée (journal, notifications, escalade… : Direction seulement)
-  if (!me) { d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
+  if (!me) { d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; delete d.PROD; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
   const byKey = (o, ok) => { const r = {}; if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (ok(k)) r[k] = o[k]; }); return r; };
   let vis; // identifiants d'employés visibles
   if (role === 'resp') {
@@ -235,7 +266,7 @@ function viewFor(role, personId, doc) {
     d.P = P.filter((x) => x.id === me.id || x.site === me.site || shared.has(x.id)).map((x) => x.id === me.id ? x : { id: x.id, n: x.n, site: x.site });
     d.CERT = (d.CERT || []).filter((c) => c.p === me.id);
     d.SITES = byKey(d.SITES, (k) => k === me.site);
-    d.ENT = []; d.HIST = {}; d.OB = []; d.BIL = {};
+    d.ENT = []; d.HIST = {}; d.OB = []; d.BIL = {}; delete d.PROD; // pas de bilan à saisir : produits inutiles
     d.PERM = byKey(d.PERM, (k) => k === role);
   }
   d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
@@ -382,11 +413,14 @@ function applyOp(doc, r, me, op, b, userId) {
     const site = b.site;
     if (typeof site !== 'string' || !(doc.SITES && Object.prototype.hasOwnProperty.call(doc.SITES, site))) return bad(400, 'Site inexistant.');
     if (!dir && site !== me.site) return bad(403, 'Ce site est hors de votre périmètre.');
-    const d = b.data;
-    if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length > 100 || Object.keys(d).some((k) => !/^[\w-]{1,40}$/.test(k) || !Number.isFinite(d[k]) || d[k] < 0 || d[k] > 1e6)) return bad(400, 'Bilan invalide.');
+    const d = b.data, prod = Array.isArray(doc.PROD) ? doc.PROD : [];
+    if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length > MAX_PROD || Object.keys(d).some((k) => !/^[\w-]{1,40}$/.test(k) || !Number.isFinite(d[k]) || d[k] < 0 || d[k] > 1e6)) return bad(400, 'Bilan invalide.');
+    if (!prod.length) return bad(400, 'Aucun produit n’est défini : la Direction doit les ajouter dans les réglages du module.');
+    if (!Object.keys(d).every((k) => prod.some((x) => x.id === k))) return bad(400, 'Produit inexistant.');
     if (!Object.keys(d).some((k) => d[k] > 0)) return bad(400, 'Saisissez au moins un produit.');
     if (!doc.BIL || typeof doc.BIL !== 'object') doc.BIL = {};
-    doc.BIL[site] = d;
+    const l = prod.filter((x) => d[x.id] > 0).map((x) => ({ n: x.n, p: x.p, q: d[x.id] })); // copie figée : nom et prix du moment
+    doc.BIL[site] = { l, t: cents(l.reduce((a, x) => a + x.p * x.q, 0)) };
     pushLog(doc, who, 'Bilan de fin de journée reçu : ' + doc.SITES[site].n, { k: 'Bilan' });
     return null;
   }

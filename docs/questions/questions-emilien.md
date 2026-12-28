@@ -283,3 +283,19 @@ Inventaire retiré (S15, 21 oct. 2026). Rien n'est retiré ; une ligne par optio
 
 #### Sans interface, à noter
 - Colonnes sans lecteur ni écrivain : `users.chronoScrollClock` (horloge défilante) et `users.aiConfirmEach` (confirmation par tâche), deux options déjà refusées. Données inertes, à supprimer par Émilien si souhaité.
+
+## Team : qui y a accès ? (vérifié le 28 déc. 2026, lecture seule, rien changé)
+
+Question d'Émilien (chantier Team, tâche 3) : la fiche dit « comptes entreprise », mais les routes Management ne semblent pas vérifier le type de compte, contrairement à Horaire.
+
+**Réponse : Management n'a aucun contrôle du type de compte, ni serveur ni client.** Seul Horaire est réservé aux comptes entreprise.
+- Horaire : `server/lib/modules.js:77-82` (`isHoraireAllowed` : `users.accountType === 'entreprise'`), `server/routes/horaire.js:64` (403 « Réservé aux comptes entreprise. »), `server/lib/modules.js:160` et `:108` (activation refusée, forcée à faux pour un individu).
+- Management : `server/routes/management.js:12-20` (`resolve` : id d'activité, rôle, 403 `management_forbidden` ou `management_off`) et `server/lib/management.js:197-209` (`roleOf`, `canAccess` : membre + propriétaire/responsable ou employé relié) ; aucun `accountType` lu. Pas de règle `management` dans `server/lib/modulegate.js` (alors que `server/index.js:277` le suggère).
+- `managementOn` s'allume par défaut : trigger `activity_members_modules_on` (`server/db.js:3141`), migration `server/db.js:3139`, `PUT /api/activities/:id { managementOn }` sans contrôle (`server/routes/activities.js:232`), défaut allumé depuis le 19 déc. 2026 (`server/routes/activities.js:52`).
+- Client : la ligne « Team » est ajoutée pour tous (`public/js/barre-volets.js:97`, alors qu'Horaire est filtré à `:200`) ; l'interrupteur « Management » de la fiche d'activité n'a aucune condition (`public/app.js:14934`, commentaire « tous les comptes »).
+- Un « compte entreprise » = `users.accountType = 'entreprise'` (défaut `'individu'`, `server/db.js:1311-1312`, posé seulement à la création, `server/lib/usercreate.js:18`) ; aucune route de bascule.
+- Effet : un compte gratuit peut utiliser Management (GET, PUT, op, invitations, notifications) pour ses propres activités, ou y être invité. Pas de fuite entre comptes constatée ; l'écart est la règle produit non appliquée : jusqu'à 1 Mo de données de personnel par activité chez un compte sans engagement entreprise (Loi 25), invitations et notifications possibles (abus, coût). La fiche `docs/fonctionnalites/management.md` (« Réservé aux comptes entreprise ») est inexacte.
+
+**Décision à prendre (Émilien)** :
+1. Appliquer la règle « entreprise seulement » : refuser (403) `/api/management` hors `accountType = 'entreprise'` sauf `invite/info` et `invite/accept` (les employés invités entrent), masquer la ligne Team et l'interrupteur côté client, couper le défaut `managementOn` pour les individus.
+2. Ou ouvrir Management à tous les comptes et corriger la fiche.
