@@ -183,6 +183,34 @@ const stopChild = (s) => new Promise((res) => { s.child.once('exit', res); s.chi
   await stopChild(s3);
   try { fs.rmSync(s1.dir, { recursive: true, force: true }); } catch (e) { /* ignoré */ }
 
+  // ---- Nouvelle tentative automatique, échec à mi-parcours, passages concurrents, activité ajoutée à la main ----
+  const seedLib = JSON.stringify(path.join(ROOT, 'server', 'lib', 'seed-gmo-staging')), dbLib = JSON.stringify(path.join(ROOT, 'server', 'db'));
+  const mkUser = `db.prepare("INSERT INTO users (id,name,lastName,email,createdAt) VALUES ('g1','G','M',?,?)").run(${JSON.stringify(EMAIL)}, new Date().toISOString());`;
+  const child = (dir, code, extra) => spawnSync('node', ['-e', code], { env: Object.assign({}, process.env, { NOESIS_DATA_DIR: dir, RAILWAY_ENVIRONMENT_NAME: 'staging', NODE_ENV: 'test', NOESIS_TEST_GMO_SHA: SHA }, extra || {}), encoding: 'utf8' });
+  const state = `const q=(s)=>db.prepare(s).get().n; console.log('S='+JSON.stringify({flag:q("SELECT COUNT(*) n FROM migration_flags WHERE name='gmo-demo-v1'"),act:q('SELECT COUNT(*) n FROM activities'),fake:q("SELECT COUNT(*) n FROM users WHERE email LIKE 'gmo-demo-%'"),pat:q('SELECT COUNT(*) n FROM patrimoine_accounts'),ent:q('SELECT COUNT(*) n FROM time_entries')}));`;
+  const stt = (r) => JSON.parse((r.stdout.match(/S=(.*)/) || [, '{}'])[1]);
+  const dF = tmp('tmt-gmo-f-');
+  const f1 = stt(child(dF, `const db=require(${dbLib}); ${mkUser} const r=require(${seedLib}).seedGmoOnStaging(); console.log('R='+!!(r&&r.rolledBack)); ${state}`, { NOESIS_TEST_GMO_FAIL: 'team' }));
+  assert(f1.flag === 0 && f1.act === 0 && f1.fake === 0 && f1.pat === 0 && f1.ent === 0, 'échec simulé à mi-parcours : tout est défait, drapeau non posé (' + JSON.stringify(f1) + ')');
+  const f2 = stt(child(dF, `const db=require(${dbLib}); const L=require(${seedLib}); L.seedGmoOnStaging(); L.seedGmoOnStaging(); ${state}`));
+  assert(f2.flag === 1 && f2.act === 3 && f2.fake === 3, 'après l\'échec, le passage suivant remplit (drapeau posé à la fin) ; un passage répété ne duplique rien (' + JSON.stringify(f2) + ')');
+  const dM = tmp('tmt-gmo-m-');
+  const m1 = stt(child(dM, `const db=require(${dbLib}); ${mkUser} db.prepare("INSERT INTO activities (name,requiresNote,active,ownerId,createdAt) VALUES ('Mon activité',0,1,'g1',?)").run(new Date().toISOString()); db.prepare("INSERT INTO activity_members (activityId,userId,color,joinedAt) VALUES (1,'g1','#4B75A0',?)").run(new Date().toISOString()); require(${seedLib}).seedGmoOnStaging(); ${state}`));
+  assert(m1.flag === 1 && m1.act === 1 && m1.ent === 0 && m1.fake === 3, 'activité ajoutée à la main avant le remplissage : modules dépendants ignorés, rien écrasé (' + JSON.stringify(m1) + ')');
+  // Profil créé APRÈS le premier passage : le minuteur le trouve tout seul.
+  const dR = tmp('tmt-gmo-r-');
+  spawnSync('node', ['-e', `require(${dbLib});`], { env: Object.assign({}, process.env, { NOESIS_DATA_DIR: dR, RAILWAY_ENVIRONMENT_NAME: '', NODE_ENV: 'test' }) });
+  fs.mkdirSync(path.join(dR, 'mail'), { recursive: true });
+  const portR = require('./lib/freeport')();
+  const sR = await bootStaging(dR, portR, { NOESIS_GMO_RETRY_MS: '400' });
+  assert(/profil de démonstration absent/.test(sR.log()) && !/remplissage terminé/.test(sR.log()), 'premier passage au démarrage : profil absent, rien fait');
+  child(dR, `const db=require(${dbLib}); ${mkUser}`, { RAILWAY_ENVIRONMENT_NAME: '' });
+  let rr = {};
+  for (let i = 0; i < 40 && !rr.flag; i++) { await new Promise((r) => setTimeout(r, 500)); rr = stt(child(dR, `const db=require(${dbLib}); ${state}`, { RAILWAY_ENVIRONMENT_NAME: '' })); }
+  assert(rr.flag === 1 && rr.act === 3, 'profil créé après le démarrage : la nouvelle tentative automatique le remplit (' + JSON.stringify(rr) + ')');
+  assert((sR.log().match(/profil de démonstration absent/g) || []).length === 1, 'les tentatives sans profil ne journalisent rien');
+  await stopChild(sR);
+
   // ---- Hygiène du dépôt : pas de courriel en clair, aucune dépendance à Trade ----
   const src = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'seed-gmo-staging.js'), 'utf8');
   assert(!/gmo\.vins/i.test(src) && !/@gmail\./i.test(src) && src.includes('a81549475bac67b14463bf521cc01d8bc6f727909aa237802dec59ad752ca4e6'), 'seul l\'empreinte du courriel figure dans le code');

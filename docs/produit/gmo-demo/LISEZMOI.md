@@ -12,7 +12,7 @@ Aucune interface n'est modifiée (seed de données seulement) : pas d'avant/apr�
 Activités et types, Chrono (8 semaines), objectifs et tâches, Capitale (paies, versements, patrimoine, partage), Communauté, Team, Comptabilité. Détail et règles : `../seed-gmo-demo.md`. Trade n'est jamais rempli.
 
 ## Comment relancer
-- Staging : le remplissage est automatique au démarrage si le profil existe et que le drapeau `gmo-demo-v1` est absent (une seule fois).
+- Staging : créez le profil, attendez au plus 5 minutes : le remplissage est automatique (au démarrage, puis toutes les 5 minutes tant que le drapeau `gmo-demo-v1` est absent) et n'a lieu qu'une fois.
 - Local : `NOESIS_DATA_DIR=$(mktemp -d) node scripts/seed-gmo.js --user-id <id>` (base temporaire exigée).
 
 ## Comment retirer

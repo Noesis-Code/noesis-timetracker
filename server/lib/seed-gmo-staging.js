@@ -57,6 +57,8 @@ function run(db, userId) {
 
   const today = c.today(), now = new Date(), nowIso = now.toISOString(), rnd = mulberry(20261228);
   const out = { done: [], skipped: [], errors: [] };
+  const createdUsers = [];
+  const failHere = (n) => { if (process.env.NODE_ENV === 'test' && process.env.NOESIS_TEST_GMO_FAIL === n) throw new Error('échec simulé (test)'); };
   const step = (name, fn) => { try { const r = fn(); out.done.push(name); return r; } catch (e) { out.errors.push(name + ' : ' + (e && e.message)); console.error('[gmo-demo] ' + name + ' :', e && e.message); return null; } };
   const has = (sql, ...a) => !!db.prepare(sql).get(...a);
   const M0 = monthStart(today, 0), M1 = monthStart(today, 1), M2 = monthStart(today, 2);
@@ -370,6 +372,7 @@ function run(db, userId) {
       PROD: [{ id: 'pr1', n: 'Rouge Côtes du Rhône (fictif)', p: 21.5 }, { id: 'pr2', n: 'Blanc d’Alsace (fictif)', p: 19.8 }, { id: 'pr3', n: 'Gin artisanal (fictif)', p: 59 }],
       REC: [], ABS: {}, THR: 0, THL: [{ n: 'Dès le retard', h: 0 }, { n: 'Après 1 h de retard', h: 1 }, { n: 'Après 2 h de retard', h: 2 }], LOG: [], heritier: '',
     };
+    failHere('team');
     const r = management.put(userId, aid, doc, 0, userId);
     if (!r.ok) throw new Error(r.error);
   });
@@ -404,7 +407,7 @@ function run(db, userId) {
     const ids = F.map(([n, l, email, phone], i) => {
       const found = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(email);
       if (found) return found.id;
-      const id = randomUUID(); insU.run(id, n, l, phone, email, DARK_PALETTE[(i + 2) % DARK_PALETTE.length], nowIso, pin); return id;
+      const id = randomUUID(); insU.run(id, n, l, phone, email, DARK_PALETTE[(i + 2) % DARK_PALETTE.length], nowIso, pin); createdUsers.push(id); return id;
     });
     const fol = db.prepare("INSERT INTO follows (followerId, followeeId, status, createdAt, respondedAt) VALUES (?, ?, 'accepted', ?, ?)");
     ids.forEach((id, i) => { const t = D(today, -50 + i * 9) + 'T15:00:00.000Z'; fol.run(userId, id, t, t); fol.run(id, userId, t, t); });
@@ -445,6 +448,14 @@ function run(db, userId) {
     const mods = require('./modules'), cur = mods.getModules(userId);
     if (cur && !(cur.capitale && cur.community && cur.profile)) db.prepare('UPDATE users SET modules = ? WHERE id = ?').run(JSON.stringify(Object.assign({}, cur, { capitale: true, community: true, profile: true })), userId);
   });
+  // Erreur à mi-parcours : tout ou rien. Les modules ont leurs propres transactions (pas d'imbrication possible) : on DÉFAIT ce que ce passage a créé (rien d'autre n'est touché).
+  if (out.errors.length) {
+    const del = (sql, ...a) => { try { db.prepare(sql).run(...a); } catch (e) { /* meilleur effort */ } };
+    if (A) [A.gmo, A.somm, A.perso].forEach((id) => { del('DELETE FROM capitale_shifts WHERE activityId = ?', id); try { require('./scenarios-staging').removeActivity(id); } catch (e) { /* meilleur effort */ } });
+    if (!hasPat) { ['patrimoine_accounts', 'patrimoine_debts', 'patrimoine_networth_points'].forEach((t) => del('DELETE FROM ' + t + ' WHERE userId = ?', userId)); del('DELETE FROM patrimoine_shares WHERE ownerId = ?', userId); }
+    if (!hasCom) { del('DELETE FROM follows WHERE followerId = ? OR followeeId = ?', userId, userId); del('DELETE FROM profile_posts WHERE userId = ?', userId); del('DELETE FROM communities WHERE ownerId = ?', userId); createdUsers.forEach((id) => del('DELETE FROM users WHERE id = ?', id)); }
+    out.rolledBack = true;
+  }
   return out;
 }
 
@@ -457,15 +468,35 @@ function findTargetUserId(db) {
   return hit ? hit.id : null;
 }
 
-// Appelé au démarrage (server/index.js). Staging seulement ; idempotent par drapeau ; rien si le profil n'existe pas.
-function seedGmoOnStaging() {
+// Appelé au démarrage puis par la nouvelle tentative (startGmoRetry). Staging seulement ; idempotent par drapeau ; rien si le profil n'existe pas ; verrou en mémoire (un seul passage à la fois).
+let running = false;
+function seedGmoOnStaging(opts) {
+  if (!isStaging() || running) return null;
+  running = true;
+  try {
+    const db = require('../db');
+    db.exec('CREATE TABLE IF NOT EXISTS migration_flags (name TEXT PRIMARY KEY, doneAt TEXT NOT NULL)');
+    if (db.prepare('SELECT 1 FROM migration_flags WHERE name = ?').get(FLAG)) return { skipped: 'déjà fait' };
+    const id = findTargetUserId(db);
+    if (!id) { if (!(opts && opts.quiet)) console.log('[gmo-demo] profil de démonstration absent : rien à remplir (nouvelle tentative toutes les 5 minutes).'); return { skipped: 'profil absent' }; }
+    return seedGmoFor(db, id, {});
+  } finally { running = false; }
+}
+
+// Nouvelle tentative automatique (staging seulement) : toutes les 5 minutes tant que le drapeau n'est pas posé ; arrêtée dès que le remplissage a eu lieu (ou après 3 échecs). Silencieuse sans profil.
+function startGmoRetry() {
   if (!isStaging()) return null;
-  const db = require('../db');
-  db.exec('CREATE TABLE IF NOT EXISTS migration_flags (name TEXT PRIMARY KEY, doneAt TEXT NOT NULL)');
-  if (db.prepare('SELECT 1 FROM migration_flags WHERE name = ?').get(FLAG)) return { skipped: 'déjà fait' };
-  const id = findTargetUserId(db);
-  if (!id) { console.log('[gmo-demo] profil de démonstration absent : rien à remplir.'); return { skipped: 'profil absent' }; }
-  return seedGmoFor(db, id, {});
+  const ms = process.env.NODE_ENV === 'test' && Number(process.env.NOESIS_GMO_RETRY_MS) > 0 ? Number(process.env.NOESIS_GMO_RETRY_MS) : 5 * 60 * 1000;
+  let fails = 0;
+  const timer = setInterval(() => {
+    try {
+      const r = seedGmoOnStaging({ quiet: true });
+      if (r && r.skipped === 'déjà fait') clearInterval(timer);
+      else if (r && r.done) { if (r.rolledBack && ++fails >= 3) clearInterval(timer); else if (!r.rolledBack) clearInterval(timer); }
+    } catch (e) { if (++fails >= 3) clearInterval(timer); console.error('[gmo-demo]', e.message); }
+  }, ms);
+  timer.unref();
+  return timer;
 }
 
 // Remplissage d'un profil connu (script manuel et tests) : même règles ; `force` ignore le drapeau (base temporaire seulement, vérifié par l'appelant).
@@ -474,9 +505,10 @@ function seedGmoFor(db, userId, opts) {
   db.exec('CREATE TABLE IF NOT EXISTS migration_flags (name TEXT PRIMARY KEY, doneAt TEXT NOT NULL)');
   if (!opts.force && db.prepare('SELECT 1 FROM migration_flags WHERE name = ?').get(FLAG)) return { skipped: 'déjà fait' };
   const out = run(db, userId);
+  if (out.rolledBack) { console.log('[gmo-demo] échec du remplissage : défait, nouvelle tentative possible.'); return out; }
   db.prepare('INSERT OR REPLACE INTO migration_flags (name, doneAt) VALUES (?, ?)').run(FLAG, new Date().toISOString());
   console.log('[gmo-demo] remplissage terminé : ' + out.done.length + ' bloc(s), ' + out.skipped.length + ' ignoré(s), ' + out.errors.length + ' erreur(s).');
   return out;
 }
 
-module.exports = { seedGmoOnStaging, seedGmoFor, findTargetUserId, EMAIL_SHA, FLAG };
+module.exports = { seedGmoOnStaging, startGmoRetry, seedGmoFor, findTargetUserId, EMAIL_SHA, FLAG };
