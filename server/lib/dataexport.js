@@ -383,13 +383,13 @@ function buildUserExport(userId) {
   ) : [];
   // Module « Comptabilité » (entreprise, lot 1) : journal en partie double, verrouillages de mois ; aucune donnée de tiers hors nom de fournisseur saisi.
   const compta = has('compta_entries') ? {
-    entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, dueDate, supplierRef, revDate, revBy, revEntryId, createdAt, author FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
+    entries: rows('SELECT id, date, label, source, type, supplier, category, taxMode, tpsNo, tvqNo, taxNoMissing, receipt, linkId, dueDate, supplierRef, currency, rateMicro, foreignCents, revDate, revBy, revEntryId, createdAt, author FROM compta_entries WHERE userId = ? ORDER BY date, id', userId),
     lines: rows('SELECT l.entryId, l.account, l.debit, l.credit FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId WHERE e.userId = ? ORDER BY l.entryId, l.id', userId),
     locks: rows('SELECT month, locked, at, by FROM compta_lock_log WHERE userId = ? ORDER BY id', userId),
     // Facturation aux clients (lot 7) : mentions, fiches clients, factures et soumissions avec leurs lignes (le PDF est généré à la volée, jamais stocké).
     biz: has('compta_biz') ? rows('SELECT activityId, name, address, email, tpsNo, tvqNo FROM compta_biz WHERE userId = ?', userId) : [],
     clients: has('compta_clients') ? rows('SELECT id, activityId, name, address, email, taxNo, archived, createdAt FROM compta_clients WHERE userId = ? ORDER BY id', userId) : [],
-    docs: has('compta_docs') ? rows('SELECT id, activityId, kind, clientId, number, status, date, dueDate, taxMode, notes, entryId, sourceId, invoiceId, createdAt FROM compta_docs WHERE userId = ? ORDER BY id', userId) : [],
+    docs: has('compta_docs') ? rows('SELECT id, activityId, kind, clientId, number, status, date, dueDate, taxMode, notes, entryId, sourceId, invoiceId, currency, rateMicro, createdAt FROM compta_docs WHERE userId = ? ORDER BY id', userId) : [],
     docLines: has('compta_doc_lines') ? rows('SELECT l.docId, l.pos, l.description, l.qtyMilli, l.unitCents FROM compta_doc_lines l JOIN compta_docs d ON d.id = l.docId WHERE d.userId = ? ORDER BY l.docId, l.pos', userId) : [],
     creditNotes: has('compta_credit_notes') ? rows('SELECT id, activityId, invoiceId, number, year, seq, date, taxMode, subtotal, tps, tvq, total, status, entryId, createdAt FROM compta_credit_notes WHERE userId = ? ORDER BY id', userId) : [], // T09 : notes de crédit
     creditNoteLines: has('compta_credit_note_lines') ? rows('SELECT l.creditId, l.pos, l.invLine, l.description, l.qtyMilli, l.unitCents FROM compta_credit_note_lines l JOIN compta_credit_notes n ON n.id = l.creditId WHERE n.userId = ? ORDER BY l.creditId, l.pos', userId) : [],

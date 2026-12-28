@@ -45,7 +45,7 @@ Ordre qui tient compte des dépendances.
 - [x] T14 · Factures récurrentes : autres fréquences (28 déc., staging)
 - [x] T15 · Pièce jointe aux factures et soumissions (28 déc., staging)
 - [x] T16 · Immobilisations et amortissement (après T02)
-- [ ] T17 · Plusieurs devises (après T06)
+- [x] T17 · Plusieurs devises (après T06)
 - [ ] T18 · Stocks (après T02)
 
 ## Détail des tâches

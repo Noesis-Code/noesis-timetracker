@@ -92,6 +92,12 @@ CREATE TABLE IF NOT EXISTS compta_credit_note_lines (
 CREATE INDEX IF NOT EXISTS idx_compta_credit_note_lines_cn ON compta_credit_note_lines(creditId);
 `);
 
+// T17 (28 déc. 2026, plusieurs devises) : devise d'origine et taux (micro-unités) d'un document ; NULL = dollars canadiens. Migration additive et idempotente (logique : compta-devises.js).
+const docCols = db.prepare('PRAGMA table_info(compta_docs)').all().map((x) => x.name);
+if (!docCols.includes('currency')) db.exec('ALTER TABLE compta_docs ADD COLUMN currency TEXT');
+if (!docCols.includes('rateMicro')) db.exec('ALTER TABLE compta_docs ADD COLUMN rateMicro INTEGER');
+const fx = require('./compta-devises');
+
 const fail = c.fail;
 const MAX_LINES = 50;
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -144,7 +150,7 @@ function docView(d, detail) {
   const cl = db.prepare('SELECT name FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, d.userId, d.activityId);
   const lines = db.prepare('SELECT description, qtyMilli, unitCents FROM compta_doc_lines WHERE docId = ? ORDER BY pos').all(d.id)
     .map((l) => ({ description: l.description, qty: l.qtyMilli / 1000, unit: l.unitCents, total: lineTotal(l.qtyMilli, l.unitCents) }));
-  const subtotal = lines.reduce((s, l) => s + l.total, 0), t = c.taxes(subtotal, d.taxMode);
+  const subF = lines.reduce((s, l) => s + l.total, 0), subtotal = d.currency ? fx.toCad(subF, d.rateMicro) : subF, t = c.taxes(subtotal, d.taxMode); // T17 : en devise, les lignes sont en devise étrangère ; sous-total et total sont convertis en CAD
   let status = d.status, paidOn = null, extras = null;
   if (d.kind === 'inv' && d.status === 'emise') {
     const cr = creditSum(d.userId, d.activityId, d.id); // T09 : le dû = total moins les notes de crédit actives
@@ -156,6 +162,10 @@ function docView(d, detail) {
   } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
   const out = { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
     lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId, recurrente: d.recurrenteId != null };
+  if (d.currency) { // T17 : devise d'origine, taux, montants étrangers (lignes, sous-total et total) et, pour une facture émise, solde étranger
+    out.currency = d.currency; out.rateMicro = d.rateMicro; out.foreign = { subtotal: subF, total: subF };
+    if (d.kind === 'inv' && d.status === 'emise' && d.entryId) out.foreignBalance = Math.max(0, subF - fx.foreignPaid(d.userId, d.activityId, d.entryId));
+  }
   const att = attachHook(d);
   if (att) out.attachment = att;
   return extras ? Object.assign(out, extras) : out; // paidAmount, balance, payments : seulement avec un paiement partiel ou plusieurs paiements (ou en détail)
@@ -174,9 +184,10 @@ function writeLines(docId, lines) {
   lines.forEach((l, i) => ins.run(docId, i, l.description, l.qtyMilli, l.unitCents));
 }
 // Le total d'un document doit rester > 0 et sous le plafond d'une saisie (mêmes limites que le journal).
-function checkTotal(lines, taxMode) {
-  const sub = lines.reduce((s, l) => s + lineTotal(l.qtyMilli, l.unitCents), 0);
+function checkTotal(lines, taxMode, rate) { // rate : { currency, rateMicro } d'un document en devise, ou null (CAD)
+  let sub = lines.reduce((s, l) => s + lineTotal(l.qtyMilli, l.unitCents), 0);
   if (sub <= 0) fail(400, 'Le total doit être supérieur à 0.');
+  if (rate) { if (sub > c.MAX_CENTS) fail(400, 'Ce montant est trop élevé.'); fx.assertNoTax(taxMode); sub = fx.toCad(sub, rate.rateMicro); }
   if (c.taxes(sub, taxMode).total > c.MAX_CENTS) fail(400, 'Ce montant est trop élevé.');
 }
 // b : { clientId, date, dueDate, taxMode, notes, lines:[{ description, qtyMilli, unitCents }] } déjà validé par la route.
@@ -184,10 +195,10 @@ function createDoc(userId, aid, kind, b, extra) { return c.tx(() => insertDoc(us
 function insertDoc(userId, aid, kind, b, extra) {
   const cl = loadClient(userId, aid, b.clientId);
   if (cl.archived === 1) fail(409, 'Ce client est archivé.', 'client_archive');
-  checkTotal(b.lines, b.taxMode);
+  checkTotal(b.lines, b.taxMode, b.fx);
   {
-    const r = db.prepare('INSERT INTO compta_docs (userId, activityId, kind, clientId, status, date, dueDate, taxMode, notes, sourceId, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(userId, aid, kind, b.clientId, kind === 'inv' ? 'brouillon' : 'envoyee', b.date, b.dueDate, b.taxMode, b.notes, (extra && extra.sourceId) || null, new Date().toISOString());
+    const r = db.prepare('INSERT INTO compta_docs (userId, activityId, kind, clientId, status, date, dueDate, taxMode, notes, sourceId, createdAt, currency, rateMicro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(userId, aid, kind, b.clientId, kind === 'inv' ? 'brouillon' : 'envoyee', b.date, b.dueDate, b.taxMode, b.notes, (extra && extra.sourceId) || null, new Date().toISOString(), b.fx ? b.fx.currency : null, b.fx ? b.fx.rateMicro : null);
     const id = Number(r.lastInsertRowid);
     writeLines(id, b.lines);
     if (kind === 'quo') assignNumber(userId, aid, id, 'quo', 'S');
@@ -206,9 +217,9 @@ function updateInvoice(userId, aid, id, b) {
   if (d.status !== 'brouillon') fail(409, 'Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle.', 'facture_emise');
   const cl = loadClient(userId, aid, b.clientId);
   if (cl.archived === 1) fail(409, 'Ce client est archivé.', 'client_archive');
-  checkTotal(b.lines, b.taxMode);
+  checkTotal(b.lines, b.taxMode, b.fx);
   return c.tx(() => {
-    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, id);
+    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ?, currency = ?, rateMicro = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, b.fx ? b.fx.currency : null, b.fx ? b.fx.rateMicro : null, id);
     writeLines(id, b.lines);
     return docView(loadDoc(userId, aid, id, 'inv'));
   });
@@ -221,9 +232,9 @@ function updateQuote(userId, aid, id, b) {
   if (d.status !== 'envoyee') fail(409, 'Seule une soumission envoyée se modifie (elle est ' + (d.status === 'acceptee' ? 'acceptée' : 'refusée') + ').', 'soumission_figee');
   const cl = loadClient(userId, aid, b.clientId);
   if (cl.archived === 1 && cl.id !== d.clientId) fail(409, 'Ce client est archivé.', 'client_archive');
-  checkTotal(b.lines, b.taxMode);
+  checkTotal(b.lines, b.taxMode, b.fx);
   return c.tx(() => {
-    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, id);
+    db.prepare('UPDATE compta_docs SET clientId = ?, date = ?, dueDate = ?, taxMode = ?, notes = ?, currency = ?, rateMicro = ? WHERE id = ?').run(b.clientId, b.date, b.dueDate, b.taxMode, b.notes, b.fx ? b.fx.currency : null, b.fx ? b.fx.rateMicro : null, id);
     writeLines(id, b.lines);
     return docView(loadDoc(userId, aid, id, 'quo'));
   });
@@ -249,13 +260,14 @@ function issue(userId, aid, id) {
     const number = assignNumber(userId, aid, id, 'inv', 'F');
     const entryId = c.insertEntry(userId, aid, { date: d.date, label: 'Facture ' + number + ' — ' + cl.name, source: 'saisie', type: 'vte', supplier: cl.name, taxMode: d.taxMode },
       [{ account: '1100', debit: v.total, credit: 0 }, { account: '4000', debit: 0, credit: v.subtotal }, { account: '2200', debit: 0, credit: v.tps }, { account: '2210', debit: 0, credit: v.tvq }]);
+    if (d.currency) fx.tag(entryId, d.currency, d.rateMicro, v.foreign.total); // T17 : la vente reste écrite en CAD ; devise, taux et montant étranger sont conservés sur l'écriture
     db.prepare('UPDATE compta_docs SET status = ?, entryId = ? WHERE id = ?').run('emise', entryId, id);
     return docView(loadDoc(userId, aid, id, 'inv'));
   });
 }
 // Paiement : écriture liée D 1010 / C 1100 (même mécanisme que le paiement d'un achat : type « pay », linkId = la vente).
 // T08 : `amount` facultatif (cents) = paiement partiel ; absent = le solde restant. Plusieurs paiements, jamais au-delà du total (taxes comprises) : sinon 400 « depassement ».
-function markPaid(userId, aid, id, date, amount) {
+function markPaid(userId, aid, id, date, amount, rate) {
   const d = loadDoc(userId, aid, id, 'inv');
   if (d.status !== 'emise') fail(409, d.status === 'annulee' ? 'Cette facture est annulée.' : 'Émettez la facture avant de l’encaisser.');
   const v0 = docView(d), st = c.payState(userId, aid, d.entryId, v0.total - (v0.credited || 0)); // T09 : le dû tient compte des notes de crédit
@@ -263,6 +275,13 @@ function markPaid(userId, aid, id, date, amount) {
   if (st.settled) fail(409, 'Cette facture est déjà payée.');
   if (date < d.date) fail(400, 'La date de paiement ne peut pas précéder la facture.');
   c.assertOpen(userId, aid, date);
+  const rateMicro = rate === undefined || rate === null || rate === '' ? undefined : fx.parseRate(rate); // T17 : taux du jour du paiement d'une facture en devise
+  if (rateMicro === null) fail(400, fx.BAD_RATE);
+  if (!d.currency && rateMicro !== undefined) fail(400, 'Cette facture est en dollars canadiens : aucun taux de change à indiquer.');
+  if (d.currency) {
+    if (rateMicro === undefined) fail(400, 'Indiquez le taux de change du jour du paiement (dollars canadiens pour 1 ' + d.currency + ').');
+    return c.tx(() => { fx.pay(userId, aid, c.loadEntry(userId, aid, d.entryId), v0.total, date, amount, rateMicro, 'Paiement — Facture ' + d.number); return docView(loadDoc(userId, aid, id, 'inv'), true); });
+  }
   return c.tx(() => {
     const amt = c.payAmount(st, amount);
     c.insertEntry(userId, aid, { date, label: 'Paiement — Facture ' + d.number, source: 'saisie', type: 'pay', supplier: v0.clientName, linkId: d.entryId },
@@ -319,6 +338,7 @@ function quoteToInvoice(userId, aid, id) {
   return c.tx(() => {
     const date = c.today();
     const inv = insertDoc(userId, aid, 'inv', { clientId: d.clientId, date, dueDate: addDays(date, 30), taxMode: d.taxMode, notes: d.notes,
+      fx: d.currency ? { currency: d.currency, rateMicro: d.rateMicro } : null, // T17 : la devise et le taux de la soumission passent au brouillon (le taux se corrige tant que la facture est un brouillon)
       lines: v.lines.map((l) => ({ description: l.description, qtyMilli: Math.round(l.qty * 1000), unitCents: l.unit })) }, { sourceId: id });
     db.prepare('UPDATE compta_docs SET status = ?, invoiceId = ? WHERE id = ?').run('acceptee', inv.id, id);
     return { invoice: inv, quote: docView(loadDoc(userId, aid, id, 'quo')) };
@@ -333,8 +353,9 @@ function reminder(userId, aid, id, signoff) { // signoff : signature à mettre e
   const d = loadDoc(userId, aid, id, 'inv'), v = docView(d), biz = getBiz(userId, aid);
   if (v.status !== 'recevoir' && v.status !== 'retard' && v.status !== 'partielle') fail(409, 'Cette facture n’est pas à recevoir.');
   const late = v.status === 'retard' || (v.status === 'partielle' && v.dueDate < c.today()), due = v.balance === undefined ? v.total : v.balance; // T08 : le montant dû est le solde restant
+  const dueTxt = v.currency ? fx.fmt(v.foreignBalance, v.currency) : money(due); // T17 : une facture en devise est relancée dans sa devise
   const text = 'Bonjour ' + v.clientName + ',\n\n'
-    + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + money(due) + (v.balance === undefined ? '' : ' (solde restant)') + ', '
+    + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + dueTxt + (v.balance === undefined ? '' : ' (solde restant)') + ', '
     + (late ? 'est échue depuis le ' + dateFr(v.dueDate) + ' et n’a pas encore été réglée.' : 'arrive à échéance le ' + dateFr(v.dueDate) + '.') + '\n\n'
     + 'Pourriez-vous nous confirmer la date de paiement ? Si le paiement est déjà parti, merci de ne pas tenir compte de ce message.\n\n'
     + 'Cordialement,' + (signoff === undefined ? (biz.name ? '\n' + biz.name : '') : (signoff ? '\n' + signoff : ''));
@@ -349,7 +370,8 @@ function printPage(userId, aid, id, kind) {
   const isInv = kind === 'inv', title = (isInv ? 'Facture' : 'Soumission') + (v.number ? ' ' + v.number : ' (brouillon)');
   const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', partielle: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), creditee: 'Créditée', annulee: 'Annulée' }[v.status]
     : { envoyee: '', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' }[v.status];
-  const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3">' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
+  const mny = v.currency ? (x) => fx.fmt(x, v.currency) : money; // T17 : lignes, sous-total et total d'un document en devise sont affichés dans cette devise, suivis de l'équivalent en CAD au taux du document
+  const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3">' + esc(l) + '</td><td class="n">' + mny(a) + '</td></tr>';
   const tpsL = 'TPS' + (biz.tpsNo ? ' (n° ' + biz.tpsNo + ')' : ''), tvqL = 'TVQ' + (biz.tvqNo ? ' (n° ' + biz.tvqNo + ')' : '');
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>'
     + '<style>body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:24px auto;max-width:760px;padding:0 16px}h1{font-size:22px;margin:0}p{margin:2px 0}.mut{color:#444}.top{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:24px}'
@@ -361,8 +383,9 @@ function printPage(userId, aid, id, kind) {
     + '<div>' + (biz.name ? '<p><b>' + esc(biz.name) + '</b></p>' : '') + (biz.address ? '<p>' + nl(biz.address) + '</p>' : '') + (biz.email ? '<p>' + esc(biz.email) + '</p>' : '') + '</div></div>'
     + '<p class="mut">' + (isInv ? 'Facturé à' : 'Préparée pour') + '</p><p><b>' + esc(cl.name) + '</b></p>' + (cl.address ? '<p>' + nl(cl.address) + '</p>' : '') + (cl.email ? '<p>' + esc(cl.email) + '</p>' : '') + (cl.taxNo ? '<p>N° de taxes : ' + esc(cl.taxNo) + '</p>' : '')
     + '<table><tr><th>Description</th><th class="n">Qté</th><th class="n">Prix unitaire</th><th class="n">Montant</th></tr>'
-    + v.lines.map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(String(l.qty).replace('.', ',')) + '</td><td class="n">' + money(l.unit) + '</td><td class="n">' + money(l.total) + '</td></tr>').join('')
-    + row('Sous-total', v.subtotal) + (v.taxMode === 'tps' || v.taxMode === 'tpstvq' ? row(tpsL, v.tps) : '') + (v.taxMode === 'tpstvq' ? row(tvqL, v.tvq) : '') + row('Total', v.total, 't') + '</table>'
+    + v.lines.map((l) => '<tr><td>' + esc(l.description) + '</td><td class="n">' + esc(String(l.qty).replace('.', ',')) + '</td><td class="n">' + mny(l.unit) + '</td><td class="n">' + mny(l.total) + '</td></tr>').join('')
+    + row('Sous-total', v.currency ? v.foreign.subtotal : v.subtotal) + (v.taxMode === 'tps' || v.taxMode === 'tpstvq' ? row(tpsL, v.tps) : '') + (v.taxMode === 'tpstvq' ? row(tvqL, v.tvq) : '') + row('Total', v.currency ? v.foreign.total : v.total, 't')
+    + (v.currency ? '<tr><td colspan="3">' + esc('Équivalent en dollars canadiens (taux ' + fx.rateText(v.rateMicro) + ')') + '</td><td class="n">' + money(v.total) + '</td></tr>' : '') + '</table>'
     + (v.notes ? '<p style="margin-top:16px">' + nl(v.notes) + '</p>' : '') + '</body></html>';
 }
 

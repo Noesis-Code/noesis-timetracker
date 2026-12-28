@@ -40,6 +40,22 @@
     var tps = mode === 'tps' || mode === 'tpstvq' ? Math.floor((ht * 5 * 2 + 100) / 200) : 0, tvq = mode === 'tpstvq' ? Math.floor((ht * 9975 * 2 + 100000) / 200000) : 0;
     return { tps: tps, tvq: tvq, total: ht + tps + tvq };
   }
+  // T17 : devises étrangères (taux entré à la main, jamais automatique ; le serveur fait foi). Taux en micro-unités (entier), conversion au cent en entiers longs : aucun nombre à virgule.
+  var CURS = ['USD', 'EUR', 'GBP'];
+  function parseRate(str) { var m = /^(\d{1,4})(?:[.,](\d{1,6}))?$/.exec(String(str || '').replace(/\s/g, '')); if (!m) return null; var v = Number(m[1]) * 1000000 + Number((m[2] || '').concat('000000').slice(0, 6)); return v >= 1 && v <= 1000000000 ? v : null; }
+  function convFx(cents, micro) { return Number((BigInt(cents) * BigInt(micro) * BigInt(2) + BigInt(1000000)) / BigInt(2000000)); }
+  function fxMoney(c, cur) { return (c < 0 ? '−' : '') + (Math.abs(c) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + cur; }
+  function rateText(micro) { var s = String(micro); while (s.length < 7) s = '0' + s; var f = s.slice(-6).replace(/0{1,2}$/, ''); while (f.length < 4) f += '0'; return s.slice(0, -6) + ',' + f; } // 1365000 -> « 1,3650 »
+  function fxLine(f, cur, micro) { return fxMoney(f, cur) + ' × ' + rateText(micro) + ' = ' + money(convFx(f, micro)); } // « 100,00 USD × 1,3650 = 136,50 $ »
+  function fxNote(text) { var p = el('p', 'comptaDetailSub', text); p.style.overflowWrap = 'anywhere'; return p; }
+  // Champs « Devise » et « Taux » d'un formulaire existant (S.currency, S.rate) ; onCurrency repeint, onRate met à jour le récapitulatif.
+  function fxFields(b, S, field, onCurrency, onRate) {
+    var cs = el('select'); [''].concat(CURS).forEach(function (k) { var o = el('option', null, k || tr('Dollar canadien (CAD)')); o.value = k; if (S.currency === k) o.selected = true; cs.appendChild(o); });
+    cs.addEventListener('change', function () { S.currency = cs.value; if (!cs.value) S.rate = ''; onCurrency(); }); b.appendChild(field('Devise', cs));
+    if (!S.currency) return;
+    var ri = el('input'); ri.type = 'text'; ri.inputMode = 'decimal'; ri.maxLength = 12; ri.autocomplete = 'off'; ri.placeholder = '1,3650'; ri.value = S.rate || '';
+    ri.addEventListener('input', function () { S.rate = ri.value; onRate(); }); b.appendChild(field(tr('Taux du jour') + ' : ' + tr('$ CA pour 1') + ' ' + S.currency, ri));
+  }
 
   // ---------- appels serveur (directs, sans copie hors ligne) ----------
   function call(method, url, body) {
@@ -494,10 +510,12 @@
   // « Enregistrer un paiement » (Montant prérempli au solde, Date du paiement). doc = vue détaillée du serveur (payments, paidAmount, balance, total) ; o = { ro, cancelled, minDate, payUrl, run(promesse), msg }. Le serveur fait foi (dépassement refusé, mois verrouillé).
   function paymentsBlock(m, doc, o) {
     var paid = doc.paidAmount || 0, bal = doc.balance != null ? doc.balance : Math.max(0, doc.total - paid), facts = el('div', 'comptaFacts');
-    [['Payé', money(paid)], ['Solde', money(bal)]].forEach(function (x) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(x[0]))); r.appendChild(el('b', null, x[1])); facts.appendChild(r); });
+    var cur = doc.currency || '', fb = cur ? doc.foreignBalance || 0 : 0, ft = cur ? (typeof doc.foreign === 'number' ? doc.foreign : doc.foreign.total) : 0; // T17 : document en devise : payé et solde dans sa devise (CAD à côté du solde)
+    [['Payé', cur ? fxMoney(ft - fb, cur) : money(paid)], ['Solde', cur ? fxMoney(fb, cur) + ' · ' + money(bal) : money(bal)]].forEach(function (x) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(x[0]))); r.appendChild(el('b', null, x[1])); facts.appendChild(r); });
     m.body.appendChild(facts);
     (doc.payments || []).forEach(function (p) {
-      var f = el('div', 'comptaFacts'), r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr('Payé le') + ' ' + shortDay(p.date) + ' ' + p.date.slice(0, 4))); r.appendChild(el('b', null, money(p.amount))); f.appendChild(r); m.body.appendChild(f);
+      var f = el('div', 'comptaFacts'), r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr('Payé le') + ' ' + shortDay(p.date) + ' ' + p.date.slice(0, 4))); r.appendChild(el('b', null, p.currency ? fxMoney(p.foreign, p.currency) : money(p.amount))); f.appendChild(r); m.body.appendChild(f);
+      if (p.currency) m.body.appendChild(fxNote(fxLine(p.foreign, p.currency, p.rateMicro) + ' (' + tr('encaissé ou versé') + ')'));
       if (o.ro || o.cancelled) return;
       var x = el('button', 'cmpBtn cmpBtnIdle', tr('Annuler ce paiement')); x.type = 'button';
       x.addEventListener('click', function () {
@@ -507,22 +525,30 @@
       });
       m.body.appendChild(x);
     });
-    if (o.ro || o.cancelled || bal <= 0) return;
-    var aw = el('label', 'comptaField'), ai = el('input'); ai.type = 'text'; ai.inputMode = 'decimal'; ai.autocomplete = 'off'; ai.maxLength = 14; ai.value = (bal / 100).toFixed(2).replace('.', ',');
-    aw.appendChild(el('span', 'comptaFieldLabel', tr('Montant'))); aw.appendChild(ai); m.body.appendChild(aw);
+    if (o.ro || o.cancelled || bal <= 0 || (cur && fb <= 0)) return;
+    var aw = el('label', 'comptaField'), ai = el('input'); ai.type = 'text'; ai.inputMode = 'decimal'; ai.autocomplete = 'off'; ai.maxLength = 14; ai.value = ((cur ? fb : bal) / 100).toFixed(2).replace('.', ',');
+    aw.appendChild(el('span', 'comptaFieldLabel', tr('Montant') + (cur ? ' (' + cur + ')' : ''))); aw.appendChild(ai); m.body.appendChild(aw);
+    var ri = null; // T17 : taux du jour du paiement, obligatoire pour un document en devise ; l'écart avec le taux du document devient un gain ou une perte de change (serveur)
+    if (cur) { ri = el('input'); ri.type = 'text'; ri.inputMode = 'decimal'; ri.autocomplete = 'off'; ri.maxLength = 12; ri.placeholder = '1,3650'; var rw = el('label', 'comptaField'); rw.appendChild(el('span', 'comptaFieldLabel', tr('Taux du jour') + ' : ' + tr('$ CA pour 1') + ' ' + cur)); rw.appendChild(ri); m.body.appendChild(rw); }
     var pw = el('label', 'comptaField'), pd = el('input'); pd.type = 'date'; pd.value = todayIso(); if (o.minDate) pd.min = o.minDate; pw.appendChild(el('span', 'comptaFieldLabel', tr('Date du paiement'))); pw.appendChild(pd); m.body.appendChild(pw);
     var pay = el('button', 'cmpBtn', tr('Enregistrer un paiement')), pm = el('p', 'msg comptaMsg comptaPayMsg'); pay.type = 'button'; // pm : message sous le bouton, visible sans défiler
     function say(t) { pm.textContent = t; if (t && pm.scrollIntoView) pm.scrollIntoView({ block: 'nearest' }); }
     pay.addEventListener('click', function () {
       var amt = toCents(ai.value); say('');
       if (amt === null || amt <= 0) { say(tr('Indiquez un montant supérieur à 0, par exemple 250,00.')); return; }
+      if (cur) {
+        if (amt > fb) { say(tr('Ce paiement dépasse le solde restant') + ' (' + fxMoney(fb, cur) + ').'); return; }
+        if (parseRate(ri.value) === null) { say(tr('Indiquez le taux du jour, par exemple 1,3650.')); return; }
+        o.run(call('POST', o.payUrl, { activityId: S.act, date: pd.value || todayIso(), amount: amt, rate: ri.value.trim() })); return;
+      }
       if (amt > bal) { say(tr('Ce paiement dépasse le solde restant') + ' (' + money(bal) + ').'); return; }
       o.run(call('POST', o.payUrl, { activityId: S.act, date: pd.value || todayIso(), amount: amt }));
     });
     m.body.appendChild(pay); m.body.appendChild(pm);
   }
   TMT.comptaFichiers = { importBtn: importBtn, prepare: prepareFile, fileRow: fileRow, sizeLabel: sizeLabel }; // réutilisé par compta-factures.js (pièce jointe d'une facture ou soumission, T15) : mêmes composants que les justificatifs
-  TMT.comptaPaiements = { block: paymentsBlock }; // réutilisé par compta-factures.js (détail d'une facture)
+  TMT.comptaPaiements = { block: paymentsBlock };
+  TMT.comptaDevises = { fields: fxFields, fmt: fxMoney, line: fxLine, note: fxNote, parseRate: parseRate, conv: convFx, rateText: rateText, CURS: CURS }; // T17 : réutilisé par compta-factures.js (facture et soumission en devise) // réutilisé par compta-factures.js (détail d'une facture)
 
   function openDetail(e, note) {
     if ((e.type === 'ach' || e.type === 'chg') && e.source === 'saisie' && !e.cancelled && e.payments === undefined) { // la liste du journal ne porte pas les paiements : relire la saisie en détail
@@ -532,6 +558,7 @@
     var fmsg = null, m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
     if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
+    if (e.currency) m.body.appendChild(fxNote(tr('Montant en devise') + ' : ' + fxLine(e.foreign, e.currency, e.rateMicro))); // T17 : devise d'origine ; le journal reste en CAD
     if (e.type === 'bdj' && e.source === 'saisie') m.body.appendChild(el('p', 'comptaDetailSub', tr('Écart de caisse') + ' : ' + (e.cashGap === 0 ? money(0) + ' ✓' : money(Math.abs(e.cashGap)) + ' (' + tr(e.cashGap > 0 ? 'manque' : 'excédent') + ')')));
     var repartit = e.type === 'ver' && e.versement && e.versement.status === 'confirmed'; // déjà réparti dans le Patrimoine : l'annulation est refusée par le serveur
     if (e.type === 'ver' && e.versement) { var vf = el('div', 'comptaFacts'), vr = el('div', 'comptaRow'); vr.appendChild(el('span', 'comptaDetailSub', tr('Revenu dans Capital'))); vr.appendChild(el('b', null, tr(repartit ? 'Réparti' : e.versement.status === 'cancelled' ? 'Annulé' : 'Provisoire'))); vf.appendChild(vr); m.body.appendChild(vf); }
@@ -591,7 +618,7 @@
   // ----- Nouvelle saisie (sans lecture de facture) -----
   function openForm(opts) {
     var payable = !!(opts && opts.payable); // « Nouvelle facture à payer » (vue Achats de Facturation) : le même formulaire d'achat, sans choix de type ni de paiement, avec échéance et n° du fournisseur
-    var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '', sales: '' };
+    var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', currency: '', rate: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '', sales: '' };
     var m = modal(tr(payable ? 'Nouvelle facture à payer' : 'Nouvelle saisie')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.card.classList.add('comptaCardSaisie'); // hauteur fixe : la fenêtre ne bouge pas entre Achat, Charge et Encaissement
     m.body.appendChild(b); m.body.appendChild(msg);
@@ -608,7 +635,7 @@
       if (F.type === 'enc') { var k = toCents(F.card || '0'), h = toCents(F.cash || '0'); if (k == null || h == null || k + h <= 0) m.push('montant'); }
       else if (F.type === 'bdj') { var bs = toCents(F.sales), bk = toCents(F.card || '0'), bh = toCents(F.cash || '0'); if (!bs || bs <= 0) m.push('ventes'); if (bk == null || bh == null || bk + bh <= 0) m.push('montant encaissé'); }
       else if (F.type === 'ver') { var vc = toCents(F.amount); if (!vc || vc <= 0) m.push('montant'); }
-      else { if (!F.supplier.trim()) m.push('fournisseur'); var c = toCents(F.amount); if (!c || c <= 0) m.push('montant'); if (payable && (!F.dueDate || F.dueDate < F.date)) m.push('échéance'); }
+      else { if (!F.supplier.trim()) m.push('fournisseur'); var c = toCents(F.amount); if (!c || c <= 0) m.push('montant'); if (F.currency && parseRate(F.rate) === null) m.push('taux'); if (payable && (!F.dueDate || F.dueDate < F.date)) m.push('échéance'); }
       return m.length ? tr('Il manque') + ' : ' + m.map(tr).join(', ') : '';
     }
     var recap = null;
@@ -623,6 +650,7 @@
         });
         return;
       } var c = toCents(F.amount) || 0, t = taxes(c, F.taxMode);
+      if (F.currency) { var rm = parseRate(F.rate); recap.appendChild(fxNote(c > 0 && rm ? tr('Total payé') + ' : ' + fxLine(c, F.currency, rm) : tr('Indiquez le montant et le taux.'))); return; } // T17 : en devise, ni TPS ni TVQ ; conversion affichée
       [['TPS', t.tps], ['TVQ', t.tvq], ['Total payé', t.total]].forEach(function (r) { var row = el('div', 'comptaRow' + (r[0] === 'Total payé' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', money(r[1]))); recap.appendChild(row); });
     }
     function paint() {
@@ -652,8 +680,9 @@
         if (payable) { b.appendChild(field('N° de facture du fournisseur (facultatif)', text('supplierRef', '', null, 40))); var due = el('input'); due.type = 'date'; due.value = F.dueDate; due.addEventListener('change', function () { F.dueDate = due.value; refresh(); }); b.appendChild(field('Échéance', due)); }
         var sel = el('select'); CATS[F.type].forEach(function (k) { var o = el('option', null, tr(CAT[k])); o.value = k; if (F.category === k) o.selected = true; sel.appendChild(o); }); sel.addEventListener('change', function () { F.category = sel.value; });
         b.appendChild(field('Catégorie', sel));
-        b.appendChild(field('Montant avant taxes', text('amount', '0,00', 'decimal')));
-        var tsel = el('select'); TAXES.forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.taxMode === k[0]) o.selected = true; tsel.appendChild(o); }); tsel.addEventListener('change', function () { F.taxMode = tsel.value; paint(); }); b.appendChild(field('Taxes', tsel));
+        fxFields(b, F, field, function () { if (F.currency && F.taxMode !== 'exonere') F.taxMode = 'detaxe'; paint(); }, function () { refresh(true); }); // T17 : devise facultative (CAD par défaut) ; en devise, détaxé ou exonéré seulement
+        b.appendChild(field(F.currency ? tr('Montant') + ' (' + F.currency + ')' : 'Montant avant taxes', text('amount', '0,00', 'decimal')));
+        var tsel = el('select'); TAXES.filter(function (k) { return !F.currency || k[0] === 'detaxe' || k[0] === 'exonere'; }).forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.taxMode === k[0]) o.selected = true; tsel.appendChild(o); }); tsel.addEventListener('change', function () { F.taxMode = tsel.value; paint(); }); b.appendChild(field('Taxes', tsel));
         recap = el('div', 'comptaRecap cmpGlass'); b.appendChild(recap);
         if (F.taxMode === 'tps' || F.taxMode === 'tpstvq') {
           b.appendChild(field('N° de TPS', text('tpsNo', '123456789 RT0001')));
@@ -689,6 +718,7 @@
       var body = F.type === 'bdj' ? { type: 'bdj', date: F.date, sales: toCents(F.sales), taxMode: F.taxMode, card: toCents(F.card || '0'), cash: toCents(F.cash || '0') }
         : F.type === 'enc' ? { type: 'enc', date: F.date, card: toCents(F.card || '0'), cash: toCents(F.cash || '0') }
         : { type: F.type, date: F.date, supplier: F.supplier.trim(), category: F.category, amount: toCents(F.amount), taxMode: F.taxMode, tpsNo: F.tpsNo.trim(), tvqNo: F.tvqNo.trim(), paid: payable ? false : F.paid };
+      if ((F.type === 'ach' || F.type === 'chg') && F.currency) { body.currency = F.currency; body.rate = F.rate.trim(); }
       if (payable) { body.dueDate = F.dueDate; body.supplierRef = F.supplierRef.trim(); }
       body.activityId = S.act; save.disabled = true;
       var files = F.type === 'enc' || F.type === 'bdj' ? [] : F.files;

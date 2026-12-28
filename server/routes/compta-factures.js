@@ -11,6 +11,7 @@ const rec = require('../lib/compta-recurrentes');
 const tps = require('../lib/compta-temps');
 const mailer = require('../lib/compta-courriel');
 const docfiles = require('../lib/compta-docfiles');
+const fxm = require('../lib/compta-devises');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -69,6 +70,7 @@ function docBody(b, res) {
   if (!c.isDate(b.date) || !c.isDate(b.dueDate)) return err('Date invalide.');
   if (b.dueDate < b.date) return err('L’échéance ne peut pas précéder la date.');
   if (!c.TAX_MODES.includes(b.taxMode)) return err('Taxes invalides.');
+  let fx; try { fx = fxm.parseFx(b); if (fx) fxm.assertNoTax(b.taxMode); } catch (e) { if (e instanceof c.ComptaError) return err(e.message); throw e; } // T17 : currency + rate facultatifs (les lignes sont alors dans cette devise)
   const notes = opt(b.notes, 500, true); if (notes === null) return err('Note invalide (500 caractères au plus).');
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > f.MAX_LINES) return err('Ajoutez de 1 à ' + f.MAX_LINES + ' lignes.');
   const lines = [];
@@ -80,7 +82,7 @@ function docBody(b, res) {
     if (!Number.isInteger(l.unit) || l.unit <= 0 || l.unit > c.MAX_CENTS) return err('Prix unitaire invalide (supérieur à 0).');
     lines.push({ description, qtyMilli: milli, unitCents: l.unit });
   }
-  return { clientId: b.clientId, date: b.date, dueDate: b.dueDate, taxMode: b.taxMode, notes, lines };
+  return { clientId: b.clientId, date: b.date, dueDate: b.dueDate, taxMode: b.taxMode, notes, lines, fx };
 }
 const page = (res, html) => { res.set('Cache-Control', 'no-store'); res.type('html').send(html); };
 
@@ -122,7 +124,7 @@ router.post('/compta/factures/:id/payer', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   const date = (req.body || {}).date === undefined ? c.today() : req.body.date;
   if (!c.isDate(date)) return bad(res, 'Date invalide.');
-  handle(res, () => f.markPaid(req.userId, req.aid, id, date, (req.body || {}).amount)); // T08 : amount facultatif (cents) ; absent = le solde restant
+  handle(res, () => f.markPaid(req.userId, req.aid, id, date, (req.body || {}).amount, (req.body || {}).rate)); // T17 : rate = taux du jour du paiement (obligatoire pour une facture en devise) ; T08 : amount facultatif (cents) ; absent = le solde restant
 });
 router.post('/compta/factures/:id/annuler', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.cancelInvoice(req.userId, req.aid, id)); });
 router.get('/compta/factures/:id/relance', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.reminder(req.userId, req.aid, id)); });

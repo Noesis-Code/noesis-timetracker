@@ -10,6 +10,7 @@ const acces = require('../lib/compta-acces');
 const clo = require('../lib/compta-cloture');
 const finAnnee = require('../lib/compta-fin-annee');
 const immo = require('../lib/compta-immo');
+const fxm = require('../lib/compta-devises');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -158,7 +159,8 @@ router.post('/compta/entries', (req, res) => {
   if (hasDue && (!c.isDate(b.dueDate) || b.dueDate < b.date)) return bad(res, 'Échéance invalide : une date valide, pas avant la date de la facture.');
   const supplierRef = b.supplierRef === undefined || b.supplierRef === null || b.supplierRef === '' ? '' : text(b.supplierRef, 40);
   if (supplierRef === null) return bad(res, 'N° de facture du fournisseur invalide (40 caractères au plus).');
-  handle(res, () => c.createEntry(req.userId, req.aid, { type: b.type, date: b.date, supplier, category: b.category, amount: b.amount, taxMode: b.taxMode, tpsNo, tvqNo, paid: b.paid, receipt: !!b.receipt, dueDate: hasDue ? b.dueDate : null, supplierRef }));
+  // T17 : devise étrangère facultative (currency + rate, taux entré à la main) ; alors `amount` est en cents de cette devise et le journal reçoit le montant converti en CAD.
+  handle(res, () => { const fx = fxm.parseFx(b); return c.createEntry(req.userId, req.aid, { type: b.type, date: b.date, supplier, category: b.category, amount: b.amount, taxMode: b.taxMode, tpsNo, tvqNo, paid: b.paid, receipt: !!b.receipt, dueDate: hasDue ? b.dueDate : null, supplierRef, currency: fx ? fx.currency : undefined, rateMicro: fx ? fx.rateMicro : undefined }); });
 });
 // Écriture manuelle (T03) : { activityId, date, label, lines: [{ account, debit, credit }] } ; validation stricte dans c.createManual (champs inconnus refusés, totaux jamais fournis par le client).
 router.post('/compta/manual-entries', (req, res) => handle(res, () => c.createManual(req.userId, req.aid, req.body)));
@@ -176,7 +178,7 @@ router.post('/compta/entries/:id/pay', (req, res) => {
   const date = (req.body || {}).date === undefined ? c.today() : req.body.date;
   if (!c.isDate(date)) return bad(res, 'Date invalide.');
   const amount = (req.body || {}).amount; // T08 : montant facultatif (cents) = paiement partiel ; absent = le solde restant ; validé strictement par c.pay (entier > 0, jamais au-delà du solde)
-  handle(res, () => c.pay(req.userId, req.aid, id, date, amount));
+  handle(res, () => c.pay(req.userId, req.aid, id, date, amount, (req.body || {}).rate)); // T17 : rate = taux du jour du paiement (obligatoire pour une saisie en devise)
 });
 // T08 : annulation d'UN paiement précis (id de l'écriture « pay »), par écriture inverse ; renvoie le document lié (achat, charge ou vente) avec ses paiements.
 router.post('/compta/payments/:id/cancel', (req, res) => {
