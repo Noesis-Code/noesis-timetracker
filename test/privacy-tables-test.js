@@ -12,7 +12,7 @@ process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
 const db = require('../server/db');
 const libDir = path.join(__dirname, '..', 'server', 'lib');
 for (const f of fs.readdirSync(libDir)) if (f.endsWith('.js')) { try { require(path.join(libDir, f)); } catch (e) { /* module optionnel */ } }
-require('../server/lib/trade2'); require('../server/lib/trade2/experts'); require('../server/lib/trade2/plan'); // sous-dossier : non couvert par la boucle ci-dessus
+require('../server/lib/trade2'); require('../server/lib/trade2/experts'); require('../server/lib/trade2/plan'); require('../server/lib/trade2/alerts'); // sous-dossier : non couvert par la boucle ci-dessus
 require('../server/lib/seed-staging').seedStagingData(db);
 const { deleteAccountData, PERSONAL_NO_FK } = require('../server/lib/accountdeletion');
 const { buildUserExport } = require('../server/lib/dataexport');
@@ -173,6 +173,7 @@ P.trade2_snapshots = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // l
 P.trade2_dividends = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // versements (dividendes) reçus ou annoncés, saisis ou lus chez Questrade (cents, CAD converti)
 P.trade2_projection = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // hypothèses de projection saisies par l'utilisateur (lot 14)
 P.trade2_targets = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // cibles de répartition saisies par l'utilisateur (lot 14)
+P.trade2_alerts = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // alertes à seuils saisis par l'utilisateur (lot 5)
 P.trade2_fees = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // frais payés (cents), catégorie choisie par l'utilisateur
 P.trade2_prefs = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // option de comparaison avec des experts
 P.trade2_experts = { cols: ['userId'], erase: 'cascade', exp: 'trade2' }; // partage expert (nom d'affichage, mode) ; l'empreinte du code n'est jamais exportée

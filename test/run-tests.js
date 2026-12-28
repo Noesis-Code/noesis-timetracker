@@ -228,6 +228,7 @@ const SUITE_FILES = [
   'trade2-dividendes-test.js',
   'trade2-concentration-test.js',
   'trade2-projection-test.js',
+  'trade2-alertes-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-capitale-historique.js',
   'fonctionnel-capitale-patrimoine.js',
@@ -742,6 +743,9 @@ async function main() {
 
   try { await runChild('trade2-concentration-test.js'); assert(true, 'Trade 2 : répartition par devise et par pays, champ pays, import, export, expert sans fuite (test/trade2-concentration-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 concentration (test/trade2-concentration-test.js) échoue'); }
+
+  try { await runChild('trade2-alertes-test.js'); assert(true, 'Trade 2 : alertes à seuils de l’utilisateur, franchissement unique, message neutre (test/trade2-alertes-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 alertes (test/trade2-alertes-test.js) échoue'); }
 
   try { await runChild('trade2-projection-test.js'); assert(true, 'Trade 2 : projection (hypothèses saisies, formule), cibles de répartition, export, suppression, sans fuite vers les experts (test/trade2-projection-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 projection et cibles (test/trade2-projection-test.js) échoue'); }

@@ -13,6 +13,7 @@ const calc = require('./calc');
 const oauth = require('./oauth');
 const fx = require('./fx');
 const div = require('./dividends');
+const alerts = require('./alerts');
 
 const { Trade2Error } = t2;
 const running = new Set(); // une synchro à la fois par utilisateur
@@ -226,6 +227,7 @@ async function sync(userId, now, opts) {
     const st = r.notes.length ? 'PARTIEL' : 'OK';
     const message = 'Synchro : ' + r.items + ' élément(s)' + (r.usdConverted && rates.label ? ' ; USD converti(s) au ' + rates.label : '') + (r.notes.length ? ' ; ' + r.notes.join(' ; ') : '') + '.';
     log(userId, st, message, r.items, kind, t0);
+    alerts.evaluate(userId, new Date(t0)); // lot 5 : alertes (si l'interrupteur global est allumé) ; ne lève jamais
     return { ok: true, status: st, itemsCount: r.items, message };
   } finally { running.delete(userId); }
 }

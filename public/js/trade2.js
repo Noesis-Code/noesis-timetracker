@@ -16,7 +16,7 @@
   var TOKEN_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
   var CONSENT = 'Vous allez être redirigé vers Questrade pour vous y connecter et autoriser Trade à lire vos comptes. Trade ne peut ni acheter ni vendre, et ne voit jamais votre mot de passe Questrade. Vous pourrez retirer l’accès à tout moment.';
   var RETURN_MSG = { denied: 'La connexion à Questrade a été refusée. Réessayez, ou collez un jeton.', expired: 'La connexion à Questrade a expiré. Réessayez, ou collez un jeton.', failed: 'La connexion à Questrade a échoué. Réessayez, ou collez un jeton.' };
-  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, autoSync: false, experts: { experts: [], pending: [] }, sel: '', mine: null, paste: false };
+  var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, autoSync: false, alerts: false, experts: { experts: [], pending: [] }, sel: '', mine: null, paste: false };
   var live = []; // fenêtres ouvertes : { render } ; redessinées après chaque rechargement des données
   var fab = null, msgTimer = 0;
 
@@ -109,7 +109,7 @@
       call('GET', '/api/trade2/allocation?by=currency'), call('GET', '/api/trade2/allocation?by=country')
     ]).then(function (r) {
       S.fees = r[6];
-      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4], currency: r[7], country: r[8] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.loaded = true; S.error = '';
+      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4], currency: r[7], country: r[8] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.alerts = !!(r[5] && r[5].alertsEnabled); S.loaded = true; S.error = '';
     }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
       if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
       return call('GET', '/api/trade2/experts').then(function (d) { S.experts = { experts: d.experts || [], pending: d.pending || [] }; }, function () { /* l'onglet Expert dira que la liste est indisponible */ });
@@ -1043,6 +1043,99 @@
     });
   }
 
+  // ---------- alertes (lot 5) : seuils fixés par l'utilisateur, aucun proposé ni prérempli ; le message ne dit que le nom du seuil, la valeur constatée et la date ----------
+  function alertSub(a) { return (a.enabled ? 'Activée' : 'Désactivée') + (a.lastTriggeredAt ? ' · atteinte ' + whenLabel(a.lastTriggeredAt).toLowerCase() : ''); }
+  function openAlerts() {
+    var m = popup('Alertes'), D = null, failed = '', busy = false;
+    function notifNote() {
+      var ok = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      return ok ? null : el('p', 't2Note', 'Les notifications ne sont pas autorisées sur cet appareil : vous ne recevrez pas les alertes.');
+    }
+    function globalSwitch() {
+      var l = el('div', 't2List cmpGlass'), sw = el('label', 't2Row cmpSepRow t2Switch'), mm = el('span', 't2Main');
+      mm.appendChild(el('b', null, 'Alertes')); mm.appendChild(el('span', null, S.alerts ? 'Activées' : 'Désactivées'));
+      var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = S.alerts; cb.disabled = busy; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Alertes');
+      tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); sw.appendChild(mm); sw.appendChild(tg); l.appendChild(sw);
+      cb.addEventListener('change', function () {
+        if (busy) return; busy = true; cb.disabled = true;
+        call('PUT', '/api/trade2/prefs', { alertsEnabled: cb.checked }).then(function (r) { S.alerts = !!(r && r.alertsEnabled); busy = false; render(); paint(); }, function (e) { busy = false; failed = e.message; cb.checked = S.alerts; paint(); });
+      });
+      return l;
+    }
+    function paint() {
+      m.body.textContent = '';
+      m.body.appendChild(globalSwitch());
+      m.body.appendChild(el('p', 't2Note', 'Vous choisissez vous-même chaque seuil. Trade n’en propose aucun et ne donne aucun conseil.'));
+      var nn = notifNote(); if (nn) m.body.appendChild(nn);
+      if (failed) { var f = el('p', 't2Msg err', failed); f.setAttribute('role', 'alert'); m.body.appendChild(f); }
+      if (!D) { if (!failed) m.body.appendChild(el('p', 't2Note', 'Chargement…')); return; }
+      if (!D.alerts.length) m.body.appendChild(el('p', 't2Empty', 'Aucune alerte pour l’instant.'));
+      else {
+        var l = el('div', 't2List cmpGlass');
+        D.alerts.forEach(function (a) {
+          var w = el('div', 't2PurchaseRow cmpSepRow'), rr = row(a.name, alertSub(a), null, null, null, function () { openAlertForm(a); }, true);
+          rr.classList.remove('cmpSepRow'); w.appendChild(rr);
+          var tg = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = a.enabled; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', 'Activer l’alerte ' + a.name);
+          tg.appendChild(cb); tg.appendChild(el('span', 'toggleSwitchTrack')); w.appendChild(tg);
+          cb.addEventListener('change', function () {
+            cb.disabled = true;
+            call('PUT', '/api/trade2/alerts/' + a.id, { enabled: cb.checked }).then(function () { m.render(); }, function (e) { failed = e.message; cb.checked = a.enabled; cb.disabled = false; paint(); });
+          });
+          l.appendChild(w);
+        });
+        m.body.appendChild(l);
+      }
+      if (D.alerts.length < D.max) m.body.appendChild(TMT.ui.addBtn('Ajouter une alerte', function () { openAlertForm(null); }));
+    }
+    m.render = function () { call('GET', '/api/trade2/alerts').then(function (d) { D = d; failed = ''; paint(); }, function (e) { failed = e.message; paint(); }); };
+    paint(); m.render();
+  }
+  function openAlertForm(a) {
+    var edit = !!a, F = { kind: edit ? a.kind : 'allocation', by: edit && a.by ? a.by : 'sector', cat: edit && a.category ? a.category : '', op: edit ? a.op : 'above', thr: edit ? (a.kind === 'value' ? plain(a.thresholdCents / 100) : plain(a.thresholdPct)) : '', label: edit && a.label ? a.label : '' };
+    var dyn = null, refreshFn = null;
+    function thrValid() { var n = parseNum(F.thr); if (!F.thr.trim() || !(n >= 0)) return false; return F.kind === 'value' ? n <= 1000000000 : (n <= 100 && Math.abs(n * 10 - Math.round(n * 10)) < 1e-9); }
+    function paintDyn() {
+      dyn.textContent = '';
+      if (F.kind === 'allocation') {
+        dyn.appendChild(pick('Vue', BY_ALLOC, function () { return F.by; }, function (v) { F.by = v; F.cat = ''; paintDyn(); refreshFn(); }));
+        var names = ((S.alloc[F.by] && S.alloc[F.by].groups) || []).map(function (g) { return [g.label, g.label]; });
+        var ci = input(F.cat, 'Nom de la catégorie', null, 40); ci.addEventListener('input', function () { F.cat = ci.value; refreshFn(); });
+        if (names.length) dyn.appendChild(pick('Catégories présentes', [['', 'Choisir dans la liste']].concat(names), function () { for (var i = 0; i < names.length; i++) if (normLabel(names[i][0]) === normLabel(F.cat)) return names[i][0]; return ''; }, function (v) { F.cat = v; ci.value = v; refreshFn(); }));
+        dyn.appendChild(field(names.length ? 'Ou saisissez une catégorie' : 'Catégorie', ci));
+      }
+      dyn.appendChild(seg('Sens', [['above', 'Plus de'], ['below', 'Moins de']], function () { return F.op; }, function (v) { F.op = v; refreshFn(); }));
+      var ti = input(F.thr, '', 'decimal', 14); ti.addEventListener('input', function () { F.thr = ti.value; refreshFn(); });
+      dyn.appendChild(field(F.kind === 'value' ? 'Seuil ($)' : 'Seuil (%)', ti));
+    }
+    var w = formWindow(edit ? 'Modifier l’alerte' : 'Nouvelle alerte', function (box, refresh) {
+      refreshFn = refresh;
+      box.appendChild(seg('Type', [['allocation', 'Répartition'], ['value', 'Valeur totale']], function () { return F.kind; }, function (v) { if (F.kind !== v) { F.kind = v; F.thr = ''; paintDyn(); refresh(); } }));
+      dyn = el('div', 't2Fields'); box.appendChild(dyn);
+      var ni = input(F.label, '', null, 40); ni.addEventListener('input', function () { F.label = ni.value; refresh(); }); box.appendChild(field('Nom (facultatif)', ni));
+      box.appendChild(el('p', 't2Note', 'Ce seuil est le vôtre : Trade n’en propose aucun. Une alerte est créée désactivée ; vous l’activez vous-même. Elle ne vous prévient qu’une fois chaque fois que le seuil est atteint.'));
+      paintDyn();
+    }, 'Enregistrer', function () {
+      if (F.kind === 'allocation' && !F.cat.trim()) return 'Il manque la catégorie';
+      if (!F.thr.trim()) return 'Il manque le seuil';
+      if (!thrValid()) return 'Le seuil est invalide';
+      var lb = F.label.replace(/\s+/g, ' ').trim(); if (lb && (lb.length < 2 || lb.length > 40)) return 'Le nom est invalide (2 à 40 caractères)';
+      return '';
+    }, function () {
+      var n = parseNum(F.thr), lb = F.label.replace(/\s+/g, ' ').trim() || null;
+      var data = F.kind === 'value' ? { kind: 'value', op: F.op, thresholdCents: Math.round(n * 100), label: lb } : { kind: 'allocation', by: F.by, category: F.cat.replace(/\s+/g, ' ').trim(), op: F.op, thresholdPct: Math.round(n * 10) / 10, label: lb };
+      return edit ? call('PUT', '/api/trade2/alerts/' + a.id, data) : call('POST', '/api/trade2/alerts', data);
+    });
+    if (edit) {
+      w.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Supprimer cette alerte', function () {
+        TMT.ui.confirm('Supprimer cette alerte ?', { ok: 'Supprimer', danger: true }).then(function (yes) {
+          if (!yes) return;
+          call('DELETE', '/api/trade2/alerts/' + a.id).then(function () { w.close(); return refresh2(); }, function (e) { flash(e.message, true); });
+        });
+      }));
+    }
+    return w;
+  }
+
   // ---------- Paramètres de Trade ----------
   function openSettings() {
     var m = popup('Paramètres de Trade');
@@ -1054,6 +1147,7 @@
       l.appendChild(row('Comptes', accs.length ? accs.join(', ') : 'Aucun compte', null, null, null, openAccounts));
       l.appendChild(row('Autres investissements', 'Cash, or, achats physiques', null, null, null, openOthers));
       l.appendChild(row('Synchronisation', (S.autoSync ? 'Automatique chaque jour · ' : '') + (S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé'), null, null, null, openSync));
+      l.appendChild(row('Alertes', S.alerts ? 'Activées' : 'Désactivées', null, null, null, openAlerts));
       l.appendChild(row('Partage', (S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée') + (S.mine && S.mine.enabled ? ' · Mode expert actif' : ''), null, null, null, openShare));
       l.appendChild(row('Mes données', 'Ce que Trade conserve', null, null, null, openData));
       m.body.appendChild(l);
@@ -1181,7 +1275,7 @@
   // ---------- Suppression globale (irréversible, lot 8b) : (a) résumé, (b) saisie du mot SUPPRIMER. Texte : docs/trade/suppression-donnees-texte.md (proposé, à valider par Émilien avant staging). ----------
   var ERASE_WORD = 'SUPPRIMER';
   var ERASE_ROWS = [['positions', 'Positions'], ['purchases', 'Achats'], ['prices', 'Prix saisis'], ['snapshots', 'Historique quotidien', 0, 'Des autres investissements'], ['syncLog', 'Journal de synchronisation'], ['brokerToken', 'Jeton Questrade', 1],
-    ['projection', 'Hypothèses de projection', 1], ['targets', 'Cibles de répartition'], ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
+    ['projection', 'Hypothèses de projection', 1], ['targets', 'Cibles de répartition'], ['alerts', 'Alertes'], ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
   function openEraseAll() {
     var m = popup('Supprimer mes données Trade'), sent = false;
     m.render = null;
@@ -1841,7 +1935,7 @@
     page.classList.add('hidden'); clearTimeout(msgTimer); S.msg = '';
     live.slice().forEach(function (m) { m.close(); });
     document.querySelectorAll('.t2Veil').forEach(function (v) { v.remove(); });
-    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.autoSync = false; S.experts = { experts: [], pending: [] }; S.sel = ''; S.mine = null; S.paste = false; // aucune donnée financière gardée une fois la page fermée
+    S.pf = null; S.positions = []; S.alloc = {}; S.log = null; S.skip = false; S.loaded = false; S.compare = false; S.autoSync = false; S.alerts = false; S.experts = { experts: [], pending: [] }; S.sel = ''; S.mine = null; S.paste = false; // aucune donnée financière gardée une fois la page fermée
     body.textContent = '';
   }
   document.addEventListener('click', function (e) { // un volet de la barre ou une autre ligne du tiroir : la page se ferme

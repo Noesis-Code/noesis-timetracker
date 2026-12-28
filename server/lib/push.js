@@ -466,8 +466,21 @@ function notifyTradeSecurity(toUserId, ev) {
   }
 }
 
+// Alerte de seuil Trade (lot 5) : la personne qui a fixé le seuil, uniquement. Le texte est construit par server/lib/trade2/alerts.js (gabarit fixe, neutre : nom du seuil, valeur
+// constatée, date) ; jamais un nom de titre ni une quantité. Module « trade2 » requis. Adresse : l'application s'ouvre simplement (aucun adressage particulier).
+// sendToUsers est appelé via module.exports pour pouvoir être remplacé dans les tests.
+function notifyTrade2Alert(userId, msg) {
+  try {
+    // Pas de truncate() ici : il remplacerait les espaces insécables du gabarit.
+    if (!msg || typeof msg.body !== 'string' || !msg.body) return;
+    return module.exports.sendToUsers([userId], { title: String(msg.title || 'Trade').slice(0, 60), body: msg.body.slice(0, 200), module: 'trade2', tag: msg.tag || 'trade2-alert', url: '/' });
+  } catch (err) {
+    console.warn('[push] notifyTrade2Alert :', err.message);
+  }
+}
+
 module.exports = {
-  TRADE_SECURITY_KINDS, notifyTradeSecurity,
+  TRADE_SECURITY_KINDS, notifyTrade2Alert, notifyTradeSecurity,
   pushEnabled, publicKey, sendToUsers, allSubscribedUserIds, notifyAnnouncement,
   notifyActivityMessage, notifyCommunityPost, notifyActivityInvite, notifyManagement, notifyFollowRequest, notifyTradePurchase,
 };

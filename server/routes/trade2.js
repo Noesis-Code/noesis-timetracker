@@ -12,6 +12,7 @@ const oauth = require('../lib/trade2/oauth');
 const div = require('../lib/trade2/dividends');
 const imp = require('../lib/trade2/importcsv');
 const plan = require('../lib/trade2/plan');
+const alerts = require('../lib/trade2/alerts');
 const router = express.Router();
 
 // ---- Connexion Questrade par bouton (lot 9) : retour de Questrade ----
@@ -118,8 +119,21 @@ router.get('/trade2/sync-log', (req, res) => {
 });
 
 // ---- Experts (lot 3) : option de comparaison, partage expert, abonnements. Voir server/lib/trade2/experts.js ----
-router.get('/trade2/prefs', (req, res) => handle(res, () => ex.getPrefs(req.userId)));
-router.put('/trade2/prefs', (req, res) => handle(res, () => ex.setPrefs(req.userId, req.body)));
+// Préférences : l'interrupteur global « Alertes » (alertsEnabled, éteint par défaut, lot 5) voyage avec les autres préférences ; experts.js n'en connaît rien.
+const prefsOut = (userId) => Object.assign(ex.getPrefs(userId), { alertsEnabled: alerts.getEnabled(userId) });
+router.get('/trade2/prefs', (req, res) => handle(res, () => prefsOut(req.userId)));
+router.put('/trade2/prefs', (req, res) => handle(res, () => {
+  const b = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  if (b.alertsEnabled !== undefined && typeof b.alertsEnabled !== 'boolean') throw new t.Trade2Error(400, 'Valeur invalide.');
+  if (b.compareEnabled !== undefined || b.autoSync !== undefined || b.alertsEnabled === undefined) ex.setPrefs(req.userId, b); // lève 400 si la valeur est invalide ou si rien n'est envoyé
+  if (b.alertsEnabled !== undefined) alerts.setEnabled(req.userId, b.alertsEnabled);
+  return prefsOut(req.userId);
+}));
+// Alertes (lot 5) : seuils fixés par l'utilisateur, créées désactivées, message neutre. Voir server/lib/trade2/alerts.js
+router.get('/trade2/alerts', (req, res) => handle(res, () => alerts.listAlerts(req.userId)));
+router.post('/trade2/alerts', (req, res) => handle(res, () => alerts.createAlert(req.userId, req.body), 201));
+router.put('/trade2/alerts/:id', (req, res) => withId(req, res, 'Alerte', (id) => handle(res, () => alerts.updateAlert(req.userId, id, req.body))));
+router.delete('/trade2/alerts/:id', (req, res) => withId(req, res, 'Alerte', (id) => handle(res, () => alerts.removeAlert(req.userId, id))));
 router.get('/trade2/expert/settings', (req, res) => handle(res, () => ex.getExpertSettings(req.userId)));
 router.put('/trade2/expert/settings', (req, res) => handle(res, () => ex.putExpertSettings(req.userId, req.body)));
 router.get('/trade2/expert/followers', (req, res) => handle(res, () => ex.listFollowers(req.userId)));

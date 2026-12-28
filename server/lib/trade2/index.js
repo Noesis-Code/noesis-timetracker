@@ -225,7 +225,13 @@ function housekeeping(userId, now) {
   try { syncPatrimoineLine(userId, now); } catch (e) { /* la ligne sera remise à jour au prochain passage */ }
   try { recordSnapshot(userId, now); } catch (e) { /* idem */ }
 }
-function touchLine(userId, now) { try { syncPatrimoineLine(userId, now); } catch (e) { /* idem */ } }
+// Crochet (lot 5, alertes) : appelé après toute écriture manuelle de position, d'achat ou de prix ; jamais bloquant, n'échoue jamais l'écriture.
+let changeHook = null;
+const onChange = (fn) => { changeHook = fn; };
+function touchLine(userId, now) {
+  try { syncPatrimoineLine(userId, now); } catch (e) { /* idem */ }
+  if (changeHook) { try { changeHook(userId, now); } catch (e) { /* une alerte ne bloque jamais l'écriture */ } }
+}
 
 // Versements (dividendes) du compte, forme attendue par calc : { id, date, symbol, cadCents, status, source }.
 const loadDividends = (userId) => db.prepare('SELECT id, payDate AS date, symbol, amountCents, currency, cadCents, status, source FROM trade2_dividends WHERE userId = ? ORDER BY payDate, id').all(userId);
@@ -341,4 +347,4 @@ function setPrice(userId, a0, now) {
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 
-module.exports = { bulk, Trade2Error, cleanSymbol, loadDividends, MAX_CENTS, noCtl, tx, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
+module.exports = { onChange, bulk, Trade2Error, cleanSymbol, loadDividends, MAX_CENTS, noCtl, tx, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
