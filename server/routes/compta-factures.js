@@ -6,12 +6,13 @@ const { requireAuth } = require('../lib/session');
 const base = require('./compta');
 const c = require('../lib/compta');
 const f = require('../lib/compta-factures');
+const cn = require('../lib/compta-credit');
 const rec = require('../lib/compta-recurrentes');
 const mailer = require('../lib/compta-courriel');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes', '/compta/courriel'], base.guard);
+router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes', '/compta/courriel', '/compta/notes-credit'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -103,6 +104,49 @@ router.get('/compta/factures/:id/relance', (req, res) => { const id = idOf(req);
 router.get('/compta/factures/:id/pdf', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   try { page(res, f.printPage(req.userId, req.aid, id, 'inv')); } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
+});
+
+// ----- Notes de crédit (T09, 28 déc. 2026) : création + émission en un geste, liste (?invoiceId=), détail, annulation, page imprimable -----
+// Corps : { date?, all: true } ou { date?, lines: [{ line, qty } (partie d'une ligne de la facture : description et prix repris d'elle) | { description, qty, unit }] } ; qty : nombre > 0, trois décimales au plus ; unit : cents entiers.
+function creditBody(b, res) {
+  const err = (m) => { bad(res, m); return null; };
+  if (Object.keys(b).some((k) => !['activityId', 'date', 'all', 'lines'].includes(k))) return err('Champ inconnu.');
+  const date = b.date === undefined ? c.today() : b.date;
+  if (!c.isDate(date)) return err('Date invalide.');
+  if ((b.all === undefined) === (b.lines === undefined)) return err('Indiquez « tout » ou les lignes à créditer.');
+  if (b.all !== undefined) return b.all === true ? { date, all: true } : err('Indiquez « tout » ou les lignes à créditer.');
+  if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > f.MAX_LINES) return err('Indiquez de 1 à ' + f.MAX_LINES + ' lignes à créditer.');
+  const lines = [];
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object' || Array.isArray(l) || Object.keys(l).some((k) => !['line', 'qty', 'description', 'unit'].includes(k))) return err('Ligne invalide.');
+    const milli = typeof l.qty === 'number' ? Math.round(l.qty * 1000) : NaN;
+    if (!Number.isFinite(milli) || Math.abs(l.qty * 1000 - milli) > 1e-6 || milli <= 0 || milli > 1000000000) return err('Quantité invalide (supérieure à 0, trois décimales au plus).');
+    if (l.line !== undefined) {
+      if (!Number.isInteger(l.line) || l.line < 0 || l.line >= f.MAX_LINES || l.description !== undefined || l.unit !== undefined) return err('Ligne invalide.');
+      lines.push({ line: l.line, qtyMilli: milli });
+    } else {
+      const description = text(l.description, 200);
+      if (!description) return err('Chaque ligne a besoin d’une description.');
+      if (!Number.isInteger(l.unit) || l.unit <= 0 || l.unit > c.MAX_CENTS) return err('Prix unitaire invalide (supérieur à 0).');
+      lines.push({ description, qtyMilli: milli, unitCents: l.unit });
+    }
+  }
+  return { date, lines };
+}
+router.post('/compta/factures/:id/notes-credit', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  const b = creditBody(req.body || {}, res); if (b) handle(res, () => cn.create(req.userId, req.aid, id, b));
+});
+router.get('/compta/notes-credit', (req, res) => {
+  const q = req.query.invoiceId, inv = q === undefined ? null : (/^\d{1,12}$/.test(String(q)) ? Number(q) : false);
+  if (inv === false) return bad(res, 'Identifiant invalide.');
+  handle(res, () => cn.list(req.userId, req.aid, inv));
+});
+router.get('/compta/notes-credit/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => cn.get(req.userId, req.aid, id)); });
+router.post('/compta/notes-credit/:id/annuler', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => cn.cancel(req.userId, req.aid, id)); });
+router.get('/compta/notes-credit/:id/pdf', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  try { page(res, cn.printPage(req.userId, req.aid, id)); } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 
 // ----- Courriel (24 déc. 2026) : réglages par activité, aperçu, envoi (geste explicite), journal. Fournisseur « simulé » : rien ne part. -----

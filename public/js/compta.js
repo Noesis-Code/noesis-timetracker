@@ -307,7 +307,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -540,7 +540,7 @@
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
     if ((e.type === 'ach' || e.type === 'chg') && e.source === 'saisie' && !e.cancelled) paymentsBlock(m, e, { ro: S.readOnly, cancelled: e.cancelled, minDate: e.date, payUrl: '/api/compta/entries/' + e.id + '/pay', msg: msg, run: done });
     if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
-    else if (!S.readOnly && !e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
+    else if (!S.readOnly && !e.cancelled && e.source === 'saisie' && e.type !== 'vte' && e.type !== 'nc') { // une vente se corrige en annulant sa facture, une note de crédit en l'annulant dans Facturation
       var man = e.type === 'man', cx = el('button', 'cmpBtn cmpBtnDanger', tr(man ? 'Annuler l’écriture' : 'Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
         TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr(man ? 'Annuler l’écriture' : 'Annuler la saisie') }).then(function (ok) {

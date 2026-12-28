@@ -60,6 +60,36 @@ CREATE TABLE IF NOT EXISTS compta_doc_lines (
   unitCents INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_compta_doc_lines_doc ON compta_doc_lines(docId);
+CREATE TABLE IF NOT EXISTS compta_credit_notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  invoiceId INTEGER NOT NULL REFERENCES compta_docs(id) ON DELETE CASCADE,
+  number TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  taxMode TEXT NOT NULL,
+  subtotal INTEGER NOT NULL,
+  tps INTEGER NOT NULL,
+  tvq INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  entryId INTEGER,
+  createdAt TEXT NOT NULL,
+  UNIQUE (activityId, number)
+);
+CREATE INDEX IF NOT EXISTS idx_compta_credit_notes_inv ON compta_credit_notes(userId, activityId, invoiceId);
+CREATE TABLE IF NOT EXISTS compta_credit_note_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creditId INTEGER NOT NULL REFERENCES compta_credit_notes(id) ON DELETE CASCADE,
+  pos INTEGER NOT NULL,
+  invLine INTEGER,
+  description TEXT NOT NULL,
+  qtyMilli INTEGER NOT NULL,
+  unitCents INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_compta_credit_note_lines_cn ON compta_credit_note_lines(creditId);
 `);
 
 const fail = c.fail;
@@ -104,6 +134,9 @@ function deleteClient(userId, aid, id) {
 
 // ----- Documents (facture « inv » et soumission « quo ») -----
 const lineTotal = (qtyMilli, unit) => Math.floor((qtyMilli * unit * 2 + 1000) / 2000); // demi vers le haut, en entiers
+// T09 : notes de crédit ACTIVES (non annulées) d'une facture : total TTC cumulé et nombre. Sans note : { total: 0, count: 0 } (aucune sortie ne change).
+const creditSum = (userId, aid, invoiceId) => db.prepare('SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS count FROM compta_credit_notes WHERE userId = ? AND activityId = ? AND invoiceId = ? AND status = ?').get(userId, aid, invoiceId, 'emise');
+c.setCreditHook((userId, aid, entryId) => db.prepare('SELECT COALESCE(SUM(n.total), 0) AS t FROM compta_credit_notes n JOIN compta_docs d ON d.id = n.invoiceId WHERE d.entryId = ? AND n.userId = ? AND n.activityId = ? AND n.status = ?').get(entryId, userId, aid, 'emise').t);
 function docView(d, detail) {
   const cl = db.prepare('SELECT name FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, d.userId, d.activityId);
   const lines = db.prepare('SELECT description, qtyMilli, unitCents FROM compta_doc_lines WHERE docId = ? ORDER BY pos').all(d.id)
@@ -111,10 +144,12 @@ function docView(d, detail) {
   const subtotal = lines.reduce((s, l) => s + l.total, 0), t = c.taxes(subtotal, d.taxMode);
   let status = d.status, paidOn = null, extras = null;
   if (d.kind === 'inv' && d.status === 'emise') {
-    const st = c.payState(d.userId, d.activityId, d.entryId, t.total);
-    if (st.settled) { status = 'payee'; paidOn = st.lastDate; }
+    const cr = creditSum(d.userId, d.activityId, d.id); // T09 : le dû = total moins les notes de crédit actives
+    const st = c.payState(d.userId, d.activityId, d.entryId, t.total - cr.total);
+    if (cr.total > 0 && cr.total >= t.total && !st.payments.length) status = 'creditee'; // entièrement créditée : plus rien n'est dû
+    else if (st.settled) { status = 'payee'; paidOn = st.lastDate; }
     else status = d.dueDate < c.today() ? 'retard' : st.paid > 0 ? 'partielle' : 'recevoir'; // T08 : le retard porte sur le solde (échéance passée et solde > 0, même partiellement payée)
-    if (c.wantsExtras(st, detail)) extras = c.payExtras(st);
+    if (c.wantsExtras(st, detail) || cr.total > 0) { extras = c.payExtras(st); if (cr.total > 0) { extras.credited = cr.total; extras.creditNotes = cr.count; } }
   } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
   const out = { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
     lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId, recurrente: d.recurrenteId != null };
@@ -218,7 +253,8 @@ function issue(userId, aid, id) {
 function markPaid(userId, aid, id, date, amount) {
   const d = loadDoc(userId, aid, id, 'inv');
   if (d.status !== 'emise') fail(409, d.status === 'annulee' ? 'Cette facture est annulée.' : 'Émettez la facture avant de l’encaisser.');
-  const v0 = docView(d), st = c.payState(userId, aid, d.entryId, v0.total);
+  const v0 = docView(d), st = c.payState(userId, aid, d.entryId, v0.total - (v0.credited || 0)); // T09 : le dû tient compte des notes de crédit
+  if (v0.status === 'creditee') fail(409, 'Cette facture est entièrement créditée : il n’y a rien à encaisser.');
   if (st.settled) fail(409, 'Cette facture est déjà payée.');
   if (date < d.date) fail(400, 'La date de paiement ne peut pas précéder la facture.');
   c.assertOpen(userId, aid, date);
@@ -234,6 +270,7 @@ function cancelInvoice(userId, aid, id) {
   const d = loadDoc(userId, aid, id, 'inv');
   if (d.status === 'annulee') fail(409, 'Cette facture est déjà annulée.');
   if (d.status === 'brouillon') fail(409, 'Un brouillon se supprime ; l’annulation concerne une facture émise.');
+  if (creditSum(userId, aid, id).count > 0) fail(409, 'Cette facture a des notes de crédit actives : annulez d’abord ces notes.', 'notes_actives'); // T09
   return c.tx(() => {
     c.activePayments(userId, aid, d.entryId).forEach((p) => c.cancelOne(userId, aid, c.loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     c.cancelOne(userId, aid, c.loadEntry(userId, aid, d.entryId));
@@ -249,7 +286,8 @@ function dayReport(userId, aid, date) {
   // T08 : paiements = CHAQUE paiement actif daté ce jour (montant du paiement) ; à recevoir = SOLDE de chaque facture à la fin du jour (total moins les paiements datés au plus tard ce jour) ; en retard = soldes des factures échues avant ce jour.
   const docs = db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? AND status = ? AND date <= ? ORDER BY date, id').all(userId, aid, 'inv', 'emise', date).map((d) => {
     const v = docView(d), pays = c.activePayments(userId, aid, d.entryId);
-    const settledBy = pays.filter((p) => p.date <= date).reduce((s, p) => s + p.amount, 0);
+    const settledBy = pays.filter((p) => p.date <= date).reduce((s, p) => s + p.amount, 0)
+      + db.prepare('SELECT COALESCE(SUM(total), 0) AS t FROM compta_credit_notes WHERE userId = ? AND activityId = ? AND invoiceId = ? AND status = ? AND date <= ?').get(userId, aid, d.id, 'emise', date).t; // T09 : notes de crédit datées au plus tard ce jour
     return { id: d.id, number: d.number, clientName: v.clientName, total: v.total, date: d.date, dueDate: d.dueDate, pays, balance: Math.max(0, v.total - settledBy) };
   });
   const row = (d, extra) => Object.assign({ id: d.id, number: d.number, clientName: d.clientName, total: d.total }, extra);
@@ -303,7 +341,7 @@ const nl = (s) => esc(s).replace(/\n/g, '<br>');
 function printPage(userId, aid, id, kind) {
   const d = loadDoc(userId, aid, id, kind), v = docView(d), biz = getBiz(userId, aid), cl = loadClient(userId, aid, d.clientId);
   const isInv = kind === 'inv', title = (isInv ? 'Facture' : 'Soumission') + (v.number ? ' ' + v.number : ' (brouillon)');
-  const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', partielle: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), annulee: 'Annulée' }[v.status]
+  const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', partielle: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), creditee: 'Créditée', annulee: 'Annulée' }[v.status]
     : { envoyee: '', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' }[v.status];
   const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3">' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
   const tpsL = 'TPS' + (biz.tpsNo ? ' (n° ' + biz.tpsNo + ')' : ''), tvqL = 'TVQ' + (biz.tvqNo ? ' (n° ' + biz.tvqNo + ')' : '');
@@ -323,4 +361,4 @@ function printPage(userId, aid, id, kind) {
 }
 
 module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, updateQuote, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
-  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES };
+  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES, creditSum, loadClient, esc, nl };

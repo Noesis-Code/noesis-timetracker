@@ -37,7 +37,7 @@ Ordre qui tient compte des dépendances.
 - [x] T06 · Rapprochement bancaire par CSV (après T02) (27 déc., staging)
 - [x] T07 · Accès comptable en lecture seule (28 déc., staging)
 - [x] T08 · Paiements partiels et acomptes (28 déc., staging)
-- [ ] T09 · Notes de crédit (après T08)
+- [x] T09 · Notes de crédit (après T08) (28 déc., staging)
 - [ ] T10 · Plusieurs justificatifs par saisie
 - [ ] T11 · Ventes hors facture (bilan de fin de journée)
 - [ ] T12 · Facture à partir du temps

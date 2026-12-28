@@ -46,8 +46,8 @@
     }
     function done() { a.reload(); } // le journal et les chiffres ont pu changer : compta.js recharge, puis rappelle render
 
-    var STATUS = { brouillon: 'brouillon', recevoir: 'à recevoir', apayer: 'à payer', retard: 'en retard', partielle: 'partiellement payée', payee: 'payée', annulee: 'annulée', envoyee: 'envoyée', acceptee: 'acceptée', refusee: 'refusée', expiree: 'expirée' };
-    function statusText(d) { return tr(STATUS[d.status]) + (d.status === 'payee' && d.paidOn ? ' ' + tr('le') + ' ' + a.shortDay(d.paidOn) : '') + (d.balance != null && d.status !== 'payee' && d.status !== 'annulee' ? ' · ' + tr('solde') + ' ' + a.money(d.balance) : ''); }
+    var STATUS = { brouillon: 'brouillon', recevoir: 'à recevoir', apayer: 'à payer', retard: 'en retard', partielle: 'partiellement payée', payee: 'payée', creditee: 'créditée', annulee: 'annulée', envoyee: 'envoyée', acceptee: 'acceptée', refusee: 'refusée', expiree: 'expirée' };
+    function statusText(d) { return tr(STATUS[d.status]) + (d.status === 'payee' && d.paidOn ? ' ' + tr('le') + ' ' + a.shortDay(d.paidOn) : '') + (d.balance != null && d.status !== 'payee' && d.status !== 'annulee' && d.status !== 'creditee' ? ' · ' + tr('solde') + ' ' + a.money(d.balance) : '') + (d.creditNotes && d.status !== 'creditee' ? ' · ' + d.creditNotes + ' ' + tr(d.creditNotes > 1 ? 'notes de crédit' : 'note de crédit') : ''); }
     function pdf(kind, id) {
       var w = window.open('/api/compta/' + kind + '/' + id + '/pdf?activityId=' + encodeURIComponent(F.act), '_blank');
       if (w) { try { w.opener = null; } catch (e) { /* ignoré */ } }
@@ -88,6 +88,8 @@
         m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('inv', d); }));
       }
       if (isInv && d.status !== 'brouillon' && d.status !== 'annulee' && TMT.comptaPaiements) TMT.comptaPaiements.block(m, d, { ro: RO, cancelled: false, minDate: d.date, payUrl: '/api/compta/factures/' + d.id + '/payer', msg: msg, run: run }); // T08 : Payé · Solde, paiements (annulables), « Enregistrer un paiement » (composant unique de compta.js)
+      if (isInv && d.status !== 'brouillon' && d.status !== 'annulee') { var cnBox = el('div'); cnBox.style.display = 'flex'; cnBox.style.flexDirection = 'column'; cnBox.style.gap = '8px'; m.body.appendChild(cnBox); showNotes(d, cnBox, m, run); } // T09 : notes de crédit de la facture (rien d'affiché s'il n'y en a pas)
+      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee' && d.status !== 'creditee') m.body.appendChild(btn('Note de crédit', 'cmpBtnIdle', function () { m.close(); openCredit(d); }));
       if (!RO && isInv && (d.status === 'recevoir' || d.status === 'retard' || d.status === 'partielle')) {
         m.body.appendChild(btn('Relance', 'cmpBtnIdle', function () { a.call('GET', url('factures/' + d.id + '/relance')).then(function (r) { m.close(); openReminder(r.text, d); }, function (er) { msg.textContent = er.message; }); }));
       }
@@ -109,13 +111,89 @@
           TMT.ui.confirm(tr('Supprimer ce brouillon ?') + '\n' + tr('Aucun numéro n’a été utilisé.'), { danger: true, ok: tr('Supprimer') }).then(function (ok) { if (ok) run(a.call('DELETE', '/api/compta/factures/' + d.id + '?activityId=' + encodeURIComponent(F.act))); });
         }); m.body.appendChild(del);
       }
-      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') {
+      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee' && d.creditNotes) m.body.appendChild(el('p', 'comptaDetailSub', tr('Annulez d’abord les notes de crédit pour pouvoir annuler cette facture.')));
+      else if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') {
         m.body.appendChild(btn('Annuler la facture', 'cmpBtnDanger', function () {
           TMT.ui.confirm(tr('Annuler') + ' « ' + d.number + ' » ?\n' + tr('Une écriture inverse est passée au journal ; la facture garde son numéro et passe à « annulée ».'), { danger: true, ok: tr('Annuler la facture') })
             .then(function (ok) { if (ok) run(a.call('POST', '/api/compta/factures/' + d.id + '/annuler', { activityId: F.act })); });
         }));
         m.body.appendChild(el('p', 'comptaDetailSub', tr('Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle.')));
       }
+    }
+    // ----- Notes de crédit (T09) : section du détail d'une facture, détail d'une note, fenêtre de création -----
+    function showNotes(d, box, m, run) {
+      a.call('GET', url('notes-credit', '&invoiceId=' + d.id)).then(function (notes) {
+        if (!notes.length || !box.isConnected) return;
+        box.appendChild(el('p', 'comptaDetailSub', tr('Notes de crédit')));
+        notes.forEach(function (n) {
+          var f = el('div', 'comptaFacts'), r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', n.number + ' · ' + a.shortDay(n.date) + (n.status === 'annulee' ? ' · ' + tr('annulée') : '')));
+          r.appendChild(el('b', null, '−' + a.money(n.total))); f.appendChild(r); box.appendChild(f);
+          box.appendChild(btn('Voir', 'cmpBtnIdle', function () { openNote(n); }));
+          box.appendChild(btn('PDF', 'cmpBtnIdle', function () { pdf('notes-credit', n.id); }));
+          if (!RO && n.status === 'emise') box.appendChild(btn('Annuler la note', 'cmpBtnIdle', function () {
+            TMT.ui.confirm(tr('Annuler la note') + ' « ' + n.number + ' » ?\n' + tr('Une écriture inverse est passée au journal ; la note garde son numéro et le solde de la facture est rétabli.'), { danger: true, ok: tr('Annuler la note') })
+              .then(function (ok) { if (ok) run(a.call('POST', '/api/compta/notes-credit/' + n.id + '/annuler', { activityId: F.act })); });
+          }));
+        });
+      }, function () { /* la facture reste lisible sans ses notes */ });
+    }
+    function openNote(n) {
+      var m = a.modal(tr('Note de crédit') + ' ' + n.number);
+      m.body.appendChild(el('p', 'comptaDetailSub', n.clientName + ' · ' + a.dayLabel(n.date) + ' · ' + tr('facture') + ' ' + (n.invoiceNumber || '') + (n.status === 'annulee' ? ' · ' + tr('annulée') : '')));
+      var ls = el('div', 'comptaFacts');
+      n.lines.forEach(function (l) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', l.description + ' (' + qtyText(l.qty) + ' × ' + a.money(l.unit) + ')')); r.appendChild(el('b', null, a.money(l.total))); ls.appendChild(r); });
+      m.body.appendChild(ls); m.body.appendChild(totals(n));
+      m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf('notes-credit', n.id); }));
+    }
+    function openCredit(d) {
+      a.call('GET', url('notes-credit', '&invoiceId=' + d.id)).then(function (notes) {
+        var used = {}; notes.forEach(function (n) { if (n.status === 'emise') n.lines.forEach(function (l) { if (l.line != null) used[l.line] = (used[l.line] || 0) + Math.round(l.qty * 1000); }); });
+        var rem = d.lines.map(function (l, i) { return Math.round(l.qty * 1000) - (used[i] || 0); });
+        var C = { date: a.todayIso(), all: false, qty: d.lines.map(function () { return '0'; }) };
+        var m = a.modal(tr('Note de crédit')), b = el('div', 'comptaFormFields'), recap = el('div', 'comptaRecap cmpGlass'), msg = el('p', 'msg comptaMsg');
+        function parseQty(s) { var t = String(s || '0').replace(/\s/g, '').replace(',', '.'); return /^\d+(\.\d{1,3})?$/.test(t) ? Math.round(parseFloat(t) * 1000) : null; }
+        function qtys() { return d.lines.map(function (l, i) { return C.all ? Math.max(0, rem[i]) : (parseQty(C.qty[i]) || 0); }); }
+        function sub() { var q = qtys(); return d.lines.reduce(function (s2, l, i) { return s2 + Math.floor((q[i] * l.unit * 2 + 1000) / 2000); }, 0); }
+        function refresh() {
+          recap.textContent = ''; var s2 = sub(), t = a.taxes(s2, d.taxMode);
+          [['Sous-total', s2]].concat(d.taxMode === 'tps' || d.taxMode === 'tpstvq' ? [['TPS', t.tps]] : [], d.taxMode === 'tpstvq' ? [['TVQ', t.tvq]] : [], [['Total de la note', t.total]]).forEach(function (r) {
+            var row = el('div', 'comptaRow' + (r[0] === 'Total de la note' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', a.money(r[1]))); recap.appendChild(row);
+          });
+        }
+        function paint() {
+          b.textContent = '';
+          var di = dateInput(C.date); di.addEventListener('change', function () { if (di.value) C.date = di.value; }); b.appendChild(field('Date', di));
+          b.appendChild(seg([['all', 'Tout le reste'], ['lines', 'Lignes']], function () { return C.all ? 'all' : 'lines'; }, function (v) { C.all = v === 'all'; paint(); }));
+          if (!C.all) d.lines.forEach(function (l, i) {
+            var card = el('div', 'comptaFactLine'), qi = input(C.qty[i], 10, 'decimal');
+            card.appendChild(el('p', 'comptaDetailSub', l.description + ' (' + tr('restant') + ' : ' + qtyText(rem[i] / 1000) + ' × ' + a.money(l.unit) + ')'));
+            qi.setAttribute('aria-label', tr('Quantité à créditer')); qi.addEventListener('input', function () { C.qty[i] = qi.value; refresh(); });
+            card.appendChild(field('Quantité à créditer', qi)); b.appendChild(card);
+          });
+          b.appendChild(recap); refresh();
+        }
+        m.card.classList.add('comptaCardSaisie'); m.body.style.paddingBottom = '24px'; m.body.appendChild(b); paint();
+        var save = el('button', 'cmpBtn', tr('Enregistrer')); save.type = 'button'; m.body.appendChild(save); TMT.ui.dockEnregistrer(save, m.veil); m.body.appendChild(msg);
+        function say(t) { msg.textContent = t; if (t && msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); } // message visible sans défiler
+        save.addEventListener('click', function () {
+          say('');
+          var body = { activityId: F.act, date: C.date };
+          if (!C.date) { say(tr('Date invalide.')); return; }
+          if (C.all) { if (sub() <= 0) { say(tr('Il ne reste rien à créditer sur cette facture.')); return; } body.all = true; }
+          else {
+            body.lines = [];
+            for (var i = 0; i < d.lines.length; i++) {
+              var q = parseQty(C.qty[i]);
+              if (q === null) { say(tr('Quantité invalide (supérieure à 0, trois décimales au plus).')); return; }
+              if (q > rem[i]) { say(tr('La quantité à créditer dépasse la quantité restante de') + ' « ' + d.lines[i].description + ' ».'); return; }
+              if (q > 0) body.lines.push({ line: i, qty: q / 1000 });
+            }
+            if (!body.lines.length) { say(tr('Indiquez au moins une quantité à créditer.')); return; }
+          }
+          save.disabled = true;
+          a.call('POST', '/api/compta/factures/' + d.id + '/notes-credit', body).then(function () { m.close(); done(); }, function (er) { say(er.message); save.disabled = false; });
+        });
+      }, function () { /* message déjà affiché par la page */ });
     }
     // ----- Détail d'une facture à payer : la fenêtre de détail d'une saisie (compta.js) : écriture, facture jointe, paiement daté -----
     function openAchat(id) { a.call('GET', url('achats/' + id)).then(function (v) { a.openDetail(v); }, function () { /* achat introuvable : rien */ }); }
