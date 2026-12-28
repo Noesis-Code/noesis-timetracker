@@ -62,7 +62,7 @@ Si une tâche est bloquée, écrire pourquoi sous la tâche, puis passer à la s
 
 - [ ] **8. Relier Team au module Horaire** au lieu d'entretenir deux plannings.
   Première étape obligatoire : écrire une proposition courte (ce qui est lu d'Horaire, ce qui est retiré de Team, effet sur les comptes non entreprise). **S'arrêter pour validation avant de coder.**
-- [ ] **9. Note sur une tâche ou un blocage.**
+- [x] **9. Note sur une tâche ou un blocage.** Fait le 30 déc. 2026 (PR à venir, texte seulement) — à valider sur staging : ajouter une note sur une tâche en tant qu'employé, la lire en tant que responsable. Photo non faite : demanderait un nouveau stockage (décision d'Émilien).
   Fini quand : l'employé ajoute une note visible par son responsable et la Direction.
   Photo : réutiliser le stockage de pièces jointes existant seulement si aucun coût ni nouveau stockage n'est requis ; sinon s'arrêter.
 
