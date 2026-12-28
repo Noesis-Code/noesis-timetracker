@@ -16,13 +16,13 @@
   var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  var CAT = { '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
-  var CATS = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
+  var CAT = { '1500': 'Immobilisations', '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
+  var CATS = { ach: ['1200', '6400', '1500'], chg: ['6100', '6200', '6300'] };
   var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
   var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
   var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['bilan', 'Bilan'], ['facturation', 'Facturation'], ['budget', 'Budget']];
   var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['ver', 'Versements'], ['nodoc', 'Sans justificatif']];
-  var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures' };
+  var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '1500': 'Immobilisations', '1590': 'Amortissement cumulé', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures', '6900': 'Dotation à l’amortissement' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -307,7 +307,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : e.type === 'amo' ? tr('Amortissement') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -331,7 +331,8 @@
     var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
     var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
     var ac = el('button', 'cmpBtn cmpBtnIdle', tr('Accès comptable')); ac.type = 'button'; ac.addEventListener('click', openAccess); // T07 : propriétaire = inviter / retirer ; invité = voir son accès et le quitter
-    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ac); box.appendChild(foot);
+    var ib = el('button', 'cmpBtn cmpBtnIdle', tr('Immobilisations')); ib.type = 'button'; ib.addEventListener('click', openImmo); // T16 : registre des biens et amortissement (l'invité le consulte seulement)
+    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ib); foot.appendChild(ac); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -372,7 +373,10 @@
       function row(label, amount, strong) { var r = el('div', 'comptaRow cmpSepRow' + (strong ? ' strong' : '')); r.appendChild(el('span', null, label)); r.appendChild(el('b', 'comptaNum', money(amount))); card.appendChild(r); }
       [['Actif', d.actif, 'Total de l’actif'], ['Passif', d.passif, 'Total du passif'], ['Capitaux propres', d.capitaux, 'Total des capitaux propres']].forEach(function (s) {
         card.appendChild(el('p', 'comptaSecTitle', tr(s[0])));
-        s[1].lines.forEach(function (l) { row(l.account ? l.account + ' ' + tr(l.name) : tr(l.name), l.amount); });
+        s[1].lines.forEach(function (l, i) {
+          row(l.account ? l.account + ' ' + tr(l.name) : tr(l.name), l.amount);
+          if (d.immobilisations && s[0] === 'Actif' && (l.account === '1500' || l.account === '1590') && !(s[1].lines[i + 1] && s[1].lines[i + 1].account === '1590')) row(tr('Immobilisations nettes (valeur nette)'), d.immobilisations.net); // T16 : information, déjà comprise dans le total de l'actif
+        });
         row(tr(s[2]), s[1].total, true);
       });
       row(d.equilibre === 0 ? tr('Actif = Passif + Capitaux propres') + ' ✓' : tr('Écart : actif − (passif + capitaux propres)'), d.equilibre, true);
@@ -888,7 +892,7 @@
   }
 
   // ---------- Soldes de départ (T04, 27 déc. 2026) : date de début + solde de chaque compte de bilan ; le serveur calcule le Capital (3000) et refuse tout le reste. Une seule écriture active : sinon lecture seule + « Annuler » ----------
-  var OPEN_SKIP = { '3000': 1, '1300': 1, '1310': 1, '2200': 1, '2210': 1 }; // Capital calculé ; taxes : écriture manuelle datée dans la période (le serveur refuse aussi)
+  var OPEN_SKIP = { '3000': 1, '1300': 1, '1310': 1, '2200': 1, '2210': 1, '1590': 1 }; // Capital calculé ; taxes : écriture manuelle datée dans la période (le serveur refuse aussi)
   var OPEN_DEBIT = { '3100': 1, '3500': 1 };
   function openOpening() {
     if (S.act == null) return;
@@ -990,6 +994,82 @@
       });
     }
     call('GET', '/api/compta/closing' + q).then(paint, function (er) { list.appendChild(el('p', 'msg comptaMsg', er && er.message ? er.message : tr('Connexion impossible. Réessayez.'))); });
+  }
+
+  // ---------- Immobilisations (T16, 28 déc. 2026) : registre des biens et amortissement linéaire mensuel passé en écritures ; fenêtre ouverte depuis le bas du Journal. Durée de vie et valeur résiduelle saisies par l'utilisateur (aucun barème fiscal :
+  // à valider par un comptable). L'achat d'un bien se saisit par une saisie d'achat de catégorie « 1500 Immobilisations » ; le registre n'est pas lié à cette saisie depuis l'écran (le serveur sait le faire). Le premier mois d'amortissement est le mois de l'acquisition.
+  // Passation explicite, un mois par appel, une écriture par bien (annulable depuis le Journal). Sortir un bien arrête les dotations (cession : écriture manuelle). L'invité comptable consulte seulement. Serveur : /api/compta/immobilisations. -----
+  function openImmo() {
+    if (S.act == null) return;
+    var m = modal(tr('Immobilisations')), list = el('div', 'comptaClosing'), post = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg'), q = '?activityId=' + encodeURIComponent(S.act);
+    function say(t) { msg.textContent = t; if (t && msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); }
+    m.body.appendChild(el('p', 'comptaDetailSub', tr('Chaque bien se déprécie en ligne droite : (coût − valeur résiduelle) ÷ durée en mois, à partir du mois d’acquisition. La durée et la valeur résiduelle sont les vôtres : traitement à valider par un comptable. Pour acheter un bien, saisissez un achat de catégorie 1500 Immobilisations.')));
+    m.body.appendChild(list); m.body.appendChild(post); m.body.appendChild(msg);
+    function done(er) { say(er && er.message ? er.message : tr('Connexion impossible. Réessayez.')); }
+    function refresh() { return call('GET', '/api/compta/immobilisations' + q).then(paint, done); }
+    function idxOf(mo) { return +mo.slice(0, 4) * 12 + +mo.slice(5, 7) - 1; }
+    function monthOfIdx(i) { return Math.floor(i / 12) + '-' + pad((i % 12) + 1); }
+    function paint(d) {
+      list.textContent = ''; post.textContent = '';
+      var warn = d.gap ? tr('Le coût des biens du registre') + ' (' + money(d.registerCost) + ') ' + tr('ne correspond pas au compte Immobilisations du journal') + ' (' + money(d.ledgerCost) + '). ' + tr('Saisissez l’achat en catégorie 1500, un solde de départ ou une écriture manuelle pour que la valeur nette du bilan soit juste.') : '';
+      if (warn) list.appendChild(el('p', 'msg comptaMsg comptaImmoWarn', warn));
+      if (!d.assets.length) list.appendChild(el('p', 'comptaEmpty', tr('Aucun bien enregistré.')));
+      d.assets.forEach(function (a) {
+        var blk = el('div', 'comptaEntry cmpGlass'), acts = el('div', 'comptaJournalFoot comptaImmoActs');
+        blk.appendChild(el('p', 'comptaEntryTitle', a.name));
+        blk.appendChild(el('p', 'comptaDetailSub', tr('Coût') + ' ' + money(a.cost) + ' · ' + tr('Amorti') + ' ' + money(a.amortized) + ' · ' + tr('Valeur nette') + ' ' + money(a.net)));
+        blk.appendChild(el('p', 'comptaDetailSub', a.status === 'sorti' ? tr('Sorti du registre') : a.monthsLeft + ' ' + tr('mois restants') + ' · ' + tr('acquis le') + ' ' + a.acquiredOn));
+        if (!S.readOnly && a.status === 'actif') {
+          var sb = el('button', 'cmpBtn cmpBtnIdle', tr('Sortir le bien')); sb.type = 'button';
+          sb.addEventListener('click', function () {
+            TMT.ui.confirm(tr('Sortir le bien') + ' « ' + a.name + ' » ?\n' + tr('Plus aucun amortissement ne sera passé pour ce bien. Aucune écriture de cession n’est faite : passez-la par une écriture manuelle.'), { ok: tr('Sortir le bien') }).then(function (ok) {
+              if (!ok) return; sb.disabled = true; say('');
+              call('POST', '/api/compta/immobilisations/' + a.id + '/sortir', { activityId: S.act }).then(refresh, function (er) { done(er); sb.disabled = false; });
+            });
+          });
+          acts.appendChild(sb); blk.appendChild(acts);
+        }
+        list.appendChild(blk);
+      });
+      if (d.assets.length) list.appendChild(el('p', 'comptaDetailSub', tr('Total') + ' : ' + tr('coût') + ' ' + money(d.totals.cost) + ' · ' + tr('amorti') + ' ' + money(d.totals.amortized) + ' · ' + tr('valeur nette') + ' ' + money(d.totals.net)));
+      if (S.readOnly) return;
+      if (d.nextMonth) {
+        var sel = el('select'), f = el('label', 'comptaField'), go = el('button', 'cmpBtn', tr('Passer l’amortissement')); go.type = 'button';
+        for (var i = idxOf(d.nextMonth); i <= idxOf(d.currentMonth) && i < idxOf(d.nextMonth) + 36; i++) { var o = el('option', null, monthLabel(monthOfIdx(i))); o.value = monthOfIdx(i); sel.appendChild(o); }
+        f.appendChild(el('span', 'comptaFieldLabel', tr('Mois à amortir'))); f.appendChild(sel); post.appendChild(f); post.appendChild(go);
+        go.addEventListener('click', function () {
+          TMT.ui.confirm(tr('Passer l’amortissement de') + ' ' + monthLabel(sel.value) + ' ?\n' + tr('Une écriture est passée par bien, au dernier jour du mois : débit 6900 Dotation à l’amortissement, crédit 1590 Amortissement cumulé. Vous pouvez l’annuler depuis le Journal.') + (warn ? '\n' + warn : ''), { ok: tr('Passer l’amortissement') }).then(function (ok) {
+            if (!ok) return; go.disabled = true; say('');
+            call('POST', '/api/compta/immobilisations/amortissement', { activityId: S.act, month: sel.value }).then(function () { return load(); }).then(refresh, function (er) { done(er); go.disabled = false; });
+          });
+        });
+      } else if (d.assets.length) post.appendChild(el('p', 'comptaDetailSub', tr('Aucun amortissement à passer pour le moment.')));
+      post.appendChild(TMT.ui.addBtn(tr('Ajouter un bien'), openAddAsset));
+    }
+    function openAddAsset() {
+      var w = modal(tr('Ajouter un bien')), wm = el('p', 'msg comptaMsg'), ok = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')), b = el('div', 'comptaFormFields'), F = { name: '', date: todayIso(), cost: '', residual: '', life: '' };
+      ok.type = 'button'; ok.disabled = true;
+      function field(label, type, key, attrs) {
+        var f = el('label', 'comptaField'), i = el('input'); i.type = type; i.autocomplete = 'off'; Object.keys(attrs || {}).forEach(function (k) { i[k] = attrs[k]; }); i.value = F[key];
+        i.addEventListener('input', function () { F[key] = i.value; check(); }); i.addEventListener('change', function () { F[key] = i.value; check(); });
+        f.appendChild(el('span', 'comptaFieldLabel', tr(label))); f.appendChild(i); b.appendChild(f);
+      }
+      function check() {
+        var miss = [], cost = toCents(F.cost), res = F.residual.trim() ? toCents(F.residual) : 0, life = /^\d{1,3}$/.test(F.life.trim()) ? +F.life.trim() : 0;
+        if (!F.name.trim()) miss.push('nom'); if (!F.date) miss.push('date'); if (!cost) miss.push('coût'); else if (res == null || res >= cost) miss.push('valeur résiduelle inférieure au coût'); if (life < 1 || life > 600) miss.push('durée (1 à 600 mois)');
+        ok.textContent = miss.length ? tr('Il manque') + ' : ' + miss.map(tr).join(', ') : tr('Enregistrer'); ok.disabled = !!miss.length; ok.classList.toggle('cmpBtnInactif', !!miss.length);
+      }
+      field('Nom du bien', 'text', 'name', { maxLength: 80 }); field('Date d’acquisition', 'date', 'date', { min: '2000-01-01', max: '2100-12-31' });
+      field('Coût (avant taxes)', 'text', 'cost', { inputMode: 'decimal', maxLength: 14, placeholder: '0,00' }); field('Valeur résiduelle', 'text', 'residual', { inputMode: 'decimal', maxLength: 14, placeholder: '0,00' }); field('Durée de vie (en mois)', 'text', 'life', { inputMode: 'numeric', maxLength: 3, placeholder: '36' });
+      w.body.appendChild(b); w.body.appendChild(wm); w.body.appendChild(ok); check();
+      TMT.ui.dockEnregistrer(ok, w.veil); // R50
+      ok.addEventListener('click', function () {
+        ok.disabled = true; wm.textContent = '';
+        call('POST', '/api/compta/immobilisations', { activityId: S.act, name: F.name.trim(), acquiredOn: F.date, cost: toCents(F.cost), residual: F.residual.trim() ? toCents(F.residual) : 0, lifeMonths: +F.life.trim() })
+          .then(function () { w.close(); return refresh(); }, function (er) { wm.textContent = er.message; if (wm.scrollIntoView) wm.scrollIntoView({ block: 'nearest' }); check(); });
+      });
+    }
+    refresh();
   }
 
   // ---------- Plan comptable (T02, 27 déc. 2026) : fenêtre ouverte depuis le bas du Journal ; comptes par classe, ajouter / renommer / masquer (jamais supprimer) ----------
