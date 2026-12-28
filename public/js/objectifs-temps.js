@@ -292,15 +292,7 @@
   function fmtA(v) { var r = Math.round(v * 100) / 100; return Math.abs(r - Math.round(r)) < 1e-6 ? fmt(r) : String(r).replace('.', ','); } // étiquette d'axe : décimales gardées (1,5 et non 2)
   function hh(v) { if (st.model) return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); return (Math.round(v * 10) / 10 + '').replace('.', ',') + (st.param === 'mesures' ? '' : ' h'); }
   function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
-  function titleCut(pp, pL, xR, name) { // coupure de la ligne au début de sa partie visible, sur la longueur du titre ; le titre suit la tangente (texte pivoté), nom tronqué par « … »
-    var txt = String(name).length > 14 ? String(name).slice(0, 13) + '…' : String(name), tw = txt.length * 5.6 + 12, x0 = pL + 8, i = 0;
-    while (i < pp.length && pp[i][0] < x0) i++;
-    if (i >= pp.length) return null;
-    var S = i === 0 ? pp[0] : (function () { var a = pp[i - 1], b = pp[i], t = b[0] === a[0] ? 0 : (x0 - a[0]) / (b[0] - a[0]); return [x0, a[1] + t * (b[1] - a[1])]; })(), before = pp.slice(0, i).concat([S]), cur = S, acc = 0, E = null, j;
-    for (j = i; j < pp.length; j++) { var q = pp[j], dl = Math.hypot(q[0] - cur[0], q[1] - cur[1]); if (acc + dl >= tw && dl > 0) { var t2 = (tw - acc) / dl; E = [cur[0] + t2 * (q[0] - cur[0]), cur[1] + t2 * (q[1] - cur[1])]; break; } acc += dl; cur = q; }
-    if (!E || E[0] > xR) return null; // la courbe visible est plus courte que son titre : pas de titre
-    return { before: before, after: [E].concat(pp.slice(j)), mx: (S[0] + E[0]) / 2, my: (S[1] + E[1]) / 2, ang: Math.round(Math.atan2(E[1] - S[1], E[0] - S[0]) * 18000 / Math.PI) / 100, txt: txt };
-  }
+  function yAt(pp, x) { for (var i = 1; i < pp.length; i++) if (pp[i][0] >= x) { var p = pp[i - 1], q = pp[i], t = q[0] === p[0] ? 1 : (x - p[0]) / (q[0] - p[0]); return p[1] + t * (q[1] - p[1]); } return pp.length ? pp[pp.length - 1][1] : null; }
   function chronoPaint(c) {
     var rows = chRows(c), lrows = chRows(c, true), out = '', i; chBars = []; chLines = [];
     if (st.cstyle === 'B') {
@@ -312,17 +304,17 @@
       });
       return out;
     }
-    var tEnd = Math.min(c.pos(0), c.xR); // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
+    var tEnd = Math.min(c.pos(0), c.xR), tToday = c.pos(0), lbls = []; // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (lrows.length < 2) return;
       var lastAll = lrows[lrows.length - 1]; chLines.push({ id: Lk.L.rvId || Lk.L.id, p: lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), r: lrows.map(function (r) { return [r.d, r.v[k] || 0]; }), fn: !!Lk.L.fn }); // toute courbe datée peut recevoir la croix (collage) ; r : valeurs par jour pour les courbes sans formule
       var cls = 'otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : ''), pp = lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), stl = 'stroke:' + esc(Lk.L.color || '') + revStyle(Lk.L);
       if (lastAll.x < c.xR && tEnd > lastAll.x) pp.push([tEnd, c.yS(lastAll.v[k] || 0)]); // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
-      var cut = Lk.L.lab && revL().length > 1 ? titleCut(pp, c.pL, c.xR, Lk.L.lab) : null; // comparaison de plusieurs modèles seulement : le titre est écrit UNE fois, au début de la courbe, dans une coupure de la ligne (comme Miro) ; un seul modèle : aucun titre
+      if (Lk.L.lab && revL().length > 1 && tToday > c.pL && tToday <= c.xR) { var ty = yAt(pp, tToday); if (ty != null) lbls.push({ y: ty, txt: String(Lk.L.lab).length > 18 ? String(Lk.L.lab).slice(0, 17) + '…' : String(Lk.L.lab), col: Lk.L.color || '' }); } // comparaison de plusieurs modèles seulement : le nom est écrit UNE seule fois, à l'horizontale, juste à GAUCHE de la ligne d'aujourd'hui, sur la valeur du jour (jamais à droite, jamais ailleurs sur la courbe) ; un seul modèle : aucun titre
       var pl = function (a) { return a.length > 1 ? '<polyline class="' + cls + '" points="' + a.map(function (q) { return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" style="' + stl + '" stroke-linejoin="round" stroke-linecap="round"/>' : ''; };
-      if (!cut) out += pl(pp);
-      else out += pl(cut.before) + pl(cut.after) + '<text x="' + cut.mx + '" y="' + cut.my + '" transform="rotate(' + cut.ang + ' ' + cut.mx + ' ' + cut.my + ')" text-anchor="middle" dominant-baseline="central" font-size="10" style="fill:' + esc(Lk.L.color || '') + '">' + esc(cut.txt) + '</text>';
+      out += pl(pp);
     });
+    lbls.sort(function (u, v) { return v.y - u.y; }); lbls.forEach(function (u, k) { if (k && u.y > lbls[k - 1].y - 13) u.y = lbls[k - 1].y - 13; out += '<text x="' + (tToday - 6) + '" y="' + (u.y - 7) + '" text-anchor="end" dominant-baseline="central" font-size="11" style="fill:' + esc(u.col) + '">' + esc(u.txt) + '</text>'; }); // noms décalés à la verticale s'ils se chevauchent
     var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
     var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
     if (da > 0 && !st.model) c.L2.forEach(function (Lk, k) { rows.forEach(function (r) { if (r.x < c.pL || r.x > c.xR) return; out += '<circle class="otDot" cx="' + r.x + '" cy="' + c.yS(r.v[k] || 0) + '" r="4" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + da + '"/>'; }); });
@@ -792,6 +784,7 @@
     if (!sheet || !sheet.classList.contains('on')) h = 0;
     if (h === kbH) return; kbH = h; if (h <= 0) kbList();
     document.documentElement.style.setProperty('--otKb', h + 'px'); document.documentElement.classList.toggle('otKbOn', h > 0);
+    var sg = segEl && segEl.getBoundingClientRect(), top = Math.max(24, sg && sg.height ? Math.ceil(sg.bottom) + 16 : 0); document.documentElement.style.setProperty('--otTop', top + 'px'); // jamais plus haut que le sélecteur Lignes | Barres (ni que la zone sûre) : 16 px de marge, propre à la feuille Bibliothèque
     if (h > 0) { var fo = document.activeElement; [0, 120, 320, 600, 900].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
   }
   var kbOn = false;
@@ -840,7 +833,7 @@
     if (!disc) { disc = { open: false, page: 0, busy: false, mode: mode, reg: el('div', 'otDiscPage otRegPage hidden'), host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.reg); disc.reg.appendChild(el('div', 'otRev')); sheet.appendChild(disc.dotBox); }
     disc.mode = mode; disc.dotBox.textContent = ''; disc.dots = [];
     names.forEach(function (n, k) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(n)); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { if (disc.mode === 'lib' || k === 0 || revAny()) discSlide(k); }); disc.dotBox.appendChild(d); disc.dots.push(d); });
-    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > (disc.mode === 'lib' ? 1 : (revAny() ? 1 : 0))) return null; return { cur: pageEl(disc.page), nb: pageEl(t), host: sheet, commit: function () { discSet(t); } }; } }); }
+    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > (disc.mode === 'lib' ? 1 : (revAny() ? 1 : 0))) return null; return { cur: pageEl(disc.page), nb: pageEl(t), host: sheet, start: function () { if (disc.mode === 'n' && t === 1) regShow(); }, commit: function () { discSet(t); } }; } }); }
   }
   function discHead(p) { // barre du haut : (A) la recherche des modèles ou le sélecteur de discussion ; (B) le sélecteur de discussion ou le titre des réglages
     if (!disc || !disc.open) return; disc.page = p;
@@ -851,6 +844,7 @@
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
   }
   function discToggle() { // (A) le N de la Bibliothèque : glisse vers la Discussion ; on revient par le balayage inverse ou le point ; retoucher le N (page de gauche) ferme
+    if (disc && disc.open && disc.mode === 'n') { if (disc.page === 1) discSlide(0); return; } // page de droite (hors Bibliothèque) : le N posé dans la page, à droite d'« Enregistrer », ramène à la Discussion
     if (!TMT.discussionNoesis || !sheet || (st.sheet !== 'par' && st.sheet !== 'mod' && st.sheet !== 'rev')) return;
     if (disc && disc.open && disc.mode === 'n') discReset();
     discBuild('lib', ['Modèles', 'Discussion']);
@@ -872,15 +866,17 @@
     var box = disc.reg.firstChild; revPanel();
     if (!revM()) { box.classList.remove('hidden'); box.textContent = ''; box.appendChild(el('p', 'otNote', tr('Choisis une courbe sur le graphique : un seul modèle à la fois.'))); }
   }
+  function regShow() { regFill(); if (revM()) { bibBar(tr('Enregistrer'), false, revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); bibN(true); disc.reg.appendChild(bibNEl); revBtn(); } } // page Réglages : contenu, « Enregistrer » et N appartiennent à la page ; posés AVANT le glissement pour arriver avec elle
   function discSet(p) {
     if (disc.mode === 'lib') { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); return; }
     disc.host.classList.toggle('hidden', p !== 0); disc.reg.classList.toggle('hidden', p !== 1); discHead(p);
-    if (p === 1) { regFill(); if (revM()) { bibBar(tr('Enregistrer'), false, revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); revBtn(); } } else if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); bibBar(null); }
+    if (p === 1) regShow(); else { if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); bibBar(null); } regNBack(); }
   }
+  function regNBack() { if (bibNEl && disc && bibNEl.parentNode === disc.reg) { bibDock().appendChild(bibNEl); bibNEl.classList.remove('on'); if (st.sheet === 'n') document.documentElement.classList.remove('otBibOpen'); } } // le N posé dans la page Réglages retourne dans son bloc (caché hors Bibliothèque)
   function discSlide(p) { // même glissement que le balayage de l'app : les deux pages se déplacent ensemble
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
     var cur = pageEl(disc.page), nb = pageEl(p), dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
-    disc.busy = true; nb.classList.remove('hidden');
+    disc.busy = true; if (disc.mode === 'n' && p === 1) regShow(); nb.classList.remove('hidden');
     nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;height:' + cr.height + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
     sheet.style.overflowX = 'hidden'; void nb.offsetWidth;
     void sheet.offsetWidth;
@@ -890,7 +886,7 @@
       sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p);
     }, 300);
   }
-  function discReset() { if (disc && disc.open) { if (disc.mode === 'lib' && disc.page === 1 && disc.saved) { disc.page = 0; discHead(0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function discReset() { if (disc && disc.open) { if (disc.mode === 'lib' && disc.page === 1 && disc.saved) { disc.page = 0; discHead(0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } regNBack(); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   document.addEventListener('click', function (e) { var n = st.shown && e.target && e.target.closest ? e.target.closest('#tabbarAi') : null; if (n) { e.preventDefault(); e.stopPropagation(); openN(); } }, true); // sur le Graphique, le N ouvre sa Discussion ici (avant le pop-up général)
   function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } if (st.sheet === 'rev') { revDiscard(); st.revSnapM = null; st.revSnap = null; prepare(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }

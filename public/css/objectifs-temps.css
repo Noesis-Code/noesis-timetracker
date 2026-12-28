@@ -357,7 +357,7 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 /* clavier ouvert : plus de place réservée à la barre du bas (elle est sous le clavier) et de l'air sous la liste pour que le champ touché puisse monter */
 .otKbOn .otSheet.otBib { padding-bottom: 0; }
 .otKbOn .otSheet.otBib .otSheetBody { padding-bottom: 120px; }
-.otKbOn .otSheet.otBib { height: calc(100% - var(--otKb) - 24px); } /* clavier ouvert : la feuille prend toute la zone visible, pour que le champ et au moins 3 propositions restent au-dessus du clavier */
+.otKbOn .otSheet.otBib { height: calc(100% - var(--otKb) - var(--otTop, 24px)); } /* clavier ouvert : la feuille prend toute la zone visible, pour que le champ et au moins 3 propositions restent au-dessus du clavier */
 /* But à atteindre (maquette) : une ligne en verre calme, sans contour ; libellé (unité) à gauche, cible et date à droite */
 .scVu { margin-left: 0; }
 /* « Afficher » + N : un bloc DANS la page des Modèles (collé en bas du corps de la feuille) ; glisse avec elle ; fond = verre calme des boutons, aucune couche pleine */
@@ -392,6 +392,9 @@ svg.scVb { background: none; border: 0; padding: 0; min-width: 0; margin: 0; }
 :root:root:root .otCrBar .otCrF input { flex: 1 1 auto; width: 0; min-height: 44px; min-width: 0; padding: 0; box-sizing: border-box; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; outline: 0; box-shadow: none; background-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .otCrU { color: var(--text-light); font-size: 13px; white-space: nowrap; }
 .otCrDot { stroke: var(--bg); stroke-width: 1; }
-.otBibDock > .otBibBar { margin-right: 0; } /* le N n'est plus à côté : le bouton prend toute la largeur */
+.otBibDock > .otBibBar { margin-right: 0; } /* l'espace entre le bouton et le N est celui de la grille (12 px, R6), posé par le gap du bloc */
+.otSheet.otBib .otBibDock { gap: 12px; }
+/* balayage : la page qui arrive est posée en absolu sans hauteur (stats-avance.js) ; collée en bas de la feuille elle garde son bloc « Modèle » + N à la même hauteur que page fixe, sans sauter au milieu */
+.otSheet > .otSheetBody[style*="absolute"], .otSheet > .otDiscPage[style*="absolute"] { bottom: 0; }
 .otCrPlusP { stroke: var(--bg); } /* le « + » du carré blanc à côté de l'étiquette de valeur : même blanc / même fond que l'étiquette (R29, aucune couleur nouvelle) */
 .otToast { position: absolute; left: 50%; bottom: 64px; color: var(--text); transform: translateX(-50%); z-index: 6; margin: 0; white-space: nowrap; pointer-events: none; } /* message court sur la bulle .tasksToast existante (verre commun) */

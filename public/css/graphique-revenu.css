@@ -33,9 +33,12 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .otRegPage { overflow: hidden; }
 .otRegPage .otRev { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--bar-h, 52px) + var(--bar-bottom, 16px) + 24px); max-height: none; overflow-y: auto; padding: 0 16px; }
 .otSheetBody .otRev { flex: 1 1 auto; min-height: 0; max-height: none; padding-bottom: 88px; } /* la page de modification d'un modèle (feuille de la Bibliothèque) prend toute la hauteur : sources, variables et paramètres sont visibles, elle défile seulement si elle déborde */
-.otRegPage .otRegBar { position: absolute; left: 16px; right: 16px; bottom: var(--bar-bottom, 16px); min-height: var(--bar-h, 52px); }
+.otRegPage .otRegBar { position: absolute; left: 16px; right: calc(16px + var(--bar-h, 52px) + 12px); bottom: var(--bar-bottom, 16px); min-height: var(--bar-h, 52px); }
+.otRegPage .otBibN { position: absolute; right: 16px; bottom: var(--bar-bottom, 16px); margin: 0; } /* le N reste présent sur la page Réglages : même taille, 12 px à droite d'« Enregistrer » */
 .otRegTitle { font-size: 20px; font-weight: 600; color: var(--text); padding: 0 12px; }
 .otMeasure.otLib.otSave { border-radius: 28px; background: var(--purple); color: var(--on-action); font-weight: 600; } /* « Enregistrer » : le violet d'action de .cmpBtn (R35) */
+/* « Enregistrer » (R35) : format d'un bouton d'enregistrement, pleine largeur de la barre (le « + » et la fréquence s'effacent, la place du N reste) */
+.tabbar:has(.otMeasure.otSave) .tabFab, .tabbarGraph:has(.otMeasure.otSave) .otTime { display: none; }
 .otMeasure.otLib.otSave.cmpBtnInactif { background: var(--btn-idle-bg); color: var(--btn-idle-fg); }
 .otLibCard.otLibOn { box-shadow: inset 0 0 0 2px var(--purple); }
 .otLibCard.otLibOff { opacity: .4; cursor: default; }
