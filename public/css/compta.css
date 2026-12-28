@@ -63,6 +63,8 @@
 .comptaFileInfo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .comptaFileInfo b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comptaFileRm, .comptaFileAside { flex: none; font: inherit; font-size: 14px; font-weight: 600; }
+.comptaFileBlock .comptaMsg { flex: none; white-space: pre-line; overflow-wrap: anywhere; }
+.comptaFileActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .comptaFileRm { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--danger); cursor: pointer; }
 .comptaFileAside { color: var(--text-light); padding: 0 4px; }
 

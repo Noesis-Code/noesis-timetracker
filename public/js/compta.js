@@ -458,14 +458,14 @@
       return readUrl(blob).then(function (u) { return { dataUrl: u, fileName: name, mimeType: out, size: blob.size, preview: out.indexOf('image/') === 0 ? URL.createObjectURL(blob) : '' }; });
     });
   }
-  function importBtn(label, onFile, accept) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture
+  function importBtn(label, onFile, accept, multiple) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture ; multiple : onFile reçoit la liste des fichiers choisis (T10)
     var btn = el('button', 'cmpBtn cmpBtnIdle comptaImportBtn'); btn.type = 'button';
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M6 4h12M12 20V8M7 13l5-5 5 5'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
     svg.appendChild(path); btn.appendChild(svg); btn.appendChild(el('span', null, tr(label)));
-    var inp = el('input'); inp.type = 'file'; inp.accept = accept || 'image/*,application/pdf'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
+    var inp = el('input'); inp.type = 'file'; inp.accept = accept || 'image/*,application/pdf'; if (multiple) inp.multiple = true; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
     btn.addEventListener('click', function () { inp.click(); });
-    inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; inp.value = ''; if (f) onFile(f, btn); });
+    inp.addEventListener('change', function () { var fs = Array.prototype.slice.call(inp.files || []); inp.value = ''; if (fs.length) onFile(multiple ? fs : fs[0], btn); });
     var w = el('div', 'comptaImport'); w.appendChild(btn); w.appendChild(inp); return w;
   }
   function fileRow(o) { // o : { name, sub, mime, src, href?, aside }
@@ -476,7 +476,14 @@
     var info = el('span', 'comptaFileInfo'); info.appendChild(el('b', null, o.name)); info.appendChild(el('span', 'comptaDetailSub', o.sub));
     r.appendChild(th); r.appendChild(info); r.appendChild(o.aside); return r;
   }
-  function receiptUrl(id) { return '/api/compta/entries/' + id + '/receipt?activityId=' + S.act; }
+  function receiptFileUrl(rid) { return '/api/compta/receipts/' + rid + '?activityId=' + S.act; }
+  // T10 : envoie chaque fichier choisi séparément (un échec n'annule pas les réussites) ; résout { fails: ['nom : message', ...] }. send(p) reçoit le fichier préparé (contrôles de type et de taille côté navigateur, puis revérifiés par le serveur).
+  function sendFiles(files, send) {
+    var fails = [];
+    return files.reduce(function (chain, f) {
+      return chain.then(function () { return prepareFile(f).then(send); }).then(null, function (er) { fails.push((f.name || tr('Fichier')) + ' : ' + er.message); });
+    }, Promise.resolve()).then(function () { return { fails: fails }; });
+  }
 
   // T08 : bloc « paiements » d'un achat / d'une charge / d'une facture (détail), UN seul composant : « Payé · Solde », la liste des paiements (date, montant, « Annuler ce paiement » avec confirmation) et, tant qu'il reste un solde,
   // « Enregistrer un paiement » (Montant prérempli au solde, Date du paiement). doc = vue détaillée du serveur (payments, paidAmount, balance, total) ; o = { ro, cancelled, minDate, payUrl, run(promesse), msg }. Le serveur fait foi (dépassement refusé, mois verrouillé).
@@ -516,7 +523,7 @@
       call('GET', '/api/compta/entries/' + e.id + '?activityId=' + encodeURIComponent(S.act)).then(function (v) { openDetail(v, note); }, function () { e.payments = []; openDetail(e, note); });
       return;
     }
-    var m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
+    var fmsg = null, m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
     if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
     var repartit = e.type === 'ver' && e.versement && e.versement.status === 'confirmed'; // déjà réparti dans le Patrimoine : l'annulation est refusée par le serveur
@@ -525,18 +532,41 @@
       var inv = el('div', 'comptaFacts');
       [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : e.paidAmount > 0 ? tr('Partiellement payée') : tr('À payer')]].concat(e.type === 'ach' && e.dueDate ? [['Échéance', shortDay(e.dueDate) + ' ' + e.dueDate.slice(0, 4)]] : []).concat(e.supplierRef ? [['N° de facture du fournisseur', e.supplierRef]] : []).concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
       m.body.appendChild(inv);
-      var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Facture'))); m.body.appendChild(fb);
-      if (e.receipt && e.receiptFile) { // consultable même si la saisie est annulée : ouverte dans le visualiseur du navigateur
-        fb.appendChild(fileRow({ name: e.receiptFile.fileName, sub: tr('Toucher pour ouvrir'), mime: e.receiptFile.mimeType, src: receiptUrl(e.id), href: receiptUrl(e.id), aside: el('span', 'comptaFileAside', tr('Voir')) }));
-      } else if (e.cancelled || e.source !== 'saisie') fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
-      else if (S.readOnly) fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
-      else fb.appendChild(importBtn('Importer', function (f, btn) {
-        btn.disabled = true; msg.textContent = '';
-        prepareFile(f).then(function (p) { return call('PUT', '/api/compta/entries/' + e.id + '/receipt', { activityId: S.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); })
-          .then(function (v) { m.close(); load(); openDetail(v); }, function (er) { msg.textContent = er.message; btn.disabled = false; });
-      }));
+      var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Justificatifs'))); m.body.appendChild(fb);
+      var rcs = e.receipts || [], canAdd = !S.readOnly && !e.cancelled && e.source === 'saisie', canEdit = canAdd && !e.receiptsLocked; // T10 : mois verrouillé = ajout seul
+      fmsg = el('p', 'msg comptaMsg'); // message sous les boutons, visible sans défiler
+      function sayF(t) { fmsg.textContent = t; if (t && fmsg.scrollIntoView) fmsg.scrollIntoView({ block: 'nearest' }); }
+      function reopen() { return call('GET', '/api/compta/entries/' + e.id + '?activityId=' + encodeURIComponent(S.act)).then(function (v) { m.close(); load(); openDetail(v); }); }
+      rcs.forEach(function (r) { // consultables même si la saisie est annulée : ouverts dans le visualiseur du navigateur
+        fb.appendChild(fileRow({ name: r.fileName, sub: sizeLabel(r.size), mime: r.mimeType, src: receiptFileUrl(r.id), href: receiptFileUrl(r.id), aside: el('span', 'comptaFileAside', tr('Voir')) }));
+        if (!canEdit) return;
+        var act = el('div', 'comptaFileActions');
+        act.appendChild(importBtn('Remplacer', function (f, btn) {
+          btn.disabled = true; sayF('');
+          prepareFile(f).then(function (p) { return call('PUT', '/api/compta/receipts/' + r.id, { activityId: S.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); })
+            .then(function () { return reopen(); }, function (er) { sayF(er.message); btn.disabled = false; });
+        }));
+        var rm = el('button', 'comptaFileRm', tr('Retirer')); rm.type = 'button';
+        rm.addEventListener('click', function () {
+          TMT.ui.confirm(tr('Retirer ce justificatif') + ' (' + r.fileName + ') ?', { danger: true, ok: tr('Retirer') }).then(function (ok) {
+            if (!ok) return; rm.disabled = true; sayF('');
+            call('DELETE', '/api/compta/receipts/' + r.id + '?activityId=' + encodeURIComponent(S.act)).then(function () { return reopen(); }, function (er) { sayF(er.message); rm.disabled = false; });
+          });
+        });
+        act.appendChild(rm); fb.appendChild(act);
+      });
+      if (!rcs.length) fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
+      if (canAdd && rcs.length < 10) fb.appendChild(importBtn('Ajouter un justificatif', function (fs, btn) {
+        btn.disabled = true; sayF('');
+        sendFiles(fs.slice(0, 10 - rcs.length), function (p) { return call('POST', '/api/compta/entries/' + e.id + '/receipts', { activityId: S.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); }) // les fichiers valides sont gardés même si un autre est refusé : le détail se rouvre avec un message par fichier refusé
+          .then(function (r) { return call('GET', '/api/compta/entries/' + e.id + '?activityId=' + encodeURIComponent(S.act)).then(function (v) { m.close(); load(); openDetail(v, r.fails.join('\n')); }); })
+          .then(null, function (er) { sayF(er.message); btn.disabled = false; });
+      }, null, true));
+      if (canAdd && e.receiptsLocked) fb.appendChild(el('p', 'comptaDetailSub', tr('Mois verrouillé : vous pouvez seulement ajouter un justificatif.')));
+      fb.appendChild(fmsg);
     }
-    var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg); if (note) msg.textContent = note;
+    var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg);
+    if (note) { if (fmsg) { fmsg.textContent = note; if (fmsg.scrollIntoView) fmsg.scrollIntoView({ block: 'nearest' }); } else msg.textContent = note; } // le message d'un envoi de justificatifs s'affiche sous « Ajouter un justificatif », visible sans défiler
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
     if ((e.type === 'ach' || e.type === 'chg') && e.source === 'saisie' && !e.cancelled) paymentsBlock(m, e, { ro: S.readOnly, cancelled: e.cancelled, minDate: e.date, payUrl: '/api/compta/entries/' + e.id + '/pay', msg: msg, run: done });
     if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
@@ -554,7 +584,7 @@
   // ----- Nouvelle saisie (sans lecture de facture) -----
   function openForm(opts) {
     var payable = !!(opts && opts.payable); // « Nouvelle facture à payer » (vue Achats de Facturation) : le même formulaire d'achat, sans choix de type ni de paiement, avec échéance et n° du fournisseur
-    var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, file: null, card: '', cash: '' };
+    var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '' };
     var m = modal(tr(payable ? 'Nouvelle facture à payer' : 'Nouvelle saisie')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.card.classList.add('comptaCardSaisie'); // hauteur fixe : la fenêtre ne bouge pas entre Achat, Charge et Encaissement
     m.body.appendChild(b); m.body.appendChild(msg);
@@ -610,16 +640,18 @@
           if (miss) b.appendChild(el('p', 'comptaWarn', tr('N° de taxe absent : la saisie sera marquée, vous pourrez l’enregistrer.')));
         }
         if (!payable) b.appendChild(seg('Paiement', [[true, 'Déjà payée'], [false, 'À payer']], function () { return F.paid; }, function (v) { F.paid = v; }));
-        var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Facture')));
-        if (F.file) {
+        var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Justificatifs')));
+        F.files.forEach(function (fl, i) { // T10 : plusieurs fichiers, chacun retirable avant l'enregistrement
           var rm = el('button', 'comptaFileRm', tr('Retirer')); rm.type = 'button';
-          rm.addEventListener('click', function () { if (F.file.preview) URL.revokeObjectURL(F.file.preview); F.file = null; paint(); });
-          fb.appendChild(fileRow({ name: F.file.fileName, sub: sizeLabel(F.file.size) + ' · ' + tr('importée'), mime: F.file.mimeType, src: F.file.preview, aside: rm }));
-        }
-        fb.appendChild(importBtn(F.file ? 'Remplacer' : 'Importer', function (f, btn) {
+          rm.addEventListener('click', function () { if (fl.preview) URL.revokeObjectURL(fl.preview); F.files.splice(i, 1); paint(); });
+          fb.appendChild(fileRow({ name: fl.fileName, sub: sizeLabel(fl.size) + ' · ' + tr('importée'), mime: fl.mimeType, src: fl.preview, aside: rm }));
+        });
+        if (F.files.length < 10) fb.appendChild(importBtn(F.files.length ? 'Ajouter un justificatif' : 'Importer', function (fs, btn) {
           btn.disabled = true; msg.textContent = '';
-          prepareFile(f).then(function (p) { if (F.file && F.file.preview) URL.revokeObjectURL(F.file.preview); F.file = p; paint(); }, function (er) { msg.textContent = er.message; btn.disabled = false; });
-        }));
+          var fails = [], room = 10 - F.files.length;
+          fs.slice(0, room).reduce(function (ch, f) { return ch.then(function () { return prepareFile(f).then(function (p) { F.files.push(p); }); }).then(null, function (er) { fails.push((f.name || tr('Fichier')) + ' : ' + er.message); }); }, Promise.resolve())
+            .then(function () { paint(); if (fails.length) { msg.textContent = fails.join(' '); if (msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); } });
+        }, null, true));
         b.appendChild(fb);
       }
       refresh();
@@ -636,16 +668,18 @@
         : { type: F.type, date: F.date, supplier: F.supplier.trim(), category: F.category, amount: toCents(F.amount), taxMode: F.taxMode, tpsNo: F.tpsNo.trim(), tvqNo: F.tvqNo.trim(), paid: payable ? false : F.paid };
       if (payable) { body.dueDate = F.dueDate; body.supplierRef = F.supplierRef.trim(); }
       body.activityId = S.act; save.disabled = true;
-      var file = F.type === 'enc' ? null : F.file;
+      var files = F.type === 'enc' ? [] : F.files;
       call('POST', '/api/compta/entries', body).then(function (made) {
-        if (!file) return null;
-        return call('PUT', '/api/compta/entries/' + made.id + '/receipt', { activityId: S.act, dataUrl: file.dataUrl, fileName: file.fileName, mimeType: file.mimeType })
-          .then(function () { return null; }, function () { return made; }); // la saisie reste créée ; sinon on ouvre son détail pour réessayer
+        if (!files.length) return null;
+        var fails = 0; // la saisie reste créée ; un fichier refusé n'annule pas les autres
+        return files.reduce(function (ch, fl) {
+          return ch.then(function () { return call('POST', '/api/compta/entries/' + made.id + '/receipts', { activityId: S.act, dataUrl: fl.dataUrl, fileName: fl.fileName, mimeType: fl.mimeType }); }).then(null, function () { fails++; });
+        }, Promise.resolve()).then(function () { return fails ? made : null; });
       }).then(function (failed) {
-        if (file && file.preview) URL.revokeObjectURL(file.preview);
+        files.forEach(function (fl) { if (fl.preview) URL.revokeObjectURL(fl.preview); });
         m.close(); if (!payable) S.page = 'saisies';
         var p = load();
-        if (failed) openDetail(failed, tr('La saisie est enregistrée, mais la facture n’a pas pu être envoyée. Touchez Importer pour réessayer.'));
+        if (failed) call('GET', '/api/compta/entries/' + failed.id + '?activityId=' + encodeURIComponent(S.act)).then(function (v) { openDetail(v, tr('La saisie est enregistrée, mais un justificatif n’a pas pu être envoyé. Touchez Ajouter un justificatif pour réessayer.')); }, function () { openDetail(failed, tr('La saisie est enregistrée, mais un justificatif n’a pas pu être envoyé. Touchez Ajouter un justificatif pour réessayer.')); });
         return p;
       }, function (e) { msg.textContent = e.message; save.disabled = false; });
     });

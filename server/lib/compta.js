@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS compta_lock_log (
 );
 CREATE INDEX IF NOT EXISTS idx_compta_lock_log_user ON compta_lock_log(userId, activityId, month);
 CREATE TABLE IF NOT EXISTS compta_receipts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
   entryId INTEGER NOT NULL REFERENCES compta_entries(id) ON DELETE CASCADE,
@@ -60,10 +61,28 @@ CREATE TABLE IF NOT EXISTS compta_receipts (
   mimeType TEXT NOT NULL,
   size INTEGER NOT NULL,
   data BLOB NOT NULL,
-  createdAt TEXT NOT NULL,
-  PRIMARY KEY (userId, activityId, entryId)
+  createdAt TEXT NOT NULL
 );
 `);
+// T10 (28 déc. 2026) : PLUSIEURS justificatifs par saisie. L'ancienne table avait pour clé (userId, activityId, entryId) = un fichier par saisie ; sans colonne id, on la recrée (copie sans perte, une transaction,
+// idempotente : une base déjà migrée ou neuve n'est pas touchée). Les justificatifs existants gardent leur contenu et deviennent le premier de leur saisie.
+if (!db.prepare('PRAGMA table_info(compta_receipts)').all().some((x) => x.name === 'id')) {
+  db.exec('BEGIN');
+  try {
+    db.exec('DROP TABLE IF EXISTS compta_receipts_new');
+    db.exec(`CREATE TABLE compta_receipts_new (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+      entryId INTEGER NOT NULL REFERENCES compta_entries(id) ON DELETE CASCADE,
+      fileName TEXT NOT NULL, mimeType TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL, createdAt TEXT NOT NULL)`);
+    db.exec('INSERT INTO compta_receipts_new (userId, activityId, entryId, fileName, mimeType, size, data, createdAt) SELECT userId, activityId, entryId, fileName, mimeType, size, data, createdAt FROM compta_receipts ORDER BY entryId');
+    db.exec('DROP TABLE compta_receipts');
+    db.exec('ALTER TABLE compta_receipts_new RENAME TO compta_receipts');
+    db.exec('COMMIT');
+  } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_compta_receipts_entry ON compta_receipts(userId, activityId, entryId)');
 // 24 déc. 2026 (Factures à payer, vue « Achats » de Facturation) : échéance (dueDate, facultative : sans échéance, l'échéance est la date) et n° de facture du fournisseur (supplierRef, 40 caractères) d'un achat. Migration additive et idempotente.
 const entryCols = db.prepare('PRAGMA table_info(compta_entries)').all().map((x) => x.name);
 if (!entryCols.includes('dueDate')) db.exec('ALTER TABLE compta_entries ADD COLUMN dueDate TEXT');
@@ -248,7 +267,7 @@ function payAmount(st, amount) {
   return amount;
 }
 
-// ----- Justificatif (facture) : UN fichier par saisie, conservé tel quel (table compta_receipts), jamais journalisé, jamais envoyé à un tiers -----
+// ----- Justificatifs (factures) : jusqu'à 10 fichiers par saisie, conservés tels quels (table compta_receipts), jamais journalisé, jamais envoyé à un tiers -----
 // Types acceptés, chacun vérifié contre les premiers octets du fichier (un nom ou un type annoncé ne suffit pas).
 const RECEIPT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
 const HEIF_BRANDS = ['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1'];
@@ -273,40 +292,71 @@ function parseReceipt(body) {
   const name = String(v.fileName).replace(/[\u0000-\u001f\u007f\\/]/g, ' ').trim().slice(0, 120) || 'facture';
   return { fileName: name, mimeType: mime, data: buf };
 }
-function receiptMeta(userId, aid, id) {
-  return db.prepare('SELECT fileName, mimeType, size FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').get(userId, aid, id) || null;
+// T10 : jusqu'à MAX_RECEIPTS justificatifs par saisie (la limite de 5 Mo par fichier et les types ne changent pas). Contenu jamais journalisé.
+const MAX_RECEIPTS = 10;
+const RECEIPT_COLS = 'id, fileName, mimeType, size, createdAt';
+function receiptList(userId, aid, id) {
+  return db.prepare('SELECT ' + RECEIPT_COLS + ' FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ? ORDER BY id').all(userId, aid, id);
 }
-// Seules les saisies d'achat / de charge (source « saisie ») portent un justificatif. Le verrou d'un mois protège les ÉCRITURES, pas les pièces :
-// une facture arrivée en retard peut être ajoutée à une saisie d'un mois verrouillé, mais un justificatif déjà là ne s'y remplace ni ne s'y retire.
-// Une saisie annulée garde son justificatif (consultable) mais n'en reçoit plus et ne perd plus le sien.
+// Seules les saisies d'achat / de charge (source « saisie ») portent des justificatifs. Le verrou d'un mois (celui de la date de la saisie) protège les ÉCRITURES, pas les pièces :
+// une facture arrivée en retard peut être AJOUTÉE à une saisie d'un mois verrouillé, mais un justificatif déjà là ne s'y remplace ni ne s'y retire.
+// Une saisie annulée garde ses justificatifs (consultables) mais n'en reçoit plus et n'en perd plus.
 function receiptTarget(userId, aid, id, replacing) {
   const e = loadEntry(userId, aid, id);
   if (e.source !== 'saisie' || (e.type !== 'ach' && e.type !== 'chg')) fail(400, 'Seul un achat ou une charge porte une facture.');
   if (e.revDate) fail(409, 'Cette saisie est annulée : sa facture reste consultable, mais ne change plus.', 'saisie_annulee');
-  if (replacing && isLocked(userId, aid, e.date.slice(0, 7))) fail(409, 'Ce mois est verrouillé : la facture déjà jointe ne peut ni être remplacée ni retirée.', 'mois_verrouille');
+  if (replacing && isLocked(userId, aid, e.date.slice(0, 7))) fail(409, 'Ce mois est verrouillé : vous pouvez seulement ajouter un justificatif.', 'mois_verrouille');
   return e;
 }
+function insertReceipt(userId, aid, id, f) {
+  if (db.prepare('SELECT COUNT(*) AS n FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').get(userId, aid, id).n >= MAX_RECEIPTS) fail(409, 'Cette saisie porte déjà ' + MAX_RECEIPTS + ' justificatifs : retirez-en un avant d’en ajouter.', 'justificatifs_plafond');
+  db.prepare('INSERT INTO compta_receipts (userId, activityId, entryId, fileName, mimeType, size, data, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, aid, id, f.fileName, f.mimeType, f.data.length, f.data, new Date().toISOString());
+}
+function receiptRow(userId, aid, rid) { // un justificatif par son id, uniquement dans la comptabilité (compte, activité) demandée
+  return db.prepare('SELECT id, entryId FROM compta_receipts WHERE id = ? AND userId = ? AND activityId = ?').get(rid, userId, aid) || fail(404, 'Justificatif introuvable.');
+}
+function updateReceipt(rid, f) {
+  db.prepare('UPDATE compta_receipts SET fileName = ?, mimeType = ?, size = ?, data = ?, createdAt = ? WHERE id = ?').run(f.fileName, f.mimeType, f.data.length, f.data, new Date().toISOString(), rid);
+}
+// Ajout d'UN fichier (autorisé même dans un mois verrouillé).
+function addReceipt(userId, aid, id, body) {
+  const f = parseReceipt(body);
+  return tx(() => { const e = receiptTarget(userId, aid, id, false); insertReceipt(userId, aid, id, f); return view(e); });
+}
+function listReceipts(userId, aid, id) { loadEntry(userId, aid, id); return receiptList(userId, aid, id); }
+function getReceiptById(userId, aid, rid) {
+  const r = db.prepare('SELECT fileName, mimeType, size, data FROM compta_receipts WHERE id = ? AND userId = ? AND activityId = ?').get(rid, userId, aid);
+  if (!r) fail(404, 'Justificatif introuvable.');
+  return r;
+}
+function replaceReceiptById(userId, aid, rid, body) {
+  const f = parseReceipt(body);
+  return tx(() => { const r = receiptRow(userId, aid, rid), e = receiptTarget(userId, aid, r.entryId, true); updateReceipt(rid, f); return view(e); });
+}
+function deleteReceiptById(userId, aid, rid) {
+  return tx(() => { const r = receiptRow(userId, aid, rid), e = receiptTarget(userId, aid, r.entryId, true); db.prepare('DELETE FROM compta_receipts WHERE id = ?').run(rid); return view(e); });
+}
+// Anciennes routes « un fichier par saisie » (même URL, même comportement pour une saisie à un justificatif) : envoi = remplace le premier justificatif (ou l'ajoute s'il n'y en a pas), lecture et retrait = le premier.
 function putReceipt(userId, aid, id, body) {
   const f = parseReceipt(body);
   return tx(() => {
-    const e = receiptTarget(userId, aid, id, false);
-    if (receiptMeta(userId, aid, id)) receiptTarget(userId, aid, id, true);
-    db.prepare('INSERT OR REPLACE INTO compta_receipts (userId, activityId, entryId, fileName, mimeType, size, data, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(userId, aid, id, f.fileName, f.mimeType, f.data.length, f.data, new Date().toISOString());
+    const e = receiptTarget(userId, aid, id, false), first = receiptList(userId, aid, id)[0];
+    if (first) { receiptTarget(userId, aid, id, true); updateReceipt(first.id, f); } else insertReceipt(userId, aid, id, f);
     return view(e);
   });
 }
 function getReceipt(userId, aid, id) {
   loadEntry(userId, aid, id);
-  const r = db.prepare('SELECT fileName, mimeType, size, data FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').get(userId, aid, id);
-  if (!r) fail(404, 'Aucune facture pour cette saisie.');
-  return r;
+  const first = receiptList(userId, aid, id)[0];
+  if (!first) fail(404, 'Aucune facture pour cette saisie.');
+  return getReceiptById(userId, aid, first.id);
 }
 function deleteReceipt(userId, aid, id) {
   return tx(() => {
-    const e = receiptTarget(userId, aid, id, true);
-    if (!receiptMeta(userId, aid, id)) fail(404, 'Aucune facture pour cette saisie.');
-    db.prepare('DELETE FROM compta_receipts WHERE userId = ? AND activityId = ? AND entryId = ?').run(userId, aid, id);
+    const e = receiptTarget(userId, aid, id, true), first = receiptList(userId, aid, id)[0];
+    if (!first) fail(404, 'Aucune facture pour cette saisie.');
+    db.prepare('DELETE FROM compta_receipts WHERE id = ?').run(first.id);
     return view(e);
   });
 }
@@ -323,15 +373,15 @@ function payableStatus(e, st) {
 let creditHook = () => 0;
 const setCreditHook = (fn) => { creditHook = fn; };
 function view(e, plan, detail) {
-  const rc = receiptMeta(e.userId, e.activityId, e.id), names = (plan || planOf(e.userId, e.activityId)).names;
+  const rcs = receiptList(e.userId, e.activityId, e.id), rc = rcs[0] || null, names = (plan || planOf(e.userId, e.activityId)).names;
   const lines = linesOf(e.id).map((l) => ({ account: l.account, name: names[l.account], debit: l.debit, credit: l.credit }));
   const total = lines.reduce((s, l) => s + l.credit, 0);
   const out = {
     id: e.id, date: e.date, label: e.label, source: e.source, type: e.type, supplier: e.supplier, category: e.category,
-    taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: !!rc, receiptFile: rc ? { fileName: rc.fileName, mimeType: rc.mimeType, size: rc.size } : null, linkId: e.linkId,
+    taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: !!rc, receiptFile: rc ? { fileName: rc.fileName, mimeType: rc.mimeType, size: rc.size } : null, receipts: rcs, linkId: e.linkId,
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
-  if (e.type === 'ach' || e.type === 'chg') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; out.status = payableStatus(e, st); if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); }
+  if (e.type === 'ach' || e.type === 'chg') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; if (detail) out.receiptsLocked = isLocked(e.userId, e.activityId, e.date.slice(0, 7)); out.status = payableStatus(e, st); if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); }
   if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total - creditHook(e.userId, e.activityId, e.id)); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
@@ -690,5 +740,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, entryDetail, pay, cancel, cancelPayment, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, entryDetail, pay, cancel, cancelPayment, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, addReceipt, listReceipts, getReceiptById, replaceReceiptById, deleteReceiptById, MAX_RECEIPTS, RECEIPT_TYPES,
   setCreditHook, tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
