@@ -1,5 +1,5 @@
 /* Module « Trade » (Trade 2, lots 4 à 6 : interface 1, Historique, Experts, Autres investissements et Mes données, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
- * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Fermeture = croix ✕ (R13). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
+ * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Les fenêtres se ferment par la croix ✕ ; la page se quitte par un volet ou le tiroir (écart à R13, 27 déc.). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
  * Écrans : mise en route (connexion Questrade par bouton OAuth, jeton collé en repli ; retour : handleReturn), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Paramètres de Trade
  * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur), Partage (option « Me comparer à des experts », experts suivis, devenir expert), onglet Expert (écarts, répartition et achats de l'expert ; maquette C1 à C7). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
  * Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). Composants communs : TMT.ui.closeBtn/confirm/addBtn/editBtn/removeBtn/chev/dockEnregistrer,
@@ -1520,7 +1520,7 @@
   function buildHeader() {
     head.textContent = '';
     var g = btn('cmpBtn cmpBtnIdle', 'Réglage module', openSettings); g.setAttribute('aria-label', 'Réglage module'); // 27 déc. 2026 (Gaspard) : le libellé remplace l'engrenage
-    head.appendChild(g); head.appendChild(TMT.ui.closeBtn(close, 'Fermer'));
+    head.appendChild(g); // pas de croix ✕ ici (demande de Gaspard, 27 déc. 2026) : on quitte Trade par un volet de la barre ou par le tiroir (bouton « + » en bas à gauche), pas par Échap (il ne ferme que les fenêtres)
   }
   function open() {
     if (!(TMT.modules && TMT.modules.isOn && TMT.modules.isOn('trade2'))) return;
