@@ -15,7 +15,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, HER = ''; // HER : héritier du module (uid d'un compte relié)
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, INC = [], HER = ''; // HER : héritier du module (uid d'un compte relié)
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
@@ -39,7 +39,7 @@
   function isEmpty() { return !P.length && !ENT.length && !T.length && !Object.keys(SITES).length; }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function setDoc(d) { // droits (PERM) : les clés absentes (vue filtrée, ancien document) prennent la valeur par défaut
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
     VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
     if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
     if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
@@ -335,15 +335,15 @@
   var RJ = null; // dernier Rapport du jour affiché : l'export reprend exactement ces listes (rien de plus que l'écran)
   function rapportj() {
     var l = jourList(), multi = ids().length > 1, canAs = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign);
-    var inc = l.filter(isInc), done = l.filter(function (t) { return t.st === 'done'; }), undone = l.filter(function (t) { return t.st !== 'done'; });
+    var sig = sigList(), inc = l.filter(isInc), done = l.filter(function (t) { return t.st === 'done'; }), undone = l.filter(function (t) { return t.st !== 'done'; });
     var none = undone.filter(function (t) { return !t.who; }), prob = l.filter(function (t) { return t.st === 'blocked' && !isInc(t); });
     var nowMs = Date.now(), dueLate = function (t) { return t.st !== 'done' && t.due && Date.parse(t.due) < nowMs; }, lateOf = function (t) { return dueLate(t) ? Math.round((nowMs - Date.parse(t.due)) / 36e5 * 10) / 10 : (t.lateH || 0); };
     var late = l.filter(function (t) { return t.st !== 'done' && (dueLate(t) || t.late) && lateOf(t) >= thrH(); });
     var ahead = done.filter(function (t) { return t.aheadH > 0; }), hasDue = l.some(function (t) { return t.due; });
     var empty = function (m) { return '<div class="hint mgEmpty">' + m + '</div>'; }, rows = function (a) { return a.length ? gl(a.join('')) : ''; }, rl = function (m) { return '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(siteName(t.site)) + '</small>') : r; }).join('') + '</div>'; };
-    RJ = { inc: inc, done: done, undone: undone, none: none, prob: prob, late: late, ahead: ahead, lateOf: lateOf, multi: multi };
+    RJ = { sig: sig, inc: inc, done: done, undone: undone, none: none, prob: prob, late: late, ahead: ahead, lateOf: lateOf, multi: multi };
     return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1).replace('<button class="cmpClose"', '<button class="mgLink" data-a="rpx">Exporter</button><button class="cmpClose"') +
-      bt('Incidents (' + inc.length + ')') + (inc.length ? rows(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); })) : empty(S.role === 'dir' ? 'Aucun incident escaladé.' : 'Les incidents escaladés sont suivis par la direction.')) +
+      bt('Incidents (' + (sig.length + inc.length) + ')') + (sig.length || inc.length ? rows(sig.map(function (x) { return gr(null, E(incCut(x.txt, 90)), 'Signalé par ' + E(incAuthor(x)) + ' · ' + E(incWhen(x.at)), 'incident:' + x.id); }).concat(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); }))) : empty(S.role === 'dir' ? 'Aucun incident escaladé.' : 'Les incidents escaladés sont suivis par la direction.')) +
       bt('Tâches réalisées et non réalisées', done.length + ' faite' + (done.length > 1 ? 's' : '') + ' / ' + undone.length + ' non faite' + (undone.length > 1 ? 's' : '')) +
       bt('Réalisées (' + done.length + ')') + (done.length ? rl(done) : empty('Aucune tâche réalisée.')) +
       bt('Non réalisées (' + undone.length + ')') + (undone.length ? rl(undone) : empty('Aucune tâche non réalisée.')) +
@@ -354,6 +354,7 @@
   }
   // Détail d'un incident ou d'un blocage (tâche bloquée) : niveau d'escalade actuel et suivant, historique du journal sur cette tâche (Direction seulement : le journal et l'escalade ne sont pas envoyés aux autres rôles).
   function incident() {
+    var si = INC.filter(function (x) { return x.id === cur().k; })[0]; if (si) return incSigPage(si); // incident signalé par un employé (identifiant « i… ») ; sinon tâche bloquée
     var t = tk(cur().k);
     if (!t || t.st !== 'blocked' || !vt(t)) return head('Incident', '', 1) + '<div class="hint mgEmpty">Cet incident n’existe plus ou la tâche n’est plus bloquée.</div>';
     var dir = S.role === 'dir', lv = dir ? lvlOf(t.blockedH || 0) : {}, key = '« ' + t.l + ' »', hist = dir ? LOG.filter(function (x) { return String(x.w || '').indexOf(key) !== -1; }).slice(0, 12) : [];
@@ -362,6 +363,40 @@
       (dir ? gr(null, 'Niveau actuel', lv.c ? E(lv.c.n) + ' · dès ' + escH(lv.c.k) + ' h' : 'Aucun niveau atteint') + gr(null, 'Niveau suivant', lv.n ? E(lv.n.n) + ' · dans ' + Math.max(0, +(escH(lv.n.k) - (t.blockedH || 0)).toFixed(1)) + ' h (à ' + escH(lv.n.k) + ' h)' : 'Dernier niveau atteint') : '') +
       gr(null, 'Message de blocage', t.msg ? E(t.msg) : 'Aucun message')) +
       (dir ? bt('Historique (' + hist.length + ')') + (hist.length ? gl(hist.map(function (x) { return gr(null, E(x.w), E(dayLbl(x)) + ' · ' + E(x.t || '') + ' · ' + E(x.who || '')); }).join('')) : '<div class="hint mgEmpty">Aucune entrée du journal pour cette tâche.</div>') : '');
+  }
+  // ---------- incidents signalés (28 déc. 2026) : l'employé écrit à la direction ; seule la direction les lit tous et les marque réglés (le serveur fait foi) ----------
+  function incOpen() { return INC.filter(function (x) { return x.st === 'open'; }).length; }
+  function incCut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function incWhen(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) + ' · ' + hhmm(iso); }
+  function incAuthor(x) { var p = person(x.who); return p ? p.n : 'Ancien employé'; }
+  function incTask(x) { var t = x.tk != null ? tk(x.tk) : null; return t ? t.l : ''; }
+  function sigList() { return S.role === 'dir' ? INC.filter(function (x) { return x.st === 'open'; }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }) : []; }
+  function sig() {
+    var id = meId(S.role), mt = T.filter(function (x) { return mine(x, id); }), I = INC.slice().sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }), d = S.inc = S.inc || { txt: '', tk: '' };
+    return head('Signaler un incident', 'Votre message est transmis à la direction', 1) +
+      '<div class="entryCard"><b>Tâche concernée (facultatif)</b><select data-f="inctk" aria-label="Tâche concernée"><option value="">Aucune tâche</option>' + mt.map(function (x) { return '<option value="' + E(x.id) + '"' + (String(x.id) === String(d.tk) ? ' selected' : '') + '>' + E(incCut(x.l, 60)) + '</option>'; }).join('') + '</select>' +
+      '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="inctxt" rows="4" maxlength="1000" placeholder="Décrivez l’incident…" aria-label="Message">' + E(d.txt) + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="isend" aria-label="Envoyer"></button></div></div></div></div>' +
+      '<div class="hint">Seule la direction lit votre message. N’y écrivez ni mot de passe ni renseignement sensible.</div>' +
+      bt('Mes incidents (' + I.length + ')') + (I.length ? gl(I.map(function (x) { return gr(null, E(incCut(x.txt, 140)), E(incWhen(x.at)) + (x.tk != null ? ' · ' + (incTask(x) ? E(incCut(incTask(x), 40)) : 'tâche supprimée') : ''), '', lblSt(x.st === 'done' ? { t: 'Réglé', c: G } : { t: 'Ouvert', c: O })); }).join('')) : '<div class="hint mgEmpty">Aucun incident signalé pour l’instant.</div>');
+  }
+  function incSigPage(x) {
+    var tn = incTask(x), dir = S.role === 'dir';
+    return head('Incident signalé', 'Signalé par ' + E(incAuthor(x)), 1) +
+      gl(gr(null, 'Date', E(incWhen(x.at))) + gr(null, 'Statut', x.st === 'done' ? 'Réglé' + (x.doneAt ? ' · ' + E(incWhen(x.doneAt)) : '') + (x.doneBy ? ' · ' + E(x.doneBy) : '') : 'Ouvert') + (x.tk != null ? gr(null, 'Tâche liée', tn ? E(tn) : 'Tâche supprimée') : '')) +
+      bt('Message') + '<div class="entryCard mgMsg">' + E(x.txt) + '</div>' +
+      (dir ? '<div class="mgCtl">' + (x.st === 'done' ? wide('Rouvrir', 'increo:' + x.id, false) : wide('Marquer réglé', 'incdone:' + x.id)) + '</div>' : '');
+  }
+  function incSend() {
+    var i = S.inc = S.inc || { txt: '', tk: '' }, txt = String(i.txt || '').trim();
+    if (i.busy) return;
+    if (!txt) { toast('Écrivez votre message'); return; }
+    if (!REAL()) { toast('Aperçu : aucun incident n’est envoyé.'); return; }
+    var o = { op: 'incident.add', txt: txt }; if (i.tk) o.tk = i.tk;
+    i.busy = true;
+    post('/api/management/op', o).then(function (x) { i.busy = false; if (opDone(x)) { S.inc = { txt: '', tk: '' }; toast('Incident signalé à la direction.'); } else draw(); });
+  }
+  function incSet(id, op) { // Direction : le document local est d'abord enregistré (l'opération renvoie le document du serveur)
+    flush(function () { runOps([{ op: op, id: id }], function () { toast(op === 'incident.done' ? 'Incident marqué comme réglé' : 'Incident rouvert'); }); });
   }
   function avanch() {
     var I = ids(), T_ = T.filter(function (t) { return I.indexOf(t.site) !== -1 && vt(t); });
@@ -444,6 +479,7 @@
         var tt = T.filter(function (y) { return mine(y, p.id); }), l = tt.filter(function (y) { return y.late && y.st !== 'done'; }).length;
         return gr(av(p.n, 36), E(p.n), tt.filter(function (y) { return y.st === 'done'; }).length + ' / ' + tt.length + ' faites' + (l ? ' · ' + l + ' en retard' : ''), 'person:' + p.id);
       }).join('')) : '<div class="hint mgEmpty">Aucun employé dans votre équipe.</div>') +
+      gl(gr(null, 'Signaler un incident', incOpen() ? plural(incOpen(), 'incident') + ' en cours' : 'Écrire à la direction', 'go:sig')) +
       wide('+ Assigner une tâche à mon équipe', 'go:assign', false) + '<div class="hint">La liste d’assignation ne montre que les membres de votre équipe.</div>' + bilCard(k);
   }
   function objc(o, d) {
@@ -760,13 +796,13 @@
       stats([[t.filter(function (x) { return x.st === 'done'; }).length + ' / ' + t.length, 'Faites'], [t.filter(function (x) { return x.late && x.st !== 'done'; }).length, 'En retard', t.some(function (x) { return x.late && x.st !== 'done'; }) ? O : ''], [t.filter(function (x) { return x.st === 'blocked'; }).length, 'Bloquée', t.some(function (x) { return x.st === 'blocked'; }) ? R : G]]) +
       (ABS[id] ? '<div class="entryCard" style="border-color:' + R + '"><b>Vous êtes marqué(e) absent(e)</b><div class="hint">' + E(ABS[id]) + '</div></div>' : '') +
       bt('Mes tâches du jour', 'Cochez une tâche quand elle est terminée') + '<div class="tasksPopList">' + (t.map(row).join('') || '<div class="hint">Aucune tâche pour aujourd’hui.</div>') + '</div>' +
-      bt('Mon dossier') + gl(gr(null, 'Formation et conformité', cm) + gr(null, 'Signaler un incident, donner un avis', 'Bientôt')) +
+      bt('Mon dossier') + gl(gr(null, 'Formation et conformité', cm) + (S.role === 'vis' ? '' : gr(null, 'Signaler un incident', incOpen() ? plural(incOpen(), 'incident') + ' en cours' : 'Écrire à la direction', 'go:sig'))) +
       (obj.length ? bt('Mes objectifs') + obj.map(function (o) { return objc(o); }).join('') : '');
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
-  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'saisie']; // pages ouvertes aux employés reliés
+  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, sig: sig, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'sig', 'saisie']; // pages ouvertes aux employés reliés
   function draw() {
     var h;
     if (INV.info || INV.err) {
@@ -814,6 +850,8 @@
     else if (a === 'site') { S.filter = x; S.tab = 'team'; push('home'); }
     else if (a === 'person') push('pers', x);
     else if (a === 'incident') push('inc', x);
+    else if (a === 'isend') { incSend(); return; }
+    else if (a === 'incdone' || a === 'increo') { incSet(x, a === 'incdone' ? 'incident.done' : 'incident.reopen'); return; }
     else if (a === 'tab') S.tab = x;
     else if (a === 'flt') S.filter = x;
     else if (a === 'ed') { var ei = +y; if (x === 'cert' && !P.length) { toast('Ajoutez d’abord un employé'); return; } if (x === 'site' && !ENT.length) { toast('Ajoutez d’abord une entreprise'); return; } if (x === 'emp' && ei < 0 && !siteKeys().length) { toast('Ajoutez d’abord un site'); return; } if (x === 'emp' && ei < 0 && !VOC.postes.length) { toast('Ajoutez d’abord un poste (Vocabulaire et postes)'); return; } S.ed = { k: x, i: ei, v: edInit(x, ei, z) }; }
@@ -909,6 +947,7 @@
     var item = function (t, st, dur, dl) { return { l: t.l, who: whoN(t) + (coN(t).length ? ', ' + coN(t).join(', ') : ''), site: RJ.multi || ids().length === 1 ? siteName(t.site) : '', st: st, dur: dur, due: hm(t.due), done: hm(t.doneAt), dl: dl }; };
     var stOf = function (t) { return t.st === 'done' ? 'Faite' : t.st === 'blocked' ? 'Bloquée' : t.st === 'pending' ? 'À valider' : 'À faire'; };
     var map = function (a, f) { return a.map(f); }, M = {
+      sig: map(RJ.sig, function (x) { return { l: x.txt, who: incAuthor(x), site: '', st: 'Signalé le ' + x.at.slice(0, 10) + ' ' + hm(x.at) + (incTask(x) ? ' · tâche : ' + incTask(x) : ''), due: '', done: '' }; }),
       inc: map(RJ.inc, function (t) { return item(t, 'Bloquée' + (t.msg ? ' : ' + t.msg : ''), t.blockedH || 0); }),
       done: map(RJ.done, function (t) { return item(t, stOf(t)); }),
       undone: map(RJ.undone, function (t) { return item(t, stOf(t)); }),
@@ -945,12 +984,13 @@
   });
   root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-a]')) { e.preventDefault(); e.target.click(); } });
   root.addEventListener('input', function (e) {
-    var f = e.target.dataset && e.target.dataset.f; if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
+    var f = e.target.dataset && e.target.dataset.f; if (f === 'inctxt') { (S.inc = S.inc || { txt: '', tk: '' }).txt = e.target.value; return; } if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
   });
   // Délais d'escalade et heures de notification : enregistrés à la fin de la saisie (sans redessiner pendant la frappe).
   root.addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.tm) { setDue(e.target.dataset.tm, e.target.value); return; }
     var f = e.target.dataset && e.target.dataset.f; if (!f) return;
+    if (f === 'inctk') { (S.inc = S.inc || { txt: '', tk: '' }).tk = e.target.value; return; }
     if (f.indexOf(':') === -1) { if (S.ed) S.ed.v[f] = e.target.value; return; }
     var k = f.slice(f.indexOf(':') + 1), v = e.target.value;
     if (f.indexOf('esc:') === 0) {

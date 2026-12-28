@@ -29,6 +29,7 @@
       if (s) { if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
     });
     if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
+    if (Array.isArray(sv.INC)) out.INC = sv.INC; // incidents signalés : le serveur seul les écrit
     if (sv.ABS) out.ABS = mergeKeyed(out.ABS, sv.ABS, bs && bs.ABS);
     if (Array.isArray(sv.LOG)) { // le serveur fait foi ; on y ajoute en tête les entrées locales pas encore envoyées
       var seen = {}; sv.LOG.forEach(function (l) { seen[J(l)] = 1; });

@@ -78,6 +78,12 @@ function planImmediate(before, after, ctx) {
       if (uids.length) out.push({ type: 'validate', uids, data: { task: t.l, key: 't' + t.id } });
     }
   });
+  // Incident signalé par un employé : la Direction est prévenue (texte générique, ni contenu ni nom). Réglage « Incident escaladé » (type 4) de la Direction.
+  const oldInc = new Set(list(before && before.INC).filter(isObj).map((x) => String(x.id)));
+  list(after && after.INC).filter(isObj).filter((x) => x.st === 'open' && !oldInc.has(String(x.id))).forEach((x) => {
+    const uids = pick(after, ctx, ctx.direction, T_ESC);
+    if (uids.length) out.push({ type: 'incident', uids, data: { key: 'n' + short(x.id) } });
+  });
   return out;
 }
 
@@ -110,6 +116,13 @@ function planDue(doc, now, ctx) {
         if (h < escDelay(doc, lv.k)) return;
         add('esc:' + t.id + ':' + lv.k + ':' + stamp, 'escalade', pick(doc, ctx, lv.uids, T_ESC), { task: t.l, key: 't' + t.id + '-' + short(lv.k) });
       });
+    });
+  }
+
+  // (c2) Incident signalé resté ouvert au-delà du délai d'escalade du niveau Direction : un seul rappel à la Direction (clé sans compte : identifiant d'incident).
+  if (afterHour(now, hrs[T_ESC])) {
+    list(doc.INC).filter(isObj).filter((x) => x.st === 'open' && !isNaN(Date.parse(x.at)) && (now.getTime() - Date.parse(x.at)) / 36e5 >= escDelay(doc, 'dir')).forEach((x) => {
+      add('inc:' + x.id, 'incidentRappel', pick(doc, ctx, ctx.direction, T_ESC), { key: 'r' + short(x.id) });
     });
   }
 

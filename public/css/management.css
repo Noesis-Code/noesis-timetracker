@@ -147,6 +147,9 @@
 #tab-management .mgInv .pageT, #tab-management .mgInv .pageS { margin: 0; }
 #tab-management .mgUrl { margin: 12px 0; font-size: 13px; color: var(--violet-soft); word-break: break-all; user-select: all; }
 #tab-management .mgCtl + .hint { margin-top: 12px; }
+/* Incident signalé (28 déc. 2026) : message libre de l'employé (retours à la ligne gardés) ; l'envoi est le composant commun .cmpSend, calé à droite de la bulle comme les autres zones d'écriture. */
+#tab-management .mgMsg { white-space: pre-wrap; overflow-wrap: anywhere; }
+#tab-management .composerBubble > .rowActions > .cmpSend { margin-left: auto; }
 
 /* Rapport du jour : vue imprimable (Exporter > PDF) ; invisible à l'écran, seule visible à l'impression. */
 #mgPrint { display: none; }

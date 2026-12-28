@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var HEAD = ['Section', 'Tâche', 'Personne(s)', 'Site', 'Statut / Motif', 'Durée (h)', 'Heure prévue', 'Heure faite', 'Avance / Retard (h)'];
-  var SECTIONS = [['inc', 'Incident'], ['done', 'Réalisée'], ['undone', 'Non réalisée'], ['none', 'Non affiliée'], ['prob', 'Problème'], ['late', 'Retard'], ['ahead', 'Avance']];
+  var SECTIONS = [['inc', 'Incident'], ['sig', 'Incident signalé'], ['done', 'Réalisée'], ['undone', 'Non réalisée'], ['none', 'Non affiliée'], ['prob', 'Problème'], ['late', 'Retard'], ['ahead', 'Avance']];
   // Protège contre l'injection de formule tableur : une cellule qui commence par = + - @ (ou tabulation / retour chariot) reçoit une apostrophe.
   function safe(v) { var s = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; }
   function cell(v) { return '"' + safe(v).replace(/"/g, '""') + '"'; }

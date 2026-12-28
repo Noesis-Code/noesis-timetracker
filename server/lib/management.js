@@ -6,6 +6,7 @@ const db = require('../db');
 const responsables = require('./responsables');
 
 const MAX_BYTES = 1024 * 1024;
+const MAX_INC = 200, MAX_INC_TXT = 1000; // incidents signalés conservés (les plus anciens réglés sont purgés au-delà) et longueur du message
 const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
 
 // L'activité existe, la personne en est membre et y a allumé « Management ».
@@ -156,6 +157,19 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
     for (const k of Object.keys(doc.BIL)) if (!/^[\w-]{1,40}$/.test(k) || !bilanOk(doc.BIL[k])) return 'Bilan invalide.';
   }
   if ('CERT' in doc && Array.isArray(doc.CERT) && ('P' in doc) && doc.CERT.some((c) => !isObj(c) || !people.has(c.p))) return 'Formation rattachée à un employé inexistant.';
+  if ('INC' in doc) { // incidents signalés : posés par le serveur seulement (ops incident.*) ; `who` et `tk` peuvent viser une fiche ou une tâche supprimée depuis (donnée de l'employeur conservée)
+    if (!Array.isArray(doc.INC) || doc.INC.length > MAX_INC) return 'Incidents invalides (' + MAX_INC + ' au plus).';
+    const iids = new Set();
+    for (const x of doc.INC) {
+      if (!isObj(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id)) return 'Incident invalide.';
+      if (iids.has(x.id)) return 'Incident en double.';
+      iids.add(x.id);
+      if (!str(x.who, 1, 40) || !str(x.txt, 1, MAX_INC_TXT) || !isoOk(x.at) || (x.st !== 'open' && x.st !== 'done')) return 'Incident invalide.';
+      if (x.tk !== undefined && x.tk !== null && !(Number.isFinite(x.tk) || str(x.tk, 1, 40))) return 'Tâche liée à l’incident invalide.';
+      if (x.doneAt !== undefined && !isoOk(x.doneAt)) return 'Date de règlement invalide.';
+      if (x.doneBy !== undefined && !str(x.doneBy, 0, 60)) return 'Auteur du règlement invalide.';
+    }
+  }
   return null;
 }
 
@@ -168,6 +182,7 @@ function put(userId, activityId, doc, baseVersion) {
   stampBlocked(doc); stampDone(doc);
   const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
+  if (prev && Array.isArray(prev.INC)) doc.INC = prev.INC; else delete doc.INC; // incidents : jamais écrits par le document complet (ops incident.* seulement), le brouillon périmé de la Direction ne les efface pas
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
   stampBilans(doc);
@@ -214,6 +229,7 @@ function docOwner(activityId) {
 }
 const isMember = (userId, activityId) => !!db.prepare('SELECT 1 FROM activity_members WHERE userId = ? AND activityId = ?').get(userId, activityId);
 const people = (doc) => (doc && Array.isArray(doc.P) ? doc.P : []);
+const list = (x) => (Array.isArray(x) ? x : []);
 // Même définition que isResp côté client : au moins un subordonné direct (ancien document sans hiérarchie : le poste « Responsable »).
 function isRespP(doc, x) { const P = people(doc); return P.some((q) => q.boss === x.id) || (!P.some((q) => q.boss) && x.role === 'Responsable'); }
 // Équipe d'un responsable r : ses subordonnés directs et indirects ; une personne sans responsable direct est de l'équipe si elle est du même site.
@@ -244,6 +260,8 @@ function viewFor(role, personId, doc) {
   if (!doc || role === 'dir') return doc;
   const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
   VIEW_KEYS.forEach((k) => { if (k in full) d[k] = full[k]; }); // liste blanche : toute nouvelle clé reste masquée (journal, notifications, escalade… : Direction seulement)
+  // Incidents : chacun ne voit que ses propres envois (jamais ceux des autres, pas même son responsable) ; le Visionneur n'en a pas.
+  d.INC = role === 'vis' || !me ? [] : list(full.INC).filter((x) => x && x.who === me.id).map((x) => { const o = { id: x.id, txt: x.txt, at: x.at, st: x.st }; if (x.tk !== undefined && x.tk !== null) o.tk = x.tk; return o; });
   if (!me) { d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; delete d.PROD; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
   const byKey = (o, ok) => { const r = {}; if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (ok(k)) r[k] = o[k]; }); return r; };
   let vis; // identifiants d'employés visibles
@@ -424,6 +442,42 @@ function applyOp(doc, r, me, op, b, userId) {
     pushLog(doc, who, 'Bilan de fin de journée reçu : ' + doc.SITES[site].n, { k: 'Bilan' });
     return null;
   }
+  if (op === 'incident.add') { // Acteur ou Responsable (le Visionneur est refusé plus haut) ; l'auteur est celui que le serveur connaît, jamais un champ du client
+    if (dir || !me) return bad(403, 'Seul un employé signale un incident.');
+    const txt = typeof b.txt === 'string' ? b.txt.trim() : '';
+    if (!txt) return bad(400, 'Écrivez votre message.');
+    if (txt.length > MAX_INC_TXT) return bad(400, 'Message trop long (' + MAX_INC_TXT + ' caractères au plus).');
+    let tkId;
+    if (b.tk !== undefined && b.tk !== null && b.tk !== '') {
+      const t = T.find((x) => isObj(x) && String(x.id) === String(b.tk));
+      if (!t) return bad(400, 'Tâche inexistante.');
+      if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
+      tkId = t.id;
+    }
+    if (!Array.isArray(doc.INC)) doc.INC = [];
+    if (doc.INC.length >= MAX_INC) { // purge des plus anciens incidents réglés ; si tous sont ouverts, on refuse plutôt que d'en perdre un
+      const done = doc.INC.filter((x) => x.st === 'done').sort((a, c) => Date.parse(a.at) - Date.parse(c.at));
+      while (doc.INC.length >= MAX_INC && done.length) doc.INC.splice(doc.INC.indexOf(done.shift()), 1);
+      if (doc.INC.length >= MAX_INC) return bad(400, 'Trop d’incidents ouverts : la direction doit en régler quelques-uns.');
+    }
+    const inc = { id: 'i' + require('crypto').randomBytes(6).toString('hex'), who: me.id, txt, at: new Date().toISOString(), st: 'open' };
+    if (tkId !== undefined) inc.tk = tkId;
+    doc.INC.push(inc);
+    pushLog(doc, who, 'Incident signalé' + (tkId !== undefined ? ' (tâche liée)' : ''), { a: 'ajout', k: 'Incidents' }); // le contenu du message n'est pas recopié au journal
+    return null;
+  }
+  if (op === 'incident.done' || op === 'incident.reopen') { // marquer réglé : Direction seulement
+    if (!dir) return bad(403, 'Seule la direction marque un incident comme réglé.');
+    const inc = list(doc.INC).find((x) => x && x.id === b.id);
+    if (!inc) return bad(404, 'Incident introuvable.');
+    const toDone = op === 'incident.done';
+    if ((inc.st === 'done') === toDone) return null; // déjà dans cet état
+    inc.st = toDone ? 'done' : 'open';
+    if (toDone) { inc.doneAt = new Date().toISOString(); inc.doneBy = who.slice(0, 60); } else { delete inc.doneAt; delete inc.doneBy; }
+    const au = person(inc.who);
+    pushLog(doc, who, 'Incident de ' + (au ? au.n : 'un ancien employé') + (toDone ? ' marqué réglé' : ' rouvert'), { k: 'Incidents', b: toDone ? 'Ouvert' : 'Réglé', f: toDone ? 'Réglé' : 'Ouvert' });
+    return null;
+  }
   return bad(400, 'Opération inconnue.');
 }
 
@@ -587,4 +641,4 @@ function heritierOf(activityId, fromUserId) {
   return typeof h === 'string' && h && h !== fromUserId && isMember(h, activityId) ? h : null;
 }
 
-module.exports = { inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG };
+module.exports = { inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC };
