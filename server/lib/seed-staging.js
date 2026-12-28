@@ -647,4 +647,41 @@ function deleteStagingTestAccounts() {
   return n;
 }
 
-module.exports = { unlockEmilienOnStaging, deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
+// MODÈLES D'EXEMPLE du Graphique (27 déc. 2026) — STAGING UNIQUEMENT, pour qu'Émilien visualise la bibliothèque (tri par unité, sélection, comparaison). Chiffres FICTIFS, noms marqués « (exemple) », rien en dur dans l'application.
+// Idempotent : un modèle déjà présent (même nom, même compte) n'est pas recréé ; ne touche à aucun autre compte. Jamais en production (RAILWAY_ENVIRONMENT_NAME doit valoir « staging »).
+function seedModelesRevenuOnStaging() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return 0;
+  const db = require('../db');
+  require('./modeles'); // crée la table si besoin
+  const Rv = require('../../public/js/revenu');
+  const u = db.prepare('SELECT id, color FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
+  if (!u) return 0;
+  const nowIso = new Date().toISOString();
+  const actOf = (nom) => {
+    const a = db.prepare('SELECT a.id FROM activities a JOIN activity_members m ON m.activityId = a.id WHERE m.userId = ? AND a.name = ?').get(u.id, nom);
+    if (a) return String(a.id);
+    const info = db.prepare('INSERT INTO activities (name, requiresNote, active, ownerId, shareToken, createdAt) VALUES (?, 0, 1, ?, ?, ?)').run(nom, u.id, randomUUID(), nowIso);
+    db.prepare('INSERT INTO activity_members (activityId, userId, color, joinedAt) VALUES (?, ?, ?, ?)').run(info.lastInsertRowid, u.id, DARK_PALETTE[4] || u.color, nowIso);
+    return String(info.lastInsertRowid);
+  };
+  const today = Math.floor(Date.now() / 86400000), jm = (m) => today + Math.round(m * 30.4375);
+  const noe = actOf('Développement Noèsis'), jac = actOf('Jacopo (exemple)');
+  const mk = (nom, src, cibles, unite) => ({ nom, donnees: { variables: [], revenu: Rv.nettoyer({ unite: unite || '$', scenarios: [{ id: 's1', nom: '', sources: [Object.assign({ id: 'x1', nom }, src)] }], cibles: cibles || [], vars: {} }) } });
+  const MODELES = [
+    mk('Noèsis (exemple)', { act: noe, f: 1, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, [{ nom: 'Étape', montant: 800, jour: jm(8) }]),
+    mk('Noèsis accélère (exemple)', { act: noe, f: 1, ov: { clients: 20, prix: 40, couts: 600, g: 12 } }, [{ nom: 'Étape', montant: 400, jour: jm(4) }]),
+    mk('Jacopo réduit (exemple)', { act: jac, pts: [[jm(0), 300], [jm(8), 300], [jm(9), 100], [jm(23), 100]] }),
+    mk('Casino (exemple)', { act: null, pts: [[jm(1), 0], [jm(2), 18461], [jm(23), 18461]], decl: jm(8) }),
+    mk('Heures Noèsis (exemple)', { act: noe, pts: [[jm(0), 10], [jm(8), 20], [jm(23), 25]] }, [], 'h')
+  ];
+  let n = 0;
+  MODELES.forEach((m) => {
+    if (db.prepare('SELECT id FROM graph_modeles WHERE userId = ? AND nom = ?').get(u.id, m.nom)) return;
+    db.prepare('INSERT INTO graph_modeles (id, userId, nom, donnees, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)').run(randomUUID(), u.id, m.nom, JSON.stringify(m.donnees), nowIso, nowIso);
+    n++;
+  });
+  if (n) console.log('[modeles-revenu] ' + n + ' modèle(s) d\'exemple créé(s) pour Emilien Staging.');
+  return n;
+}
+
+module.exports = { seedModelesRevenuOnStaging, unlockEmilienOnStaging, deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };

@@ -37,3 +37,11 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .otRegTitle { font-size: 20px; font-weight: 600; color: var(--text); padding: 0 12px; }
 .otMeasure.otLib.otSave { border-radius: 28px; background: var(--purple); color: var(--on-action); font-weight: 600; } /* « Enregistrer » : le violet d'action de .cmpBtn (R35) */
 .otMeasure.otLib.otSave.cmpBtnInactif { background: var(--btn-idle-bg); color: var(--btn-idle-fg); }
+.otLibCard.otLibOn { box-shadow: inset 0 0 0 2px var(--purple); }
+.otLibCard.otLibOff { opacity: .4; cursor: default; }
+.otLibGr svg { display: block; width: 100%; height: 100%; }
+.otRevVar { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; margin-bottom: 8px; gap: 12px; }
+.otRevVar:disabled { opacity: .4; }
+.otRevVarV { color: var(--text-light); }
+.otRevNameBox, .otRev select { width: 100%; margin-bottom: 12px; }
+.otRevQ { font-size: 17px; font-weight: 600; color: var(--text); margin: 0 0 12px; }

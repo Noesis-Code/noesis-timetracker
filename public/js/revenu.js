@@ -10,7 +10,7 @@
   var VARS = { clients: ['Clients au départ', 0, 1000, 1], prix: ['Prix par client et par mois', 0, 500, 1], couts: ['Coûts fixes par mois', 0, 5000, 50], g: ['Croissance par mois', 0, 20, .5] }; // [libellé, min, max, pas]
   var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
   var cle = function (src) { return src && src.act != null ? String(src.act) : 'ext'; };
-  function vide() { return { scenarios: [{ id: 's1', nom: '', sources: [] }], cibles: [], vars: {} }; }
+  function vide() { return { scenarios: [{ id: 's1', nom: '', sources: [] }], cibles: [], vars: {}, unite: '$' }; } // unite : '$' (par semaine) ou 'h' (heures par semaine) ; on ne compare que des modèles de même unité
   function varsDe(rev, src) { var o = { clients: 0, prix: 0, couts: 0, g: 0 }, a = (rev.vars || {})[cle(src)] || {}, v = src.ov || {}; Object.keys(o).forEach(function (k) { if (a[k] != null) o[k] = Number(a[k]); if (v[k] != null) o[k] = Number(v[k]); }); return o; }
   function points(pts, jour) { // interpolation linéaire ; avant le premier point : 0 ; après le dernier : la valeur tenue
     if (!pts || !pts.length || jour < pts[0][0]) return 0;
@@ -25,6 +25,15 @@
   function total(rev, sc, jour, today, seulDeclare) { return sc.sources.reduce(function (a, x) { return a + ((seulDeclare && !declare(x, jour)) ? 0 : valeur(rev, x, jour, today)); }, 0); }
   function atteint(rev, sc, cible, today, jours) { for (var j = today; j <= today + (jours || 3650); j += 7) if (total(rev, sc, j, today) >= cible.montant) return j; return null; } // premier jour (pas d'une semaine) où le total atteint le montant ; null = jamais
   function fin(rev) { var m = 0; rev.scenarios.forEach(function (s) { s.sources.forEach(function (x) { (x.pts || []).forEach(function (p) { m = Math.max(m, p[0]); }); if (x.decl != null) m = Math.max(m, x.decl); }); }); rev.cibles.forEach(function (c) { m = Math.max(m, c.jour); }); return m; }
+  function resoudre(rev, src, k, jour, V, today) { // « Pour atteindre V en ce mois, quelle variable ajuster ? » : la valeur que prendrait la variable k pour que la formule vaille V (par semaine) au jour demandé ; ok = dans les bornes de la variable
+    var v = varsDe(rev, src), t = Math.max(0, (jour - today) / MOIS_J), g = 1 + v.g / 100, A = V * SEM, nv;
+    if (k === 'clients') nv = (A + v.couts) / (v.prix * Math.pow(g, t));
+    else if (k === 'prix') nv = (A + v.couts) / (v.clients * Math.pow(g, t));
+    else if (k === 'couts') nv = v.clients * Math.pow(g, t) * v.prix - A;
+    else { var q = (A + v.couts) / (v.clients * v.prix); nv = t > 0 && q > 0 ? (Math.pow(q, 1 / t) - 1) * 100 : NaN; }
+    var d = VARS[k], st = d[3] < 1 ? d[3] : 1, ok = isFinite(nv) && nv >= d[1] && nv <= d[2]; if (ok) nv = Math.round(nv / st) * st;
+    return { ancien: v[k], nouveau: ok ? nv : null, ok: ok };
+  }
   function pasZoom(spanJ) { return spanJ > 730 ? 91 : spanJ > 240 ? 30 : 7; } // le pas des points suit le zoom horizontal : large = trimestres, moyen = mois, serré = semaines
   function poser(src, ancien, jour, v) { // un point glissé : il quitte son jour d'origine (s'il en avait un) et se pose au jour voulu (jamais deux au même jour)
     var p = (src.pts || []).filter(function (q) { return q[0] !== ancien && q[0] !== jour; });
@@ -33,7 +42,7 @@
   function nouvelId(liste, pre) { var n = 1; while (liste.some(function (x) { return x.id === pre + n; })) n++; return pre + n; }
   function copie(rev, i) { var o = JSON.parse(JSON.stringify(rev.scenarios[i])); o.id = nouvelId(rev.scenarios, 's'); o.nom = ''; return o; }
   function nettoyer(r) { // valide un bloc venu de l'écran ou de Noèsis : formes, bornes, longueurs ; rien d'autre n'est gardé
-    var o = vide(); o.scenarios = []; if (!r || typeof r !== 'object') return o;
+    var o = vide(); o.scenarios = []; if (!r || typeof r !== 'object') return o; o.unite = r.unite === 'h' ? 'h' : '$';
     var txt = function (s, n) { return String(s == null ? '' : s).trim().slice(0, n); };
     (Array.isArray(r.scenarios) ? r.scenarios : []).slice(0, MAX_SC).forEach(function (s, i) {
       var sc = { id: txt(s && s.id, 12) || 's' + (i + 1), nom: txt(s && s.nom, 40), sources: [] };
@@ -53,5 +62,5 @@
     if (!o.scenarios.length) o.scenarios.push({ id: 's1', nom: '', sources: [] });
     return o;
   }
-  return { MOIS_J: MOIS_J, SEM: SEM, VARS: VARS, MAX_SC: MAX_SC, MAX_SRC: MAX_SRC, MAX_CIB: MAX_CIB, vide: vide, varsDe: varsDe, points: points, valeur: valeur, total: total, atteint: atteint, fin: fin, pasZoom: pasZoom, poser: poser, copie: copie, nouvelId: nouvelId, nettoyer: nettoyer, cle: cle, declare: declare };
+  return { MOIS_J: MOIS_J, SEM: SEM, VARS: VARS, MAX_SC: MAX_SC, MAX_SRC: MAX_SRC, MAX_CIB: MAX_CIB, vide: vide, varsDe: varsDe, points: points, valeur: valeur, total: total, atteint: atteint, fin: fin, pasZoom: pasZoom, resoudre: resoudre, poser: poser, copie: copie, nouvelId: nouvelId, nettoyer: nettoyer, cle: cle, declare: declare };
 });

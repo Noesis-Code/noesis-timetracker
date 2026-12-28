@@ -373,9 +373,9 @@
     var vis = lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
-    if (isCH() && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (!st.model && (px < pL || px > xR) || !(p.own > 0)) return; /* un modèle a un horizon fini : l'échelle verticale prend toute sa série */ if (st.cstyle === 'B' && !st.model) { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (revM()) { vm2 = Math.max(vm2, revCibleMax(), 1000); var vng = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { if (p.own < 0) vng = Math.max(vng, -p.own); }); }); revD().cibles.forEach(function (g) { if (g.montant < 0) vng = Math.max(vng, -g.montant); }); st.vng = vng * 1.08; } else st.vng = 0; if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
+    if (isCH() && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (!st.model && (px < pL || px > xR) || !(p.own > 0)) return; /* un modèle a un horizon fini : l'échelle verticale prend toute sa série */ if (st.cstyle === 'B' && !st.model) { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (revAny()) { vm2 = Math.max(vm2, revCibleMax(), revUnit() === 'h' ? 10 : 1000); var vng = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { if (p.own < 0) vng = Math.max(vng, -p.own); }); }); if (revD()) revD().cibles.forEach(function (g) { if (g.montant < 0) vng = Math.max(vng, -g.montant); }); st.vng = vng * 1.08; } else st.vng = 0; if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
     if (isCH() && st.vfix > 0) vEff = st.vfix;
-    var ng = revM() ? (st.vng || 0) : 0; vEff += ng; // valeurs négatives : l'axe s'étend sous le 0
+    var ng = revAny() ? (st.vng || 0) : 0; vEff += ng; // valeurs négatives : l'axe s'étend sous le 0
     geoV = vEff - ng;
     if (st.param === 'chrono' && !st.model) { var mn = ysMin(); if (st.ys < mn) { st.ys = ys = mn; st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); } } // un changement de fréquence ne laisse jamais l'axe au-dessus des heures réelles d'une case
     var yo = st.yo, ppd = ys * (y0 - yTop) / vEff, ybn = ng * ppd; // pixels par unité de valeur ; yb : hauteur sous le 0
@@ -534,7 +534,7 @@
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
-    if (CH && revM()) o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span } });
+    if (CH && revAny()) o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span } });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
       var cd = Math.round(dayAt(cl(st.cross.x, pL, xR))), cxp = pos(cd), cyp = cl(st.cross.y, yTop, Lc), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
       var dl = new Date((st.today + cd) * DAY).toLocaleDateString(lg, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dw = dl.length * 6 + 14, dx = cl(cxp, pL + dw / 2, W - dw / 2);
@@ -745,7 +745,7 @@
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
     st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
     var bib = kind === 'par' || kind === 'mod'; sheet.classList.toggle('otBib', kind === 'par' || kind === 'mod'); bibN(bib); if (!bib) bibBar(null); // la Bibliothèque monte aux 3/4 de l'écran et porte le N flottant (seulement elle)
-    dim.classList.toggle('otDimClear', kind === 'mod'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
+    dim.classList.toggle('otDimClear', kind === 'mod' || kind === 'ask'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
     nodes.forEach(function (n) { shBody.appendChild(n); }); if (bib) shBody.appendChild(bibDock()); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
     if (!sheet.classList.contains('on')) st.sheetAt = Date.now();
@@ -806,7 +806,7 @@
     }, 300);
   }
   function discReset() { if (disc && disc.open) { if (disc.page >= 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
-  function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
+  function closeSheet() { if (st.sheet === 'ask' && st.rev && st.rev.pend) { st.rev.pend = null; kick(); } discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
@@ -948,31 +948,42 @@
   function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
   // ---------- Scénarios de revenu (27 déc. 2026) : le modèle fournit des lignes (une par source, ou une par scénario) au moteur existant ; ce bloc n'ajoute que les cibles, les noms au bout des lignes et les points glissables ----------
   var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revDrag = null, revTm = 0, lastTap = null;
-  function rv() { return st.rev || (st.rev = { sc: 0, src: null, vue: 'D' }); }
-  function revM() { var l = st.model || []; for (var i = 0; i < l.length; i++) if (l[i].donnees && l[i].donnees.revenu) return l[i]; return null; }
+  function rv() { return st.rev || (st.rev = { sc: 0, src: null }); }
+  function revL() { return (st.model || []).filter(function (m) { return m.donnees && m.donnees.revenu; }); } // les modèles de revenu choisis dans la Bibliothèque
+  function revAny() { return revL().length > 0; }
+  function revM() { var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
+  function revUnit() { var l = revL(); return l.length && l[0].donnees.revenu.unite === 'h' ? 'h' : '$'; }
   function revD() { var m = revM(); return m ? m.donnees.revenu : null; }
   function revSc() { var r = revD(); if (!r) return null; var v = rv(); v.sc = cl(v.sc, 0, r.scenarios.length - 1); return r.scenarios[v.sc]; }
   function revSrc() { var s = revSc(); if (!s) return null; var id = rv().src; for (var i = 0; i < s.sources.length; i++) if (s.sources[i].id === id) return s.sources[i]; return s.sources[0] || null; }
+  function revActNom(x) { var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0]; return a ? a.name : tr('Activité'); }
   function revCol(x) { if (x.act == null) return REV_GRIS; var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0]; return (a && a.color) || 'var(--purple)'; }
   function revNomSc(s, i) { return s.nom || tr('Scénario') + ' ' + (i + 1); }
   function revStyle(L) { return (L.dash ? ';stroke-dasharray:' + L.dash : '') + (L.w ? ';stroke-width:' + L.w : '') + (L.op != null ? ';opacity:' + L.op : ''); }
   function revCibleMax() { var r = revD(), m = 0; if (r) r.cibles.forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function revenuInto(by) {
-    var r = revD(), v = rv(), td = st.today, end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), D = v.vue !== 'C';
-    function lane(id, name, col, f, x) { var pts = []; for (var d = 0; d <= end; d += 7) pts.push({ y: 0, d: d, own: f(td + d), id: null }); by[id] = Object.assign({ id: id, name: name, color: col, ann: {}, pr: pts, tot: pts.length, kind: 'mod' }, x || {}); }
-    if (D) {
-      var sc = revSc(), sel = revSrc(), ne = 0;
-      sc.sources.forEach(function (x) {
-        var col = revCol(x), dash = x.act == null ? REV_TIRETS[ne++ % 4] : '', on = sel && sel.id === x.id;
-        lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || '' });
-        if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 });
-      });
-      if (sc.sources.length > 1) lane('rvt', tr('Total'), REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3 });
-    } else r.scenarios.forEach(function (s, i) { var on = i === v.sc; lane('rvc' + s.id, revNomSc(s, i), on ? 'var(--text)' : REV_GRIS, function (j) { return RVU.total(r, s, j, td); }, { dash: REV_TIRETS[i % 4], w: on ? 2.4 : 2, lab: revNomSc(s, i) }); });
+    var td = st.today, L = revL(), un = L.length === 1;
+    function lane(id, name, col, f, x, end) { var pts = []; for (var d = 0; d <= end; d += 7) pts.push({ y: 0, d: d, own: f(td + d), id: null }); by[id] = Object.assign({ id: id, name: name, color: col, ann: {}, pr: pts, tot: pts.length, kind: 'mod' }, x || {}); }
+    var ne = {};
+    L.forEach(function (m, mi) {
+      var r = m.donnees.revenu, v = rv(), end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), sc = un ? revSc() : r.scenarios[0], sel = un ? revSrc() : null;
+      if (un) {
+        sc.sources.forEach(function (x) {
+          var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
+          lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: m.nom || x.nom || '' }, end);
+          if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 }, end);
+        });
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3 }, end);
+      } else {
+        var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS, key = x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0);
+        ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
+        lane('rm' + mi + '_' + (m.id || 'n'), m.nom || tr('Modèle'), col, function (j) { return RVU.total(r, sc, j, td, true); }, { dash: REV_TIRETS[k % 4], w: 2.4, lab: m.nom || '' }, end);
+      }
+    });
   }
   function revOverlay(c) { // cibles (pointillé jaune + nom), noms au bout des lignes, points glissables de la source choisie : au-dessus du tracé, jamais grisés
     var r = revD(), o = '', rows = chRows(c.c, true), td = st.today, y, y00 = c.yS(0); if (y00 >= c.yT && y00 <= c.Lc) o += '<line x1="' + c.pL + '" y1="' + y00 + '" x2="' + c.xR + '" y2="' + y00 + '" style="stroke:var(--text)" stroke-width="1.2" opacity=".55"/>';
-    r.cibles.forEach(function (g, i) {
+    (r ? r.cibles : []).forEach(function (g, i) {
       y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return;
       o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="1.2" stroke-dasharray="5 4"/><text x="' + (c.pL + 4) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc((g.nom || tr('Cible')) + ' · ' + hh(g.montant)) + '</text>';
     });
@@ -981,7 +992,8 @@
       var yy = c.yS(last.v[k] || 0); if (yy < c.yT || yy > c.Lc) return;
       o += '<text x="' + (c.xR - 4) + '" y="' + (yy - 6) + '" style="fill:' + esc(Lk.L.color || '') + '" font-size="10" text-anchor="end">' + esc(Lk.L.lab) + '</text>';
     });
-    var x = rv().vue !== 'C' && rv().edit ? revSrc() : null;
+    var x = r && rv().edit ? revSrc() : null;
+    if (x && x.f) { var pe = rv().pend, hj = pe ? pe.j : (rv().hj || st.today + Math.round(8 * 30.4375)), hv = pe ? pe.V : RVU.valeur(r, x, hj, td); o += '<line x1="' + c.pos(hj - td) + '" y1="' + c.yS(hv) + '" x2="' + c.pos(hj - td) + '" y2="' + c.yS(0) + '" style="stroke:' + esc(revCol(x)) + '" stroke-dasharray="3 4" opacity=".6"/><circle cx="' + c.pos(hj - td) + '" cy="' + c.yS(hv) + '" r="8" style="fill:' + esc(revCol(x)) + '" stroke-width="2" class="otRevPt"/><circle data-h="f" cx="' + c.pos(hj - td) + '" cy="' + c.yS(hv) + '" r="24" fill="transparent" style="cursor:grab"/>'; }
     if (x && !x.f) revGrille(c).forEach(function (h) { o += '<circle cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="7" style="fill:' + esc(revCol(x)) + '" stroke-width="2" class="otRevPt"/><circle data-h="' + h.j + '" cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="22" fill="transparent" style="cursor:grab"/>'; });
     return o;
   }
@@ -991,37 +1003,49 @@
     for (var d = Math.ceil(lo / pas) * pas; d <= hi && out.length < 80; d += pas) { var near = false; (x.pts || []).forEach(function (p) { if (Math.abs(p[0] - td - d) < pas / 2) near = true; }); if (!near) out.push({ j: td + d, d: d, v: RVU.valeur(r, x, td + d, td) }); }
     return out;
   }
-  function revDragStart(h) { if (!rv().edit) return false; var x = revSrc(); if (!x || x.f) return false; var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
+  function revDragStart(h) { if (!rv().edit) return false; var x = revSrc(); if (!x) return false; if (x.f) { if (h !== 'f') return false; revDrag = { f: 1 }; st.vfix = st.vfix || geoV * 1.0; return true; } var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
   function revDragMove(px, py) {
     if (!revDrag) return; var pas = RVU.pasZoom(Math.exp(st.ls)), d = Math.max(0, Math.round(dayAt(px) / pas) * pas), v = (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd;
+    if (revDrag.f) { rv().pend = { j: st.today + Math.round(Math.round(d / 30.4375) * 30.4375), V: Math.round(v / 10) * 10 }; revTouch(false); return; } // formule : le point suit le doigt, rien ne change avant la réponse
     RVU.poser(revDrag.x, revDrag.cur, st.today + d, v); revDrag.cur = st.today + d; revTouch(false);
   }
-  function revDragEnd() { if (!revDrag) return; revDrag = null; revTouch(true); revPanel(); }
+  function revDragEnd() { if (!revDrag) return; var f = revDrag.f; revDrag = null; revTouch(true); if (f && rv().pend) revAsk(); else revPanel(); }
+  function revAsk() { // « Pour atteindre X en <mois>, quelle variable ajuster ? » : chaque variable avec son ancienne valeur → la nouvelle (calculée par la formule) ; rien n'est gardé avant « Enregistrer »
+    var m = revM(), x = revSrc(), r = revD(), p = rv().pend; if (!m || !x || !x.f || !p) return;
+    var nodes = [el('div', 'otNote', tr('Choisissez-en une : Noèsis calcule la nouvelle valeur. Rien n’est gardé avant « Enregistrer ».'))];
+    Object.keys(RVU.VARS).forEach(function (k) {
+      var q = RVU.resoudre(r, x, k, p.j, p.V, st.today), fm = function (n) { return k === 'g' ? String(n).replace('.', ',') + ' %' : k === 'clients' ? String(n) : n + ' $'; };
+      var b = el('button', 'otRevChip otRevVar'); b.type = 'button'; b.disabled = !q.ok; b.appendChild(el('span', 'otRevVarN', tr(RVU.VARS[k][0]))); b.appendChild(el('span', 'otRevVarV', fm(q.ancien) + ' → ' + (q.ok ? fm(q.nouveau) : tr('impossible'))));
+      b.addEventListener('click', function () { x.ov = x.ov || {}; x.ov[k] = q.nouveau; rv().hj = p.j; rv().pend = null; closeSheet(); revTouch(true); revPanel(); }); nodes.push(b);
+    });
+    nodes.unshift(el('div', 'otRevQ', tr('Pour atteindre') + ' ' + p.V + ' ' + (revUnit() === 'h' ? 'h' : '$') + ' / ' + tr('sem.') + ' ' + tr('en') + ' ' + new Date(p.j * DAY).toLocaleDateString('fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + ', ' + tr('quelle variable ajuster ?'))); showSheet('ask', '', nodes, null);
+  }
   function revPick(x, y) { // toucher une ligne la choisit ; le panneau se déroule en dessous
-    if (!revM() || rv().vue === 'C' || st.cstyle === 'B') return false;
+    if (!revM() || st.cstyle === 'B') return false;
     var best = null, bd = 22; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
     if (best == null) { if (rv().edit && !revDirty()) { rv().edit = false; revBtn(); kick(); } return false; } var now = Date.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y }; rv().src = best; if (dbl) rv().edit = true; revTouch(true); revPanel(); return true; // double-tap sur une ligne : mode modification (les points deviennent glissables)
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
-  function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) { m.id = res.id; st.modeles = st.modeles || []; if (!st.modeles.some(function (z) { return z.id === m.id; })) st.modeles.push(m); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
-  function revNew() { closeAll(); var n = (st.modeles || []).filter(function (z) { return z.donnees && z.donnees.revenu; }).length + 1; st.rev = { sc: 0, src: null, vue: 'D' }; scPut({ id: null, nom: tr('Revenu') + ' ' + n, donnees: { variables: [], revenu: RVU.vide() } }); kick(); }
-  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = JSON.stringify(m.donnees.revenu); rv().edit = false; } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
-  function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) m.donnees.revenu = JSON.parse(st.revSnap); } // sans « Enregistrer », rien n'est gardé
-  function revDirty() { var m = revM(); return !!m && st.revSnap != null && JSON.stringify(m.donnees.revenu) !== st.revSnap; }
+  function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
+  function revNew() { closeAll(); var n = (st.modeles || []).filter(function (z) { return z.donnees && z.donnees.revenu; }).length + 1; st.rev = { sc: 0, src: null }; var rr = RVU.vide(), td = st.today; rr.scenarios[0].sources.push({ id: 'x1', nom: '', act: null, pts: [[td, 100], [td + 365, 100]] }); (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); scPut({ id: null, nom: tr('Revenu') + ' ' + n, donnees: { variables: [], revenu: rr } }); kick(); }
+  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); rv().edit = false; } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
+  function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu]); }
+  function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
+  function revDirty() { var m = revM(); return !!m && st.revSnap != null && revSnapOf(m) !== st.revSnap; }
   function revBtn() { // pendant une modification, « Bibliothèque » devient « Enregistrer » (R35 : grisé tant que rien n'a changé, violet dès le premier changement)
     if (!pill) return; var on = !!revM() && (rv().edit || revDirty()), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
     if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
     if (disc && disc.open && disc.page === 2 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !revDirty()); }
   }
-  function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = JSON.stringify(m.donnees.revenu); rv().edit = false; revSaveNow(m); revBtn(); kick(); }
+  function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); rv().edit = false; revSaveNow(m); revBtn(); kick(); }
   if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, edit: function (on) { rv().edit = on; revBtn(); }, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
-  function modUnit() { if (revM()) return '$ / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }
+  function modUnit() { if (revAny()) return revUnit() + ' / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }
   function modelInto(by) {
     var SC = TMT.scenarios;
     (st.model || []).forEach(function (m, mi) {
-      var md = m.donnees || {}; if (md.revenu) { if (m === revM()) revenuInto(by); return; } var base = SC.baseDe(m), hz = 24 * SC.BASE_J[base], rel = md.relation != null && String(md.relation).trim() !== '', plusieurs = st.model.length > 1;
+      var md = m.donnees || {}; if (md.revenu) { if (m === revL()[0]) revenuInto(by); return; } var base = SC.baseDe(m), hz = 24 * SC.BASE_J[base], rel = md.relation != null && String(md.relation).trim() !== '', plusieurs = st.model.length > 1;
       SC.liste(m).forEach(function (x, i) {
         var pts = [];
         if (rel) { var rr = SC.courbePas(m, i, { pasJ: SC.BASE_J[st.scale], uJ: SC.BASE_J[base], dLo: 0, dHi: hz, max: 500, aff: st.scale }); if (!rr.pts) return; rr.pts.forEach(function (q) { if (q.v != null && q.d <= hz + 1e-6) pts.push({ y: 0, d: Math.round(q.d), own: q.v, id: null }); }); }
@@ -1069,10 +1093,23 @@
     return out;
   }
   function curVal(r) { var d = st.draft[st.vparam]; return d && d[r.o.id] != null ? d[r.o.id] : r.v0; }
-  function modNodes() { // la Bibliothèque : deux sections, « Analyse » (aucune case de scénario remplie) puis « Prévision » ; cartes carrées, deux par ligne (mini-graphique, titre, nombre de scénarios)
-    var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, grp = { analyse: [], prevision: [] };
+  function revMini(m) { // petit tracé d'un modèle de revenu : 24 mois de sa ligne (calcul local, jamais une saisie)
+    var r = m.donnees.revenu, sc = r.scenarios[0], td = st.today, v = [], lo = 0, hi = 1, i, d;
+    for (i = 0; i <= 24; i++) { var q = RVU.total(r, sc, td + Math.round(i * 30.4375), td, true); v.push(q); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+    var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS; d = v.map(function (q, k) { return (k ? 'L' : 'M') + (k * 100 / 24).toFixed(1) + ' ' + (52 - (q - lo) / (hi - lo) * 48).toFixed(1); }).join('');
+    return '<svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke-width="2.4" vector-effect="non-scaling-stroke" style="stroke:' + esc(col) + '"/></svg>';
+  }
+  function revToggle(m) { // choisir / retirer un modèle de revenu : 1 choisi = modification, 2 ou plus = comparaison (même unité) ; changer de sélection annule le brouillon
+    var on = (st.scenes || []).some(function (x) { return scIs(x, m); });
+    (st.scenes || []).filter(function (x) { return !(x.donnees && x.donnees.revenu); }).forEach(scDrop);
+    if (on) scDrop(m); else scPut(JSON.parse(JSON.stringify(m)));
+    st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick(); parSheet();
+  }
+  function modNodes() { // la Bibliothèque : d'abord les modèles d'avant (cartes carrées, deux par ligne), puis les modèles de revenu TRIÉS PAR UNITÉ ; une fois un modèle choisi, ceux d'une autre unité sont grisés
+    var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, grp = { analyse: [], prevision: [] }, ru = { '$': [], h: [] };
     (st.modeles || []).forEach(function (m) {
       if (q && norm(m.nom).indexOf(q) < 0) return;
+      if (m.donnees && m.donnees.revenu) { ru[m.donnees.revenu.unite === 'h' ? 'h' : '$'].push(m); return; }
       var prev = (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; });
       grp[prev ? 'prevision' : 'analyse'].push(m);
     });
@@ -1080,9 +1117,21 @@
     grp.analyse.concat(grp.prevision).forEach(function (m) {
       var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
       card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'scénario' : 'scénarios')));
-      card.addEventListener('click', function () { if (m.donnees && m.donnees.revenu) { afficherModele(JSON.parse(JSON.stringify(m))); return; } modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
+      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
     });
     if (g.children.length) n.push(g);
+    var cur = revAny() ? revUnit() : null;
+    ['$', 'h'].forEach(function (u) {
+      if (!ru[u].length) return; n.push(el('div', 'otSub', tr(u === 'h' ? 'Heures par semaine' : '$ par semaine')));
+      var gg = el('div', 'otLibGrid');
+      ru[u].forEach(function (m) {
+        var card = el('button', 'otLibCard'), gr = el('span', 'otLibGr'), on = (st.scenes || []).some(function (x) { return scIs(x, m); }), off = !!cur && cur !== u, x0 = m.donnees.revenu.scenarios[0].sources[0];
+        card.type = 'button'; gr.innerHTML = revMini(m); card.disabled = off; card.classList.toggle('otLibOn', on); card.classList.toggle('otLibOff', off); card.setAttribute('aria-pressed', on ? 'true' : 'false');
+        card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', off ? tr('autre unité') : x0 && x0.act != null ? revActNom(x0) : tr('Externe')));
+        card.addEventListener('click', function () { revToggle(m); }); gg.appendChild(card);
+      });
+      n.push(gg);
+    });
     if (!n.length) n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;
   }
