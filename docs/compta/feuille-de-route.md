@@ -34,7 +34,7 @@ Ordre qui tient compte des dépendances.
 - [x] T03 · Écriture de journal manuelle (27 déc., staging)
 - [x] T04 · Soldes de départ (après T02 et T03) (27 déc., staging)
 - [x] T05 · Bilan comptable (après T04) (27 déc., staging)
-- [ ] T06 · Rapprochement bancaire par CSV (après T02)
+- [x] T06 · Rapprochement bancaire par CSV (après T02) (27 déc., staging)
 - [ ] T07 · Accès comptable en lecture seule
 - [ ] T08 · Paiements partiels et acomptes
 - [ ] T09 · Notes de crédit (après T08)

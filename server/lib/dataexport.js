@@ -398,6 +398,7 @@ function buildUserExport(userId) {
     recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],
     budgets: has('compta_budgets') ? rows('SELECT activityId, month, account, cents FROM compta_budgets WHERE userId = ? ORDER BY activityId, month, account', userId) : [],
     accounts: has('compta_accounts') ? rows('SELECT activityId, number, name, type, hidden, createdAt FROM compta_accounts WHERE userId = ? ORDER BY activityId, number', userId) : [], // plan comptable personnalisé (T02)
+    bankLines: has('compta_bank_lines') ? rows('SELECT id, activityId, date, amount, label, fingerprint, status, entryId, importedAt FROM compta_bank_lines WHERE userId = ? ORDER BY activityId, id', userId) : [], // rapprochement bancaire (T06) : lignes normalisées, jamais le CSV brut
     costMarks: has('compta_cost_marks') ? rows('SELECT activityId, account, kind FROM compta_cost_marks WHERE userId = ? ORDER BY activityId, account', userId) : [],
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.
     receipts: has('compta_receipts') ? rows('SELECT activityId, entryId, fileName, mimeType, size, createdAt, data FROM compta_receipts WHERE userId = ? ORDER BY entryId', userId).map((r) => ({ activityId: r.activityId, entryId: r.entryId, fileName: r.fileName, mimeType: r.mimeType, size: r.size, createdAt: r.createdAt, dataBase64: Buffer.from(r.data).toString('base64') })) : [],

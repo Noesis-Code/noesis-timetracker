@@ -313,7 +313,8 @@
     var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); // T02 : accès discret, en bas du Journal
     var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
     var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
-    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(pc); box.appendChild(foot);
+    var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
+    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); foot.appendChild(pc); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -441,12 +442,12 @@
       return readUrl(blob).then(function (u) { return { dataUrl: u, fileName: name, mimeType: out, size: blob.size, preview: out.indexOf('image/') === 0 ? URL.createObjectURL(blob) : '' }; });
     });
   }
-  function importBtn(label, onFile) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture
+  function importBtn(label, onFile, accept) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture
     var btn = el('button', 'cmpBtn cmpBtnIdle comptaImportBtn'); btn.type = 'button';
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M6 4h12M12 20V8M7 13l5-5 5 5'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
     svg.appendChild(path); btn.appendChild(svg); btn.appendChild(el('span', null, tr(label)));
-    var inp = el('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
+    var inp = el('input'); inp.type = 'file'; inp.accept = accept || 'image/*,application/pdf'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
     btn.addEventListener('click', function () { inp.click(); });
     inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; inp.value = ''; if (f) onFile(f, btn); });
     var w = el('div', 'comptaImport'); w.appendChild(btn); w.appendChild(inp); return w;
@@ -659,6 +660,128 @@
       call('POST', '/api/compta/manual-entries', { activityId: S.act, date: F.date, label: F.label.trim(), lines: F.lines.map(function (l) { return { account: l.account, debit: toCents(l.debit) || 0, credit: toCents(l.credit) || 0 }; }) })
         .then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
+  }
+
+  // ---------- Rapprochement bancaire (T06, 27 déc. 2026) : relevé CSV lu ICI (FileReader, rien n'est gardé dans le navigateur) puis envoyé à notre serveur ; correspondances PROPOSÉES, chaque ligne validée à la main ----------
+  var MAX_CSV = 1048576;
+  function readCsv(f) { // UTF-8, sinon Windows-1252 (relevés de banques québécoises) : décodage local
+    return new Promise(function (ok, ko) {
+      var r = new FileReader(); r.onerror = function () { ko(new Error(tr('Fichier illisible.'))); };
+      r.onload = function () { var b = r.result; try { ok(new TextDecoder('utf-8', { fatal: true }).decode(b)); } catch (e) { ok(new TextDecoder('windows-1252').decode(b)); } };
+      r.readAsArrayBuffer(f);
+    });
+  }
+  function signed(c) { return (c > 0 ? '+' : '') + money(c); }
+  function openBank() {
+    if (S.act == null) return;
+    var act = S.act, q = '?activityId=' + encodeURIComponent(act), tab = 'nouvelle', seq = 0;
+    var m = modal(tr('Rapprochement bancaire')), facts = el('div', 'comptaFacts'), note = el('p', 'comptaDetailSub', tr('L’écart compare les mouvements importés au journal (compte 1010 Banque) : il ne remplace pas un relevé de solde officiel. Chaque ligne est validée par vous.'));
+    var msg = el('p', 'msg comptaMsg'), result = el('div', 'comptaFormFields'), segBox = el('div'), listBox = el('div', 'comptaFormFields');
+    m.body.appendChild(facts); m.body.appendChild(note);
+    m.body.appendChild(importBtn('Importer un relevé CSV', function (f, btn) {
+      msg.textContent = ''; result.textContent = '';
+      if (f.size > MAX_CSV) { msg.textContent = tr('Ce fichier est trop gros (1 Mo au plus).'); return; }
+      btn.disabled = true;
+      readCsv(f).then(function (txt) { return call('POST', '/api/compta/bank/import', { activityId: act, csv: txt }); }).then(function (r) {
+        btn.disabled = false;
+        result.appendChild(el('p', 'comptaDetailSub', r.added + ' ' + tr(r.added > 1 ? 'lignes ajoutées' : 'ligne ajoutée') + ' · ' + r.duplicates + ' ' + tr(r.duplicates > 1 ? 'déjà présentes' : 'déjà présente') + ' · ' + r.invalidCount + ' ' + tr(r.invalidCount > 1 ? 'invalides' : 'invalide')));
+        r.invalid.slice(0, 10).forEach(function (x) { result.appendChild(el('p', 'comptaWarn', tr('Ligne') + ' ' + x.line + ' : ' + tr(x.reason))); });
+        if (r.invalidCount > 10) result.appendChild(el('p', 'comptaWarn', '… ' + (r.invalidCount - 10) + ' ' + tr('autres')));
+        tab = 'nouvelle'; return refresh();
+      }).catch(function (e) { btn.disabled = false; msg.textContent = e.message; });
+    }, '.csv,.txt,text/csv,text/plain'));
+    m.body.appendChild(result); m.body.appendChild(msg); m.body.appendChild(segBox); m.body.appendChild(listBox);
+    function paintFacts(sm) {
+      facts.textContent = '';
+      function row(k, v, strong) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(k))); r.appendChild(el('b', null, v)); if (strong) r.classList.add('strong'); facts.appendChild(r); }
+      row('Solde Banque au journal', money(sm.ledger)); row('Lignes importées', money(sm.statement));
+      row('Écart', sm.gap == null ? '—' : sm.gap === 0 ? money(0) + ' ✓' : money(sm.gap), true);
+    }
+    function paintSeg(sm) {
+      segBox.textContent = '';
+      var seg = el('div', 'cmpSeg comptaFilters'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Filtre'));
+      [['nouvelle', 'Nouvelles'], ['rapprochee', 'Rapprochées'], ['ignoree', 'Ignorées']].forEach(function (f) {
+        var b = el('button', tab === f[0] ? 'on' : '', tr(f[1])); b.type = 'button'; b.setAttribute('aria-pressed', tab === f[0] ? 'true' : 'false');
+        b.addEventListener('click', function () { tab = f[0]; refresh(); }); seg.appendChild(b);
+      });
+      segBox.appendChild(seg);
+    }
+    function act1(l, name, body) { msg.textContent = ''; return call('POST', '/api/compta/bank/lines/' + l.id + '/' + name, Object.assign({ activityId: act }, body || {})).then(function () { return refresh(); }, function (e) { msg.textContent = e.message; }); }
+    function lineRow(l) {
+      var r = el('div', 'comptaLine comptaPlanRow cmpSepRow'), main = el('span', 'comptaLineMain');
+      main.appendChild(el('b', null, l.label)); main.appendChild(el('span', 'comptaLineSub', dayLabel(l.date) + ' · ' + signed(l.amount))); r.appendChild(main);
+      if (l.status === 'nouvelle') {
+        l.candidates.forEach(function (k) {
+          var c = el('span', 'comptaLineMain'); c.appendChild(el('span', 'comptaLineSub', tr('Écriture proposée') + ' : ' + k.label + ' · ' + shortDay(k.date) + ' · ' + signed(k.amount)));
+          r.appendChild(c); var rb = el('button', 'cmpBtn', tr('Rapprocher')); rb.type = 'button'; rb.addEventListener('click', function () { rb.disabled = true; act1(l, 'match', { entryId: k.id }); }); r.appendChild(rb);
+        });
+        var acts = el('div', 'cbActions'), cr = el('button', 'cmpBtn cmpBtnIdle', tr('Créer la saisie')), ig = el('button', 'cmpBtn cmpBtnIdle', tr('Ignorer'));
+        cr.type = ig.type = 'button'; cr.addEventListener('click', function () { openCreate(l); }); ig.addEventListener('click', function () { ig.disabled = true; act1(l, 'ignore'); });
+        acts.appendChild(cr); acts.appendChild(ig); r.appendChild(acts);
+      } else {
+        if (l.entry) r.appendChild(el('span', 'comptaLineSub', tr('Écriture liée') + ' : ' + l.entry.label + ' · ' + shortDay(l.entry.date)));
+        var b = el('button', 'cmpBtn cmpBtnIdle', tr(l.status === 'rapprochee' ? 'Dé-rapprocher' : 'Rétablir')); b.type = 'button';
+        b.addEventListener('click', function () { b.disabled = true; act1(l, l.status === 'rapprochee' ? 'unmatch' : 'restore'); }); r.appendChild(b);
+      }
+      return r;
+    }
+    function refresh() {
+      var n = ++seq;
+      return Promise.all([call('GET', '/api/compta/bank/summary' + q), call('GET', '/api/compta/bank/lines' + q + '&status=' + tab)]).then(function (r) {
+        if (n !== seq) return;
+        paintFacts(r[0]); paintSeg(r[0]); listBox.textContent = '';
+        if (!r[1].length) { listBox.appendChild(el('p', 'comptaEmpty', tr(tab === 'nouvelle' ? 'Aucune ligne à traiter.' : 'Aucune ligne.'))); return; }
+        var card = el('div', 'comptaList cmpGlass'); r[1].forEach(function (l) { card.appendChild(lineRow(l)); }); listBox.appendChild(card);
+      }, function (e) { msg.textContent = e.message; });
+    }
+    // Créer la saisie manquante : mini-formulaire dans une fenêtre ; le montant est celui de la ligne (jamais modifiable), la date celle du relevé ; une sortie en charge / achat est payée le jour même
+    function openCreate(l) {
+      var out = l.amount < 0, F = { type: out ? 'chg' : 'man', supplier: l.label.slice(0, 80), category: '', taxMode: '', account: '', label: l.label.slice(0, 80) };
+      var w = modal(tr('Créer la saisie')), b = el('div', 'comptaFormFields'), wm = el('p', 'msg comptaMsg'), save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')), accts = [];
+      save.type = 'button'; save.disabled = true; w.body.appendChild(b); w.body.appendChild(wm);
+      function missing() {
+        var x = [];
+        if (F.type === 'man') { if (!F.account) x.push('compte'); if (!F.label.trim()) x.push('libellé'); }
+        else { if (!F.supplier.trim()) x.push('fournisseur'); if (!F.category) x.push('catégorie'); if (!F.taxMode) x.push('taxes'); }
+        return x.length ? tr('Il manque') + ' : ' + x.map(tr).join(', ') : '';
+      }
+      function refreshSave() { var x = missing(); save.textContent = x || tr('Enregistrer'); save.disabled = !!x; save.classList.toggle('cmpBtnInactif', !!x); }
+      function select(label, options, get, set) {
+        var f = el('label', 'comptaField'), s = el('select'); f.appendChild(el('span', 'comptaFieldLabel', tr(label)));
+        var o0 = el('option', null, tr('Choisir')); o0.value = ''; s.appendChild(o0);
+        options.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; s.appendChild(x); });
+        s.value = get(); s.addEventListener('change', function () { set(s.value); refreshSave(); }); f.appendChild(s); return f;
+      }
+      function input(label, get, set) { var f = el('label', 'comptaField'), i = el('input'); i.type = 'text'; i.maxLength = 80; i.autocomplete = 'off'; i.value = get(); i.addEventListener('input', function () { set(i.value); refreshSave(); }); f.appendChild(el('span', 'comptaFieldLabel', tr(label))); f.appendChild(i); return f; }
+      function paint() {
+        b.textContent = '';
+        b.appendChild(el('p', 'comptaDetailSub', dayLabel(l.date) + ' · ' + signed(l.amount) + ' · ' + tr('montant et date du relevé')));
+        if (out) {
+          var seg = el('div', 'cmpSeg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', tr('Type'));
+          [['chg', 'Charge'], ['ach', 'Achat'], ['man', 'Autre']].forEach(function (o) { var x = el('button', F.type === o[0] ? 'on' : '', tr(o[1])); x.type = 'button'; x.setAttribute('aria-pressed', F.type === o[0] ? 'true' : 'false'); x.addEventListener('click', function () { F.type = o[0]; F.category = ''; paint(); }); seg.appendChild(x); });
+          b.appendChild(seg);
+        }
+        if (F.type === 'man') {
+          b.appendChild(select('Compte', accts.map(function (a) { return [a.number, a.number + ' ' + tr(a.name)]; }), function () { return F.account; }, function (v) { F.account = v; }));
+          b.appendChild(input('Libellé', function () { return F.label; }, function (v) { F.label = v; }));
+          b.appendChild(el('p', 'comptaDetailSub', tr(out ? 'Écriture : débit du compte choisi, crédit 1010 Banque.' : 'Écriture : débit 1010 Banque, crédit du compte choisi.')));
+        } else {
+          b.appendChild(input('Fournisseur', function () { return F.supplier; }, function (v) { F.supplier = v; }));
+          b.appendChild(select('Catégorie', (CATS[F.type] || []).map(function (a) { return [a, a + ' ' + tr(CAT[a] || ACC[a] || a)]; }), function () { return F.category; }, function (v) { F.category = v; }));
+          b.appendChild(select('Taxes', TAXES.map(function (t) { return [t[0], tr(t[1])]; }), function () { return F.taxMode; }, function (v) { F.taxMode = v; }));
+          b.appendChild(el('p', 'comptaDetailSub', tr('Le montant du relevé est le total payé, taxes comprises ; la saisie est payée à la date du relevé.')));
+        }
+        refreshSave();
+      }
+      call('GET', '/api/compta/accounts' + q).then(function (d) { applyPlan(d); accts = d.accounts.filter(function (a) { return !a.hidden && a.number !== '1010'; }).sort(function (x, y) { return x.number < y.number ? -1 : 1; }); paint(); }, function (e) { wm.textContent = e.message; });
+      w.body.appendChild(save); TMT.ui.dockEnregistrer(save, w.veil); // R50
+      save.addEventListener('click', function () {
+        save.disabled = true; wm.textContent = '';
+        var body = F.type === 'man' ? { type: 'man', account: F.account, label: F.label.trim() } : { type: F.type, supplier: F.supplier.trim(), category: F.category, taxMode: F.taxMode };
+        call('POST', '/api/compta/bank/lines/' + l.id + '/create-entry', Object.assign({ activityId: act }, body)).then(function () { w.close(); load(); return refresh(); }, function (e) { wm.textContent = e.message; refreshSave(); });
+      });
+    }
+    refresh();
   }
 
   // ---------- Soldes de départ (T04, 27 déc. 2026) : date de début + solde de chaque compte de bilan ; le serveur calcule le Capital (3000) et refuse tout le reste. Une seule écriture active : sinon lecture seule + « Annuler » ----------
