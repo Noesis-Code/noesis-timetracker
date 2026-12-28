@@ -1,6 +1,6 @@
 # Capitale, Patrimoine, lot 4 (Dettes et valeur nette) : checklist R1 à R59, F1 à F5 et captures
 
-Branche `claude/patrimoine-dettes` (validation d'Émilien sur `staging` avant `main`). Fichiers : `public/js/capital-dettes.js` (nouveau), `public/js/capital-patrimoine.js` (appel et composants prêtés), `public/index.html`, `public/sw.js` (CACHE_VERSION et précache), `server/lib/patrimoine.js`, `server/routes/patrimoine.js`, `server/lib/dataexport.js`. Aucun CSS ajouté. Fiche : `docs/fonctionnalites/patrimoine.md` (section « Dettes et valeur nette »).
+Branche `claude/patrimoine-dettes2` (validation d'Émilien sur `staging` avant `main`). Fichiers : `public/js/capital-dettes.js` (nouveau), `public/js/capital-patrimoine.js` (appel et composants prêtés), `public/index.html`, `public/sw.js` (CACHE_VERSION et précache), `server/lib/patrimoine.js`, `server/routes/patrimoine.js`, `server/lib/dataexport.js`. Aucun CSS ajouté. Fiche : `docs/fonctionnalites/patrimoine.md` (section « Dettes et valeur nette »).
 
 Captures (390 et 360 px, `captures/ui15-NN-<nom>-{390,360}.png`, produites par le testeur) : `ui15-01-patrimoine-dettes-*` (page avec groupe Dettes et ligne Valeur nette), `ui15-02-formulaire-dette-*`, `ui15-03-valeur-nette-temps-*`, `ui15-04-un-seul-point-*`.
 
