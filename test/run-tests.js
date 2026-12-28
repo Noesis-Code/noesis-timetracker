@@ -736,6 +736,9 @@ async function main() {
   try { await runChild('trade2-dividendes-test.js'); assert(true, 'Trade 2 : dividendes, frais, TRI, lecture Questrade, export et suppression (test/trade2-dividendes-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 dividendes et rendement (test/trade2-dividendes-test.js) échoue'); }
 
+  try { await runChild('trade2-import-test.js'); assert(true, 'Trade 2 : import CSV, aperçu, tout ou rien, doublons, USD, limites, fichier non conservé (test/trade2-import-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 import CSV (test/trade2-import-test.js) échoue'); }
+
   try { await childTrade(); assert(true, 'Trade Tracker (trade-tracker/test/run.js) passe'); }
   catch (e) { assert(false, 'Trade Tracker (trade-tracker/test/run.js) échoue'); }
 
