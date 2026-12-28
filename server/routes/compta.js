@@ -178,15 +178,15 @@ router.post('/compta/entries/:id/cancel', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   handle(res, () => c.cancel(req.userId, req.aid, id));
 });
-// Justificatif (facture) d'une saisie : un seul fichier, remplacé par un nouvel envoi. Corps { activityId, dataUrl, fileName, mimeType }.
+// Justificatif (facture) d'une saisie, ancienne route à un fichier (conservée : remplace le premier justificatif ; voir plus bas les routes à plusieurs). Corps { activityId, dataUrl, fileName, mimeType }.
 router.put('/compta/entries/:id/receipt', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   handle(res, () => c.putReceipt(req.userId, req.aid, id, req.body));
 });
-router.get('/compta/entries/:id/receipt', (req, res) => {
-  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+// Lecture d'un justificatif : type tiré d'une liste fermée (vérifié sur les premiers octets à l'envoi), nom assaini, nosniff, jamais de cache partagé.
+function sendReceipt(res, get) {
   try {
-    const r = c.getReceipt(req.userId, req.aid, id);
+    const r = get();
     if (!c.RECEIPT_TYPES.includes(r.mimeType)) return res.status(404).json({ error: 'Aucune facture pour cette saisie.' });
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' }[r.mimeType];
     const safe = r.fileName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'facture.' + ext;
@@ -198,6 +198,31 @@ router.get('/compta/entries/:id/receipt', (req, res) => {
     if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code });
     res.status(500).json({ error: 'Erreur du serveur.' });
   }
+}
+router.get('/compta/entries/:id/receipt', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  sendReceipt(res, () => c.getReceipt(req.userId, req.aid, id));
+});
+// T10 : plusieurs justificatifs par saisie. Liste (sans contenu), ajout (permis même dans un mois verrouillé), lecture / remplacement / retrait par id (les deux derniers refusés dans un mois verrouillé). Corps { activityId, dataUrl, fileName, mimeType }.
+router.get('/compta/entries/:id/receipts', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => ({ receipts: c.listReceipts(req.userId, req.aid, id), max: c.MAX_RECEIPTS }));
+});
+router.post('/compta/entries/:id/receipts', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.addReceipt(req.userId, req.aid, id, req.body));
+});
+router.get('/compta/receipts/:id', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  sendReceipt(res, () => c.getReceiptById(req.userId, req.aid, id));
+});
+router.put('/compta/receipts/:id', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.replaceReceiptById(req.userId, req.aid, id, req.body));
+});
+router.delete('/compta/receipts/:id', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.deleteReceiptById(req.userId, req.aid, id));
 });
 router.delete('/compta/entries/:id/receipt', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
