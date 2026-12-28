@@ -39,9 +39,6 @@ ok(/var ZB = \{ J: \[1\.5, 90\], S: \[14, 400\], P: \[56, 1100\], A: \[365, 5500
 ok(!/otZone/.test(src) && !/zone\(k/.test(src), 'plus de zones translucides ni d\'écart automatique Bas/Moyen/Haut');
 ok(/if \(md\.revenu\) \{ if \(m === revL\(\)\[0\]\) revenuInto\(by\)/.test(corps('modelInto')), 'un modèle de revenu fournit ses lignes par revenuInto() au moteur existant');
 ok(/function revenuInto\(by\)/.test(src) && !/<polyline/.test(corps('revenuInto')) && !/innerHTML/.test(corps('revenuInto')), 'revenuInto ne dessine rien : il remplit des séries');
-ok(/revDragStart\(hd\)/.test(corps('bindGestures')) && /mode === 'pt'/.test(corps('bindGestures')), 'glisser un point : branché dans les gestes du graphique (pas de second mécanisme)');
-ok(/geo\.Lm \/ c\.span/.test(corps('revGrille')) && /anchor\(y\)/.test(corps('revGrille')) && /span: span/.test(src), 'UN point par graduation visible de l\'axe X (années, périodes, mois, jours selon le zoom)');
-ok(/revPick\(x, y\)/.test(corps('tapAt')), 'toucher une ligne : même fonction tapAt');
 ok(/revCibleMax\(\)/.test(src), 'les cibles entrent dans l\'échelle verticale');
 const R = require('../public/js/revenu.js');
 const r = R.vide(); const scn = r.scenarios[0]; scn.sources.push({ id: 'x1', nom: 'A', act: '1', pts: [[100, 0], [200, 1000]] }, { id: 'x2', nom: 'B', act: null, pts: [[150, 500]] });
@@ -56,19 +53,14 @@ const net = R.nettoyer({ scenarios: [{ id: 'a', nom: 'X', sources: [{ id: 'q', n
 ok(net.scenarios[0].sources[0].pts.length === 1 && net.cibles.length === 1 && net.vars['1'].clients === 1000, 'nettoyer : formes invalides retirées, valeurs bornées');
 // 6. modification sur le graphique lui-même (27 déc. 2026) : pas de réglages sous le graphique, double-tap = modification, « Bibliothèque » devient « Enregistrer », valeurs négatives
 ok(!/otRev hidden'\); frame\.appendChild/.test(src), 'aucun panneau de réglages sous le graphique');
-ok(!/dbl/.test(corps('revPick')) && !/rv\(\)\.edit/.test(src), 'aucun mode caché ni double-tap : les points sont toujours visibles et glissables');
-ok(!/edit/.test(corps('revDragStart')) && /revAxe\.forEach/.test(corps('revDragMove')), 'les points se glissent directement et se calent sur la graduation de l\'axe');
 ok(/pill\.addEventListener\('click', function \(\) \{ if \(revM\(\) && revDirty\(\)\) \{ revCommit\(\)/.test(src) && /cmpBtnInactif', on && !revDirty\(\)/.test(corps('revBtn')), 'le bouton Bibliothèque devient Enregistrer dès le premier changement et enregistre');
 ok(/function revDiscard\(\)/.test(src) && /revDiscard\(\); st\.revSnapM = null; closeSheet/.test(src), 'sans enregistrer, rien n\'est gardé');
-ok(/function pageEl\(p\)/.test(src) && /\['Réglages', 2\]/.test(src) && /t > \(revM\(\) \? 2 : 1\)/.test(src), 'les réglages du modèle sont la page voisine de la Discussion (même balayage, 3 pages)');
 ok(!/Math\.max\(0, \(\(v\.clients/.test(fs.readFileSync(require('path').join(__dirname, '../public/js/revenu.js'), 'utf8')), 'aucun plancher à 0 dans la formule');
 ok(/ybn = ng \* ppd/.test(src) && /function yS\(c\) \{ return y0 - yo - ybn - c \* ppd; \}/.test(src), 'l\'axe des valeurs s\'étend sous le 0');
 ok(require('../public/js/revenu.js').valeur({ vars: {} }, { f: 1, act: 'a', ov: { clients: 1, prix: 1, couts: 500 } }, 0, 0) < 0, 'un bénéfice négatif reste négatif');
 // 7. la sélection dans la Bibliothèque fait le mode (28 déc. 2026) : plus de Détail / Comparer, tri par unité, formule = point glissé + question
 ok(!/Détail|Comparer/.test(fs.readFileSync(require('path').join(__dirname, '../public/js/revenu-panneau.js'), 'utf8')), 'plus de boutons Détail / Comparer');
 ok(/function revM\(\) \{ var l = revL\(\); return l\.length === 1 && st\.model\.length === 1/.test(src), 'un seul modèle choisi = modification, plusieurs = comparaison');
-ok(/otLibOff/.test(corps('modNodes')) && /autre unité/.test(corps('modNodes')) && /unite === 'h'/.test(corps('modNodes')), 'la Bibliothèque trie par unité et grise les autres unités');
-ok(/function revAsk\(\)/.test(src) && /RVU\.resoudre\(/.test(corps('revAsk')) && /impossible/.test(corps('revAsk')), 'formule : une question « quelle variable ajuster ? » avec ancienne → nouvelle valeur');
 const RV = require('../public/js/revenu.js'), fx = { f: 1, act: null, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, v8 = RV.valeur({ vars: {} }, fx, 243, 0);
 ok(Math.abs(RV.valeur({ vars: {} }, Object.assign({}, fx, { ov: Object.assign({}, fx.ov, { g: RV.resoudre({ vars: {} }, fx, 'g', 243, v8 * 1.5, 0).nouveau }) }), 243, 0) - v8 * 1.5) < v8 * 0.05, 'la valeur calculée atteint bien le montant demandé');
 ok(RV.resoudre({ vars: {} }, fx, 'couts', 243, 100000, 0).ok === false && RV.nettoyer({ unite: 'h' }).unite === 'h' && RV.nettoyer({}).unite === '$', 'hors limite = impossible ; l\'unité est gardée');
@@ -78,4 +70,20 @@ ok(!/cénario/i.test(PNL.replace(/\/\/.*$/gm, '')), 'plus de « scénario » dan
 ok(/TMT\.fillCategorySelect/.test(PNL) && /window\.TMT\.fillCategorySelect = fillCategorySelect/.test(fs.readFileSync(require('path').join(__dirname, '../public/app.js'), 'utf8')), 'le sélecteur existant de pôle / secteur est réutilisé');
 ok(/TMT\.poleColor/.test(corps('revCol')) && /function revCopy\(\)/.test(src), 'la couleur est celle du pôle ; « + » copie un modèle');
 ok(require('../public/js/revenu.js').nettoyer({ scenarios: [{ sources: [{ act: '3', cat: 'c2', pts: [] }, { act: null, cat: 'c2', pts: [] }] }] }).scenarios[0].sources.map(function (q) { return q.cat || '-'; }).join() === 'c2,-', 'cat gardé seulement avec une activité');
+// 9. croix de repérage, Bibliothèque par unité, le N à part (28 déc. 2026) : mode Lignes seulement ; Barres inchangé
+ok(!/revDrag|revGrille|revAsk|data-h|otRevPt/.test(src) && !/dbl/.test(corps('revTap')), 'aucun point, poignée ni double-tap : 0 point affiché par défaut');
+ok(/revTap\(x, y\)/.test(corps('tapAt')) && /st\.cstyle === 'B'\) return false/.test(corps('revTap')) && /st\.cross = \{ mod: true, d: snapD\(dayAt\(x\)\), lid: best \}/.test(corps('revTap')), 'toucher une courbe : la croix y apparaît (Lignes seulement)');
+ok(/crossHit\(e\.clientX - rp0\.left/.test(corps('bindGestures')) && /mode === 'xc'\) \{ crossTo\(/.test(corps('bindGestures')) && /function crossHit\(x, y\)[^\n]*<= 44/.test(src), 'glisser en touchant un peu à côté (44 px) déplace la croix');
+ok(/st\.cross\.d = snapD\(dayAt\(/.test(corps('crossTo')) && /L\.fn\(st\.today \+ cr\.d\)/.test(corps('crossMod')), 'la croix ne suit le doigt que sur le temps : sa hauteur est celle de la courbe choisie');
+ok(/revAny\(\) && st\.cstyle !== 'B'\) o \+= revOverlay/.test(src), 'Barres : cibles et noms au bout limités au mode Lignes');
+ok(/crField\(/.test(corps('placeCross')) && /RVU\.fixer\(/.test(corps('placeCross')) && /RVU\.locPoser\(/.test(corps('placeCross')), 'valeur modifiable en haut : champ pour une courbe à points, variables de la période pour une formule');
+{ const RV2 = require('../public/js/revenu.js'), r2 = RV2.vide(), f2 = { id: 'f', f: 1, act: null, ov: { clients: 10, prix: 20, couts: 0, g: 0 } }, b0 = RV2.valeur(r2, f2, 100, 0); RV2.locPoser(r2, f2, 100, 28, 'prix', 40);
+  ok(Math.abs(RV2.valeur(r2, f2, 100, 0) - 2 * b0) < 1e-6 && Math.abs(RV2.valeur(r2, f2, 140, 0) - b0) < 1e-6 && RV2.valeur(r2, f2, 114, 0) > b0 && RV2.valeur(r2, f2, 114, 0) < 2 * b0, 'formule : écart local à une seule période, les autres gardent le modèle, la courbe relie sans saut vertical');
+  RV2.locPoser(r2, f2, 100, 28, 'prix', 20); ok(RV2.locDe(f2, 100) === null, 'revenir à la valeur du modèle retire l\'écart'); ok(RV2.fixer({ pts: [[10, 5]] }, 20, 7.5).pts.length === 2, 'courbe à points : la valeur de la période est un point exact'); }
+ok(/pill\.addEventListener\('click', function \(\) \{ if \(revM\(\) && revDirty\(\)\)/.test(src), 'Enregistrer seulement après une modification (déplacer la croix ne change rien)');
+ok(!/bibN|otBibN/.test(src) && /function openN\(\)/.test(src) && /#tabbarAi/.test(src), 'le N n\'est plus dans la Bibliothèque : il ouvre la Discussion seule');
+ok(/function pageEl\(p\) \{ return p === 1 \? disc\.reg : disc\.host; \}/.test(src) && /t > \(revM\(\) \? 1 : 0\)/.test(src) && !/\['Modèles', 0\]/.test(src), 'balayage du N : Discussion | Réglages, rien à gauche');
+ok(/mesSeg\(\[LB\['\$'\], LB\.h\]/.test(corps('modNodes')) && /=== u\) rev\.push/.test(corps('modNodes')) && !/otSub/.test(corps('modNodes')), 'Bibliothèque : un choix d\'unité (cmpSeg existant) sous la recherche, la liste ne montre que l\'unité choisie');
+ok(/revOne\(m\)/.test(corps('cardPress')) && /500\)/.test(corps('cardPress')) && />\s*10\)/.test(corps('cardPress')) && /libSel/.test(corps('closeSheet')), 'un toucher = voir le modèle ; appui long 500 ms (annulé au-delà de 10 px) = comparer ; ✕ = sortie');
+ok(!/scénario/i.test(corps('modNodes')), 'plus de « scénario » dans la Bibliothèque');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

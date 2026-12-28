@@ -27,7 +27,6 @@
 .otRevForm { gap: 12px; }
 .otRevOkBtn { min-height: 44px; border-radius: 12px; border: 0; background: var(--purple); color: var(--on-purple, #15111C); font: inherit; font-size: 14px; cursor: pointer; }
 details.otRevCard > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); font-size: 13px; }
-.otRevPt { stroke: var(--bg); }
 /* « Bibliothèque » devient « Enregistrer » pendant une modification (R35) ; page Réglages du balayage du N */
 .otLib.otSave .otLibIc { display: none; }
 .otLib.otSave { justify-content: center; }

@@ -6,7 +6,7 @@
   else { root.TMT = root.TMT || {}; root.TMT.revenu = factory(); }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var MOIS_J = 30.4375, SEM = 4.33, MAX_SC = 8, MAX_SRC = 12, MAX_PTS = 400, MAX_CIB = 8;
+  var MOIS_J = 30.4375, SEM = 4.33, MAX_SC = 8, MAX_SRC = 12, MAX_PTS = 400, MAX_CIB = 8, MAX_LOC = 120;
   var VARS = { clients: ['Clients au départ', 0, 1000, 1], prix: ['Prix par client et par mois', 0, 500, 1], couts: ['Coûts fixes par mois', 0, 5000, 50], g: ['Croissance par mois', 0, 20, .5] }; // [libellé, min, max, pas]
   var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
   var cle = function (src) { return src && src.act != null ? String(src.act) : 'ext'; };
@@ -17,9 +17,24 @@
     for (var i = 1; i < pts.length; i++) if (jour <= pts[i][0]) { var a = pts[i - 1], b = pts[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (jour - a[0]) / (b[0] - a[0]); }
     return pts[pts.length - 1][1];
   }
+  function formule(rev, src, ov, jour, today) { // $ par semaine d'une source calculée ; ov : écarts en plus de ceux de la source
+    var v = varsDe(rev, ov ? Object.assign({}, src, { ov: Object.assign({}, src.ov, ov) }) : src), t = Math.max(0, (jour - today) / MOIS_J);
+    return ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM; // pas de plancher à 0 : un bénéfice peut être négatif
+  }
   function valeur(rev, src, jour, today) { // $ par semaine
-    if (src.f) { var v = varsDe(rev, src), t = Math.max(0, (jour - today) / MOIS_J); return ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM; } // pas de plancher à 0 : un bénéfice peut être négatif
+    if (src.f) { // formule : le modèle, plus les écarts LOCAUX (loc) saisis à une période ; chaque écart se fond en 0 à une largeur w de part et d'autre : la courbe relie les points, jamais de saut vertical
+      var b = formule(rev, src, null, jour, today); (src.loc || []).forEach(function (e) { var k = 1 - Math.abs(jour - e.j) / (e.w || 28); if (k > 0) b += k * (formule(rev, src, e.ov, e.j, today) - formule(rev, src, null, e.j, today)); }); return b;
+    }
     return points(src.pts, jour);
+  }
+  function locDe(src, jour) { return (src.loc || []).filter(function (e) { return e.j === jour; })[0] || null; }
+  function locPoser(rev, src, jour, w, k, val) { // écart local d'une variable à CETTE période seulement (les autres périodes gardent les valeurs du modèle) ; revenir à la valeur du modèle retire l'écart
+    var e = locDe(src, jour), d = VARS[k], nv = Math.max(d[1], Math.min(d[2], Number(val)));
+    if (!e) { e = { j: jour, w: Math.max(1, Math.round(w) || 28), ov: {} }; src.loc = (src.loc || []).concat([e]).slice(-MAX_LOC); }
+    e.ov[k] = nv; src.loc = src.loc.filter(function (z) { return z !== e || Object.keys(z.ov).some(function (q) { return Math.abs(z.ov[q] - varsDe(rev, Object.assign({}, src, { loc: null }))[q]) > 1e-9; }); }); if (!src.loc.length) delete src.loc; return src;
+  }
+  function fixer(src, jour, v) { // source à points : la valeur de cette période (un point posé à ce jour, valeur exacte)
+    var p = (src.pts || []).filter(function (q) { return q[0] !== jour; }); p.push([jour, Math.round(Number(v) * 100) / 100]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
   }
   function declare(src, jour) { return src.decl == null || jour >= src.decl; }
   function total(rev, sc, jour, today, seulDeclare) { return sc.sources.reduce(function (a, x) { return a + ((seulDeclare && !declare(x, jour)) ? 0 : valeur(rev, x, jour, today)); }, 0); }
@@ -49,7 +64,7 @@
       (Array.isArray(s && s.sources) ? s.sources : []).slice(0, MAX_SRC).forEach(function (x, k) {
         if (!x || typeof x !== 'object') return;
         var q = { id: txt(x.id, 12) || 'x' + (k + 1), nom: txt(x.nom, 40), act: x.act == null || x.act === '' ? null : txt(x.act, 40) }; if (q.act != null && x.cat) q.cat = txt(x.cat, 40); // cat : pôle ou secteur de l'activité
-        if (x.f) { q.f = 1; var ov = {}; Object.keys(VARS).forEach(function (kk) { if (x.ov && x.ov[kk] != null && isFinite(Number(x.ov[kk]))) ov[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(x.ov[kk]))); }); if (Object.keys(ov).length) q.ov = ov; }
+        if (x.f) { q.f = 1; var ov = {}; Object.keys(VARS).forEach(function (kk) { if (x.ov && x.ov[kk] != null && isFinite(Number(x.ov[kk]))) ov[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(x.ov[kk]))); }); if (Object.keys(ov).length) q.ov = ov; var lc = []; (Array.isArray(x.loc) ? x.loc : []).slice(0, MAX_LOC).forEach(function (e) { if (!e || !isFinite(Number(e.j))) return; var o2 = {}; Object.keys(VARS).forEach(function (kk) { if (e.ov && e.ov[kk] != null && isFinite(Number(e.ov[kk]))) o2[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(e.ov[kk]))); }); if (Object.keys(o2).length) lc.push({ j: Math.round(Number(e.j)), w: Math.max(1, Math.min(400, Number(e.w) || 28)), ov: o2 }); }); if (lc.length) q.loc = lc; }
         else q.pts = (Array.isArray(x.pts) ? x.pts : []).slice(0, MAX_PTS).filter(function (p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); }).map(function (p) { return [Math.round(Number(p[0])), Number(p[1])]; }).sort(function (a, b) { return a[0] - b[0]; });
         if (x.decl != null && isFinite(Number(x.decl))) q.decl = Math.round(Number(x.decl));
         sc.sources.push(q);
@@ -62,5 +77,5 @@
     if (!o.scenarios.length) o.scenarios.push({ id: 's1', nom: '', sources: [] });
     return o;
   }
-  return { MOIS_J: MOIS_J, SEM: SEM, VARS: VARS, MAX_SC: MAX_SC, MAX_SRC: MAX_SRC, MAX_CIB: MAX_CIB, vide: vide, varsDe: varsDe, points: points, valeur: valeur, total: total, atteint: atteint, fin: fin, pasZoom: pasZoom, resoudre: resoudre, poser: poser, copie: copie, nouvelId: nouvelId, nettoyer: nettoyer, cle: cle, declare: declare };
+  return { MOIS_J: MOIS_J, SEM: SEM, VARS: VARS, MAX_SC: MAX_SC, MAX_SRC: MAX_SRC, MAX_CIB: MAX_CIB, vide: vide, varsDe: varsDe, points: points, valeur: valeur, total: total, atteint: atteint, fin: fin, pasZoom: pasZoom, resoudre: resoudre, poser: poser, fixer: fixer, locDe: locDe, locPoser: locPoser, formule: formule, copie: copie, nouvelId: nouvelId, nettoyer: nettoyer, cle: cle, declare: declare };
 });

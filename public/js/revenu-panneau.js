@@ -48,7 +48,7 @@
     });
     ed.appendChild(seg);
     if (!x.f) { var us = h('div', 'otRevSeg'); [['$', '$ ' + tr('par semaine')], ['h', tr('Heures par semaine')]].forEach(function (c) { var b = chip(c[1], (r.unite || '$') === c[0]); b.addEventListener('click', function () { r.unite = c[0]; A.touch(true); again(); }); us.appendChild(b); }); ed.appendChild(us); }
-    ed.appendChild(h('p', 'otRevNote', x.f ? tr('Formule : clients × croissance × prix − coûts. Double-touchez la ligne sur le graphique puis glissez un point : Noèsis demande quelle variable ajuster.') : tr('Double-touchez la ligne sur le graphique, puis glissez ses points (mois et montant) ; le zoom règle leur nombre.')));
+    ed.appendChild(h('p', 'otRevNote', x.f ? tr('Formule : clients × croissance × prix − coûts. Touchez la ligne sur le graphique : les variables de la période se changent en haut.') : tr('Touchez la ligne sur le graphique : la valeur de la période se change en haut.')));
     if (x.f) Object.keys(R().VARS).forEach(function (k) { var d = R().varsDe(r, x); var mod = x.ov && x.ov[k] != null; ed.appendChild(curseur(null, k, d[k], null, mod, function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, function () { delete x.ov[k]; A.touch(true); again(); })); });
     var dl = h('label', 'otRevField'), di = h('input'); di.type = 'month'; di.value = x.decl != null ? moisVal(x.decl) : ''; dl.appendChild(h('span', null, tr('Déclaré dès'))); dl.appendChild(di);
     di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
