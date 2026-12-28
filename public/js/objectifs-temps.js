@@ -1030,7 +1030,7 @@
   var TONES = ['var(--purple)', 'var(--text)', 'var(--text-light)'], DASHES = ['', '7 5', '2 5'];
   function scVal(x) { return ((x.donnees && x.donnees.scenarios) || []).some(function (y) { return Object.keys(y.valeurs || {}).length > 0; }); }
   function scVue(x) { var d = x.donnees || {}; return !!d.freq && !scVal(x) && (d.variables || []).some(function (v) { return v.src && v.src.d === 'temps'; }); } // modèle de réglages (ex. « Feuille de temps ») : il règle le graphique du Temps, il ne le remplace pas
-  function scSync() { var l = (st.scenes || []).filter(function (x) { return !scVue(x); }); st.model = l.length ? l : null; st.cross = null; st.selBar = null; if (st.loaded && lanes) prepare(); revPanel(); } // le tracé reprend les séries du modèle (ou redevient celui d'avant)
+  function scSync() { var l = (st.scenes || []).filter(function (x) { return !scVue(x); }); st.model = l.length ? l : null; segSync(); st.cross = null; st.selBar = null; if (st.loaded && lanes) prepare(); revPanel(); } // le tracé reprend les séries du modèle (ou redevient celui d'avant)
   function vueCourante() { return { freq: st.scale, style: st.cstyle === 'B' ? 'B' : 'L' }; } // les réglages du graphique à cet instant
   function vueApplique(m) { // ouvrir un modèle applique ses réglages au graphique ; la personne peut ensuite les changer sans toucher au modèle (seul « Afficher » les enregistre)
     var d = m && m.donnees; if (!d || !d.freq) return;
@@ -1352,10 +1352,11 @@
     showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { modEdit(TMT.scenarios.vide()); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
   var segEl = null, legEl = null;
+  function segSync() { if (st.model) { if (st.cstyle === 'B') { st.cstyleAna = 'B'; st.cstyle = 'L'; } } else if (st.cstyleAna) { st.cstyle = st.cstyleAna; st.cstyleAna = null; } renderSeg(); } // PRÉVISION (un modèle affiché) : seul le mode Lignes existe, la pilule Lignes | Barres n'est pas affichée ; au retour à l'ANALYSE, la pilule revient avec le mode d'avant
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
     if (!segEl) return; segEl.textContent = '';
     [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; if (c[0] === 'L') st.pas = {}; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
-    segEl.classList.toggle('hidden', st.param !== 'chrono');
+    segEl.classList.toggle('hidden', st.param !== 'chrono' || !!st.model);
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.msel = { temps: true }; st.msub = {}; st.vq = ''; mesApply(); parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() { parShow(modNodes(), []); } // la Bibliothèque : les modèles, rien d'autre
