@@ -34,7 +34,7 @@
     function paintForm() {
       card.textContent = ''; var fs = el('div', 'comptaFormFields');
       var n = k.input(F.name, 'Nom', null, 60); n.addEventListener('input', function () { F.name = n.value; refresh(); }); fs.appendChild(k.field('Nom', n));
-      fs.appendChild(k.seg('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); }));
+      fs.appendChild(TMT.capitalePatrimoine.select('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; })); // cinq choix : liste déroulante (R42), comme le lieu et le secteur d'un compte
       var v = k.input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(k.field('Solde restant dû ($)', v));
       var nt = k.input(F.note, '', null, 120); nt.addEventListener('input', function () { F.note = nt.value; }); fs.appendChild(k.field('Note (facultatif)', nt));
       card.appendChild(fs); card.appendChild(msg); card.appendChild(save);
@@ -59,11 +59,12 @@
     var title = tr('Valeur nette dans le temps');
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', title);
     var m = { veil: veil };
-    m.close = function () { var i = live.indexOf(m); if (i >= 0) live.splice(i, 1); veil.remove(); };
+    function onKey(e) { if (e.key === 'Escape' && live[live.length - 1] === m) { e.stopPropagation(); m.close(); } } // clavier écouté sur le document : Échap ferme la fenêtre du dessus, même si le focus est resté sur le bouton d'ouverture
+    m.close = function () { var i = live.indexOf(m); if (i >= 0) live.splice(i, 1); document.removeEventListener('keydown', onKey, true); veil.remove(); };
     head.appendChild(el('p', 'cmpBlockTitle', title)); head.appendChild(TMT.ui.closeBtn(m.close, tr('Fermer')));
     card.appendChild(head); card.appendChild(body); veil.appendChild(card);
     veil.addEventListener('click', function (e) { if (e.target === veil) m.close(); });
-    veil.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); m.close(); } });
+    document.addEventListener('keydown', onKey, true);
     document.body.appendChild(veil); live.push(m);
     body.appendChild(el('p', 'comptaDetailSub', tr('Chargement…')));
     k.call('GET', '/api/patrimoine/networth').then(function (d) {
@@ -112,7 +113,7 @@
     if (D.open === 'new') { var f = debtForm(null); f.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(f); }
     // Valeur nette : ligne SÉPARÉE (actifs du total ci-dessus moins les dettes), montant seulement.
     var nl = el('div', 'comptaList cmpGlass');
-    nl.appendChild(k.line(tr('Valeur nette (actifs moins dettes)'), tr('Actifs') + ' ' + k.money(d.assetsCents) + ' · ' + tr('Dettes') + ' ' + k.money(d.totalCents), k.money(d.netCents), openTimeline, false));
+    nl.appendChild(k.line(tr('Valeur nette'), tr('Actifs moins dettes'), k.money(d.netCents), openTimeline, false));
     box.appendChild(nl);
   }
   function invalidate() { D.stale = true; }
