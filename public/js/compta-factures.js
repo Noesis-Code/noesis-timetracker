@@ -348,6 +348,66 @@
       });
     }
 
+    // ----- Facture à partir du temps (T12) : période + taux horaire -> heures du chrono proposées (décochables) -> BROUILLON ; rien d'automatique, aucun numéro, aucune écriture -----
+    function openTime() {
+      var clients = F.cli.filter(function (c) { return !c.archived; }), t0 = a.todayIso(), y = Number(t0.slice(0, 4)), mo = Number(t0.slice(5, 7));
+      var last = new Date(y, mo, 0).getDate(), D = { clientId: clients.length ? clients[0].id : null, from: t0.slice(0, 7) + '-01', to: t0.slice(0, 7) + '-' + (last < 10 ? '0' : '') + last, rate: '', taxMode: 'tpstvq', groupBy: 'jour', items: null, off: {} }, tk = 0;
+      var m = a.modal(tr('Facture à partir du temps')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg'), listBox = el('div'), recap = el('div', 'comptaRecap cmpGlass');
+      m.card.classList.add('comptaCardSaisie'); m.body.appendChild(b); m.body.appendChild(msg);
+      var save = el('button', 'cmpBtn cmpBtnInactif', tr('Créer le brouillon')); save.type = 'button'; save.disabled = true;
+      function say(t) { msg.textContent = t; if (t && msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); } // message visible sans défiler
+      function hm(sec) { var mn = Math.round(sec / 60); return Math.floor(mn / 60) + ' h ' + (mn % 60 < 10 ? '0' : '') + (mn % 60); }
+      function picked() { return (D.items || []).filter(function (i) { return !D.off[i.id]; }); }
+      function lineGroups() { // mêmes règles que le serveur : arrondi au centième d'heure sur le TOTAL de chaque ligne (jour ou période)
+        var p = picked(), g = {}; if (D.groupBy === 'tout') return p.length ? [p.reduce(function (s, i) { return s + i.seconds; }, 0)] : [];
+        p.forEach(function (i) { g[i.date] = (g[i.date] || 0) + i.seconds; }); return Object.keys(g).sort().map(function (k) { return g[k]; });
+      }
+      function figures() { var u = a.toCents(D.rate) || 0, sub = 0, h = 0; lineGroups().forEach(function (sec) { var cs = Math.round(sec / 36); h += cs; sub += Math.floor((cs * 10 * u * 2 + 1000) / 2000); }); return { hours: h / 100, sub: sub, t: a.taxes(sub, D.taxMode) }; }
+      function missing() {
+        var w = []; if (D.clientId == null) w.push('client'); if (!(a.toCents(D.rate) > 0)) w.push('taux horaire'); if (!picked().length) w.push('heures');
+        return w.length ? tr('Il manque') + ' : ' + w.map(tr).join(', ') : '';
+      }
+      function refresh() {
+        var w = missing(); save.textContent = w || tr('Créer le brouillon'); save.disabled = !!w; save.classList.toggle('cmpBtnInactif', !!w);
+        recap.textContent = ''; var f = figures(), rows = [['Heures', String(f.hours).replace('.', ',') + ' h'], ['Sous-total', a.money(f.sub)]].concat(D.taxMode === 'tps' || D.taxMode === 'tpstvq' ? [['TPS', a.money(f.t.tps)]] : [], D.taxMode === 'tpstvq' ? [['TVQ', a.money(f.t.tvq)]] : [], [['Total', a.money(f.t.total)]]);
+        rows.forEach(function (r) { var row = el('div', 'comptaRow' + (r[0] === 'Total' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', r[1])); recap.appendChild(row); });
+      }
+      function paintItems() {
+        listBox.textContent = '';
+        if (D.items === null) return;
+        if (!D.items.length) { listBox.appendChild(el('p', 'comptaDetailSub', tr('Aucune heure à facturer sur cette période.'))); return; }
+        D.items.forEach(function (i) {
+          var row = el('label', 'activityEditRow activityEditVis'), txt = el('span', null, a.shortDay(i.date) + ' · ' + hm(i.seconds) + (i.note ? ' · ' + i.note : ''));
+          var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !D.off[i.id]; sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack'));
+          cb.addEventListener('change', function () { if (cb.checked) delete D.off[i.id]; else D.off[i.id] = true; refresh(); });
+          row.appendChild(txt); row.appendChild(sw); listBox.appendChild(row);
+        });
+      }
+      function load(keepMsg) { // relit les heures proposées (jamais celles déjà facturées) ; tout est coché par défaut
+        var my = ++tk; if (keepMsg !== true) msg.textContent = ''; D.items = null; D.off = {}; paintItems(); refresh();
+        if (!D.from || !D.to) return;
+        a.call('GET', '/api/compta/temps-facturable?activityId=' + encodeURIComponent(F.act) + '&from=' + D.from + '&to=' + D.to).then(function (r) { if (my !== tk || !m.card.isConnected) return; D.items = r.items; paintItems(); refresh(); },
+          function (er) { if (my === tk && m.card.isConnected) { say(er.message); } });
+      }
+      if (!clients.length) { b.appendChild(el('p', 'comptaDetailSub', tr('Ajoutez d’abord un client.'))); b.appendChild(btn('Nouveau client', '', function () { m.close(); openClient(null); })); return; }
+      var cs = el('select'); clients.forEach(function (c) { var o = el('option', null, c.name); o.value = c.id; cs.appendChild(o); });
+      cs.addEventListener('change', function () { D.clientId = Number(cs.value); refresh(); }); b.appendChild(field('Client', cs));
+      var fi = dateInput(D.from), ti = dateInput(D.to), pr = el('div', 'comptaFactLineRow');
+      fi.addEventListener('change', function () { D.from = fi.value; load(); }); ti.addEventListener('change', function () { D.to = ti.value; load(); });
+      pr.appendChild(field('Du', fi)); pr.appendChild(field('Au', ti)); b.appendChild(pr);
+      var ri = input('', 12, 'decimal'); ri.placeholder = '0,00'; ri.addEventListener('input', function () { D.rate = ri.value; refresh(); }); b.appendChild(field('Taux horaire ($/h)', ri));
+      var ts = el('select'); TAXES.forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (D.taxMode === k[0]) o.selected = true; ts.appendChild(o); });
+      ts.addEventListener('change', function () { D.taxMode = ts.value; refresh(); }); b.appendChild(field('Taxes', ts));
+      b.appendChild(seg([['jour', 'Par jour'], ['tout', 'Total']], function () { return D.groupBy; }, function (v) { D.groupBy = v; b.querySelectorAll('.cmpSeg button').forEach(function (x, k) { var on = (k === 0) === (v === 'jour'); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); refresh(); }));
+      b.appendChild(recap); b.appendChild(listBox); refresh(); load();
+      m.body.appendChild(save); TMT.ui.dockEnregistrer(save, m.veil);
+      save.addEventListener('click', function () {
+        var body = { activityId: F.act, clientId: D.clientId, from: D.from, to: D.to, rate: a.toCents(D.rate), taxMode: D.taxMode, groupBy: D.groupBy, timeEntryIds: picked().map(function (i) { return i.id; }) };
+        save.disabled = true; say('');
+        a.call('POST', '/api/compta/factures/depuis-temps', body).then(function (draft) { m.close(); done(); openDoc(draft); }, function (er) { say(er.message); save.disabled = false; if (er.code === 'heures_deja_facturees') load(true); });
+      });
+    }
+
     // ----- Fiche client -----
     function openClient(c) {
       var C = { name: c ? c.name : '', address: c ? c.address : '', email: c ? c.email : '', taxNo: c ? c.taxNo : '' };
@@ -422,6 +482,7 @@
       box.appendChild(tools);
       var add = F.view === 'inv' ? ['Nouvelle facture', function () { openEditor('inv', null); }] : F.view === 'ach' ? ['Nouvelle facture à payer', function () { a.openForm({ payable: true }); }] : F.view === 'quo' ? ['Nouvelle soumission', function () { openEditor('quo', null); }] : ['Nouveau client', function () { openClient(null); }];
       if (!RO) box.appendChild(TMT.ui.addBtn(tr(add[0]), add[1]));
+      if (!RO && F.view === 'inv') box.appendChild(btn('Facture à partir du temps', 'cmpBtnIdle', openTime)); // T12 : brouillon prérempli avec les heures du chrono
       list = el('div'); box.appendChild(list); paintList();
       if (!RO && F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions figurent sur les PDF de vente : inutiles pour les achats
       if (!RO && F.view === 'inv') box.appendChild(btn('Courriel et signature', 'cmpBtnIdle', openMailSettings));
