@@ -231,6 +231,7 @@ const SUITE_FILES = [
   'fonctionnel-capitale.js',
   'fonctionnel-capitale-historique.js',
   'fonctionnel-capitale-patrimoine.js',
+  'fonctionnel-gmo-demo.js',
   'fonctionnel-capitale-reglages.js',
   'fonctionnel-capitale-salarie.js',
   'fonctionnel-secteurs.js',

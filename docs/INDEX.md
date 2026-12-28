@@ -10,6 +10,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `docs/produit/comptabilite-besoins.md` : besoins par type d'activité (Perso, Salarié, Projet) pour Capitale et la Comptabilité, 22 déc. 2026, aucun code
 - `compta/` : `outils-cercle-2026-12-23.md` (écran Comptabilité : Outils en cercle, pilule Objectifs retirée), captures 390 et 360 px.
 - `docs/produit/capitale-visuels/` : images du parcours Capitale appliqué au staging (index.html, 57 images 390 px, legendes.json), 22 déc. 2026
+- `docs/produit/seed-gmo-demo.md` : profil de test « GMO Vins Spiritueux » rempli de données fictives sur staging (règles, contenu, relancer, retirer) ; captures et LISEZMOI dans `docs/produit/gmo-demo/`, 28 déc. 2026
 - `docs/produit/copie-prod-vers-staging.md` : copie à sens unique prod → staging du compte d'Émilien (sauvegardes R2, prod gagne, exclusions de sécurité, variables, commandes), 23 déc. 2026
 - `docs/produit/connexions-exterieures.md` (+ `-courtiers`, `-acces`, `-services`, `-comparatif`, `-meta`, `-meta-prix`, `-couche-commune`, `-couche-donnees`, maquette dans `connexions-visuels/`) : inventaire des connexions extérieures lu dans le code (Questrade, calendriers, connexion, IA/MCP, Stripe, push, courriel), constats de sécurité et Loi 25, 23 déc. 2026, aucun code
 - `docs/produit/file-attente.md` + `.claude/agents/coordinateur-gaspard.md` : coordinateur de Gaspard (staging seulement, file d'attente par fichiers, garde `scripts/gaspard-garde.js`).

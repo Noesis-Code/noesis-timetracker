@@ -1,0 +1,192 @@
+// Test fonctionnel : profil de test « GMO Vins Spiritueux » (server/lib/seed-gmo-staging.js). Serveur réel, base temporaire, staging simulé.
+// Vérifie : gardes (production, profil absent), remplissage de chaque module visible par l'API du profil, cohérence comptable (journal équilibré, Revenu = Historique),
+// idempotence (redémarrages), autre profil intact, aucune donnée Trade, aucun courriel en clair dans le dépôt. Aucun courriel réel : l'empreinte est injectée (NODE_ENV=test).
+// Usage : node test/fonctionnel-gmo-demo.js
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn, spawnSync } = require('child_process');
+const { startServer, client, makeCounter, newUser } = require('./fonctionnel-lib');
+const T = makeCounter(); const assert = T.assert;
+
+const EMAIL = 'gmo-test-profil@exemple.test';
+const SHA = crypto.createHash('sha256').update(EMAIL).digest('hex');
+const ROOT = path.join(__dirname, '..');
+const todayTo = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+
+function bootStaging(dir, port, extra) {
+  const env = Object.assign({}, process.env, { NOESIS_DATA_DIR: dir, PORT: String(port), NOESIS_HOST: '127.0.0.1', ANTHROPIC_API_KEY: '', RAILWAY_ENVIRONMENT_NAME: 'staging', NODE_ENV: 'test', NOESIS_BACKDATE_LIMIT_OFF: '1',
+    NOESIS_MAIL_DIR: path.join(dir, 'mail'), NOESIS_TEST_GMO_SHA: SHA, SEED_STATS_DEMO: '0', SEED_COMMUNITIES_DEMO: '0', SEED_NETWORK_DEMO: '0', SEED_OBJECTIFS_DEMO: '0' }, extra || {});
+  const child = spawn('node', [path.join(ROOT, 'server', 'index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+  return (async () => {
+    for (let i = 0; i < 200; i++) {
+      try { const r = await fetch('http://127.0.0.1:' + port + '/api/session/me'); if (r.status) return { child, log: () => out }; } catch (e) { /* pas prêt */ }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    child.kill(); throw new Error('serveur non démarré : ' + out);
+  })();
+}
+const stopChild = (s) => new Promise((res) => { s.child.once('exit', res); s.child.kill(); });
+
+(async () => {
+  // ---- Gardes (processus enfant, base temporaire) ----
+  const tmp = require('./lib/tmpdir').mkTmp;
+  const guard = (envName, sha, withUser) => {
+    const d = tmp('tmt-gmo-g-');
+    const code = `const db=require(${JSON.stringify(path.join(ROOT, 'server', 'db'))});
+      if (${withUser ? 'true' : 'false'}) db.prepare("INSERT INTO users (id,name,lastName,email,createdAt) VALUES ('g1','G','M',?,?)").run(${JSON.stringify(EMAIL)}, new Date().toISOString());
+      const r=require(${JSON.stringify(path.join(ROOT, 'server', 'lib', 'seed-gmo-staging'))}).seedGmoOnStaging();
+      console.log('R='+JSON.stringify(r)); console.log('N='+db.prepare('SELECT COUNT(*) n FROM activities').get().n);`;
+    const r = spawnSync('node', ['-e', code], { env: Object.assign({}, process.env, { NOESIS_DATA_DIR: d, RAILWAY_ENVIRONMENT_NAME: envName, NODE_ENV: 'test', NOESIS_TEST_GMO_SHA: sha }), encoding: 'utf8' });
+    return { r: ((r.stdout.match(/R=(.*)/) || [])[1]) || '', n: Number((r.stdout.match(/N=(\d+)/) || [])[1]) };
+  };
+  assert(guard('production', SHA, true).r === 'null' && guard('production', SHA, true).n === 0, 'production : rien n\'est écrit');
+  assert(guard('', SHA, true).r === 'null' && guard('', SHA, true).n === 0, 'hors Railway (local) : rien n\'est écrit');
+  const absent = guard('staging', SHA, false);
+  assert(/profil absent/.test(absent.r) && absent.n === 0, 'staging sans profil correspondant : rien n\'est fait');
+  const other = guard('staging', crypto.createHash('sha256').update('autre@exemple.test').digest('hex'), true);
+  assert(/profil absent/.test(other.r) && other.n === 0, 'staging, profil avec une AUTRE empreinte : rien n\'est écrit');
+
+  // ---- Boot 1 (non staging) : création du profil cible et d'un autre profil ----
+  const s1 = await startServer();
+  const port = Number(new URL(s1.base).port);
+  const gmo = client(s1.base);
+  const cr = await gmo.post('/api/profile', { name: 'Gmo', lastName: 'Test', phone: '5145550111', email: EMAIL, pin: 'Xk9#Longue-2026!', termsAccepted: true });
+  assert(cr.status === 201, 'profil cible créé (' + cr.status + ')');
+  const autre = await newUser(s1.base, 'Autre');
+  const beforeOther = { act: (await autre.c.get('/api/activities')).body.length, pat: (await autre.c.get('/api/patrimoine')).body.accounts.length };
+  s1.child.kill(); await new Promise((r) => setTimeout(r, 300));
+
+  // ---- Boot 2 : le remplissage se fait au démarrage ----
+  const s2 = await bootStaging(s1.dir, port);
+  assert(/\[gmo-demo\] remplissage terminé : \d+ bloc\(s\), 0 ignoré\(s\), 0 erreur\(s\)/.test(s2.log()), 'remplissage au démarrage sans erreur : ' + (s2.log().match(/\[gmo-demo\][^\n]*/g) || []).join(' | '));
+  assert(!s2.log().includes(EMAIL), 'le courriel n\'est jamais écrit dans les journaux');
+  const g = (u) => gmo.get(u);
+  const acts = (await g('/api/activities')).body;
+  const by = (n) => acts.find((a) => a.name === n);
+  const A1 = by('GMO Vins Spiritueux'), A2 = by('Sommelier — Restaurant Le Cellier'), A3 = by('Perso');
+  assert(acts.length === 3 && A1 && A2 && A3, '3 activités du profil');
+  assert(A1 && A1.activityType === 'projet' && A1.comptaOn === true && A1.managementOn === true, 'GMO : type Projet, Comptabilité et Team allumées');
+  assert(A2 && A2.activityType === 'salarie' && A3 && A3.activityType === 'perso', 'types Salarié et Perso');
+  const cats = (await g('/api/activities/' + A1.id + '/goals/categories')).body;
+  assert(JSON.stringify(cats).includes('Achats et fournisseurs') && JSON.stringify(cats).includes('Spiritueux'), 'pôles et secteurs de GMO');
+  // Chrono
+  const hist = (await g('/api/history?period=month&date=' + todayTo)).body;
+  const hRows = hist.entries || hist.sessions || hist.rows || [];
+  assert(JSON.stringify(hist).length > 500 && (hRows.length > 20 || JSON.stringify(hist).includes('Service du soir')), 'Chrono : l\'historique du mois contient du temps');
+  const yearHist = (await g('/api/history?period=year&date=' + todayTo)).body;
+  assert(JSON.stringify(yearHist).includes('Inventaire') || JSON.stringify(yearHist).includes('Service du soir'), 'Chrono : temps sur plusieurs semaines');
+  // Objectifs et tâches
+  const ov = (await g('/api/activities/' + A1.id + '/goals/tasks/overview?today=' + todayTo)).body;
+  const ovS = JSON.stringify(ov);
+  assert(ovS.includes('Achats et fournisseurs') && ov.total >= 8 && ov.groups.some((x) => x.label === 'Vins' && x.tasks.length > 0), 'tâches de GMO classées par pôle/secteur');
+  const goalsAll = (await g('/api/activities/' + A1.id + '/goals/all')).body;
+  assert(JSON.stringify(goalsAll).includes('Renouveler la sélection') || JSON.stringify(goalsAll).includes('Négocier les prix'), 'objectifs périodiques par pôle/secteur');
+  // Capitale
+  const rev = (await g('/api/capitale/revenue?gran=month&ref=' + todayTo)).body;
+  const hmo = (await g('/api/capitale/history?gran=month&ref=' + todayTo)).body;
+  const blk = (rev.blocks || [])[0] || {}, hb = (hmo.totals || [])[0] || {};
+  assert(blk.totalCents > 0 && (hmo.shifts || []).length > 0, 'Capitale : Revenu et Historique du mois ont des quarts');
+  assert(blk.totalCents - (blk.versementsCents || 0) === hb.totalCents, 'Revenu = Historique (quarts du mois : ' + (blk.totalCents - (blk.versementsCents || 0)) + ' = ' + hb.totalCents + ')');
+  assert(blk.tipCents > 0 && blk.overtimeCents > 0 && blk.vacationCents > 0 && blk.hasDeductions === true, 'Capitale : pourboires, heures supplémentaires, congés payés et retenues présents');
+  const revY = (await g('/api/capitale/revenue?gran=year&ref=' + todayTo)).body, hisY = (await g('/api/capitale/history?gran=year&ref=' + todayTo)).body;
+  assert((revY.blocks[0].totalCents - revY.blocks[0].versementsCents) === hisY.totals[0].totalCents, 'Revenu = Historique sur l\'année');
+  assert(revY.blocks[0].versementsCents > 0 && revY.blocks[0].status === 'provisional', 'versements à soi provisoires dans Revenu');
+  const done = (await g('/api/capitale/payouts?status=confirmed')).body.payouts, pend = (await g('/api/capitale/payouts?status=pending')).body.payouts;
+  assert(done.filter((p) => typeof p.id === 'number').length === 2, '2 paies validées (' + done.length + ')');
+  assert(pend.filter((p) => typeof p.id === 'number').length >= 1, '1 paie à répartir');
+  const bank = (await g('/api/capitale/activities/' + A2.id)).body;
+  assert(bank && JSON.stringify(bank).length > 10, 'réglages Salarié lisibles');
+  const sa = (await g('/api/capitale/activities/' + A2.id + '/salarie')).body;
+  assert(sa && sa.vacationPct === 4 && sa.retenues.length === 2 && sa.overtime.thresholdHours === 32 && sa.bank.balanceMinutes === 150, 'Salarié : seuil, congés payés %, retenues nommées, banque d\'heures');
+  // Patrimoine
+  const pt = (await g('/api/patrimoine')).body;
+  const kinds = new Set(pt.accounts.map((a) => a.kind));
+  assert(['bank', 'invest', 'actions', 'or', 'cash', 'crypto', 'immobilier'].every((k) => kinds.has(k)), 'Patrimoine : comptes et actifs variés (' + [...kinds].join(',') + ')');
+  assert(pt.accounts.some((a) => a.kind === 'immobilier' && a.valueCents > 0), 'un bien immobilier avec valeur');
+  assert(pt.shares.length === 1 && Object.values(pt.shares[0].levels).includes('pct') && Object.values(pt.shares[0].levels).includes('total'), 'partage mixte Montant / Pourcentage');
+  assert((await g('/api/patrimoine/debts')).body.debts.length === 2, 'dettes');
+  assert((await g('/api/patrimoine/networth')).body.points.length >= 10, 'valeur nette dans le temps');
+  // Communauté
+  const fo = (await g('/api/follows/following')).body, fr = (await g('/api/follows/followers')).body;
+  assert(JSON.stringify(fo).includes('Exemple-GMO') && JSON.stringify(fr).includes('Exemple-GMO'), 'abonnements acceptés dans les deux sens');
+  const grp = (await g('/api/community/groups')).body.groups;
+  assert(grp.some((x) => /vins et spiritueux/.test(x.name)), 'un groupe');
+  const feed = (await g('/api/community/following-feed')).body;
+  assert(JSON.stringify(feed).includes('Rhône') || JSON.stringify(feed).includes('dégustation') || JSON.stringify(feed).length > 100, 'publications dans le flux');
+  // Team
+  const mg = (await g('/api/management?activityId=' + A1.id)).body;
+  assert(mg.doc && mg.doc.P.length === 4 && mg.doc.T.length >= 6 && mg.version >= 1, 'Team : équipe de 4 personnes, rôles et tâches');
+  // Comptabilité
+  const q = '?activityId=' + A1.id, from = addDays(todayTo, -120);
+  const sum = (await g('/api/compta/summary' + q + '&from=' + from + '&to=' + todayTo)).body;
+  assert(sum && JSON.stringify(sum).length > 50, 'Comptabilité : résumé');
+  const jr = (await g('/api/compta/journal' + q + '&from=' + from + '&to=' + todayTo)).body;
+  const entries = jr.entries || jr;
+  let dSum = 0, cSum = 0, unbalanced = 0;
+  entries.forEach((e) => { let d = 0, c = 0; (e.lines || []).forEach((l) => { d += l.debit; c += l.credit; }); dSum += d; cSum += c; if (d !== c) unbalanced++; });
+  assert(entries.length > 40 && dSum === cSum && unbalanced === 0, 'journal équilibré, écriture par écriture (' + entries.length + ' écritures)');
+  const fac = (await g('/api/compta/factures' + q)).body, sou = (await g('/api/compta/soumissions' + q)).body, cli = (await g('/api/compta/clients' + q)).body;
+  const st = (l) => l.map((x) => x.status);
+  assert(cli.length === 6, '6 clients');
+  const issued = fac.filter((x) => x.status !== 'brouillon');
+  assert(issued.length >= 6 && issued.length <= 8 + 0 && fac.filter((x) => x.status === 'brouillon').length === 2, '6 à 8 factures émises et 2 brouillons (' + st(fac).join(',') + ')');
+  const sts = new Set(st(fac));
+  assert(sts.has('payee') && sts.has('retard') && sts.has('annulee') && sts.has('recevoir') && sts.has('partielle'), 'factures : payée, en retard, annulée, à recevoir (' + [...sts].join(',') + ')');
+  assert(sou.length === 3 && new Set(st(sou)).has('expiree') && new Set(st(sou)).has('acceptee') && new Set(st(sou)).has('envoyee'), '3 soumissions : envoyée, acceptée, expirée (' + st(sou).join(',') + ')');
+  const ach = (await g('/api/compta/achats' + q)).body;
+  assert(ach.length >= 6 && new Set(ach.map((x) => x.status)).has('retard') && new Set(ach.map((x) => x.status)).has('payee'), 'achats : payés, à payer, en retard');
+  const mentions = (await g('/api/compta/mentions' + q)).body;
+  assert(/fictive/.test(mentions.name) && mentions.tpsNo === '000000000RT0001', 'mentions de facture fictives');
+  const M = (n) => { const d = new Date(todayTo.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 7); };
+  const bgt = (await g('/api/compta/budget' + q + '&month=' + M(1))).body;
+  assert(bgt.hasBudget === true && bgt.categories.some((x) => x.actual > 0 && x.budget > 0), 'budget par catégorie avec réel');
+  const tr = await g('/api/compta/treasury' + q), be = await g('/api/compta/breakeven' + q);
+  assert(tr.status === 200 && be.status === 200, 'trésorerie et seuil de rentabilité répondent');
+  const ver = entries.filter((e) => e.type === 'ver');
+  assert(ver.length === 6, 'versements à soi comptabilisés (salaire, dividende, avance, retrait)');
+  // Autre profil intact et accès refusé aux données du profil cible
+  const afterOther = { act: (await autre.c.get('/api/activities')).body.length, pat: (await autre.c.get('/api/patrimoine')).body.accounts.length };
+  assert(JSON.stringify(afterOther) === JSON.stringify(beforeOther), 'un autre profil n\'est pas touché');
+  assert((await autre.c.get('/api/compta/summary?activityId=' + A1.id + '&month=' + M(0))).status === 403, 'l\'autre profil n\'accède pas à la comptabilité du profil cible');
+  const snap = async () => JSON.stringify([(await g('/api/activities')).body.length, entries.length, fac.length, pt.accounts.length, (await g('/api/patrimoine')).body.accounts.length, (await g('/api/compta/journal' + q + '&from=' + from + '&to=' + todayTo)).body.entries.length,
+    JSON.stringify((await g('/api/activities/' + A1.id + '/goals/tasks/overview?today=' + todayTo)).body).length, (await g('/api/management?activityId=' + A1.id)).body.version, (await g('/api/history?period=year&date=' + todayTo)).body.length || JSON.stringify((await g('/api/history?period=year&date=' + todayTo)).body).length]);
+  const snap2 = await snap();
+  await stopChild(s2);
+
+  // ---- Vérifications de base (serveur arrêté) : liaison, partage reçu, Trade ----
+  const chk = spawnSync('node', ['-e', `const db=require(${JSON.stringify(path.join(ROOT, 'server', 'db'))}); const pat=require(${JSON.stringify(path.join(ROOT, 'server', 'lib', 'patrimoine'))});
+    const f=db.prepare("SELECT id FROM users WHERE email='gmo-demo-1@exemple.test'").get();
+    const rc=pat.received(f.id);
+    const tt=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'trade%'").all().map(x=>db.prepare('SELECT COUNT(*) n FROM '+x.name).get().n).reduce((a,b)=>a+b,0);
+    const fk=db.prepare("SELECT COUNT(*) n FROM users WHERE email LIKE 'gmo-demo-%@exemple.test'").get().n;
+    const c=require(${JSON.stringify(path.join(ROOT, 'server', 'lib', 'compta'))}); const u=db.prepare("SELECT id FROM users WHERE email=?").get(${JSON.stringify(EMAIL)}).id; const aid=db.prepare("SELECT id FROM activities WHERE name='GMO Vins Spiritueux'").get().id;
+    const mo=(n)=>{const d=new Date(c.today().slice(0,7)+'-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth()-n); return d.toISOString().slice(0,7);};
+    const lock=[c.isLocked(u,aid,mo(2)),c.isLocked(u,aid,mo(1)),c.isLocked(u,aid,mo(0))];
+    const tk={done:db.prepare('SELECT COUNT(*) n FROM sub_project_items WHERE done=1').get().n, late:db.prepare("SELECT COUNT(*) n FROM sub_project_items WHERE done=0 AND dueDate < ?").get(c.today()).n, planned:db.prepare("SELECT COUNT(*) n FROM sub_project_items WHERE done=0 AND dueDate > ?").get(c.today()).n};
+    console.log('OUT='+JSON.stringify({ lock, tk,  rc: rc.length ? { level: rc[0].level, n: rc[0].accounts.length, kinds: [...new Set(rc[0].accounts.map(a=>a.level))] } : null, trade: tt, fake: fk }));`],
+    { env: Object.assign({}, process.env, { NOESIS_DATA_DIR: s1.dir, RAILWAY_ENVIRONMENT_NAME: '', NODE_ENV: 'test' }), encoding: 'utf8' });
+  const o = JSON.parse((chk.stdout.match(/OUT=(.*)/) || [, '{}'])[1]);
+  assert(o.rc && o.rc.level === 'mixte' && o.rc.kinds.includes('total') && o.rc.kinds.includes('pct'), 'partage reçu côté profil lié : niveaux Montant et Pourcentage mélangés');
+  assert(JSON.stringify(o.lock) === '[true,true,false]', '2 mois verrouillés (les plus anciens), le mois courant ouvert');
+  assert(o.tk.done > 50 && o.tk.late >= 3 && o.tk.late <= 20 && o.tk.planned >= 10, 'tâches : faites, quelques-unes en retard, des planifiées (' + JSON.stringify(o.tk) + ')');
+  assert(o.fake === 3, '3 profils fictifs liés (@exemple.test)');
+  assert(o.trade === 0, 'aucune donnée dans les tables Trade');
+
+  // ---- Boot 3 : le redémarrage ne duplique RIEN ----
+  const s3 = await bootStaging(s1.dir, port);
+  assert(!/remplissage terminé/.test(s3.log()), 'second démarrage : aucun remplissage');
+  const snap3 = await snap();
+  assert(snap2 === snap3, 'second démarrage : aucune donnée dupliquée');
+  await stopChild(s3);
+  try { fs.rmSync(s1.dir, { recursive: true, force: true }); } catch (e) { /* ignoré */ }
+
+  // ---- Hygiène du dépôt : pas de courriel en clair, aucune dépendance à Trade ----
+  const src = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'seed-gmo-staging.js'), 'utf8');
+  assert(!/gmo\.vins/i.test(src) && !/@gmail\./i.test(src) && src.includes('a81549475bac67b14463bf521cc01d8bc6f727909aa237802dec59ad752ca4e6'), 'seul l\'empreinte du courriel figure dans le code');
+  assert(!/require\([^)]*trade/i.test(src), 'le seed ne charge rien de Trade');
+  console.log(`\n${T.passed} réussis, ${T.failed} échoués`);
+  process.exit(T.failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

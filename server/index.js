@@ -46,6 +46,8 @@ try { require('./lib/seed-staging').attachEmilienEmailOnStaging(); } catch (e) {
 try { require('./lib/communities-demo-staging').seedCommunitiesDemoOnStaging(); } catch (e) { console.error('[communities-demo-staging]', e.message); }
 // Staging seulement (sauf SEED_NETWORK_DEMO=0) : réseau personnel fictif d'Emilien Staging.
 try { require('./lib/network-demo-staging').seedNetworkDemoOnStaging(); } catch (e) { console.error('[network-demo-staging]', e.message); }
+// Staging seulement, une fois (drapeau gmo-demo-v1) : remplit de données fictives le profil de test « GMO Vins Spiritueux » (repéré par l'empreinte SHA-256 de son courriel). Jamais Trade. Fiche : docs/produit/seed-gmo-demo.md.
+try { require('./lib/seed-gmo-staging').seedGmoOnStaging(); } catch (e) { console.error('[gmo-demo]', e.message); }
 // Couleurs d'activité hors palette (posées par un jeu de données ou une ancienne version) : ramenées à la palette actuelle. Idempotent.
 try { require('./lib/activitycolors').normalizeOrphanActivityColors(); } catch (e) { console.error('[activitycolors]', e.message); }
 // Cale les plans sur la grille de l'année (période 1 = semaine du 1er janvier). Idempotent.
