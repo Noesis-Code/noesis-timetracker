@@ -1,0 +1,30 @@
+/* Panneau des scénarios de revenu (27 déc. 2026) : sous le graphique, sur place (R36). Grille 8/12/16/24, zones de toucher 44 px. js/revenu-panneau.js */
+.otRev { flex: none; max-height: 44%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 4px 16px; display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 2; touch-action: pan-y; }
+.otRev.hidden { display: none; }
+.otRevChips, .otRevSeg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.otRevChip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.otRevChip[aria-pressed="true"] { color: var(--text); border-color: var(--purple); }
+.otRevSc .cmpRemove { position: absolute; top: -6px; right: -6px; }
+.otRevName { width: 120px; min-height: 36px; background: transparent; border: 0; color: var(--text); font: inherit; font-size: 13px; outline: 0; }
+.otRevCard { position: relative; border-radius: 16px; background: var(--glass-bg); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.otRevNoteRow { position: relative; }
+.otRevNoteRow .cmpRemove--corner { top: 0; right: 0; }
+.otRevH { color: var(--text); font-size: 13px; }
+.otRevNote { margin: 0; color: var(--text-light); font-size: 12px; line-height: 1.45; padding-right: 32px; }
+.otRevRes { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.otRevLn { display: flex; justify-content: space-between; gap: 8px; }
+.otRevK { color: var(--text-light); }
+.otRevOk { color: var(--good); } .otRevBad { color: var(--danger); }
+.otRevRow { display: flex; flex-direction: column; gap: 0; }
+.otRevTop { display: flex; justify-content: space-between; gap: 8px; color: var(--text-light); font-size: 13px; }
+.otRevTop output { color: var(--text); font-variant-numeric: tabular-nums; }
+.otRevRow input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--purple); }
+.otRevLink { align-self: flex-start; min-height: 44px; background: none; border: 0; padding: 0; color: var(--link-blue); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.otRevField { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-light); font-size: 13px; }
+.otRev input[type="text"], .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
+.otRevCible { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-right: 32px; }
+.otRevCible .cmpRemove--corner { top: 8px; right: 0; }
+.otRevForm { gap: 12px; }
+.otRevOkBtn { min-height: 44px; border-radius: 12px; border: 0; background: var(--purple); color: var(--on-purple, #15111C); font: inherit; font-size: 14px; cursor: pointer; }
+details.otRevCard > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); font-size: 13px; }
+.otRevPt { stroke: var(--bg); }

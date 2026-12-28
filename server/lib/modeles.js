@@ -97,6 +97,7 @@ function nettoyer(body, ancien) {
     const rv = Relation.valider(String(d.relation), variables.length); if (!rv.ok) throw bad('Relation : ' + rv.erreur + '.');
     donnees.relation = String(d.relation).trim();
   }
+  if (d.revenu && typeof d.revenu === 'object') donnees.revenu = require('../../public/js/revenu').nettoyer(d.revenu); // scénarios de revenu (sources, cibles, variables des activités) : même validation que l'écran
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }

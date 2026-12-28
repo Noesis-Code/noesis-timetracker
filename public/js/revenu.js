@@ -1,0 +1,57 @@
+/* Scénarios de revenu du Graphique (27 déc. 2026) : un scénario = un nom + des SOURCES de revenu dans le temps ; sa ligne = la somme de ses sources. Les scénarios sont indépendants.
+   Une source : rattachée à une activité (couleur de l'activité) ou « Externe » (act = null) ; soit des POINTS [jour, $/semaine] (interpolation linéaire, valeur tenue après le dernier), soit une FORMULE
+   clients × croissance × prix − coûts avec les variables de l'activité (définies une fois par activité ; un scénario ne garde que ses écarts « ov »). Aucun tracé ici : calcul pur, partagé par l'écran et le serveur. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else { root.TMT = root.TMT || {}; root.TMT.revenu = factory(); }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var MOIS_J = 30.4375, SEM = 4.33, MAX_SC = 8, MAX_SRC = 12, MAX_PTS = 400, MAX_CIB = 8;
+  var VARS = { clients: ['Clients au départ', 0, 1000, 1], prix: ['Prix par client et par mois', 0, 500, 1], couts: ['Coûts fixes par mois', 0, 5000, 50], g: ['Croissance par mois', 0, 20, .5] }; // [libellé, min, max, pas]
+  var num = function (v, d) { v = Number(v); return isFinite(v) ? v : d; };
+  var cle = function (src) { return src && src.act != null ? String(src.act) : 'ext'; };
+  function vide() { return { scenarios: [{ id: 's1', nom: '', sources: [] }], cibles: [], vars: {} }; }
+  function varsDe(rev, src) { var o = { clients: 0, prix: 0, couts: 0, g: 0 }, a = (rev.vars || {})[cle(src)] || {}, v = src.ov || {}; Object.keys(o).forEach(function (k) { if (a[k] != null) o[k] = Number(a[k]); if (v[k] != null) o[k] = Number(v[k]); }); return o; }
+  function points(pts, jour) { // interpolation linéaire ; avant le premier point : 0 ; après le dernier : la valeur tenue
+    if (!pts || !pts.length || jour < pts[0][0]) return 0;
+    for (var i = 1; i < pts.length; i++) if (jour <= pts[i][0]) { var a = pts[i - 1], b = pts[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (jour - a[0]) / (b[0] - a[0]); }
+    return pts[pts.length - 1][1];
+  }
+  function valeur(rev, src, jour, today) { // $ par semaine
+    if (src.f) { var v = varsDe(rev, src), t = Math.max(0, (jour - today) / MOIS_J); return Math.max(0, ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM); }
+    return points(src.pts, jour);
+  }
+  function declare(src, jour) { return src.decl == null || jour >= src.decl; }
+  function total(rev, sc, jour, today, seulDeclare) { return sc.sources.reduce(function (a, x) { return a + ((seulDeclare && !declare(x, jour)) ? 0 : valeur(rev, x, jour, today)); }, 0); }
+  function atteint(rev, sc, cible, today, jours) { for (var j = today; j <= today + (jours || 3650); j += 7) if (total(rev, sc, j, today) >= cible.montant) return j; return null; } // premier jour (pas d'une semaine) où le total atteint le montant ; null = jamais
+  function fin(rev) { var m = 0; rev.scenarios.forEach(function (s) { s.sources.forEach(function (x) { (x.pts || []).forEach(function (p) { m = Math.max(m, p[0]); }); if (x.decl != null) m = Math.max(m, x.decl); }); }); rev.cibles.forEach(function (c) { m = Math.max(m, c.jour); }); return m; }
+  function pasZoom(spanJ) { return spanJ > 730 ? 91 : spanJ > 240 ? 30 : 7; } // le pas des points suit le zoom horizontal : large = trimestres, moyen = mois, serré = semaines
+  function poser(src, ancien, jour, v) { // un point glissé : il quitte son jour d'origine (s'il en avait un) et se pose au jour voulu (jamais deux au même jour)
+    var p = (src.pts || []).filter(function (q) { return q[0] !== ancien && q[0] !== jour; });
+    p.push([jour, Math.max(0, Math.round(v / 10) * 10)]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
+  }
+  function nouvelId(liste, pre) { var n = 1; while (liste.some(function (x) { return x.id === pre + n; })) n++; return pre + n; }
+  function copie(rev, i) { var o = JSON.parse(JSON.stringify(rev.scenarios[i])); o.id = nouvelId(rev.scenarios, 's'); o.nom = ''; return o; }
+  function nettoyer(r) { // valide un bloc venu de l'écran ou de Noèsis : formes, bornes, longueurs ; rien d'autre n'est gardé
+    var o = vide(); o.scenarios = []; if (!r || typeof r !== 'object') return o;
+    var txt = function (s, n) { return String(s == null ? '' : s).trim().slice(0, n); };
+    (Array.isArray(r.scenarios) ? r.scenarios : []).slice(0, MAX_SC).forEach(function (s, i) {
+      var sc = { id: txt(s && s.id, 12) || 's' + (i + 1), nom: txt(s && s.nom, 40), sources: [] };
+      (Array.isArray(s && s.sources) ? s.sources : []).slice(0, MAX_SRC).forEach(function (x, k) {
+        if (!x || typeof x !== 'object') return;
+        var q = { id: txt(x.id, 12) || 'x' + (k + 1), nom: txt(x.nom, 40), act: x.act == null || x.act === '' ? null : txt(x.act, 40) };
+        if (x.f) { q.f = 1; var ov = {}; Object.keys(VARS).forEach(function (kk) { if (x.ov && x.ov[kk] != null && isFinite(Number(x.ov[kk]))) ov[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(x.ov[kk]))); }); if (Object.keys(ov).length) q.ov = ov; }
+        else q.pts = (Array.isArray(x.pts) ? x.pts : []).slice(0, MAX_PTS).filter(function (p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); }).map(function (p) { return [Math.round(Number(p[0])), Math.max(0, Number(p[1]))]; }).sort(function (a, b) { return a[0] - b[0]; });
+        if (x.decl != null && isFinite(Number(x.decl))) q.decl = Math.round(Number(x.decl));
+        sc.sources.push(q);
+      });
+      o.scenarios.push(sc);
+    });
+    (Array.isArray(r.cibles) ? r.cibles : []).slice(0, MAX_CIB).forEach(function (c) { if (c && isFinite(Number(c.montant)) && isFinite(Number(c.jour))) o.cibles.push({ nom: txt(c.nom, 40), montant: Math.max(0, Number(c.montant)), jour: Math.round(Number(c.jour)) }); });
+    var v = r.vars && typeof r.vars === 'object' ? r.vars : {};
+    Object.keys(v).slice(0, 24).forEach(function (a) { var w = v[a], k = txt(a, 40); if (!k || !w || typeof w !== 'object') return; var z = {}; Object.keys(VARS).forEach(function (kk) { if (w[kk] != null && isFinite(Number(w[kk]))) z[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(w[kk]))); }); if (Object.keys(z).length) o.vars[k] = z; });
+    if (!o.scenarios.length) o.scenarios.push({ id: 's1', nom: '', sources: [] });
+    return o;
+  }
+  return { MOIS_J: MOIS_J, SEM: SEM, VARS: VARS, MAX_SC: MAX_SC, MAX_SRC: MAX_SRC, MAX_CIB: MAX_CIB, vide: vide, varsDe: varsDe, points: points, valeur: valeur, total: total, atteint: atteint, fin: fin, pasZoom: pasZoom, poser: poser, copie: copie, nouvelId: nouvelId, nettoyer: nettoyer, cle: cle, declare: declare };
+});

@@ -18,7 +18,6 @@ ok(!/st\.model/.test(corps('clampTr')), 'défilement : mêmes bornes avec et san
 ok(/st\.model \? \[ZMIN, ZMAX\]/.test(corps('clampLs')), 'zoom du temps d\'un modèle : libre (ZMIN à ZMAX), aucune borne par fréquence');
 const sc = fs.readFileSync(require('path').join(__dirname, '../public/js/scenarios.js'), 'utf8');
 ok(/Prudent: 'var\(--danger\)', 'Réaliste': 'var\(--text\)', Ambitieux: 'var\(--good\)'/.test(sc), 'Bas = rouge, Moyen = ligne blanche (couleur du texte), Haut = vert (couleurs sémantiques existantes)');
-ok(/class="otZone"/.test(src) && /zone\(kM, kH, 'var\(--good\)'\) \+ zone\(kM, kB, 'var\(--danger\)'\)/.test(src), 'zones translucides vert (Moyen→Haut) et rouge (Moyen→Bas) dessinées par chronoPaint du moteur');
 ok(/da > 0 && !st\.model/.test(corps('chronoPaint')), 'un modèle : pas de points');
 ok(!/st\.model/.test(corps('bindGestures')), 'gestes : un seul chemin pour le graphique et le modèle (aucune variante modèle dans bindGestures)');
 ok(/mode = py >= geo\.Lc - 4 \? 'dates' : \(st\.pw > \.5 && px >= geo\.xR && py > 10 \? 'valeurs'/.test(corps('bindGestures')), 'glisser sur l\'axe des ordonnées (zone à droite de geo.xR) = zoom/échelle verticale : même zone et même code qu\'au graphique existant');
@@ -36,4 +35,23 @@ ok(/hz = 24 \* SC\.BASE_J\[base\]/.test(mi) && /dHi: hz/.test(mi) && /q\.d <= hz
 
 // 4. les limites de zoom sont celles des fréquences du graphique (aucune borne propre au modèle)
 ok(/var ZB = \{ J: \[1\.5, 90\], S: \[14, 400\], P: \[56, 1100\], A: \[365, 5500\] \}/.test(src), 'bornes de zoom par fréquence inchangées');
+// 5. scénarios de revenu (27 déc. 2026) : plus d'écart automatique ni de zones ; le modèle ne fait que fournir des lignes au moteur
+ok(!/otZone/.test(src) && !/zone\(k/.test(src), 'plus de zones translucides ni d\'écart automatique Bas/Moyen/Haut');
+ok(/if \(md\.revenu\) \{ if \(m === revM\(\)\) revenuInto\(by\)/.test(corps('modelInto')), 'un modèle de revenu fournit ses lignes par revenuInto() au moteur existant');
+ok(/function revenuInto\(by\)/.test(src) && !/<polyline/.test(corps('revenuInto')) && !/innerHTML/.test(corps('revenuInto')), 'revenuInto ne dessine rien : il remplit des séries');
+ok(/revDragStart\(hd\)/.test(corps('bindGestures')) && /mode === 'pt'/.test(corps('bindGestures')), 'glisser un point : branché dans les gestes du graphique (pas de second mécanisme)');
+ok(/RVU\.pasZoom\(c\.span\)/.test(corps('revGrille')) && /span: span/.test(src), 'le pas des points suit le zoom horizontal du graphique');
+ok(/revPick\(x, y\)/.test(corps('tapAt')), 'toucher une ligne : même fonction tapAt');
+ok(/revCibleMax\(\)/.test(src), 'les cibles entrent dans l\'échelle verticale');
+const R = require('../public/js/revenu.js');
+const r = R.vide(); const scn = r.scenarios[0]; scn.sources.push({ id: 'x1', nom: 'A', act: '1', pts: [[100, 0], [200, 1000]] }, { id: 'x2', nom: 'B', act: null, pts: [[150, 500]] });
+ok(R.points(scn.sources[0].pts, 50) === 0 && R.points(scn.sources[0].pts, 150) === 500 && R.points(scn.sources[0].pts, 900) === 1000, 'points : 0 avant le premier, interpolation linéaire, valeur tenue après le dernier');
+ok(R.total(r, scn, 150, 100) === 1000, 'la ligne d\'un scnénario = la somme de ses sources');
+r.vars['7'] = { clients: 10, prix: 20, couts: 0, g: 0 }; const f = { id: 'f', f: 1, act: '7' };
+ok(Math.round(R.valeur(r, f, 100, 100)) === Math.round(200 / 4.33) && Math.round(R.valeur(Object.assign({}, r, {}), Object.assign({}, f, { ov: { prix: 40 } }), 100, 100)) === Math.round(400 / 4.33), 'formule : variables de l\'activité, écart propre au scnénario (surcharge)');
+ok(R.atteint(r, scn, { montant: 900 }, 100, 400) != null && R.atteint(r, scn, { montant: 99999 }, 100, 400) == null, 'cible : jour où elle est atteinte, ou jamais');
+ok(R.pasZoom(2000) === 91 && R.pasZoom(400) === 30 && R.pasZoom(100) === 7, 'zoom large = trimestres, moyen = mois, serré = semaines');
+const sp = R.poser({ pts: [[10, 5], [20, 5]] }, 20, 15, 123); ok(JSON.stringify(sp.pts) === '[[10,5],[15,120]]', 'un point glissé quitte son jour et se pose au nouveau');
+const net = R.nettoyer({ scenarios: [{ id: 'a', nom: 'X', sources: [{ id: 'q', nom: 'S', act: null, pts: [[1, 2], ['x', 1]] }] }], cibles: [{ nom: 'c', montant: 5, jour: 9 }, { montant: 'z' }], vars: { 1: { clients: 5000, prix: 3 } } });
+ok(net.scenarios[0].sources[0].pts.length === 1 && net.cibles.length === 1 && net.vars['1'].clients === 1000, 'nettoyer : formes invalides retirées, valeurs bornées');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);
