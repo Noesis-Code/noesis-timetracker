@@ -112,14 +112,15 @@ const ACCOUNTS = {
   '3000': 'Capital', '3200': 'Bénéfices non répartis', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse',
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
   '2300': 'Avances d’actionnaire', '3100': 'Prélèvements du propriétaire', '3500': 'Dividendes déclarés', '6500': 'Salaires', // lot 8 : versements à soi (compta-versements.js)
+  '1500': 'Immobilisations', '1590': 'Amortissement cumulé', '6900': 'Dotation à l’amortissement', // T16 : registre des biens et amortissement linéaire (compta-immo.js) ; 1590 = compte de contrepartie, à solde créditeur
 };
 // Catégories permises par type de saisie (plan par défaut ; le plan d'une activité les étend : categoriesOf).
-const CATEGORIES = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
+const CATEGORIES = { ach: ['1200', '6400', '1500'], chg: ['6100', '6200', '6300'] };
 // Comptes protégés (T02) : référencés en dur par le moteur (saisies, paiements, taxes, factures, versements, soumissions, budget, saisie rapide) ; ni masqués, ni renommés, ni renumérotés.
 // Le NOM est protégé aussi : les écrans, exports et libellés de journal les affichent tels quels. Seuls 6100, 6200 et 6300 (simples catégories de charge) restent renommables et masquables.
 //   1010 1020 1030 (saisies, encaissements) · 1100 (factures) · 1200 (achats) · 1300 1310 2200 2210 (taxes) · 2100 (fournisseurs) · 2300 3100 3500 6500 (versements à soi) · 3000 (capital)
-//   3200 (report du résultat à la clôture d'exercice, T13) · 4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
-const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500'];
+//   3200 (report du résultat à la clôture d'exercice, T13) · 1500 1590 6900 (immobilisations et amortissement, T16) · 4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
+const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500', '1500', '1590', '6900'];
 const ACCOUNT_TYPES = ['actif', 'passif', 'capitaux', 'revenu', 'charge'];
 const TYPE_OF_CLASS = { 1: 'actif', 2: 'passif', 3: 'capitaux', 4: 'revenu', 5: 'charge', 6: 'charge' };
 const MAX_CUSTOM_ACCOUNTS = 200;
@@ -506,6 +507,7 @@ function createOpening(userId, aid, b) {
     if (typeof l.account !== 'string' || !/^\d{4}$/.test(l.account)) fail(400, 'Compte inconnu ou masqué.');
     if (l.account[0] >= '4') fail(400, 'Seuls les comptes de bilan (1xxx, 2xxx, 3xxx) reçoivent un solde de départ : les produits et les charges n’en ont pas.', 'compte_resultat');
     if (l.account === '3000') fail(400, 'Le Capital (3000) est calculé : ne le saisissez pas.', 'capital_calcule');
+    if (l.account === '1590') fail(400, 'L’amortissement cumulé est un solde créditeur : saisissez-le par écriture manuelle datée.', 'compte_contrepartie');
     if (OPEN_TAX.includes(l.account)) fail(400, 'Les soldes de taxes se saisissent par écriture manuelle datée dans la période.', 'compte_taxe');
     if (!plan.names[l.account] || plan.hidden.has(l.account)) fail(400, 'Compte inconnu ou masqué.');
     if (seen.has(l.account)) fail(400, 'Un compte ne figure qu’une fois.');
@@ -555,6 +557,7 @@ function cancel(userId, aid, id) {
     if (e.type === 'clo') fail(409, 'Une écriture de clôture ne s’annule que par la réouverture de l’exercice.', 'ecriture_cloture');
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
     if (e.type === 'nc') fail(409, 'Cette écriture vient d’une note de crédit : annulez la note dans Facturation.', 'note_credit');
+    if (e.type === 'amo') require('./compta-immo').onCancel(e.id); // T16 : le mois de la dotation redevient passable
     if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
     if (e.type === 'ach' || e.type === 'chg') activePayments(userId, aid, id).forEach((p) => cancelOne(userId, aid, loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     cancelOne(userId, aid, e);
@@ -692,7 +695,11 @@ function balanceSheet(userId, aid, date) {
   };
   const result = Object.keys(m).filter((a) => a[0] === '4').reduce((s, a) => s + net(m, a, 'c'), 0) - Object.keys(m).filter((a) => a[0] === '5' || a[0] === '6').reduce((s, a) => s + net(m, a, 'd'), 0);
   const actif = section('1', 'd'), passif = section('2', 'c'), capitaux = section('3', 'c', { account: '', name: 'Résultat cumulé', amount: result });
-  return { date, actif, passif, capitaux, equilibre: actif.total - (passif.total + capitaux.total) };
+  const out = { date, actif, passif, capitaux, equilibre: actif.total - (passif.total + capitaux.total) };
+  // T16 : valeur nette des immobilisations = 1500 − 1590 (cents), SEULEMENT s'il y a un solde sur l'un des deux comptes (sinon le champ est absent : sorties inchangées). Information : le total de l'actif reste la somme des comptes.
+  const cost = net(m, '1500', 'd'), amortCumul = net(m, '1590', 'c');
+  if (cost !== 0 || amortCumul !== 0) out.immobilisations = { cost, amortCumul, net: cost - amortCumul };
+  return out;
 }
 
 // ----- Saisie rapide : « 42,50 Tim Hortons » ou « Tim Hortons 42,50 » (le premier nombre est le montant) -----
@@ -724,7 +731,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée', clo: 'Clôture d’exercice' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée', clo: 'Clôture d’exercice', amo: 'Amortissement' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {

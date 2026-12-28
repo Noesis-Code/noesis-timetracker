@@ -45,7 +45,7 @@ const T = makeCounter(); const assert = T.assert;
     assert(await nJ() === n0, 'aucun refus n’a écrit au journal');
 
     // Compte masqué refusé ; compte personnalisé accepté
-    assert((await c.post('/api/compta/accounts', { activityId: A, number: '1500', name: 'Équipement' })).status < 300 && (await c.post('/api/compta/accounts', { activityId: A, number: '6150', name: 'Bureau' })).status < 300, 'comptes 1500 et 6150 ajoutés');
+    assert((await c.post('/api/compta/accounts', { activityId: A, number: '1600', name: 'Équipement' })).status < 300 && (await c.post('/api/compta/accounts', { activityId: A, number: '6150', name: 'Bureau' })).status < 300, 'comptes 1500 et 6150 ajoutés');
     assert((await c.post('/api/compta/accounts', { activityId: A, number: '2400', name: 'Prêt' })).status < 300 && (await c.patch('/api/compta/accounts/2400', { activityId: A, hidden: true })).status < 300, 'compte 2400 masqué');
     assert((await op(L(['2400', 100]))).status === 400, 'compte masqué refusé');
 
@@ -58,11 +58,11 @@ const T = makeCounter(); const assert = T.assert;
     assert((await get('/api/compta/opening-balances?activityId=' + A)) === null && await snap() === before, 'aucun refus n’a rien écrit ni changé les sorties');
 
     // Ouverture 1 : actif seul -> Capital au crédit
-    const o1 = await op(L(['1010', 100000], ['1020', 5000], ['1500', 250000]));
+    const o1 = await op(L(['1010', 100000], ['1020', 5000], ['1600', 250000]));
     assert(o1.status < 300 && o1.body.type === 'ouv' && o1.body.source === 'saisie' && o1.body.label === 'Soldes de départ' && o1.body.date === D0 && !o1.body.cancelled, 'ouverture acceptée');
     const sum = (e, k) => e.lines.reduce((a, l) => a + l[k], 0), capL = (e) => e.lines.filter((l) => l.account === '3000');
     assert(o1.body.lines.length === 4 && sum(o1.body, 'debit') === 355000 && sum(o1.body, 'credit') === 355000 && capL(o1.body).length === 1 && capL(o1.body)[0].credit === 355000 && capL(o1.body)[0].name === 'Capital', 'équilibrée : actifs au débit, Capital au crédit (3 550 $)');
-    assert(o1.body.lines.find((l) => l.account === '1500').name === 'Équipement', 'compte personnalisé accepté');
+    assert(o1.body.lines.find((l) => l.account === '1600').name === 'Équipement', 'compte personnalisé accepté');
     const g1 = await get('/api/compta/opening-balances?activityId=' + A);
     assert(g1 && g1.id === o1.body.id && g1.date === D0 && g1.lines.length === 4, 'GET renvoie l’ouverture active');
     const jr = await get('/api/compta/journal?activityId=' + A + '&from=' + D0 + '&to=' + D0);

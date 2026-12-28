@@ -9,6 +9,7 @@ const x = require('../lib/compta-export');
 const acces = require('../lib/compta-acces');
 const clo = require('../lib/compta-cloture');
 const finAnnee = require('../lib/compta-fin-annee');
+const immo = require('../lib/compta-immo');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -261,6 +262,14 @@ router.get('/compta/year-end', (req, res) => {
     res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'").type('html').send(finAnnee.htmlOf(req.userId, req.aid, year));
   } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
+// Immobilisations (T16) : GET = registre (biens, amorti, valeur nette, prochain mois à passer) ; POST = ajouter un bien { name, acquiredOn, cost, residual, lifeMonths, entryId? } ; PATCH /:id = renommer (coût, durée, résiduel : 409 dès qu'une dotation existe) ;
+// POST /:id/sortir = arrêter les dotations (aucune écriture de cession : écriture manuelle) ; POST /immobilisations/amortissement { month } = passer UNE écriture par bien pour ce mois (tout ou rien, idempotent) ; DELETE refusé (on sort un bien).
+router.get('/compta/immobilisations', (req, res) => handle(res, () => immo.list(req.userId, req.aid)));
+router.post('/compta/immobilisations', (req, res) => handle(res, () => immo.add(req.userId, req.aid, req.body)));
+router.post('/compta/immobilisations/amortissement', (req, res) => handle(res, () => immo.post(req.userId, req.aid, (req.body || {}).month)));
+router.patch('/compta/immobilisations/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => immo.update(req.userId, req.aid, id, req.body)); });
+router.post('/compta/immobilisations/:id/sortir', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => immo.dispose(req.userId, req.aid, id)); });
+router.delete('/compta/immobilisations/:id', (req, res) => res.status(409).json({ error: 'Un bien ne se supprime pas : sortez-le du registre.', code: 'suppression_interdite' }));
 router.put('/compta/months/:month/lock', (req, res) => {
   if (!c.isMonth(req.params.month)) return bad(res, 'Mois invalide (AAAA-MM).');
   if (!req.body || typeof req.body.locked !== 'boolean') return bad(res, 'Indiquez verrouillé ou non.');

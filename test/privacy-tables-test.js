@@ -153,6 +153,8 @@ P.compta_credit_notes = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; /
 P.compta_credit_note_lines = { cols: [], erase: 'via', exp: 'compta' };
 // Comptabilité, lot 9 (budget et prévisions) : budget par catégorie et par mois, marque fixe / variable d'une charge ; les prévisions sont calculées, jamais stockées.
 for (const t of ['compta_budgets', 'compta_cost_marks', 'compta_accounts', 'compta_recurrentes', 'compta_courriel_reglages', 'compta_courriel_journal', 'compta_bank_lines']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // lots récurrentes, courriel (simulé), rapprochement bancaire : chacun exporté sous la clé compta
+P.compta_assets = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T16 : registre des immobilisations (exporté sous compta.assets)
+P.compta_depreciation = { cols: [], erase: 'via', exp: 'compta' }; // T16 : dotations, suivent leur bien (exportées sous compta.depreciation)
 P.compta_viewers = { cols: ['ownerId', 'viewerUserId'], erase: 'cascade', exp: 'compta' }; // T07 : accès comptable en lecture seule (donnés et reçus, clé compta.acces)
 P.patrimoine_accounts = { cols: ['userId'], erase: 'cascade', exp: 'patrimoine' }; // comptes et actifs personnels du volet Capital
 P.patrimoine_shares = { cols: ['ownerId', 'toUserId'], erase: 'cascade', exp: 'patrimoine' }; // partages (consentement daté), exportés côté propriétaire

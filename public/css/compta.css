@@ -88,3 +88,5 @@
 .comptaBilan .comptaNum { white-space: nowrap; flex: none; } /* T05 : le « $ » ne passe jamais seul à la ligne */
 .comptaPayMsg:not(:empty) { margin-bottom: 8px; } /* T08 : message de validation d'un paiement collé sous le bouton, avec une marge avant la suite */
 .comptaCardBody > .comptaMsg { flex: none; } /* T09 : un message d'erreur de plusieurs lignes ne se compresse plus dans le corps de fenêtre (flex en colonne) */
+.comptaImmoActs { margin-top: 12px; } /* T16 : espace entre « mois restants » et « Sortir le bien » */
+.comptaImmoWarn { text-align: left; margin-bottom: 12px; } /* T16 : avertissement d’écart aligné à gauche, espacé de la carte */

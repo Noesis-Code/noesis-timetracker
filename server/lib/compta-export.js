@@ -36,7 +36,7 @@ function rowsOf(id, userId, aid, r) {
   if (id === 'bilan') { // T05 : bilan à la fin de la plage (r.to), même fonction que l'écran
     const x = c.balanceSheet(userId, aid, r.to), rows = [['Section', 'Compte', 'Nom du compte', 'Montant']];
     [['Actif', x.actif, 'Total de l’actif'], ['Passif', x.passif, 'Total du passif'], ['Capitaux propres', x.capitaux, 'Total des capitaux propres']].forEach((s) => {
-      s[1].lines.forEach((l) => rows.push([s[0], l.account, l.name, c.dec(l.amount)])); rows.push([s[0], '', s[2], c.dec(s[1].total)]);
+      s[1].lines.forEach((l, i) => { rows.push([s[0], l.account, l.name, c.dec(l.amount)]); if (x.immobilisations && s[0] === 'Actif' && ['1500', '1590'].includes(l.account) && !['1500', '1590'].includes((s[1].lines[i + 1] || {}).account)) rows.push([s[0], '', 'Immobilisations nettes (valeur nette)', c.dec(x.immobilisations.net)]); }); rows.push([s[0], '', s[2], c.dec(s[1].total)]); // T16 : valeur nette (1500 − 1590) à la suite des deux comptes, sans double compte dans le total
     });
     rows.push(['Contrôle', '', 'Actif − (Passif + Capitaux propres)', c.dec(x.equilibre)]);
     return rows;
