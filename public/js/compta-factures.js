@@ -32,7 +32,7 @@
   function countBy(rows, status) { var c = 0, sum = 0; rows.forEach(function (d) { if (status === 'all' || d.status === status) { c++; sum += d.total || 0; } }); return { n: c, sum: sum }; }
 
   function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
-    var el = a.el, tr = a.tr;
+    var el = a.el, tr = a.tr, RO = !!(a.ro && a.ro()); // RO : invité comptable (T07), lecture seule : aucun bouton d'écriture (le serveur refuse de toute façon, 403 compta_lecture_seule)
     if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.ach = []; F.quo = []; F.cli = []; F.rec = 0; }
     var tok = ++F.token;
     function url(p, extra) { return '/api/compta/' + p + '?activityId=' + encodeURIComponent(F.act) + (extra || ''); }
@@ -76,34 +76,34 @@
       m.body.appendChild(ls); m.body.appendChild(totals(d));
       if (d.notes) { var nt = el('p', 'comptaDetailSub'); nt.style.whiteSpace = 'pre-wrap'; nt.style.overflowWrap = 'anywhere'; nt.textContent = d.notes; m.body.appendChild(nt); }
       function run(p) { return p.then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; }); }
-      if (isInv && d.status === 'brouillon') {
+      if (!RO && isInv && d.status === 'brouillon') {
         m.body.appendChild(btn('Émettre la facture', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/emettre', { activityId: F.act })); }));
         m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('inv', d); }));
       }
-      if (isInv && (d.status === 'recevoir' || d.status === 'retard')) {
+      if (!RO && isInv && (d.status === 'recevoir' || d.status === 'retard')) {
         var pd = dateInput(a.todayIso()); pd.min = d.date; m.body.appendChild(field('Date du paiement', pd));
         m.body.appendChild(btn('Marquer payée', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/payer', { activityId: F.act, date: pd.value })); }));
         m.body.appendChild(btn('Relance', 'cmpBtnIdle', function () { a.call('GET', url('factures/' + d.id + '/relance')).then(function (r) { m.close(); openReminder(r.text, d); }, function (er) { msg.textContent = er.message; }); }));
       }
-      if (!isInv && !d.invoiceId) {
+      if (!RO && !isInv && !d.invoiceId) {
         m.body.appendChild(seg(QUO_STATUS, function () { return d.stored; }, function (v) { run(a.call('POST', '/api/compta/soumissions/' + d.id + '/statut', { activityId: F.act, status: v })); }));
         if (d.stored === 'envoyee') m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('quo', d); }));
         if (d.status === 'envoyee' || d.status === 'acceptee') m.body.appendChild(btn('Transformer en facture', '', function () { run(a.call('POST', '/api/compta/soumissions/' + d.id + '/facturer', { activityId: F.act })); }));
       }
       if (!isInv && d.invoiceId) m.body.appendChild(el('p', 'comptaDetailSub', tr('Déjà transformée en facture (brouillon ou émise).')));
       m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
-      if (isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable
+      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable
         m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'facture'); }));
         var sent = el('p', 'comptaDetailSub'); m.body.appendChild(sent); showSent(d.id, sent);
       }
-      if (isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter chaque mois', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
+      if (!RO && isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter chaque mois', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
       m.body.appendChild(msg);
-      if (isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
+      if (!RO && isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
         var del = btn('Supprimer le brouillon', 'cmpBtnDanger', function () {
           TMT.ui.confirm(tr('Supprimer ce brouillon ?') + '\n' + tr('Aucun numéro n’a été utilisé.'), { danger: true, ok: tr('Supprimer') }).then(function (ok) { if (ok) run(a.call('DELETE', '/api/compta/factures/' + d.id + '?activityId=' + encodeURIComponent(F.act))); });
         }); m.body.appendChild(del);
       }
-      if (isInv && d.status !== 'brouillon' && d.status !== 'annulee') {
+      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') {
         m.body.appendChild(btn('Annuler la facture', 'cmpBtnDanger', function () {
           TMT.ui.confirm(tr('Annuler') + ' « ' + d.number + ' » ?\n' + tr('Une écriture inverse est passée au journal ; la facture garde son numéro et passe à « annulée ».'), { danger: true, ok: tr('Annuler la facture') })
             .then(function (ok) { if (ok) run(a.call('POST', '/api/compta/factures/' + d.id + '/annuler', { activityId: F.act })); });
@@ -156,7 +156,7 @@
         var ok = function () { note.textContent = tr('Copié.'); }, no = function () { ta.focus(); ta.select(); note.textContent = tr('Sélectionné : copiez-le avec un appui long.'); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, no); else no();
       }));
-      if (d) m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'relance'); }));
+      if (d && !RO) m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'relance'); }));
       m.body.appendChild(note);
     }
     // ----- Envoi par courriel (24 déc. 2026) : aperçu modifiable, jamais automatique. Tant que le fournisseur est « simulé », rien ne part et la fenêtre le dit avant ET après -----
@@ -323,7 +323,7 @@
         var sc = el('div', 'comptaFiltersScroll');
         sc.appendChild(seg(chips, function () { return isInv ? F.filter : isAch ? F.afilter : F.qfilter; }, function (v) { if (isInv) F.filter = v; else if (isAch) F.afilter = v; else F.qfilter = v; paint(); })); box.appendChild(sc);
         requestAnimationFrame(function () { var on = sc.querySelector('.on'); if (on) sc.scrollLeft = on.offsetLeft - (sc.clientWidth - on.offsetWidth) / 2; }); // la puce active reste visible
-        if (isInv && F.rec > 0) { box.appendChild(btn('Récurrentes (' + F.rec + ')', 'cmpBtnIdle', openRecurrentes)); }
+        if (!RO && isInv && F.rec > 0) { box.appendChild(btn('Récurrentes (' + F.rec + ')', 'cmpBtnIdle', openRecurrentes)); }
       }
       var tools = el('div', F.view === 'cli' ? null : 'comptaFactLineRow'), si = el('input'); // recherche : la liste seule est repeinte, le champ garde le focus
       si.type = 'search'; si.value = F.q; si.maxLength = 60; si.autocomplete = 'off'; si.placeholder = tr(F.view === 'cli' ? 'Rechercher un client' : 'Rechercher'); si.setAttribute('aria-label', si.placeholder);
@@ -337,10 +337,10 @@
       }
       box.appendChild(tools);
       var add = F.view === 'inv' ? ['Nouvelle facture', function () { openEditor('inv', null); }] : F.view === 'ach' ? ['Nouvelle facture à payer', function () { a.openForm({ payable: true }); }] : F.view === 'quo' ? ['Nouvelle soumission', function () { openEditor('quo', null); }] : ['Nouveau client', function () { openClient(null); }];
-      box.appendChild(TMT.ui.addBtn(tr(add[0]), add[1]));
+      if (!RO) box.appendChild(TMT.ui.addBtn(tr(add[0]), add[1]));
       list = el('div'); box.appendChild(list); paintList();
-      if (F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions figurent sur les PDF de vente : inutiles pour les achats
-      if (F.view === 'inv') box.appendChild(btn('Courriel et signature', 'cmpBtnIdle', openMailSettings));
+      if (!RO && F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions figurent sur les PDF de vente : inutiles pour les achats
+      if (!RO && F.view === 'inv') box.appendChild(btn('Courriel et signature', 'cmpBtnIdle', openMailSettings));
     }
     var list = null;
     function paintList() {
@@ -360,7 +360,7 @@
         var left = el('span', 'comptaLineMain');
         if (F.view === 'cli') {
           left.appendChild(el('b', null, d.name)); left.appendChild(el('span', 'comptaLineSub', [d.email, d.archived ? tr('archivé') : ''].filter(Boolean).join(' · ') || tr('Aucun courriel')));
-          r.appendChild(left); r.addEventListener('click', function () { openClient(d); });
+          r.appendChild(left); if (RO) r.tabIndex = -1; else r.addEventListener('click', function () { openClient(d); }); // invité : fiche client en lecture seule non offerte
         } else if (F.view === 'ach') {
           left.appendChild(el('b', null, d.supplier + (d.supplierRef ? ' · ' + d.supplierRef : '')));
           left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d) + (d.status === 'payee' ? '' : ' · ' + tr('échéance') + ' ' + a.shortDay(d.dueDate))));

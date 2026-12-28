@@ -66,20 +66,33 @@
       return { cur: cur, nb: pNb, host: pagesHost, commit: function () { S.page = to; pageOpen = false; resetNb(); build(); } };
     } });
   }
-  var S = { bil: { key: '', date: '', data: null, n: 0 }, rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '' };
+  var S = { bil: { key: '', date: '', data: null, n: 0 }, rj: { act: null, date: null, data: null, n: 0 }, act: null, gran: null, ref: todayIso(), range: null, page: 'home', filter: 'all', journal: null, summary: null, results: null, loading: false, error: '', readOnly: false };
   var lastKey = '';
-  function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; }); }
+  // T07 : activités d'un autre compte où je suis invité comptable (lecture seule) ; lues sur /api/compta-acces/mine, jamais copiées hors ligne. S.readOnly (unique) = l'activité affichée en est une.
+  var INV = [];
+  function acts() {
+    var own = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.comptaOn === true; });
+    return own.concat(INV.filter(function (i) { return !own.some(function (a) { return a.id === i.id; }); }));
+  }
+  function actName(a) { return a.readOnly ? a.name + ' (' + tr('lecture seule') + ')' : a.name; }
+  function refreshInv() {
+    return call('GET', '/api/compta-acces/mine').then(function (r) {
+      var next = (Array.isArray(r) ? r : []).map(function (x) { return { id: x.activityId, name: x.name, ownerName: x.ownerName, readOnly: true }; });
+      if (JSON.stringify(next) !== JSON.stringify(INV)) { INV = next; lastKey = ''; syncActs(); }
+    }, function () { /* hors connexion ou session absente : aucun accès invité affiché */ });
+  }
   function hasAny() { return acts().length > 0; }
   function syncActs() {
     var list = acts(), key = list.map(function (a) { return a.id; }).join(',');
     if (!list.some(function (a) { return a.id === S.act; })) S.act = list.length ? list[0].id : null;
+    S.readOnly = list.some(function (a) { return a.id === S.act && a.readOnly; });
     if (key === lastKey) return; lastKey = key;
     try { document.dispatchEvent(new CustomEvent('tmt:modules')); } catch (e) { /* vieux navigateur */ } // la barre des volets relit tabOn('compta')
     if (!list.length && !root.classList.contains('hidden') && typeof TMT.switchTab === 'function') TMT.switchTab(TMT.navBar ? TMT.navBar.firstTab() : 'chrono');
     else if (!root.classList.contains('hidden')) load();
   }
-  document.addEventListener('tmt:activites', syncActs);
-  syncActs();
+  document.addEventListener('tmt:activites', function () { syncActs(); refreshInv(); });
+  syncActs(); refreshInv();
 
   // ---------- chargement ----------
   var seq = 0;
@@ -120,6 +133,7 @@
     pMain.textContent = '';
     if (S.act == null) return;
     var list = acts(), cur = list.filter(function (a) { return a.id === S.act; })[0];
+    S.readOnly = !!(cur && cur.readOnly);
     // En-tête : puce « mois · activité » avec ‹ › (composant .cmpNav--sm, R45) ; le choix d'activité n'existe que s'il y en a plusieurs.
     var head = el('header', 'comptaHead');
     var nav = el('div', 'cmpNav cmpNav--sm comptaNav');
@@ -136,10 +150,11 @@
     pMain.appendChild(head);
     // Rangée unique : « Saisir » à gauche (accès rapide à la saisie, sur toutes les sous-pages), menu déroulant des sous-pages à droite (même mécanisme que le choix d'activité).
     var bar = el('div', 'comptaBar');
-    bar.appendChild(TMT.ui.addBtn(tr('Saisir'), function () { openForm(); }));
+    if (!S.readOnly) bar.appendChild(TMT.ui.addBtn(tr('Saisir'), function () { openForm(); })); // invité comptable (T07) : aucun bouton d'écriture
     bar.appendChild(pageMenu());
     bar.appendChild(exportBtn());
     pMain.appendChild(bar);
+    if (S.readOnly) pMain.appendChild(el('p', 'comptaDetailSub comptaReadOnly', tr('Lecture seule') + ' · ' + tr('accès donné par') + ' ' + (cur.ownerName || '')));
     if (S.error) { pMain.appendChild(el('p', 'msg comptaMsg', S.error)); return; }
     if (!S.journal) { pMain.appendChild(el('p', 'msg comptaMsg', tr(S.loading ? 'Chargement…' : ''))); return; }
     var page = el('div', 'comptaPage');
@@ -173,15 +188,15 @@
   function scopeChip(list, cur) {
     var box = el('div', 'tasksFilter comptaScope');
     var b = el('button', 'caSubProjectBtn tasksFilterBtn on'); b.type = 'button'; b.setAttribute('aria-expanded', scopeOpen ? 'true' : 'false');
-    b.appendChild(el('span', null, cur ? cur.name : '')); b.setAttribute('aria-label', tr('Activité') + ' : ' + (cur ? cur.name : ''));
+    b.appendChild(el('span', null, cur ? actName(cur) : '')); b.setAttribute('aria-label', tr('Activité') + ' : ' + (cur ? actName(cur) : ''));
     b.addEventListener('click', function (e) { e.stopPropagation(); scopeOpen = !scopeOpen; build(); });
     box.appendChild(b);
     if (scopeOpen) {
       var panel = el('div', 'tasksFilterPanel cmpGlass comptaScopePanel');
       list.forEach(function (a) {
-        var r = el('button', 'tasksChoice' + (a.id === S.act ? ' on' : ''), a.name); r.type = 'button';
+        var r = el('button', 'tasksChoice' + (a.id === S.act ? ' on' : ''), actName(a)); r.type = 'button';
         var d = el('span', 'tasksDot'); if (a.color) d.style.background = a.color; r.insertBefore(d, r.firstChild);
-        r.addEventListener('click', function (e) { e.stopPropagation(); scopeOpen = false; S.act = a.id; S.journal = null; load(); build(); });
+        r.addEventListener('click', function (e) { e.stopPropagation(); scopeOpen = false; S.act = a.id; S.readOnly = !!a.readOnly; S.journal = null; load(); build(); });
         panel.appendChild(r);
       });
       box.appendChild(panel);
@@ -199,7 +214,7 @@
     if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = todayIso(); rj.data = null; }
     function label(d) { var t = todayIso(); return d === t ? tr('Aujourd’hui') : d === addDays(t, -1) ? tr('Hier') : shortDay(d) + ' ' + d.slice(0, 4); }
     function go(n) { var d = addDays(rj.date, n); if (d > todayIso()) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
-    function open(id) { if (TMT.comptaFactures) TMT.comptaFactures.render(el('div'), { act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load }, { openId: id }); }
+    function open(id) { if (TMT.comptaFactures) TMT.comptaFactures.render(el('div'), { ro: function () { return S.readOnly; }, act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load }, { openId: id }); }
     function paint() {
       wrap.textContent = '';
       var nav = el('div', 'cmpNav cmpNav--sm'), prev = el('button', 'cmpNavArrow', '‹'), next = el('button', 'cmpNavArrow', '›');
@@ -249,7 +264,7 @@
     });
     box.appendChild(ov);
     // Verrouillage : seulement pour un mois terminé (ou déjà verrouillé) ; l'historique est inscrit côté serveur.
-    if (curGran() === 'month' && (s.month < todayIso().slice(0, 7) || s.lock)) {
+    if (!S.readOnly && curGran() === 'month' && (s.month < todayIso().slice(0, 7) || s.lock)) {
       var row = el('label', 'activityEditRow activityEditVis comptaLockRow'); row.appendChild(el('span', null, tr('Mois verrouillé')));
       var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!s.lock; cb.setAttribute('role', 'switch'); sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(sw);
       cb.addEventListener('change', function () {
@@ -314,7 +329,8 @@
     var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
     var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
     var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
-    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); foot.appendChild(pc); box.appendChild(foot);
+    var ac = el('button', 'cmpBtn cmpBtnIdle', tr('Accès comptable')); ac.type = 'button'; ac.addEventListener('click', openAccess); // T07 : propriétaire = inviter / retirer ; invité = voir son accès et le quitter
+    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(ac); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -392,13 +408,13 @@
   // ----- Facturation (lot 7, 23 déc. 2026) : clients, factures, soumissions ; la page vit dans js/compta-factures.js, qui reçoit les outils communs de cet écran -----
   function pageFacturation(box) {
     if (!TMT.comptaFactures) return;
-    TMT.comptaFactures.render(box, { act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load, openDetail: openDetail, openForm: openForm });
+    TMT.comptaFactures.render(box, { ro: function () { return S.readOnly; }, act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load, openDetail: openDetail, openForm: openForm });
   }
 
   // ----- Budget et prévisions (lot 9, 23 déc. 2026) : budget par catégorie, prévu / réel, trésorerie prévue, seuil de rentabilité ; la page vit dans js/compta-budget.js (mois = celui de la plage affichée) -----
   function pageBudget(box) {
     if (!TMT.comptaBudget) return;
-    TMT.comptaBudget.render(box, { act: function () { return S.act; }, month: function () { return S.ref.slice(0, 7); }, el: el, tr: tr, money: money, toCents: toCents, call: call, shortDay: shortDay });
+    TMT.comptaBudget.render(box, { ro: function () { return S.readOnly; }, act: function () { return S.act; }, month: function () { return S.ref.slice(0, 7); }, el: el, tr: tr, money: money, toCents: toCents, call: call, shortDay: shortDay });
   }
 
   // ----- Détail d'une saisie : écriture D/C, paiement, annulation -----
@@ -476,6 +492,7 @@
       if (e.receipt && e.receiptFile) { // consultable même si la saisie est annulée : ouverte dans le visualiseur du navigateur
         fb.appendChild(fileRow({ name: e.receiptFile.fileName, sub: tr('Toucher pour ouvrir'), mime: e.receiptFile.mimeType, src: receiptUrl(e.id), href: receiptUrl(e.id), aside: el('span', 'comptaFileAside', tr('Voir')) }));
       } else if (e.cancelled || e.source !== 'saisie') fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
+      else if (S.readOnly) fb.appendChild(el('span', 'comptaDetailSub', tr('Absente')));
       else fb.appendChild(importBtn('Importer', function (f, btn) {
         btn.disabled = true; msg.textContent = '';
         prepareFile(f).then(function (p) { return call('PUT', '/api/compta/entries/' + e.id + '/receipt', { activityId: S.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); })
@@ -484,13 +501,13 @@
     }
     var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg); if (note) msg.textContent = note;
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
-    if ((e.type === 'ach' || e.type === 'chg') && !e.cancelled && !e.paid) {
+    if (!S.readOnly && (e.type === 'ach' || e.type === 'chg') && !e.cancelled && !e.paid) {
       var pw = el('label', 'comptaField'), pd = el('input'); pd.type = 'date'; pd.value = todayIso(); pd.min = e.date; pw.appendChild(el('span', 'comptaFieldLabel', tr('Date du paiement'))); pw.appendChild(pd); m.body.appendChild(pw);
       var pay = el('button', 'cmpBtn', tr('Enregistrer le paiement')); pay.type = 'button';
       pay.addEventListener('click', function () { done(call('POST', '/api/compta/entries/' + e.id + '/pay', { activityId: S.act, date: pd.value || todayIso() })); }); m.body.appendChild(pay);
     }
     if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
-    else if (!e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
+    else if (!S.readOnly && !e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
       var man = e.type === 'man', cx = el('button', 'cmpBtn cmpBtnDanger', tr(man ? 'Annuler l’écriture' : 'Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge
       cx.addEventListener('click', function () {
         TMT.ui.confirm(tr('Annuler') + ' « ' + e.label + ' » ?\n' + tr('Une écriture inverse du même montant est passée, à votre nom. L’écriture d’origine reste visible.'), { danger: true, ok: tr(man ? 'Annuler l’écriture' : 'Annuler la saisie') }).then(function (ok) {
@@ -859,7 +876,7 @@
       main.appendChild(el('b', null, a.number + ' ' + tr(a.name)));
       var marks = [tr(TYPE_FR[a.type])]; if (a.protected) marks.push(tr('protégé')); if (a.used) marks.push(tr('utilisé')); if (a.hidden) marks.push(tr('masqué'));
       main.appendChild(el('span', 'comptaLineSub', marks.join(' · '))); r.appendChild(main);
-      if (!a.protected) {
+      if (!a.protected && !S.readOnly) {
         var acts = el('div', 'cbActions'), rn = el('button', 'cmpBtn cmpBtnIdle', tr('Renommer')), hd = el('button', 'cmpBtn cmpBtnIdle', tr(a.hidden ? 'Afficher' : 'Masquer'));
         rn.type = hd.type = 'button'; rn.addEventListener('click', function () { openRename(a); });
         hd.addEventListener('click', function () { msg.textContent = ''; hd.disabled = true; call('PATCH', url(a.number), { activityId: S.act, hidden: !a.hidden }).then(apply, function (er) { msg.textContent = er.message; hd.disabled = false; }); });
@@ -870,7 +887,7 @@
     function paint() {
       var b = m.body; b.textContent = '';
       b.appendChild(el('p', 'comptaDetailSub', tr('Masquer un compte le retire des choix, sans toucher à vos écritures. Les comptes protégés sont utilisés par la comptabilité : ils ne se modifient pas.')));
-      b.appendChild(TMT.ui.addBtn(tr('Ajouter un compte'), openAdd));
+      if (!S.readOnly) b.appendChild(TMT.ui.addBtn(tr('Ajouter un compte'), openAdd));
       CLASSES.forEach(function (k) {
         var list = plan.accounts.filter(function (a) { return a.number[0] === k[0]; }); if (!list.length) return;
         b.appendChild(el('p', 'cmpBlockTitle', k[0] + ' · ' + tr(k[1])));
@@ -902,6 +919,64 @@
       ok.addEventListener('click', function () { ok.disabled = true; call('POST', url(), { activityId: S.act, number: num.value.trim(), name: nm.value.trim() }).then(function (d) { w.close(); apply(d); }, function (er) { wm.textContent = er.message; ok.disabled = false; }); });
     }
     call('GET', url() + '?activityId=' + encodeURIComponent(S.act)).then(function (d) { plan = d; applyPlan(d); paint(); }, function (er) { m.body.appendChild(el('p', 'msg comptaMsg', er.message)); });
+  }
+
+  // ---------- Accès comptable (T07, 28 déc. 2026) : fenêtre ouverte depuis le bas du Journal. Propriétaire : inviter un compte Noèsis existant par son pseudo (aucun courriel, aucun compte créé), retirer l'accès
+  // (immédiat). Invité : voit qui lui a donné l'accès (lecture seule) et peut le quitter. Serveur : /api/compta/access (lib/compta-acces.js) ; l'API reste la vraie protection. À valider (Loi 25) : partage de données financières. -----
+  function openAccess() {
+    if (S.act == null) return;
+    var act = S.act, ro = S.readOnly, m = modal(tr('Accès comptable')), msg = el('p', 'msg comptaMsg'), q = '?activityId=' + encodeURIComponent(act);
+    function paint(d) {
+      var b = m.body; b.textContent = '';
+      var rows = d.access.filter(function (x) { return !x.revokedAt; }), old = d.access.filter(function (x) { return x.revokedAt; });
+      if (ro) {
+        b.appendChild(el('p', 'comptaDetailSub', tr('Vous consultez cette comptabilité en lecture seule : vous pouvez la consulter et l’exporter, sans rien modifier.')));
+        rows.forEach(function (x) {
+          var card = el('div', 'comptaList cmpGlass'), r = el('div', 'comptaLine cmpSepRow'), left = el('span', 'comptaLineMain');
+          left.appendChild(el('b', null, tr('Accès donné par') + ' ' + x.owner)); left.appendChild(el('span', 'comptaLineSub', tr('depuis le') + ' ' + shortDay(x.createdAt.slice(0, 10)) + ' ' + x.createdAt.slice(0, 4))); r.appendChild(left); card.appendChild(r); b.appendChild(card);
+        });
+        var lv = el('button', 'cmpBtn cmpBtnDanger', tr('Quitter l’accès')); lv.type = 'button'; b.appendChild(msg); b.appendChild(lv);
+        lv.addEventListener('click', function () {
+          TMT.ui.confirm(tr('Quitter l’accès à cette comptabilité ? Seule la personne qui vous l’a donné pourra vous le redonner.'), { danger: true, ok: tr('Quitter') }).then(function (ok) {
+            if (!ok) return; lv.disabled = true;
+            call('POST', '/api/compta/access/leave', { activityId: act }).then(function () { m.close(); S.journal = null; return refreshInv(); }, function (er) { msg.textContent = er.message; lv.disabled = false; });
+          });
+        });
+        return;
+      }
+      b.appendChild(el('p', 'comptaDetailSub', tr('La personne invitée peut consulter et exporter cette comptabilité, sans rien modifier. Vous pouvez retirer son accès à tout moment.')));
+      var inp = el('input'), fw = el('label', 'comptaField'), go = el('button', 'cmpBtn cmpBtnInactif', tr('Inviter')); go.type = 'button'; go.disabled = true;
+      inp.type = 'text'; inp.maxLength = 80; inp.autocomplete = 'off'; inp.setAttribute('autocapitalize', 'off'); fw.appendChild(el('span', 'comptaFieldLabel', tr('Pseudo de la personne (compte Noèsis existant)'))); fw.appendChild(inp);
+      inp.addEventListener('input', function () { var can = !!inp.value.trim(); go.disabled = !can; go.classList.toggle('cmpBtnInactif', !can); });
+      b.appendChild(fw); b.appendChild(msg); b.appendChild(go);
+      go.addEventListener('click', function () {
+        go.disabled = true; msg.textContent = '';
+        call('POST', '/api/compta/access', { activityId: act, viewer: inp.value.trim() }).then(function () { return call('GET', '/api/compta/access' + q); }, function (er) { msg.textContent = er.message; go.disabled = false; throw er; }).then(paint, function () { /* message déjà affiché */ });
+      });
+      if (rows.length) {
+        b.appendChild(el('p', 'cmpBlockTitle', tr('Personnes ayant accès')));
+        var card = el('div', 'comptaList cmpGlass');
+        rows.forEach(function (x) {
+          var r = el('div', 'comptaLine cmpSepRow'), left = el('span', 'comptaLineMain'), rm = el('button', 'cmpBtn cmpBtnIdle', tr('Retirer l’accès')); rm.type = 'button';
+          left.appendChild(el('b', null, x.viewer)); left.appendChild(el('span', 'comptaLineSub', tr('depuis le') + ' ' + shortDay(x.createdAt.slice(0, 10)) + ' ' + x.createdAt.slice(0, 4)));
+          rm.setAttribute('aria-label', tr('Retirer l’accès') + ' : ' + x.viewer); r.appendChild(left); r.appendChild(rm); card.appendChild(r);
+          rm.addEventListener('click', function () {
+            TMT.ui.confirm(tr('Retirer l’accès de') + ' ' + x.viewer + ' ? ' + tr('Il prend fin immédiatement.'), { danger: true, ok: tr('Retirer') }).then(function (ok) {
+              if (!ok) return; rm.disabled = true;
+              call('POST', '/api/compta/access/' + x.id + '/revoke', { activityId: act }).then(function () { return call('GET', '/api/compta/access' + q); }).then(paint, function (er) { msg.textContent = er.message; rm.disabled = false; });
+            });
+          });
+        });
+        b.appendChild(card);
+      } else b.appendChild(el('p', 'comptaEmpty', tr('Personne n’a accès pour l’instant.')));
+      if (old.length) {
+        b.appendChild(el('p', 'cmpBlockTitle', tr('Accès retirés')));
+        var oc = el('div', 'comptaList cmpGlass');
+        old.forEach(function (x) { var r = el('div', 'comptaLine cmpSepRow'), left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, x.viewer)); left.appendChild(el('span', 'comptaLineSub', tr('retiré le') + ' ' + shortDay(x.revokedAt.slice(0, 10)) + ' ' + x.revokedAt.slice(0, 4))); r.appendChild(left); oc.appendChild(r); });
+        b.appendChild(oc);
+      }
+    }
+    call('GET', '/api/compta/access' + q).then(paint, function (er) { m.body.appendChild(el('p', 'msg comptaMsg', er.message)); });
   }
 
   // ---------- Exporter (27 déc. 2026, Gaspard) : icône « télécharger » à droite du menu des sous-pages ; remplace la pilule « Outils » (comparer, saisie rapide, exporter) ----------

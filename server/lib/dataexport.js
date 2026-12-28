@@ -402,6 +402,7 @@ function buildUserExport(userId) {
     costMarks: has('compta_cost_marks') ? rows('SELECT activityId, account, kind FROM compta_cost_marks WHERE userId = ? ORDER BY activityId, account', userId) : [],
     // Justificatifs (factures importées) : fichiers tels que conservés, en base64.
     receipts: has('compta_receipts') ? rows('SELECT activityId, entryId, fileName, mimeType, size, createdAt, data FROM compta_receipts WHERE userId = ? ORDER BY entryId', userId).map((r) => ({ activityId: r.activityId, entryId: r.entryId, fileName: r.fileName, mimeType: r.mimeType, size: r.size, createdAt: r.createdAt, dataBase64: Buffer.from(r.data).toString('base64') })) : [],
+    acces: has('compta_viewers') ? require('./compta-acces').exportFor(userId) : { donnes: [], recus: [] }, // T07 : accès comptable donnés (pseudo de l'invité) et reçus (pseudo du propriétaire), révoqués inclus
   } : null;
   // Volet Capital, pages Patrimoine : comptes et actifs saisis ou importés, partages donnés (personne, niveau, comptes, date du consentement).
   const patrimoine = has('patrimoine_accounts') ? {
