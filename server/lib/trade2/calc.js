@@ -68,7 +68,7 @@ function positionStats(pos, line, today) {
   const valueCents = quantity > 0 && price !== null ? Math.round(quantity * price) : 0;
   const gainCents = valueCents - costCents;
   return {
-    id: pos.id, symbol: pos.symbol, name: pos.name, sector: pos.sector, accountType: pos.accountType, currency: pos.currency, originCurrency: pos.originCurrency || null, source: pos.source,
+    id: pos.id, symbol: pos.symbol, name: pos.name, sector: pos.sector, country: pos.country || null, accountType: pos.accountType, currency: pos.currency, originCurrency: pos.originCurrency || null, source: pos.source,
     quantity, avgPriceCents: quantity > 0 ? Math.round(costCents / quantity) : null, costCents, priceCents: price, valueCents, gainCents,
     performancePct: pct2(gainCents, costCents), purchasesCount: purchases.length,
   };
@@ -225,13 +225,23 @@ function twr(positions, prices, dividends, today) {
 // ---- Répartition ----
 const ACCOUNT_LABELS = { CELI: 'CELI', REER: 'REER', CELIAPP: 'CELIAPP', AUTRE: 'Autre' };
 const OTHERS_KEY = 'autres-investissements';
+const NONE_KEY = 'non-precise';
 function allocation(positions, prices, others, by, today) {
   const stats = allStats(positions, prices, today);
   const groups = new Map();
   const add = (key, label, v) => { const g = groups.get(key) || { key, label, valueCents: 0 }; g.valueCents += v; groups.set(key, g); };
-  stats.forEach((s) => (by === 'account' ? add(s.accountType, ACCOUNT_LABELS[s.accountType] || s.accountType, s.valueCents) : add('s:' + (s.sector || 'Autre'), s.sector || 'Autre', s.valueCents)));
   const othersValue = others.reduce((t, o) => t + o.valueCents, 0);
-  if (others.length) add(OTHERS_KEY, 'Autres investissements', othersValue);
+  if (by === 'currency' || by === 'country') {
+    // Faits seulement : devise d'origine connue (CAD par défaut pour une saisie en CAD) ; pays SAISI par l'utilisateur, jamais déduit. Le reste va dans « Non précisé(e) », sans être deviné.
+    const none = by === 'currency' ? 'Non précisée' : 'Non précisé';
+    stats.forEach((s) => {
+      if (by === 'currency') { const c = s.originCurrency || 'CAD'; add('c:' + c, c, s.valueCents); } else if (s.country) add('p:' + s.country.toLowerCase(), s.country, s.valueCents); else add(NONE_KEY, none, s.valueCents);
+    });
+    if (others.length) add(NONE_KEY, none, othersValue); // un « autre investissement » n'a ni devise ni pays enregistrés
+  } else {
+    stats.forEach((s) => (by === 'account' ? add(s.accountType, ACCOUNT_LABELS[s.accountType] || s.accountType, s.valueCents) : add('s:' + (s.sector || 'Autre'), s.sector || 'Autre', s.valueCents)));
+    if (others.length) add(OTHERS_KEY, 'Autres investissements', othersValue);
+  }
   const list = [...groups.values()].filter((g) => g.valueCents > 0).sort((a, b) => b.valueCents - a.valueCents || (a.label < b.label ? -1 : 1));
   const pcts = percentages(list.map((g) => g.valueCents));
   return { by, currency: 'CAD', asOf: today, totalCents: list.reduce((t, g) => t + g.valueCents, 0), groups: list.map((g, i) => Object.assign({}, g, { pct: pcts[i] })) };

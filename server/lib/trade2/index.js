@@ -114,6 +114,7 @@ const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((
 if (!hasCol('trade2_purchases', 'externalId')) db.exec('ALTER TABLE trade2_purchases ADD COLUMN externalId TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_purchases_ext ON trade2_purchases(positionId, externalId) WHERE externalId IS NOT NULL');
 if (!hasCol('trade2_positions', 'originCurrency')) db.exec('ALTER TABLE trade2_positions ADD COLUMN originCurrency TEXT'); // lot 8a : 'USD' pour une position convertie en CAD (montants toujours en CAD)
+if (!hasCol('trade2_positions', 'country')) db.exec('ALTER TABLE trade2_positions ADD COLUMN country TEXT'); // lot concentration (28 déc. 2026) : pays SAISI par l'utilisateur (jamais déduit), facultatif
 if (!hasCol('trade2_prices', 'source')) db.exec("ALTER TABLE trade2_prices ADD COLUMN source TEXT NOT NULL DEFAULT 'manuel'");
 
 class Trade2Error extends Error { constructor(status, message, code) { super(message); this.status = status; if (code) this.code = code; } }
@@ -140,6 +141,13 @@ function cleanSymbol(v) {
   if (!/^[A-Z0-9][A-Z0-9.\-]{0,19}$/.test(s)) throw new Trade2Error(400, 'Symbole invalide.');
   return s;
 }
+function cleanCountry(v) {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') throw new Trade2Error(400, 'Pays invalide.');
+  const country = v.trim();
+  if (country.length < 2 || country.length > 40 || !noCtl(country)) throw new Trade2Error(400, 'Pays invalide (2 à 40 caractères).');
+  return country;
+}
 function cleanPosition(a, isUpdate) {
   const symbol = cleanSymbol(a.symbol);
   let name = a.name === undefined || a.name === null || a.name === '' ? symbol : a.name;
@@ -150,9 +158,11 @@ function cleanPosition(a, isUpdate) {
   if (typeof sector !== 'string') throw new Trade2Error(400, 'Secteur invalide.');
   sector = sector.trim();
   if (!sector || sector.length > 40 || !noCtl(sector)) throw new Trade2Error(400, 'Secteur invalide.');
+  // Pays : facultatif, saisi par l'utilisateur (jamais déduit du symbole ni de la place de cotation) ; 2 à 40 caractères, sans caractère de contrôle.
+  const country = cleanCountry(a.country);
   if (!ACCOUNT_TYPES.includes(a.accountType)) throw new Trade2Error(400, 'Type de compte invalide.');
   if (a.currency !== undefined && a.currency !== null && a.currency !== 'CAD') throw new Trade2Error(400, 'Devise invalide : CAD seulement pour l’instant.');
-  return { symbol, name, sector, accountType: a.accountType, currency: 'CAD' };
+  return { symbol, name, sector, country, accountType: a.accountType, currency: 'CAD' };
 }
 function cleanPurchase(a, today) {
   if (!calc.isValidDate(a.date) || a.date < '1970-01-01') throw new Trade2Error(400, 'Date invalide.');
@@ -170,7 +180,7 @@ function loadPositions(userId) {
   const byPos = new Map(ps.map((p) => [p.id, []]));
   db.prepare('SELECT u.* FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.date, u.id').all(userId)
     .forEach((u) => byPos.get(u.positionId).push({ id: u.id, date: u.date, quantity: u.quantity, priceCents: u.priceCents, source: u.source }));
-  return ps.map((p) => ({ id: p.id, symbol: p.symbol, name: p.name, sector: p.sector, accountType: p.accountType, currency: p.currency, source: p.source, originCurrency: p.originCurrency || null, purchases: byPos.get(p.id) }));
+  return ps.map((p) => ({ id: p.id, symbol: p.symbol, name: p.name, sector: p.sector, country: p.country || null, accountType: p.accountType, currency: p.currency, source: p.source, originCurrency: p.originCurrency || null, purchases: byPos.get(p.id) }));
 }
 const loadPrices = (userId) => db.prepare('SELECT symbol, date, priceCents FROM trade2_prices WHERE userId = ? ORDER BY symbol, date').all(userId);
 // La ligne « Trade (courtier) » (source trade2) est exclue : elle reflète le portefeuille courtier de Trade lui-même (jamais de double comptage).
@@ -228,7 +238,7 @@ function getPosition(userId, id, now) {
   return calc.positionDetail(pos, line, calc.todayMontreal(now));
 }
 function getAllocation(userId, by, now) {
-  if (by !== 'sector' && by !== 'account') throw new Trade2Error(400, 'Regroupement invalide.');
+  if (!['sector', 'account', 'currency', 'country'].includes(by)) throw new Trade2Error(400, 'Regroupement invalide.');
   return calc.allocation(loadPositions(userId), loadPrices(userId), loadOthers(userId), by, calc.todayMontreal(now));
 }
 function getHistory(userId, q, now) {
@@ -262,17 +272,24 @@ function addPosition(userId, a, source, now) {
   const c = cleanPosition(a || {});
   if (db.prepare('SELECT COUNT(*) n FROM trade2_positions WHERE userId = ?').get(userId).n >= MAX_POSITIONS) throw new Trade2Error(409, 'Limite de ' + MAX_POSITIONS + ' positions atteinte.');
   if (db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ?').get(userId, c.symbol, c.accountType)) throw new Trade2Error(409, 'Cette valeur existe déjà dans ce compte.');
-  const info = db.prepare('INSERT INTO trade2_positions (userId, symbol, name, sector, accountType, currency, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(userId, c.symbol, c.name, c.sector, c.accountType, c.currency, srcOf(source), new Date().toISOString());
+  const info = db.prepare('INSERT INTO trade2_positions (userId, symbol, name, sector, country, accountType, currency, source, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, c.symbol, c.name, c.sector, c.country, c.accountType, c.currency, srcOf(source), new Date().toISOString());
   return posView(userId, Number(info.lastInsertRowid), now);
 }
 function updatePosition(userId, id, a, now) {
   const cur = ownPosition(userId, id);
-  if (cur.source !== 'manuel') throw readOnly();
+  if (cur.source !== 'manuel') {
+    // Ligne du courtier : lecture seule, SAUF le pays (donnée de l'utilisateur, jamais touchée par la synchro). Tout autre champ envoyé = 403.
+    const keys = a && typeof a === 'object' ? Object.keys(a) : [];
+    if (keys.length !== 1 || keys[0] !== 'country') throw readOnly();
+    const country = cleanCountry(a.country);
+    db.prepare('UPDATE trade2_positions SET country = ? WHERE id = ? AND userId = ?').run(country, id, userId);
+    return posView(userId, id, now);
+  }
   const c = cleanPosition(a || {});
   if (db.prepare('SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ? AND id <> ?').get(userId, c.symbol, c.accountType, id)) throw new Trade2Error(409, 'Cette valeur existe déjà dans ce compte.');
   tx(() => {
-    db.prepare('UPDATE trade2_positions SET symbol = ?, name = ?, sector = ?, accountType = ?, currency = ? WHERE id = ? AND userId = ?').run(c.symbol, c.name, c.sector, c.accountType, c.currency, id, userId);
+    db.prepare('UPDATE trade2_positions SET symbol = ?, name = ?, sector = ?, country = ?, accountType = ?, currency = ? WHERE id = ? AND userId = ?').run(c.symbol, c.name, c.sector, c.country, c.accountType, c.currency, id, userId);
   });
   return posView(userId, id, now);
 }

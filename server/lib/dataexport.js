@@ -421,7 +421,7 @@ function buildUserExport(userId) {
   } : null;
   // Module « Trade » (Trade 2) : positions, achats et prix du compte (cents, CAD). Les autres investissements sont déjà dans « patrimoine ».
   const trade2 = has('trade2_positions') ? {
-    positions: rows('SELECT id, symbol, name, sector, accountType, currency, originCurrency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
+    positions: rows('SELECT id, symbol, name, sector, country, accountType, currency, originCurrency, source, createdAt FROM trade2_positions WHERE userId = ? ORDER BY id', userId),
     purchases: rows('SELECT u.id, u.positionId, u.date, u.quantity, u.priceCents, u.source FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ? ORDER BY u.positionId, u.date, u.id', userId),
     prices: rows('SELECT symbol, date, priceCents, source FROM trade2_prices WHERE userId = ? ORDER BY symbol, date', userId),
     syncLog: has('trade2_sync_log') ? rows('SELECT at, kind, status, message, itemsCount FROM trade2_sync_log WHERE userId = ? ORDER BY id', userId) : [],

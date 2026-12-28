@@ -105,10 +105,11 @@
     return Promise.all([
       call('GET', '/api/trade2/portfolio'), call('GET', '/api/trade2/positions'), call('GET', '/api/trade2/broker/status'),
       call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account'), call('GET', '/api/trade2/prefs'),
-      call('GET', '/api/trade2/fees').catch(function () { return null; })
+      call('GET', '/api/trade2/fees').catch(function () { return null; }),
+      call('GET', '/api/trade2/allocation?by=currency'), call('GET', '/api/trade2/allocation?by=country')
     ]).then(function (r) {
       S.fees = r[6];
-      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.loaded = true; S.error = '';
+      S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4], currency: r[7], country: r[8] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.loaded = true; S.error = '';
     }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
       if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
       return call('GET', '/api/trade2/experts').then(function (d) { S.experts = { experts: d.experts || [], pending: d.pending || [] }; }, function () { /* l'onglet Expert dira que la liste est indisponible */ });
@@ -248,6 +249,14 @@
 
   // ---------- répartition + positions ----------
   function positionRow(p, action) { return row(p.symbol, accountLabel(p.accountType), money(p.valueCents), pct(p.performancePct), tone(p.performancePct), action); }
+  var BY_ALLOC = [['sector', 'Secteur'], ['account', 'Compte'], ['currency', 'Devise'], ['country', 'Pays']];
+  // Groupe d'une position selon le regroupement (clés identiques à celles du serveur, server/lib/trade2/calc.js allocation).
+  function groupOf(p, by) {
+    if (by === 'account') return { key: p.accountType, label: accountLabel(p.accountType) };
+    if (by === 'currency') { var c = p.originCurrency || 'CAD'; return { key: 'c:' + c, label: c }; }
+    if (by === 'country') return p.country ? { key: 'p:' + p.country.toLowerCase(), label: p.country } : { key: 'non-precise', label: 'Non précisé' };
+    return { key: 's:' + (p.sector || 'Autre'), label: p.sector || 'Autre' };
+  }
   function renderAllocation() {
     var top = S.positions.slice().sort(function (a, b) { return b.valueCents - a.valueCents; }).slice(0, 3);
     var g = el('div', 't2Group'), h = el('div', 't2Head'); h.appendChild(el('p', 'cmpBlockTitle', 'Aperçu des positions'));
@@ -255,8 +264,9 @@
     g.appendChild(h);
     if (!top.length) { g.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.')); g.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); })); body.appendChild(g); return; }
     var l = el('div', 't2List cmpGlass'); top.forEach(function (p) { l.appendChild(positionRow(p, function () { openPosition(p.id); })); }); g.appendChild(l); body.appendChild(g);
-    body.appendChild(seg('Regroupement', [['sector', 'Par secteur'], ['account', 'Par compte']], function () { return S.by; }, function (v) { S.by = v; render(); }));
-    body.appendChild(pie(S.alloc[S.by]));
+    body.appendChild(seg('Regroupement', BY_ALLOC, function () { return S.by; }, function (v) { S.by = v; render(); }));
+    if (S.by === 'country' && !S.positions.some(function (p) { return p.country; })) body.appendChild(el('p', 't2Empty', 'Aucun pays saisi. Ajoutez-le dans la fiche d’une position.')); // état neutre : le pays n'est jamais déduit
+    else body.appendChild(pie(S.alloc[S.by]));
   }
   // Teintes du violet cendré par TMT.poleColor (R47), partagées par le camembert et les courbes.
   function shade(i) {
@@ -614,10 +624,10 @@
     var m = popup('Mes investissements'), by = S.by;
     m.render = function () {
       m.body.textContent = '';
-      m.body.appendChild(seg('Regroupement', [['sector', 'Par secteur'], ['account', 'Par compte']], function () { return by; }, function (v) { by = v; m.render(); }));
+      m.body.appendChild(seg('Regroupement', BY_ALLOC, function () { return by; }, function (v) { by = v; m.render(); }));
       var al = (S.alloc[by] || {}).groups || [], pctOf = {}; al.forEach(function (g) { pctOf[g.key] = g.pct; });
       var groups = {}, order = [];
-      S.positions.forEach(function (p) { var k = by === 'account' ? p.accountType : 's:' + (p.sector || 'Autre'); if (!groups[k]) { groups[k] = { key: k, label: by === 'account' ? accountLabel(p.accountType) : (p.sector || 'Autre'), items: [], value: 0 }; order.push(k); } groups[k].items.push(p); groups[k].value += p.valueCents; });
+      S.positions.forEach(function (p) { var gp = groupOf(p, by), k = gp.key; if (!groups[k]) { groups[k] = { key: k, label: gp.label, items: [], value: 0 }; order.push(k); } groups[k].items.push(p); groups[k].value += p.valueCents; });
       order.sort(function (a, b) { return groups[b].value - groups[a].value; });
       if (!order.length) m.body.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.'));
       order.forEach(function (k) {
@@ -645,11 +655,11 @@
       var manual = d.source === 'manuel';
       m.title.textContent = d.symbol; m.card.setAttribute('aria-label', d.symbol);
       var old = m.head.querySelector('.cmpEdit'); if (old) old.remove();
-      if (manual) { var ed = TMT.ui.editBtn(function () { openPositionForm(d); }, 'Modifier la position'); m.head.insertBefore(ed, m.head.lastChild); }
+      var ed = TMT.ui.editBtn(function () { openPositionForm(d); }, manual ? 'Modifier la position' : 'Modifier le pays'); m.head.insertBefore(ed, m.head.lastChild); // ligne du courtier : la fenêtre n'ouvre que le champ Pays
       m.body.textContent = '';
       var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Valeur actuelle · ' + qty(d.quantity))); box.appendChild(el('b', null, money(d.valueCents)));
       box.appendChild(el('small', tone(d.gainCents).trim(), signed(d.gainCents) + ' · ' + pct(d.performancePct)));
-      box.appendChild(el('small', null, d.name + ' · ' + accountLabel(d.accountType) + (d.sector ? ' · ' + d.sector : '')));
+      box.appendChild(el('small', null, d.name + ' · ' + accountLabel(d.accountType) + (d.sector ? ' · ' + d.sector : '') + (d.country ? ' · ' + d.country : '')));
       if (d.originCurrency === 'USD') box.appendChild(el('small', null, 'Convertie depuis USD'));
       m.body.appendChild(box);
       var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Mes achats'));
@@ -680,14 +690,16 @@
 
   // ---------- saisie manuelle ----------
   function openPositionForm(pos) {
-    var edit = !!pos, F = { symbol: edit ? pos.symbol : '', name: edit && pos.name !== pos.symbol ? pos.name : '', sector: edit && pos.sector !== 'Autre' ? pos.sector : '', account: edit ? pos.accountType : 'CELI', date: todayIso(), qty: '', price: '' };
+    var edit = !!pos, broker = edit && pos.source !== 'manuel', F = { symbol: edit ? pos.symbol : '', name: edit && pos.name !== pos.symbol ? pos.name : '', sector: edit && pos.sector !== 'Autre' ? pos.sector : '', country: edit && pos.country ? pos.country : '', account: edit ? pos.accountType : 'CELI', date: todayIso(), qty: '', price: '' };
     var holder = {};
-    holder.m = formWindow(edit ? 'Modifier la position' : 'Nouvelle position', function (box, refresh) {
+    holder.m = formWindow(broker ? 'Pays de la position' : edit ? 'Modifier la position' : 'Nouvelle position', function (box, refresh) {
       function bind(key, i) { i.addEventListener('input', function () { F[key] = i.value; refresh(); }); return i; }
+      if (broker) { box.appendChild(field('Pays (facultatif)', bind('country', input(F.country, 'Canada', null, 40)))); return; } // donnée du courtier en lecture seule : seul le pays est à vous
       var sy = bind('symbol', input(F.symbol, 'XEQT', null, 20)); sy.setAttribute('autocapitalize', 'characters');
       box.appendChild(field('Symbole', sy));
       box.appendChild(field('Nom (facultatif)', bind('name', input(F.name, 'iShares Tout-en-un actions', null, 80))));
       box.appendChild(field('Secteur (facultatif)', bind('sector', input(F.sector, 'Autre', null, 40))));
+      box.appendChild(field('Pays (facultatif)', bind('country', input(F.country, 'Canada', null, 40))));
       var cw = el('div', 't2Field'); cw.appendChild(el('span', 't2FieldLabel', 'Compte')); cw.appendChild(seg('Compte', ACCOUNTS, function () { return F.account; }, function (v) { F.account = v; refresh(); })); box.appendChild(cw);
       if (!edit) {
         var di = el('input'); di.type = 'date'; di.value = F.date; di.max = todayIso(); di.setAttribute('aria-label', 'Date du premier achat'); di.addEventListener('input', function () { F.date = di.value; refresh(); });
@@ -707,11 +719,13 @@
         box.appendChild(dr);
       }
     }, 'Enregistrer', function () {
+      if (broker) return '';
       if (!F.symbol.trim()) return 'Il manque le symbole';
       if (!edit) { if (!(parseNum(F.qty) > 0)) return 'Il manque la quantité'; if (!(toCents(F.price) > 0)) return 'Il manque le prix'; if (!F.date) return 'Il manque la date'; }
       return '';
     }, function () {
-      var data = { symbol: F.symbol.trim(), name: F.name.trim() || undefined, sector: F.sector.trim() || undefined, accountType: F.account };
+      if (broker) return call('PUT', '/api/trade2/positions/' + pos.id, { country: F.country.trim() || null }).then(function () { return null; });
+      var data = { symbol: F.symbol.trim(), name: F.name.trim() || undefined, sector: F.sector.trim() || undefined, country: F.country.trim() || undefined, accountType: F.account };
       if (edit) return call('PUT', '/api/trade2/positions/' + pos.id, data).then(function () { return null; });
       return call('POST', '/api/trade2/positions', data).then(function (made) {
         return call('POST', '/api/trade2/positions/' + made.id + '/purchases', { date: F.date, quantity: parseNum(F.qty), priceCents: toCents(F.price) }).catch(function (e) {
@@ -730,8 +744,8 @@
     var result = el('div', 't2Fields');
     m.body.appendChild(fields); m.body.appendChild(msg); m.body.appendChild(ok);
     fields.appendChild(el('p', 't2Note', 'Une ligne par achat. En-tête attendu :'));
-    fields.appendChild(el('p', 't2Note', 'symbole;quantité;prix;devise;date d’achat;type de compte;secteur'));
-    fields.appendChild(el('p', 't2Note', 'Prix par titre. Devise : CAD ou USD. Date : AAAA-MM-JJ. Compte : CELI, REER, CELIAPP ou AUTRE. Secteur facultatif. Séparateur ; ou ,'));
+    fields.appendChild(el('p', 't2Note', 'symbole;quantité;prix;devise;date d’achat;type de compte;secteur;pays'));
+    fields.appendChild(el('p', 't2Note', 'Prix par titre. Devise : CAD ou USD. Date : AAAA-MM-JJ. Compte : CELI, REER, CELIAPP ou AUTRE. Secteur et pays facultatifs (le pays est celui que vous indiquez, jamais déduit). Séparateur ; ou ,'));
     fields.appendChild(el('p', 't2Note', 'Le fichier est lu dans votre appareil, vérifié, puis oublié : il n’est pas conservé.'));
     fields.appendChild(pick); fields.appendChild(inp); fields.appendChild(result);
     function setOk(on) { ok.disabled = !on || busy; ok.classList.toggle('cmpBtnInactif', ok.disabled); }
