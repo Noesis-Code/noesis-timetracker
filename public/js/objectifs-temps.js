@@ -970,10 +970,10 @@
       if (un) {
         sc.sources.forEach(function (x) {
           var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
-          lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: m.nom || x.nom || '' }, end);
+          lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end);
           if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 }, end);
         });
-        if (sc.sources.length > 1) lane('rvt', tr('Total'), REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3 }, end);
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end);
       } else {
         var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS, key = x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0);
         ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
@@ -1133,7 +1133,7 @@
       ru[u].forEach(function (m) {
         var card = el('button', 'otLibCard'), gr = el('span', 'otLibGr'), on = (st.scenes || []).some(function (x) { return scIs(x, m); }), off = !!cur && cur !== u, x0 = m.donnees.revenu.scenarios[0].sources[0];
         card.type = 'button'; gr.innerHTML = revMini(m); card.disabled = off; card.classList.toggle('otLibOn', on); card.classList.toggle('otLibOff', off); card.setAttribute('aria-pressed', on ? 'true' : 'false');
-        card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', off ? tr('autre unité') : x0 && x0.act != null ? revActNom(x0) : tr('Externe')));
+        card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', off ? tr('autre unité') : m.donnees.revenu.scenarios[0].sources.length > 1 ? m.donnees.revenu.scenarios[0].sources.length + ' ' + tr('sources') : x0 && x0.act != null ? revActNom(x0) : tr('Externe')));
         card.addEventListener('click', function () { revToggle(m); }); gg.appendChild(card);
       });
       n.push(gg);

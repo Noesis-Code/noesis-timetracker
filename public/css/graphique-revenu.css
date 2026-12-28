@@ -45,3 +45,5 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .otRevVarV { color: var(--text-light); }
 .otRevNameBox, .otRev select { width: 100%; margin-bottom: 12px; }
 .otRevQ { font-size: 17px; font-weight: 600; color: var(--text); margin: 0 0 12px; }
+.otRevRm { position: relative; display: flex; align-items: center; min-height: 44px; padding-right: 32px; font-size: 13px; }
+.otRevRm .cmpRemove--corner { top: 8px; right: 0; }

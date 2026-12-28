@@ -672,6 +672,7 @@ function seedModelesRevenuOnStaging() {
     mk('Noèsis accélère (exemple)', { act: noe, f: 1, ov: { clients: 20, prix: 40, couts: 600, g: 12 } }, [{ nom: 'Étape', montant: 400, jour: jm(4) }]),
     mk('Jacopo réduit (exemple)', { act: jac, pts: [[jm(0), 300], [jm(8), 300], [jm(9), 100], [jm(23), 100]] }),
     mk('Casino (exemple)', { act: null, pts: [[jm(1), 0], [jm(2), 18461], [jm(23), 18461]], decl: jm(8) }),
+    { nom: 'Noèsis + Jacopo (exemple)', donnees: { variables: [], revenu: Rv.nettoyer({ unite: '$', scenarios: [{ id: 's1', nom: '', sources: [{ id: 'x1', nom: 'Noèsis', act: noe, f: 1, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, { id: 'x2', nom: 'Jacopo', act: jac, pts: [[jm(0), 300], [jm(8), 300], [jm(9), 100], [jm(23), 100]] }, { id: 'x3', nom: 'Casino', act: null, pts: [[jm(1), 0], [jm(2), 600], [jm(23), 600]], decl: jm(8) }] }], cibles: [{ nom: 'Étape', montant: 800, jour: jm(8) }], vars: {} }) } },
     mk('Heures Noèsis (exemple)', { act: noe, pts: [[jm(0), 10], [jm(8), 20], [jm(23), 25]] }, [], 'h')
   ];
   let n = 0;
