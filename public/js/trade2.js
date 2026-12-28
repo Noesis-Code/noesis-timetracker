@@ -1520,7 +1520,7 @@
   function buildHeader() {
     head.textContent = '';
     var g = btn('cmpBtn cmpBtnIdle', 'Réglage module', openSettings); g.setAttribute('aria-label', 'Réglage module'); // 27 déc. 2026 (Gaspard) : le libellé remplace l'engrenage
-    head.appendChild(g); head.appendChild(TMT.ui.closeBtn(close, 'Fermer'));
+    head.appendChild(g); // pas de croix ✕ ici (demande de Gaspard, 27 déc. 2026) : on quitte Trade par un volet de la barre, une autre ligne du tiroir ou Échap
   }
   function open() {
     if (!(TMT.modules && TMT.modules.isOn && TMT.modules.isOn('trade2'))) return;
