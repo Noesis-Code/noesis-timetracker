@@ -1016,7 +1016,7 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; st.tls = clampLs(st.tls); st.selBar = null; st.cross = null; if (st.param === 'chrono') prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function setScale(k) { st.scale = k; st.tls = clampLs(st.tls); st.selBar = null; st.cross = null; if (st.param === 'chrono' || revAny()) prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : pop-up centré, même format que celui des mesures (✕ en haut à droite) : les 4 fréquences, puis le pas (facultatif, aucun par défaut ; retoucher le pas choisi le désélectionne)
     if (st.sheet === 'time') { closeSheet(); return; }
     closeBand(); freqSheet();
@@ -1066,7 +1066,9 @@
   var TGK = 'tmtCiblesGraphique';
   function tgAll() { try { var a = JSON.parse(window.localStorage.getItem(TGK) || '[]'); return Array.isArray(a) ? a.filter(function (g) { return g && isFinite(g.montant); }) : []; } catch (e) { return []; } }
   function tgSave(a) { try { window.localStorage.setItem(TGK, JSON.stringify(a)); } catch (e) { /* stockage refusé : les cibles restent en mémoire */ } }
-  function tgList() { var u = revUnit(); return tgAll().filter(function (g) { return g.u === u; }); } // une cible vaut pour tous les modèles affichés de la même unité
+  function rvF() { return revAny() && modAx() ? ({ J: 1 / 7, S: 1, P: 4, A: 365.25 / 7 }[st.scale] || 1) : 1; } // les flux (revenus, coûts, heures) sont calculés PAR SEMAINE ; l'axe les affiche par jour, semaine, période (4 semaines) ou année (365,25 / 7) : simple multiplication, aucun recalcul du modèle ; stocks et taux ne se convertissent pas
+  function tgBase(g) { return g.b != null ? g.b : g.montant; } // valeur de la cible PAR SEMAINE (les anciennes cibles étaient en semaine)
+  function tgList() { var u = revUnit(); return tgAll().filter(function (g) { return g.u === u; }).map(function (g) { return Object.assign({}, g, { montant: tgBase(g) * rvF() }); }); } // la valeur d'une cible suit la fréquence affichée // une cible vaut pour tous les modèles affichés de la même unité
   function tgMigre() { // les cibles qui étaient DANS un modèle deviennent des cibles du graphique (une fois, sans doublon) ; le modèle n'en garde plus
     var a = tgAll(), ch = false; (st.modeles || []).forEach(function (m) {
       var r = m.donnees && m.donnees.revenu; if (!r || !Array.isArray(r.cibles) || !r.cibles.length) return;
@@ -1081,7 +1083,7 @@
       var g = tgAdd(v); if (g) { st.cross = null; st.crEdit = false; st.tgAuto = false; st.tgSel = g.id; tgToast(tr('Cible ajoutée')); schedule(); } else tgToast(tr('8 cibles au plus'));
     });
   }
-  function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, u: revUnit() }; a.push(g); tgSave(a); return g; }
+  function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, b: v / rvF(), u: revUnit() }; a.push(g); tgSave(a); return g; }
   var tgToastEl = null, tgToastTm = 0;
   function tgToast(txt) { // message court (le même verre que la bulle de la barre d'ajout des tâches), au-dessus du bouton du bas
     if (!plot) return; if (!tgToastEl) { tgToastEl = el('p', 'otToast tasksToast cmpGlass hidden'); tgToastEl.setAttribute('role', 'status'); plot.appendChild(tgToastEl); }
@@ -1099,14 +1101,14 @@
       if (un) {
         sc.sources.forEach(function (x) {
           var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
-          lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
-          if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 }, end);
+          lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td) * rvF(); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
+          if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td) * rvF(); }, { dash: '2 4', w: 1.5 }, end);
         });
-        if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td) * rvF(); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
       } else {
         var x0 = sc.sources[0], rt = null, col = rt ? revCol(rt) : x0 ? revCol(x0) : REV_GRIS, key = rt ? (rt.act != null ? String(rt.act) : 'ext') : x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
         ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
-        lane(lid, m.nom || tr('Modèle'), col, function (j) { return RVU.total(r, sc, j, td, true); }, { rvId: lid, dash: REV_TIRETS[k % 4], w: 2.4, lab: m.nom || '' }, end, exG); // rvId : on peut toucher la ligne d'un modèle pour y poser le repère de lecture
+        lane(lid, m.nom || tr('Modèle'), col, function (j) { return RVU.total(r, sc, j, td, true) * rvF(); }, { rvId: lid, dash: REV_TIRETS[k % 4], w: 2.4, lab: m.nom || '' }, end, exG); // rvId : on peut toucher la ligne d'un modèle pour y poser le repère de lecture
       }
     });
   }
@@ -1219,11 +1221,11 @@
       if (calc.length === 1) { mq.srcs = calc.slice(); qVars(); return; }
       D.script({ q: tr('Quelle source se modifie ?'), choices: calc.map(function (x) { return { id: x.id, label: x.nom || tr('Source') }; }), onSend: function (ids) { mq.srcs = calc.filter(function (x) { return ids.indexOf(x.id) >= 0; }); qVars(); } });
     }
-    D.script({ q: tr('Quelle valeur voulez-vous') + ' ' + mqDateLabel(j) + ' ?', unit: un + ' / ' + tr('sem.'), onSend: function (v) { mq.V = v; qSrc(); } });
+    D.script({ q: tr('Quelle valeur voulez-vous') + ' ' + mqDateLabel(j) + ' ?', unit: un + ' / ' + perLab(), onSend: function (v) { mq.V = v / rvF(); qSrc(); } });
   }
   function mqRender(box) { // le tableau : MÊMES classes que le tableau des modèles (.scTable / .scRow / .scCell) ; le résultat visé est fixe en haut
     var mq = st.mq, un = revUnit(); box.classList.remove('hidden'); box.textContent = '';
-    var top = el('div', 'otMqTop'); top.appendChild(el('span', 'otMqLab', tr('Résultat visé'))); top.appendChild(el('span', 'otMqVal', fmtA(mq.V) + ' ' + un + ' / ' + tr('sem.'))); box.appendChild(top);
+    var top = el('div', 'otMqTop'); top.appendChild(el('span', 'otMqLab', tr('Résultat visé'))); top.appendChild(el('span', 'otMqVal', fmtA(mq.V * rvF()) + ' ' + un + ' / ' + perLab())); box.appendChild(top);
     var tab = el('div', 'scTable otMqTab'), hd = el('div', 'scRow scHeadRow'); ['Variable', 'Avant', 'Après'].forEach(function (t, i) { hd.appendChild(el('span', 'scCell ' + (i ? 'scNum scHead' : 'scName'), tr(t))); }); tab.appendChild(hd);
     var nom = function (x) { return x.nom || tr('Source'); };
     mq.rows.forEach(function (q) {
@@ -1235,7 +1237,7 @@
       c.appendChild(i); row.appendChild(c); tab.appendChild(row);
     });
     box.appendChild(tab);
-    var tot = mqTotal(mq, null); if (mq.msg === 'hors' || Math.abs(tot - mq.V) > Math.max(.5, Math.abs(mq.V) * .005)) box.appendChild(el('p', 'otNote', mq.msg === 'hors' ? tr('Ce résultat ne peut pas être atteint avec ces valeurs.') : tr('Résultat obtenu') + ' : ' + fmtA(tot) + ' ' + un + ' / ' + tr('sem.')));
+    var tot = mqTotal(mq, null); if (mq.msg === 'hors' || Math.abs(tot - mq.V) > Math.max(.5, Math.abs(mq.V) * .005)) box.appendChild(el('p', 'otNote', mq.msg === 'hors' ? tr('Ce résultat ne peut pas être atteint avec ces valeurs.') : tr('Résultat obtenu') + ' : ' + fmtA(tot * rvF()) + ' ' + un + ' / ' + perLab()));
   }
   function mqValider() { // « avant → après » validé : les écarts s'écrivent à CETTE période seulement, comme avant ; une ligne corrigée à la main est marquée manuelle
     var mq = st.mq, r = revD(), w = CHSPAN[st.scale] || 1; if (!mq || !mq.rows || !mqChanged()) return;
@@ -1245,7 +1247,8 @@
   if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
-  function modUnit() { if (revAny()) return revUnit() + ' / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }
+  function perLab() { return { J: tr('j'), S: tr('sem.'), P: tr('période'), A: tr('an') }[st.scale] || tr('sem.'); }
+  function modUnit() { if (revAny()) return revUnit() + ' / ' + perLab(); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }
   function modelInto(by) {
     var SC = TMT.scenarios;
     (st.model || []).forEach(function (m, mi) {
