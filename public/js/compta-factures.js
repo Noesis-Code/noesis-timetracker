@@ -99,6 +99,7 @@
         if (d.status === 'envoyee' || d.status === 'acceptee') m.body.appendChild(btn('Transformer en facture', '', function () { run(a.call('POST', '/api/compta/soumissions/' + d.id + '/facturer', { activityId: F.act })); }));
       }
       if (!isInv && d.invoiceId) m.body.appendChild(el('p', 'comptaDetailSub', tr('Déjà transformée en facture (brouillon ou émise).')));
+      attachBlock(d, m); // T15 : pièce jointe (un fichier) ; jamais jointe au courriel ni à la page imprimable
       m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
       if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable
         m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'facture'); }));
@@ -119,6 +120,40 @@
         }));
         m.body.appendChild(el('p', 'comptaDetailSub', tr('Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle.')));
       }
+    }
+    // ----- T15 : pièce jointe d'une facture ou d'une soumission (UN fichier ; composants des justificatifs de compta.js : importBtn, fileRow ; le serveur fait foi des droits : état du document, mois verrouillé) -----
+    function attachBlock(d, m) {
+      var FX = TMT.comptaFichiers; if (!FX) return;
+      var box = el('div', 'comptaFileBlock'), fm = el('p', 'msg comptaMsg'), path = '/api/compta/documents/' + d.id + '/fichier', q = '?activityId=' + encodeURIComponent(F.act);
+      m.body.appendChild(box);
+      function say(t) { fm.textContent = t; if (t && fm.scrollIntoView) fm.scrollIntoView({ block: 'nearest' }); } // message visible sans défiler
+      function send(f, btn) {
+        btn.disabled = true; say('');
+        FX.prepare(f).then(function (p) { return a.call('PUT', path, { activityId: F.act, dataUrl: p.dataUrl, fileName: p.fileName, mimeType: p.mimeType }); })
+          .then(paint, function (er) { say(er.message); btn.disabled = false; });
+      }
+      function paint(st) {
+        box.textContent = ''; box.appendChild(el('span', 'comptaFieldLabel', tr('Pièce jointe')));
+        var at = st.attachment;
+        if (at) {
+          box.appendChild(FX.fileRow({ name: at.fileName, sub: FX.sizeLabel(at.size), mime: at.mimeType, src: path + q, href: path + q, aside: el('span', 'comptaFileAside', tr('Voir')) }));
+          if (!RO && st.canChange) {
+            var act = el('div', 'comptaFileActions'); act.appendChild(FX.importBtn('Remplacer', send));
+            var rm = el('button', 'comptaFileRm', tr('Retirer')); rm.type = 'button';
+            rm.addEventListener('click', function () {
+              TMT.ui.confirm(tr('Retirer cette pièce jointe') + ' (' + at.fileName + ') ?', { danger: true, ok: tr('Retirer') }).then(function (ok) {
+                if (!ok) return; rm.disabled = true; say('');
+                a.call('DELETE', path + q).then(paint, function (er) { say(er.message); rm.disabled = false; });
+              });
+            });
+            act.appendChild(rm); box.appendChild(act);
+          } else if (!RO) box.appendChild(el('p', 'comptaDetailSub', tr(st.reason === 'mois_verrouille' ? 'Mois verrouillé : vous pouvez seulement ajouter un fichier.' : 'Ce document est en lecture seule.')));
+        } else if (!RO && st.canAdd) box.appendChild(FX.importBtn('Joindre un fichier', send));
+        else if (!RO) box.appendChild(el('p', 'comptaDetailSub', tr('Ce document est en lecture seule.')));
+        else { box.remove(); return; } // invité en lecture seule sans fichier : rien à montrer
+        box.appendChild(fm);
+      }
+      a.call('GET', path + '/info' + q).then(paint, function () { box.remove(); });
     }
     // ----- Notes de crédit (T09) : section du détail d'une facture, détail d'une note, fenêtre de création -----
     function showNotes(d, box, m, run) {

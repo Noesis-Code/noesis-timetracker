@@ -10,6 +10,7 @@ const cn = require('../lib/compta-credit');
 const rec = require('../lib/compta-recurrentes');
 const tps = require('../lib/compta-temps');
 const mailer = require('../lib/compta-courriel');
+const docfiles = require('../lib/compta-docfiles');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
@@ -241,6 +242,12 @@ router.patch('/compta/recurrentes/:id', (req, res) => {
   handle(res, () => rec.setDay(req.userId, req.aid, id, b.day)); // day seul : change le jour du modèle (mensuel comme avant)
 });
 router.delete('/compta/recurrentes/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => rec.remove(req.userId, req.aid, id)); });
+
+// ----- T15 : pièce jointe d'un document (facture ou soumission), UN fichier. Corps du PUT = celui des justificatifs { activityId, dataUrl, fileName, mimeType } ; la lecture renvoie le fichier avec les mêmes en-têtes sûrs. -----
+router.get('/compta/documents/:id/fichier/info', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => docfiles.info(req.userId, req.aid, id)); });
+router.get('/compta/documents/:id/fichier', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); base.sendReceipt(res, () => docfiles.get(req.userId, req.aid, id), 'Aucune pièce jointe pour ce document.'); });
+router.put('/compta/documents/:id/fichier', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => docfiles.put(req.userId, req.aid, id, req.body)); });
+router.delete('/compta/documents/:id/fichier', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => docfiles.remove(req.userId, req.aid, id)); });
 
 router.get('/compta/soumissions', (req, res) => handle(res, () => f.listDocs(req.userId, req.aid, 'quo')));
 router.post('/compta/soumissions', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'quo', b)); });

@@ -192,10 +192,10 @@ router.put('/compta/entries/:id/receipt', (req, res) => {
   handle(res, () => c.putReceipt(req.userId, req.aid, id, req.body));
 });
 // Lecture d'un justificatif : type tiré d'une liste fermée (vérifié sur les premiers octets à l'envoi), nom assaini, nosniff, jamais de cache partagé.
-function sendReceipt(res, get) {
+function sendReceipt(res, get, missing) { // missing : message 404 propre à l'appelant (pièce jointe d'un document, T15) ; absent = celui des justificatifs
   try {
     const r = get();
-    if (!c.RECEIPT_TYPES.includes(r.mimeType)) return res.status(404).json({ error: 'Aucune facture pour cette saisie.' });
+    if (!c.RECEIPT_TYPES.includes(r.mimeType)) return res.status(404).json({ error: missing || 'Aucune facture pour cette saisie.' });
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'application/pdf': 'pdf' }[r.mimeType];
     const safe = r.fileName.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'facture.' + ext;
     res.set({ 'Content-Type': r.mimeType, 'Content-Length': r.data.length, 'Content-Disposition': 'inline; filename="' + safe + '"; filename*=UTF-8\'\'' + encodeURIComponent(r.fileName),
@@ -267,4 +267,5 @@ router.put('/compta/months/:month/lock', (req, res) => {
   handle(res, () => c.setLock(req.userId, req.aid, req.params.month, req.body.locked));
 });
 
+router.sendReceipt = sendReceipt; // réutilisé par compta-factures.js (pièce jointe d'un document : mêmes en-têtes de lecture sûrs)
 module.exports = router;

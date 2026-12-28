@@ -142,6 +142,7 @@ for (const t of ['horaire_availabilities', 'horaire_rotation', 'horaire_schedule
 P.compta_entries = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_lines = { cols: [], erase: 'via', exp: 'compta' };
 P.compta_lock_log = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
+P.compta_doc_files = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T15 : pièce jointe d'une facture ou soumission (exportée en base64 sous compta.docFiles)
 P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // factures importées (fichier conservé), exportées en base64
 // Comptabilité, lot 7 (facturation) : fiches clients, factures et soumissions, mentions de l'activité ; rien de stocké en fichier (le PDF est généré à la volée).
 for (const t of ['compta_biz', 'compta_clients', 'compta_docs']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
@@ -265,6 +266,8 @@ for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
 // Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
 db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
+// Pièces jointes de documents (T15) : celle de B vise le document de B (celui de A disparaît avec A, sa pièce jointe avec lui : voulu).
+db.prepare('UPDATE compta_doc_files SET docId = (SELECT id FROM compta_docs WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // Notes de crédit (T09) : celle de B vise la facture de B (celle de A disparaît avec A, sa note avec elle : voulu).
 db.prepare('UPDATE compta_credit_notes SET invoiceId = (SELECT id FROM compta_docs WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // Versement à soi (Capitale, lot 8) : celui de B vise l'écriture de B (celle de A disparaît avec A, son versement avec elle : voulu).

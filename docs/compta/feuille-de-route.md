@@ -43,7 +43,7 @@ Ordre qui tient compte des dépendances.
 - [x] T12 · Facture à partir du temps (28 déc., staging)
 - [x] T13 · Clôture d'exercice et dossier de fin d'année (après T05) (28 déc., staging)
 - [x] T14 · Factures récurrentes : autres fréquences (28 déc., staging)
-- [ ] T15 · Pièce jointe aux factures et soumissions
+- [x] T15 · Pièce jointe aux factures et soumissions (28 déc., staging)
 - [ ] T16 · Immobilisations et amortissement (après T02)
 - [ ] T17 · Plusieurs devises (après T06)
 - [ ] T18 · Stocks (après T02)
