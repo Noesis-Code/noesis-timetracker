@@ -11,6 +11,7 @@ const erase = require('../lib/trade2/erase');
 const oauth = require('../lib/trade2/oauth');
 const div = require('../lib/trade2/dividends');
 const imp = require('../lib/trade2/importcsv');
+const plan = require('../lib/trade2/plan');
 const router = express.Router();
 
 // ---- Connexion Questrade par bouton (lot 9) : retour de Questrade ----
@@ -85,6 +86,13 @@ router.get('/trade2/fees', (req, res) => handle(res, () => div.listFees(req.user
 router.post('/trade2/fees', (req, res) => handleAsync(res, () => div.addFee(req.userId, req.body), 201));
 router.put('/trade2/fees/:id', (req, res) => withId(req, res, 'Frais', (id) => handleAsync(res, () => div.updateFee(req.userId, id, req.body))));
 router.delete('/trade2/fees/:id', (req, res) => withId(req, res, 'Frais', (id) => handle(res, () => div.removeFee(req.userId, id))));
+// Projection et cibles (lot 14) : hypothèses et cibles saisies par l'utilisateur, aucune valeur par défaut ; calculs seulement, jamais un conseil. Voir server/lib/trade2/plan.js
+router.get('/trade2/projection', (req, res) => handle(res, () => plan.getProjection(req.userId)));
+router.put('/trade2/projection', (req, res) => handle(res, () => plan.putProjection(req.userId, req.body)));
+router.delete('/trade2/projection', (req, res) => handle(res, () => plan.deleteProjection(req.userId)));
+router.get('/trade2/targets', (req, res) => handle(res, () => plan.getTargets(req.userId, str(req.query.by))));
+router.put('/trade2/targets', (req, res) => handle(res, () => plan.putTargets(req.userId, str(req.query.by), req.body)));
+router.delete('/trade2/targets', (req, res) => handle(res, () => plan.deleteTargets(req.userId, str(req.query.by))));
 router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.userId, req.body)));
 
 // ---- Courtier Questrade (lecture seule, lot 2) : le jeton n'est jamais renvoyé ----

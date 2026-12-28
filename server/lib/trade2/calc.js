@@ -247,6 +247,20 @@ function allocation(positions, prices, others, by, today) {
   return { by, currency: 'CAD', asOf: today, totalCents: list.reduce((t, g) => t + g.valueCents, 0), groups: list.map((g, i) => Object.assign({}, g, { pct: pcts[i] })) };
 }
 
+// ---- Projection (lot 14) : calcul déterministe fondé UNIQUEMENT sur les hypothèses saisies par l'utilisateur (aucune valeur par défaut, aucune prévision) ----
+// Capitalisation mensuelle : taux mensuel i = rendement annuel / 100 / 12 ; n = années x 12 ; cotisation versée à la FIN de chaque mois.
+// Valeur finale = départ x (1 + i)^n + cotisation x ((1 + i)^n - 1) / i  (si i = 0 : départ + cotisation x n). Arrondie au cent ; croissance = finale - départ - cotisations (la somme tombe juste).
+// Précision : nombres à virgule flottante ; exact à +/- 1 cent tant que le résultat reste sous 1 000 000 000 000 cents (10 G$) ; au-delà, `tooLarge` (aucun montant affiché).
+const PROJECTION_MAX_CENTS = 1e12;
+function projection(startCents, a) {
+  const i = a.returnPct / 100 / 12, n = a.years * 12, g = Math.pow(1 + i, n);
+  const fv = startCents * g + a.monthlyCents * (i === 0 ? n : (g - 1) / i);
+  const contributionsCents = a.monthlyCents * n;
+  if (!Number.isFinite(fv) || fv > PROJECTION_MAX_CENTS) return { tooLarge: true, startCents, contributionsCents, months: n };
+  const finalCents = Math.round(fv);
+  return { tooLarge: false, startCents, contributionsCents, growthCents: finalCents - startCents - contributionsCents, finalCents, months: n };
+}
+
 // ---- Historique ----
 function windowFor(freq, positions, today, extraDates) {
   if (!FREQS.includes(freq)) throw new RangeError('freq');
@@ -316,4 +330,4 @@ function history(positions, prices, { freq, by, symbol, today, snapshots }) {
   return Object.assign(head, { points: total, returnPct: windowReturn(positions, lines, w, freq), series, others });
 }
 
-module.exports = { TZ, FREQS, ACCOUNT_LABELS, todayMontreal, isValidDate, addDays, daysBetween, percentages, timelines, priceAt, costOf, positionStats, positionDetail, allStats, portfolio, allocation, xirr, irr, twr, isPaidDividend, windowFor, sampleDates, history };
+module.exports = { TZ, FREQS, ACCOUNT_LABELS, todayMontreal, isValidDate, addDays, daysBetween, percentages, timelines, priceAt, costOf, positionStats, positionDetail, allStats, portfolio, allocation, projection, PROJECTION_MAX_CENTS, xirr, irr, twr, isPaidDividend, windowFor, sampleDates, history };
