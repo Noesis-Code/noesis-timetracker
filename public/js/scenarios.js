@@ -130,6 +130,7 @@
     if (d.priorite && d.priorite.length) o.priorite = d.priorite.slice();
     var uy = uniteDe(m); if (uy) o.unites = { y: { t: uy.t, u: uy.u } };
     if (d.freq) { o.freq = d.freq; if (d.pas) o.pas = d.pas; if (d.style) o.style = d.style; } // réglages du graphique (fréquence, intervalle, affichage) enregistrés avec le modèle
+    if (d.rat && typeof d.rat === 'object') o.rat = { act: d.rat.act == null ? null : d.rat.act, cat: d.rat.cat }; // « Rattaché à » (couleur de la courbe)
     return { nom: m.nom, donnees: o };
   }
   // Résultat de calcul du modèle (mis en mémoire tant que les variables ne changent pas : le tracé le redemande à chaque image).
@@ -214,11 +215,11 @@
         }
       });
     }
-    var relBox = null, trashBtn = null, dateOpen = [], ub = null, addBtn = null;
+    var relBox = null, ratBox = null, trashBtn = null, dateOpen = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
     var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [relBox, tblRef, addBtn, trashBtn].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [ratBox, relBox, tblRef, addBtn, trashBtn].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
     var unitMenuOpen = false;
     function unitMenu(cur, onPick, avecDate, only) { // UN seul menu d'unités (Temps, Argent, Nombre ; + « Date » pour un but) : page 1, variables et but
       var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
@@ -278,6 +279,7 @@
       var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom'); t.setAttribute('aria-label', tr('Nom')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
       t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
       ub = el('div', 'scUnits'); box.appendChild(ub); unitsDraw();
+      ratBox = el('div'); box.appendChild(ratBox); if (TMT.ratChamp) ratBox.appendChild(TMT.ratChamp(m.donnees.rat || { act: null }, function (v) { m.donnees.rat = v; changed(); })); // « Rattaché à » : en haut du tableau, sous la fréquence
       relBox = el('div', 'scRel'); box.appendChild(relBox);
       tblRef = el('div', 'scTable'); box.appendChild(tblRef); relDraw(); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));

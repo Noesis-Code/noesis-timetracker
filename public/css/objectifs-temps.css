@@ -59,7 +59,8 @@
 .otRowVals { color: var(--text-light); white-space: nowrap; }
 .otCb { flex: none; width: 22px; height: 22px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--text-light); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--on-action); }
 .otCb.on { background: var(--purple); border-color: var(--purple); }
-.otPlot { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; cursor: ew-resize; -webkit-user-select: none; user-select: none; } /* un doigt déplace, deux doigts et molette zooment (js/objectifs-temps.js) */
+.otPlot { flex: 1 1 auto; min-height: 0; position: relative; touch-action: none; cursor: ew-resize; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.otPlot *, .otPlot svg text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* aucune loupe de sélection (bulle ovale) sur le tracé */ /* un doigt déplace, deux doigts et molette zooment (js/objectifs-temps.js) */
 .otSvg { position: absolute; inset: 0; }
 .otSvg svg { width: 100%; height: 100%; display: block; }
 .otSvg text { font-family: inherit; }
@@ -259,6 +260,13 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otBibBar b { color: var(--purple); font-weight: 600; font-size: 18px; }
 .otBibBarMk { color: var(--purple); font-weight: 700; }
 .otLibCard { border: 0; border-radius: var(--radius-xl); background: var(--glass-calm-bg); }
+.otLibItem { position: relative; aspect-ratio: 1; min-width: 0; } /* la carte (bouton) + le petit rond « + » en haut à droite (jamais un bouton dans un bouton) */
+.otLibItem .otLibCard { width: 100%; height: 100%; aspect-ratio: auto; }
+.otLibItem .cmpRemove--pick { position: absolute; top: 12px; right: 12px; z-index: 1; }
+.otRatRow { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.otRatRow label { font-size: 13px; color: var(--text-light); }
+.otRatRow select { min-height: 44px; border-radius: var(--radius-md); border: 0; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 15px; padding: 0 12px; }
+.otLibMsg { font-size: 13px; color: var(--text-light); margin: 0 0 12px; }
 
 /* Fond de la Bibliothèque = fond OPAQUE de la Discussion (une seule définition : --fond-opaque, css/discussion-noesis.css) */
 :root .otSheet { background: var(--fond-opaque); border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } /* exactement le fond du pop-up de la Discussion : même jeton, ni ombre, ni bordure, ni flou */

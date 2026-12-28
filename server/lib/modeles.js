@@ -98,6 +98,7 @@ function nettoyer(body, ancien) {
     donnees.relation = String(d.relation).trim();
   }
   if (d.revenu && typeof d.revenu === 'object') donnees.revenu = require('../../public/js/revenu').nettoyer(d.revenu); // scénarios de revenu (sources, cibles, variables des activités) : même validation que l'écran
+  if (d.rat && typeof d.rat === 'object') { const tx = (s) => String(s == null ? '' : s).trim().slice(0, 40); donnees.rat = { act: d.rat.act == null || d.rat.act === '' ? null : tx(d.rat.act) }; if (donnees.rat.act != null && d.rat.cat) donnees.rat.cat = tx(d.rat.cat); } // « Rattaché à » : activité (ou Externe = null), pôle ou secteur ; la courbe prend la couleur du pôle
   if (ancien && Array.isArray(ancien.lignes)) donnees.lignes = ancien.lignes; // anciennes données gardées intactes (S6)
   return { nom, donnees };
 }

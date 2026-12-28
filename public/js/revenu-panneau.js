@@ -30,6 +30,7 @@
     nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
     var nrow = h('div', 'otRevNameRow'), cp = h('button', 'cmpAdd cmpAddSquare', null); cp.type = 'button'; cp.setAttribute('aria-label', tr('Copier ce modèle')); cp.appendChild(h('b', null, '+')); cp.addEventListener('click', function () { A.copy(); });
     nrow.appendChild(nm); nrow.appendChild(cp); ed.appendChild(nrow);
+    var rx0 = sc.sources[0]; ed.appendChild(ratChamp(m.donnees.rat || (rx0 ? { act: rx0.act, cat: rx0.cat } : { act: null }), function (v) { m.donnees.rat = v; A.touch(true); again(); })); // rattachement du modèle : la couleur de sa courbe
     sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); bar.appendChild(b); });
     var add = chip('+ ' + tr('source'), false); add.classList.add('otRevAdd'); add.addEventListener('click', function () { formSource(root, sc, again); }); if (sc.sources.length < R().MAX_SRC) bar.appendChild(add);
     ed.appendChild(bar);
@@ -76,5 +77,20 @@
     f.appendChild(nm); f.appendChild(sel); f.appendChild(segr); f.appendChild(ok);
     var old = root.querySelector('.otRevForm'); if (old) old.remove(); root.insertBefore(f, root.querySelector('.otRevCard')); nm.focus();
   }
+  // « Rattaché à » (28 déc. 2026) : UN champ pour tout modèle (anciens et de revenu) = activité (ou Externe), puis pôle ou secteur ; mêmes sélecteurs que la création de tâche (fillCategorySelect). La courbe prend la couleur du pôle ; un secteur prend celle de son pôle. Stocké dans donnees.rat = { act, cat }.
+  var actsMem = null, catsMem = {};
+  function loadActs(cb) { if (actsMem) { cb(actsMem); return; } TMT.api('GET', '/api/activities').then(function (r) { actsMem = (Array.isArray(r) ? r : []).filter(function (a) { return !a.ficheSeule; }); cb(actsMem); }).catch(function () { actsMem = []; cb(actsMem); }); }
+  function loadCats(act, cb) { var k = String(act); if (catsMem[k]) { cb(catsMem[k]); return; } TMT.api('GET', '/api/activities/' + k + '/goals/categories').then(function (d) { catsMem[k] = ((d && d.categories) || []).filter(function (q) { return q.inScope !== false; }); cb(catsMem[k]); }).catch(function () { cb([]); }); }
+  function ratChamp(rat, onChange) {
+    var box = h('div', 'otRatRow'), lab = h('label', null, tr('Rattaché à')), sel = h('select'), cs = h('select'), cur = { act: rat && rat.act != null ? String(rat.act) : null, cat: rat && rat.cat ? String(rat.cat) : null };
+    sel.setAttribute('aria-label', tr('Rattaché à')); cs.setAttribute('aria-label', tr('Pôle ou secteur')); cs.classList.add('hidden');
+    function sortie() { var o = { act: cur.act }; if (cur.act != null && cur.cat) o.cat = cur.cat; onChange(o); }
+    function cats() { cs.classList.add('hidden'); if (cur.act == null || !TMT.fillCategorySelect) return; loadCats(cur.act, function (L) { if (!L.length) return; TMT.fillCategorySelect(cs, L, cur.cat ? { key: cur.cat, label: '' } : null); if (cur.cat) cs.value = cur.cat; cs.classList.remove('hidden'); }); }
+    loadActs(function (L) { L.forEach(function (a) { var o = h('option', null, a.name); o.value = String(a.id); sel.appendChild(o); }); var oe = h('option', null, tr('Externe')); oe.value = ''; sel.appendChild(oe); sel.value = cur.act == null ? '' : cur.act; cats(); });
+    sel.addEventListener('change', function () { cur.act = sel.value === '' ? null : sel.value; cur.cat = null; cats(); sortie(); });
+    cs.addEventListener('change', function () { cur.cat = cs.value === '' ? null : cs.value; sortie(); });
+    box.appendChild(lab); box.appendChild(sel); box.appendChild(cs); return box;
+  }
+  TMT.ratChamp = ratChamp;
   TMT.revenuPanneau = { init: function (a) { A = a; }, render: render };
 })();

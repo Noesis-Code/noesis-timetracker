@@ -107,6 +107,9 @@
 .cmpRemove--corner { position: absolute; top: 8px; right: 8px; margin: 0; z-index: 1; }
 /* Variante « + » d'ajout (18 nov. 2026) : même pastille que la croix de retrait, violette, croix tournée de 45° ; seuls la couleur et la rotation changent. */
 .cmpRemove--add { background-color: var(--link-blue); transform: rotate(45deg); } /* 18 nov. 2026 : nuance standard plus pâle du violet (--link-blue, R11), moins intense */
+/* Variante « choisir » (28 déc. 2026) : même pastille que la croix de retrait, à 20 px ; « + » sombre sur rond violet (--purple) puis, une fois choisi (.on), rond vert (--good) avec ✓ sombre. Bibliothèque des modèles du Graphique. */
+.cmpRemove--pick { width: 20px; height: 20px; background-color: var(--purple); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 5.5v9M5.5 10h9' stroke='%2315111C' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.cmpRemove--pick.on { background-color: var(--good); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.5l3 3 6-6.5' fill='none' stroke='%2315111C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* « + » pointillé large (R19/R23) : bas des listes (pôles, secteurs, activités, règles…) */
 .cmpAdd {

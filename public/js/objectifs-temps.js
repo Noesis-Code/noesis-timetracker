@@ -315,7 +315,7 @@
     var tEnd = Math.min(c.pos(0), c.xR); // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (lrows.length < 2) return;
-      var lastAll = lrows[lrows.length - 1]; if (Lk.L.rvId) chLines.push({ id: Lk.L.rvId, p: lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }) });
+      var lastAll = lrows[lrows.length - 1]; chLines.push({ id: Lk.L.rvId || Lk.L.id, p: lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), r: lrows.map(function (r) { return [r.d, r.v[k] || 0]; }), fn: !!Lk.L.fn }); // toute courbe datée peut recevoir la croix (collage) ; r : valeurs par jour pour les courbes sans formule
       var cls = 'otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : ''), pp = lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), stl = 'stroke:' + esc(Lk.L.color || '') + revStyle(Lk.L);
       if (lastAll.x < c.xR && tEnd > lastAll.x) pp.push([tEnd, c.yS(lastAll.v[k] || 0)]); // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
       var cut = Lk.L.lab && revL().length > 1 ? titleCut(pp, c.pL, c.xR, Lk.L.lab) : null; // comparaison de plusieurs modèles seulement : le titre est écrit UNE fois, au début de la courbe, dans une coupure de la ligne (comme Miro) ; un seul modèle : aucun titre
@@ -337,7 +337,7 @@
   var tgBtn = null;
   function placeTg() { // ✕ rouge officielle cerclée (R32) à gauche de la cible choisie
     if (!tgBtn || !plot) return; var h = null; (st.tgHits || []).forEach(function (q) { if (q.id === st.tgSel) h = q; });
-    if (!h || !revAny() || st.cstyle === 'B') { tgBtn.classList.add('hidden'); return; }
+    if (!h || !tgOn() || st.cstyle === 'B') { tgBtn.classList.add('hidden'); return; }
     tgBtn.classList.remove('hidden'); tgBtn.style.left = (geo.pL != null ? geo.pL : 6) + 4 + 'px'; tgBtn.style.top = Math.round(h.y - 6) + 'px';
   }
   function placeCross() { // l'édition de la valeur : s'ouvre en touchant la petite cellule blanche de la croix ; période et valeur sont lues dans la croix elle-même (date à l'axe, valeur en haut et sur l'axe Y)
@@ -380,9 +380,12 @@
     if (!best) best = { x: cl(bar.x - tw / 2, b.x0, b.x1 - tw), y: cl(bar.top - 12 - th, b.y0, b.y1 - th) }; // aucune place entière : au plus près, toujours dans le tracé
     tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
+  function lineVal(id, d) { // valeur d'une courbe sans formule à un jour (interpolation entre ses points tracés)
+    var q = chLines.filter(function (z) { return z.id === id; })[0], r = q && q.r; if (!r || !r.length) return null; if (d <= r[0][0]) return r[0][1]; for (var i = 1; i < r.length; i++) if (d <= r[i][0]) { var a = r[i - 1], b = r[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]); } return r[r.length - 1][1];
+  }
   function crossMod(c) { // la croix : posée PARTOUT (libre : date et valeur sous le doigt) ; à moins de STICK px d'une courbe elle s'y COLLE (point gardé, valeur lue sur la courbe, cellule blanche en haut) ; dans les deux cas : date à l'axe du bas, valeur à l'axe de droite, et le petit « + » qui pose une cible
-    var cr = st.cross, k = -1, L = null, x, y, v, stuck = false; c.L2.forEach(function (Lk, i) { if (cr.lid != null && Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null; st.crYTag = null;
-    if (k >= 0 && c.L2[k].L.fn && c.L2[k].L.pr.length) { L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); v = L.fn(st.today + cr.d); stuck = true; }
+    var cr = st.cross, k = -1, L = null, x, y, v, stuck = false; c.L2.forEach(function (Lk, i) { if (cr.lid != null && (Lk.L.rvId || Lk.L.id) === cr.lid) k = i; }); st.crossPt = null; st.crCell = null; st.crYTag = null;
+    if (k >= 0 && c.L2[k].L.pr.length) { L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); v = L.fn ? L.fn(st.today + cr.d) : lineVal(cr.lid, cr.d); stuck = v != null; }
     else { if (cr.lid != null) { cr.lid = null; if (cr.v == null) cr.v = 0; } v = cr.v; } // la courbe n'est plus là : la croix reste où elle était, libre
     x = c.pos(cr.d); y = c.yS(v); st.crossPt = { x: x, y: y, d: cr.d, v: v, lid: stuck ? cr.lid : null };
     if (x < c.pL || x > c.xR || y < 4 || y > c.Lc) return '';
@@ -591,7 +594,7 @@
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
-    if (CH && revAny() && st.cstyle !== 'B') o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span }, hs: Math.max(8, Math.min(44, pxD * (st.scale === 'J' ? (pxD > 12 ? 1 : 30.4) : 28))) });
+    if (CH && tgOn() && st.cstyle !== 'B') o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span }, hs: Math.max(8, Math.min(44, pxD * (st.scale === 'J' ? (pxD > 12 ? 1 : 30.4) : 28))) });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
       var cd = Math.round(dayAt(cl(st.cross.x, pL, xR))), cxp = pos(cd), cyp = cl(st.cross.y, yTop, Lc), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
       var dl = new Date((st.today + cd) * DAY).toLocaleDateString(lg, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dw = dl.length * 6 + 14, dx = cl(cxp, pL + dw / 2, W - dw / 2);
@@ -638,6 +641,7 @@
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
     function midPx() { var k = Object.keys(ptr); return (ptr[k[0]].x + ptr[k[1]].x) / 2 - rect().left; }
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
+    ['dblclick', 'selectstart', 'contextmenu', 'dragstart'].forEach(function (k) { plot.addEventListener(k, function (e) { e.preventDefault(); }); }); // ni loupe de sélection, ni menu, ni zoom natif au double toucher : SEULEMENT sur le tracé
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
       var rp0 = rect(); closeBand(); // toucher le tracé referme la barre de puces
@@ -657,7 +661,7 @@
         pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd } : null;
         light(mode === 'dates', mode === 'valeurs');
         if (!mode) { var t0 = Date.now(), cx0 = px, cy0 = py; window.clearTimeout(crTm); crTm = window.setTimeout(function () { // appui long (500 ms, comme les activités) : le réticule apparaît sous le doigt
-          if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1 || (isCH() && st.cstyle === 'B') || revAny()) return;
+          if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1 || (isCH() && st.cstyle === 'B') || tgOn()) return;
           tap.ok = false; cr = true; st.cross = { x: cx0, y: cy0 }; kick();
         }, 500); }
       } else { window.clearTimeout(crTm); mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
@@ -888,7 +892,7 @@
   }
   function discReset() { if (disc && disc.open) { if (disc.mode === 'lib' && disc.page === 1 && disc.saved) { disc.page = 0; discHead(0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   document.addEventListener('click', function (e) { var n = st.shown && e.target && e.target.closest ? e.target.closest('#tabbarAi') : null; if (n) { e.preventDefault(); e.stopPropagation(); openN(); } }, true); // sur le Graphique, le N ouvre sa Discussion ici (avant le pop-up général)
-  function closeSheet() { if (st.sheet === 'par' && st.libSel) { st.libSel = false; parSheet(); return; } /* ✕ = sortie de la sélection */ discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } if (st.sheet === 'rev') { revDiscard(); st.revSnapM = null; st.revSnap = null; prepare(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
+  function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } if (st.sheet === 'rev') { revDiscard(); st.revSnapM = null; st.revSnap = null; prepare(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
@@ -1033,8 +1037,9 @@
   function rv() { return st.rev || (st.rev = { sc: 0, src: null }); }
   function revL() { return (st.model || []).filter(function (m) { return m.donnees && m.donnees.revenu; }); } // les modèles de revenu choisis dans la Bibliothèque
   function revAny() { return revL().length > 0; }
+  function tgOn() { return revAny() || !!(st.model && st.model.length); } // cibles : tout modèle (de revenu ou ancien), unité = celle du modèle
   function revM() { var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
-  function revUnit() { var l = revL(); return l.length && l[0].donnees.revenu.unite === 'h' ? 'h' : '$'; }
+  function revUnit() { var l = revL(); if (!l.length && st.model && st.model[0]) return libU(st.model[0]); return l.length && l[0].donnees.revenu.unite === 'h' ? 'h' : '$'; }
   function revD() { var m = revM(); return m ? m.donnees.revenu : null; }
   function revSc() { var r = revD(); if (!r) return null; var v = rv(); v.sc = cl(v.sc, 0, r.scenarios.length - 1); return r.scenarios[v.sc]; }
   function revSrc() { var s = revSc(); if (!s) return null; var id = rv().src; for (var i = 0; i < s.sources.length; i++) if (s.sources[i].id === id) return s.sources[i]; return s.sources[0] || null; }
@@ -1054,7 +1059,7 @@
     var a = tgAll(), ch = false; (st.modeles || []).forEach(function (m) {
       var r = m.donnees && m.donnees.revenu; if (!r || !Array.isArray(r.cibles) || !r.cibles.length) return;
       r.cibles.forEach(function (c) { var u = r.unite === 'h' ? 'h' : '$'; if (!a.some(function (g) { return g.u === u && g.montant === c.montant && g.nom === (c.nom || ''); }) && a.length < 40) a.push({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: c.nom || '', montant: c.montant, u: u }); });
-      r.cibles = []; ch = true; if (m.id) TMT.api('PUT', '/api/objectifs/modeles/' + m.id, { nom: m.nom, donnees: { variables: [], revenu: r } }).catch(function () { /* repris au prochain chargement */ });
+      r.cibles = []; ch = true; if (m.id) TMT.api('PUT', '/api/objectifs/modeles/' + m.id, { nom: m.nom, donnees: { variables: [], revenu: r, rat: m.donnees.rat } }).catch(function () { /* repris au prochain chargement */ });
     }); if (ch) tgSave(a);
   }
   function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, u: revUnit() }; a.push(g); tgSave(a); return g; }
@@ -1071,16 +1076,16 @@
     function lane(id, name, col, f, x, end, ex) { var ds = {}, pts = [], d; for (d = 0; d <= end; d += 7) ds[d] = 1; (ex || []).forEach(function (e) { e = Math.round(e); if (e >= 0 && e <= end) ds[e] = 1; }); Object.keys(ds).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) { pts.push({ y: 0, d: k, own: f(td + k), id: null }); }); by[id] = Object.assign({ id: id, name: name, color: col, ann: {}, pr: pts, tot: pts.length, kind: 'mod', fn: f }, x || {}); } // fn : la valeur de la ligne à un jour (repère de lecture)
     var ne = {}, exG = []; L.forEach(function (m) { exG = exG.concat(exDays(m.donnees.revenu.scenarios[0].sources, td)); }); // les mêmes jours pour toutes les lignes : aucune ligne ne tombe à 0 entre deux échantillons d'une autre
     L.forEach(function (m, mi) {
-      var r = m.donnees.revenu, v = rv(), end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), sc = un ? revSc() : r.scenarios[0], sel = un ? revSrc() : null;
+      var r = m.donnees.revenu, r0 = m.donnees, v = rv(), end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), sc = un ? revSc() : r.scenarios[0], sel = un ? revSrc() : null;
       if (un) {
         sc.sources.forEach(function (x) {
-          var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
+          var col = x.act == null && r0.rat ? revCol(r0.rat) : revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
           lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
           if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 }, end);
         });
-        if (sc.sources.length > 1) lane('rvt', tr('Total'), REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), r0.rat ? revCol(r0.rat) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
       } else {
-        var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS, key = x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
+        var x0 = sc.sources[0], rt = r0.rat, col = rt ? revCol(rt) : x0 ? revCol(x0) : REV_GRIS, key = rt ? (rt.act != null ? String(rt.act) : 'ext') : x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
         ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
         lane(lid, m.nom || tr('Modèle'), col, function (j) { return RVU.total(r, sc, j, td, true); }, { rvId: lid, dash: REV_TIRETS[k % 4], w: 2.4, lab: m.nom || '' }, end, exG); // rvId : on peut toucher la ligne d'un modèle pour y poser le repère de lecture
       }
@@ -1106,8 +1111,8 @@
     var t = (st.today + Math.round(day)) * DAY, a = bucketStart(t), b = bucketStart(a + (CHSTEP[st.scale] || 1) * DAY), r = Math.abs(t - a) <= Math.abs(b - t) ? a : b;
     return Math.max(0, Math.round(r / DAY) - st.today);
   }
-  function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 64); } // une zone d'environ 1 cm autour du point : le pouce posé à côté déplace la croix sans la cacher
-  function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && revAny() && x >= t.x && Math.abs(y - t.y) <= 22); } // le petit « + » à côté de l'étiquette de valeur (axe des ordonnées) : le toucher pose une cible à la valeur de la croix
+  function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && isCH() && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 64); } // une zone d'environ 1 cm autour du point : le pouce posé à côté déplace la croix sans la cacher
+  function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && tgOn() && x >= t.x && Math.abs(y - t.y) <= 22); } // le petit « + » à côté de l'étiquette de valeur (axe des ordonnées) : le toucher pose une cible à la valeur de la croix
   function cellHit(x, y) { var c = st.crCell; return !!(c && revM() && st.cross && st.cross.mod && x >= c.x - 8 && x <= c.x + c.w + 8 && y >= c.y && y <= c.y + c.h); } // la petite cellule blanche de la valeur : la toucher ouvre l'édition
   var STICK = 5, UNSTICK = 9; // à moins de ~1 mm (5 px) d'une courbe la croix s'y colle ; il faut tirer de 9 px pour la décoller (un peu plus, pour ne pas hésiter au bord)
   function vAtY(py) { return (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd; } // la valeur sous une ordonnée du tracé (inverse de yS)
@@ -1135,9 +1140,9 @@
   }
   var lastTap = null;
   function revTap(x, y) { // Lignes : un DOUBLE toucher sur une courbe y pose la grande croix ; un simple toucher n'importe où la retire
-    if (!revAny() || st.cstyle === 'B') return false;
+    if (!isCH() || st.cstyle === 'B') return false;
     var tg = null, td2 = 12; (st.tgHits || []).forEach(function (h) { var d = Math.abs(h.y - y); if (d < td2) { td2 = d; tg = h; } });
-    if (tg && !st.cross) { st.tgSel = tg.id; lastTap = null; schedule(); return true; } // toucher la ligne d'une cible la choisit (✕ rouge pour la retirer)
+    if (tg && !st.cross && tgOn()) { st.tgSel = tg.id; lastTap = null; schedule(); return true; } // toucher la ligne d'une cible la choisit (✕ rouge pour la retirer)
     if (st.tgSel) { st.tgSel = null; schedule(); }
     if (st.cross) { st.cross = null; st.crEdit = false; lastTap = null; schedule(); return true; }
     var now = Date.now(), dbl = lastTap && now - lastTap.t < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y };
@@ -1147,11 +1152,11 @@
     crossPlace(x, y); var cc = st.cross; if (cc.lid != null && revM()) { rv().src = cc.lid; revTouch(false); revPanel(); } kick(); return true;
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
-  function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
+  function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu, rat: m.donnees.rat } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
   function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (TMT.revenuPanneau) { var tg = st.sheet === 'rev' && revBoxEl ? revBoxEl : (disc && disc.reg ? disc.reg.firstChild : null); if (tg) TMT.revenuPanneau.render(tg); } revBtn(); }
   var revBoxEl = null;
-  function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu]); }
-  function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
+  function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu, m.donnees.rat || null]); }
+  function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; if (q[2]) m.donnees.rat = q[2]; else delete m.donnees.rat; } } // sans « Enregistrer », rien n'est gardé
   function revDirty() { var m = revM(); return !!m && (!m.id || st.revSnap != null) && (!m.id || st.revSnap != null && revSnapOf(m) !== st.revSnap); }
   function revCopy() { var m = revM(); if (!m) return; var c = JSON.parse(JSON.stringify({ nom: m.nom + ' (' + tr('copie') + ')', donnees: m.donnees })); c.id = null; (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); st.rev = { sc: 0, src: null }; st.vfix = null; scPut(c); prepare(); kick(); revPanel(); } // une variante = une copie d'un modèle avec d'autres valeurs
   function revCross() { return !!(st.cross && st.cross.mod && st.cstyle !== 'B' && revM()); }
@@ -1174,15 +1179,17 @@
         if (rel) { var rr = SC.courbePas(m, i, { pasJ: SC.BASE_J[st.scale], uJ: SC.BASE_J[base], dLo: 0, dHi: hz, max: 500, aff: st.scale }); if (!rr.pts) return; rr.pts.forEach(function (q) { if (q.v != null && q.d <= hz + 1e-6) pts.push({ y: 0, d: Math.round(q.d), own: q.v, id: null }); }); }
         else { var nom = TMT.boucle.tracee(SC.vue(m, i)), r = SC.calcul(SC.vue(m, i)), sr = nom && r.series[nom]; if (!sr) return; var ds = TMT.boucle.dates(sr.length, new Date(st.today * DAY).toISOString().slice(0, 10)); sr.forEach(function (v, k) { if (v == null) return; var q = ds[k].split('-'); pts.push({ y: 0, d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, own: v, id: null }); }); }
         if (!pts.length) return;
-        by['mod' + mi + '_' + i] = { id: 'mod' + mi + '_' + i, name: (plusieurs ? (m.nom || '') + ' · ' : '') + SC.etiq(x.nom), sc: x.nom, color: SC.TONE[x.nom] || TONES[(mi + i) % TONES.length], ann: {}, pr: pts, tot: pts.length, kind: 'mod' };
+        by['mod' + mi + '_' + i] = { id: 'mod' + mi + '_' + i, name: (plusieurs ? (m.nom || '') + ' · ' : '') + SC.etiq(x.nom), sc: x.nom, color: md.rat ? revCol(md.rat) : SC.TONE[x.nom] || TONES[(mi + i) % TONES.length], ann: {}, pr: pts, tot: pts.length, kind: 'mod' }; // « Rattaché à » : la courbe prend la couleur du pôle (tirets pour distinguer les scénarios d'un même modèle)
+        if (md.rat) by['mod' + mi + '_' + i].dash = ['', '6 4', '2 4'][i % 3];
+        by['mod' + mi + '_' + i].rvId = 'mod' + mi + '_' + i; // la croix peut se coller à la courbe d'un ancien modèle ; sa valeur est lue sur ses points (interpolation)
       });
     });
   }
-  function modLibrary() { closeBand(); st.libSel = false; parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
+  function modLibrary() { closeBand(); parSheet(); modLoad().then(function () { if (st.sheet === 'par') parSheet(); }); } // la coque s'ouvre tout de suite, les modèles arrivent ensuite // ouvre la Bibliothèque des modèles
   function modEdit(m) { // éditeur partagé (scenarios.js) : chaque frappe redessine le graphique ; l'unique bouton du bas enregistre le modèle et le trace sur le graphique
-    var sc = TMT.scenarios, msg = el('div', 'otNote hidden');
+    var sc = TMT.scenarios, msg = el('div', 'otNote hidden'); var ratSeen = JSON.stringify(m.donnees.rat || null);
     function hasVal() { return ((m.donnees.variables || []).some(function (v) { return String(v.nom || '').trim(); }) || !!(m.donnees && m.donnees.freq)) && (!ed || ed.relationOk()); } // vide = analyse : un modèle s'enregistre avec ses variables, même sans valeur dans les scénarios // un modèle de réglages (avec fréquence) s'enregistre même sans valeurs
-    function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); kick(); }
+    function changed() { if (bibBarEl && st.sheet === 'mod') bibBarEl.classList.toggle('cmpBtnInactif', ed && ed.etape() === 1 ? !ed.unitsOk() : !hasVal()); var rk = JSON.stringify(m.donnees.rat || null); if (rk !== ratSeen) { ratSeen = rk; prepare(); } kick(); } // « Rattaché à » changé : les couleurs des courbes sont recalculées
     scPut(m); vueApplique(m); var ed = null, etapeBar = 0;
     function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
       if (etapeBar === n && bibBarEl && bibBarEl.classList.contains('on')) { changed(); return; } etapeBar = n;
@@ -1219,50 +1226,44 @@
   function revMini(m) { // petit tracé d'un modèle de revenu : 24 mois de sa ligne (calcul local, jamais une saisie)
     var r = m.donnees.revenu, sc = r.scenarios[0], td = st.today, v = [], lo = 0, hi = 1, i, d;
     for (i = 0; i <= 24; i++) { var q = RVU.total(r, sc, td + Math.round(i * 30.4375), td, true); v.push(q); lo = Math.min(lo, q); hi = Math.max(hi, q); }
-    var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS; d = v.map(function (q, k) { return (k ? 'L' : 'M') + (k * 100 / 24).toFixed(1) + ' ' + (52 - (q - lo) / (hi - lo) * 48).toFixed(1); }).join('');
+    var x0 = sc.sources[0], col = m.donnees.rat ? revCol(m.donnees.rat) : x0 ? revCol(x0) : REV_GRIS; d = v.map(function (q, k) { return (k ? 'L' : 'M') + (k * 100 / 24).toFixed(1) + ' ' + (52 - (q - lo) / (hi - lo) * 48).toFixed(1); }).join('');
     return '<svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke-width="2.4" vector-effect="non-scaling-stroke" style="stroke:' + esc(col) + '"/></svg>';
   }
-  function revToggle(m, force) { // sélection (appui long) : ajouter / retirer un modèle de la comparaison (même unité) ; changer de sélection annule le brouillon
-    var on = (st.scenes || []).some(function (x) { return scIs(x, m); });
-    (st.scenes || []).filter(function (x) { return !(x.donnees && x.donnees.revenu); }).forEach(scDrop);
-    if (on && !force) scDrop(m); else if (!on) scPut(JSON.parse(JSON.stringify(m)));
+  function libU(m) { if (m.donnees && m.donnees.revenu) return m.donnees.revenu.unite === 'h' ? 'h' : '$'; var u = String(TMT.scenarios.uniteAff(m, 'S') || '').trim().toLowerCase(); return u === '' || /^\$/.test(u) ? '$' : /^h/.test(u) ? 'h' : 'o:' + u; } // unité d'un modèle : $ ou heures (filtre) ; les autres unités d'anciens modèles ne se voient que dans « Toutes »
+  function libOn(m) { return (st.scenes || []).some(function (x) { return scIs(x, m); }); }
+  function libPick(m) { // le petit « + » : choisit ou retire un modèle de la comparaison ; un modèle d'une AUTRE unité retire d'abord ceux de l'unité précédente
+    var du = false;
+    if (libOn(m)) scDrop(m);
+    else { var u = libU(m); (st.scenes || []).slice().forEach(function (x) { if (libU(x) !== u) { scDrop(x); du = true; } }); scPut(JSON.parse(JSON.stringify(m))); if (scVue(m)) vueApplique(m); }
+    st.libMsg = du ? tr('Unité différente : l’ancienne sélection est retirée.') : '';
     st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick(); parSheet();
   }
-  function revEdit(m) { // UN toucher sur un modèle de revenu : la Bibliothèque se ferme et le graphique le montre seul (valeurs : la croix ; sources et variables : Réglages du graphique, comme avant) ; aucune feuille de modification nouvelle
-    st.libSel = false; var one = (st.scenes || []).length === 1 && scIs(st.scenes[0], m);
+  function revEdit(m) { // toucher la carte ailleurs que sur le « + » : le graphique montre ce modèle seul et ouvre ses réglages (la page Réglages du graphique, comme avant) ; aucune feuille nouvelle
+    var one = (st.scenes || []).length === 1 && scIs(st.scenes[0], m);
     if (!one) { (st.scenes || []).slice().forEach(scDrop); scPut(JSON.parse(JSON.stringify(m))); }
     st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); closeAll(); kick(); revPanel();
+    if (TMT.discussionNoesis) { openN(); discSlide(1); }
   }
-  var libLpDone = false, libLpInit = false; // vrai dès qu'un appui long a joué : le toucher qui suit (relâchement, même bien plus tard que 700 ms) n'est jamais lu comme un toucher simple
-  function cardPress(card, m) { // appui long existant (500 ms, annulé au-delà de 10 px) : entre en sélection ; ensuite un toucher ajoute ou retire un modèle ; un toucher simple ouvre la page de modification
-    var tm = 0, sx = 0, sy = 0;
-    if (!libLpInit) { libLpInit = true; ['pointerup', 'pointercancel'].forEach(function (k) { document.addEventListener(k, function () { window.setTimeout(function () { libLpDone = false; }, 400); }, true); }); } // le clic suit le relâchement de quelques millisecondes ; le garde se lève ensuite
-    card.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; libLpDone = false; window.clearTimeout(tm); tm = window.setTimeout(function () { tm = 0; libLpDone = true; st.libSel = true; revToggle(m, true); }, 500); });
-    card.addEventListener('pointermove', function (e) { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { window.clearTimeout(tm); tm = 0; } });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { card.addEventListener(k, function () { window.clearTimeout(tm); tm = 0; }); });
-    card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    card.addEventListener('click', function () { if (libLpDone) { libLpDone = false; return; } if (st.libSel) revToggle(m); else revEdit(m); });
-  }
-  function modNodes() { // la Bibliothèque : le choix d'unité (sous la recherche), puis les modèles de CETTE unité ; les anciens modèles comptent en $
-    var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, u = st.libUnit === 'h' ? 'h' : '$', old = [], rev = [], LB = { '$': '$ par semaine', h: 'Heures par semaine' };
-    n.push(mesSeg([LB['$'], LB.h], LB[u], function (o) { st.libUnit = o === LB.h ? 'h' : '$'; parSheet(); }));
+  function modNodes() { // la Bibliothèque : le filtre d'unité (sous la recherche, « Toutes » par défaut), puis les modèles ; chaque carte = mini-graphique, titre, unité, et le petit « + » en haut à droite
+    var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, u = st.libUnit === 'h' || st.libUnit === '$' ? st.libUnit : 'all', old = [], rev = [], LB = { all: 'Toutes', '$': '$ par semaine', h: 'Heures par semaine' };
+    n.push(mesSeg([LB.all, LB['$'], LB.h], LB[u], function (o) { st.libUnit = o === LB.h ? 'h' : o === LB['$'] ? '$' : 'all'; parSheet(); }));
+    if (st.libMsg) { var mn = el('p', 'otLibMsg', st.libMsg); st.libMsg = ''; n.push(mn); window.setTimeout(function () { if (mn.parentNode) mn.parentNode.removeChild(mn); }, 3200); }
     (st.modeles || []).forEach(function (m) {
       if (q && norm(m.nom).indexOf(q) < 0) return;
-      if (m.donnees && m.donnees.revenu) { if ((m.donnees.revenu.unite === 'h' ? 'h' : '$') === u) rev.push(m); return; }
-      if (u === '$') old.push(m);
+      if (u !== 'all' && libU(m) !== u) return;
+      if (m.donnees && m.donnees.revenu) rev.push(m); else old.push(m);
     });
     var g = el('div', 'otLibGrid'); // une seule grille, sans titre : les modèles d'avant (sans valeurs d'abord), puis ceux de revenu
-    old.sort(function (a, b) { var f = function (m) { return (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; }) ? 1 : 0; }; return f(a) - f(b); }).forEach(function (m) {
-      var card = el('button', 'otLibCard'), ns = SC.liste(m).length, gr = el('span', 'otLibGr'); card.type = 'button'; gr.innerHTML = SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
-      card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns + ' ' + tr(ns === 1 ? 'source' : 'sources')));
-      card.addEventListener('click', function () { modEdit(JSON.parse(JSON.stringify(m))); }); g.appendChild(card);
-    });
-    rev.forEach(function (m) {
-      var card = el('button', 'otLibCard'), gr = el('span', 'otLibGr'), on = (st.scenes || []).some(function (x) { return scIs(x, m); }), x0 = m.donnees.revenu.scenarios[0].sources[0], ns = m.donnees.revenu.scenarios[0].sources.length;
-      card.type = 'button'; gr.innerHTML = revMini(m); card.classList.toggle('otLibOn', on); card.setAttribute('aria-pressed', on ? 'true' : 'false');
-      card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); card.appendChild(el('span', 'otLibMeta', ns > 1 ? ns + ' ' + tr('sources') : x0 && x0.act != null ? revActNom(x0) : tr('Externe')));
-      cardPress(card, m); g.appendChild(card);
-    });
+    function item(m, isRev) {
+      var wr = el('div', 'otLibItem'), card = el('button', 'otLibCard'), gr = el('span', 'otLibGr'), on = libOn(m), pk = el('button', 'cmpRemove cmpRemove--pick' + (on ? ' on' : '')), unit = isRev ? (libU(m) === 'h' ? 'h' : '$') + ' / ' + tr('sem.') : String(SC.uniteAff(m, st.scale) || '');
+      card.type = 'button'; gr.innerHTML = isRev ? revMini(m) : SC.mini(m); // le SVG vient du calcul local, jamais d'une saisie
+      card.classList.toggle('otLibOn', on); card.appendChild(gr); card.appendChild(el('span', 'otLibName', m.nom || tr('Sans nom'))); if (unit) card.appendChild(el('span', 'otLibMeta', unit));
+      card.addEventListener('click', function () { if (isRev) revEdit(m); else modEdit(JSON.parse(JSON.stringify(m))); });
+      pk.type = 'button'; pk.setAttribute('aria-label', tr('Choisir ce modèle')); pk.setAttribute('aria-pressed', on ? 'true' : 'false'); pk.addEventListener('click', function () { libPick(m); });
+      wr.appendChild(card); wr.appendChild(pk); g.appendChild(wr);
+    }
+    old.sort(function (a, b) { var f = function (m) { return (m.donnees && m.donnees.scenarios || []).some(function (x) { return Object.keys(x.valeurs || {}).length > 0; }) ? 1 : 0; }; return f(a) - f(b); }).forEach(function (m) { item(m, false); });
+    rev.forEach(function (m) { item(m, true); });
     if (g.children.length) n.push(g);
     if (!g.children.length) n.push(el('div', 'otNote', tr(q ? 'Aucun modèle.' : 'Aucun modèle. Créez le premier.')));
     return n;

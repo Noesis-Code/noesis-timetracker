@@ -1479,6 +1479,8 @@
     'Pôle': 'Division',
     'Pôle ou secteur (facultatif)': 'Division or sector (optional)',
     'Pôle ou secteur': 'Division or sector',
+    'Choisir ce modèle': 'Select this model',
+    'Unité différente : l’ancienne sélection est retirée.': 'Different unit: the previous selection was removed.',
     'Compta (facultatif)': 'Accounting (optional)',
     'Rentrée': 'Income',
     'Sortie': 'Outflow',
