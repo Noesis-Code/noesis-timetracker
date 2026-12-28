@@ -418,6 +418,8 @@ function buildUserExport(userId) {
     accounts: rows('SELECT id, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note FROM patrimoine_accounts WHERE userId = ? ORDER BY id', userId),
     shares: rows('SELECT s.id, u.name AS person, s.level, s.consentAt, s.autoKinds FROM patrimoine_shares s JOIN users u ON u.id = s.toUserId WHERE s.ownerId = ? ORDER BY s.id', userId),
     shareAccounts: rows('SELECT x.shareId, x.accountId, x.level FROM patrimoine_share_accounts x JOIN patrimoine_shares s ON s.id = x.shareId WHERE s.ownerId = ? ORDER BY x.shareId, x.accountId', userId),
+    debts: has('patrimoine_debts') ? rows('SELECT id, name, kind, balanceCents, valueUpdatedAt, note, createdAt FROM patrimoine_debts WHERE userId = ? ORDER BY id', userId) : [], // lot 4 : dettes (personnelles, jamais partagées)
+    networthPoints: has('patrimoine_networth_points') ? rows('SELECT date, assetsCents, debtsCents, netCents FROM patrimoine_networth_points WHERE userId = ? ORDER BY date', userId) : [], // lot 4 : valeur nette dans le temps
   } : null;
   // Module « Trade » (Trade 2) : positions, achats et prix du compte (cents, CAD). Les autres investissements sont déjà dans « patrimoine ».
   const trade2 = has('trade2_positions') ? {

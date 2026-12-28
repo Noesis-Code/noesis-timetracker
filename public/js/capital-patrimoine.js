@@ -25,7 +25,7 @@
         function () { throw new Error(tr('Connexion impossible. Réessayez.')); });
   }
   function load() {
-    return call('GET', '/api/patrimoine').then(function (d) { P.accounts = d.accounts; P.shares = d.shares; P.people = d.people; P.received = d.received; P.loaded = true; P.error = ''; if (TMT.capitalePatrimoine) TMT.capitalePatrimoine.invalidate(); paint(); },
+    return call('GET', '/api/patrimoine').then(function (d) { P.accounts = d.accounts; P.shares = d.shares; P.people = d.people; P.received = d.received; P.loaded = true; P.error = ''; if (TMT.capitalePatrimoine) TMT.capitalePatrimoine.invalidate(); if (TMT.capitalDettes) TMT.capitalDettes.invalidate(); paint(); },
       function (e) { P.error = e.message; paint(); });
   }
   function reload(msgEl) { return load().then(null, function (e) { if (msgEl) msgEl.textContent = e.message; }); }
@@ -63,6 +63,7 @@
       box.appendChild(TMT.ui.addBtn(tr('Ajouter un actif'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
       if (P.openA === 'new') { var nf0 = accForm(null); nf0.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(nf0); }
       box.appendChild(importBlock());
+      if (TMT.capitalDettes) TMT.capitalDettes.paint(box, { repaint: paint }); // lot 4 : groupe « Dettes » et ligne « Valeur nette », sous les actifs (js/capital-dettes.js)
       return;
     }
     box.appendChild(TMT.ui.addBtn(tr('Ajouter'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
@@ -295,5 +296,6 @@
     if (!P.loaded) { P.host.a.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
     paintA(P.host.a); paintB(P.host.b);
   }
-  TMT.patrimoine = { mount: function (a, b) { P.host = { a: a, b: b }; paint(); }, load: load, repaint: paint };
+  TMT.patrimoine = { mount: function (a, b) { P.host = { a: a, b: b }; paint(); }, load: load, repaint: paint,
+    kit: { el: el, money: money, toCents: toCents, call: call, field: field, input: input, seg: seg, saveBtn: saveBtn, removeCorner: removeCorner, line: line } }; // composants prêtés à js/capital-dettes.js
 })();

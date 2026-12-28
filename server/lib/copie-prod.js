@@ -68,6 +68,8 @@ const EXCLUDED_TABLES = {
   patrimoine_accounts: 'connexion bancaire',
   patrimoine_share_accounts: 'connexion bancaire / partage',
   patrimoine_shares: 'partage avec d\'autres comptes',
+  patrimoine_debts: 'données financières personnelles (dettes), jamais copiées de la prod',
+  patrimoine_networth_points: 'données financières personnelles (valeur nette), jamais copiées de la prod',
   sub_project_due_reminders: 'rappels (aucun rappel sur staging)',
   goal_period_due_reminders: 'rappels (aucun rappel sur staging)',
   ai_alerts_sent: 'courriels d\'alerte',
