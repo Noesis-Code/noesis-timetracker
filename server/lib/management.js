@@ -4,6 +4,7 @@
 // Aucun contenu n'est journalisé.
 const db = require('../db');
 const responsables = require('./responsables');
+const recur = require('./managementrec'); // tâches récurrentes et listes de contrôle (fonctions pures)
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_INC = 200, MAX_INC_TXT = 1000; // incidents signalés conservés (les plus anciens réglés sont purgés au-delà) et longueur du message
@@ -38,16 +39,18 @@ function setAhead(t) {
   const h = Math.round((Date.parse(t.due) - Date.parse(t.doneAt)) / 36e5 * 10) / 10;
   if (h > 0) t.aheadH = h;
 }
-function markDone(t, done) {
-  if (!done) { delete t.doneAt; delete t.aheadH; return; }
+function markDone(t, done, byName) {
+  if (!done) { delete t.doneAt; delete t.aheadH; delete t.doneBy; return; }
   t.doneAt = new Date().toISOString(); setAhead(t);
+  if (t.rid && byName) t.doneBy = String(byName).slice(0, 60); // occurrence d'une tâche récurrente : qui l'a faite (et doneAt : quand)
 }
-function stampDone(doc) { // document enregistré en entier (Direction) : mêmes champs, posés par le serveur
+function stampDone(doc, byName) { // document enregistré en entier (Direction) : mêmes champs, posés par le serveur
   if (!doc || !Array.isArray(doc.T)) return;
   doc.T.forEach((t) => {
     if (!isObj(t)) return;
-    if (t.st !== 'done') { delete t.doneAt; delete t.aheadH; return; }
-    if (!isoOk(t.doneAt)) t.doneAt = new Date().toISOString();
+    if (t.st !== 'done') { delete t.doneAt; delete t.aheadH; delete t.doneBy; return; }
+    if (!isoOk(t.doneAt)) { t.doneAt = new Date().toISOString(); if (t.rid) t.doneBy = String(byName || 'Direction').slice(0, 60); }
+    if (t.doneBy !== undefined && !(t.rid && typeof t.doneBy === 'string' && t.doneBy.length <= 60)) delete t.doneBy;
     setAhead(t);
   });
 }
@@ -142,6 +145,8 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (t.aheadH !== undefined && !(Number.isFinite(t.aheadH) && t.aheadH > 0 && t.aheadH <= 8800)) return 'Avance invalide.';
     }
   }
+  const rbad = recur.validate(doc, (k) => !('SITES' in doc) || sites.has(k), (id) => !('P' in doc) || people.has(id)); // REC, RGEN, ARCH, rid/day/chk des tâches
+  if (rbad) return rbad;
   if ('PROD' in doc) { // produits du bilan de fin de journée (Direction) : aucun produit par défaut
     if (!Array.isArray(doc.PROD) || doc.PROD.length > MAX_PROD) return 'Produits invalides (' + MAX_PROD + ' au plus).';
     const ids = new Set();
@@ -174,17 +179,21 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
 }
 
 // Renvoie { ok:true, version } | { ok:false, status, error, version? }.
-function put(userId, activityId, doc, baseVersion) {
+function put(userId, activityId, doc, baseVersion, actorId) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, status: 400, error: 'Document invalide.' };
   if (!Number.isInteger(baseVersion) || baseVersion < 0) return { ok: false, status: 400, error: 'Version invalide.' };
   if (Array.isArray(doc.LOG) && doc.LOG.length > MAX_LOG) doc.LOG = doc.LOG.slice(0, MAX_LOG);
   if ('MOD' in doc) delete doc.MOD; // « Modèle de journée type » supprimé (déc. 2026)
-  stampBlocked(doc); stampDone(doc);
+  const actorName = authorName(actorId || userId, 'dir', null);
+  stampBlocked(doc); stampDone(doc, actorName);
   const members = new Set(db.prepare('SELECT userId FROM activity_members WHERE activityId = ?').all(activityId).map((r) => r.userId));
   const prev = get(userId, activityId).doc, oldUids = new Set(people(prev).filter((x) => x && x.uid).map((x) => x.uid)); // un uid déjà enregistré dont le compte est parti ne bloque pas
+  if (prev && isObj(prev.RGEN)) doc.RGEN = prev.RGEN; else delete doc.RGEN; // jours déjà générés et archive des occurrences : écrits par le serveur seulement
+  if (prev && Array.isArray(prev.ARCH)) doc.ARCH = prev.ARCH; else delete doc.ARCH;
   if (prev && Array.isArray(prev.INC)) doc.INC = prev.INC; else delete doc.INC; // incidents : jamais écrits par le document complet (ops incident.* seulement), le brouillon périmé de la Direction ne les efface pas
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
+  recur.stampChk(doc, prev, actorName); const gen = recur.apply(doc, new Date()); // points cochés (auteur et instant du serveur), occurrences du jour (idempotent), archivage
   stampBilans(doc);
   let json;
   try { json = JSON.stringify(doc); } catch (e) { return { ok: false, status: 400, error: 'Document invalide.' }; }
@@ -202,7 +211,7 @@ function put(userId, activityId, doc, baseVersion) {
     }
     db.exec('COMMIT');
     notifyChange(activityId, prev, doc, userId);
-    return { ok: true, version: next };
+    return { ok: true, version: next, gen: gen.tasks }; // occurrences créées par cet enregistrement : le client de la Direction les ajoute à son brouillon
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
 }
 
@@ -311,7 +320,7 @@ function transferDoc(activityId, fromUserId, toUserId) {
 const bad = (status, error) => ({ ok: false, status, error });
 const ABS_VALUES = ['aujourd’hui', 'cette semaine', 'congé planifié'];
 const TASK_ST = ['todo', 'done', 'pending', 'blocked'];
-const OP_RIGHT = { 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate', 'task.co': 'reassign', 'task.due': 'reassign' };
+const OP_RIGHT = { 'task.chk': 'check', 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate', 'task.co': 'reassign', 'task.due': 'reassign' };
 
 function authorName(userId, role, me) {
   if (me) return me.n;
@@ -366,6 +375,18 @@ function applyOp(doc, r, me, op, b, userId) {
     pushLog(doc, who, 'Tâche « ' + b.l.trim() + ' » créée', { a: 'ajout', k: 'Tâches' });
     return null;
   }
+  if (op === 'task.chk') { // coche d'un point de la liste de contrôle d'une occurrence : l'auteur et l'instant sont ceux du serveur ; mêmes droits et périmètre que task.set
+    const t = task();
+    if (!t || !Array.isArray(t.chk)) return bad(404, 'Tâche introuvable.');
+    if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
+    if (!dir && t.lock) return bad(403, 'Tâche verrouillée par la direction.');
+    const c = t.chk.find((x) => isObj(x) && x.id === b.pid);
+    if (!c) return bad(404, 'Point introuvable.');
+    if (typeof b.d !== 'boolean') return bad(400, 'État du point invalide.');
+    c.d = b.d;
+    if (b.d) { c.by = who.slice(0, 60); c.at = new Date().toISOString(); } else { delete c.by; delete c.at; }
+    return null; // pas d'entrée au journal : chaque point garde son auteur et son instant
+  }
   if (op === 'task.set' || op === 'task.assign' || op === 'task.validate' || op === 'task.co' || op === 'task.due') {
     const t = task();
     if (!t) return bad(404, 'Tâche introuvable.');
@@ -394,7 +415,7 @@ function applyOp(doc, r, me, op, b, userId) {
       if (!dir && st === 'done' && (t.valBy === 'dir' || t.valBy === 'resp')) next = 'pending'; // à valider : jamais « faite » directement
       if (next === 'done' && t.st === 'pending' && r.role !== 'dir' && !perm('validate')) return bad(403, 'Droit retiré par la direction.');
       const prev = t.st; t.st = next;
-      if (next === 'done' && prev !== 'done') markDone(t, true); else if (next !== 'done') markDone(t, false);
+      if (next === 'done' && prev !== 'done') markDone(t, true, who); else if (next !== 'done') markDone(t, false);
       if (next === 'blocked') { t.msg = note || t.msg || ''; t.blockedH = 0; if (prev !== 'blocked') t.blockedAt = new Date().toISOString(); } else if (note !== undefined) t.msg = note;
       pushLog(doc, who, 'Tâche « ' + t.l + ' » : ' + prev + ' → ' + next, { k: 'Tâches', b: prev, f: next });
       return null;
@@ -412,7 +433,7 @@ function applyOp(doc, r, me, op, b, userId) {
     }
     if (t.st !== 'pending') return bad(400, 'La tâche n’est pas en attente de validation.');
     if (!dir && t.valBy !== 'resp') return bad(403, 'Cette tâche est validée par la direction.');
-    t.st = b.ok === false ? 'todo' : 'done'; markDone(t, t.st === 'done');
+    t.st = b.ok === false ? 'todo' : 'done'; markDone(t, t.st === 'done', who);
     pushLog(doc, who, 'Tâche « ' + t.l + ' » ' + (b.ok === false ? 'refusée' : 'validée'), { k: 'Tâches', b: 'pending', f: t.st });
     return null;
   }
@@ -494,6 +515,7 @@ function op(userId, activityId, name, body) {
     if (!r) { db.exec('ROLLBACK'); return bad(403, 'Accès refusé.'); }
     const me = r.personId ? people(doc).find((x) => x.id === r.personId) : null;
     const before = parse(row.doc);
+    recur.apply(doc, new Date()); // occurrences du jour : générées ici aussi (idempotent)
     const out = applyOp(doc, r, me, name, body || {}, userId);
     if (out) { db.exec('ROLLBACK'); return out; }
     const json = JSON.stringify(doc);
@@ -641,4 +663,26 @@ function heritierOf(activityId, fromUserId) {
   return typeof h === 'string' && h && h !== fromUserId && isMember(h, activityId) ? h : null;
 }
 
-module.exports = { inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC };
+// Génération des occurrences du jour pour toutes les activités (minuteur de managementnotif.js, aussi après un redémarrage) : idempotent grâce à doc.RGEN ; ne lève jamais.
+function runRecurring(now) {
+  now = now instanceof Date ? now : new Date();
+  let created = 0;
+  const rows = db.prepare("SELECT userId, activityId FROM management_act_docs WHERE doc LIKE '%\"REC\":[{%' OR doc LIKE '%\"rid\"%'").all();
+  for (const x of rows) {
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      const row = db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(x.userId, x.activityId), doc = row && parse(row.doc);
+      const out = doc ? recur.apply(doc, now) : { created: 0, archived: 0 };
+      if (out.created || out.archived) {
+        const json = JSON.stringify(doc);
+        if (Buffer.byteLength(json, 'utf8') > MAX_BYTES) { db.exec('ROLLBACK'); console.warn('[management] tâches récurrentes : document trop volumineux, activité ' + x.activityId); continue; }
+        db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(json, row.version + 1, now.toISOString(), x.userId, x.activityId);
+        created += out.created;
+      }
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } console.warn('[management] tâches récurrentes de l\'activité ' + x.activityId + ' ignorées :', e.message); }
+  }
+  return { created };
+}
+
+module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC };

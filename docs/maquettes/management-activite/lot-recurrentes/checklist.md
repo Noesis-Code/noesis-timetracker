@@ -1,0 +1,45 @@
+# Lot Tâches récurrentes Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = Réglages, liste de l'Acteur et Rapport du jour actuels de staging, sans points à cocher (`LISEZMOI.md`). Captures du plan : `plan-*` ; finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle, et l'écart relevé (rangée des jours) est corrigé, voir R6.
+
+- [x] R1 Une action principale par écran : page = ajouter une tâche récurrente ; formulaire = Enregistrer ; liste de l'Acteur = cocher.
+- [x] R2 Au plus 7 éléments : formulaire à cinq champs (titre, site, personne, jours, points) et deux boutons ; la page liste les modèles, un bouton d'ajout, une phrase d'aide.
+- [x] R3 Aucun séparateur ajouté : listes de verre existantes (`gl`, `gr`).
+- [x] R4 Suppression d'un modèle avec confirmation « Supprimer « X » ? » (vérifié : Annuler garde, Supprimer retire) ; pause réversible, donc sans confirmation.
+- [x] R5 Mots courts et constants : « Tâches récurrentes », « Modèles », « Titre », « Site », « Personne », « Jours », « Points à cocher », « Actif », « En pause », « Enregistrer », « Annuler », « Supprimer ».
+- [x] R6 Espacements existants (8/12/16/24 px). **Écart de la rangée des jours corrigé** : elle passe à la ligne (`mgRecDays`, espacement 8 px), sans débordement à 390 et 360 px, « Dim » atteignable et sélectionnable ; rien ne déborde.
+- [x] R7 Lignes et boutons du module (`gr`, `tasksPopRow`, `.mini`) réutilisés tels quels ; hauteurs 44 px et texte 13 px non remesurés dans ce lot.
+- [x] R8 États vides écrits : « Aucune tâche récurrente. Ajoutez par exemple l'ouverture ou la fermeture, avec ses points à cocher. » (« Ajoutez d'abord un site » sans site).
+- [x] R9 Aucune fonction retirée : la ligne « Tâches récurrentes » s'ajoute aux Réglages, les tâches « une fois » et les anciennes tâches récurrentes (texte) sont inchangées.
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier (plan = staging).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle : « Actif » et la coche sont le violet existant.
+- [x] R13 ✕ de fermeture en haut à droite de la page « Tâches récurrentes » (composant `head`).
+- [x] R14 Verre existant (`gl`, `entryCard`), aucun fond plein nouveau.
+- [x] R15 Flèche › existante sur la ligne des Réglages et sur chaque modèle.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Accueil non touché ; une seule ligne ajoutée dans les Réglages du module (après « Produits et prix »).
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèche de déroulement à droite de la ligne des Réglages.
+- [x] R22 Séparateur pleine largeur entre les lignes, comme les autres listes.
+- [x] R23 Mêmes boutons, lignes et flèches que Postes et Produits.
+- [x] R24 Un seul verre fort à la fois : la confirmation de suppression est le composant commun `TMT.ui.confirm`.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée côté contrôles ; le Rapport du jour et son export sont conservés (ils comptent les points).
+- [x] R27 Aucun éditeur nouveau : champ texte et zone de texte du formulaire commun, un point par ligne.
+- [x] R28 Action destructrice (supprimer un modèle) confirmée ; archivage des occurrences automatique, sans perte du compte des points (forme compacte).
+- [x] R29 Composants partagés réutilisés (`head`, `gl`, `gr`, `bt`, `edBlk`, `vrow`, `edForm`, `tasksPopRow`, `tasksPopCheck`) ; aucun recopié.
+- [x] R30 Plan = captures `plan-*` de staging, pas de maquette séparée validée (dit dans LISEZMOI) ; final-* conformes à la tâche 5.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d'entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Libellé au-dessus de chaque champ, champs pleine largeur.
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Aucun bouton inactif ajouté ; titre vide : « Saisissez un nom » ; site manquant : « Choisissez un site » ; plus de 20 points : « 20 points au plus ».
+- [x] R57 Vouvoiement : « Ajoutez par exemple l'ouverture… », « Un point par ligne, 20 au plus », aucune forme au tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : la Direction crée les modèles dans les Réglages ; l'employé coche dans sa liste ; la Direction lit au Rapport du jour.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Aucun réglage nouveau hors la page demandée : « Actif / En pause » est l'interrupteur de chaque modèle.
+- [x] F5 Une ligne ajoutée aux Réglages et une page ; aucune autre entrée ; rien d'autre n'est déplacé.

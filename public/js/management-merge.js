@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var J = function (x) { return JSON.stringify(x === undefined ? null : x); };
-  var STATE = ['st', 'doneAt', 'aheadH', 'blockedAt', 'blockedH', 'msg', 'co']; // champs de tâche que les rôles non-Direction modifient par opération (sans `base`)
+  var STATE = ['st', 'doneAt', 'aheadH', 'blockedAt', 'blockedH', 'msg', 'co', 'chk', 'doneBy']; // champs de tâche que les rôles non-Direction modifient par opération (sans `base`)
   // Objet indexé par clé (BIL par site, ABS par personne) : le serveur fait foi, sauf pour ce que la Direction a changé elle-même depuis `base`.
   function mergeKeyed(local, server, base) {
     var out = {}, l = local && typeof local === 'object' ? local : {}, s = server && typeof server === 'object' ? server : {}, b = base && typeof base === 'object' ? base : null;
@@ -30,6 +30,8 @@
     });
     if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
     if (Array.isArray(sv.INC)) out.INC = sv.INC; // incidents signalés : le serveur seul les écrit
+    if (sv.RGEN && typeof sv.RGEN === 'object') out.RGEN = sv.RGEN; else delete out.RGEN; // tâches récurrentes : jours générés et archive appartiennent au serveur (REC reste celui de la Direction)
+    if (Array.isArray(sv.ARCH)) out.ARCH = sv.ARCH; else delete out.ARCH;
     if (sv.ABS) out.ABS = mergeKeyed(out.ABS, sv.ABS, bs && bs.ABS);
     if (Array.isArray(sv.LOG)) { // le serveur fait foi ; on y ajoute en tête les entrées locales pas encore envoyées
       var seen = {}; sv.LOG.forEach(function (l) { seen[J(l)] = 1; });
@@ -50,6 +52,7 @@
           if (k in s) l[k] = JSON.parse(JSON.stringify(s[k])); else delete l[k];
         });
       });
+      if (bs && Array.isArray(bs.T)) out.T = out.T.filter(function (t) { return !(t && t.rid && !st[t.id] && bt[t.id] && J(t) === J(bt[t.id])); }); // occurrence archivée par le serveur, inchangée ici : retirée
     }
     return out;
   }
