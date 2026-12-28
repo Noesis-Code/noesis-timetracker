@@ -54,4 +54,14 @@ ok(R.pasZoom(2000) === 91 && R.pasZoom(400) === 30 && R.pasZoom(100) === 7, 'zoo
 const sp = R.poser({ pts: [[10, 5], [20, 5]] }, 20, 15, 123); ok(JSON.stringify(sp.pts) === '[[10,5],[15,120]]', 'un point glissé quitte son jour et se pose au nouveau');
 const net = R.nettoyer({ scenarios: [{ id: 'a', nom: 'X', sources: [{ id: 'q', nom: 'S', act: null, pts: [[1, 2], ['x', 1]] }] }], cibles: [{ nom: 'c', montant: 5, jour: 9 }, { montant: 'z' }], vars: { 1: { clients: 5000, prix: 3 } } });
 ok(net.scenarios[0].sources[0].pts.length === 1 && net.cibles.length === 1 && net.vars['1'].clients === 1000, 'nettoyer : formes invalides retirées, valeurs bornées');
+// 6. modification sur le graphique lui-même (27 déc. 2026) : pas de réglages sous le graphique, double-tap = modification, « Bibliothèque » devient « Enregistrer », valeurs négatives
+ok(!/otRev hidden'\); frame\.appendChild/.test(src), 'aucun panneau de réglages sous le graphique');
+ok(/lastTap && now - lastTap\.t < 350/.test(corps('revPick')) && /if \(dbl\) rv\(\)\.edit = true/.test(corps('revPick')), 'double-tap sur une ligne = mode modification');
+ok(/if \(!rv\(\)\.edit\) return false/.test(corps('revDragStart')), 'les points ne se glissent qu\'en mode modification');
+ok(/pill\.addEventListener\('click', function \(\) \{ if \(revM\(\) && \(rv\(\)\.edit \|\| revDirty\(\)\)\) \{ revCommit\(\)/.test(src) && /cmpBtnInactif', on && !revDirty\(\)/.test(corps('revBtn')), 'le bouton Bibliothèque devient Enregistrer (grisé tant que rien n\'a changé) et enregistre');
+ok(/function revDiscard\(\)/.test(src) && /revDiscard\(\); st\.revSnapM = null; closeSheet/.test(src), 'sans enregistrer, rien n\'est gardé');
+ok(/function pageEl\(p\)/.test(src) && /\['Réglages', 2\]/.test(src) && /t > \(revM\(\) \? 2 : 1\)/.test(src), 'les réglages du modèle sont la page voisine de la Discussion (même balayage, 3 pages)');
+ok(!/Math\.max\(0, \(\(v\.clients/.test(fs.readFileSync(require('path').join(__dirname, '../public/js/revenu.js'), 'utf8')), 'aucun plancher à 0 dans la formule');
+ok(/ybn = ng \* ppd/.test(src) && /function yS\(c\) \{ return y0 - yo - ybn - c \* ppd; \}/.test(src), 'l\'axe des valeurs s\'étend sous le 0');
+ok(require('../public/js/revenu.js').valeur({ vars: {} }, { f: 1, act: 'a', ov: { clients: 1, prix: 1, couts: 500 } }, 0, 0) < 0, 'un bénéfice négatif reste négatif');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

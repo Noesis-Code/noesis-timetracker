@@ -280,7 +280,7 @@
   var chBars = [], chLines = [], chTip = null, tipEl = null, tipKey = '', CHHALF = { J: 0, S: 3, P: 14, A: 182 }, CHSPAN = { J: 1, S: 7, P: 28, A: 364 };
   function chRows(c, ext) { // un enregistrement par palier : heures de chaque activité affichée (0 = pas de valeur) et total
     var ds = {};
-    c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0) { r.v[i] = p.own; if (st.model) r.t = Math.max(r.t, p.own); else if (!Lk.L.cov) r.t += p.own; } }); }); // le total ne compte pas deux fois : une ligne couverte par une autre (pôle sous son activité, secteur sous son pôle) n'y entre pas
+    c.L2.forEach(function (Lk, i) { Lk.L.pr.forEach(function (p) { var r = ds[p.d] || (ds[p.d] = { d: p.d, v: [], t: 0 }); if (p.own > 0 || (st.model && p.own < 0)) { r.v[i] = p.own; if (st.model) r.t = Math.max(r.t, p.own); else if (!Lk.L.cov) r.t += p.own; } }); }); // le total ne compte pas deux fois : une ligne couverte par une autre (pôle sous son activité, secteur sous son pôle) n'y entre pas
     var rows = Object.keys(ds).map(function (k) { return ds[k]; }).sort(function (a, b) { return a.d - b.d; });
     rows.forEach(function (r) { r.x = c.pos(r.d); });
     var ok = function (r) { return r.x > -60 && r.x < c.W + 60; };
@@ -373,14 +373,15 @@
     var vis = lanes.filter(laneOn), nL = vis.length, laneSz = nL ? (Lc - lanesTop) / nL : 0, T = cl(laneSz * .5, TMIN, TMAX), pd = paramDef(), INST = st.inst, ys = st.ys, ana = st.ana, tmf = st.tm > 0 ? st.tm : 1; // tmf : le temps règle les valeurs affichées (résultat = temps × rendement)
     st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); // le 0 peut sortir du cadre, jamais plus de 40 px sous l'axe
     var vEff = vmax; // Chrono : l'échelle suit les valeurs VISIBLES, le plus haut pic de l'écran monte jusqu'en haut du tracé
-    if (isCH() && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (!st.model && (px < pL || px > xR) || !(p.own > 0)) return; /* un modèle a un horizon fini : l'échelle verticale prend toute sa série */ if (st.cstyle === 'B' && !st.model) { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (revM()) vm2 = Math.max(vm2, revCibleMax(), 1000); if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
+    if (isCH() && st.vfix == null) { var byD = {}, vm2 = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { var px = pL + Lm - (trr - p.d) * Lm / span; if (!st.model && (px < pL || px > xR) || !(p.own > 0)) return; /* un modèle a un horizon fini : l'échelle verticale prend toute sa série */ if (st.cstyle === 'B' && !st.model) { if (L.cov) return; byD[p.d] = (byD[p.d] || 0) + p.own; vm2 = Math.max(vm2, byD[p.d]); } else vm2 = Math.max(vm2, p.own); }); }); if (revM()) { vm2 = Math.max(vm2, revCibleMax(), 1000); var vng = 0; vis.forEach(function (L) { L.pr.forEach(function (p) { if (p.own < 0) vng = Math.max(vng, -p.own); }); }); revD().cibles.forEach(function (g) { if (g.montant < 0) vng = Math.max(vng, -g.montant); }); st.vng = vng * 1.08; } else st.vng = 0; if (vm2 > 0) st.vfix = vm2 * 1.08; } // Chrono : l'échelle se règle une fois (ouverture, fréquence, sélection) sur ce qui est visible ; défiler ou zoomer le temps ne la change JAMAIS (seul le zoom vertical, l'axe ou le pincement la changent)
     if (isCH() && st.vfix > 0) vEff = st.vfix;
-    geoV = vEff;
+    var ng = revM() ? (st.vng || 0) : 0; vEff += ng; // valeurs négatives : l'axe s'étend sous le 0
+    geoV = vEff - ng;
     if (st.param === 'chrono' && !st.model) { var mn = ysMin(); if (st.ys < mn) { st.ys = ys = mn; st.yo = cl(st.yo, Math.min(0, (1 - ys) * (y0 - yTop)), 40); } } // un changement de fréquence ne laisse jamais l'axe au-dessus des heures réelles d'une case
-    var yo = st.yo, ppd = ys * (y0 - yTop) / vEff; // pixels par unité de valeur
-    geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd };
+    var yo = st.yo, ppd = ys * (y0 - yTop) / vEff, ybn = ng * ppd; // pixels par unité de valeur ; yb : hauteur sous le 0
+    geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd, ng: ng, yb: ybn };
     function pos(t) { return pL + Lm - (trr - t) * Lm / span; }
-    function yS(c) { return y0 - yo - c * ppd; }
+    function yS(c) { return y0 - yo - ybn - c * ppd; }
     var instX = pos(INST), tx0 = pos(0);
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
@@ -460,10 +461,10 @@
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
     if (pw > .02 && pd) {
-      var ppl = ppd / tmf, vmx = (y0 - yo - 12) / ppl, vmn = Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
+      var ppl = ppd / tmf, vmx = (y0 - yo - ybn - 12) / ppl, vmn = ng ? -(yo + ybn) / ppl : Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
       stp.forEach(function (s2) { var a2 = cl((s2 * ppl - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
-      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmtA(v) + unit + '</text>'; });
+      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - ybn - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (.35 * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmtA(v) + unit + '</text>'; });
     }
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
     // Remplissages (cumulatif) : une bande par activité entre sa courbe et celle du dessous, halo doux vertical de sa couleur (opaque en haut, transparent en bas). Dessinées de la plus haute à la plus basse : chaque bande recouvre le fond de la précédente, aucun mélange de couleurs.
@@ -594,7 +595,7 @@
         mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR && py > 10 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
         if (mode) tap.ok = false;
         anc = mode === 'dates' ? { day: dayAt(px), px: px } : null;
-        pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - py) / geo.ppd } : null;
+        pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd } : null;
         light(mode === 'dates', mode === 'valeurs');
         if (!mode) { var t0 = Date.now(), cx0 = px, cy0 = py; window.clearTimeout(crTm); crTm = window.setTimeout(function () { // appui long (500 ms, comme les activités) : le réticule apparaît sous le doigt
           if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1 || (isCH() && st.cstyle === 'B')) return;
@@ -612,7 +613,7 @@
       if (n() === 1) {
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
-        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), ysMax()); st.yo = geo.y0 - pa.py - pa.v * st.ys * (geo.y0 - geo.yTop) / geoV; } // zoom vertical ancré au point touché
+        else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), ysMax()); var pn = st.ys * (geo.y0 - geo.yTop) / (geoV + (geo.ng || 0)); st.yo = geo.y0 - (geo.ng || 0) * pn - pa.py - pa.v * pn; } // zoom vertical ancré au point touché
         else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
       } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
       kick();
@@ -686,7 +687,7 @@
   }
   function bindPill() { // une seule mesure (Chrono) : la bulle ne se glisse plus, un toucher ouvre la feuille
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    pill.addEventListener('click', function () { modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
+    pill.addEventListener('click', function () { if (revM() && (rv().edit || revDirty())) { revCommit(); return; } modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
   }
   function setParam(v) {
     window.setTimeout(renderSeg, 0);
@@ -773,24 +774,25 @@
   var disc = null;
   function discHead(p) { // barre du haut : la recherche des modèles (page 0) ou le sélecteur de discussion (page 1)
     if (!disc || !disc.open) return; disc.page = p;
-    if (p === 1 && !disc.saved) disc.saved = [].slice.call(shTitle.childNodes); // l'en-tête de la page de gauche (recherche ou nom du modèle) est gardé tel quel
+    if (p >= 1 && !disc.saved) disc.saved = [].slice.call(shTitle.childNodes); // l'en-tête de la page de gauche (recherche ou nom du modèle) est gardé tel quel
     while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
-    if (p === 1) shTitle.appendChild(disc.tag); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; }
+    if (p === 1) shTitle.appendChild(disc.tag); else if (p === 2) shTitle.appendChild(el('span', 'otRegTitle', tr('Réglages du graphique'))); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; }
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
   }
   function discToggle() { // le N de la Bibliothèque : glisse vers la Discussion (le N disparaît sur cette page : l'envoi prend sa place) ; on revient par le balayage inverse ou le point
     if (!TMT.discussionNoesis || !sheet || (st.sheet !== 'par' && st.sheet !== 'mod')) return; // le N marche aussi sur « Nouveau modèle » (pages 1 et 2) : la page du modèle reste en place (saisie gardée) et la Discussion glisse par-dessus
-    if (!disc) { disc = { open: false, page: 0, busy: false, host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.dotBox);
-      [['Modèles', 0], ['Discussion', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discSlide(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
+    if (!disc) { disc = { open: false, page: 0, busy: false, reg: el('div', 'otDiscPage otRegPage hidden'), host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.reg); disc.reg.appendChild(el('div', 'otRev')); sheet.appendChild(disc.dotBox);
+      [['Modèles', 0], ['Discussion', 1], ['Réglages', 2]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { discSlide(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
     if (disc.open && disc.page === 0) { discReset(); return; } // retoucher le N (page de gauche) ferme la Discussion : les points disparaissent
     if (!disc.open) { disc.open = true; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.dotBox.classList.remove('hidden'); disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === 0); }); }
-    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > 1) return null; return { cur: disc.page ? disc.host : shBody, nb: t ? disc.host : shBody, host: sheet, commit: function () { discSet(t); } }; } }); }
+    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > (revM() ? 2 : 1)) return null; return { cur: pageEl(disc.page), nb: pageEl(t), host: sheet, commit: function () { discSet(t); } }; } }); }
     discSlide(1);
   }
-  function discSet(p) { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); } // « Afficher » et le N sont dans la page des Modèles : plus d'état « masqué » posé après coup, ils arrivent avec elle
+  function pageEl(p) { return p === 2 ? disc.reg : p === 1 ? disc.host : shBody; }
+  function discSet(p) { shBody.classList.toggle('hidden', p !== 0); disc.host.classList.toggle('hidden', p !== 1); disc.reg.classList.toggle('hidden', p !== 2); discHead(p); if (p === 2) { revPanel(); bibBar(tr('Enregistrer'), false, revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); revBtn(); } else { if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } if (bibBarEl && st.sheet === 'par') bibBar(tr('Modèle'), 'plus', function () { revNew(); }); } } // « Afficher » et le N sont dans la page des Modèles : plus d'état « masqué » posé après coup, ils arrivent avec elle
   function discSlide(p) { // même glissement que le balayage de l'app : les deux pages se déplacent ensemble
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
-    var cur = disc.page ? disc.host : shBody, nb = p ? disc.host : shBody, dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
+    var cur = pageEl(disc.page), nb = pageEl(p), dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
     disc.busy = true; nb.classList.remove('hidden');
     var btns = []; // « Afficher » et le N font partie de la page des Modèles : ils glissent avec elle
     btns.forEach(function (b) { if (p === 0) b.classList.remove('dis'); b.style.transition = 'none'; b.style.transform = p === 0 ? 'translateX(' + dir * w + 'px)' : 'translateX(0)'; });
@@ -803,7 +805,7 @@
       sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p); btns.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; });
     }, 300);
   }
-  function discReset() { if (disc && disc.open) { if (disc.page === 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); shBody.classList.remove('hidden'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function discReset() { if (disc && disc.open) { if (disc.page >= 1 && disc.saved) { disc.page = 0; discHead.call(null, 0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   function closeSheet() { discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
@@ -945,7 +947,7 @@
   }
   function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
   // ---------- Scénarios de revenu (27 déc. 2026) : le modèle fournit des lignes (une par source, ou une par scénario) au moteur existant ; ce bloc n'ajoute que les cibles, les noms au bout des lignes et les points glissables ----------
-  var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revDrag = null, revTm = 0;
+  var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revDrag = null, revTm = 0, lastTap = null;
   function rv() { return st.rev || (st.rev = { sc: 0, src: null, vue: 'D' }); }
   function revM() { var l = st.model || []; for (var i = 0; i < l.length; i++) if (l[i].donnees && l[i].donnees.revenu) return l[i]; return null; }
   function revD() { var m = revM(); return m ? m.donnees.revenu : null; }
@@ -969,7 +971,7 @@
     } else r.scenarios.forEach(function (s, i) { var on = i === v.sc; lane('rvc' + s.id, revNomSc(s, i), on ? 'var(--text)' : REV_GRIS, function (j) { return RVU.total(r, s, j, td); }, { dash: REV_TIRETS[i % 4], w: on ? 2.4 : 2, lab: revNomSc(s, i) }); });
   }
   function revOverlay(c) { // cibles (pointillé jaune + nom), noms au bout des lignes, points glissables de la source choisie : au-dessus du tracé, jamais grisés
-    var r = revD(), o = '', rows = chRows(c.c, true), td = st.today, y;
+    var r = revD(), o = '', rows = chRows(c.c, true), td = st.today, y, y00 = c.yS(0); if (y00 >= c.yT && y00 <= c.Lc) o += '<line x1="' + c.pL + '" y1="' + y00 + '" x2="' + c.xR + '" y2="' + y00 + '" style="stroke:var(--text)" stroke-width="1.2" opacity=".55"/>';
     r.cibles.forEach(function (g, i) {
       y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return;
       o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="1.2" stroke-dasharray="5 4"/><text x="' + (c.pL + 4) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc((g.nom || tr('Cible')) + ' · ' + hh(g.montant)) + '</text>';
@@ -979,7 +981,7 @@
       var yy = c.yS(last.v[k] || 0); if (yy < c.yT || yy > c.Lc) return;
       o += '<text x="' + (c.xR - 4) + '" y="' + (yy - 6) + '" style="fill:' + esc(Lk.L.color || '') + '" font-size="10" text-anchor="end">' + esc(Lk.L.lab) + '</text>';
     });
-    var x = rv().vue !== 'C' ? revSrc() : null;
+    var x = rv().vue !== 'C' && rv().edit ? revSrc() : null;
     if (x && !x.f) revGrille(c).forEach(function (h) { o += '<circle cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="7" style="fill:' + esc(revCol(x)) + '" stroke-width="2" class="otRevPt"/><circle data-h="' + h.j + '" cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="22" fill="transparent" style="cursor:grab"/>'; });
     return o;
   }
@@ -989,22 +991,30 @@
     for (var d = Math.ceil(lo / pas) * pas; d <= hi && out.length < 80; d += pas) { var near = false; (x.pts || []).forEach(function (p) { if (Math.abs(p[0] - td - d) < pas / 2) near = true; }); if (!near) out.push({ j: td + d, d: d, v: RVU.valeur(r, x, td + d, td) }); }
     return out;
   }
-  function revDragStart(h) { var x = revSrc(); if (!x || x.f) return false; var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
+  function revDragStart(h) { if (!rv().edit) return false; var x = revSrc(); if (!x || x.f) return false; var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
   function revDragMove(px, py) {
-    if (!revDrag) return; var pas = RVU.pasZoom(Math.exp(st.ls)), d = Math.max(0, Math.round(dayAt(px) / pas) * pas), v = (geo.y0 - st.yo - py) / geo.ppd;
+    if (!revDrag) return; var pas = RVU.pasZoom(Math.exp(st.ls)), d = Math.max(0, Math.round(dayAt(px) / pas) * pas), v = (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd;
     RVU.poser(revDrag.x, revDrag.cur, st.today + d, v); revDrag.cur = st.today + d; revTouch(false);
   }
-  function revDragEnd() { if (!revDrag) return; revDrag = null; revTouch(true); if (TMT.revenuPanneau) TMT.revenuPanneau.render(revEl); }
+  function revDragEnd() { if (!revDrag) return; revDrag = null; revTouch(true); revPanel(); }
   function revPick(x, y) { // toucher une ligne la choisit ; le panneau se déroule en dessous
     if (!revM() || rv().vue === 'C' || st.cstyle === 'B') return false;
     var best = null, bd = 22; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
-    if (best == null) return false; rv().src = best; revTouch(true); if (TMT.revenuPanneau) TMT.revenuPanneau.render(revEl); return true;
+    if (best == null) { if (rv().edit && !revDirty()) { rv().edit = false; revBtn(); kick(); } return false; } var now = Date.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y }; rv().src = best; if (dbl) rv().edit = true; revTouch(true); revPanel(); return true; // double-tap sur une ligne : mode modification (les points deviennent glissables)
   }
-  function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revSave(m); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
-  function revSave(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSave(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) { m.id = res.id; st.modeles = st.modeles || []; if (!st.modeles.some(function (z) { return z.id === m.id; })) st.modeles.push(m); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 700); }
+  function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
+  function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) { m.id = res.id; st.modeles = st.modeles || []; if (!st.modeles.some(function (z) { return z.id === m.id; })) st.modeles.push(m); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
   function revNew() { closeAll(); var n = (st.modeles || []).filter(function (z) { return z.donnees && z.donnees.revenu; }).length + 1; st.rev = { sc: 0, src: null, vue: 'D' }; scPut({ id: null, nom: tr('Revenu') + ' ' + n, donnees: { variables: [], revenu: RVU.vide() } }); kick(); }
-  function revPanel() { if (!revEl) return; if (TMT.revenuPanneau) TMT.revenuPanneau.render(revEl); }
-  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, hh: function () { return hh; } });
+  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = JSON.stringify(m.donnees.revenu); rv().edit = false; } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
+  function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) m.donnees.revenu = JSON.parse(st.revSnap); } // sans « Enregistrer », rien n'est gardé
+  function revDirty() { var m = revM(); return !!m && st.revSnap != null && JSON.stringify(m.donnees.revenu) !== st.revSnap; }
+  function revBtn() { // pendant une modification, « Bibliothèque » devient « Enregistrer » (R35 : grisé tant que rien n'a changé, violet dès le premier changement)
+    if (!pill) return; var on = !!revM() && (rv().edit || revDirty()), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
+    if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
+    if (disc && disc.open && disc.page === 2 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !revDirty()); }
+  }
+  function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = JSON.stringify(m.donnees.revenu); rv().edit = false; revSaveNow(m); revBtn(); kick(); }
+  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, edit: function (on) { rv().edit = on; revBtn(); }, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
   function modUnit() { if (revM()) return '$ / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }
@@ -1078,7 +1088,7 @@
   }
   function parShow(nodes, foot) {
     var hs = headSearch(st.vq, tr('Rechercher dans la bibliothèque'), function (v) { st.vq = v; parSheet(); }, 'Rechercher dans la bibliothèque'), had = document.activeElement === (asxP && asxP.input);
-    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { revNew(); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (disc && disc.open && disc.page === 1) { disc.saved = null; discHead(1); } // un rechargement des modèles ne touche pas l'en-tête de la Discussion if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
+    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { revNew(); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (disc && disc.open && disc.page >= 1) { disc.saved = null; discHead(disc.page); } // un rechargement des modèles ne touche pas l'en-tête de la Discussion if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
@@ -1126,7 +1136,7 @@
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     segEl = el('div', 'otSeg cmpGlass'); frame.appendChild(segEl); renderSeg();
     legEl = el('div', 'otLegend hidden'); frame.appendChild(legEl);
-    frame.appendChild(plot); revEl = el('div', 'otRev hidden'); frame.appendChild(revEl);
+    frame.appendChild(plot);
     var bub = el('div', 'otBub'), b1 = el('div', 'otBub1 cmpGlass');
     bubAct = el('button', 'otAct'); bubAct.type = 'button'; bubAct.setAttribute('aria-label', tr('Activité'));
     badgeEl = el('span', 'otDots'); bubAct.appendChild(badgeEl);
@@ -1143,7 +1153,7 @@
     document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.tabFab') : null; if (t) closeBand(); }, true); // le « + » reprend la main : la fréquence disparaît, la barre des volets s'ouvre normalement
     container.appendChild(wrap);
     bindGestures(); bindPill(); bindAct(); renderPill(); renderBubble();
-    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { if (st.shown) schedule(); }); ro.observe(wrap); ro.observe(plot); }
+    if (window.ResizeObserver) new ResizeObserver(function () { if (st.shown) schedule(); }).observe(wrap);
   }
   function load(tries) {
     var n = ++st.seq;
@@ -1178,7 +1188,7 @@
   }
   document.addEventListener('tmt:activites', function () { if (st.loaded) load(); }); // une couleur ou un nom changé dans les Réglages : le graphique relit les activités
   function hide() {
-    st.shown = false; st.seq += 1; closeSheet(); closeBand();
+    st.shown = false; st.seq += 1; revDiscard(); st.revSnapM = null; closeSheet(); closeBand();
     if (wrap) wrap.classList.add('hidden');
   }
   var pre = 0; // préchargement : les données sont déjà là quand on ouvre le Graphique (aucun chargement visible)

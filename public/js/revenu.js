@@ -18,7 +18,7 @@
     return pts[pts.length - 1][1];
   }
   function valeur(rev, src, jour, today) { // $ par semaine
-    if (src.f) { var v = varsDe(rev, src), t = Math.max(0, (jour - today) / MOIS_J); return Math.max(0, ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM); }
+    if (src.f) { var v = varsDe(rev, src), t = Math.max(0, (jour - today) / MOIS_J); return ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM; } // pas de plancher à 0 : un bénéfice peut être négatif
     return points(src.pts, jour);
   }
   function declare(src, jour) { return src.decl == null || jour >= src.decl; }
@@ -28,7 +28,7 @@
   function pasZoom(spanJ) { return spanJ > 730 ? 91 : spanJ > 240 ? 30 : 7; } // le pas des points suit le zoom horizontal : large = trimestres, moyen = mois, serré = semaines
   function poser(src, ancien, jour, v) { // un point glissé : il quitte son jour d'origine (s'il en avait un) et se pose au jour voulu (jamais deux au même jour)
     var p = (src.pts || []).filter(function (q) { return q[0] !== ancien && q[0] !== jour; });
-    p.push([jour, Math.max(0, Math.round(v / 10) * 10)]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
+    p.push([jour, Math.round(v / 10) * 10]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
   }
   function nouvelId(liste, pre) { var n = 1; while (liste.some(function (x) { return x.id === pre + n; })) n++; return pre + n; }
   function copie(rev, i) { var o = JSON.parse(JSON.stringify(rev.scenarios[i])); o.id = nouvelId(rev.scenarios, 's'); o.nom = ''; return o; }
@@ -41,13 +41,13 @@
         if (!x || typeof x !== 'object') return;
         var q = { id: txt(x.id, 12) || 'x' + (k + 1), nom: txt(x.nom, 40), act: x.act == null || x.act === '' ? null : txt(x.act, 40) };
         if (x.f) { q.f = 1; var ov = {}; Object.keys(VARS).forEach(function (kk) { if (x.ov && x.ov[kk] != null && isFinite(Number(x.ov[kk]))) ov[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(x.ov[kk]))); }); if (Object.keys(ov).length) q.ov = ov; }
-        else q.pts = (Array.isArray(x.pts) ? x.pts : []).slice(0, MAX_PTS).filter(function (p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); }).map(function (p) { return [Math.round(Number(p[0])), Math.max(0, Number(p[1]))]; }).sort(function (a, b) { return a[0] - b[0]; });
+        else q.pts = (Array.isArray(x.pts) ? x.pts : []).slice(0, MAX_PTS).filter(function (p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); }).map(function (p) { return [Math.round(Number(p[0])), Number(p[1])]; }).sort(function (a, b) { return a[0] - b[0]; });
         if (x.decl != null && isFinite(Number(x.decl))) q.decl = Math.round(Number(x.decl));
         sc.sources.push(q);
       });
       o.scenarios.push(sc);
     });
-    (Array.isArray(r.cibles) ? r.cibles : []).slice(0, MAX_CIB).forEach(function (c) { if (c && isFinite(Number(c.montant)) && isFinite(Number(c.jour))) o.cibles.push({ nom: txt(c.nom, 40), montant: Math.max(0, Number(c.montant)), jour: Math.round(Number(c.jour)) }); });
+    (Array.isArray(r.cibles) ? r.cibles : []).slice(0, MAX_CIB).forEach(function (c) { if (c && isFinite(Number(c.montant)) && isFinite(Number(c.jour))) o.cibles.push({ nom: txt(c.nom, 40), montant: Number(c.montant), jour: Math.round(Number(c.jour)) }); });
     var v = r.vars && typeof r.vars === 'object' ? r.vars : {};
     Object.keys(v).slice(0, 24).forEach(function (a) { var w = v[a], k = txt(a, 40); if (!k || !w || typeof w !== 'object') return; var z = {}; Object.keys(VARS).forEach(function (kk) { if (w[kk] != null && isFinite(Number(w[kk]))) z[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(w[kk]))); }); if (Object.keys(z).length) o.vars[k] = z; });
     if (!o.scenarios.length) o.scenarios.push({ id: 's1', nom: '', sources: [] });

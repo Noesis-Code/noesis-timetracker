@@ -28,3 +28,12 @@
 .otRevOkBtn { min-height: 44px; border-radius: 12px; border: 0; background: var(--purple); color: var(--on-purple, #15111C); font: inherit; font-size: 14px; cursor: pointer; }
 details.otRevCard > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); font-size: 13px; }
 .otRevPt { stroke: var(--bg); }
+/* « Bibliothèque » devient « Enregistrer » pendant une modification (R35) ; page Réglages du balayage du N */
+.otLib.otSave .otLibIc { display: none; }
+.otLib.otSave { justify-content: center; }
+.otRegPage { overflow: hidden; }
+.otRegPage .otRev { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--bar-h, 52px) + var(--bar-bottom, 16px) + 24px); max-height: none; overflow-y: auto; padding: 0 16px; }
+.otRegPage .otRegBar { position: absolute; left: 16px; right: 16px; bottom: var(--bar-bottom, 16px); min-height: var(--bar-h, 52px); }
+.otRegTitle { font-size: 20px; font-weight: 600; color: var(--text); padding: 0 12px; }
+.otMeasure.otLib.otSave { border-radius: 28px; background: var(--purple); color: var(--on-action); font-weight: 600; } /* « Enregistrer » : le violet d'action de .cmpBtn (R35) */
+.otMeasure.otLib.otSave.cmpBtnInactif { background: var(--btn-idle-bg); color: var(--btn-idle-fg); }

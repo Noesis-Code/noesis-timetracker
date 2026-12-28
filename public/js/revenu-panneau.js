@@ -54,7 +54,7 @@
       ed.appendChild(bar);
       if (!x) ed.appendChild(h('p', 'otRevNote', tr('Aucune source : ajoutez-en une pour tracer la ligne de ce scénario.')));
       else {
-        var nt = h('div', 'otRevNoteRow'); ed.appendChild(nt); nt.appendChild(h('p', 'otRevNote', actNom(x) + ' · ' + (x.f ? tr('calculée avec les variables de l’activité ; les valeurs changées ici ne valent que pour ce scénario.') : tr('glissez les points sur le graphique (mois et montant) ; le zoom règle leur nombre.'))));
+        var nt = h('div', 'otRevNoteRow'); ed.appendChild(nt); nt.appendChild(h('p', 'otRevNote', actNom(x) + ' · ' + (x.f ? tr('calculée avec les variables de l’activité ; les valeurs changées ici ne valent que pour ce scénario.') : tr('double-touchez la ligne sur le graphique, puis glissez ses points (mois et montant) ; le zoom règle leur nombre.'))));
         if (x.f) Object.keys(R().VARS).forEach(function (k) { var d = R().varsDe(r, x), mod = x.ov && x.ov[k] != null; ed.appendChild(curseur(null, k, d[k], null, mod, function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, function () { delete x.ov[k]; A.touch(true); again(); })); });
         var dl = h('label', 'otRevField'), di = h('input'); di.type = 'month'; di.value = x.decl != null ? moisVal(x.decl) : ''; dl.appendChild(h('span', null, tr('Déclaré dès'))); dl.appendChild(di);
         di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
@@ -66,8 +66,8 @@
     var cb = h('div', 'otRevCard'); cb.appendChild(h('b', 'otRevH', tr('Cibles')));
     r.cibles.forEach(function (c, i) {
       var row = h('div', 'otRevCible'), nm = h('input'), mt = h('input'), mo = h('input');
-      nm.type = 'text'; nm.value = c.nom; nm.placeholder = tr('Nom de la cible'); nm.maxLength = 40; mt.type = 'number'; mt.inputMode = 'numeric'; mt.min = '0'; mt.value = c.montant; mt.setAttribute('aria-label', tr('Montant par semaine')); mo.type = 'month'; mo.value = moisVal(c.jour); mo.setAttribute('aria-label', tr('Mois'));
-      nm.addEventListener('change', function () { c.nom = nm.value.trim(); A.touch(true); again(); }); mt.addEventListener('change', function () { c.montant = Math.max(0, +mt.value || 0); A.touch(true); again(); }); mo.addEventListener('change', function () { var j = moisJour(mo.value); if (j != null) c.jour = j; A.touch(true); again(); });
+      nm.type = 'text'; nm.value = c.nom; nm.placeholder = tr('Nom de la cible'); nm.maxLength = 40; mt.type = 'number'; mt.inputMode = 'numeric'; mt.value = c.montant; mt.setAttribute('aria-label', tr('Montant par semaine')); mo.type = 'month'; mo.value = moisVal(c.jour); mo.setAttribute('aria-label', tr('Mois'));
+      nm.addEventListener('change', function () { c.nom = nm.value.trim(); A.touch(true); again(); }); mt.addEventListener('change', function () { c.montant = +mt.value || 0; A.touch(true); again(); }); mo.addEventListener('change', function () { var j = moisJour(mo.value); if (j != null) c.jour = j; A.touch(true); again(); });
       row.appendChild(nm); row.appendChild(mt); row.appendChild(mo); row.appendChild(retirer(tr('Retirer la cible'), function () { r.cibles.splice(i, 1); A.touch(true); again(); })); cb.appendChild(row);
     });
     if (r.cibles.length < R().MAX_CIB) { var pc = h('button', 'cmpAdd', null); pc.type = 'button'; pc.appendChild(h('b', null, '+')); pc.appendChild(document.createTextNode(tr('cible'))); pc.addEventListener('click', function () { r.cibles.push({ nom: '', montant: 1000, jour: td + 365 }); A.touch(true); again(); }); cb.appendChild(pc); }
