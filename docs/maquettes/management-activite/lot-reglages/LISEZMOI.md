@@ -27,3 +27,7 @@ Messages de Gaspard dans la session du 24 déc. 2026.
 9. « modèle de journée type soit supprimé » (retire `doc.MOD`, `server/lib/management.js:30`, et la ligne « Modèle de journée type » des réglages)
 10. « Je ne veux plus le bouton Communauté » (retire la pilule « Communauté » du module)
 11. « Le responsable ne peux assigner des tache cas sont équipe »
+
+## Tâche 2 du chantier d'Émilien (27 déc. 2026), citée telle quelle
+« Bilan de fin de journée avec de vrais produits. Constat : les produits sont codés en dur (var PR dans public/js/management.js). Fini quand : la Direction ajoute, modifie et supprime produits et prix dans les réglages du module, enregistrés dans le document de l'activité et validés par le serveur ; aucun produit d'exemple ; état vide clair ; un bilan déjà envoyé garde son total même si un prix change. »
+Réalisé : ligne « Produits et prix » dans Réglages du module (liste, ajout, modification, suppression avec confirmation), `doc.PROD`, bilan envoyé en copie figée. Détail : `docs/fonctionnalites/management.md`. À valider visuellement : page « Produits et prix » et écran de bilan vide, à 390 px et 360 px (captures non faites).

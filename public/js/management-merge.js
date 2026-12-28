@@ -2,14 +2,54 @@
  * Le serveur possède le lien employé-compte : P[].uid, P[].ancien, P[].ancienDate viennent du serveur (par identifiant de personne) ; tout le reste vient du brouillon local. */
 (function (root) {
   'use strict';
-  function mergeOwned(local, server) {
-    var sp = {}, out = JSON.parse(JSON.stringify(local || {}));
-    ((server && server.P) || []).forEach(function (p) { if (p && p.id) sp[p.id] = p; });
+  var J = function (x) { return JSON.stringify(x === undefined ? null : x); };
+  var STATE = ['st', 'doneAt', 'aheadH', 'blockedAt', 'blockedH', 'msg', 'co']; // champs de tâche que les rôles non-Direction modifient par opération (sans `base`)
+  // Objet indexé par clé (BIL par site, ABS par personne) : le serveur fait foi, sauf pour ce que la Direction a changé elle-même depuis `base`.
+  function mergeKeyed(local, server, base) {
+    var out = {}, l = local && typeof local === 'object' ? local : {}, s = server && typeof server === 'object' ? server : {}, b = base && typeof base === 'object' ? base : null;
+    Object.keys(s).forEach(function (k) {
+      if (b && !(k in l) && k in b) return; // supprimé localement : suppression gardée
+      out[k] = b && k in l && J(l[k]) !== J(b[k]) ? l[k] : s[k];
+    });
+    Object.keys(l).forEach(function (k) {
+      if (k in s) return;
+      if (b && k in b && J(l[k]) === J(b[k])) return; // retiré côté serveur, inchangé ici : retrait repris
+      out[k] = l[k];
+    });
+    return out;
+  }
+  // Fusion à trois voies (brouillon local, serveur, `base` = dernier document synchronisé, facultatif).
+  // Serveur : liens de comptes (P), bilans (BIL), absences (ABS), journal (LOG), état des tâches modifié par opération. Local : configuration et tâches de la Direction.
+  function mergeOwned(local, server, base) {
+    var sp = {}, out = JSON.parse(JSON.stringify(local || {})), sv = server || {}, bs = base && typeof base === 'object' ? base : null;
+    (sv.P || []).forEach(function (p) { if (p && p.id) sp[p.id] = p; });
     (out.P || []).forEach(function (p) {
       var s = sp[p.id];
       delete p.uid; delete p.ancien; delete p.ancienDate;
       if (s) { if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
     });
+    if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
+    if (sv.ABS) out.ABS = mergeKeyed(out.ABS, sv.ABS, bs && bs.ABS);
+    if (Array.isArray(sv.LOG)) { // le serveur fait foi ; on y ajoute en tête les entrées locales pas encore envoyées
+      var seen = {}; sv.LOG.forEach(function (l) { seen[J(l)] = 1; });
+      out.LOG = (Array.isArray(out.LOG) ? out.LOG : []).filter(function (l) { return !seen[J(l)]; }).concat(sv.LOG);
+    }
+    if (Array.isArray(sv.T)) {
+      var lt = {}, bt = {}, st = {};
+      (out.T || []).forEach(function (t) { if (t && t.id !== undefined) lt[t.id] = t; });
+      ((bs && bs.T) || []).forEach(function (t) { if (t && t.id !== undefined) bt[t.id] = t; });
+      sv.T.forEach(function (t) { if (t && t.id !== undefined) st[t.id] = t; });
+      if (!Array.isArray(out.T)) out.T = [];
+      sv.T.forEach(function (s) {
+        var l = lt[s.id], b = bt[s.id];
+        if (!l) { if (!b || J(b) !== J(s)) out.T.push(JSON.parse(JSON.stringify(s))); return; } // créée côté serveur, ou supprimée ici mais modifiée depuis (sinon : suppression gardée)
+        var keys = b ? Object.keys(s).concat(Object.keys(b)).concat(Object.keys(l)) : STATE;
+        keys.forEach(function (k) {
+          if (b && J(l[k]) !== J(b[k])) return; // la Direction l'a changé : version locale
+          if (k in s) l[k] = JSON.parse(JSON.stringify(s[k])); else delete l[k];
+        });
+      });
+    }
     return out;
   }
   var api = { mergeOwned: mergeOwned };

@@ -135,7 +135,7 @@ const T = makeCounter(); const assert = T.assert;
         { id: 'n3', n: 'Sam', role: 'Vendeur', site: 's1', boss: 'n1', uid: uA2.id }, { id: 'n4', n: 'Vic', role: 'Vendeur', site: 's1', boss: 'n1', uid: uV.id, ro: 'vis' },
         { id: 'n5', n: 'Zoe', role: 'Vendeur', site: 's2', boss: '' }],
       T: [{ id: 1, l: 'Ouvrir', site: 's1', who: 'n2', st: 'todo' }, { id: 2, l: 'Caisse', site: 's1', who: 'n3', st: 'todo', valBy: 'resp' }, { id: 3, l: 'Livraison', site: 's2', who: 'n5', st: 'todo' }, { id: 4, l: 'Ménage', site: 's1', who: '', st: 'todo' }],
-      CERT: [{ p: 'n2', n: 'Hygiène', exp: '2027-01-01', freq: 12 }, { p: 'n3', n: 'Premiers soins', exp: '2027-02-01', freq: 12 }], ABS: {}, PLAN: { n2: ['M'], n3: ['M'] }, BIL: {}, LOG: [{ d: '2026-12-01', t: '10:00', who: 'Dir', w: 'secret', a: 'modif' }],
+      CERT: [{ p: 'n2', n: 'Hygiène', exp: '2027-01-01', freq: 12 }, { p: 'n3', n: 'Premiers soins', exp: '2027-02-01', freq: 12 }], ABS: {}, PLAN: { n2: ['M'], n3: ['M'] }, BIL: {}, PROD: [{ id: 'a', n: 'Pain', p: 2.5 }, { id: 'b', n: 'Tarte', p: 10 }], LOG: [{ d: '2026-12-01', t: '10:00', who: 'Dir', w: 'secret', a: 'modif' }],
       PERM: { resp: { create: 1, check: 1, reassign: 1, validate: 1, obj: 1 }, act: { create: 1, check: 1, reassign: 0, validate: 0, obj: 0 }, vis: { create: 0, check: 1, reassign: 0, validate: 0, obj: 0 } },
       NOTIF: { on: { x: 1 }, hrs: {} }, ESC: { grp: 1, lv: {} } });
     const cur = (await ent.c.get(q(B))).body.version;
@@ -184,6 +184,31 @@ const T = makeCounter(); const assert = T.assert;
     const o6 = await op(uR, { op: 'task.validate', id: 2 });
     assert(o6.status === 200, 'Responsable : valide dans son équipe');
     assert((await op(uR, { op: 'bilan.send', site: 's2', data: { a: 1 } })).status === 403 && (await op(uR, { op: 'bilan.send', site: 's1', data: { a: 1 } })).status === 200, 'Responsable : bilan de son site seulement');
+    // Produits et bilan (27 déc. 2026) : copie figée, total recalculé par le serveur, rôles.
+    const bs = (await ent.c.get(q(B))).body.doc.BIL.s1;
+    assert(bs && Array.isArray(bs.l) && bs.l.length === 1 && bs.l[0].n === 'Pain' && bs.l[0].p === 2.5 && bs.l[0].q === 1 && bs.t === 2.5, 'bilan envoyé : copie (nom, prix, quantité) et total calculé par le serveur');
+    assert((await op(uR, { op: 'bilan.send', site: 's1', data: { zzz: 1 } })).status === 400 && (await op(uR, { op: 'bilan.send', site: 's1', data: { a: 0 } })).status === 400, 'bilan : produit inexistant ou quantités nulles : 400');
+    assert((await op(uR, { op: 'bilan.send', site: 's1', data: { a: 2, b: 1, total: 1 } })).status === 400, 'bilan : un « total » du client n’est jamais accepté');
+    const pdc = (await ent.c.get(q(B))).body;
+    assert(pdc.doc.PROD.length === 2 && rv.body.doc.PROD.length === 2 && !('PROD' in av.body.doc) && !('PROD' in vv.body.doc), 'PROD : visible Direction et Responsable, masqué Acteur et Visionneur');
+    assert((await op(uR, { op: 'bilan.send', site: 's1', data: { a: 2, b: 1 } })).status === 200 && (await ent.c.get(q(B))).body.doc.BIL.s1.t === 15, 'bilan : total 2 × 2,50 + 10 = 15');
+    const chg = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); chg.doc.PROD = [{ id: 'a', n: 'Pain', p: 99 }]; // prix modifié, produit « Tarte » supprimé
+    assert((await ent.c.put('/api/management', { activityId: B, doc: chg.doc, baseVersion: chg.version })).status === 200, 'Direction : modifie un prix et supprime un produit');
+    const fz = (await ent.c.get(q(B))).body.doc.BIL.s1;
+    assert(fz.t === 15 && fz.l.length === 2 && fz.l[0].p === 2.5 && fz.l[1].n === 'Tarte', 'bilan déjà envoyé : total et lignes inchangés après modification de prix et suppression de produit');
+    const fz2 = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); fz2.doc.BIL.s1.t = 1;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: fz2.doc, baseVersion: fz2.version })).status === 200 && (await ent.c.get(q(B))).body.doc.BIL.s1.t === 15, 'PUT : total d’un bilan recalculé côté serveur');
+    const badP = async (prod) => { const x = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); x.doc.PROD = prod; return (await ent.c.put('/api/management', { activityId: B, doc: x.doc, baseVersion: x.version })).status; };
+    assert((await badP([{ id: 'a', n: '', p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x'.repeat(61), p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: -1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: 1e9 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: '2' }])) === 400, 'PROD : nom vide/long, prix négatif/énorme/texte refusés');
+    assert((await badP([{ id: 'a', n: 'x', p: 1 }, { id: 'a', n: 'y', p: 1 }])) === 400 && (await badP('x')) === 400 && (await badP(Array.from({ length: 101 }, (_, i) => ({ id: 'p' + i, n: 'x', p: 1 })))) === 400 && (await badP([{ id: 'p 1', n: 'x', p: 1 }])) === 400, 'PROD : id en double, non-liste, plus de 100, id invalide refusés');
+    assert((await badP([])) === 200, 'PROD : liste vide acceptée (aucun produit par défaut)');
+    assert((await op(uR, { op: 'bilan.send', site: 's1', data: { a: 1 } })).status === 400, 'aucun produit défini : bilan refusé (400)');
+    const legacy = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); legacy.doc.BIL.s2 = { bag: 3, cro: 2 }; delete legacy.doc.PROD;
+    assert((await ent.c.put('/api/management', { activityId: B, doc: legacy.doc, baseVersion: legacy.version })).status === 200 && JSON.stringify((await ent.c.get(q(B))).body.doc.BIL.s2) === '{"bag":3,"cro":2}', 'ancien bilan (produits d’exemple) et document sans PROD : conservés tels quels');
+    const badB = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); badB.doc.BIL.s2 = { l: [{ n: 'x', p: 1, q: -1 }], t: 0 };
+    assert((await ent.c.put('/api/management', { activityId: B, doc: badB.doc, baseVersion: badB.version })).status === 400, 'PUT : ligne de bilan invalide refusée');
+    const rst = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); rst.doc.PROD = [{ id: 'a', n: 'Pain', p: 2.5 }]; rst.doc.BIL = {};
+    await ent.c.put('/api/management', { activityId: B, doc: rst.doc, baseVersion: rst.version });
     assert((await op(uR, { op: 'abs.set', personId: 'n2', value: 'cette semaine' })).status === 200, 'Responsable : absence dans son équipe');
     assert((await op(uA, { op: 'nimporte' })).status === 400 && (await op(uA, { op: 'abs.set', personId: 'n3', value: '' })).status === 403, 'opération inconnue 400, absence d’autrui par un acteur 403');
     const o7 = await op(ent, { op: 'task.assign', id: 3, who: 'n2' });
@@ -388,6 +413,22 @@ const T = makeCounter(); const assert = T.assert;
     const mg = require('../public/js/management-merge.js').mergeOwned;
     const mm = mg({ P: [{ id: 'a', n: 'Local', uid: 'vieux' }, { id: 'b', n: 'Neuf' }, { id: 'c', n: 'C', ancien: true }], x: 1 }, { P: [{ id: 'a', n: 'Serveur', uid: 'U1' }, { id: 'c', n: 'C', ancienDate: '2026-12-12' }] });
     assert(mm.P[0].n === 'Local' && mm.P[0].uid === 'U1' && !('uid' in mm.P[1]) && !mm.P[2].ancien && mm.P[2].ancienDate === '2026-12-12' && mm.x === 1, 'fusion 409 : champs du serveur repris par id, brouillon local gardé');
+    // Fusion 409 (3 voies) : ce que les rôles ont fait pendant l'édition survit, la configuration locale aussi.
+    const base0 = { T: [{ id: 1, l: 'A', who: 'n1', st: 'todo' }, { id: 2, l: 'B', who: 'n1', st: 'todo' }, { id: 3, l: 'C', who: 'n1', st: 'todo' }], BIL: {}, ABS: {}, LOG: [{ w: 'v' }], PROD: [{ id: 'a', n: 'Pain', p: 1 }] };
+    const loc0 = JSON.parse(JSON.stringify(base0)); loc0.PROD[0].p = 9; loc0.T[1].l = 'B renommée'; loc0.T = loc0.T.filter((x) => x.id !== 3); loc0.LOG.unshift({ w: 'local' });
+    const srv0 = JSON.parse(JSON.stringify(base0)); srv0.BIL.s1 = { l: [{ n: 'Pain', p: 1, q: 2 }], t: 2 }; srv0.T[0].st = 'done'; srv0.T[0].doneAt = '2026-12-27T10:00:00.000Z'; srv0.T[2].st = 'blocked'; srv0.T.push({ id: 4, l: 'Neuve', who: 'n2', st: 'todo' }); srv0.ABS.n1 = 'aujourd’hui'; srv0.LOG.unshift({ w: 'srv' });
+    const m0 = mg(loc0, srv0, base0);
+    assert(m0.BIL.s1 && m0.BIL.s1.t === 2, 'fusion 409 : bilan envoyé pendant l’édition conservé');
+    assert(m0.T.find((x) => x.id === 1).st === 'done' && m0.T.find((x) => x.id === 1).doneAt, 'fusion 409 : statut coché par un Acteur conservé');
+    assert(m0.PROD[0].p === 9 && m0.T.find((x) => x.id === 2).l === 'B renommée', 'fusion 409 : configuration et tâche modifiée localement conservées');
+    assert(!m0.T.some((x) => x.id === 3) || m0.T.find((x) => x.id === 3).st === 'blocked', 'fusion 409 : tâche supprimée localement mais modifiée par le serveur revient (état serveur)');
+    const srv1 = JSON.parse(JSON.stringify(base0)); const m1 = mg(loc0, srv1, base0);
+    assert(!m1.T.some((x) => x.id === 3), 'fusion 409 : suppression locale respectée si le serveur n’a pas touché la tâche');
+    assert(m0.T.some((x) => x.id === 4) && m0.ABS.n1 === 'aujourd’hui', 'fusion 409 : tâche créée côté serveur ajoutée, absence reprise');
+    assert(m0.LOG.length === 3 && m0.LOG[0].w === 'local' && m0.LOG[1].w === 'srv', 'fusion 409 : journal du serveur, entrées locales non envoyées en tête');
+    const loc2 = JSON.parse(JSON.stringify(base0)); loc2.T[0].st = 'pending'; // la Direction a changé le statut elle-même : sa version gagne
+    assert(mg(loc2, srv0, base0).T.find((x) => x.id === 1).st === 'pending', 'fusion 409 : statut changé par la Direction conservé');
+    assert(mg({ T: [{ id: 1, st: 'todo', who: 'n1' }], BIL: {} }, { T: [{ id: 1, st: 'done', who: 'n2' }], BIL: { s1: { l: [], t: 0 } } }).T[0].st === 'done', 'fusion 409 sans base : état de tâche repris du serveur');
     // Lien réutilisé / révoqué / expiré / fiche déjà reliée / compte déjà relié.
     assert((await acc(sal2, l1.body.token)).status === 410, 'lien déjà utilisé : 410');
     assert((await invL(dirI, { personId: 'e1' })).status === 409, 'invite : fiche déjà reliée 409');
