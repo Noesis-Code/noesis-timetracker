@@ -118,7 +118,7 @@
       return call('GET', '/api/trade2/expert/settings').then(function (d) { S.mine = d; }, function () { S.mine = null; });
     });
   }
-  function refresh2() { return load().then(function () { render(); live.slice().forEach(function (m) { if (m.render) m.render(); }); }); }
+  function refresh2() { S.targets = {}; return load().then(function () { render(); live.slice().forEach(function (m) { if (m.render) m.render(); }); }); }
   function flash(text, err, keep) { // keep : le message reste jusqu'au prochain message ou à la fermeture (retour de Questrade, que l'écran de verrouillage peut retarder)
     S.msg = text; S.msgErr = !!err; clearTimeout(msgTimer); render();
     if (!keep) msgTimer = setTimeout(function () { S.msg = ''; render(); }, 6000);
@@ -233,6 +233,7 @@
     l1.appendChild(row('Autres investissements', 'Saisies à la main', money(pf.others.valueCents), null, null, openOthers));
     l1.appendChild(row('Dividendes', 'Total reçu', money(pf.dividendsCents || 0), null, null, openDividends));
     l1.appendChild(row('Frais payés', 'Année ' + todayIso().slice(0, 4), S.fees ? money(feesThisYear()) : '—', null, null, openFees));
+    l1.appendChild(row('Projection', 'Selon vos hypothèses', null, null, null, openProjection));
     body.appendChild(l1);
     if (b.accounts.length) {
       var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Comptes'));
@@ -266,7 +267,26 @@
     var l = el('div', 't2List cmpGlass'); top.forEach(function (p) { l.appendChild(positionRow(p, function () { openPosition(p.id); })); }); g.appendChild(l); body.appendChild(g);
     body.appendChild(seg('Regroupement', BY_ALLOC, function () { return S.by; }, function (v) { S.by = v; render(); }));
     if (S.by === 'country' && !S.positions.some(function (p) { return p.country; })) body.appendChild(el('p', 't2Empty', 'Aucun pays saisi. Ajoutez-le dans la fiche d’une position.')); // état neutre : le pays n'est jamais déduit
-    else body.appendChild(pie(S.alloc[S.by]));
+    else {
+      var tg = targetsOf(S.by);
+      body.appendChild(pie(S.alloc[S.by], tg));
+      if (tg) { var lc = el('div', 't2List cmpGlass'); lc.appendChild(row('Cibles', tg.targets.length ? (tg.message || 'Total ' + share(tg.totalPct)) : 'Aucune cible', null, null, null, function () { openTargets(S.by); })); body.appendChild(lc); }
+    }
+  }
+  // ---------- cibles de répartition (saisies par l'utilisateur ; l'écart est un fait : réel - cible, jamais un jugement ni un titre à transiger) ----------
+  var tgLoading = {};
+  function normLabel(s) { return String(s).replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function gapText(g) { var a = Math.abs(g); return (g > 0 ? '+' : g < 0 ? MINUS : '') + a.toFixed(1).replace('.', ',') + NB + (a < 2 ? 'point' : 'points'); }
+  function targetLine(r) { return 'Cible ' + share(r.targetPct) + ' · écart ' + gapText(r.gapPoints); }
+  function targetsOf(by) { // null tant que les cibles ne sont pas chargées (l'écran se redessine à l'arrivée)
+    if (S.targets && S.targets[by]) return S.targets[by];
+    if (!tgLoading[by]) {
+      tgLoading[by] = true;
+      call('GET', '/api/trade2/targets?by=' + by).then(function (d) { return d; }, function () { return { by: by, targets: [], rows: [], totalPct: null, message: null }; }).then(function (d) {
+        tgLoading[by] = false; S.targets = S.targets || {}; S.targets[by] = d; if (S.tab === 'repartition' && S.by === by) render();
+      });
+    }
+    return null;
   }
   // Teintes du violet cendré par TMT.poleColor (R47), partagées par le camembert et les courbes.
   function shade(i) {
@@ -281,7 +301,8 @@
     return 'M ' + pt(ro, a0) + ' A ' + ro + ' ' + ro + ' 0 ' + big + ' 1 ' + pt(ro, a1) + ' L ' + pt(ri, a1) + ' A ' + ri + ' ' + ri + ' 0 ' + big + ' 0 ' + pt(ri, a0) + ' Z';
   }
   // Camembert : teintes de la règle des pôles (TMT.poleColor, nuances du violet) pour les 5 plus grosses parts, le reste regroupé en « Autres » (gris sable).
-  function pie(a) {
+  function tgRow(tg, label) { var n = normLabel(label); for (var i = 0; i < tg.rows.length; i++) if (tg.rows[i].norm === n) return tg.rows[i]; return null; }
+  function pie(a, tg) {
     var wrap = el('div', 'pieWrap'), groups = (a && a.groups) || [], total = (a && a.totalCents) || 0, pctOnly = !!(a && a.pctOnly); // pctOnly (vue d'un expert sans montants) : tranches en pourcentage, aucun montant ni total
     if (pctOnly) { groups = groups.map(function (g) { return { label: g.label, valueCents: g.pct, pct: g.pct }; }); total = groups.reduce(function (t, g) { return t + g.valueCents; }, 0); }
     if (!groups.length || !total) { wrap.appendChild(el('p', 't2Empty', 'Rien à répartir pour l’instant.')); return wrap; }
@@ -301,12 +322,19 @@
     });
     var area = el('div', 'pieChartArea'); area.appendChild(svg);
     var c = el('div', 'pieCenter'); c.appendChild(el('span', 'pieCenterValue', pctOnly ? '100' + NB + '%' : money(total))); c.appendChild(el('span', 'pieCenterLabel', (a && a.centerLabel) || 'Investi')); area.appendChild(c); wrap.appendChild(area);
-    var lg = el('div', 'pieLegend');
+    var lg = el('div', 'pieLegend'), shown = {};
     items.forEach(function (it) {
       var r = el('div', 'pieLegendRow'), d = el('span', 'pieLegendDot'); d.style.background = it.color;
       r.appendChild(d); r.appendChild(el('span', 'pieLegendLabel', it.label)); r.appendChild(el('span', 'pieLegendValue', share(it.pct))); lg.appendChild(r);
+      var tr = tg && !it.rest ? tgRow(tg, it.label) : null;
+      if (tr) { shown[tr.norm] = true; lg.appendChild(el('p', 't2Note', targetLine(tr))); }
     });
-    wrap.appendChild(lg); return wrap;
+    wrap.appendChild(lg);
+    if (tg && tg.rows.length) { // catégories ciblées absentes de la légende (absentes du portefeuille ou regroupées dans « Reste ») : mêmes faits, réel 0,0 % si absente
+      var more = tg.rows.filter(function (r) { return !shown[r.norm]; });
+      if (more.length) { var lm = el('div', 't2List cmpGlass'); more.forEach(function (r) { lm.appendChild(row(r.label, targetLine(r), 'Réel' + NB + share(r.actualPct))); }); wrap.appendChild(lm); }
+    }
+    return wrap;
   }
 
   // ---------- Historique : courbes SVG (lot 5) ----------
@@ -893,6 +921,87 @@
       return p.catch(function (e) { if (e.data && e.data.code === 'fx_unavailable' && rateBox) rateBox.hidden = false; throw e; });
     });
   }
+  // ---------- projection (hypothèses saisies par l'utilisateur : aucune valeur préremplie ; calcul fondé uniquement sur elles, jamais une prévision) ----------
+  function openProjection() {
+    var m = popup('Projection'), D = null, failed = '';
+    function paint() {
+      m.body.textContent = '';
+      if (failed) { m.body.appendChild(el('p', 't2Msg err', failed)); return; }
+      if (!D) { m.body.appendChild(el('p', 't2Note', 'Chargement…')); return; }
+      if (!D.assumptions) {
+        m.body.appendChild(el('p', 't2Empty', 'Saisissez vos hypothèses pour voir la projection.'));
+        m.body.appendChild(btn('cmpBtn', 'Saisir mes hypothèses', function () { openProjectionForm(null); })); return;
+      }
+      var a = D.assumptions, r = D.result, box = el('div', 't2Total cmpGlass');
+      box.appendChild(el('small', null, 'Montant projeté dans ' + a.years + NB + (a.years > 1 ? 'ans' : 'an')));
+      box.appendChild(el('b', null, r.tooLarge ? 'Trop élevé pour être affiché' : money(r.finalCents))); m.body.appendChild(box);
+      var l = el('div', 't2List cmpGlass');
+      l.appendChild(row('Valeur de départ', 'Votre portefeuille Trade aujourd’hui', money(r.startCents)));
+      l.appendChild(row('Cotisations totales', a.years * 12 + ' versements mensuels', money(r.contributionsCents)));
+      if (!r.tooLarge) l.appendChild(row('Croissance supposée', 'Selon votre rendement annuel', signed(r.growthCents)));
+      m.body.appendChild(l);
+      var h = el('div', 't2List cmpGlass'); h.appendChild(row('Mes hypothèses', share(a.returnPct) + ' par an · ' + money2(a.monthlyCents) + ' par mois · ' + a.years + NB + (a.years > 1 ? 'ans' : 'an'), null, null, null, function () { openProjectionForm(a); })); m.body.appendChild(h);
+      m.body.appendChild(el('p', 't2Note', D.note));
+      m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Effacer mes hypothèses', function () {
+        TMT.ui.confirm('Effacer vos hypothèses de projection ?', { ok: 'Effacer', danger: true }).then(function (yes) {
+          if (!yes) return;
+          call('DELETE', '/api/trade2/projection').then(function () { m.render(); }, function (e) { failed = e.message; paint(); });
+        });
+      }));
+    }
+    m.render = function () { call('GET', '/api/trade2/projection').then(function (d) { D = d; failed = ''; paint(); }, function (e) { failed = e.message; paint(); }); };
+    paint(); m.render();
+  }
+  function openProjectionForm(a) {
+    var F = { ret: a ? plain(a.returnPct) : '', monthly: a ? plain(a.monthlyCents / 100) : '', years: a ? String(a.years) : '' };
+    return formWindow('Mes hypothèses', function (box, refresh) {
+      var r = input(F.ret, '', 'decimal', 8); r.addEventListener('input', function () { F.ret = r.value; refresh(); }); box.appendChild(field('Rendement annuel (%)', r));
+      var c = input(F.monthly, '', 'decimal', 12); c.addEventListener('input', function () { F.monthly = c.value; refresh(); }); box.appendChild(field('Cotisation mensuelle ($, 0 si aucune)', c));
+      var y = input(F.years, '', 'numeric', 3); y.addEventListener('input', function () { F.years = y.value; refresh(); }); box.appendChild(field('Horizon (années)', y));
+      box.appendChild(el('p', 't2Note', 'Ces valeurs sont les vôtres : Trade n’en propose aucune. Rendement de ' + MINUS + '50 à 100 %, cotisation de 0 à 1 000 000 $, horizon de 1 à 80 ans.'));
+    }, 'Enregistrer', function () {
+      if (!F.ret.trim()) return 'Il manque le rendement'; if (!F.monthly.trim()) return 'Il manque la cotisation'; if (!F.years.trim()) return 'Il manque l’horizon';
+      var r = parseNum(F.ret), c = parseNum(F.monthly), y = parseNum(F.years);
+      if (!(r >= -50 && r <= 100)) return 'Le rendement est invalide'; if (!(c >= 0 && c <= 1000000)) return 'La cotisation est invalide'; if (!(y >= 1 && y <= 80 && y === Math.floor(y))) return 'L’horizon est invalide'; return '';
+    }, function () {
+      return call('PUT', '/api/trade2/projection', { returnPct: Math.round(parseNum(F.ret) * 100) / 100, monthlyCents: Math.round(parseNum(F.monthly) * 100), years: parseNum(F.years) });
+    });
+  }
+  function openTargets(by) {
+    var cur = S.targets && S.targets[by] ? S.targets[by] : { targets: [] }, names = [], vals = {}, totalEl = null, nameIn = null, listBox = null, refreshFn = null;
+    function addName(label) { var n = normLabel(label); if (!n) return; for (var i = 0; i < names.length; i++) if (normLabel(names[i]) === n) return; names.push(label.replace(/\s+/g, ' ').trim()); }
+    ((S.alloc[by] && S.alloc[by].groups) || []).forEach(function (g) { addName(g.label); });
+    cur.targets.forEach(function (t) { addName(t.label); vals[normLabel(t.label)] = plain(t.pct); });
+    function entries() { var out = [], bad = false; names.forEach(function (n) { var v = vals[normLabel(n)]; if (v == null || !String(v).trim()) return; var p = parseNum(v); if (!(p >= 0 && p <= 100)) bad = true; else out.push({ label: n, pct: Math.round(p * 100) / 100 }); }); return { list: out, bad: bad }; }
+    function paintTotal() { var e = entries(); totalEl.textContent = 'Total des cibles : ' + share(e.list.reduce(function (t, x) { return t + x.pct; }, 0)); }
+    function paintList() {
+      listBox.textContent = '';
+      names.forEach(function (n) {
+        var i = input(vals[normLabel(n)] || '', '', 'decimal', 6); i.addEventListener('input', function () { vals[normLabel(n)] = i.value; paintTotal(); if (refreshFn) refreshFn(); });
+        listBox.appendChild(field(n + ' (%)', i));
+      });
+    }
+    var w = formWindow('Cibles · ' + (BY_ALLOC.filter(function (b) { return b[0] === by; })[0] || ['', ''])[1], function (box, refresh) {
+      refreshFn = refresh; listBox = el('div', 't2Fields'); box.appendChild(listBox);
+      nameIn = input('', 'Nom de la catégorie', null, 40); var add = btn('cmpBtn cmpBtnIdle', 'Ajouter une catégorie', function () { if (!nameIn.value.trim()) return; addName(nameIn.value); nameIn.value = ''; paintList(); });
+      box.appendChild(field('Autre catégorie', nameIn)); box.appendChild(add);
+      totalEl = el('p', 't2Note'); totalEl.setAttribute('role', 'status'); box.appendChild(totalEl);
+      box.appendChild(el('p', 't2Note', 'Ces cibles sont les vôtres : Trade n’en propose aucune. Elles servent seulement à afficher l’écart avec votre répartition réelle.'));
+      paintList(); paintTotal();
+    }, 'Enregistrer', function () { var e = entries(); if (e.bad) return 'Un pourcentage est invalide'; return e.list.length ? '' : 'Il manque une cible'; }, function () {
+      return call('PUT', '/api/trade2/targets?by=' + by, { targets: entries().list });
+    });
+    if (cur.targets.length) {
+      var rm = btn('cmpBtn cmpBtnIdle', 'Effacer mes cibles', function () {
+        TMT.ui.confirm('Effacer vos cibles de cette vue ?', { ok: 'Effacer', danger: true }).then(function (yes) {
+          if (!yes) return;
+          call('DELETE', '/api/trade2/targets?by=' + by).then(function () { w.close(); return refresh2(); }, function (e) { flash(e.message, true); });
+        });
+      });
+      w.body.appendChild(rm);
+    }
+    return w;
+  }
   function openFees() {
     var m = popup('Frais payés'), D = null, failed = '';
     function paint() {
@@ -1072,7 +1181,7 @@
   // ---------- Suppression globale (irréversible, lot 8b) : (a) résumé, (b) saisie du mot SUPPRIMER. Texte : docs/trade/suppression-donnees-texte.md (proposé, à valider par Émilien avant staging). ----------
   var ERASE_WORD = 'SUPPRIMER';
   var ERASE_ROWS = [['positions', 'Positions'], ['purchases', 'Achats'], ['prices', 'Prix saisis'], ['snapshots', 'Historique quotidien', 0, 'Des autres investissements'], ['syncLog', 'Journal de synchronisation'], ['brokerToken', 'Jeton Questrade', 1],
-    ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
+    ['projection', 'Hypothèses de projection', 1], ['targets', 'Cibles de répartition'], ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
   function openEraseAll() {
     var m = popup('Supprimer mes données Trade'), sent = false;
     m.render = null;
