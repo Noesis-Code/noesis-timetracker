@@ -22,7 +22,7 @@
     return ((v.clients * Math.pow(1 + v.g / 100, t)) * v.prix - v.couts) / SEM; // pas de plancher à 0 : un bénéfice peut être négatif
   }
   function valeur(rev, src, jour, today) { // $ par semaine
-    if (src.f) { // formule : le modèle, plus les écarts LOCAUX (loc) saisis à une période ; chaque écart se fond en 0 à une largeur w de part et d'autre : la courbe relie les points, jamais de saut vertical
+    if (src.f) { // formule : le modèle, plus les écarts LOCAUX (loc) saisis à une période ; l'écart vaut 0 dès la période voisine (w = pas de la fréquence) : seule cette période change, la courbe relie les points, jamais de saut vertical
       var b = formule(rev, src, null, jour, today); (src.loc || []).forEach(function (e) { var k = 1 - Math.abs(jour - e.j) / (e.w || 28); if (k > 0) b += k * (formule(rev, src, e.ov, e.j, today) - formule(rev, src, null, e.j, today)); }); return b;
     }
     return points(src.pts, jour);
@@ -33,8 +33,10 @@
     if (!e) { e = { j: jour, w: Math.max(1, Math.round(w) || 28), ov: {} }; src.loc = (src.loc || []).concat([e]).slice(-MAX_LOC); }
     e.ov[k] = nv; src.loc = src.loc.filter(function (z) { return z !== e || Object.keys(z.ov).some(function (q) { return Math.abs(z.ov[q] - varsDe(rev, Object.assign({}, src, { loc: null }))[q]) > 1e-9; }); }); if (!src.loc.length) delete src.loc; return src;
   }
-  function fixer(src, jour, v) { // source à points : la valeur de cette période (un point posé à ce jour, valeur exacte)
-    var p = (src.pts || []).filter(function (q) { return q[0] !== jour; }); p.push([jour, Math.round(Number(v) * 100) / 100]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
+  function fixer(src, jour, v, w) { // source à points : la valeur de cette période (un point posé à ce jour, valeur exacte) ; w = pas de la fréquence : les périodes voisines gardent leur valeur (un point d'ancrage à jour ± w s'il n'y en a pas)
+    var old = src.pts || [], p = old.filter(function (q) { return q[0] !== jour; });
+    if (w > 0) [jour - w, jour + w].forEach(function (d) { if (!p.some(function (q) { return q[0] === d; }) && !(old.length === 0)) p.push([d, Math.round(points(old, d) * 100) / 100]); });
+    p.push([jour, Math.round(Number(v) * 100) / 100]); p.sort(function (a, b) { return a[0] - b[0]; }); src.pts = p.slice(0, MAX_PTS); return src;
   }
   function declare(src, jour) { return src.decl == null || jour >= src.decl; }
   function total(rev, sc, jour, today, seulDeclare) { return sc.sources.reduce(function (a, x) { return a + ((seulDeclare && !declare(x, jour)) ? 0 : valeur(rev, x, jour, today)); }, 0); }

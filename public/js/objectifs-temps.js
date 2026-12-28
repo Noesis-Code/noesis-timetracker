@@ -292,6 +292,15 @@
   function fmtA(v) { var r = Math.round(v * 100) / 100; return Math.abs(r - Math.round(r)) < 1e-6 ? fmt(r) : String(r).replace('.', ','); } // étiquette d'axe : décimales gardées (1,5 et non 2)
   function hh(v) { if (st.model) return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); return (Math.round(v * 10) / 10 + '').replace('.', ',') + (st.param === 'mesures' ? '' : ' h'); }
   function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
+  function titleCut(pp, pL, xR, name) { // coupure de la ligne au début de sa partie visible, sur la longueur du titre ; le titre suit la tangente (texte pivoté), nom tronqué par « … »
+    var txt = String(name).length > 14 ? String(name).slice(0, 13) + '…' : String(name), tw = txt.length * 5.6 + 12, x0 = pL + 8, i = 0;
+    while (i < pp.length && pp[i][0] < x0) i++;
+    if (i >= pp.length) return null;
+    var S = i === 0 ? pp[0] : (function () { var a = pp[i - 1], b = pp[i], t = b[0] === a[0] ? 0 : (x0 - a[0]) / (b[0] - a[0]); return [x0, a[1] + t * (b[1] - a[1])]; })(), before = pp.slice(0, i).concat([S]), cur = S, acc = 0, E = null, j;
+    for (j = i; j < pp.length; j++) { var q = pp[j], dl = Math.hypot(q[0] - cur[0], q[1] - cur[1]); if (acc + dl >= tw && dl > 0) { var t2 = (tw - acc) / dl; E = [cur[0] + t2 * (q[0] - cur[0]), cur[1] + t2 * (q[1] - cur[1])]; break; } acc += dl; cur = q; }
+    if (!E || E[0] > xR) return null; // la courbe visible est plus courte que son titre : pas de titre
+    return { before: before, after: [E].concat(pp.slice(j)), mx: (S[0] + E[0]) / 2, my: (S[1] + E[1]) / 2, ang: Math.round(Math.atan2(E[1] - S[1], E[0] - S[0]) * 18000 / Math.PI) / 100, txt: txt };
+  }
   function chronoPaint(c) {
     var rows = chRows(c), lrows = chRows(c, true), out = '', i; chBars = []; chLines = [];
     if (st.cstyle === 'B') {
@@ -307,7 +316,12 @@
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (lrows.length < 2) return;
       var lastAll = lrows[lrows.length - 1]; if (Lk.L.rvId) chLines.push({ id: Lk.L.rvId, p: lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }) });
-      out += '<polyline class="otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : '') + '" points="' + lrows.map(function (r) { return r.x + ',' + c.yS(r.v[k] || 0); }).concat(lastAll.x < c.xR && tEnd > lastAll.x ? [tEnd + ',' + c.yS(lastAll.v[k] || 0)] : []).join(' ') + '" fill="none" style="stroke:' + esc(Lk.L.color || '') + revStyle(Lk.L) + '" stroke-linejoin="round" stroke-linecap="round"/>'; // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
+      var cls = 'otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : ''), pp = lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), stl = 'stroke:' + esc(Lk.L.color || '') + revStyle(Lk.L);
+      if (lastAll.x < c.xR && tEnd > lastAll.x) pp.push([tEnd, c.yS(lastAll.v[k] || 0)]); // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
+      var cut = Lk.L.lab && revL().length > 1 ? titleCut(pp, c.pL, c.xR, Lk.L.lab) : null; // comparaison de plusieurs modèles seulement : le titre est écrit UNE fois, au début de la courbe, dans une coupure de la ligne (comme Miro) ; un seul modèle : aucun titre
+      var pl = function (a) { return a.length > 1 ? '<polyline class="' + cls + '" points="' + a.map(function (q) { return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" style="' + stl + '" stroke-linejoin="round" stroke-linecap="round"/>' : ''; };
+      if (!cut) out += pl(pp);
+      else out += pl(cut.before) + pl(cut.after) + '<text x="' + cut.mx + '" y="' + cut.my + '" transform="rotate(' + cut.ang + ' ' + cut.mx + ' ' + cut.my + ')" text-anchor="middle" dominant-baseline="central" font-size="10" style="fill:' + esc(Lk.L.color || '') + '">' + esc(cut.txt) + '</text>';
     });
     var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
     var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
@@ -320,19 +334,19 @@
     i.addEventListener('input', function () { var v = parseFloat(i.value.replace(/\s/g, '').replace(',', '.')); if (isFinite(v)) set(v); }); i.addEventListener('change', fin);
     f.appendChild(el('span', null, lab)); f.appendChild(i); if (unit) f.appendChild(el('span', 'otCrU', unit)); return f;
   }
-  function placeCross() { // période + valeur EN HAUT du graphique ; champs modifiables pour la source choisie d'un modèle ; rien n'est gardé sans « Enregistrer »
-    if (!crBar) return;
-    var p = st.crossPt, on = !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && isCH());
+  function placeCross() { // l'édition de la valeur : s'ouvre en touchant la petite cellule blanche de la croix ; période et valeur sont lues dans la croix elle-même (date à l'axe, valeur en haut et sur l'axe Y)
+    revBtn(); if (!crBar) return;
+    var p = st.crossPt, on = !!(st.crEdit && p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && isCH() && revM());
     if (!on) { crBar.classList.add('hidden'); crKey = ''; return; }
-    var m = revM(), x = m ? revSrc() : null, ed = !!(x && String(x.id) === String(p.lid)), td = st.today, j = td + p.d, r = m ? m.donnees.revenu : null, u = modUnit();
-    var key = [p.lid, p.d, st.scale, ed ? (x.f ? 'f' : 'p') : 'r'].join('|'); crBar.classList.remove('hidden');
-    if (key === crKey) { var vv = crBar.querySelector('.otCrVal'); if (vv) vv.textContent = hh(p.v) + (u ? ' ' + u : ''); return; }
-    crKey = key; crBar.textContent = ''; crBar.appendChild(el('div', 'otCrPer', chLabel(p.d + (CHHALF[st.scale] || 0))));
-    if (!ed) { crBar.appendChild(el('div', 'otCrVal', hh(p.v) + (u ? ' ' + u : ''))); return; }
-    var row = el('div', 'otCrRow'), fin = function () { revTouch(true); revPanel(); };
-    if (!x.f) row.appendChild(crField(tr('Valeur'), fmtA(RVU.valeur(r, x, j, td)), function (v) { RVU.fixer(x, j, v); revTouch(false); }, fin, u));
+    var m = revM(), x = revSrc(), ed = !!(x && String(x.id) === String(p.lid)), td = st.today, j = td + p.d, r = m.donnees.revenu, u = modUnit();
+    if (!ed) { crBar.classList.add('hidden'); return; }
+    var key = [p.lid, p.d, st.scale, x.f ? 'f' : 'p'].join('|'); crBar.classList.remove('hidden');
+    if (key === crKey) return;
+    crKey = key; crBar.textContent = '';
+    var row = el('div', 'otCrRow'), fin = function () { revTouch(true); revPanel(); }, w = CHSPAN[st.scale] || 1;
+    if (!x.f) row.appendChild(crField(tr('Valeur'), fmtA(RVU.valeur(r, x, j, td)), function (v) { RVU.fixer(x, j, v, w); revTouch(false); }, fin, u));
     else { var cur = RVU.varsDe(r, Object.assign({}, x, { ov: Object.assign({}, x.ov, (RVU.locDe(x, j) || {}).ov) })), LB = { clients: 'Clients', prix: 'Prix', couts: 'Coûts', g: 'Croissance' }, UN = { prix: '$', couts: '$', g: '%' };
-      Object.keys(RVU.VARS).forEach(function (k) { row.appendChild(crField(tr(LB[k]), fmtA(cur[k]), function (v) { RVU.locPoser(r, x, j, Math.max(7, CHSPAN[st.scale] || 7), k, v); revTouch(false); }, fin, UN[k])); }); }
+      Object.keys(RVU.VARS).forEach(function (k) { row.appendChild(crField(tr(LB[k]), fmtA(cur[k]), function (v) { RVU.locPoser(r, x, j, w, k, v); revTouch(false); }, fin, UN[k])); }); }
     crBar.appendChild(row);
   }
   function placeTip() { // fenêtre de détails d'une barre ou du repère (mode Lignes) : verre calme à côté de la barre (3 mm à 1 cm), jamais hors du tracé, le moins possible sur les autres barres
@@ -361,12 +375,17 @@
     tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
   function crossMod(c) { // grande croix de repérage d'une courbe de modèle : sa hauteur est celle de la courbe choisie ; période et valeur sont affichées en haut (placeCross)
-    var cr = st.cross, k = -1; c.L2.forEach(function (Lk, i) { if (Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null;
+    var cr = st.cross, k = -1; c.L2.forEach(function (Lk, i) { if (Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null;
     if (k < 0 || !c.L2[k].L.fn || !c.L2[k].L.pr.length) return '';
     var L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); var v = L.fn(st.today + cr.d), x = c.pos(cr.d), y = c.yS(v);
     st.crossPt = { x: x, y: y, d: cr.d, v: v, lid: cr.lid };
     if (x < c.pL || x > c.xR) return '';
-    return '<line class="otCross" x1="' + x + '" y1="4" x2="' + x + '" y2="' + c.Lc + '"/><line class="otCross" x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '"/><circle class="otCrDot" cx="' + x + '" cy="' + y + '" r="3" style="fill:' + esc(L.color || '') + '"/>';
+    var u = modUnit(), vt = hh(v) + (u ? ' ' + u : ''), vw = vt.length * 6.6 + 20, vx = cl(x - vw / 2, c.pL + 2, c.xR - vw - 2), dl = chLabel(cr.d + (CHHALF[st.scale] || 0)), dw = dl.length * 6 + 14, dx = cl(x, c.pL + dw / 2, c.W - dw / 2), wT = c.W - c.xR - 2, ty = cl(y, 12, c.Lc - 8);
+    st.crCell = { x: vx, y: 0, w: vw, h: 44 };
+    return '<line class="otCross" x1="' + x + '" y1="4" x2="' + x + '" y2="' + c.Lc + '"/><line class="otCross" x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '"/><circle class="otCrDot" cx="' + x + '" cy="' + y + '" r="3" style="fill:' + esc(L.color || '') + '"/>' +
+      '<rect class="otCrTag" x="' + vx + '" y="4" width="' + vw + '" height="20" rx="6"/><text class="otCrTxt" x="' + (vx + vw / 2) + '" y="17.5" font-size="11" font-weight="700" text-anchor="middle">' + esc(vt) + '</text>' +
+      (wT > 12 ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (ty + 3.5) + '" font-size="10" text-anchor="middle">' + esc(hh(v)) + '</text>' : '') +
+      '<rect class="otCrTag" x="' + (dx - dw / 2) + '" y="' + (c.Lc + 4) + '" width="' + dw + '" height="16" rx="4"/><text class="otCrTxt" x="' + dx + '" y="' + (c.Lc + 15.5) + '" font-size="10" text-anchor="middle">' + esc(dl) + '</text>';
   }
   function chronoOverlay(c) {
     var rows = chRows(c), o = ''; chTip = null;
@@ -605,7 +624,7 @@
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
-    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0; // cr : réticule en cours de déplacement
+    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0, xc = null; // cr : réticule en cours de déplacement
     function n() { return Object.keys(ptr).length; }
     function dist() { var k = Object.keys(ptr); return Math.hypot(ptr[k[0]].x - ptr[k[1]].x, ptr[k[0]].y - ptr[k[1]].y) + 12; }
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
@@ -614,7 +633,8 @@
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
       var rp0 = rect(); closeBand(); // toucher le tracé referme la barre de puces
-      if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix de repérage : glisser en touchant un peu à côté la déplace le long de sa courbe
+      if (cellHit(e.clientX - rp0.left, e.clientY - rp0.top)) { st.crEdit = true; crKey = ''; kick(); return; }
+      if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; xc = { fx: e.clientX - rp0.left, cx: st.crossPt.x, moved: false }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix de repérage : glisser en touchant un peu à côté la déplace le long de sa courbe
       if (st.cross && !st.cross.mod) { st.cross = null; schedule(); } // un nouveau toucher retire le réticule (celui des modèles se retire en touchant à côté d'une courbe)
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
       if (!running) st.tls = st.ls;
@@ -637,7 +657,7 @@
     plot.addEventListener('pointermove', function (e) {
       if (!ptr[e.pointerId]) return;
       var prev = ptr[e.pointerId]; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (mode === 'xc') { crossTo(e.clientX - rect().left); return; }
+      if (mode === 'xc') { var fx = e.clientX - rect().left; if (Math.abs(fx - xc.fx) > 4) xc.moved = true; if (xc.moved) crossTo(xc.cx + fx - xc.fx); return; } // déplacement RELATIF : la croix ne saute pas sous le doigt, elle suit son mouvement horizontal
       if (cr) { var rr = rect(); st.cross = { x: e.clientX - rr.left, y: e.clientY - rr.top }; kick(); return; } // le doigt déplace le réticule, la vue ne bouge pas
       if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) { tap.ok = false; window.clearTimeout(crTm); }
       if (n() === 1) {
@@ -652,6 +672,7 @@
       if (!ptr[e.pointerId]) return;
       window.clearTimeout(crTm); var wasCr = cr; cr = false; // le réticule reste affiché après le relâchement
       var was = n(), t = tap; delete ptr[e.pointerId]; d0 = 0; down = n();
+      if (mode === 'xc' && xc && !xc.moved && canTap) { st.cross = null; st.crEdit = false; schedule(); } // un simple toucher, même près de la croix, la retire
       if (!wasCr && was === 1 && t && t.ok && canTap) tapAt(e.clientX, e.clientY);
       if (down === 1) anc = null;
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
@@ -717,7 +738,7 @@
   }
   function bindPill() { // une seule mesure (Chrono) : la bulle ne se glisse plus, un toucher ouvre la feuille
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    pill.addEventListener('click', function () { if (revM() && revDirty()) { revCommit(); return; } modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
+    pill.addEventListener('click', function () { if (revM() && revDirty()) { revCommit(); return; } if (revCross()) return; modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
   }
   function setParam(v) {
     window.setTimeout(renderSeg, 0);
@@ -1014,11 +1035,6 @@
       y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return;
       o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="1.2" stroke-dasharray="5 4"/><text x="' + (c.pL + 4) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc((g.nom || tr('Cible')) + ' · ' + hh(g.montant)) + '</text>';
     });
-    c.L2.forEach(function (Lk, k) {
-      if (!Lk.L.lab || rows.length < 1) return; var last = null; rows.forEach(function (q) { if (q.x <= c.xR - 6 && q.x >= c.pL) last = q; }); if (!last) return;
-      var yy = c.yS(last.v[k] || 0); if (yy < c.yT || yy > c.Lc) return;
-      o += '<text x="' + (c.xR - 4) + '" y="' + (yy - 6) + '" style="fill:' + esc(Lk.L.color || '') + '" font-size="10" text-anchor="end">' + esc(Lk.L.lab) + '</text>';
-    });
     return o;
   }
   var CHSTEP = { J: 1, S: 10, P: 31, A: 380 };
@@ -1026,13 +1042,19 @@
     var t = (st.today + Math.round(day)) * DAY, a = bucketStart(t), b = bucketStart(a + (CHSTEP[st.scale] || 1) * DAY), r = Math.abs(t - a) <= Math.abs(b - t) ? a : b;
     return Math.max(0, Math.round(r / DAY) - st.today);
   }
-  function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 44); } // toucher un peu à côté du point suffit pour déplacer la croix
+  function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 64); } // une zone d'environ 1 cm autour du point : le pouce posé à côté déplace la croix sans la cacher
+  function cellHit(x, y) { var c = st.crCell; return !!(c && revM() && st.cross && st.cross.mod && x >= c.x - 8 && x <= c.x + c.w + 8 && y >= c.y && y <= c.y + c.h); } // la petite cellule blanche de la valeur : la toucher ouvre l'édition
   function crossTo(px) { if (!st.cross) return; st.cross.d = snapD(dayAt(cl(px, 6, geo.xR))); kick(); } // la croix suit le doigt seulement sur l'axe du temps : sa hauteur est celle de la courbe choisie
-  function revTap(x, y) { // Lignes : toucher une courbe y pose la grande croix de repérage (période et valeur en haut) ; toucher une autre courbe la choisit ; toucher ailleurs la retire
+  var lastTap = null;
+  function revTap(x, y) { // Lignes : un DOUBLE toucher sur une courbe y pose la grande croix ; un simple toucher n'importe où la retire
     if (!revAny() || st.cstyle === 'B') return false;
-    var best = null, bd = 22; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
-    if (best == null) { if (st.cross) { st.cross = null; schedule(); } return true; }
-    st.cross = { mod: true, d: snapD(dayAt(x)), lid: best }; if (revM()) { rv().src = best; revTouch(false); revPanel(); } kick(); return true;
+    if (st.cross) { st.cross = null; st.crEdit = false; lastTap = null; schedule(); return true; }
+    var now = Date.now(), dbl = lastTap && now - lastTap.t < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y };
+    if (!dbl) return true;
+    lastTap = null;
+    var best = null, bd = 30; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
+    if (best == null) return true;
+    st.cross = { mod: true, d: snapD(dayAt(x)), lid: best }; st.crEdit = false; if (revM()) { rv().src = best; revTouch(false); revPanel(); } kick(); return true;
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
   function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
@@ -1042,10 +1064,11 @@
   function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
   function revDirty() { var m = revM(); return !!m && (!m.id || st.revSnap != null) && (!m.id || st.revSnap != null && revSnapOf(m) !== st.revSnap); }
   function revCopy() { var m = revM(); if (!m) return; var c = JSON.parse(JSON.stringify({ nom: m.nom + ' (' + tr('copie') + ')', donnees: m.donnees })); c.id = null; (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); st.rev = { sc: 0, src: null }; st.vfix = null; scPut(c); prepare(); kick(); revPanel(); } // une variante = une copie d'un modèle avec d'autres valeurs
-  function revBtn() { // pendant une modification, « Bibliothèque » devient « Enregistrer » (R35 : grisé tant que rien n'a changé, violet dès le premier changement)
-    if (!pill) return; var on = !!revM() && revDirty(), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
+  function revCross() { return !!(st.cross && st.cross.mod && st.cstyle !== 'B' && revM()); }
+  function revBtn() { // la croix affichée (ou un changement en cours) : « Bibliothèque » devient « Enregistrer » (R35 : grisé tant qu'aucune valeur n'est modifiée, violet dès le premier changement)
+    if (!pill) return; var dirty = revDirty(), on = !!revM() && (revCross() || dirty), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on && dirty); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !dirty);
     if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
-    if (disc && disc.open && disc.page === 1 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !revDirty()); }
+    if (disc && disc.open && disc.page === 1 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !dirty); }
   }
   function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); revSaveNow(m); revBtn(); kick(); }
   if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
