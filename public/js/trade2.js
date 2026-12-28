@@ -104,8 +104,10 @@
   function load() {
     return Promise.all([
       call('GET', '/api/trade2/portfolio'), call('GET', '/api/trade2/positions'), call('GET', '/api/trade2/broker/status'),
-      call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account'), call('GET', '/api/trade2/prefs')
+      call('GET', '/api/trade2/allocation?by=sector'), call('GET', '/api/trade2/allocation?by=account'), call('GET', '/api/trade2/prefs'),
+      call('GET', '/api/trade2/fees').catch(function () { return null; })
     ]).then(function (r) {
+      S.fees = r[6];
       S.pf = r[0]; S.positions = r[1].positions || []; S.broker = r[2] || { connected: false }; S.alloc = { sector: r[3], account: r[4] }; S.compare = !!(r[5] && r[5].compareEnabled); S.autoSync = !!(r[5] && r[5].autoSync); S.loaded = true; S.error = '';
     }, function (e) { S.error = e.message; S.loaded = true; }).then(function () {
       if (!S.compare || S.error) { S.experts = { experts: [], pending: [] }; return null; } // option désactivée : aucune donnée d'expert n'est demandée ni gardée
@@ -216,14 +218,20 @@
     if (action && !noChev) r.appendChild(TMT.ui.chev(false));
     return r;
   }
+  function feesThisYear() { var y = Number(todayIso().slice(0, 4)), g = S.fees && S.fees.byYear ? S.fees.byYear.filter(function (x) { return x.year === y; })[0] : null; return g ? g.totalCents : 0; }
   function renderPortfolio() {
     var pf = S.pf, b = pf.broker;
     var total = el('div', 't2Total cmpGlass'); total.appendChild(el('small', null, 'Total des investissements')); total.appendChild(el('b', null, money(pf.totalCents)));
     if (b.positionsCount) total.appendChild(el('small', tone(b.gainCents).trim(), signed(b.gainCents) + ' · ' + pct(b.returnPct) + ' (courtier)'));
+    if (pf.irr && pf.irr.pct != null) total.appendChild(el('small', null, 'TRI annualisé · ' + pct(pf.irr.pct)));
+    else if (pf.irr && pf.irr.message && pf.irr.reason !== 'no_data') total.appendChild(el('small', null, pf.irr.message));
+    if (pf.twr && pf.twr.pct != null) total.appendChild(el('small', null, 'Rendement pondéré dans le temps · ' + pct(pf.twr.pct)));
     body.appendChild(total);
     var l1 = el('div', 't2List cmpGlass');
     l1.appendChild(row(S.broker.connected ? 'Courtier Questrade' : 'Positions', S.broker.connected ? (S.broker.lastSyncAt ? 'Synchronisé ' + timeLabel(S.broker.lastSyncAt) : 'Pas encore synchronisé') : 'Saisies à la main', money(b.valueCents), null, null, S.broker.connected ? openBroker : null));
     l1.appendChild(row('Autres investissements', 'Saisies à la main', money(pf.others.valueCents), null, null, openOthers));
+    l1.appendChild(row('Dividendes', 'Total reçu', money(pf.dividendsCents || 0), null, null, openDividends));
+    l1.appendChild(row('Frais payés', 'Année ' + todayIso().slice(0, 4), S.fees ? money(feesThisYear()) : '—', null, null, openFees));
     body.appendChild(l1);
     if (b.accounts.length) {
       var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Comptes'));
@@ -735,6 +743,116 @@
       box.appendChild(el('p', 't2Note', 'Le prix sert à valoriser cette position. Il est saisi à la main.'));
     }, 'Enregistrer', function () { return !F.date ? 'Il manque la date' : !(toCents(F.price) > 0) ? 'Il manque le prix' : ''; }, function () {
       return call('PUT', '/api/trade2/prices', { symbol: pos.symbol, date: F.date, priceCents: toCents(F.price) });
+    });
+  }
+
+  // ---------- dividendes et frais payés (faits seulement : montants reçus ou payés, jamais de jugement ni de comparaison) ----------
+  function sourceLabel(r) { return r.source === 'questrade' ? 'Questrade' : 'Saisi à la main'; }
+  function lineRow(r, title, onEdit, onRemove, removeLabel) {
+    var sub = dateLong(r.date) + ' · ' + sourceLabel(r), end = r.currency === 'USD' ? (r.cadCents != null ? money2(r.cadCents) : '—') : money2(r.amountCents);
+    var rr = row(title, sub, end, r.currency === 'USD' ? money2(r.amountCents).replace(NB + '$', NB + '$ US') : null, null, r.source === 'manual' ? onEdit : null, true);
+    var w = el('div', 't2PurchaseRow cmpSepRow'); rr.classList.remove('cmpSepRow'); w.appendChild(rr);
+    if (r.source === 'manual') w.appendChild(TMT.ui.removeBtn(onRemove, removeLabel));
+    else { var ph = TMT.ui.removeBtn(function () {}, ''); ph.classList.add('t2NoRemove'); ph.disabled = true; ph.tabIndex = -1; ph.setAttribute('aria-hidden', 'true'); w.appendChild(ph); } // ligne du courtier (lecture seule) : même colonne que les lignes saisies, sans bouton, pour aligner les montants
+    return w;
+  }
+  function removeLine(url, what) {
+    TMT.ui.confirm(what, { ok: 'Supprimer', danger: true }).then(function (yes) {
+      if (!yes) return;
+      call('DELETE', url).then(function () { return refresh2(); }, function (e) { flash(e.message, true); });
+    });
+  }
+  function yearGroup(year, totalCents, lines) {
+    var g = el('div', 't2Group'), h = el('div', 't2Head'); h.appendChild(el('p', 'cmpBlockTitle', year + ' · ' + money2(totalCents))); g.appendChild(h);
+    var l = el('div', 't2List cmpGlass'); lines.forEach(function (x) { l.appendChild(x); }); g.appendChild(l); return g;
+  }
+  function openDividends() {
+    var m = popup('Dividendes'), D = null, failed = '';
+    function paint() {
+      m.body.textContent = '';
+      if (failed) { m.body.appendChild(el('p', 't2Msg err', failed)); return; }
+      if (!D) { m.body.appendChild(el('p', 't2Note', 'Chargement…')); return; }
+      var box = el('div', 't2Total cmpGlass'); box.appendChild(el('small', null, 'Total reçu')); box.appendChild(el('b', null, money2(D.totalCents))); m.body.appendChild(box);
+      if (!D.dividends.length && !D.announced.length) m.body.appendChild(el('p', 't2Empty', 'Aucun dividende enregistré.'));
+      D.byYear.forEach(function (y) {
+        var rows = D.dividends.filter(function (r) { return String(r.date).slice(0, 4) === String(y.year); }).map(function (r) {
+          return lineRow(r, r.symbol, function () { openDividendForm(r); }, function () { removeLine('/api/trade2/dividends/' + r.id, 'Supprimer le dividende de ' + r.symbol + ' du ' + dateLong(r.date) + ' ?'); }, 'Supprimer le dividende de ' + r.symbol);
+        });
+        if (rows.length) m.body.appendChild(yearGroup(y.year, y.totalCents, rows));
+      });
+      if (D.announced.length) {
+        var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Versements annoncés')); var l = el('div', 't2List cmpGlass');
+        D.announced.forEach(function (r) {
+          l.appendChild(lineRow(r, r.symbol, function () { openDividendForm(r); }, function () { removeLine('/api/trade2/dividends/' + r.id, 'Supprimer le versement annoncé de ' + r.symbol + ' ?'); }, 'Supprimer le versement annoncé de ' + r.symbol));
+        });
+        g.appendChild(l); g.appendChild(el('p', 't2Note', 'Ces versements sont saisis par vous. Ils ne sont pas comptés dans le total.')); m.body.appendChild(g);
+      }
+      m.body.appendChild(TMT.ui.addBtn('Ajouter un dividende', function () { openDividendForm(null); }));
+      m.body.appendChild(el('p', 't2Note', 'Les montants en dollars US sont convertis en dollars canadiens au taux de la Banque du Canada de la date du versement. Les versements lus chez Questrade sont en lecture seule.'));
+    }
+    m.render = function () { call('GET', '/api/trade2/dividends').then(function (d) { D = d; failed = ''; paint(); }, function (e) { failed = e.message; paint(); }); };
+    paint(); m.render();
+  }
+  function openDividendForm(r) {
+    var edit = !!r, F = { symbol: edit ? r.symbol : '', date: edit ? r.date : todayIso(), amount: edit ? plain(r.amountCents / 100) : '', currency: edit ? r.currency : 'CAD', rate: edit && r.currency === 'USD' && r.fxRate ? plain(r.fxRate) : '' }, rateBox = null;
+    return formWindow(edit ? 'Modifier le dividende' : 'Nouveau dividende', function (box, refresh) {
+      var s = input(F.symbol, 'XEQT', null, 20); s.setAttribute('autocapitalize', 'characters'); s.addEventListener('input', function () { F.symbol = s.value; refresh(); }); box.appendChild(field('Symbole', s));
+      var di = el('input'); di.type = 'date'; di.value = F.date; di.setAttribute('aria-label', 'Date du versement'); di.addEventListener('input', function () { F.date = di.value; refresh(); }); box.appendChild(field('Date du versement', di));
+      var a = input(F.amount, '0,00', 'decimal', 20); a.addEventListener('input', function () { F.amount = a.value; refresh(); }); box.appendChild(field('Montant', a));
+      box.appendChild(pick('Devise', [['CAD', 'Dollars canadiens'], ['USD', 'Dollars US']], function () { return F.currency; }, function (v) { F.currency = v; refresh(); }));
+      rateBox = el('div'); rateBox.hidden = true;
+      var t = input(F.rate, '1,3500', 'decimal', 10); t.addEventListener('input', function () { F.rate = t.value; refresh(); }); rateBox.appendChild(field('Taux de change (facultatif)', t));
+      rateBox.appendChild(el('p', 't2Note', 'Le taux n’a pas pu être trouvé pour cette date. Indiquez-le vous-même (dollars canadiens pour 1 dollar US).')); box.appendChild(rateBox);
+      if (edit && F.rate) rateBox.hidden = false;
+      box.appendChild(el('p', 't2Note', 'Une date à venir crée un versement annoncé : il n’est pas compté dans le total.'));
+    }, 'Enregistrer', function () {
+      if (!F.symbol.trim()) return 'Il manque le symbole'; if (!F.date) return 'Il manque la date'; if (!(toCents(F.amount) > 0)) return 'Il manque le montant';
+      if (F.currency === 'USD' && F.rate.trim() && !(parseNum(F.rate) > 0)) return 'Le taux est invalide'; return '';
+    }, function () {
+      var data = { symbol: F.symbol.trim(), payDate: F.date, amountCents: toCents(F.amount), currency: F.currency };
+      if (F.currency === 'USD' && F.rate.trim()) data.fxRate = parseNum(F.rate);
+      var p = edit ? call('PUT', '/api/trade2/dividends/' + r.id, data) : call('POST', '/api/trade2/dividends', data);
+      return p.catch(function (e) { if (e.data && e.data.code === 'fx_unavailable' && rateBox) rateBox.hidden = false; throw e; });
+    });
+  }
+  function openFees() {
+    var m = popup('Frais payés'), D = null, failed = '';
+    function paint() {
+      m.body.textContent = '';
+      if (failed) { m.body.appendChild(el('p', 't2Msg err', failed)); return; }
+      if (!D) { m.body.appendChild(el('p', 't2Note', 'Chargement…')); return; }
+      if (!D.fees.length) m.body.appendChild(el('p', 't2Empty', 'Aucun frais enregistré.'));
+      D.byYear.forEach(function (y) {
+        var rows = D.fees.filter(function (r) { return String(r.date).slice(0, 4) === String(y.year); }).map(function (r) {
+          return lineRow(r, r.category, function () { openFeeForm(r); }, function () { removeLine('/api/trade2/fees/' + r.id, 'Supprimer les frais du ' + dateLong(r.date) + ' ?'); }, 'Supprimer les frais du ' + dateLong(r.date));
+        });
+        m.body.appendChild(yearGroup(y.year, y.totalCents, rows));
+      });
+      m.body.appendChild(TMT.ui.addBtn('Ajouter des frais', function () { openFeeForm(null); }));
+      m.body.appendChild(el('p', 't2Note', 'Ce sont les frais que vous avez payés, en dollars canadiens. Les frais lus chez Questrade sont en lecture seule.'));
+    }
+    m.render = function () { call('GET', '/api/trade2/fees').then(function (d) { D = d; failed = ''; paint(); }, function (e) { failed = e.message; paint(); }); };
+    paint(); m.render();
+  }
+  function openFeeForm(r) {
+    var edit = !!r, F = { date: edit ? r.date : todayIso(), amount: edit ? plain(r.amountCents / 100) : '', currency: edit ? r.currency : 'CAD', cat: edit ? r.category : '', rate: edit && r.currency === 'USD' && r.fxRate ? plain(r.fxRate) : '' }, rateBox = null;
+    return formWindow(edit ? 'Modifier les frais' : 'Nouveaux frais', function (box, refresh) {
+      var di = el('input'); di.type = 'date'; di.value = F.date; di.max = todayIso(); di.setAttribute('aria-label', 'Date'); di.addEventListener('input', function () { F.date = di.value; refresh(); }); box.appendChild(field('Date', di));
+      var a = input(F.amount, '0,00', 'decimal', 20); a.addEventListener('input', function () { F.amount = a.value; refresh(); }); box.appendChild(field('Montant', a));
+      box.appendChild(pick('Devise', [['CAD', 'Dollars canadiens'], ['USD', 'Dollars US']], function () { return F.currency; }, function (v) { F.currency = v; refresh(); }));
+      var c = input(F.cat, 'commission, change, autre…', null, 30); c.addEventListener('input', function () { F.cat = c.value; refresh(); }); box.appendChild(field('Catégorie (facultatif)', c));
+      rateBox = el('div'); rateBox.hidden = true;
+      var t = input(F.rate, '1,3500', 'decimal', 10); t.addEventListener('input', function () { F.rate = t.value; refresh(); }); rateBox.appendChild(field('Taux de change (facultatif)', t));
+      rateBox.appendChild(el('p', 't2Note', 'Le taux n’a pas pu être trouvé pour cette date. Indiquez-le vous-même (dollars canadiens pour 1 dollar US).')); box.appendChild(rateBox);
+      if (edit && F.rate) rateBox.hidden = false;
+    }, 'Enregistrer', function () {
+      if (!F.date) return 'Il manque la date'; if (!(toCents(F.amount) > 0)) return 'Il manque le montant';
+      if (F.currency === 'USD' && F.rate.trim() && !(parseNum(F.rate) > 0)) return 'Le taux est invalide'; return '';
+    }, function () {
+      var data = { date: F.date, amountCents: toCents(F.amount), currency: F.currency, category: F.cat.trim() || 'autre' };
+      if (F.currency === 'USD' && F.rate.trim()) data.fxRate = parseNum(F.rate);
+      var p = edit ? call('PUT', '/api/trade2/fees/' + r.id, data) : call('POST', '/api/trade2/fees', data);
+      return p.catch(function (e) { if (e.data && e.data.code === 'fx_unavailable' && rateBox) rateBox.hidden = false; throw e; });
     });
   }
 
