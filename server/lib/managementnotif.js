@@ -114,14 +114,15 @@ function planDue(doc, now, ctx) {
       // La Direction du groupe désigne les mêmes comptes que la Direction : aucun destinataire de plus, donc pas de second niveau (un seul envoi à la Direction).
       levels.forEach((lv) => {
         if (h < escDelay(doc, lv.k)) return;
+        if (h >= KEEP_DAYS * 24) return; // bloquée depuis plus longtemps que la mémoire des envois : pas de nouvelle escalade après la purge
         add('esc:' + t.id + ':' + lv.k + ':' + stamp, 'escalade', pick(doc, ctx, lv.uids, T_ESC), { task: t.l, key: 't' + t.id + '-' + short(lv.k) });
       });
     });
   }
 
-  // (c2) Incident signalé resté ouvert au-delà du délai d'escalade du niveau Direction : un seul rappel à la Direction (clé sans compte : identifiant d'incident).
+  // (c2) Incident signalé resté ouvert au-delà du délai d'escalade du niveau Direction : un seul rappel à la Direction (clé sans compte : identifiant d'incident) ; au-delà de KEEP_DAYS la clé est purgée, donc plus aucun rappel (jamais de rappel mensuel).
   if (afterHour(now, hrs[T_ESC])) {
-    list(doc.INC).filter(isObj).filter((x) => x.st === 'open' && !isNaN(Date.parse(x.at)) && (now.getTime() - Date.parse(x.at)) / 36e5 >= escDelay(doc, 'dir')).forEach((x) => {
+    list(doc.INC).filter(isObj).filter((x) => x.st === 'open' && !isNaN(Date.parse(x.at)) && (now.getTime() - Date.parse(x.at)) / 36e5 >= escDelay(doc, 'dir') && (now.getTime() - Date.parse(x.at)) / 864e5 < KEEP_DAYS).forEach((x) => {
       add('inc:' + x.id, 'incidentRappel', pick(doc, ctx, ctx.direction, T_ESC), { key: 'r' + short(x.id) });
     });
   }
