@@ -13,4 +13,4 @@ Captures (390 et 360 px, `captures/ui13-NN-<nom>-{390,360}.png`, produites par l
 - R57 [x] vouvoiement (« Ajoutez-le dans la fiche d’une position », « Pays (facultatif) », « que vous indiquez »). R58 [x] `textContent` uniquement (pays saisi posé par `el(..., text)` et `input.value`). R59 [x] aucun contour ajouté.
 - F1 [x] aucun onglet ajouté. F2 à F4 [x] sans objet. F5 [x] rien retiré.
 - AMF : faits seulement ; aucune valeur proposée à la place de l'utilisateur ; aucune source externe ; vues Devise et Pays absentes des vues d'expert.
-- Suivi : l'état de Trade 2 est tenu dans la ligne  de  (mise à jour dans ce diff) ;  est déjà à la limite de 40 lignes et n'a pas de ligne Trade, il sera mis à jour par la session coordinatrice avec la fusion.
+- Suivi : l'état de Trade 2 est tenu dans la ligne `trade2` de `docs/produit/file-attente.md` (mise à jour dans ce diff) ; `docs/produit/etat.md` est déjà à la limite de 40 lignes et n'a pas de ligne Trade, il sera mis à jour par la session coordinatrice avec la fusion.
