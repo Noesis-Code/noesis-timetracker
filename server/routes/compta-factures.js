@@ -200,20 +200,45 @@ router.post('/compta/factures/:id/courriel/envoyer', async (req, res) => {
 
 // ----- Factures récurrentes mensuelles (brouillons seulement, jamais d'envoi ni d'émission) : corps { invoiceId, day } ; day = entier 1 à 28 -----
 const dayOk = (v) => Number.isInteger(v) && v >= 1 && v <= 28;
+// T14 : fréquence { freq?, day?, dow?, month? } ; freq absent = mensuelle (jour du mois, comme avant). Validation stricte par fréquence, champs inconnus ou incohérents refusés.
+const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+function schedule(b) { // retourne { sch } ou { err }
+  const freq = b.freq === undefined ? 'mensuelle' : b.freq;
+  if (!rec.FREQS.includes(freq)) return { err: 'Fréquence invalide.' };
+  const has = (k) => b[k] !== undefined;
+  if (freq === 'hebdomadaire') {
+    if (!intIn(b.dow, 1, 7)) return { err: 'Le jour de la semaine doit être entre 1 (lundi) et 7 (dimanche).' };
+    if (has('day') || has('month')) return { err: 'Champs incohérents avec la fréquence.' };
+    return { sch: { freq, day: 1, dow: b.dow, month: null } };
+  }
+  if (has('dow')) return { err: 'Champs incohérents avec la fréquence.' };
+  if (!dayOk(b.day)) return { err: 'Le jour du mois doit être entre 1 et 28.' };
+  if (freq === 'mensuelle') return has('month') ? { err: 'Champs incohérents avec la fréquence.' } : { sch: { freq, day: b.day, dow: null, month: null } };
+  if (!intIn(b.month, 1, freq === 'trimestrielle' ? 3 : 12)) return { err: freq === 'trimestrielle' ? 'Le mois du trimestre doit être 1, 2 ou 3.' : 'Le mois doit être entre 1 et 12.' };
+  return { sch: { freq, day: b.day, dow: null, month: b.month } };
+}
+const onlyKeys = (b, ok) => Object.keys(b).every((k) => ok.includes(k));
 router.get('/compta/recurrentes', (req, res) => handle(res, () => rec.list(req.userId, req.aid)));
 router.post('/compta/recurrentes', (req, res) => {
   const b = req.body || {};
   if (!Number.isInteger(b.invoiceId) || b.invoiceId <= 0) return bad(res, 'Facture invalide.');
-  if (!dayOk(b.day)) return bad(res, 'Le jour du mois doit être entre 1 et 28.');
-  handle(res, () => rec.createFromInvoice(req.userId, req.aid, b.invoiceId, b.day));
+  if (!onlyKeys(b, ['activityId', 'invoiceId', 'freq', 'day', 'dow', 'month'])) return bad(res, 'Champ inconnu.');
+  const v = schedule(b); if (v.err) return bad(res, v.err);
+  handle(res, () => rec.createFromInvoice(req.userId, req.aid, b.invoiceId, v.sch));
 });
 router.patch('/compta/recurrentes/:id', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
-  const b = req.body || {}, hasA = b.active !== undefined, hasD = b.day !== undefined;
-  if (hasA === hasD) return bad(res, 'Indiquez soit active, soit day.');
-  if (hasA && typeof b.active !== 'boolean') return bad(res, 'État invalide.');
-  if (hasD && !dayOk(b.day)) return bad(res, 'Le jour du mois doit être entre 1 et 28.');
-  handle(res, () => (hasA ? rec.setActive(req.userId, req.aid, id, b.active) : rec.setDay(req.userId, req.aid, id, b.day)));
+  const b = req.body || {}, hasA = b.active !== undefined, hasF = b.freq !== undefined, hasD = b.day !== undefined;
+  if (!onlyKeys(b, ['activityId', 'active', 'freq', 'day', 'dow', 'month'])) return bad(res, 'Champ inconnu.');
+  if (hasA) {
+    if (hasF || hasD || b.dow !== undefined || b.month !== undefined) return bad(res, 'Indiquez soit active, soit la fréquence.');
+    if (typeof b.active !== 'boolean') return bad(res, 'État invalide.');
+    return handle(res, () => rec.setActive(req.userId, req.aid, id, b.active));
+  }
+  if (hasF) { const v = schedule(b); if (v.err) return bad(res, v.err); return handle(res, () => rec.setSchedule(req.userId, req.aid, id, v.sch, todayOf(req))); }
+  if (!hasD || b.dow !== undefined || b.month !== undefined) return bad(res, 'Indiquez soit active, soit day.');
+  if (!dayOk(b.day)) return bad(res, 'Le jour du mois doit être entre 1 et 28.');
+  handle(res, () => rec.setDay(req.userId, req.aid, id, b.day)); // day seul : change le jour du modèle (mensuel comme avant)
 });
 router.delete('/compta/recurrentes/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => rec.remove(req.userId, req.aid, id)); });
 

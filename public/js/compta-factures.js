@@ -104,7 +104,7 @@
         m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'facture'); }));
         var sent = el('p', 'comptaDetailSub'); m.body.appendChild(sent); showSent(d.id, sent);
       }
-      if (!RO && isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter chaque mois', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
+      if (!RO && isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter cette facture', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
       m.body.appendChild(msg);
       if (!RO && isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
         var del = btn('Supprimer le brouillon', 'cmpBtnDanger', function () {
@@ -198,17 +198,44 @@
     // ----- Détail d'une facture à payer : la fenêtre de détail d'une saisie (compta.js) : écriture, facture jointe, paiement daté -----
     function openAchat(id) { a.call('GET', url('achats/' + id)).then(function (v) { a.openDetail(v); }, function () { /* achat introuvable : rien */ }); }
 
-    // ----- Facture récurrente : seulement le jour du mois ; chaque mois, un BROUILLON est créé (rien n'est envoyé ni émis) -----
+    // ----- Facture récurrente : fréquence (semaine, mois, trimestre, année) puis ses champs ; à chaque période, un BROUILLON est créé (rien n'est envoyé ni émis) -----
+    var DOWS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'], NTH = ['1er', '2e', '3e'];
+    function sel(list, val, off) { var s = el('select'); list.forEach(function (t, i) { var o = el('option', null, tr(t)); o.value = String(i + (off || 0)); s.appendChild(o); }); s.value = String(val); return s; }
+    function freqText(r) {
+      var d = r.day, f = r.freq || 'mensuelle';
+      if (f === 'hebdomadaire') return tr('Chaque') + ' ' + tr(DOWS[(r.dow || 1) - 1]);
+      if (f === 'trimestrielle') return tr('Le') + ' ' + d + ' ' + tr('du') + ' ' + tr(NTH[(r.month || 1) - 1]) + ' ' + tr('mois de chaque trimestre');
+      if (f === 'annuelle') return tr('Le') + ' ' + d + ' ' + tr(MONTHS[(r.month || 1) - 1]) + ' ' + tr('de chaque année');
+      return tr('Le') + ' ' + d + ' ' + tr('de chaque mois');
+    }
     function openRepeat(d) {
-      var m = a.modal(tr('Répéter chaque mois')), msg = el('p', 'msg comptaMsg'), di = input(String(Math.min(28, Number(a.todayIso().slice(8)))), 2, 'numeric');
-      m.body.appendChild(el('p', 'comptaDetailSub', tr('Un brouillon sera créé chaque mois, à vérifier et à émettre par vous : rien n’est envoyé.')));
-      m.body.appendChild(field('Jour du mois (1 à 28)', di)); m.body.appendChild(msg);
+      var m = a.modal(tr('Répéter cette facture')), msg = el('p', 'msg comptaMsg'), fq = 'mensuelle', di = input(String(Math.min(28, Number(a.todayIso().slice(8)))), 2, 'numeric');
+      var dw = sel(DOWS, 0, 1), ms = sel(MONTHS, Number(a.todayIso().slice(5, 7)), 0), mq = sel(NTH, 0, 1), fields = el('div'), seg0 = el('div', 'comptaFiltersScroll');
+      dw.value = '1'; ms.value = String(Number(a.todayIso().slice(5, 7)) - 1); mq.value = '1';
+      m.body.appendChild(el('p', 'comptaDetailSub', tr('Un brouillon sera créé à chaque période, à vérifier et à émettre par vous : rien n’est envoyé.')));
+      m.body.appendChild(seg0); m.body.appendChild(fields); m.body.appendChild(msg);
+      function paintF() {
+        seg0.textContent = ''; seg0.appendChild(seg([['hebdomadaire', 'Chaque semaine'], ['mensuelle', 'Chaque mois'], ['trimestrielle', 'Chaque trimestre'], ['annuelle', 'Chaque année']], function () { return fq; }, function (v) { fq = v; msg.textContent = ''; paintF(); }));
+        fields.textContent = '';
+        if (fq === 'hebdomadaire') fields.appendChild(field('Jour de la semaine', dw));
+        if (fq === 'annuelle') fields.appendChild(field('Mois', ms));
+        if (fq === 'trimestrielle') fields.appendChild(field('Mois du trimestre', mq));
+        if (fq !== 'hebdomadaire') fields.appendChild(field('Jour du mois (1 à 28)', di));
+      }
+      paintF();
       var save = el('button', 'cmpBtn', tr('Enregistrer')); save.type = 'button'; m.body.appendChild(save); TMT.ui.dockEnregistrer(save, m.veil);
       save.addEventListener('click', function () {
-        var n = /^\d{1,2}$/.test(di.value.trim()) ? Number(di.value.trim()) : 0;
-        if (n < 1 || n > 28) { msg.textContent = tr('Le jour du mois doit être entre 1 et 28.'); return; }
+        var body = { activityId: F.act, invoiceId: d.id, freq: fq };
+        if (fq === 'hebdomadaire') body.dow = Number(dw.value);
+        else {
+          var n = /^\d{1,2}$/.test(di.value.trim()) ? Number(di.value.trim()) : 0;
+          if (n < 1 || n > 28) { msg.textContent = tr('Le jour du mois doit être entre 1 et 28.'); msg.scrollIntoView({ block: 'nearest' }); return; }
+          body.day = n;
+          if (fq === 'trimestrielle') body.month = Number(mq.value);
+          if (fq === 'annuelle') body.month = Number(ms.value) + 1;
+        }
         save.disabled = true;
-        a.call('POST', '/api/compta/recurrentes', { activityId: F.act, invoiceId: d.id, day: n }).then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; save.disabled = false; });
+        a.call('POST', '/api/compta/recurrentes', body).then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; msg.scrollIntoView({ block: 'nearest' }); save.disabled = false; });
       });
     }
     function openRecurrentes() {
@@ -218,7 +245,7 @@
         rows.forEach(function (r) {
           var card = el('div', 'comptaList cmpGlass'), row = el('div', 'comptaLine cmpSepRow'), left = el('span', 'comptaLineMain');
           left.appendChild(el('b', null, r.clientName));
-          left.appendChild(el('span', 'comptaLineSub', tr('Le') + ' ' + r.day + ' ' + tr('de chaque mois') + (r.active ? '' : ' · ' + tr('en pause'))));
+          left.appendChild(el('span', 'comptaLineSub', freqText(r) + (r.active ? '' : ' · ' + tr('en pause'))));
           row.appendChild(left); row.appendChild(el('span', 'comptaAmount', a.money(r.total))); card.appendChild(row); m.body.appendChild(card);
           m.body.appendChild(btn(r.active ? 'Pause' : 'Reprendre', 'cmpBtnIdle', function () {
             a.call('PATCH', '/api/compta/recurrentes/' + r.id + '?activityId=' + encodeURIComponent(F.act), { activityId: F.act, active: !r.active }).then(function () { m.close(); refresh(); openRecurrentes(); }, function (er) { msg.textContent = er.message; });
