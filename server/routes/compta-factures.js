@@ -8,11 +8,12 @@ const c = require('../lib/compta');
 const f = require('../lib/compta-factures');
 const cn = require('../lib/compta-credit');
 const rec = require('../lib/compta-recurrentes');
+const tps = require('../lib/compta-temps');
 const mailer = require('../lib/compta-courriel');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
-router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes', '/compta/courriel', '/compta/notes-credit'], base.guard);
+router.use(['/compta/clients', '/compta/factures', '/compta/soumissions', '/compta/mentions', '/compta/rapport-jour', '/compta/recurrentes', '/compta/courriel', '/compta/notes-credit', '/compta/temps-facturable'], base.guard);
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
 const handle = (res, fn) => {
@@ -86,6 +87,29 @@ const page = (res, html) => { res.set('Cache-Control', 'no-store'); res.type('ht
 const todayOf = (req) => { const h = req.query.testToday; return process.env.NODE_ENV === 'test' && c.isDate(h) ? h : undefined; };
 router.get('/compta/factures', (req, res) => handle(res, () => { if (!req.readOnly) rec.generate(req.userId, req.aid, todayOf(req)); /* T07 : un invité en lecture seule ne déclenche aucune écriture */ return f.listDocs(req.userId, req.aid, 'inv'); }));
 router.post('/compta/factures', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'inv', b)); });
+// ----- T12 : facture à partir du temps (le temps du chrono est lu, jamais écrit ; un invité en lecture seule ne voit pas le temps du propriétaire : 403) -----
+const strictDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && c.isDate(v);
+router.get('/compta/temps-facturable', (req, res) => {
+  if (req.readOnly) return res.status(403).json({ error: 'Accès en lecture seule : cette action est réservée au propriétaire de la comptabilité.', code: 'compta_lecture_seule' });
+  if (!strictDate(req.query.from) || !strictDate(req.query.to)) return bad(res, 'Période invalide.');
+  handle(res, () => tps.list(req.userId, req.aid, req.query.from, req.query.to));
+});
+router.post('/compta/factures/depuis-temps', (req, res) => {
+  const b = req.body || {}, err = (m) => bad(res, m);
+  if (!Number.isInteger(b.clientId) || b.clientId <= 0) return err('Choisissez un client.');
+  if (!strictDate(b.from) || !strictDate(b.to)) return err('Période invalide.');
+  if (!Number.isInteger(b.rate) || b.rate <= 0 || b.rate > c.MAX_CENTS) return err('Taux horaire invalide (supérieur à 0).');
+  if (!c.TAX_MODES.includes(b.taxMode)) return err('Taxes invalides.');
+  if (b.groupBy !== 'jour' && b.groupBy !== 'tout') return err('Regroupement invalide.');
+  const date = b.date === undefined ? c.today() : b.date, dueDate = b.dueDate === undefined ? null : b.dueDate;
+  if (!strictDate(date) || (dueDate !== null && !strictDate(dueDate))) return err('Date invalide.');
+  const due = dueDate === null ? (() => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 30); return d.toISOString().slice(0, 10); })() : dueDate;
+  if (due < date) return err('L’échéance ne peut pas précéder la date.');
+  const ids = b.timeEntryIds;
+  if (!Array.isArray(ids) || !ids.length) return err('Cochez au moins une heure à facturer.');
+  if (ids.length > tps.MAX_IDS || ids.some((i) => !Number.isInteger(i) || i <= 0) || new Set(ids).size !== ids.length) return err('Heures invalides.');
+  handle(res, () => tps.createDraft(req.userId, req.aid, { clientId: b.clientId, from: b.from, to: b.to, rate: b.rate, taxMode: b.taxMode, groupBy: b.groupBy, date, dueDate: due, timeEntryIds: ids }));
+});
 router.get('/compta/factures/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.docView(f.loadDoc(req.userId, req.aid, id, 'inv'), true)); });
 router.put('/compta/factures/:id', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');

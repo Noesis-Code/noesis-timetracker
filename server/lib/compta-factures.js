@@ -275,6 +275,7 @@ function cancelInvoice(userId, aid, id) {
     c.activePayments(userId, aid, d.entryId).forEach((p) => c.cancelOne(userId, aid, c.loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     c.cancelOne(userId, aid, c.loadEntry(userId, aid, d.entryId));
     db.prepare('UPDATE compta_docs SET status = ? WHERE id = ?').run('annulee', id);
+    require('./compta-temps').release(id); // T12 : les heures du chrono facturées par cette facture redeviennent proposables (une note de crédit n'en libère aucune)
     return docView(loadDoc(userId, aid, id, 'inv'));
   });
 }

@@ -397,6 +397,7 @@ function buildUserExport(userId) {
     courrielReglages: has('compta_courriel_reglages') ? rows('SELECT activityId, fromEmail, fromName, replyTo, signature, bccSelf, provider FROM compta_courriel_reglages WHERE userId = ?', userId) : [],
     courrielJournal: has('compta_courriel_journal') ? rows('SELECT id, activityId, docId, kind, recipient, subject, provider, status, messageId, createdAt FROM compta_courriel_journal WHERE userId = ? ORDER BY id', userId) : [],
     // Budget et prévisions (lot 9) : budget par catégorie et par mois, marques fixe / variable des charges (les prévisions sont calculées à la volée, jamais stockées).
+    billedTime: has('compta_billed_time') ? rows('SELECT id, activityId, timeEntryId, docId, createdAt FROM compta_billed_time WHERE userId = ? ORDER BY id', userId) : [], // T12 : heures du chrono déjà facturées (lien entrée de temps -> brouillon/facture)
     recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],
     budgets: has('compta_budgets') ? rows('SELECT activityId, month, account, cents FROM compta_budgets WHERE userId = ? ORDER BY activityId, month, account', userId) : [],
     accounts: has('compta_accounts') ? rows('SELECT activityId, number, name, type, hidden, createdAt FROM compta_accounts WHERE userId = ? ORDER BY activityId, number', userId) : [], // plan comptable personnalisé (T02)
