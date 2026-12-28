@@ -448,6 +448,11 @@
     hits = [];
     // Axe : seulement de petits traits (longs pour les années, courts pour les périodes), alignés sur leur date.
     var ty0 = new Date((st.today + trr - span) * DAY).getUTCFullYear() - 1, ty1 = new Date((st.today + trr) * DAY).getUTCFullYear() + 1;
+    if (modAx()) { // AXE D'UN MODÈLE (Lignes) : UNE seule fréquence d'axe, aucune graduation intermédiaire. Jour : le 1er jour de chaque semaine (numéro du jour dans l'année) ; Semaine : la 1re semaine de chaque période ; Période et Année : le début de chaque année
+      var put = function (jj, lab, big) { var gx = pos(jj); if (gx <= pL + 4 || gx >= xR - 2) return; o += '<line class="otTk" x1="' + gx + '" y1="' + tk + '" x2="' + gx + '" y2="' + (tk + (big ? 9 : 5)) + '" opacity="' + (big ? .7 : .5) + '"/>'; if (gx > pL + 8 && gx < xR - 10) o += '<text class="' + (big ? 'otTx' : 'otTl') + '" x="' + gx + '" y="' + (yb + 4) + '" font-size="' + (big ? 12 : 10) + '" text-anchor="middle">' + esc(lab) + '</text>'; };
+      if (st.scale === 'J') { var tw = (st.today + Math.floor(trr - span) - 7) * DAY; tw -= ((new Date(tw).getUTCDay() + 6) % 7) * DAY; for (var kw0 = 0; kw0 < 400 && tw <= (st.today + trr + 7) * DAY; kw0++, tw += 7 * DAY) { var dw = new Date(tw); put(offOf(tw), String(Math.floor((tw - Date.UTC(dw.getUTCFullYear(), 0, 1)) / DAY) + 1), false); } }
+      else for (var ym = ty0; ym <= ty1; ym++) { var jm = offOf(anchor(ym)); if (st.scale === 'S') { for (var pm = 0; pm < 13; pm++) put(jm + pm * 28, 'S' + (1 + 4 * pm), false); } else put(jm, (axUnit() * pxD > 44 ? String(ym) : '’' + String(ym).slice(2)), true); }
+    } else
     for (var y = ty0; y <= ty1; y++) {
       var j = offOf(anchor(y)), jn = offOf(anchor(y + 1)), x = pos(j), yw = (jn - j) * pxD, big = y % 5 === 0;
       if (x > pL + 8 && x < xR - 4) {
@@ -468,6 +473,7 @@
     var dLo = trr - span, dHi = trr, yTx = []; for (var yy2 = ty0; yy2 <= ty1; yy2++) { var yx = pos(offOf(anchor(yy2))); if (yx > pL && yx < xR) yTx.push(yx); }
     var nearY = function (cx2) { for (var q2 = 0; q2 < yTx.length; q2++) if (Math.abs(cx2 - yTx[q2]) < 17) return true; return false; };
     var fin = st.scale === 'J' ? 3 : st.scale === 'S' ? 2 : 1, daA = fin > 2 ? cl((pxD - 12) / 6, 0, 1) : 0, weA = cl((7 * pxD - 14) / 8, 0, 1), wkA = 0, moA = st.scale === 'J' ? cl((30 * pxD - 24) / 10, 0, 1) * (1 - daA) : 0, /* jamais de repère plus fin que la fréquence choisie : Période n'affiche pas les semaines, on écarte seulement les périodes */ lgA = 'fr'; try { lgA = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
+    if (modAx()) { daA = 0; weA = 0; wkA = 0; moA = 0; } // l'axe d'un modèle n'a aucun repère plus fin
     if (moA > 0) { // mois : le 1er de chaque mois, nom court (janvier cède la place à l'année)
       var mt = new Date((st.today + Math.floor(dLo) - 31) * DAY); mt = Date.UTC(mt.getUTCFullYear(), mt.getUTCMonth(), 1);
       for (var km = 0; km < 120 && mt <= (st.today + dHi + 31) * DAY; km++) {
@@ -623,8 +629,11 @@
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
+  function modAx() { return !!(st.model && isCH() && st.cstyle !== 'B'); } // axe des modèles en Lignes : nouvelle règle d'axe (Chrono et Barres inchangés)
+  var AXU = { J: 7, S: 28, P: 365.25, A: 365.25 }; // jours entre deux graduations : semaine, période, année
+  function axUnit() { return AXU[st.scale] || 7; }
   var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
-  function clampLs(v) { var b = st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
+  function clampLs(v) { var b = modAx() ? [2 * axUnit(), Math.max(2 * axUnit() + 1, axUnit() * (geo && geo.Lm ? geo.Lm : 280) / 36)] : st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* modèle en Lignes : zoom avant bloqué à 2 graduations, dézoom bloqué quand elles se touchent (< 36 px) */  /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
