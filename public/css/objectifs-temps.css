@@ -201,6 +201,12 @@ select.otModIn { appearance: none; -webkit-appearance: none; }
 .otLg i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
 /* Bibliothèque (22 déc. 2026) : la feuille des variables et des modèles monte aux 3/4 de l'écran (exception à R13, comme la feuille Mesures) ; le N de Noèsis flotte au-dessus d'elle, seulement ici. */
+.otBibN { position: relative; flex: none; margin-left: auto; z-index: 2; display: flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility 0s .2s; align-items: center; justify-content: center; width: var(--bar-h, 52px); height: var(--bar-h, 52px); padding: 0; border: 1px solid transparent; border-radius: 50%; background: var(--glass-bg); color: var(--text); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); cursor: pointer; }
+.otBibN.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s ease, visibility 0s; } /* les boutons du bas changent sans animation de hauteur : simple fondu */
+.otBibNIc { display: block; width: 100%; height: 100%; }
+.otBibNIc svg { width: 100%; height: 100%; }
+:root.otBibOpen #noesisDiscussion:not(#dnA):not(#dnB):not(#dnC):not(#dnD):not(#dnE) { z-index: 210; } /* la discussion s'ouvre au-dessus de la Bibliothèque */
+.otBibN.dis { display: none; }
 /* Modèle : tableau variables × scénarios et une phrase par scénario */
 
 /* Maquette v4 option C (22 déc. 2026) : rangée [+] [Analyse | Modèle] [lettre de fréquence] [N] ; la feuille s'arrête au-dessus de la barre, qui reste visible et touchable ; le N ouvre la discussion au-dessus de la feuille. */

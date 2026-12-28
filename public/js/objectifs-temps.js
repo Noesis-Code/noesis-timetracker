@@ -334,8 +334,14 @@
     i.addEventListener('input', function () { var v = parseFloat(i.value.replace(/\s/g, '').replace(',', '.')); if (isFinite(v)) set(v); }); i.addEventListener('change', fin);
     f.appendChild(el('span', null, lab)); f.appendChild(i); if (unit) f.appendChild(el('span', 'otCrU', unit)); return f;
   }
+  var tgBtn = null;
+  function placeTg() { // ✕ rouge officielle cerclée (R32) à gauche de la cible choisie
+    if (!tgBtn || !plot) return; var h = null; (st.tgHits || []).forEach(function (q) { if (q.id === st.tgSel) h = q; });
+    if (!h || !revAny() || st.cstyle === 'B') { tgBtn.classList.add('hidden'); return; }
+    tgBtn.classList.remove('hidden'); tgBtn.style.left = (geo.pL != null ? geo.pL : 6) + 4 + 'px'; tgBtn.style.top = Math.round(h.y - 6) + 'px';
+  }
   function placeCross() { // l'édition de la valeur : s'ouvre en touchant la petite cellule blanche de la croix ; période et valeur sont lues dans la croix elle-même (date à l'axe, valeur en haut et sur l'axe Y)
-    revBtn(); if (!crBar) return;
+    revBtn(); placeTg(); if (!crBar) return;
     var p = st.crossPt, on = !!(st.crEdit && p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && isCH() && revM());
     if (!on) { crBar.classList.add('hidden'); crKey = ''; return; }
     var m = revM(), x = revSrc(), ed = !!(x && String(x.id) === String(p.lid)), td = st.today, j = td + p.d, r = m.donnees.revenu, u = modUnit();
@@ -375,13 +381,13 @@
     tipEl.style.left = Math.round(best.x) + 'px'; tipEl.style.top = Math.round(best.y) + 'px';
   }
   function crossMod(c) { // grande croix de repérage d'une courbe de modèle : sa hauteur est celle de la courbe choisie ; période et valeur sont affichées en haut (placeCross)
-    var cr = st.cross, k = -1; c.L2.forEach(function (Lk, i) { if (Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null;
+    var cr = st.cross, k = -1; c.L2.forEach(function (Lk, i) { if (Lk.L.rvId === cr.lid) k = i; }); st.crossPt = null; st.crCell = null; st.crYTag = null;
     if (k < 0 || !c.L2[k].L.fn || !c.L2[k].L.pr.length) return '';
     var L = c.L2[k].L; cr.d = Math.min(cr.d, L.pr[L.pr.length - 1].d); var v = L.fn(st.today + cr.d), x = c.pos(cr.d), y = c.yS(v);
     st.crossPt = { x: x, y: y, d: cr.d, v: v, lid: cr.lid };
     if (x < c.pL || x > c.xR) return '';
     var u = modUnit(), vt = hh(v) + (u ? ' ' + u : ''), vw = vt.length * 6.6 + 20, vx = cl(x - vw / 2, c.pL + 2, c.xR - vw - 2), dl = chLabel(cr.d + (CHHALF[st.scale] || 0)), dw = dl.length * 6 + 14, dx = cl(x, c.pL + dw / 2, c.W - dw / 2), wT = c.W - c.xR - 2, ty = cl(y, 12, c.Lc - 8);
-    st.crCell = { x: vx, y: 0, w: vw, h: 44 };
+    st.crCell = { x: vx, y: 0, w: vw, h: 44 }; st.crYTag = wT > 12 ? { x: c.xR, y: ty, v: v } : null;
     return '<line class="otCross" x1="' + x + '" y1="4" x2="' + x + '" y2="' + c.Lc + '"/><line class="otCross" x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '"/><circle class="otCrDot" cx="' + x + '" cy="' + y + '" r="3" style="fill:' + esc(L.color || '') + '"/>' +
       '<rect class="otCrTag" x="' + vx + '" y="4" width="' + vw + '" height="20" rx="6"/><text class="otCrTxt" x="' + (vx + vw / 2) + '" y="17.5" font-size="11" font-weight="700" text-anchor="middle">' + esc(vt) + '</text>' +
       (wT > 12 ? '<rect class="otCrTag" x="' + (c.xR + 2) + '" y="' + (ty - 8) + '" width="' + wT + '" height="16" rx="4"/><text class="otCrTxt" x="' + (c.xR + 2 + wT / 2) + '" y="' + (ty + 3.5) + '" font-size="10" text-anchor="middle">' + esc(hh(v)) + '</text>' : '') +
@@ -624,7 +630,7 @@
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
-    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0, xc = null; // cr : réticule en cours de déplacement
+    var ptr = {}, d0 = 0, s0 = 0, tap = null, mode = '', pa = null, lastT = 0, cr = false, crTm = 0, xc = null, tgPend = null; // cr : réticule en cours de déplacement
     function n() { return Object.keys(ptr).length; }
     function dist() { var k = Object.keys(ptr); return Math.hypot(ptr[k[0]].x - ptr[k[1]].x, ptr[k[0]].y - ptr[k[1]].y) + 12; }
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
@@ -633,6 +639,7 @@
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true }); // le geste ne fait jamais passer à la page voisine (pager R20)
     plot.addEventListener('pointerdown', function (e) {
       var rp0 = rect(); closeBand(); // toucher le tracé referme la barre de puces
+      if (tgYHit(e.clientX - rp0.left, e.clientY - rp0.top)) { tgPend = { x: e.clientX, y: e.clientY }; return; }
       if (cellHit(e.clientX - rp0.left, e.clientY - rp0.top)) { st.crEdit = true; crKey = ''; kick(); return; }
       if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; xc = { fx: e.clientX - rp0.left, cx: st.crossPt.x, moved: false }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix de repérage : glisser en touchant un peu à côté la déplace le long de sa courbe
       if (st.cross && !st.cross.mod) { st.cross = null; schedule(); } // un nouveau toucher retire le réticule (celui des modèles se retire en touchant à côté d'une courbe)
@@ -678,7 +685,7 @@
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
       kick();
     }
-    plot.addEventListener('pointerup', function (e) { up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
+    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; kick(); } } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, false); });
     plot.addEventListener('wheel', function (e) { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.tr += e.deltaX / geo.Lm * Math.exp(st.ls); st.ttr = null; vel = 0; kick(); return; } if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
@@ -792,10 +799,10 @@
     sheet.addEventListener('focusin', function (e) { var t = e.target; if (!/^(INPUT|TEXTAREA)$/.test(t.tagName)) return; [0, 250, 500, 800].forEach(function (d) { window.setTimeout(function () { if (document.activeElement === t) kbPlace(t); }, d); }); });
   }
   function showSheet(kind, title, nodes, foot) {
-    buildSheet(); closeBand(); if (kind !== 'n') discReset();
+    buildSheet(); closeBand(); if (kind !== 'n' && !(disc && disc.open && disc.mode === 'lib' && (kind === 'par' || kind === 'mod'))) discReset();
     var keep = st.sheet === kind ? shBody.scrollTop : 0;
     st.sheet = kind; sheet.classList.toggle('otActSheet', kind === 'act' || ((kind === 'par' || kind === 'time') && st.mode !== 'P')); sheet.classList.toggle('otSrchSheet', kind === 'act' || kind === 'par'); shTitle.classList.remove('otTitleSearch'); shTitle.textContent = title; shBody.textContent = ''; shFoot.textContent = '';
-    var bib = kind === 'par' || kind === 'mod'; sheet.classList.toggle('otBib', bib || kind === 'n'); if (!bib) bibBar(null); // la Bibliothèque et la page du N montent aux 3/4 de l'écran ; le N n'est PAS dans la Bibliothèque
+    var bib = kind === 'par' || kind === 'mod' || kind === 'rev'; sheet.classList.toggle('otBib', bib || kind === 'n'); if (!bib) bibBar(null); bibN(bib); // la Bibliothèque (et la page d'un modèle) monte aux 3/4 de l'écran et porte le N de la Discussion seule ; le N de la barre des volets (page Graphique) a, lui, Discussion | Réglages
     dim.classList.toggle('otDimClear', kind === 'mod'); // modèles : le graphique reste lisible derrière la feuille (chaque frappe le redessine)
     nodes.forEach(function (n) { shBody.appendChild(n); }); if (bib) shBody.appendChild(bibDock()); (foot || []).forEach(function (n) { shFoot.appendChild(n); });
     shFoot.classList.toggle('hidden', !foot || !foot.length);
@@ -811,45 +818,75 @@
     if (check === 'plus') bibBarEl.appendChild(el('b', null, '+'));
     bibBarEl.appendChild(el('span', null, label)); bibBarEl.onclick = fn;
   }
-  function closeAll() { discReset(); st.sheet = ''; bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
-  // Le N (barre des volets) ouvre la Discussion SEULE, dans une feuille ; à sa droite, seulement les réglages du graphique (pendant la modification d'un modèle). Le N n'est jamais dans la Bibliothèque.
+  function closeAll() { discReset(); st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
+  var bibNEl = null;
+  function bibN(on) { // N de la Discussion DANS la Bibliothèque (tel qu'avant le 27 déc.) : flottant au-dessus d'elle, la Discussion seule, aucun réglage du graphique ; même icône que la barre des volets
+    if (on && !bibNEl) {
+      bibNEl = el('button', 'otBibN'); bibNEl.type = 'button'; bibNEl.setAttribute('aria-label', tr('Noèsis'));
+      var src = document.getElementById('tabbarAi'), ic = src && src.querySelector('svg'); if (ic) { var w = el('span', 'otBibNIc'); w.innerHTML = ic.outerHTML.split('tabAiHole').join('bibAiHole'); bibNEl.appendChild(w); }
+      bibNEl.addEventListener('click', function () { discToggle(); }); bibDock().appendChild(bibNEl);
+    }
+    if (bibNEl) bibNEl.classList.toggle('on', !!on); document.documentElement.classList.toggle('otBibOpen', !!on);
+  }
+  // Deux N distincts. (A) dans la Bibliothèque : glisse vers la Discussion seule, points Modèles | Discussion. (B) N de la barre des volets sur le Graphique : Discussion | Réglages (la courbe choisie).
   var disc = null;
-  function discHead(p) { // barre du haut : le sélecteur de discussion (page 0) ou le titre des réglages (page 1)
+  function discBuild(mode, names) { // crée (une fois) la coque et refait les points du mode demandé
+    if (!disc) { disc = { open: false, page: 0, busy: false, mode: mode, reg: el('div', 'otDiscPage otRegPage hidden'), host: el('div', 'otDiscPage hidden'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.reg); disc.reg.appendChild(el('div', 'otRev')); sheet.appendChild(disc.dotBox); }
+    disc.mode = mode; disc.dotBox.textContent = ''; disc.dots = [];
+    names.forEach(function (n, k) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(n)); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { if (disc.mode === 'lib' || k === 0 || revAny()) discSlide(k); }); disc.dotBox.appendChild(d); disc.dots.push(d); });
+    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > (disc.mode === 'lib' ? 1 : (revAny() ? 1 : 0))) return null; return { cur: pageEl(disc.page), nb: pageEl(t), host: sheet, commit: function () { discSet(t); } }; } }); }
+  }
+  function discHead(p) { // barre du haut : (A) la recherche des modèles ou le sélecteur de discussion ; (B) le sélecteur de discussion ou le titre des réglages
     if (!disc || !disc.open) return; disc.page = p;
+    if (disc.mode === 'lib') { if (p === 1 && !disc.saved) disc.saved = [].slice.call(shTitle.childNodes); } // l'en-tête de la page de gauche (recherche ou nom du modèle) est gardé tel quel
     while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
-    if (p === 0) shTitle.appendChild(disc.tag); else shTitle.appendChild(el('span', 'otRegTitle', tr('Réglages du graphique')));
+    if (disc.mode === 'lib') { if (p === 1) shTitle.appendChild(disc.tag); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; } }
+    else if (p === 0) shTitle.appendChild(disc.tag); else shTitle.appendChild(el('span', 'otRegTitle', tr('Réglages du graphique')));
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
   }
-  function openN() {
+  function discToggle() { // (A) le N de la Bibliothèque : glisse vers la Discussion ; on revient par le balayage inverse ou le point ; retoucher le N (page de gauche) ferme
+    if (!TMT.discussionNoesis || !sheet || (st.sheet !== 'par' && st.sheet !== 'mod' && st.sheet !== 'rev')) return;
+    if (disc && disc.open && disc.mode === 'n') discReset();
+    discBuild('lib', ['Modèles', 'Discussion']);
+    if (disc.open && disc.page === 0) { discReset(); return; }
+    if (!disc.open) { disc.open = true; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.dotBox.classList.remove('hidden'); disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === 0); }); }
+    discSlide(1);
+  }
+  function openN() { // (B) le N de la barre des volets, sur le Graphique
     if (!TMT.discussionNoesis) return;
+    if (st.sheet === 'par' || st.sheet === 'mod' || st.sheet === 'rev') return; // dans la Bibliothèque, le N est celui de la Bibliothèque
     if (st.sheet === 'n') { closeSheet(); return; }
     showSheet('n', '', [], null); shBody.classList.add('hidden');
-    if (!disc) { disc = { open: false, page: 0, busy: false, reg: el('div', 'otDiscPage otRegPage hidden'), host: el('div', 'otDiscPage'), dotBox: el('div', 'otDiscDots hidden'), dots: [], tag: null, bound: false }; sheet.appendChild(disc.host); sheet.appendChild(disc.reg); disc.reg.appendChild(el('div', 'otRev')); sheet.appendChild(disc.dotBox);
-      [['Discussion', 0], ['Réglages', 1]].forEach(function (c) { var d = el('button', 'goalsDotBtn'); d.type = 'button'; d.setAttribute('aria-label', tr(c[0])); d.appendChild(el('span', 'goalsDot')); d.addEventListener('click', function () { if (c[1] === 0 || revM()) discSlide(c[1]); }); disc.dotBox.appendChild(d); disc.dots.push(d); }); }
-    disc.open = true; disc.page = 0; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.host.classList.remove('hidden'); disc.reg.classList.add('hidden'); disc.dotBox.classList.toggle('hidden', !revM()); // les points n'existent que s'il y a une page à droite
-    if (!disc.bound && TMT.slidePager) { disc.bound = true; TMT.slidePager({ zone: sheet, neighbor: function (dir) { if (!disc.open || disc.busy) return null; var t = disc.page + dir; if (t < 0 || t > (revM() ? 1 : 0)) return null; return { cur: pageEl(disc.page), nb: pageEl(t), host: sheet, commit: function () { discSet(t); } }; } }); }
+    discBuild('n', ['Discussion', 'Réglages']);
+    disc.open = true; disc.page = 0; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.host.classList.remove('hidden'); disc.reg.classList.add('hidden'); disc.dotBox.classList.toggle('hidden', !revAny()); // les points n'existent que s'il y a une page à droite
     discHead(0);
   }
-  function pageEl(p) { return p === 1 ? disc.reg : disc.host; }
-  function discSet(p) { disc.host.classList.toggle('hidden', p !== 0); disc.reg.classList.toggle('hidden', p !== 1); discHead(p); if (p === 1) { revPanel(); bibBar(tr('Enregistrer'), false, revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); revBtn(); } else if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); bibBar(null); } }
+  function pageEl(p) { return disc.mode === 'lib' ? (p ? disc.host : shBody) : (p === 1 ? disc.reg : disc.host); }
+  function regFill() { // page Réglages (B) : le MÊME éditeur que la page de modification d'un modèle ; sans courbe choisie, une invitation
+    var box = disc.reg.firstChild; revPanel();
+    if (!revM()) { box.classList.remove('hidden'); box.textContent = ''; box.appendChild(el('p', 'otNote', tr('Choisis une courbe sur le graphique : un seul modèle à la fois.'))); }
+  }
+  function discSet(p) {
+    if (disc.mode === 'lib') { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); return; }
+    disc.host.classList.toggle('hidden', p !== 0); disc.reg.classList.toggle('hidden', p !== 1); discHead(p);
+    if (p === 1) { regFill(); if (revM()) { bibBar(tr('Enregistrer'), false, revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); revBtn(); } } else if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); bibBar(null); }
+  }
   function discSlide(p) { // même glissement que le balayage de l'app : les deux pages se déplacent ensemble
     if (!disc || !disc.open || disc.busy || p === disc.page) return;
     var cur = pageEl(disc.page), nb = pageEl(p), dir = p > disc.page ? 1 : -1, cr = cur.getBoundingClientRect(), hr = sheet.getBoundingClientRect(), w = cr.width + 16, ease = 'transform .28s cubic-bezier(.22,.8,.3,1)';
     disc.busy = true; nb.classList.remove('hidden');
-    var btns = []; // « Afficher » et le N font partie de la page des Modèles : ils glissent avec elle
-    btns.forEach(function (b) { if (p === 0) b.classList.remove('dis'); b.style.transition = 'none'; b.style.transform = p === 0 ? 'translateX(' + dir * w + 'px)' : 'translateX(0)'; });
     nb.style.cssText += ';position:absolute;left:' + (cr.left - hr.left) + 'px;top:' + (cr.top - hr.top) + 'px;width:' + cr.width + 'px;height:' + cr.height + 'px;pointer-events:none;transform:translateX(' + dir * w + 'px);';
     sheet.style.overflowX = 'hidden'; void nb.offsetWidth;
-    void sheet.offsetWidth; btns.forEach(function (b) { b.style.transition = ease; b.style.transform = p === 0 ? 'translateX(0)' : 'translateX(' + (-dir * w) + 'px)'; });
+    void sheet.offsetWidth;
     cur.style.transition = ease; nb.style.transition = ease; cur.style.transform = 'translateX(' + (-dir * w) + 'px)'; nb.style.transform = 'translateX(0)';
     window.setTimeout(function () {
       [cur, nb].forEach(function (v) { v.style.transition = ''; v.style.transform = ''; }); ['position', 'left', 'top', 'width', 'height', 'pointerEvents'].forEach(function (k) { nb.style[k] = ''; });
-      sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p); btns.forEach(function (b) { b.style.transition = ''; b.style.transform = ''; });
+      sheet.style.overflowX = ''; cur.classList.add('hidden'); disc.busy = false; discSet(p);
     }, 300);
   }
-  function discReset() { if (disc && disc.open) { disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
+  function discReset() { if (disc && disc.open) { if (disc.mode === 'lib' && disc.page === 1 && disc.saved) { disc.page = 0; discHead(0); } disc.open = false; disc.page = 0; disc.dotBox.classList.add('hidden'); disc.host.classList.add('hidden'); disc.reg.classList.add('hidden'); shBody.classList.remove('hidden'); if (bibBarEl && bibBarEl.parentNode === disc.reg) { bibBarEl.classList.remove('otRegBar'); bibDock().insertBefore(bibBarEl, bibDock().firstChild); } if (TMT.discussionNoesis) TMT.discussionNoesis.unmount(); } }
   document.addEventListener('click', function (e) { var n = st.shown && e.target && e.target.closest ? e.target.closest('#tabbarAi') : null; if (n) { e.preventDefault(); e.stopPropagation(); openN(); } }, true); // sur le Graphique, le N ouvre sa Discussion ici (avant le pop-up général)
-  function closeSheet() { if (st.sheet === 'par' && st.libSel) { st.libSel = false; parSheet(); return; } /* ✕ = sortie de la sélection */ discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } st.sheet = ''; bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
+  function closeSheet() { if (st.sheet === 'par' && st.libSel) { st.libSel = false; parSheet(); return; } /* ✕ = sortie de la sélection */ discReset(); if (st.sheet === 'mod') { scRevert(); kick(); parSheet(); return; } if (st.sheet === 'rev') { revDiscard(); st.revSnapM = null; st.revSnap = null; prepare(); kick(); parSheet(); return; } st.sheet = ''; bibN(false); bibBar(null); if (sheet) { sheet.classList.remove('on'); document.documentElement.classList.remove('otSheetOpen'); dim.classList.remove('on'); } }
   function cta(label, cls, fn) { var b = el('button', 'cmpBtn otCta ' + cls, label); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
   function slider(label, min, max, step, get, set, suffix) { // composant unique .cmpSlider (css/composants.css) : valeur en violet à droite
     var w = el('div', 'cmpSlider'), head = el('div', 'cmpSliderHead'), val = el('span', 'cmpSliderVal', fmt(get()) + suffix);
@@ -988,7 +1025,7 @@
   function scRevert() { // les modèles tracés reviennent à leur version enregistrée ; un modèle jamais enregistré disparaît du tracé
     st.scenes = (st.scenes || []).map(function (x) { return x.id ? (st.modeles || []).filter(function (y) { return y.id === x.id; })[0] || null : null; }).filter(Boolean); scSync();
   }
-  function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
+  function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; tgMigre(); }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
   // ---------- Scénarios de revenu (27 déc. 2026) : le modèle fournit des lignes (une par source, ou une par scénario) au moteur existant ; ce bloc n'ajoute que les cibles, les noms au bout des lignes et les points glissables ----------
   var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revTm = 0;
   function rv() { return st.rev || (st.rev = { sc: 0, src: null }); }
@@ -1007,7 +1044,20 @@
   function revCol(x) { if (x.act == null) return REV_GRIS; var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0], col = (a && a.color) || 'var(--purple)';
     if (x.cat && a) { var L = revCats(x.act); if (L) L.forEach(function (p, i) { if (String(p.key) === String(x.cat) || (p.secteurs || []).some(function (s) { return String(s.key) === String(x.cat); })) col = (TMT.poleColor && TMT.poleColor(a.color, i)) || col; }); } return col; }
   function revStyle(L) { return (L.dash ? ';stroke-dasharray:' + L.dash : '') + (L.w ? ';stroke-width:' + L.w : '') + (L.op != null ? ';opacity:' + L.op : ''); }
-  function revCibleMax() { var r = revD(), m = 0; if (r) r.cibles.forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
+  var TGK = 'tmtCiblesGraphique';
+  function tgAll() { try { var a = JSON.parse(window.localStorage.getItem(TGK) || '[]'); return Array.isArray(a) ? a.filter(function (g) { return g && isFinite(g.montant); }) : []; } catch (e) { return []; } }
+  function tgSave(a) { try { window.localStorage.setItem(TGK, JSON.stringify(a)); } catch (e) { /* stockage refusé : les cibles restent en mémoire */ } }
+  function tgList() { var u = revUnit(); return tgAll().filter(function (g) { return g.u === u; }); } // une cible vaut pour tous les modèles affichés de la même unité
+  function tgMigre() { // les cibles qui étaient DANS un modèle deviennent des cibles du graphique (une fois, sans doublon) ; le modèle n'en garde plus
+    var a = tgAll(), ch = false; (st.modeles || []).forEach(function (m) {
+      var r = m.donnees && m.donnees.revenu; if (!r || !Array.isArray(r.cibles) || !r.cibles.length) return;
+      r.cibles.forEach(function (c) { var u = r.unite === 'h' ? 'h' : '$'; if (!a.some(function (g) { return g.u === u && g.montant === c.montant && g.nom === (c.nom || ''); }) && a.length < 40) a.push({ id: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: c.nom || '', montant: c.montant, u: u }); });
+      r.cibles = []; ch = true; if (m.id) TMT.api('PUT', '/api/objectifs/modeles/' + m.id, { nom: m.nom, donnees: { variables: [], revenu: r } }).catch(function () { /* repris au prochain chargement */ });
+    }); if (ch) tgSave(a);
+  }
+  function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, u: revUnit() }; a.push(g); tgSave(a); return g; }
+  function tgDel(id) { tgSave(tgAll().filter(function (g) { return g.id !== id; })); if (st.tgSel === id) st.tgSel = null; schedule(); }
+  function revCibleMax() { var m = 0; tgList().forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function exDays(srcs, td) { var o = []; srcs.forEach(function (x) { (x.pts || []).forEach(function (q) { o.push(q[0] - td); }); (x.loc || []).forEach(function (e) { o.push(e.j - td - e.w, e.j - td, e.j - td + e.w); }); }); return o; } // jours échantillonnés en plus du pas de 7 jours : les valeurs posées restent exactes sur la courbe
   function revenuInto(by) {
     var td = st.today, L = revL(), un = L.length === 1;
@@ -1029,11 +1079,18 @@
       }
     });
   }
-  function revOverlay(c) { // cibles (pointillé jaune + nom), noms au bout des lignes, points glissables de la source choisie : au-dessus du tracé, jamais grisés
-    var r = revD(), o = '', rows = chRows(c.c, true), td = st.today, y, y00 = c.yS(0); if (y00 >= c.yT && y00 <= c.Lc) o += '<line x1="' + c.pL + '" y1="' + y00 + '" x2="' + c.xR + '" y2="' + y00 + '" style="stroke:var(--text)" stroke-width="1.2" opacity=".55"/>';
-    (r ? r.cibles : []).forEach(function (g, i) {
-      y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return;
-      o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="1.2" stroke-dasharray="5 4"/><text x="' + (c.pL + 4) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc((g.nom || tr('Cible')) + ' · ' + hh(g.montant)) + '</text>';
+  function revOverlay(c) { // cibles du graphique (pointillé jaune, nom, valeur à l'axe, franchissement) au-dessus du tracé, jamais grisées
+    var o = '', rows = chRows(c.c, true), td = st.today, y, y00 = c.yS(0); if (y00 >= c.yT && y00 <= c.Lc) o += '<line x1="' + c.pL + '" y1="' + y00 + '" x2="' + c.xR + '" y2="' + y00 + '" style="stroke:var(--text)" stroke-width="1.2" opacity=".55"/>';
+    st.tgHits = []; var wT = c.W - c.xR - 2;
+    tgList().forEach(function (g) { // cibles du graphique : ligne horizontale jaune, nom à gauche, valeur sur l'axe des ordonnées ; la courbe qui la franchit y est marquée (période)
+      y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return; var sel = st.tgSel === g.id; st.tgHits.push({ id: g.id, y: y });
+      o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="' + (sel ? 2 : 1.2) + '" stroke-dasharray="5 4"/><text x="' + (c.pL + 4 + (sel ? 22 : 0)) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc(g.nom || tr('Cible')) + '</text>';
+      if (wT > 12) o += '<rect class="otTagBg" x="' + (c.xR + 2) + '" y="' + (y - 8) + '" width="' + wT + '" height="16" rx="4" style="stroke:var(--warn-gold)" stroke-width="1.2"/><text x="' + (c.xR + 2 + wT / 2) + '" y="' + (y + 3.5) + '" style="fill:var(--warn-gold)" font-size="10" text-anchor="middle">' + esc(hh(g.montant)) + '</text>';
+      c.L2.forEach(function (Lk, k) {
+        if (!(Lk.L.rvId || Lk.L.id === 'rvt')) return;
+        for (var i = 1; i < rows.length; i++) { var a = rows[i - 1].v[k] || 0, b = rows[i].v[k] || 0; if (a < g.montant && b >= g.montant) { var t = (g.montant - a) / (b - a), x = rows[i - 1].x + t * (rows[i].x - rows[i - 1].x); if (x >= c.pL && x <= c.xR) o += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-width="2"/><text x="' + cl(x, c.pL + 30, c.xR - 30) + '" y="' + (y - 9) + '" style="fill:var(--text-light)" font-size="9" text-anchor="middle">' + esc(chLabel(rows[i].d + (CHHALF[st.scale] || 0))) + '</text>'; break; }
+        }
+      });
     });
     return o;
   }
@@ -1043,11 +1100,15 @@
     return Math.max(0, Math.round(r / DAY) - st.today);
   }
   function crossHit(x, y) { var p = st.crossPt; return !!(p && st.cross && st.cross.mod && st.model && st.cstyle !== 'B' && Math.hypot(x - p.x, y - p.y) <= 64); } // une zone d'environ 1 cm autour du point : le pouce posé à côté déplace la croix sans la cacher
+  function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && revAny() && x >= t.x && Math.abs(y - t.y) <= 22); } // l'étiquette de valeur sur l'axe des ordonnées : la toucher pose une cible à cette valeur
   function cellHit(x, y) { var c = st.crCell; return !!(c && revM() && st.cross && st.cross.mod && x >= c.x - 8 && x <= c.x + c.w + 8 && y >= c.y && y <= c.y + c.h); } // la petite cellule blanche de la valeur : la toucher ouvre l'édition
   function crossTo(px) { if (!st.cross) return; st.cross.d = snapD(dayAt(cl(px, 6, geo.xR))); kick(); } // la croix suit le doigt seulement sur l'axe du temps : sa hauteur est celle de la courbe choisie
   var lastTap = null;
   function revTap(x, y) { // Lignes : un DOUBLE toucher sur une courbe y pose la grande croix ; un simple toucher n'importe où la retire
     if (!revAny() || st.cstyle === 'B') return false;
+    var tg = null, td2 = 12; (st.tgHits || []).forEach(function (h) { var d = Math.abs(h.y - y); if (d < td2) { td2 = d; tg = h; } });
+    if (tg && !st.cross) { st.tgSel = tg.id; lastTap = null; schedule(); return true; } // toucher la ligne d'une cible la choisit (✕ rouge pour la retirer)
+    if (st.tgSel) { st.tgSel = null; schedule(); }
     if (st.cross) { st.cross = null; st.crEdit = false; lastTap = null; schedule(); return true; }
     var now = Date.now(), dbl = lastTap && now - lastTap.t < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y };
     if (!dbl) return true;
@@ -1058,8 +1119,8 @@
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
   function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
-  function revNew() { closeAll(); var n = (st.modeles || []).filter(function (z) { return z.donnees && z.donnees.revenu; }).length + 1; st.rev = { sc: 0, src: null }; var rr = RVU.vide(), td = st.today; rr.scenarios[0].sources.push({ id: 'x1', nom: '', act: null, pts: [[td, 100], [td + 365, 100]] }); (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); scPut({ id: null, nom: tr('Revenu') + ' ' + n, donnees: { variables: [], revenu: rr } }); kick(); }
-  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
+  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (TMT.revenuPanneau) { var tg = st.sheet === 'rev' && revBoxEl ? revBoxEl : (disc && disc.reg ? disc.reg.firstChild : null); if (tg) TMT.revenuPanneau.render(tg); } revBtn(); }
+  var revBoxEl = null;
   function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu]); }
   function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
   function revDirty() { var m = revM(); return !!m && (!m.id || st.revSnap != null) && (!m.id || st.revSnap != null && revSnapOf(m) !== st.revSnap); }
@@ -1068,7 +1129,7 @@
   function revBtn() { // la croix affichée (ou un changement en cours) : « Bibliothèque » devient « Enregistrer » (R35 : grisé tant qu'aucune valeur n'est modifiée, violet dès le premier changement)
     if (!pill) return; var dirty = revDirty(), on = !!revM() && (revCross() || dirty), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on && dirty); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !dirty);
     if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
-    if (disc && disc.open && disc.page === 1 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !dirty); }
+    if (bibBarEl && ((disc && disc.open && disc.mode === 'n' && disc.page === 1) || st.sheet === 'rev')) { bibBarEl.classList.toggle('cmpBtnInactif', !dirty); }
   }
   function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); revSaveNow(m); revBtn(); kick(); }
   if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
@@ -1138,10 +1199,11 @@
     if (on && !force) scDrop(m); else if (!on) scPut(JSON.parse(JSON.stringify(m)));
     st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick(); parSheet();
   }
-  function revOne(m) { // UN toucher : on voit le modèle seul (ses sources, ses variables, l'ajout et la modification)
+  function revEdit(m) { // UN toucher : la page de modification du modèle (sources, variables, paramètres : le même éditeur que les Réglages du graphique)
     st.libSel = false; var one = (st.scenes || []).length === 1 && scIs(st.scenes[0], m);
     if (!one) { (st.scenes || []).slice().forEach(scDrop); scPut(JSON.parse(JSON.stringify(m))); }
-    st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick(); parSheet();
+    st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick();
+    revBoxEl = el('div', 'otRev'); showSheet('rev', m.nom || tr('Modèle'), [revBoxEl], null); bibBar(tr('Enregistrer'), false, revCommit, true); revPanel();
   }
   var libLp = 0;
   function cardPress(card, m) { // appui long existant (500 ms, annulé au-delà de 10 px) : entre en sélection ; ensuite un toucher ajoute ou retire un modèle
@@ -1150,7 +1212,7 @@
     card.addEventListener('pointermove', function (e) { if (tm && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { window.clearTimeout(tm); tm = 0; } });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { card.addEventListener(k, function () { window.clearTimeout(tm); tm = 0; }); });
     card.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    card.addEventListener('click', function () { if (Date.now() - libLp < 700) return; if (st.libSel) revToggle(m); else revOne(m); });
+    card.addEventListener('click', function () { if (Date.now() - libLp < 700) return; if (st.libSel) revToggle(m); else revEdit(m); });
   }
   function modNodes() { // la Bibliothèque : le choix d'unité (sous la recherche), puis les modèles de CETTE unité ; les anciens modèles comptent en $
     var n = [], q = norm(st.vq).trim(), SC = TMT.scenarios, u = st.libUnit === 'h' ? 'h' : '$', old = [], rev = [], LB = { '$': '$ par semaine', h: 'Heures par semaine' };
@@ -1178,7 +1240,7 @@
   }
   function parShow(nodes, foot) {
     var hs = headSearch(st.vq, tr('Rechercher dans la bibliothèque'), function (v) { st.vq = v; parSheet(); }, 'Rechercher dans la bibliothèque'), had = document.activeElement === (asxP && asxP.input);
-    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { revNew(); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
+    showSheet('par', '', nodes, foot); bibBar(tr('Modèle'), 'plus', function () { modEdit(TMT.scenarios.vide()); }); shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); shTitle.appendChild(hs.wrap); asxP = hs; if (st.vq && had !== false && hs.input.focus) { try { hs.input.focus(); } catch (e) { /* ignoré */ } }
   }
   var segEl = null, legEl = null;
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
@@ -1223,7 +1285,8 @@
     wrap = el('div', 'otWrap hidden'); wrap.id = 'goalsObjTemps';
     var frame = el('div', 'otFrame');
     plot = el('div', 'otPlot'); host = el('div', 'otSvg'); hint = el('p', 'hint cmpEmpty otEmpty hidden'); plot.appendChild(host); plot.appendChild(hint); tipEl = el('div', 'otTip cmpGlass hidden'); plot.appendChild(tipEl);
-    crBar = el('div', 'otCrBar cmpGlass hidden'); crBar.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); plot.appendChild(crBar); // repère de lecture : le doigt sur ses champs ne déplace jamais le graphique
+    crBar = el('div', 'otCrBar cmpGlass hidden'); crBar.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); tgBtn = TMT.ui && TMT.ui.removeBtn ? TMT.ui.removeBtn(function () { if (st.tgSel) tgDel(st.tgSel); }, tr('Retirer la cible')) : null; if (tgBtn) { tgBtn.classList.add('hidden'); tgBtn.style.cssText = 'position:absolute;z-index:4'; tgBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); plot.appendChild(tgBtn); }
+    plot.appendChild(crBar); // repère de lecture : le doigt sur ses champs ne déplace jamais le graphique
     plot.setAttribute('aria-label', tr('Arbre dans le temps'));
     segEl = el('div', 'otSeg cmpGlass'); frame.appendChild(segEl); renderSeg();
     legEl = el('div', 'otLegend hidden'); frame.appendChild(legEl);

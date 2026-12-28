@@ -19,7 +19,7 @@
     if (mod) { var l = h('button', 'otRevLink', tr('Rétablir la valeur de l’activité')); l.type = 'button'; l.addEventListener('click', reset); row.appendChild(l); }
     return row;
   }
-  function render(root) { // la page Réglages : UN modèle choisi = ses paramètres (nom, activité, type, variables, cibles) ; tout se règle aussi en bougeant le graphique
+  function render(root) { // la page Réglages : UN modèle choisi = ses paramètres (nom, activité, type, variables ; les cibles sont au graphique, pas au modèle) ; tout se règle aussi en bougeant le graphique
     if (!A || !root) return;
     var m = A.model();
     if (!m) { root.classList.add('hidden'); root.textContent = ''; return; }
@@ -54,18 +54,6 @@
     di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
     if (sc.sources.length > 1) { var rm = h('div', 'otRevRm'); rm.appendChild(h('span', 'otRevK', tr('Retirer cette source'))); rm.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(x), 1); A.rv().src = null; A.touch(true); again(); })); ed.appendChild(rm); }
     root.appendChild(ed);
-    if (r.cibles.length) { // quand chaque cible est atteinte
-      var res = h('div', 'otRevRes'); r.cibles.forEach(function (c) { var j = R().atteint(r, sc, c, td), ln = h('div', 'otRevLn'); ln.appendChild(h('span', 'otRevK', c.nom || tr('Cible'))); ln.appendChild(h('span', j == null ? 'otRevBad' : 'otRevOk', j == null ? tr('jamais atteinte') : tr('dès') + ' ' + mois(j))); res.appendChild(ln); }); root.appendChild(res);
-    }
-    var cb = h('div', 'otRevCard'); cb.appendChild(h('b', 'otRevH', tr('Cibles')));
-    r.cibles.forEach(function (c, i) {
-      var row = h('div', 'otRevCible'), nm2 = h('input'), mt = h('input'), mo = h('input');
-      nm2.type = 'text'; nm2.value = c.nom; nm2.placeholder = tr('Nom de la cible'); nm2.maxLength = 40; mt.type = 'number'; mt.inputMode = 'numeric'; mt.value = c.montant; mt.setAttribute('aria-label', tr('Montant par semaine')); mo.type = 'month'; mo.value = moisVal(c.jour); mo.setAttribute('aria-label', tr('Mois'));
-      nm2.addEventListener('change', function () { c.nom = nm2.value.trim(); A.touch(true); again(); }); mt.addEventListener('change', function () { c.montant = +mt.value || 0; A.touch(true); again(); }); mo.addEventListener('change', function () { var j = moisJour(mo.value); if (j != null) c.jour = j; A.touch(true); again(); });
-      row.appendChild(nm2); row.appendChild(mt); row.appendChild(mo); row.appendChild(retirer(tr('Retirer la cible'), function () { r.cibles.splice(i, 1); A.touch(true); again(); })); cb.appendChild(row);
-    });
-    if (r.cibles.length < R().MAX_CIB) { var pc = h('button', 'cmpAdd', null); pc.type = 'button'; pc.appendChild(h('b', null, '+')); pc.appendChild(document.createTextNode(tr('cible'))); pc.addEventListener('click', function () { r.cibles.push({ nom: '', montant: r.unite === 'h' ? 40 : 1000, jour: td + 365 }); A.touch(true); again(); }); cb.appendChild(pc); }
-    root.appendChild(cb);
     var det = h('details', 'otRevCard'), sm = h('summary', null, tr('Variables des activités')); det.appendChild(sm); det.open = !!ouvert.vars; det.addEventListener('toggle', function () { ouvert.vars = det.open; });
     var seen = {}, keys = []; sc.sources.forEach(function (y) { if (y.f && !seen[R().cle(y)]) { seen[R().cle(y)] = y; keys.push(R().cle(y)); } });
     if (!keys.length) det.appendChild(h('p', 'otRevNote', tr('Aucune source calculée pour le moment.')));
