@@ -181,6 +181,17 @@ try {
   assert(mg.viewFor('dir', '', full).RJ.length === 1, 'viewFor : la Direction reçoit RJ');
   assert(!('RJ' in mg.viewFor('resp', 'e', full)) && !('RJ' in mg.viewFor('act', 'e', full)) && !('RJ' in mg.viewFor('vis', 'e', full)), 'viewFor : Responsable, Acteur et Visionneur ne reçoivent pas RJ');
   assert(30 * 1500 < mg.MAX_BYTES / 10, 'taille : 30 jours x 1,5 Ko = 45 Ko au plus (moins de 5 % de 1 Mo)');
+  // Titres en octets : CJK, émojis, guillemets échappés ne dépassent jamais 1,5 Ko ; un RJ déjà stocké hors limite ne verrouille pas le PUT.
+  for (const [nom, ch] of [['CJK', '漢'], ['émojis', '😀'], ['guillemets', '"'], ['barres', '\\']]) {
+    const sn = N.snapshot(mk({ T: Array.from({ length: 12 }, (_, i) => ({ id: 300 + i, l: ch.repeat(80), who: 'a', st: 'todo' })) }), at(18));
+    assert(Buffer.byteLength(JSON.stringify(sn), 'utf8') <= 1500 && (sn.und || []).every((t) => t.length > 0), 'instantané ' + nom + ' : 1,5 Ko au plus en octets');
+    assert(!mg.put('O3', B, Object.assign(JSON.parse(JSON.stringify(mg.get('O3', B).doc)), {}), mg.get('O3', B).version, 'O3').error, 'put sain avant ' + nom);
+  }
+  const cur0 = mg.get('O3', B), badDoc = JSON.parse(JSON.stringify(cur0.doc));
+  badDoc.RJ = [{ day: '2026-12-20', done: 1, todo: 0, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 1, und: ['x'.repeat(5000)] }, { day: 'n’importe quoi' }].concat(badDoc.RJ);
+  ins('UPDATE management_act_docs SET doc = ? WHERE userId = ? AND activityId = ?', JSON.stringify(badDoc), 'O3', B);
+  const pb = mg.put('O3', B, JSON.parse(JSON.stringify(cur0.doc)), cur0.version, 'O3');
+  assert(pb.ok && mg.get('O3', B).doc.RJ.length === 1 && mg.get('O3', B).doc.RJ[0].day === dayStr, 'RJ hors limite déjà en base : le PUT de la Direction réussit, les jours invalides sont retirés');
   ins('DELETE FROM activities WHERE id = ?', B);
   assert(!db.prepare('SELECT 1 FROM management_act_docs WHERE activityId = ?').get(B), 'suppression de l’activité : le document (et son historique) est supprimé');
 } catch (e) { failed += 1; console.log('  FAIL historique : ' + e.stack); }

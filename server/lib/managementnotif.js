@@ -161,7 +161,7 @@ function planDue(doc, now, ctx) {
 // ---- Historique du Rapport du jour (28 déc. 2026, tâche 6) ----
 // Instantané compact du jour (vue Direction, donc toutes les tâches du jour) : compteurs et au plus 10 titres de tâches « non réalisées » tronqués à 60 caractères, aucun nom de personne.
 // Même définition que la page Rapport du jour : une occurrence récurrente compte seulement le jour même ; retard = heure prévue dépassée ou drapeau `late`, au moins le seuil réglé ; incidents = signalés ouverts + tâches bloquées au-delà du délai du groupe.
-const MAX_RJ = 30, RJ_TITLES = 10, RJ_TITLE_LEN = 60;
+const MAX_RJ = 30, RJ_TITLES = 10, RJ_TITLE_LEN = 60, RJ_MAX_BYTES = 1500;
 function snapshot(doc, now) {
   const today = recur.dayOf(now), T = tasks(doc).filter((t) => !t.rid || t.day === today), nowMs = now.getTime();
   const thr = (list(doc.THL)[Number(doc.THR) || 0] || {}).h || 0, grp = isObj(doc.ESC) ? doc.ESC.grp : 1;
@@ -176,6 +176,11 @@ function snapshot(doc, now) {
     nonAff: undone.filter((t) => !t.who).length, adv: done.filter((t) => t.aheadH > 0).length, n: T.length
   };
   const und = undone.map((t) => cut(t.l)).filter(Boolean).slice(0, RJ_TITLES);
+  const bytes = () => Buffer.byteLength(JSON.stringify(Object.assign({}, out, { und })), 'utf8');
+  while (und.length && bytes() > RJ_MAX_BYTES) { // octets, pas caractères (CJK, émojis, guillemets échappés) : on raccourcit les titres puis on en retire
+    const i = und.reduce((m, t, k) => (t.length > und[m].length ? k : m), 0);
+    if (und[i].length > 10) und[i] = und[i].slice(0, Math.max(10, Math.floor(und[i].length * 0.7))) + '…'; else und.pop();
+  }
   if (und.length) out.und = und;
   return out;
 }
