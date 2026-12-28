@@ -50,8 +50,9 @@ Si une tâche est bloquée, écrire pourquoi sous la tâche, puis passer à la s
 - [x] **5. Tâches récurrentes et listes de contrôle.**
   Fini quand : une tâche peut revenir chaque jour ou à des jours choisis de la semaine, et contenir des points à cocher (ouverture, fermeture) ; chaque occurrence garde qui l'a faite et quand ; pas de doublon si le serveur redémarre ; la taille du document (1 Mo au plus) reste maîtrisée.
   Fait le 28 déc. 2026 (PR à venir) — à valider sur staging : créer un modèle récurrent, cocher les points en tant qu'employé, voir l'occurrence au Rapport du jour.
-- [ ] **6. Rapport du jour : envoi automatique et historique.**
+- [x] **6. Rapport du jour : envoi automatique et historique.**
   Fini quand : la Direction reçoit le résumé à l'heure déjà réglable et peut consulter les 30 derniers jours, sans nouveau canal (notifications existantes, aucun courriel).
+  Fait le 29 déc. 2026 (PR à venir) — à valider sur staging : activer le résumé de fin de journée, consulter l'historique des 30 derniers jours.
 - [ ] **7. Demande de congé avec approbation.**
   Constat : seule une absence peut être marquée (`abs.set`).
   Fini quand : un employé demande des dates avec un motif, son responsable ou la Direction accepte ou refuse, les deux sont notifiés, une demande acceptée marque l'absence aux bonnes dates.

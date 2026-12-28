@@ -33,6 +33,13 @@
     });
     return h + (any ? '' : '<p>Aucun élément à afficher.</p>');
   }
-  var api = { rowsOf: rowsOf, toCsv: toCsv, toPrintHtml: toPrintHtml, fileName: fileName, safe: safe, cell: cell };
+  // Historique (30 jours) : une ligne par jour, mêmes règles de cellule que le rapport. meta : { act, date }.
+  var HHEAD = ['Jour', 'Faites', 'Non faites', 'À faire', 'À valider', 'Bloquées', 'En retard', 'Incidents', 'Sans personne', 'En avance', 'Tâches'];
+  function toHistCsv(meta, days) {
+    var lines = [['Historique du rapport du jour', meta.act, meta.date].map(cell).join(';'), HHEAD.map(cell).join(';')];
+    (days || []).forEach(function (x) { lines.push([x.day, x.done, Math.max(0, x.n - x.done), x.todo, x.pend, x.blk, x.late, x.inc, x.nonAff, x.adv, x.n].map(cell).join(';')); });
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+  var api = { toHistCsv: toHistCsv, rowsOf: rowsOf, toCsv: toCsv, toPrintHtml: toPrintHtml, fileName: fileName, safe: safe, cell: cell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.TMT = root.TMT || {}).managementExport = api;
 })(typeof window !== 'undefined' ? window : this);

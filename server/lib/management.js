@@ -175,6 +175,26 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (x.doneBy !== undefined && !str(x.doneBy, 0, 60)) return 'Auteur du règlement invalide.';
     }
   }
+  if ('RJ' in doc) { // historique du Rapport du jour : instantanés compacts posés par le serveur seulement (managementnotif.recordHistory) ; aucune donnée nominative
+    const e = rjError(doc.RJ); if (e) return e;
+  }
+  return null;
+}
+
+// Historique du Rapport du jour (28 déc. 2026) : 30 jours au plus, un instantané par jour { day, done, todo, pend, blk, late, inc, nonAff, adv, n, und? } (und : 10 titres au plus, 60 caractères) ; 1,5 Ko au plus par jour.
+const MAX_RJ = 30, MAX_RJ_BYTES = 1500, RJ_COUNTS = ['done', 'todo', 'pend', 'blk', 'late', 'inc', 'nonAff', 'adv', 'n'];
+function rjError(rj) {
+  const m = 'Historique du rapport invalide.';
+  if (!Array.isArray(rj) || rj.length > MAX_RJ) return m;
+  const days = new Set();
+  for (const x of rj) {
+    if (!isObj(x) || typeof x.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.day) || days.has(x.day)) return m;
+    days.add(x.day);
+    if (RJ_COUNTS.some((k) => !Number.isInteger(x[k]) || x[k] < 0 || x[k] > 100000)) return m;
+    if (x.und !== undefined && (!Array.isArray(x.und) || x.und.length > 10 || x.und.some((s) => typeof s !== 'string' || s.length > 60))) return m;
+    if (Object.keys(x).some((k) => k !== 'day' && k !== 'und' && !RJ_COUNTS.includes(k))) return m;
+    if (Buffer.byteLength(JSON.stringify(x), 'utf8') > MAX_RJ_BYTES) return m;
+  }
   return null;
 }
 
@@ -191,6 +211,7 @@ function put(userId, activityId, doc, baseVersion, actorId) {
   if (prev && isObj(prev.RGEN)) doc.RGEN = prev.RGEN; else delete doc.RGEN; // jours déjà générés et archive des occurrences : écrits par le serveur seulement
   if (prev && Array.isArray(prev.ARCH)) doc.ARCH = prev.ARCH; else delete doc.ARCH;
   if (prev && Array.isArray(prev.INC)) doc.INC = prev.INC; else delete doc.INC; // incidents : jamais écrits par le document complet (ops incident.* seulement), le brouillon périmé de la Direction ne les efface pas
+  if (prev && Array.isArray(prev.RJ)) doc.RJ = prev.RJ; else delete doc.RJ; // historique du rapport : écrit par le serveur seulement
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
   recur.stampChk(doc, prev, actorName); const gen = recur.apply(doc, new Date()); // points cochés (auteur et instant du serveur), occurrences du jour (idempotent), archivage

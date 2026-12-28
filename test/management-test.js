@@ -466,6 +466,8 @@ const T = makeCounter(); const assert = T.assert;
     const mg = require('../public/js/management-merge.js').mergeOwned;
     const mm = mg({ P: [{ id: 'a', n: 'Local', uid: 'vieux' }, { id: 'b', n: 'Neuf' }, { id: 'c', n: 'C', ancien: true }], x: 1 }, { P: [{ id: 'a', n: 'Serveur', uid: 'U1' }, { id: 'c', n: 'C', ancienDate: '2026-12-12' }] });
     assert(mm.P[0].n === 'Local' && mm.P[0].uid === 'U1' && !('uid' in mm.P[1]) && !mm.P[2].ancien && mm.P[2].ancienDate === '2026-12-12' && mm.x === 1, 'fusion 409 : champs du serveur repris par id, brouillon local gardé');
+    const rjS = [{ day: '2026-12-25', done: 1, todo: 1, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 2 }];
+    assert(JSON.stringify(mg({ P: [], RJ: [{ day: 'local' }] }, { P: [], RJ: rjS }).RJ) === JSON.stringify(rjS) && !('RJ' in mg({ P: [], RJ: [{ day: 'local' }] }, { P: [] })), 'fusion 409 : historique du rapport repris du serveur (jamais celui du brouillon)');
     // Fusion 409 (3 voies) : ce que les rôles ont fait pendant l'édition survit, la configuration locale aussi.
     const base0 = { T: [{ id: 1, l: 'A', who: 'n1', st: 'todo' }, { id: 2, l: 'B', who: 'n1', st: 'todo' }, { id: 3, l: 'C', who: 'n1', st: 'todo' }], BIL: {}, ABS: {}, LOG: [{ w: 'v' }], PROD: [{ id: 'a', n: 'Pain', p: 1 }] };
     const loc0 = JSON.parse(JSON.stringify(base0)); loc0.PROD[0].p = 9; loc0.T[1].l = 'B renommée'; loc0.T = loc0.T.filter((x) => x.id !== 3); loc0.LOG.unshift({ w: 'local' });
@@ -576,6 +578,8 @@ const T = makeCounter(); const assert = T.assert;
     assert(X.safe('=1') === "'=1" && X.safe('+1') === "'+1" && X.safe('-1') === "'-1" && X.safe('@a') === "'@a" && X.safe('abc') === 'abc', 'CSV : préfixe apostrophe sur = + - @');
     assert(csv.includes('"\'=SOMME(A1)"') && csv.includes('"\'+1"') && csv.includes('"\'@x"') && csv.includes('"\'-t"'), 'CSV : formules neutralisées');
     assert(csv.includes('"Resto ""Nord"""') && csv.includes('"Bloquée : a;b\nc"'), 'CSV : guillemets doublés, retour à la ligne gardé entre guillemets');
+    const hc = X.toHistCsv({ act: 'Atelier', date: '2026-12-28' }, [{ day: '2026-12-27', done: 3, todo: 1, pend: 0, blk: 1, late: 0, inc: 2, nonAff: 0, adv: 1, n: 5 }]);
+    assert(hc.charCodeAt(0) === 0xFEFF && hc.trim().split('\r\n').length === 3 && hc.includes('"2026-12-27";"3";"2";"1";"0";"1";"0";"2";"0";"1";"5"'), 'CSV historique : une ligne par jour (non faites = tâches - faites)');
     assert(csv.includes('"Incident"') && csv.includes('"3,5"') && csv.includes('"Retard"') && csv.includes('"1,5"') && csv.includes('"-0,5"'), 'CSV : sections et durées/écarts (retard positif, avance négative)');
     assert(csv.includes('Exporté par Direction') && X.rowsOf(M).length === 4 && X.rowsOf({}).length === 0, 'CSV : en-tête et nombre de lignes');
     assert(X.fileName('2026-12-27', 'csv') === 'rapport-du-jour-2026-12-27.csv', 'nom de fichier du rapport');

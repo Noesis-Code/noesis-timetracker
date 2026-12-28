@@ -16,6 +16,8 @@ const db = require('../db');
 const mg = require('./management');
 const responsables = require('./responsables');
 const push = require('./push');
+const recur = require('./managementrec');
+const dates = require('./dates');
 
 const SWEEP_MS = 10 * 60 * 1000;
 const FIRST_SWEEP_MS = 45 * 1000;
@@ -29,8 +31,9 @@ const list = (x) => (Array.isArray(x) ? x : []);
 const people = (doc) => list(doc && doc.P).filter(isObj);
 const tasks = (doc) => list(doc && doc.T).filter(isObj);
 const personOf = (doc, id) => people(doc).find((p) => p.id === id);
-const day = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const minutes = (d) => d.getHours() * 60 + d.getMinutes();
+// Jour et heure : toujours America/Toronto (même fuseau que managementrec et les occurrences récurrentes), jamais l'heure locale de la machine.
+const day = (d) => recur.dayOf(d);
+const minutes = (d) => dates.localMinutesOf(d, dates.DEFAULT_TIMEZONE);
 function afterHour(now, hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
   return !m || minutes(now) >= Number(m[1]) * 60 + Number(m[2]);
@@ -155,6 +158,38 @@ function planDue(doc, now, ctx) {
   return out;
 }
 
+// ---- Historique du Rapport du jour (28 déc. 2026, tâche 6) ----
+// Instantané compact du jour (vue Direction, donc toutes les tâches du jour) : compteurs et au plus 10 titres de tâches « non réalisées » tronqués à 60 caractères, aucun nom de personne.
+// Même définition que la page Rapport du jour : une occurrence récurrente compte seulement le jour même ; retard = heure prévue dépassée ou drapeau `late`, au moins le seuil réglé ; incidents = signalés ouverts + tâches bloquées au-delà du délai du groupe.
+const MAX_RJ = 30, RJ_TITLES = 10, RJ_TITLE_LEN = 60;
+function snapshot(doc, now) {
+  const today = recur.dayOf(now), T = tasks(doc).filter((t) => !t.rid || t.day === today), nowMs = now.getTime();
+  const thr = (list(doc.THL)[Number(doc.THR) || 0] || {}).h || 0, grp = isObj(doc.ESC) ? doc.ESC.grp : 1;
+  const done = T.filter((t) => t.st === 'done'), undone = T.filter((t) => t.st !== 'done');
+  const dueLate = (t) => t.due && Date.parse(t.due) < nowMs;
+  const lateH = (t) => (dueLate(t) ? (nowMs - Date.parse(t.due)) / 36e5 : Number(t.lateH) || 0);
+  const esc = (grp === undefined || grp) ? T.filter((t) => t.st === 'blocked' && blockedHours(t, now) >= escDelay(doc, 'grp')).length : 0;
+  const cut = (s) => { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > RJ_TITLE_LEN ? s.slice(0, RJ_TITLE_LEN - 1) + '…' : s; };
+  const out = {
+    day: today, done: done.length, todo: T.filter((t) => t.st === 'todo').length, pend: T.filter((t) => t.st === 'pending').length, blk: T.filter((t) => t.st === 'blocked').length,
+    late: undone.filter((t) => (dueLate(t) || t.late) && lateH(t) >= thr).length, inc: list(doc.INC).filter((x) => isObj(x) && x.st === 'open').length + esc,
+    nonAff: undone.filter((t) => !t.who).length, adv: done.filter((t) => t.aheadH > 0).length, n: T.length
+  };
+  const und = undone.map((t) => cut(t.l)).filter(Boolean).slice(0, RJ_TITLES);
+  if (und.length) out.und = und;
+  return out;
+}
+// PURE : ajoute l'instantané du jour au tableau (sans doublon de jour), purge au-delà de 30 jours. Renvoie le nouveau tableau, ou null s'il n'y a rien à faire.
+function planHistory(doc, now) {
+  const hrs = isObj(doc.NOTIF) && isObj(doc.NOTIF.hrs) ? doc.NOTIF.hrs : {};
+  if (!afterHour(now, hrs[T_SUMMARY] || '18:00')) return null; // à l'heure du résumé, qu'il soit envoyé ou non
+  const have = list(doc.RJ).filter(isObj);
+  if (have.some((x) => x.day === recur.dayOf(now))) return null; // un seul instantané par jour, même après un redémarrage (la clé est dans le document)
+  const s = snapshot(doc, now);
+  if (!s.n) return null; // aucune tâche : rien à retenir
+  return have.concat([s]).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(-MAX_RJ);
+}
+
 // ---- Accès base ----
 function contextFor(activityId, doc, actor) {
   const roleFor = (uid) => {
@@ -203,14 +238,38 @@ function runManagementNotif(now, opts) {
   return { sent, disabled: false };
 }
 
+// Enregistre l'instantané du jour dans doc.RJ pour chaque activité (indépendant du push : l'historique se consulte même si la notification est coupée). Ne lève jamais. Renvoie { saved }.
+function runManagementHistory(now) {
+  now = now instanceof Date ? now : new Date();
+  let saved = 0;
+  const rows = db.prepare('SELECT a.id AS id, a.ownerId AS owner FROM activities a WHERE a.active = 1 AND EXISTS (SELECT 1 FROM management_act_docs d WHERE d.activityId = a.id)').all();
+  for (const a of rows) {
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      const row = db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(a.owner, a.id);
+      let doc = null; try { doc = row ? JSON.parse(row.doc) : null; } catch (e) { doc = null; }
+      const next = isObj(doc) ? planHistory(doc, now) : null;
+      if (next) {
+        doc.RJ = next;
+        const json = JSON.stringify(doc);
+        if (Buffer.byteLength(json, 'utf8') > mg.MAX_BYTES) { db.exec('ROLLBACK'); console.warn('[management] historique du rapport : document trop volumineux, activité ' + a.id); continue; }
+        db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(json, row.version + 1, now.toISOString(), a.owner, a.id);
+        saved += 1;
+      }
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } console.warn('[management] historique de l\'activité ' + a.id + ' ignoré :', e.message); }
+  }
+  return { saved };
+}
+
 let timer = null;
 function startManagementNotif() {
   if (process.env.NOESIS_MANAGEMENT_NOTIF === '0' || process.env.NOESIS_DUE_REMINDERS === '0') { console.log('Rappels Management : désactivés'); return; }
   if (timer) return;
-  const tick = () => { try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
+  const tick = () => { try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { runManagementHistory(); } catch (e) { console.warn('[management] historique du rapport :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
   setTimeout(tick, FIRST_SWEEP_MS).unref();
   timer = setInterval(tick, SWEEP_MS);
   timer.unref();
 }
 
-module.exports = { planImmediate, planDue, onChange, runManagementNotif, startManagementNotif, escDelay, blockedHours };
+module.exports = { planImmediate, planDue, onChange, runManagementNotif, runManagementHistory, planHistory, snapshot, startManagementNotif, escDelay, blockedHours };

@@ -73,6 +73,13 @@ function localPartsOf(d, tz) {
 // rester figée sur l'heure de l'Est pour tout le monde (chantier du
 // 9 septembre 2026, demande d'Emilien : l'app doit rester correcte pour un
 // membre ailleurs au Canada, pas seulement au Québec/en Ontario).
+// Minutes écoulées depuis minuit sur l'horloge murale de `tz` pour l'instant `d` (heure d'été comprise). Sans `tz` valide : fuseau du processus.
+function localMinutesOf(d, tz) {
+  if (!tz || !isValidTimezone(tz)) return d.getHours() * 60 + d.getMinutes();
+  const p = formatterFor(tz, 'dt').formatToParts(d).reduce((o, x) => { o[x.type] = Number(x.value); return o; }, {});
+  return p.hour * 60 + p.minute;
+}
+
 function isoDateOf(d, tz) {
   if (tz && isValidTimezone(tz)) {
     const { year, month, day } = localPartsOf(d, tz);
@@ -179,5 +186,5 @@ const DATE_INVALIDE = 'Date invalide.';
 module.exports = {
   isRealDay, DATE_INVALIDE,
   DAY_NAMES, MONTH_NAMES_FR, isoDateOf, dayNameOf, mondayOf, formatElapsed, formatHM, pad2,
-  DEFAULT_TIMEZONE, isValidTimezone, localPartsOf, zonedMidnight, calendarNow, runWithTimezone, userToday, userDayOf,
+  DEFAULT_TIMEZONE, isValidTimezone, localPartsOf, localMinutesOf, zonedMidnight, calendarNow, runWithTimezone, userToday, userDayOf,
 };
