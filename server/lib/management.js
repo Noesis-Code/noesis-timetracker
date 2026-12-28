@@ -8,6 +8,7 @@ const recur = require('./managementrec'); // tâches récurrentes et listes de c
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_INC = 200, MAX_INC_TXT = 1000; // incidents signalés conservés (les plus anciens réglés sont purgés au-delà) et longueur du message
+const MAX_NOTES = 20, MAX_NOTE_TXT = 500; // notes sur une tâche : par tâche, longueur
 const MAX_CONG = 200, MAX_CONG_WHY = 200, MAX_CONG_DAYS = 60, CONG_PAST_DAYS = 7; // demandes de congé conservées (les plus anciennes décidées sont purgées au-delà), longueur du motif, durée d'une demande, retard toléré sur la date de début
 const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
 
@@ -178,6 +179,19 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (x.doneBy !== undefined && !str(x.doneBy, 0, 60)) return 'Auteur du règlement invalide.';
     }
   }
+  if ('NOTES' in doc) { // notes sur les tâches : posées par le serveur seulement (ops task.note*), indexées par identifiant de tâche ; `who` peut viser une fiche supprimée depuis, la tâche aussi (donnée de l'employeur conservée)
+    if (!isObj(doc.NOTES) || Object.keys(doc.NOTES).length > 2000) return 'Notes invalides.';
+    for (const k of Object.keys(doc.NOTES)) {
+      const a = doc.NOTES[k];
+      if (!/^[\w-]{1,40}$/.test(k) || !Array.isArray(a) || a.length > MAX_NOTES) return 'Notes invalides (' + MAX_NOTES + ' au plus par tâche).';
+      const nids = new Set();
+      for (const x of a) {
+        if (!isObj(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id) || nids.has(x.id)) return 'Note invalide.';
+        nids.add(x.id);
+        if (typeof x.who !== 'string' || x.who.length > 40 || !str(x.txt, 1, MAX_NOTE_TXT) || !isoOk(x.at) || (x.n !== undefined && !str(x.n, 0, 60))) return 'Note invalide.';
+      }
+    }
+  }
   if ('CONG' in doc) { // demandes de congé : posées par le serveur seulement (ops conge.*) ; `p` peut viser une fiche supprimée depuis (donnée de l'employeur conservée)
     if (!Array.isArray(doc.CONG) || doc.CONG.length > MAX_CONG) return 'Demandes de congé invalides (' + MAX_CONG + ' au plus).';
     const gids = new Set();
@@ -234,6 +248,7 @@ function put(userId, activityId, doc, baseVersion, actorId) {
   if (prev && Array.isArray(prev.ARCH)) doc.ARCH = prev.ARCH; else delete doc.ARCH;
   if (prev && Array.isArray(prev.INC)) doc.INC = prev.INC; else delete doc.INC; // incidents : jamais écrits par le document complet (ops incident.* seulement), le brouillon périmé de la Direction ne les efface pas
   if (prev && Array.isArray(prev.CONG)) doc.CONG = prev.CONG; else delete doc.CONG; // demandes de congé : jamais écrites par le document complet (ops conge.* seulement)
+  if (prev && isObj(prev.NOTES)) doc.NOTES = prev.NOTES; else delete doc.NOTES; // notes sur les tâches : jamais écrites par le document complet (ops task.note* seulement), le brouillon périmé d'une personne ne les efface pas ni ne les modifie
   delete doc.ABSC; // absences calculées des congés acceptés : jamais enregistrées (vue seulement)
   if (prev && Array.isArray(prev.RJ)) doc.RJ = rjClean(prev.RJ); else delete doc.RJ; // historique du rapport : écrit par le serveur seulement
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
@@ -350,6 +365,16 @@ function viewFor(role, personId, doc) {
   }
   d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
   const ab = absc(full, vis); if (Object.keys(ab).length) d.ABSC = ab;
+  // Notes sur les tâches : l'auteur, les responsables de l'auteur (chaîne hiérarchique, même règle que l'équipe) et la Direction ; un co-assigné ne voit pas celles des autres Acteurs ; le Visionneur aucune.
+  d.NOTES = {};
+  if (role !== 'vis') {
+    const shown = new Set(d.T.map((t) => String(t.id)));
+    Object.keys(full.NOTES || {}).forEach((k) => {
+      if (!shown.has(k)) return;
+      const out = list(full.NOTES[k]).filter((n) => isObj(n) && (n.who === me.id || (role === 'resp' && n.who && inTeam(full, me, P.find((x) => x.id === n.who))))).map((n) => ({ id: n.id, who: n.who, txt: n.txt, at: n.at }));
+      if (out.length) d.NOTES[k] = out;
+    });
+  }
   // Demandes de congé : chacun voit les siennes ; un Responsable voit aussi celles de son équipe ; le Visionneur aucune.
   const tm = role === 'resp' ? new Set(P.filter((x) => inTeam(full, me, x)).map((x) => x.id)) : new Set();
   d.CONG = role === 'vis' ? [] : list(full.CONG).filter((c) => isObj(c) && (c.p === me.id || tm.has(c.p))).map((c) => { const o = { id: c.id, p: c.p, from: c.from, to: c.to, st: c.st }; if (c.why) o.why = c.why; if (c.dwhy) o.dwhy = c.dwhy; return o; });
@@ -491,6 +516,31 @@ function applyOp(doc, r, me, op, b, userId) {
     if (!dir && t.valBy !== 'resp') return bad(403, 'Cette tâche est validée par la direction.');
     t.st = b.ok === false ? 'todo' : 'done'; markDone(t, t.st === 'done', who);
     pushLog(doc, who, 'Tâche « ' + t.l + ' » ' + (b.ok === false ? 'refusée' : 'validée'), { k: 'Tâches', b: 'pending', f: t.st });
+    return null;
+  }
+  if (op === 'task.note' || op === 'task.note.del') { // note sur une tâche (y compris bloquée) : l'auteur est celui que le serveur connaît ; le texte n'est jamais recopié au journal
+    const t = task();
+    if (!t) return bad(404, 'Tâche introuvable.');
+    if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
+    if (!doc.NOTES || typeof doc.NOTES !== 'object' || Array.isArray(doc.NOTES)) doc.NOTES = {};
+    const key = String(t.id), arr = Array.isArray(doc.NOTES[key]) ? doc.NOTES[key] : [];
+    if (op === 'task.note') {
+      const txt = typeof b.txt === 'string' ? b.txt.trim() : '';
+      if (!txt) return bad(400, 'Écrivez votre note.');
+      if (txt.length > MAX_NOTE_TXT) return bad(400, 'Note trop longue (' + MAX_NOTE_TXT + ' caractères au plus).');
+      if (arr.length >= MAX_NOTES) return bad(400, 'Cette tâche a déjà ' + MAX_NOTES + ' notes : supprimez-en une avant d’en ajouter.');
+      const n = { id: 'n' + require('crypto').randomBytes(6).toString('hex'), who: dir ? '' : me.id, txt, at: new Date().toISOString() };
+      if (dir) n.n = who.slice(0, 60);
+      arr.push(n); doc.NOTES[key] = arr;
+      pushLog(doc, who, 'Note ajoutée sur la tâche « ' + t.l + ' »', { a: 'ajout', k: 'Tâches' });
+      return null;
+    }
+    const n = arr.find((x) => isObj(x) && x.id === b.nid);
+    if (!n) return bad(404, 'Note introuvable.');
+    if (!dir && !(me && n.who === me.id)) return bad(403, 'Seul l’auteur supprime sa note.');
+    arr.splice(arr.indexOf(n), 1);
+    if (arr.length) doc.NOTES[key] = arr; else delete doc.NOTES[key];
+    pushLog(doc, who, 'Note supprimée sur la tâche « ' + t.l + ' »', { k: 'Tâches' });
     return null;
   }
   if (op === 'abs.set') {
