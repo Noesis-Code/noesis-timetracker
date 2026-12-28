@@ -335,6 +335,9 @@ const MGMT_TEXTS = {
     incidentRappel: () => 'Un incident signalé n’est toujours pas réglé.',
     certSoon: (d) => d.self ? `Une de vos formations expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.` : `Une formation de votre équipe expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.`,
     certExp: (d) => d.self ? 'Une de vos formations est expirée.' : 'Une formation de votre équipe est expirée.',
+    congeAsk: () => 'Une demande de congé attend votre décision.',
+    congeOk: () => 'Votre demande de congé a été acceptée.',
+    congeNo: () => 'Votre demande de congé a été refusée.',
     resume: (d) => `Résumé du jour : ${d.done} faite${d.done > 1 ? 's' : ''}, ${d.todo} à faire, ${d.pending} à valider, ${d.blocked} bloquée${d.blocked > 1 ? 's' : ''}.`,
   },
   en: {
@@ -345,10 +348,13 @@ const MGMT_TEXTS = {
     incidentRappel: () => 'A reported incident is still not resolved.',
     certSoon: (d) => d.self ? `One of your trainings expires in ${d.days} day${d.days > 1 ? 's' : ''}.` : `A training in your team expires in ${d.days} day${d.days > 1 ? 's' : ''}.`,
     certExp: (d) => d.self ? 'One of your trainings has expired.' : 'A training in your team has expired.',
+    congeAsk: () => 'A leave request is waiting for your decision.',
+    congeOk: () => 'Your leave request has been approved.',
+    congeNo: () => 'Your leave request has been declined.',
     resume: (d) => `Today's summary: ${d.done} done, ${d.todo} to do, ${d.pending} to validate, ${d.blocked} blocked.`,
   },
 };
-const MGMT_TYPES = ['assign', 'validate', 'escalade', 'incident', 'incidentRappel', 'certSoon', 'certExp', 'resume'];
+const MGMT_TYPES = ['assign', 'validate', 'escalade', 'incident', 'incidentRappel', 'certSoon', 'certExp', 'resume', 'congeAsk', 'congeOk', 'congeNo'];
 function notifyManagement(userIds, type, data) {
   if (!configured) return;
   try {

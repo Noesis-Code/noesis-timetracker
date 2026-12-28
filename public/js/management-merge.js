@@ -30,6 +30,8 @@
     });
     if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
     if (Array.isArray(sv.INC)) out.INC = sv.INC; // incidents signalés : le serveur seul les écrit
+    if (Array.isArray(sv.CONG)) out.CONG = sv.CONG; else delete out.CONG; // demandes de congé : le serveur seul les écrit
+    if (sv.ABSC && typeof sv.ABSC === 'object') out.ABSC = sv.ABSC; else delete out.ABSC; // congés acceptés du jour (calculés par le serveur)
     if (Array.isArray(sv.RJ)) out.RJ = sv.RJ; else delete out.RJ; // historique du Rapport du jour : le serveur seul l'écrit
     if (sv.RGEN && typeof sv.RGEN === 'object') out.RGEN = sv.RGEN; else delete out.RGEN; // tâches récurrentes : jours générés et archive appartiennent au serveur (REC reste celui de la Direction)
     if (Array.isArray(sv.ARCH)) out.ARCH = sv.ARCH; else delete out.ARCH;

@@ -251,6 +251,93 @@ const T = makeCounter(); const assert = T.assert;
       assert(fi && fi.incidents.length === 2 && fi.incidents.every((x) => !('who' in x)) && !JSON.stringify(fi).includes('Caisse en panne'), 'export du salarié : ses incidents seulement');
       restoreRow();
     }
+    // Congés avec approbation (28 déc. 2026, tâche 7) : demandeur et droits posés par le serveur ; accepter marque l'absence aux bonnes dates (vue calculée, jamais enregistrée) ; les absences posées à la main ne sont jamais touchées.
+    {
+      const snapC = db.prepare('SELECT doc, version FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id), restoreC = () => db.prepare('UPDATE management_act_docs SET doc = ?, version = ? WHERE activityId = ? AND userId = ?').run(snapC.doc, snapC.version, B, ent.id);
+      const uR2 = await mk('rr2'), uT = await mk('rt'), dayOf = require('../server/lib/managementrec').dayOf;
+      const d0 = JSON.parse(snapC.doc); d0.CONG = []; d0.ABS = {};
+      d0.P.push({ id: 'n6', n: 'Rita', role: 'Responsable', site: 's1', boss: 'n1', uid: uR2.id }, { id: 'n7', n: 'Tom', role: 'Vendeur', site: 's1', boss: 'n6', uid: uT.id });
+      const setDoc = (d) => db.prepare('UPDATE management_act_docs SET doc = ? WHERE activityId = ? AND userId = ?').run(JSON.stringify(d), B, ent.id), raw = () => JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id).doc);
+      setDoc(d0);
+      const add = (n) => new Date(Date.parse(dayOf(new Date()) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), td = add(0);
+      const ask = (u, f, t, why, extra) => op(u, Object.assign({ op: 'conge.ask', from: f, to: t, why }, extra || {})), dop = (body) => ent.c.post('/api/management/op', { activityId: B, ...body }), cg = async (u) => (await u.c.get(q(B))).body.doc.CONG;
+      // Droits de demande
+      assert((await ask(uV, add(10), add(11))).status === 403 && (await dop({ op: 'conge.ask', from: add(10), to: add(11) })).status === 403 && (await ask(uN, add(10), add(11))).status === 403, 'congé : Visionneur, Direction et compte sans fiche refusés (403)');
+      // Dates invalides
+      const bad4 = [[add(10), add(9)], ['2026-02-30', '2026-03-01'], ['abc', add(10)], [add(10), undefined], [add(0), add(60)], [add(-8), add(-7)]];
+      const rb = []; for (const [f, t] of bad4) rb.push((await ask(uA, f, t)).status);
+      assert(rb.every((x) => x === 400), 'congé : fin avant début, date impossible, texte, date manquante, 61 jours, début trop ancien : 400 (' + rb.join(',') + ')');
+      assert((await ask(uA, add(10), add(10), 'x'.repeat(201))).status === 400 && (await ask(uA, add(10), add(10), 5)).status === 400, 'congé : motif de plus de 200 caractères ou non texte refusé (400)');
+      const c59 = await ask(uA2, add(-7), add(52)); // 60 jours, début à 7 jours dans le passé : bornes acceptées
+      assert(c59.status === 200, 'congé : 60 jours et début 7 jours dans le passé acceptés');
+      await dop({ op: 'conge.cancel', id: c59.body.doc.CONG[0].id });
+      // Demande valide : demandeur posé par le serveur, motif facultatif
+      const a1 = await ask(uA, add(10), add(12), '  Mariage  ', { p: 'n3', st: 'ok', by: 'x', id: 'forge' });
+      const a1c = a1.body.doc.CONG;
+      assert(a1.status === 200 && a1c.length === 1 && a1c[0].p === 'n2' && a1c[0].st === 'ask' && a1c[0].why === 'Mariage' && a1c[0].id !== 'forge' && !('by' in a1c[0]) && !('at' in a1c[0]), 'congé : Acteur demande ; personne, statut et identifiant posés par le serveur, motif rogné');
+      const s1 = await ask(uA2, add(10), add(12));
+      assert(s1.status === 200 && !('why' in s1.body.doc.CONG[0]), 'congé : motif facultatif (sans motif accepté)');
+      assert((await ask(uA, add(12), add(14))).status === 400 && (await ask(uA, add(8), add(10))).status === 400 && (await ask(uA, add(11), add(11))).status === 400, 'congé : chevauchement avec une demande en attente refusé (400)');
+      assert((await ask(uA, add(13), add(14))).status === 200, 'congé : dates voisines sans chevauchement acceptées');
+      // Vues
+      const jid = a1c[0].id, vJ = await cg(uA), vS = await cg(uA2), vR = await cg(uR), vR2 = await cg(uR2), vV = await cg(uV), vD = await cg(ent);
+      assert(vJ.length === 2 && vJ.every((x) => Object.keys(x).every((k) => ['id', 'p', 'from', 'to', 'why', 'st', 'dwhy'].includes(k)) && x.p === 'n2'), 'congé : l’Acteur voit ses demandes seulement (id, p, from, to, why, st, dwhy)');
+      assert(vS.length === 1 && vS[0].p === 'n3' && vR.length === 3 && vR2.length === 0 && vV.length === 0 && vD.length === 3, 'congé : Responsable voit son équipe, un autre Responsable rien, Visionneur rien, Direction tout');
+      // Droits de décision
+      assert((await op(uA, { op: 'conge.decide', id: jid, ok: true })).status === 403 && (await op(uA2, { op: 'conge.decide', id: jid, ok: true })).status === 403 && (await op(uV, { op: 'conge.decide', id: jid, ok: true })).status === 403, 'congé : un Acteur ou le Visionneur ne décide pas (403)');
+      assert((await op(uR2, { op: 'conge.decide', id: jid, ok: true })).status === 403, 'congé : un Responsable hors de l’équipe directe ne décide pas (403)');
+      assert((await op(uR, { op: 'conge.decide', id: 'zzz', ok: true })).status === 404 && (await op(uR, { op: 'conge.decide', id: jid })).status === 400 && (await op(uR, { op: 'conge.decide', id: jid, ok: false, dwhy: 'x'.repeat(201) })).status === 400, 'congé : inconnue 404, décision absente ou motif trop long 400');
+      const own = await ask(uR, add(20), add(21)); assert(own.status === 200, 'congé : un Responsable demande pour lui-même');
+      const ownId = own.body.doc.CONG.find((x) => x.p === 'n1').id;
+      assert((await op(uR, { op: 'conge.decide', id: ownId, ok: true })).status === 403, 'congé : un Responsable ne décide jamais pour lui-même (403)');
+      const rit = await ask(uR2, add(20), add(21)), tom = await ask(uT, add(20), add(21));
+      const ritId = rit.body.doc.CONG.find((x) => x.p === 'n6').id, tomId = tom.body.doc.CONG.find((x) => x.p === 'n7').id;
+      assert((await op(uR, { op: 'conge.decide', id: tomId, ok: true })).status === 403 && (await op(uR2, { op: 'conge.decide', id: tomId, ok: true })).status === 200, 'congé : le responsable direct décide (Rita pour Tom) ; un responsable plus haut mais non direct, non (403)');
+      assert((await op(uR, { op: 'conge.decide', id: ritId, ok: true })).status === 200 && (await dop({ op: 'conge.decide', id: ownId, ok: true })).status === 200, 'congé : le responsable de Rita décide ; la Direction décide pour un Responsable');
+      // Décision, vue de l'employé, jamais de champ interne
+      const dec = await op(uR, { op: 'conge.decide', id: jid, ok: true });
+      assert(dec.status === 200 && dec.body.doc.CONG.find((x) => x.id === jid).st === 'ok' && (await cg(uA)).find((x) => x.id === jid).st === 'ok' && (await cg(uA)).every((x) => !('by' in x) && !('dAt' in x)), 'congé : accepté par le responsable direct, l’employé le voit');
+      const stored = raw().CONG.find((x) => x.id === jid);
+      assert(stored.by === 'n1' && isFinite(Date.parse(stored.dAt)) && (await op(uR, { op: 'conge.decide', id: jid, ok: true })).status === 400, 'congé : décideur et date au serveur ; une demande acceptée ne se ré-accepte pas (400)');
+      assert(JSON.stringify((await ent.c.get(q(B))).body.doc.LOG).includes('Demande de congé de Julie'), 'congé : décision au journal signé (Direction)');
+      // Absence aux bonnes dates : congé futur = aucune absence aujourd'hui
+      assert(!(await ent.c.get(q(B))).body.doc.ABSC && !(await uA.c.get(q(B))).body.doc.ABSC, 'congé accepté dans le futur : personne n’est absent aujourd’hui');
+      // Congé en cours : Julie (jusqu'à demain), Sam (aujourd'hui), absence manuelle de Marc
+      const act1 = await ask(uA, add(-1), add(1), 'Voyage'), act2 = await ask(uA2, add(0), add(0));
+      assert(act1.status === 200 && act2.status === 200, 'congé : demandes en cours (début hier / aujourd’hui)');
+      const i1 = act1.body.doc.CONG.find((x) => x.from === add(-1)).id, i2 = act2.body.doc.CONG.find((x) => x.from === add(0)).id;
+      await op(uR, { op: 'abs.set', personId: 'n3', value: 'aujourd’hui' });
+      assert(!(await ent.c.get(q(B))).body.doc.ABSC && (await op(uR, { op: 'conge.decide', id: i1, ok: true })).status === 200 && (await op(uR, { op: 'conge.decide', id: i2, ok: true })).status === 200, 'congé : en attente = pas d’absence ; acceptés');
+      const dA = (await ent.c.get(q(B))).body.doc, jA = (await uA.c.get(q(B))).body.doc, sA = (await uA2.c.get(q(B))).body.doc;
+      assert(dA.ABSC.n2 === add(1) && dA.ABSC.n3 === add(0) && jA.ABSC.n2 === add(1) && !('n3' in (jA.ABSC || {})) && sA.ABSC.n3 === add(0) && !('n2' in (sA.ABSC || {})), 'congé accepté : absent aux dates (jusqu’au dernier jour), chacun ne voit que ce qu’il peut voir');
+      assert(!('ABSC' in raw()) && !('n2' in raw().ABS) && raw().ABS.n3 === 'aujourd’hui', 'congé : l’absence calculée n’est jamais enregistrée ; l’absence posée à la main reste intacte');
+      // Retrait : refuser une demande acceptée, annuler (Direction) : les jours disparaissent, l'absence manuelle reste
+      assert((await op(uR, { op: 'conge.decide', id: i1, ok: false, dwhy: 'Période chargée' })).status === 200 && !(await ent.c.get(q(B))).body.doc.ABSC.n2 && (await ent.c.get(q(B))).body.doc.ABSC.n3 === add(0), 'congé : refuser une demande acceptée retire ses jours');
+      assert((await cg(uA)).find((x) => x.id === i1).dwhy === 'Période chargée' && (await op(uR, { op: 'conge.decide', id: i1, ok: true })).status === 400, 'congé : motif du refus visible de l’employé ; une demande refusée ne se rouvre pas (400)');
+      assert((await op(uA2, { op: 'conge.cancel', id: i2 })).status === 403 && (await dop({ op: 'conge.cancel', id: i2 })).status === 200, 'congé : le demandeur n’annule plus une demande acceptée (403) ; la Direction oui');
+      const dB = (await ent.c.get(q(B))).body.doc;
+      assert(!dB.ABSC && dB.ABS.n3 === 'aujourd’hui' && !dB.CONG.some((x) => x.id === i2), 'congé annulé : jours retirés, absence manuelle intacte');
+      // Annulation par le demandeur tant que la demande est en attente
+      const pend = await ask(uA, add(30), add(31)), pid = pend.body.doc.CONG.find((x) => x.from === add(30)).id;
+      assert((await op(uA2, { op: 'conge.cancel', id: pid })).status === 403 && (await op(uA, { op: 'conge.cancel', id: pid })).status === 200 && !(await cg(uA)).some((x) => x.id === pid), 'congé : seul le demandeur annule sa demande en attente');
+      // Un PUT de la Direction ne modifie jamais CONG ni ne stocke l'absence calculée
+      const pf = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)), nBefore = raw().CONG.length; pf.doc.CONG = []; pf.doc.ABSC = { n5: '2099-01-01' };
+      assert((await ent.c.put('/api/management', { activityId: B, doc: pf.doc, baseVersion: pf.version })).status === 200 && raw().CONG.length === nBefore && nBefore > 0 && !('ABSC' in raw()), 'congé : le PUT de la Direction ne modifie pas CONG et n’enregistre pas ABSC');
+      // Validation de structure
+      const bd = raw(); bd.CONG[0].to = '2000-01-01'; bd.CONG[0].from = '2000-02-01'; setDoc(bd);
+      const okPutC = async () => { const g = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); return (await ent.c.put('/api/management', { activityId: B, doc: g.doc, baseVersion: g.version })).status; };
+      assert(await okPutC() === 400, 'congé : structure invalide (fin avant début) refusée par validateOrg (400)');
+      // Purge : 200 demandes, les plus anciennes décidées partent ; toutes en attente : refus sans perte
+      const fillC = (st) => { const d = raw(); d.CONG = []; for (let k = 0; k < 200; k++) d.CONG.push({ id: 'q' + k, p: 'n5', from: '2026-01-01', to: '2026-01-02', st, at: new Date(Date.UTC(2026, 0, 1) + k * 6e4).toISOString() }); setDoc(d); };
+      fillC('no'); const pg = await ask(uA, add(40), add(41)), pgAll = raw().CONG;
+      assert(pg.status === 200 && pgAll.length === 200 && !pgAll.some((x) => x.id === 'q0') && pgAll.some((x) => x.id === 'q1') && pgAll.some((x) => x.p === 'n2'), 'congé : au-delà de 200, la plus ancienne demande décidée est purgée');
+      fillC('ask'); assert((await ask(uA, add(40), add(41))).status === 400 && raw().CONG.length === 200, 'congé : 200 demandes en attente, l’ajout est refusé sans rien perdre');
+      // Export du salarié : ses propres demandes
+      const d9 = raw(); d9.CONG = [{ id: 'e1', p: 'n2', from: '2027-01-05', to: '2027-01-06', why: 'Mon motif', st: 'ok', at: new Date().toISOString() }, { id: 'e2', p: 'n3', from: '2027-01-05', to: '2027-01-06', why: 'Motif de Sam', st: 'ask', at: new Date().toISOString() }]; setDoc(d9);
+      const fx = require('../server/lib/dataexport').buildUserExport(uA.id).managementFiche.find((f) => f.activityId === B);
+      assert(fx && fx.conges.length === 1 && fx.conges[0].why === 'Mon motif' && !JSON.stringify(fx).includes('Motif de Sam'), 'export du salarié : ses propres demandes de congé seulement');
+      restoreC();
+    }
     const badP = async (prod) => { const x = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); x.doc.PROD = prod; return (await ent.c.put('/api/management', { activityId: B, doc: x.doc, baseVersion: x.version })).status; };
     assert((await badP([{ id: 'a', n: '', p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x'.repeat(61), p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: -1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: 1e9 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: '2' }])) === 400, 'PROD : nom vide/long, prix négatif/énorme/texte refusés');
     assert((await badP([{ id: 'a', n: 'x', p: 1 }, { id: 'a', n: 'y', p: 1 }])) === 400 && (await badP('x')) === 400 && (await badP(Array.from({ length: 101 }, (_, i) => ({ id: 'p' + i, n: 'x', p: 1 })))) === 400 && (await badP([{ id: 'p 1', n: 'x', p: 1 }])) === 400, 'PROD : id en double, non-liste, plus de 100, id invalide refusés');
@@ -466,6 +553,9 @@ const T = makeCounter(); const assert = T.assert;
     const mg = require('../public/js/management-merge.js').mergeOwned;
     const mm = mg({ P: [{ id: 'a', n: 'Local', uid: 'vieux' }, { id: 'b', n: 'Neuf' }, { id: 'c', n: 'C', ancien: true }], x: 1 }, { P: [{ id: 'a', n: 'Serveur', uid: 'U1' }, { id: 'c', n: 'C', ancienDate: '2026-12-12' }] });
     assert(mm.P[0].n === 'Local' && mm.P[0].uid === 'U1' && !('uid' in mm.P[1]) && !mm.P[2].ancien && mm.P[2].ancienDate === '2026-12-12' && mm.x === 1, 'fusion 409 : champs du serveur repris par id, brouillon local gardé');
+    const cgS = [{ id: 'g1', p: 'a', from: '2027-01-01', to: '2027-01-02', st: 'ok', at: '2026-12-28T10:00:00.000Z' }];
+    const mc = mg({ P: [], CONG: [{ id: 'local' }], ABSC: { z: 'x' } }, { P: [], CONG: cgS, ABSC: { a: '2027-01-02' } });
+    assert(JSON.stringify(mc.CONG) === JSON.stringify(cgS) && mc.ABSC.a === '2027-01-02' && !('z' in mc.ABSC) && !('CONG' in mg({ P: [], CONG: [{ id: 'local' }] }, { P: [] })), 'fusion 409 : demandes de congé reprises du serveur (jamais celles du brouillon)');
     const rjS = [{ day: '2026-12-25', done: 1, todo: 1, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 2 }];
     assert(JSON.stringify(mg({ P: [], RJ: [{ day: 'local' }] }, { P: [], RJ: rjS }).RJ) === JSON.stringify(rjS) && !('RJ' in mg({ P: [], RJ: [{ day: 'local' }] }, { P: [] })), 'fusion 409 : historique du rapport repris du serveur (jamais celui du brouillon)');
     // Fusion 409 (3 voies) : ce que les rôles ont fait pendant l'édition survit, la configuration locale aussi.

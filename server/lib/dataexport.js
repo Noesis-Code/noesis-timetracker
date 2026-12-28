@@ -455,7 +455,7 @@ function buildUserExport(userId) {
     : [];
   // Employé relié à une fiche Management par un lien d'invitation : SA fiche seulement (jamais le reste du document de l'employeur).
   const managementFiche = has('management_act_docs') ? rows('SELECT d.activityId, d.doc FROM management_act_docs d JOIN activity_members m ON m.activityId = d.activityId AND m.userId = ? WHERE d.userId != ?', userId, userId)
-    .map((r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } const f = doc && Array.isArray(doc.P) ? doc.P.find((x) => x && x.uid === userId) : null; return f ? { activityId: r.activityId, fiche: f, incidents: (Array.isArray(doc.INC) ? doc.INC : []).filter((x) => x && x.who === f.id).map((x) => ({ txt: x.txt, at: x.at, st: x.st, tk: x.tk })) } : null; }).filter(Boolean) : [];
+    .map((r) => { let doc = null; try { doc = JSON.parse(r.doc); } catch (e) { doc = null; } const f = doc && Array.isArray(doc.P) ? doc.P.find((x) => x && x.uid === userId) : null; return f ? { activityId: r.activityId, fiche: f, incidents: (Array.isArray(doc.INC) ? doc.INC : []).filter((x) => x && x.who === f.id).map((x) => ({ txt: x.txt, at: x.at, st: x.st, tk: x.tk })), conges: (Array.isArray(doc.CONG) ? doc.CONG : []).filter((x) => x && x.p === f.id).map((x) => ({ from: x.from, to: x.to, why: x.why, st: x.st, at: x.at, dAt: x.dAt, dwhy: x.dwhy })) } : null; }).filter(Boolean) : [];
   // Module « Horaire » (données du personnel saisies par le gestionnaire, Loi 25) : réglages durables seulement. Horaire généré, quarts,
   // rotation, disponibilités, congés et couverts ne sont jamais stockés (mémoire seule, server/lib/horaire-ephemere.js) ni exportés.
   const horaire = has('horaire_employees') ? {

@@ -88,6 +88,19 @@ function planImmediate(before, after, ctx) {
     const uids = pick(after, ctx, ctx.direction, T_ESC);
     if (uids.length) out.push({ type: 'incident', uids, data: { key: 'n' + short(x.id) } });
   });
+  // Demande de congé (texte générique : ni nom, ni date, ni motif). Nouvelle demande -> son responsable direct (compte relié), sinon la Direction ; décision -> le demandeur. Aucun réglage de NOTIF : seuls les réglages généraux de la personne comptent (comme l'assignation).
+  const oldC = new Map(list(before && before.CONG).filter(isObj).map((x) => [String(x.id), x]));
+  list(after && after.CONG).filter(isObj).forEach((c) => {
+    const b = oldC.get(String(c.id)), p = personOf(after, c.p);
+    if (!b && c.st === 'ask') {
+      const boss = uidOf(p && p.boss ? personOf(after, p.boss) : null);
+      const uids = pick(after, ctx, boss ? [boss] : ctx.direction, null);
+      if (uids.length) out.push({ type: 'congeAsk', uids, data: { key: 'g' + short(c.id) + 'a' } });
+    } else if (b && b.st !== c.st && (c.st === 'ok' || c.st === 'no')) {
+      const uids = pick(after, ctx, [uidOf(p)], null);
+      if (uids.length) out.push({ type: c.st === 'ok' ? 'congeOk' : 'congeNo', uids, data: { key: 'g' + short(c.id) + c.st } });
+    }
+  });
   return out;
 }
 
