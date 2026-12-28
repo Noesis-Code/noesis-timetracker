@@ -76,6 +76,8 @@
 #tab-management .segScroll .cmpSeg > * { flex: none; white-space: nowrap; }
 #tab-management .entryCard :is(input[type="text"], input[type="number"], input[type="date"], select) { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 8px 0 16px; padding: 0 12px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
 #tab-management .entryCard select { appearance: auto; }
+#tab-management .entryCard textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 8px 0 16px; padding: 10px 12px; font-size: 16px; font-family: inherit; resize: vertical; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
+#tab-management .mgChk .tasksPopRow { padding-left: 44px; }
 #tab-management .entryCard .mgIn { display: inline-block; width: 96px; margin: 4px 0 0; flex: none; box-sizing: border-box; min-height: 44px; padding: 0 8px; font-size: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text); }
 #tab-management .entryCard input.mgIn[type] { display: inline-block; width: 96px; max-width: 100%; margin: 4px 0 0; padding: 0 8px; }
 #tab-management .row2 > input.mgIn[type] { margin: 0; flex: none; }
@@ -163,3 +165,4 @@
   #mgPrint tr { page-break-inside: avoid; }
   #mgPrint th, #mgPrint td { border: 1px solid #999; padding: 3px 6px; text-align: left; }
 }
+#tab-management .mgRecDays { flex-wrap: wrap; gap: 8px; }

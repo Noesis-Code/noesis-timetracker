@@ -47,8 +47,9 @@ Si une tâche est bloquée, écrire pourquoi sous la tâche, puis passer à la s
 - [ ] **4. Signaler un incident depuis l'accueil de l'employé** (aujourd'hui « Bientôt »).
   Fini quand : un Acteur ou un Responsable saisit un message, lié ou non à une de ses tâches ; l'incident apparaît dans le Rapport du jour, suit l'escalade et les notifications existantes, peut être marqué réglé et entre au journal. Visionneur : refusé.
   Fait le 28 déc. 2026 (PR à venir) — à valider sur staging : signaler un incident en tant qu'employé, le voir au Rapport du jour en Direction, le marquer réglé.
-- [ ] **5. Tâches récurrentes et listes de contrôle.**
+- [x] **5. Tâches récurrentes et listes de contrôle.**
   Fini quand : une tâche peut revenir chaque jour ou à des jours choisis de la semaine, et contenir des points à cocher (ouverture, fermeture) ; chaque occurrence garde qui l'a faite et quand ; pas de doublon si le serveur redémarre ; la taille du document (1 Mo au plus) reste maîtrisée.
+  Fait le 28 déc. 2026 (PR à venir) — à valider sur staging : créer un modèle récurrent, cocher les points en tant qu'employé, voir l'occurrence au Rapport du jour.
 - [ ] **6. Rapport du jour : envoi automatique et historique.**
   Fini quand : la Direction reçoit le résumé à l'heure déjà réglable et peut consulter les 30 derniers jours, sans nouveau canal (notifications existantes, aucun courriel).
 - [ ] **7. Demande de congé avec approbation.**

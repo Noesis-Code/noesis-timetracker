@@ -31,9 +31,9 @@ router.put('/management', requireAuth, (req, res) => {
   const b = req.body || {};
   const x = resolve(req, res, b.activityId); if (!x) return;
   if (x.r.role !== 'dir') return forbidden(res); // document complet : Direction seulement
-  const out = m.put(x.owner, x.id, b.doc, b.baseVersion);
+  const out = m.put(x.owner, x.id, b.doc, b.baseVersion, req.userId);
   if (!out.ok) return res.status(out.status).json(out.version === undefined ? { error: out.error } : { error: out.error, version: out.version });
-  res.json({ version: out.version });
+  res.json(out.gen && out.gen.length ? { version: out.version, gen: out.gen } : { version: out.version });
 });
 
 // Opération ciblée : droit et périmètre contrôlés par le serveur, journal signé par le serveur.
