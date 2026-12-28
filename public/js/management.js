@@ -15,7 +15,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], HER = ''; // HER : héritier du module (uid d'un compte relié)
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], RJH = [], HER = ''; // HER : héritier du module (uid d'un compte relié)
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
@@ -39,7 +39,7 @@
   function isEmpty() { return !P.length && !ENT.length && !T.length && !Object.keys(SITES).length; }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function setDoc(d) { // droits (PERM) : les clés absentes (vue filtrée, ancien document) prennent la valeur par défaut
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; RJH = Array.isArray(d.RJ) ? d.RJ : []; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
     VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
     if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
     if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
@@ -357,6 +357,7 @@
     var empty = function (m) { return '<div class="hint mgEmpty">' + m + '</div>'; }, rows = function (a) { return a.length ? gl(a.join('')) : ''; }, rl = function (m) { return '<div class="tasksPopList">' + m.map(function (t) { var r = trow(t); return multi && SITES[t.site] ? r.replace('</small>', ' · ' + E(siteName(t.site)) + '</small>') : r; }).join('') + '</div>'; };
     RJ = { sig: sig, inc: inc, done: done, undone: undone, none: none, prob: prob, late: late, ahead: ahead, lateOf: lateOf, multi: multi };
     return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1).replace('<button class="cmpClose"', '<button class="mgLink" data-a="rpx">Exporter</button><button class="cmpClose"') +
+      (S.role === 'dir' && !REAL() ? gl(gr(null, 'Historique (30 jours)', RJH.length ? plural(RJH.length, 'jour') + ' enregistré' + (RJH.length > 1 ? 's' : '') : 'Aucun jour enregistré', 'go:rjhist')) : '') +
       bt('Incidents (' + (sig.length + inc.length) + ')') + (sig.length || inc.length ? rows(sig.map(function (x) { return gr(null, E(incCut(x.txt, 90)), 'Signalé par ' + E(incAuthor(x)) + ' · ' + E(incWhen(x.at)), 'incident:' + x.id); }).concat(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); }))) : empty(S.role === 'dir' ? 'Aucun incident escaladé.' : 'Les incidents escaladés sont suivis par la direction.')) +
       bt('Tâches réalisées et non réalisées', done.length + ' faite' + (done.length > 1 ? 's' : '') + ' / ' + undone.length + ' non faite' + (undone.length > 1 ? 's' : '')) +
       bt('Réalisées (' + done.length + ')') + (done.length ? rl(done) : empty('Aucune tâche réalisée.')) +
@@ -365,6 +366,26 @@
       bt('Problèmes (' + prob.length + ')', 'Blocages et pannes déclarés, hors incidents escaladés') + (prob.length ? rows(prob.map(function (t) { return gr(null, E(t.l), rline(t, (t.msg ? E(t.msg) : 'sans motif') + ' · depuis ' + (t.blockedH || 0) + ' h', multi), 'incident:' + t.id); })) : empty('Aucun problème déclaré.')) +
       bt('Retards et avances', late.length + ' en retard' + (hasDue ? ' · ' + ahead.length + ' en avance' : '')) + (late.length ? rows(late.map(function (t) { var h = lateOf(t); return gr(null, E(t.l), rline(t, 'en retard' + (h ? ' de ' + h + ' h' : ''), multi)); })) : empty('Aucun retard.')) +
       (hasDue ? bt('En avance (' + ahead.length + ')') + (ahead.length ? rows(ahead.map(function (t) { return gr(null, E(t.l), rline(t, 'en avance de ' + String(t.aheadH).replace('.', ',') + ' h', multi)); })) : empty('Aucune tâche terminée avant son heure prévue.')) : empty('Aucune avance à signaler : les tâches n’ont pas d’heure prévue, l’avance ne peut pas être calculée.'));
+  }
+  // Historique du Rapport du jour (Direction, lecture seule) : un instantané compact par jour, posé par le serveur (30 jours au plus).
+  function rjDate(day) { var a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || ''); return a ? new Date(+a[1], a[2] - 1, +a[3]).toLocaleDateString('fr-CA', { weekday: 'short', day: 'numeric', month: 'short' }) : String(day); }
+  function rjhist() {
+    var L = RJH.slice().sort(function (a, b) { return a.day < b.day ? 1 : -1; });
+    return head('Historique du rapport', '30 derniers jours', 1).replace('<button class="cmpClose"', (L.length ? '<button class="mgLink" data-a="rjx">Exporter</button>' : '') + '<button class="cmpClose"') +
+      (L.length ? gl(L.map(function (x) { return gr(x.inc ? '<span class="dotc" style="background:var(--danger)"></span>' : '', E(rjDate(x.day)), x.done + ' faite' + (x.done > 1 ? 's' : '') + ' / ' + Math.max(0, x.n - x.done) + ' non faite' + (x.n - x.done > 1 ? 's' : '') + (x.inc ? ' · ' + plural(x.inc, 'incident') : ''), 'rjday:' + x.day); }).join('')) : '<div class="hint mgEmpty">Aucun jour enregistré pour l’instant. Le rapport est conservé chaque jour à l’heure du résumé.</div>');
+  }
+  function rjday() {
+    var x = RJH.filter(function (r) { return r.day === cur().k; })[0];
+    if (!x) return head('Rapport du jour', '', 1) + '<div class="hint mgEmpty">Ce jour n’est plus dans l’historique.</div>';
+    var c = function (t, v) { return gr(null, t, '', '', '<b>' + v + '</b>'); }, und = Array.isArray(x.und) ? x.und : [];
+    return head(E(rjDate(x.day)), plural(x.n, 'tâche'), 1) +
+      gl(c('Faites', x.done) + c('Non faites', Math.max(0, x.n - x.done)) + c('À faire', x.todo) + c('À valider', x.pend) + c('Bloquées', x.blk) + c('En retard', x.late) + c('Incidents', x.inc) + c('Sans personne', x.nonAff) + c('En avance', x.adv)) +
+      bt('Non réalisées', und.length < Math.max(0, x.n - x.done) ? 'Les ' + und.length + ' premières' : '') + (und.length ? gl(und.map(function (s) { return gr(null, E(s)); }).join('')) : '<div class="hint mgEmpty">Aucune tâche non réalisée.</div>');
+  }
+  function exportHistorique() {
+    var X = TMT.managementExport; if (!X || !RJH.length) { toast('Export impossible sur cet appareil.'); draw(); return; }
+    var a0 = acts().filter(function (a) { return a.id === ACT.cur; })[0], meta = { act: (a0 && a0.name) || '', date: localDay() };
+    try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([X.toHistCsv(meta, RJH.slice().sort(function (p, q) { return p.day < q.day ? 1 : -1; }))], { type: 'text/csv;charset=utf-8' })); a.download = 'historique-rapport-' + meta.date + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Historique exporté'); } catch (e) { toast('Export impossible sur cet appareil.'); }
   }
   // Détail d'un incident ou d'un blocage (tâche bloquée) : niveau d'escalade actuel et suivant, historique du journal sur cette tâche (Direction seulement : le journal et l'escalade ne sont pas envoyés aux autres rôles).
   function incident() {
@@ -837,7 +858,7 @@
   }
 
   // ---------- rendu ----------
-  var PAGES = { reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, rec: recPage, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, sig: sig, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var PAGES = { rjhist: rjhist, rjday: rjday, reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, rec: recPage, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, sig: sig, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
   var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'sig', 'saisie']; // pages ouvertes aux employés reliés
   function draw() {
     var h;
@@ -888,6 +909,8 @@
     else if (a === 'site') { S.filter = x; S.tab = 'team'; push('home'); }
     else if (a === 'person') push('pers', x);
     else if (a === 'incident') push('inc', x);
+    else if (a === 'rjday') push('rjday', x);
+    else if (a === 'rjx') exportHistorique();
     else if (a === 'isend') { incSend(); return; }
     else if (a === 'incdone' || a === 'increo') { incSet(x, a === 'incdone' ? 'incident.done' : 'incident.reopen'); return; }
     else if (a === 'tab') S.tab = x;

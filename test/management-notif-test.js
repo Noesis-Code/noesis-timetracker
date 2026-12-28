@@ -15,7 +15,7 @@ const mk = (over) => Object.assign({
   P: [{ id: 'r', n: 'Rita', role: 'Responsable', site: 's', uid: 'R1' }, { id: 'a', n: 'Alain', role: 'Employé', site: 's', boss: 'r', uid: 'A1' }, { id: 'b', n: 'Bob', role: 'Employé', site: 's', boss: 'r' }, { id: 'v', n: 'Vic', site: 's', boss: 'r', uid: 'V1', ro: 'vis' }],
   T: [], CERT: [], ESC: { grp: 1, lv: {} }, NOTIF: { on, hrs: {} },
 }, over || {});
-const at = (h, m) => new Date(2026, 11, 25, h, m || 0);
+const at = (h, m) => new Date(Date.UTC(2026, 11, 25, h + 5, m || 0)); // heure de Toronto (EST, UTC-5) en instant UTC explicite : indépendant du fuseau de la machine
 
 // (a) assignation et (b) validation
 let before = mk(), after = mk({ T: [{ id: 1, l: 'Nettoyer', who: 'a', st: 'todo' }, { id: 2, l: 'Libre', who: 'b', st: 'todo' }] });
@@ -137,5 +137,76 @@ try {
   assert(db.prepare('SELECT COUNT(*) n FROM management_notif_log WHERE activityId = ?').get(A).n === 0, 'cascade avec l’activité');
   assert(typeof mg.put === 'function', 'management.js chargé');
 } catch (e) { failed += 1; console.log('  FAIL balayage : ' + e.stack); }
+// Historique du Rapport du jour (tâche 6) : instantané unique par jour, purge à 30 jours, taille, droits, PUT qui ne l'écrase pas.
+const long = (c) => c.repeat(80), dayStr = '2026-12-25';
+const hd = mk({ T: [{ id: 1, l: 'Faite', who: 'a', st: 'done', aheadH: 2 }, { id: 2, l: 'À faire', who: 'a', st: 'todo' }, { id: 3, l: 'Sans personne', who: '', st: 'todo' }, { id: 4, l: 'Bloquée', who: 'b', st: 'blocked', blockedAt: new Date(at(12) - 5 * 36e5).toISOString() }, { id: 5, l: 'À valider', who: 'a', st: 'pending' },
+  { id: 6, l: 'Occurrence d’hier', who: 'a', st: 'todo', rid: 'x1', day: '2026-12-24' }, { id: 7, l: 'Occurrence du jour', who: 'a', st: 'todo', rid: 'x1', day: dayStr }, { id: 8, l: long('é') + ' Rita', who: 'r', st: 'todo', due: at(9).toISOString() }], INC: [{ id: 'i1', who: 'a', txt: 'SECRET', at: at(8).toISOString(), st: 'open' }, { id: 'i2', who: 'a', txt: 'x', at: at(8).toISOString(), st: 'done' }] });
+assert(N.planHistory(hd, at(17, 59)) === null, 'historique : rien avant l’heure du résumé (18:00 par défaut)');
+const h1 = N.planHistory(hd, at(18));
+assert(h1 && h1.length === 1 && h1[0].day === dayStr, 'historique : instantané du jour à l’heure du résumé');
+const s0 = h1[0];
+assert(s0.n === 7 && s0.done === 1 && s0.todo === 4 && s0.pend === 1 && s0.blk === 1 && s0.nonAff === 1 && s0.adv === 1 && s0.late === 1 && s0.inc === 2, 'historique : compteurs (occurrence d’hier exclue, incident ouvert + blocage escaladé)');
+assert(s0.und.length === 6 && s0.und.every((t) => t.length <= 60) && JSON.stringify(s0.und).indexOf('Alain') === -1, 'historique : titres tronqués à 60 caractères');
+assert(Buffer.byteLength(JSON.stringify(s0), 'utf8') < 1500 && JSON.stringify(s0).indexOf('SECRET') === -1, 'historique : moins de 1,5 Ko, aucun contenu d’incident');
+const bigT = []; for (let i = 0; i < 30; i++) bigT.push({ id: 100 + i, l: ('é' + i).padEnd(70, 'é'), who: 'a', st: 'todo' });
+const bs = N.snapshot(mk({ T: bigT }), at(18));
+assert(bs.und.length === 10 && Buffer.byteLength(JSON.stringify(bs), 'utf8') < 1500, 'historique : 10 titres au plus, taille bornée');
+assert(N.planHistory(Object.assign({}, hd, { RJ: h1 }), at(19)) === null, 'historique : pas de second instantané le même jour (la clé est dans le document, donc aussi après un redémarrage)');
+assert(N.planHistory(mk({ T: [] }), at(18)) === null, 'historique : aucune tâche, rien');
+const old = []; for (let i = 0; i < 30; i++) old.push({ day: '2026-11-' + String(i + 1).padStart(2, '0'), done: 1, todo: 0, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 1 });
+const h31 = N.planHistory(Object.assign({}, hd, { RJ: old }), at(18));
+assert(h31.length === 30 && h31[29].day === dayStr && h31[0].day === '2026-11-02', 'historique : purge à 30 jours (la plus ancienne part)');
+const noNotif = Object.assign({}, hd, { NOTIF: { on: {}, hrs: { 2: '20:00' } } });
+assert(N.planHistory(noNotif, at(19, 59)) === null && N.planHistory(noNotif, at(20)) !== null && N.planDue(noNotif, at(20), baseCtx()).filter((x) => x.type === 'resume').length === 0, 'historique : suit l’heure du résumé, même si la notification est désactivée (réglage « Non »)');
+const rs = N.planDue(hd, at(18), baseCtx()).filter((x) => x.type === 'resume' && x.uids.includes('D1'))[0];
+assert(rs && Object.keys(rs.data).sort().join() === 'blocked,done,key,pending,todo', 'notification du résumé : compteurs seulement (aucun titre, aucun nom)');
+try {
+  mkUser('O3', 'fr'); mkUser('E3', 'fr');
+  ins('INSERT INTO activities (name, ownerId, active, createdAt) VALUES (?, ?, 1, ?)', 'Atelier3', 'O3', now);
+  const B = db.prepare('SELECT id FROM activities WHERE name = ?').get('Atelier3').id;
+  ['O3', 'E3'].forEach((u) => ins('INSERT INTO activity_members (activityId, userId, color, joinedAt, managementOn) VALUES (?, ?, ?, ?, 1)', B, u, '#fff', now));
+  const base = mk({ P: [{ id: 'e', n: 'Eve', role: 'Employé', site: 's', uid: 'E3' }, { id: 'a', n: 'Alain', role: 'Employé', site: 's' }, { id: 'b', n: 'Bob', role: 'Employé', site: 's' }], T: hd.T.slice(0, 5) });
+  assert(mg.put('O3', B, JSON.parse(JSON.stringify(base)), 0, 'O3').ok, 'put initial');
+  const r = N.runManagementHistory(at(18));
+  assert(r.saved === 1, 'historique : enregistré dans le document par le minuteur');
+  const v1 = mg.get('O3', B);
+  assert(Array.isArray(v1.doc.RJ) && v1.doc.RJ.length === 1 && v1.version === 2, 'historique : doc.RJ posé, une version de plus');
+  assert(N.runManagementHistory(at(18, 30)).saved === 0 && mg.get('O3', B).version === 2, 'redémarrage simulé : aucun second instantané le même jour');
+  const withFake = JSON.parse(JSON.stringify(v1.doc)); withFake.RJ = [{ day: '2000-01-01', done: 9, todo: 9, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 9 }];
+  const p = mg.put('O3', B, withFake, 2, 'O3');
+  assert(p.ok && JSON.stringify(mg.get('O3', B).doc.RJ) === JSON.stringify(v1.doc.RJ), 'PUT de la Direction : doc.RJ du serveur conservé, jamais écrasé');
+  const noRj = JSON.parse(JSON.stringify(v1.doc)); delete noRj.RJ;
+  assert(mg.put('O3', B, noRj, p.version, 'O3').ok && mg.get('O3', B).doc.RJ.length === 1, 'PUT sans RJ (client qui ne l’envoie pas) : conservé');
+  const full = mg.get('O3', B).doc;
+  assert(mg.viewFor('dir', '', full).RJ.length === 1, 'viewFor : la Direction reçoit RJ');
+  assert(!('RJ' in mg.viewFor('resp', 'e', full)) && !('RJ' in mg.viewFor('act', 'e', full)) && !('RJ' in mg.viewFor('vis', 'e', full)), 'viewFor : Responsable, Acteur et Visionneur ne reçoivent pas RJ');
+  assert(30 * 1500 < mg.MAX_BYTES / 10, 'taille : 30 jours x 1,5 Ko = 45 Ko au plus (moins de 5 % de 1 Mo)');
+  // Titres en octets : CJK, émojis, guillemets échappés ne dépassent jamais 1,5 Ko ; un RJ déjà stocké hors limite ne verrouille pas le PUT.
+  for (const [nom, ch] of [['CJK', '漢'], ['émojis', '😀'], ['guillemets', '"'], ['barres', '\\']]) {
+    const sn = N.snapshot(mk({ T: Array.from({ length: 12 }, (_, i) => ({ id: 300 + i, l: ch.repeat(80), who: 'a', st: 'todo' })) }), at(18));
+    assert(Buffer.byteLength(JSON.stringify(sn), 'utf8') <= 1500 && (sn.und || []).every((t) => t.length > 0), 'instantané ' + nom + ' : 1,5 Ko au plus en octets');
+    assert(!mg.put('O3', B, Object.assign(JSON.parse(JSON.stringify(mg.get('O3', B).doc)), {}), mg.get('O3', B).version, 'O3').error, 'put sain avant ' + nom);
+  }
+  const cur0 = mg.get('O3', B), badDoc = JSON.parse(JSON.stringify(cur0.doc));
+  badDoc.RJ = [{ day: '2026-12-20', done: 1, todo: 0, pend: 0, blk: 0, late: 0, inc: 0, nonAff: 0, adv: 0, n: 1, und: ['x'.repeat(5000)] }, { day: 'n’importe quoi' }].concat(badDoc.RJ);
+  ins('UPDATE management_act_docs SET doc = ? WHERE userId = ? AND activityId = ?', JSON.stringify(badDoc), 'O3', B);
+  const pb = mg.put('O3', B, JSON.parse(JSON.stringify(cur0.doc)), cur0.version, 'O3');
+  assert(pb.ok && mg.get('O3', B).doc.RJ.length === 1 && mg.get('O3', B).doc.RJ[0].day === dayStr, 'RJ hors limite déjà en base : le PUT de la Direction réussit, les jours invalides sont retirés');
+  ins('DELETE FROM activities WHERE id = ?', B);
+  assert(!db.prepare('SELECT 1 FROM management_act_docs WHERE activityId = ?').get(B), 'suppression de l’activité : le document (et son historique) est supprimé');
+} catch (e) { failed += 1; console.log('  FAIL historique : ' + e.stack); }
+// Fuseau : le même instant donne le même résultat que la machine soit en UTC ou à Toronto, heure d'été et d'hiver comprises (le résumé et l'instantané suivent America/Toronto).
+{
+  const { execFileSync } = require('child_process');
+  const code = "const N=require('./server/lib/managementnotif');const doc={P:[],T:[{id:1,l:'a',who:'',st:'done'}],NOTIF:{on:{'2|0':1},hrs:{}}};const ctx={direction:['D1'],roleFor:()=>'dir',sent:new Set()};" +
+    "const r=['2026-03-08T21:59:00Z','2026-03-08T22:00:00Z','2026-11-01T22:59:00Z','2026-11-01T23:00:00Z','2026-12-25T22:59:00Z','2026-12-25T23:00:00Z','2026-12-26T04:59:00Z'].map((i)=>{const d=new Date(i),h=N.planHistory(doc,d);return [i,N.planDue(doc,d,ctx).filter((x)=>x.type==='resume').length,h?h[0].day:null].join('|');});console.log(JSON.stringify(r));";
+  const run = (tz) => execFileSync(process.execPath, ['-e', code], { cwd: require('path').join(__dirname, '..'), env: Object.assign({}, process.env, { TZ: tz }), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    const a = run('UTC'), b = run('America/Toronto'), r = JSON.parse(a);
+    assert(a === b, 'fuseau : même résultat avec TZ=UTC et TZ=America/Toronto');
+    assert(r[0].split('|')[1] === '0' && r[1].split('|')[1] === '1' && r[2].split('|')[1] === '0' && r[3].split('|')[1] === '1', 'résumé 18:00 de Toronto : 22:00 UTC en heure d’été (8 mars), 23:00 UTC en heure d’hiver (1er nov.)');
+    assert(r[4].split('|')[1] === '0' && r[5].split('|')[1] === '1' && r[5].split('|')[2] === '2026-12-25' && r[6].split('|')[2] === '2026-12-25', 'instantané : jour de Toronto (25 déc. jusqu’à minuit local), heure 18:00 locale');
+  } catch (e) { failed += 1; console.log('  FAIL fuseau : ' + e.message); }
+}
 console.log(failed ? failed + ' échec(s)' : 'OK');
 process.exit(failed ? 1 : 0);
