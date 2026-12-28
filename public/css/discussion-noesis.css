@@ -113,3 +113,7 @@
 .dnTimer { color: var(--text-light); font-size: 12px; font-variant-numeric: tabular-nums; margin-left: 6px; } /* chrono discret de l'attente, texte à gauche (R61) */
 :root .discussionMsg.dnWait { display: flex; flex-direction: row; align-items: baseline; gap: 6px; width: fit-content; } .dnWait .dnTimer { margin-left: 0; }
 .dnOuvrir { margin-top: 10px; width: 100%; } /* composant bouton commun (violet, action principale) */
+/* Questions écrites d'avance : choix à toucher dans la bulle de Noèsis (chacun devient une pastille avec ✕ dans la zone d'écriture) */
+.dnChoices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dnChoice { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--glass-calm-bg); color: var(--text); font: inherit; font-size: 14px; }
+.dnChoice:disabled { opacity: .4; }

@@ -11,13 +11,18 @@
   function actNom(x) { if (x.act == null) return tr('Externe'); var a = A.acts().filter(function (q) { return String(q.id) === String(x.act); })[0]; return a ? a.name : tr('Activité'); }
   function chip(txt, on, col) { var b = h('button', 'otRevChip', null); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (col) { var d = h('i', 'dot'); d.style.background = col; b.appendChild(d); } b.appendChild(document.createTextNode(txt)); return b; }
   function retirer(label, fn) { var b = h('button', 'cmpRemove cmpRemove--corner'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
-  function curseur(lab, k, val, def, mod, set, reset) { // un curseur par variable ; la ligne bouge en direct, la valeur s'écrit à la fin du geste
-    var d = R().VARS[k], row = h('div', 'otRevRow'), out = h('output', null, String(val)), inp = h('input'), top = h('div', 'otRevTop');
-    inp.type = 'range'; inp.min = d[1]; inp.max = d[2]; inp.step = d[3]; inp.value = val; top.appendChild(h('label', null, tr(d[0]) + (k === 'g' ? ' (%)' : ''))); top.appendChild(out);
-    inp.addEventListener('input', function () { out.textContent = inp.value; set(+inp.value, false); }); inp.addEventListener('change', function () { set(+inp.value, true); });
-    row.appendChild(top); row.appendChild(inp);
-    if (mod) { var l = h('button', 'otRevLink', tr('Rétablir la valeur de l’activité')); l.type = 'button'; l.addEventListener('click', reset); row.appendChild(l); }
-    return row;
+  function tableau(lignes) { // MÊME tableau que l'éditeur des modèles (.scTable / .scRow / .scCell) : Variable | Valeur, la valeur se modifie en place, au toucher ; aucun curseur
+    var tab = h('div', 'scTable otRevTab'), hd = h('div', 'scRow scHeadRow');
+    hd.appendChild(h('span', 'scCell scName', tr('Variable'))); hd.appendChild(h('span', 'scCell scNum scHead', tr('Valeur'))); tab.appendChild(hd);
+    lignes.forEach(function (q) {
+      var d = R().VARS[q.k], row = h('div', 'scRow'), nm = h('span', 'scCell scName otRevNm'), c = h('span', 'scCell scNum'), i = h('input', 'scIn');
+      nm.appendChild(h('span', null, tr(d[0]) + (q.k === 'g' ? ' (%)' : '')));
+      if (q.mod) { var l = h('button', 'otRevLink', tr('Rétablir la valeur de l’activité')); l.type = 'button'; l.addEventListener('click', q.reset); nm.appendChild(l); }
+      i.type = 'text'; i.inputMode = 'decimal'; i.value = String(q.val).replace('.', ','); i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', tr(d[0]));
+      i.addEventListener('change', function () { var v = Number(String(i.value).replace(/\s/g, '').replace(',', '.')); if (!isFinite(v)) { i.value = String(q.val).replace('.', ','); return; } v = Math.max(d[1], Math.min(d[2], v)); q.set(v, true); });
+      c.appendChild(i); row.appendChild(nm); row.appendChild(c); tab.appendChild(row);
+    });
+    return tab;
   }
   function render(root) { // la page Réglages : UN modèle choisi = ses paramètres (nom, activité, type, variables ; les cibles sont au graphique, pas au modèle) ; tout se règle aussi en bougeant le graphique
     if (!A || !root) return;
@@ -40,7 +45,7 @@
     if (x.act != null && TMT.fillCategorySelect) { var L = A.cats(x.act); if (L && L.length) { // pôle ou secteur de l'activité : le sélecteur existant du Chrono
       var cs = h('select'); cs.setAttribute('aria-label', tr('Pôle ou secteur')); TMT.fillCategorySelect(cs, L, x.cat ? { key: x.cat, label: '' } : null);
       cs.addEventListener('change', function () { if (cs.value === '') delete x.cat; else x.cat = cs.value; A.touch(true); again(); }); ed.appendChild(cs); } }
-    if (x.f) Object.keys(R().VARS).forEach(function (k) { var d = R().varsDe(r, x); var mod = x.ov && x.ov[k] != null; ed.appendChild(curseur(null, k, d[k], null, mod, function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, function () { delete x.ov[k]; A.touch(true); again(); })); });
+    if (x.f) { var d0 = R().varsDe(r, x); ed.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], mod: !!(x.ov && x.ov[k] != null), set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, reset: function () { delete x.ov[k]; A.touch(true); again(); } }; }))); }
     var dl = h('label', 'otRevField'), di = h('input'); di.type = 'month'; di.value = x.decl != null ? moisVal(x.decl) : ''; dl.appendChild(h('span', null, tr('Déclaré dès'))); dl.appendChild(di);
     di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
     if (sc.sources.length > 1) { var rm = h('div', 'otRevRm'); rm.appendChild(h('span', 'otRevK', tr('Retirer cette source'))); rm.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(x), 1); A.rv().src = null; A.touch(true); again(); })); ed.appendChild(rm); }
@@ -50,7 +55,7 @@
     if (!keys.length) det.appendChild(h('p', 'otRevNote', tr('Aucune source calculée pour le moment.')));
     keys.forEach(function (k) {
       det.appendChild(h('b', 'otRevH', actNom(seen[k]))); var vals = R().varsDe(r, { act: seen[k].act });
-      Object.keys(R().VARS).forEach(function (q) { det.appendChild(curseur(null, q, vals[q], null, false, function (val, fin) { r.vars[k] = r.vars[k] || {}; r.vars[k][q] = val; A.touch(fin); }, null)); });
+      det.appendChild(tableau(Object.keys(R().VARS).map(function (q) { return { k: q, val: vals[q], mod: false, set: function (val, fin) { r.vars[k] = r.vars[k] || {}; r.vars[k][q] = val; A.touch(fin); } }; })));
     });
     root.appendChild(det);
   }

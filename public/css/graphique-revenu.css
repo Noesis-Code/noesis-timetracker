@@ -15,10 +15,6 @@
 .otRevLn { display: flex; justify-content: space-between; gap: 8px; }
 .otRevK { color: var(--text-light); }
 .otRevOk { color: var(--good); } .otRevBad { color: var(--danger); }
-.otRevRow { display: flex; flex-direction: column; gap: 0; }
-.otRevTop { display: flex; justify-content: space-between; gap: 8px; color: var(--text-light); font-size: 13px; }
-.otRevTop output { color: var(--text); font-variant-numeric: tabular-nums; }
-.otRevRow input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--purple); }
 .otRevLink { align-self: flex-start; min-height: 44px; background: none; border: 0; padding: 0; color: var(--link-blue); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .otRevField { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-light); font-size: 13px; }
 .otRev input[type="text"], .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
@@ -52,3 +48,16 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .otRevRm .cmpRemove--corner { top: 8px; right: 0; }
 .otRevNameRow { display: flex; gap: 8px; align-items: flex-start; }
 .otRevNameRow .otRevNameBox { flex: 1; min-width: 0; }
+/* « Modifier » (croix collée à une courbe, 28 déc. 2026) : UN bouton blanc remplace « Bibliothèque », la fréquence et le N ; le « + » reste. Retirer la croix rend les trois boutons. */
+.tabbarGraph .otModifBtn { position: static; inset: auto; flex: 1; min-width: 0; height: var(--bar-h, 52px); } /* apparence = .tabbarModify (barre-volets.css, page Objectifs) : seule la position change, dans la rangée du graphique */
+.tabbarGraph.modifOn .otModifBtn { display: flex; }
+.tabbarGraph.modifOn > .otBub1, .tabbarGraph.modifOn > .otTime { display: none; }
+.tabbar:has(.tabbarGraph.modifOn) #tabbarAi { display: none; }
+/* Tableau de « Modifier » : mêmes lignes que le tableau des modèles (.scTable), trois colonnes ; le résultat visé reste fixe en haut */
+.otMqTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 0 4px; }
+.otMqLab { font-size: 13px; color: var(--text-light); }
+.otMqVal { font-size: 20px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.scTable.otMqTab { grid-template-columns: minmax(0, 1fr) 72px 96px; }
+.scTable.otRevTab { grid-template-columns: minmax(0, 1fr) 96px; } /* tableau des variables d'une source : deux colonnes, mêmes lignes que celui des modèles */
+.otRevNm { flex-direction: column; align-items: flex-start; justify-content: center; white-space: normal; }
+.otRevNm .otRevLink { padding: 0; font-size: 12px; text-align: left; }

@@ -194,6 +194,7 @@
   function draw(list) {
     listeCourante = list; ui.thread.textContent = '';
     list.forEach(function (m) { ui.thread.appendChild(bubble(m)); });
+    scLog.forEach(function (b) { ui.thread.appendChild(b); }); // les questions écrites d'avance restent à la suite du fil
     if (waitT0) startWait(Date.now() - waitT0);
     scrollEnd();
   }
@@ -248,7 +249,40 @@
     });
   }
 
+  // Questions ÉCRITES D'AVANCE (aucun appel à l'IA, instantané, hors ligne) : le Graphique pose une question dans le fil ; la réponse est soit un nombre écrit dans la zone d'écriture, soit un ou plusieurs CHOIX touchés (chacun devient une pastille avec ✕ dans la zone d'écriture, jamais deux fois le même). Rien n'est enregistré dans le fil du serveur.
+  var sc = null, scLog = [], pend = Promise.resolve();
+  function scBulle(role, text) { var b = bubble({ role: role, text: text }); scLog.push(b); ui.thread.appendChild(b); scrollEnd(); return b; }
+  function scLabel(id) { var l = sc && sc.o.choices && sc.o.choices.filter(function (c) { return c.id === id; })[0]; return l ? l.label : id; }
+  function scPuces() {
+    ui.chips.textContent = ''; if (!sc || !sc.o.choices) return;
+    sc.sel.forEach(function (id, i) {
+      var c = el('span', 'dnChip'); c.appendChild(el('span', 'dnChipName', scLabel(id)));
+      var x = el('button', 'cmpRemove'); x.type = 'button'; x.setAttribute('aria-label', tr('Retirer'));
+      x.addEventListener('click', function () { sc.sel.splice(i, 1); var b = sc.box && sc.box.querySelector('[data-id="' + id + '"]'); if (b) b.disabled = false; scPuces(); });
+      c.appendChild(x); ui.chips.appendChild(c);
+    });
+  }
+  function scSaisie(on) { ui.text.placeholder = on ? (sc.o.choices ? tr('Touchez un choix, puis envoyez') : (sc.o.unit || '')) : tr('Message à Noèsis…'); ui.text.inputMode = on && !sc.o.choices ? 'decimal' : ''; ui.text.readOnly = !!(on && sc.o.choices); }
+  function scEnvoyer() {
+    var o = sc.o, v;
+    if (o.choices) { if (!sc.sel.length) return; v = sc.sel.slice(); scBulle('user', v.map(scLabel).join(', ')); }
+    else { v = Number(String(ui.text.value).replace(/\s/g, '').replace(',', '.')); if (!ui.text.value.trim() || !isFinite(v)) { notice(tr('Écris un nombre.')); return; } scBulle('user', ui.text.value.trim() + (o.unit ? ' ' + o.unit : '')); }
+    scSaisie(false); sc = null; ui.text.value = ''; fit(); ui.chips.textContent = ''; ui.text.blur();
+    window.setTimeout(function () { o.onSend(v); }, 0);
+  }
+  function script(o) { // null : efface la séquence ; sinon une question { q, choices:[{id,label}] | unit, onSend }
+    if (!ui) return;
+    if (!o) { sc = null; scLog = []; return; }
+    pend.then(function () {
+      scBulle('assistant', o.q); sc = { o: o, sel: [], box: null };
+      if (o.choices) { var box = el('div', 'dnChoices'); sc.box = box; o.choices.forEach(function (c) { var b = el('button', 'dnChoice', c.label); b.type = 'button'; b.setAttribute('data-id', c.id); b.addEventListener('click', function () { if (sc.sel.indexOf(c.id) >= 0) return; sc.sel.push(c.id); b.disabled = true; scPuces(); }); box.appendChild(b); }); scLog[scLog.length - 1].appendChild(box); }
+      scSaisie(true); ui.text.value = ''; fit(); scPuces(); scrollEnd();
+      if (!o.choices) window.setTimeout(function () { try { ui.text.focus(); } catch (e) { /* repli */ } }, 50);
+    });
+  }
+
   function envoyer() {
+    if (sc) { scEnvoyer(); return; }
     var t = ui.text.value.trim();
     if (!t && !files.length) return;
     var empty = ui.thread.querySelector('.dnEmpty'); if (empty) empty.remove();
@@ -274,7 +308,7 @@
   function allerVolet(k) {
     volet = k; ui.tag.textContent = ''; ui.tag.appendChild(icone(k === 'temps-capital' ? origine : k, 24)); ui.tag.appendChild(el('span', 'dnTagTxt', tr(TITRES[k] || 'Noèsis'))); ui.tag.appendChild(el('span', 'dnChev'));
     ui.thread.textContent = ''; files = []; drawChips(); ui.text.value = ''; stopWait(); window.clearTimeout(pollT); sigVue = '';
-    refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
+    pend = refresh().catch(function () { notice(tr('Discussion indisponible pour l’instant.')); });
   }
   function show() {
     if (!ui) build();
@@ -285,17 +319,17 @@
   function hide() { if (ui) ui.root.classList.add('hidden'); }
   // Intégrée à la Bibliothèque du Graphique : la même fenêtre (fil, chips, barre d'écriture) est posée dans la page « Discussion » de la Bibliothèque ; le sélecteur de discussion (tag) passe dans la barre du haut, à la place de la recherche. Une seule discussion, jamais une 2e fenêtre.
   function mount(host) {
-    if (!ui) build(); emb = true; fermerListe();
+    if (!ui) build(); emb = true; fermerListe(); sc = null; scLog = [];
     var card = ui.root.firstChild; ui.card = card; card.classList.add('dnEmb'); host.appendChild(card);
     origine = 'temps'; allerVolet('graphique');
     return { tag: ui.tag };
   }
   function unmount() {
-    if (!ui || !emb) return; emb = false; embKb(0); fermerListe();
+    if (!ui || !emb) return; if (sc) { sc = null; ui.chips.textContent = ''; ui.text.placeholder = tr('Message à Noèsis…'); ui.text.inputMode = ''; ui.text.readOnly = false; } scLog = []; emb = false; embKb(0); fermerListe();
     var card = ui.card, head = card.querySelector('.dnHead'); card.classList.remove('dnEmb'); if (head) head.insertBefore(ui.tag, head.firstChild);
     ui.root.insertBefore(card, ui.root.firstChild); ui.root.classList.add('hidden');
   }
 
   document.addEventListener('click', function (e) { var n = e.target.closest && e.target.closest('#tabbarAi'); if (n) { e.preventDefault(); show(); } });
-  TMT.discussionNoesis = { mount: mount, unmount: unmount, open: show, close: hide, volet: function () { return volet; } };
+  TMT.discussionNoesis = { mount: mount, unmount: unmount, open: show, close: hide, script: script, volet: function () { return volet; } };
 })();
