@@ -66,6 +66,30 @@ CREATE TABLE IF NOT EXISTS patrimoine_share_accounts (
   if (!has('patrimoine_shares', 'autoKinds')) db.exec("ALTER TABLE patrimoine_shares ADD COLUMN autoKinds TEXT NOT NULL DEFAULT ''");
 }
 
+// Capitale lot 4 « Dettes » (28 déc. 2026) : dettes personnelles (solde restant dû, jamais un taux ni un conseil) et points quotidiens de la valeur nette (actifs moins dettes).
+// Données PERSONNELLES, jamais partagées : ni received(), ni vues d'expert Trade, ni export vers un tiers. Tables additives (CREATE TABLE IF NOT EXISTS).
+db.exec(`
+CREATE TABLE IF NOT EXISTS patrimoine_debts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  balanceCents INTEGER NOT NULL DEFAULT 0,
+  valueUpdatedAt TEXT,
+  note TEXT,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_patrimoine_debts_user ON patrimoine_debts(userId);
+CREATE TABLE IF NOT EXISTS patrimoine_networth_points (
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  assetsCents INTEGER NOT NULL,
+  debtsCents INTEGER NOT NULL,
+  netCents INTEGER NOT NULL,
+  PRIMARY KEY (userId, date)
+);
+`);
+
 function tx(fn) {
   db.exec('BEGIN');
   try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
@@ -135,6 +159,7 @@ function addAccount(userId, a, source) {
   const info = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(userId, c.name, c.kind, c.qty, c.valueCents, source === 'import' ? 'import' : 'manuel', now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now, c.note);
   autoJoin(userId, Number(info.lastInsertRowid), c.kind);
+  recordPoint(userId);
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(Number(info.lastInsertRowid)));
 }
 function importRows(userId, rows) {
@@ -145,6 +170,7 @@ function importRows(userId, rows) {
   const ins = db.prepare('INSERT INTO patrimoine_accounts (userId, name, kind, qty, valueCents, source, createdAt, sector, place, purchaseCents, purchasedAt, valueUpdatedAt, note) VALUES (?, ?, ?, ?, ?, \'import\', ?, ?, ?, ?, ?, ?, ?)');
   const now = new Date().toISOString();
   tx(() => cleaned.forEach((c) => autoJoin(userId, Number(ins.run(userId, c.name, c.kind, c.qty, c.valueCents, now, c.sector, c.place, c.purchaseCents, c.purchasedAt, now, c.note).lastInsertRowid), c.kind)));
+  recordPoint(userId);
   return listAccounts(userId);
 }
 function updateAccount(userId, id, a) {
@@ -155,18 +181,92 @@ function updateAccount(userId, id, a) {
   db.prepare('UPDATE patrimoine_accounts SET name = ?, kind = ?, qty = ?, valueCents = ?, sector = ?, place = ?, purchaseCents = ?, purchasedAt = ?, valueUpdatedAt = ?, note = ? WHERE id = ? AND userId = ?')
     .run(c.name, c.kind, c.qty, c.valueCents, c.sector, c.place, c.purchaseCents, c.purchasedAt, stamp, c.note, id, userId);
   if (c.kind !== cur.kind) autoJoin(userId, id, c.kind); // changement de type : rejoint les partages dont ce nouveau type est coché (jamais retiré des autres)
+  recordPoint(userId);
   return view(db.prepare('SELECT * FROM patrimoine_accounts WHERE id = ?').get(id));
 }
 function removeAccount(userId, id) {
   const r = db.prepare('DELETE FROM patrimoine_accounts WHERE id = ? AND userId = ?').run(id, userId); // le retrait sort aussi le compte de tout partage (cascade)
   if (!r.changes) throw new PatrimoineError(404, 'Compte introuvable.');
+  recordPoint(userId);
   return { ok: true };
+}
+
+// ---- Dettes (lot 4) : solde restant dû, saisi à la main. Faits seulement : aucun taux, aucune échéance, aucun conseil. ----
+const DEBT_KINDS = ['hypotheque', 'pret', 'marge', 'carte', 'autre'];
+const DEBT_LABELS = { hypotheque: 'Hypothèque', pret: 'Prêt', marge: 'Marge de crédit', carte: 'Carte de crédit', autre: 'Autre dette' };
+const MAX_DEBTS = 100;
+const MAX_POINTS = 3660; // dix ans de points quotidiens par compte
+const debtView = (r) => ({ id: r.id, name: r.name, kind: r.kind, balanceCents: r.balanceCents, valueUpdatedAt: r.valueUpdatedAt || null, note: r.note || null });
+function cleanDebt(a, cur) {
+  const given = (k) => a[k] !== undefined;
+  const pick = (k) => (given(k) ? a[k] : (cur ? cur[k] : undefined));
+  const name = typeof a.name === 'string' ? a.name.trim() : '';
+  if (name.length < 2 || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name)) throw new PatrimoineError(400, 'Nom invalide (2 à 60 caractères).');
+  if (!DEBT_KINDS.includes(a.kind)) throw new PatrimoineError(400, 'Type invalide.');
+  const b = pick('balanceCents');
+  if (!Number.isInteger(b) || b < 0 || b > MAX_CENTS) throw new PatrimoineError(400, 'Solde invalide.');
+  let note = pick('note'); if (note === undefined || note === null) note = ''; if (typeof note !== 'string') throw new PatrimoineError(400, 'Note invalide.');
+  note = note.trim();
+  if (note.length > NOTE_MAX || /[\u0000-\u001f\u007f]/.test(note)) throw new PatrimoineError(400, 'Note invalide.');
+  return { name, kind: a.kind, balanceCents: b, note: note || null };
+}
+const totals = (userId) => ({
+  assetsCents: Number(db.prepare('SELECT COALESCE(SUM(valueCents), 0) n FROM patrimoine_accounts WHERE userId = ?').get(userId).n),
+  debtsCents: Number(db.prepare('SELECT COALESCE(SUM(balanceCents), 0) n FROM patrimoine_debts WHERE userId = ?').get(userId).n),
+});
+// Les actifs gardent leur sens (somme de tous les comptes, ligne « Trade (courtier) » comprise) ; la valeur nette est une ligne SÉPARÉE : actifs moins dettes, rien d'autre.
+function listDebts(userId) {
+  const debts = db.prepare('SELECT * FROM patrimoine_debts WHERE userId = ? ORDER BY id').all(userId).map(debtView);
+  const t = totals(userId);
+  return { debts, totalCents: t.debtsCents, assetsCents: t.assetsCents, netCents: t.assetsCents - t.debtsCents };
+}
+function addDebt(userId, a) {
+  if (db.prepare('SELECT COUNT(*) n FROM patrimoine_debts WHERE userId = ?').get(userId).n >= MAX_DEBTS) throw new PatrimoineError(409, 'Limite de ' + MAX_DEBTS + ' dettes atteinte.');
+  const c = cleanDebt(a || {});
+  if (!Number.isInteger((a || {}).balanceCents)) throw new PatrimoineError(400, 'Solde invalide.'); // aucun solde par défaut
+  const now = new Date().toISOString();
+  const info = db.prepare('INSERT INTO patrimoine_debts (userId, name, kind, balanceCents, valueUpdatedAt, note, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run(userId, c.name, c.kind, c.balanceCents, now, c.note, now);
+  recordPoint(userId);
+  return debtView(db.prepare('SELECT * FROM patrimoine_debts WHERE id = ?').get(Number(info.lastInsertRowid)));
+}
+function updateDebt(userId, id, a) {
+  const cur = db.prepare('SELECT * FROM patrimoine_debts WHERE id = ? AND userId = ?').get(id, userId);
+  if (!cur) throw new PatrimoineError(404, 'Dette introuvable.');
+  const c = cleanDebt(a || {}, cur);
+  const stamp = c.balanceCents !== cur.balanceCents || !cur.valueUpdatedAt ? new Date().toISOString() : cur.valueUpdatedAt;
+  db.prepare('UPDATE patrimoine_debts SET name = ?, kind = ?, balanceCents = ?, valueUpdatedAt = ?, note = ? WHERE id = ? AND userId = ?').run(c.name, c.kind, c.balanceCents, stamp, c.note, id, userId);
+  recordPoint(userId);
+  return debtView(db.prepare('SELECT * FROM patrimoine_debts WHERE id = ?').get(id));
+}
+function removeDebt(userId, id) {
+  const r = db.prepare('DELETE FROM patrimoine_debts WHERE id = ? AND userId = ?').run(id, userId);
+  if (!r.changes) throw new PatrimoineError(404, 'Dette introuvable.');
+  recordPoint(userId);
+  return { ok: true };
+}
+
+// ---- Valeur nette dans le temps : UN point par jour (fuseau America/Montréal), écrasé à chaque lecture du résumé et à chaque écriture ; jamais reconstitué dans le passé. ----
+const dayMontreal = (now) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Montreal', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now ? new Date(now) : new Date());
+function recordPoint(userId, now) {
+  try {
+    const date = dayMontreal(now), t = totals(userId);
+    const cur = db.prepare('SELECT 1 FROM patrimoine_networth_points WHERE userId = ? AND date = ?').get(userId, date);
+    if (!cur && t.assetsCents === 0 && t.debtsCents === 0) return; // rien à suivre : aucun point à zéro
+    db.prepare('INSERT INTO patrimoine_networth_points (userId, date, assetsCents, debtsCents, netCents) VALUES (?, ?, ?, ?, ?) ON CONFLICT (userId, date) DO UPDATE SET assetsCents = excluded.assetsCents, debtsCents = excluded.debtsCents, netCents = excluded.netCents')
+      .run(userId, date, t.assetsCents, t.debtsCents, t.assetsCents - t.debtsCents);
+    db.prepare('DELETE FROM patrimoine_networth_points WHERE userId = ? AND date NOT IN (SELECT date FROM patrimoine_networth_points WHERE userId = ? ORDER BY date DESC LIMIT ?)').run(userId, userId, MAX_POINTS);
+  } catch (e) { /* le point sera tenu à jour à la prochaine lecture ; ne bloque jamais une écriture de compte */ }
+}
+function networth(userId) {
+  recordPoint(userId);
+  return { points: db.prepare('SELECT date, assetsCents, debtsCents, netCents FROM patrimoine_networth_points WHERE userId = ? ORDER BY date').all(userId) };
 }
 
 // ---- Vue Patrimoine (anneau + filtres secteur et lieu) ----
 // Les menus ne proposent que les secteurs et lieux qui ont au moins un compte ou actif ; « Sans secteur » toujours en dernier. Sans filtre : une ligne par type ; avec un filtre : les comptes eux-mêmes.
 function summary(userId, q) {
   q = q || {};
+  recordPoint(userId); // lecture du résumé : le point du jour de la valeur nette est tenu à jour (aucun effet sur le contenu du résumé)
   const all = listAccounts(userId);
   const sectorId = (a) => a.sector || 'none';
   const sectors = [...new Set(all.map(sectorId))].filter((k) => k !== 'none').sort((x, y) => coll.compare(SECTORS[x], SECTORS[y])).map((k) => ({ id: k, label: SECTORS[k] }));
@@ -278,4 +378,5 @@ function received(userId) {
     });
 }
 
-module.exports = { PatrimoineError, KINDS, isLinked, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received };
+module.exports = { PatrimoineError, KINDS, isLinked, SECTORS, PLACES, summary, listAccounts, addAccount, importRows, updateAccount, removeAccount, suggest, ownShares, people, setShare, removeShare, received,
+  DEBT_KINDS, DEBT_LABELS, MAX_DEBTS, MAX_POINTS, listDebts, addDebt, updateDebt, removeDebt, recordPoint, networth };
