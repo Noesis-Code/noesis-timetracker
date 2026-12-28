@@ -231,7 +231,7 @@
     l1.appendChild(row(S.broker.connected ? 'Courtier Questrade' : 'Positions', S.broker.connected ? (S.broker.lastSyncAt ? 'Synchronisé ' + timeLabel(S.broker.lastSyncAt) : 'Pas encore synchronisé') : 'Saisies à la main', money(b.valueCents), null, null, S.broker.connected ? openBroker : null));
     l1.appendChild(row('Autres investissements', 'Saisies à la main', money(pf.others.valueCents), null, null, openOthers));
     l1.appendChild(row('Dividendes', 'Total reçu', money(pf.dividendsCents || 0), null, null, openDividends));
-    l1.appendChild(row('Frais payés', 'Année ' + todayIso().slice(0, 4), money(feesThisYear()), null, null, openFees));
+    l1.appendChild(row('Frais payés', 'Année ' + todayIso().slice(0, 4), S.fees ? money(feesThisYear()) : '—', null, null, openFees));
     body.appendChild(l1);
     if (b.accounts.length) {
       var g = el('div', 't2Group'); g.appendChild(el('p', 'cmpBlockTitle', 'Comptes'));
@@ -815,7 +815,6 @@
       return p.catch(function (e) { if (e.data && e.data.code === 'fx_unavailable' && rateBox) rateBox.hidden = false; throw e; });
     });
   }
-  var FEE_CATS = [['commission', 'Commission'], ['change', 'Change'], ['autre', 'Autre']];
   function openFees() {
     var m = popup('Frais payés'), D = null, failed = '';
     function paint() {
