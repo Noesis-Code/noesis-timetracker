@@ -56,6 +56,31 @@ assert(N.planDue(doc, at(9), baseCtx()).filter((x) => x.type === 'escalade').len
 doc.NOTIF.hrs[4] = '10:00';
 assert(N.planDue(doc, at(9), baseCtx()).filter((x) => x.type === 'escalade').length === 0 && N.planDue(doc, at(10), baseCtx()).filter((x) => x.type === 'escalade').length === 2, 'heure réglée : rien avant, envoi après');
 
+// (c2) incident signalé : la Direction est prévenue (texte générique), puis un seul rappel après le délai d'escalade de la Direction
+const inc0 = mk(), inc1 = mk({ INC: [{ id: 'iab12', who: 'a', txt: 'SECRET-CONTENU', at: at(8).toISOString(), st: 'open' }] });
+o = N.planImmediate(inc0, inc1, baseCtx({ actor: 'A1' }));
+assert(o.length === 1 && o[0].type === 'incident' && o[0].uids.join() === 'D1' && !JSON.stringify(o).includes('SECRET') && !JSON.stringify(o).includes('Alain') && !('task' in o[0].data), 'incident ajouté : seule la Direction est prévenue, sans contenu ni nom');
+assert(N.planImmediate(inc1, inc1, baseCtx()).length === 0, 'incident déjà connu : rien');
+const incSettingOff = mk({ INC: inc1.INC, NOTIF: { on: {}, hrs: {} } });
+assert(N.planImmediate(inc0, incSettingOff, baseCtx()).length === 0, 'incident : réglage « Incident escaladé » de la Direction à Non : rien');
+assert(N.planImmediate(inc0, mk({ INC: [Object.assign({}, inc1.INC[0], { st: 'done' })] }), baseCtx()).length === 0, 'incident déjà réglé à l’arrivée : rien');
+const ictx = baseCtx();
+assert(N.planDue(inc1, at(9, 59), ictx).filter((x) => x.type === 'incidentRappel').length === 0, 'incident ouvert depuis moins du délai de la Direction (2 h) : pas de rappel');
+const ir = N.planDue(inc1, at(10, 1), ictx).filter((x) => x.type === 'incidentRappel');
+assert(ir.length === 1 && ir[0].uids.join() === 'D1' && ir[0].key === 'inc:iab12' && !JSON.stringify(ir).includes('SECRET'), 'incident ouvert au-delà du délai : un rappel à la Direction (clé sans compte)');
+ictx.sent.add(ir[0].key);
+assert(N.planDue(inc1, at(23), ictx).filter((x) => x.type === 'incidentRappel').length === 0, 'rappel d’incident : une seule fois');
+assert(N.planDue(mk({ INC: [Object.assign({}, inc1.INC[0], { st: 'done' })] }), at(12), baseCtx()).filter((x) => x.type === 'incidentRappel').length === 0, 'incident réglé : jamais de rappel');
+assert(N.planDue(mk({ INC: inc1.INC, ESC: { grp: 1, lv: { dir: 5 } } }), at(12), baseCtx()).filter((x) => x.type === 'incidentRappel').length === 0 && N.planDue(mk({ INC: inc1.INC, ESC: { grp: 1, lv: { dir: 5 } } }), at(13), baseCtx()).filter((x) => x.type === 'incidentRappel').length === 1, 'rappel d’incident : délai du niveau Direction réglé (5 h)');
+
+const old31 = mk({ INC: [{ id: 'iold1', who: 'a', txt: 'x', at: new Date(at(9).getTime() - 31 * 864e5).toISOString(), st: 'open' }] });
+assert(N.planDue(old31, at(9), baseCtx()).filter((x) => x.type === 'incidentRappel').length === 0, 'incident ouvert depuis 31 jours (clé purgée) : aucun rappel');
+const young = mk({ INC: [{ id: 'iyng1', who: 'a', txt: 'x', at: new Date(at(9).getTime() - 3 * 36e5).toISOString(), st: 'open' }] }), yctx = baseCtx();
+const yr = N.planDue(young, at(9), yctx).filter((x) => x.type === 'incidentRappel');
+yr.forEach((x) => yctx.sent.add(x.key));
+assert(yr.length === 1 && N.planDue(young, at(9, 30), yctx).filter((x) => x.type === 'incidentRappel').length === 0, 'incident de 3 h : un seul rappel puis rien');
+assert(N.planDue(mk({ T: [{ id: 9, l: 'Vieille', who: 'a', st: 'blocked', blockedAt: new Date(at(9).getTime() - 31 * 864e5).toISOString() }] }), at(9), baseCtx()).filter((x) => x.type === 'escalade').length === 0, 'tâche bloquée depuis 31 jours : pas de nouvelle escalade après la purge');
+
 // (d) formation
 doc = mk({ CERT: [{ p: 'a', n: 'SIMDUT', exp: '2026-12-30' }, { p: 'b', n: 'Premiers soins', exp: '2026-12-01' }, { p: 'a', n: 'Loin', exp: '2027-06-01' }] });
 let d = N.planDue(doc, at(9), baseCtx());

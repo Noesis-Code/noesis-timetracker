@@ -1,0 +1,45 @@
+# Lot Signaler un incident Management : checklist R1–R30, R46–R52, R57, F1–F5 (docs/regles/regles-rangement.md)
+Plan = accueil et rapport actuels de staging avec la ligne « Bientôt » (`LISEZMOI.md`). Captures du plan : `plan-*` ; finales : `final-*` (390 et 360 px). Tout est coché ; la justification suit chaque règle.
+
+- [x] R1 Une action principale par écran : formulaire = envoyer le message ; rapport = ouvrir un incident ; détail = Marquer réglé / Rouvrir.
+- [x] R2 Au plus 7 éléments : menu de tâche, zone d'écriture, une phrase d'aide, liste « Mes incidents » (formulaire) ; la ligne d'accueil est une seule ligne.
+- [x] R3 Aucun séparateur ajouté : listes de verre existantes.
+- [x] R4 Aucune suppression : « Marquer réglé » et « Rouvrir » sont réversibles, donc sans confirmation.
+- [x] R5 Mots courts et constants : « Signaler un incident », « Tâche concernée », « Mes incidents », « Ouvert », « Réglé », « Marquer réglé », « Rouvrir ».
+- [x] R6 Espacements existants (8/12/16/24 px), aucun nouveau style hors une règle `white-space` du message et la mise à droite de l'envoi ; sans débordement à 390 et 360 px.
+- [x] R7 Lignes ≥ 44 px, texte ≥ 13 px (mêmes lignes que le reste du module).
+- [x] R8 État vide écrit : « Aucun incident signalé pour l'instant. » ; Rapport : « Aucun incident escaladé. ».
+- [x] R9 Aucune fonction retirée ; la ligne inerte « Bientôt » est remplacée (c'est la demande).
+- [x] R10 Captures avant/après à 390 et 360 px dans ce dossier (plan = staging, ligne « Bientôt »).
+- [x] R11 Palette violet cendré, jetons existants seulement.
+- [x] R12 Aucune couleur nouvelle : « Ouvert » orange et « Réglé » vert sont les étiquettes de statut existantes.
+- [x] R13 ✕ de fermeture en haut à droite sur la page du formulaire et sur le détail (composant commun).
+- [x] R14 Verre existant (`gl`, `entryCard`), aucun fond plein nouveau.
+- [x] R15 Flèche › existante sur la ligne d'accueil et sur les lignes du rapport.
+- [x] R16 Non concerné : aucune couleur de pôle ou de secteur.
+- [x] R17 Aucun verre fort nouveau.
+- [x] R18 Barre des volets non touchée.
+- [x] R19 Accueil : une seule ligne ajoutée dans « Mon dossier » (Acteur) et au bas de l'accueil du Responsable ; aucun autre changement.
+- [x] R20 Non concerné : aucune page de statistiques déplacée.
+- [x] R21 Flèche de déroulement à droite de la ligne d'accueil.
+- [x] R22 Séparateur pleine largeur entre les lignes, comme les autres listes.
+- [x] R23 Mêmes boutons, lignes et flèches que le reste du module.
+- [x] R24 Un seul verre fort à la fois : le bandeau de confirmation est le composant existant.
+- [x] R25 Aucune nouvelle marque secondaire.
+- [x] R26 Aucune fonction retirée côté contrôles ; le Rapport du jour et son export sont conservés.
+- [x] R27 Zone d'écriture commune réutilisée ; aucun nouvel éditeur ni mode.
+- [x] R28 Aucune action destructrice ; l'auteur ne peut ni modifier ni supprimer son incident (la Direction le règle).
+- [x] R29 Composants partagés réutilisés (`head`, `gl`, `gr`, `bt`, `wide`, `lblSt`, `.composerBubble`, `.cmpSend`) ; aucun recopié.
+- [x] R30 Plan = captures `plan-*` de staging, pas de maquette séparée validée (dit dans LISEZMOI) ; final-* conformes à la tâche 4.
+- [x] R46 Non concerné : aucun libellé à flèches ‹ ›.
+- [x] R47 Non concerné : couleurs d'entreprise inchangées.
+- [x] R48-R49 Retirées de la règle : sans objet.
+- [x] R50 Libellé au-dessus du menu, champs pleine largeur ; deux champs seulement.
+- [x] R51 Dernière ligne de chaque liste sans trait.
+- [x] R52 Aucun bouton inactif ajouté ; l'envoi vide affiche « Écrivez votre message ».
+- [x] R57 Vouvoiement : « Décrivez l'incident… », « Votre message est transmis à la direction », « N'y écrivez ni mot de passe… », aucun tutoiement.
+- [x] F1 Aucun onglet ajouté.
+- [x] F2 Chaque fonction vit à un endroit : on signale depuis l'accueil de l'employé seulement ; la Direction lit et règle depuis le Rapport du jour.
+- [x] F3 Non concerné : pas de produit annexe.
+- [x] F4 Aucun réglage ajouté : le réglage existant « Incident escaladé » est réutilisé (désactivé par défaut, voir LISEZMOI).
+- [x] F5 Une ligne remplacée (« Signaler un incident, donner un avis / Bientôt » devient « Signaler un incident ») ; « donner un avis » reste à faire dans un autre lot, dit dans LISEZMOI.

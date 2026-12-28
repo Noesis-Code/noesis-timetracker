@@ -331,6 +331,8 @@ const MGMT_TEXTS = {
     assign: () => 'Une tâche vous est assignée.',
     validate: () => 'Une tâche attend votre validation.',
     escalade: () => 'Une tâche bloquée atteint votre niveau d’escalade.',
+    incident: () => 'Un incident a été signalé.',
+    incidentRappel: () => 'Un incident signalé n’est toujours pas réglé.',
     certSoon: (d) => d.self ? `Une de vos formations expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.` : `Une formation de votre équipe expire dans ${d.days} jour${d.days > 1 ? 's' : ''}.`,
     certExp: (d) => d.self ? 'Une de vos formations est expirée.' : 'Une formation de votre équipe est expirée.',
     resume: (d) => `Résumé du jour : ${d.done} faite${d.done > 1 ? 's' : ''}, ${d.todo} à faire, ${d.pending} à valider, ${d.blocked} bloquée${d.blocked > 1 ? 's' : ''}.`,
@@ -339,12 +341,14 @@ const MGMT_TEXTS = {
     assign: () => 'A task is assigned to you.',
     validate: () => 'A task is waiting for your validation.',
     escalade: () => 'A blocked task has reached your escalation level.',
+    incident: () => 'An incident has been reported.',
+    incidentRappel: () => 'A reported incident is still not resolved.',
     certSoon: (d) => d.self ? `One of your trainings expires in ${d.days} day${d.days > 1 ? 's' : ''}.` : `A training in your team expires in ${d.days} day${d.days > 1 ? 's' : ''}.`,
     certExp: (d) => d.self ? 'One of your trainings has expired.' : 'A training in your team has expired.',
     resume: (d) => `Today's summary: ${d.done} done, ${d.todo} to do, ${d.pending} to validate, ${d.blocked} blocked.`,
   },
 };
-const MGMT_TYPES = ['assign', 'validate', 'escalade', 'certSoon', 'certExp', 'resume'];
+const MGMT_TYPES = ['assign', 'validate', 'escalade', 'incident', 'incidentRappel', 'certSoon', 'certExp', 'resume'];
 function notifyManagement(userIds, type, data) {
   if (!configured) return;
   try {

@@ -198,6 +198,59 @@ const T = makeCounter(); const assert = T.assert;
     assert(fz.t === 15 && fz.l.length === 2 && fz.l[0].p === 2.5 && fz.l[1].n === 'Tarte', 'bilan déjà envoyé : total et lignes inchangés après modification de prix et suppression de produit');
     const fz2 = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); fz2.doc.BIL.s1.t = 1;
     assert((await ent.c.put('/api/management', { activityId: B, doc: fz2.doc, baseVersion: fz2.version })).status === 200 && (await ent.c.get(q(B))).body.doc.BIL.s1.t === 15, 'PUT : total d’un bilan recalculé côté serveur');
+    // Incidents signalés (28 déc. 2026) : un employé écrit à la direction ; seule la direction les voit tous et les règle ; le serveur fait foi (auteur, périmètre, purge).
+    {
+      const snapRow = db.prepare('SELECT doc, version FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id), restoreRow = () => db.prepare('UPDATE management_act_docs SET doc = ?, version = ? WHERE activityId = ? AND userId = ?').run(snapRow.doc, snapRow.version, B, ent.id);
+      const dop = (body) => ent.c.post('/api/management/op', { activityId: B, ...body }), SECRET = 'Fuite de gaz près du four FUITE-TEST';
+      assert((await op(uV, { op: 'incident.add', txt: 'x' })).status === 403, 'incident : Visionneur refusé (403)');
+      assert((await dop({ op: 'incident.add', txt: 'x' })).status === 403, 'incident : la Direction ne signale pas (403)');
+      assert((await op(uN, { op: 'incident.add', txt: 'x' })).status === 403, 'incident : membre sans fiche reliée refusé (403)');
+      assert((await op(uA, { op: 'incident.add', txt: '   ' })).status === 400 && (await op(uA, { op: 'incident.add' })).status === 400, 'incident : texte vide ou absent refusé (400)');
+      assert((await op(uA, { op: 'incident.add', txt: 'a'.repeat(1001) })).status === 400 && (await op(uA, { op: 'incident.add', txt: 'a'.repeat(1000) })).status === 200, 'incident : 1001 caractères refusés, 1000 acceptés');
+      assert((await op(uA, { op: 'incident.add', txt: 'x', tk: 3 })).status === 403 && (await op(uA, { op: 'incident.add', txt: 'x', tk: 2 })).status === 403, 'incident : tâche hors du périmètre de l’auteur refusée (403)');
+      assert((await op(uA, { op: 'incident.add', txt: 'x', tk: 9999 })).status === 400, 'incident : tâche inexistante refusée (400)');
+      const i1 = await op(uA, { op: 'incident.add', txt: '  ' + SECRET + '  ', tk: 1, who: 'n3', at: '2001-01-01T00:00:00.000Z', st: 'done' });
+      assert(i1.status === 200 && i1.body.doc.INC.length === 2, 'incident : Acteur signale (lié à sa tâche)');
+      const mineI = i1.body.doc.INC.find((x) => x.txt === SECRET);
+      assert(mineI && mineI.tk === 1 && mineI.st === 'open' && !('who' in mineI) && mineI.at.startsWith('20') && mineI.at !== '2001-01-01T00:00:00.000Z', 'incident : auteur, date et statut posés par le serveur (champs du client ignorés), texte rogné');
+      const iR = await op(uR, { op: 'incident.add', txt: 'Caisse en panne' });
+      assert(iR.status === 200 && (await op(uR, { op: 'incident.add', txt: 'x', tk: 3 })).status === 403, 'incident : Responsable signale ; tâche hors de son site refusée');
+      const vAI = (await uA.c.get(q(B))).body.doc.INC, vRI = (await uR.c.get(q(B))).body.doc.INC, vSI = (await uA2.c.get(q(B))).body.doc.INC, vVI = (await uV.c.get(q(B))).body.doc.INC, vDI = (await ent.c.get(q(B))).body.doc.INC;
+      assert(vAI.length === 2 && vAI.every((x) => Object.keys(x).every((k) => ['id', 'txt', 'at', 'st', 'tk'].includes(k))), 'incident : l’Acteur voit seulement les siens (txt, at, st, tk)');
+      assert(vRI.length === 1 && vRI[0].txt === 'Caisse en panne', 'incident : le Responsable ne voit pas ceux de son équipe, seulement les siens');
+      assert(vSI.length === 0 && vVI.length === 0, 'incident : un autre Acteur et le Visionneur ne voient rien');
+      assert(vDI.length === 3 && vDI.find((x) => x.txt === SECRET).who === 'n2', 'incident : la Direction voit tout (avec l’auteur)');
+      assert(JSON.stringify((await ent.c.get(q(B))).body.doc.LOG).indexOf('FUITE-TEST') === -1 && (await ent.c.get(q(B))).body.doc.LOG.some((l) => l.who === 'Julie' && /Incident signalé/.test(l.w)), 'incident : journal signé par le serveur, sans le contenu du message');
+      const iid = vDI.find((x) => x.txt === SECRET).id;
+      assert((await op(uA, { op: 'incident.done', id: iid })).status === 403 && (await op(uR, { op: 'incident.done', id: iid })).status === 403 && (await op(uV, { op: 'incident.done', id: iid })).status === 403, 'incident : marquer réglé réservé à la Direction (403 pour les autres rôles)');
+      assert((await dop({ op: 'incident.done', id: 'zzz' })).status === 404, 'incident : identifiant inconnu (404)');
+      const dn = await dop({ op: 'incident.done', id: iid }), dnI = dn.body.doc.INC.find((x) => x.id === iid);
+      assert(dn.status === 200 && dnI.st === 'done' && dnI.doneAt && dnI.doneBy && (await uA.c.get(q(B))).body.doc.INC.find((x) => x.id === iid).st === 'done', 'incident : réglé par la Direction (visible par l’auteur)');
+      const ro = await dop({ op: 'incident.reopen', id: iid });
+      assert(ro.status === 200 && ro.body.doc.INC.find((x) => x.id === iid).st === 'open' && !('doneAt' in ro.body.doc.INC.find((x) => x.id === iid)) && (await ent.c.get(q(B))).body.doc.LOG.some((l) => /marqué réglé/.test(l.w)), 'incident : rouvert ; le règlement est au journal');
+      // Le document complet de la Direction n'écrase jamais les incidents (brouillon périmé, altération).
+      const dd = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); dd.doc.INC = [{ id: 'f1', who: 'n1', txt: 'faux', at: new Date().toISOString(), st: 'open' }];
+      assert((await ent.c.put('/api/management', { activityId: B, doc: dd.doc, baseVersion: dd.version })).status === 200 && (await ent.c.get(q(B))).body.doc.INC.length === 3 && !(await ent.c.get(q(B))).body.doc.INC.some((x) => x.id === 'f1'), 'incident : un PUT du document complet ne modifie pas les incidents');
+      // Structure : un document stocké invalide est refusé par validateOrg (identifiants en double, statut inconnu, trop long).
+      const good = db.prepare('SELECT doc, version FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id), pokeInc = (f) => { const d = JSON.parse(good.doc); f(d.INC); db.prepare('UPDATE management_act_docs SET doc = ? WHERE activityId = ? AND userId = ?').run(JSON.stringify(d), B, ent.id); };
+      const okPut = async () => { const g = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); return (await ent.c.put('/api/management', { activityId: B, doc: g.doc, baseVersion: g.version })).status; };
+      pokeInc((l) => { l[1].id = l[0].id; }); assert(await okPut() === 400, 'incident : identifiants en double refusés (400)');
+      pokeInc((l) => { l[0].st = 'autre'; }); assert(await okPut() === 400, 'incident : statut inconnu refusé (400)');
+      pokeInc((l) => { l[0].txt = 'x'.repeat(1001); }); assert(await okPut() === 400, 'incident : texte trop long refusé (400)');
+      pokeInc(() => {}); assert(await okPut() === 200, 'incident : structure valide acceptée');
+      // Purge : au-delà de 200, les plus anciens réglés partent ; si tous sont ouverts, l'ajout est refusé.
+      const fill = (st) => { const d = JSON.parse(good.doc); d.INC = []; for (let k = 0; k < 200; k++) d.INC.push({ id: 'p' + k, who: 'n1', txt: 't' + k, at: new Date(Date.UTC(2026, 0, 1) + k * 6e4).toISOString(), st }); db.prepare('UPDATE management_act_docs SET doc = ? WHERE activityId = ? AND userId = ?').run(JSON.stringify(d), B, ent.id); };
+      fill('done'); const pg = await op(uA, { op: 'incident.add', txt: 'nouveau' });
+      const pgAll = JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id).doc).INC;
+      assert(pg.status === 200 && pgAll.length === 200 && !pgAll.some((x) => x.id === 'p0') && pgAll.some((x) => x.id === 'p1') && pgAll.some((x) => x.txt === 'nouveau'), 'incident : au-delà de 200, le plus ancien réglé est purgé');
+      fill('open'); assert((await op(uA, { op: 'incident.add', txt: 'nouveau' })).status === 400 && JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id).doc).INC.length === 200, 'incident : 200 incidents ouverts, l’ajout est refusé sans rien perdre');
+      restoreRow();
+      // Export du salarié : ses propres incidents seulement.
+      db.prepare('UPDATE management_act_docs SET doc = ? WHERE activityId = ? AND userId = ?').run(JSON.stringify(Object.assign(JSON.parse(snapRow.doc), { INC: vDI.map((x) => x) })), B, ent.id);
+      const fi = require('../server/lib/dataexport').buildUserExport(uA.id).managementFiche.find((f) => f.activityId === B);
+      assert(fi && fi.incidents.length === 2 && fi.incidents.every((x) => !('who' in x)) && !JSON.stringify(fi).includes('Caisse en panne'), 'export du salarié : ses incidents seulement');
+      restoreRow();
+    }
     const badP = async (prod) => { const x = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); x.doc.PROD = prod; return (await ent.c.put('/api/management', { activityId: B, doc: x.doc, baseVersion: x.version })).status; };
     assert((await badP([{ id: 'a', n: '', p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x'.repeat(61), p: 1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: -1 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: 1e9 }])) === 400 && (await badP([{ id: 'a', n: 'x', p: '2' }])) === 400, 'PROD : nom vide/long, prix négatif/énorme/texte refusés');
     assert((await badP([{ id: 'a', n: 'x', p: 1 }, { id: 'a', n: 'y', p: 1 }])) === 400 && (await badP('x')) === 400 && (await badP(Array.from({ length: 101 }, (_, i) => ({ id: 'p' + i, n: 'x', p: 1 })))) === 400 && (await badP([{ id: 'p 1', n: 'x', p: 1 }])) === 400, 'PROD : id en double, non-liste, plus de 100, id invalide refusés');
