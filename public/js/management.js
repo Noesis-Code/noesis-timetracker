@@ -15,7 +15,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], RJH = [], CONG = [], ABSC = {}, HER = ''; // HER : héritier du module (uid d'un compte relié)
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], NOTES = {}, RJH = [], CONG = [], ABSC = {}, HER = ''; // HER : héritier du module (uid d'un compte relié)
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident escaladé'], NR = ['Direction', 'Responsable', 'Acteur'];
@@ -39,7 +39,7 @@
   function isEmpty() { return !P.length && !ENT.length && !T.length && !Object.keys(SITES).length; }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function setDoc(d) { // droits (PERM) : les clés absentes (vue filtrée, ancien document) prennent la valeur par défaut
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; RJH = Array.isArray(d.RJ) ? d.RJ : []; CONG = Array.isArray(d.CONG) ? d.CONG : []; ABSC = d.ABSC && typeof d.ABSC === 'object' ? d.ABSC : {}; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; NOTES = d.NOTES && typeof d.NOTES === 'object' && !Array.isArray(d.NOTES) ? d.NOTES : {}; RJH = Array.isArray(d.RJ) ? d.RJ : []; CONG = Array.isArray(d.CONG) ? d.CONG : []; ABSC = d.ABSC && typeof d.ABSC === 'object' ? d.ABSC : {}; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
     VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
     if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
     if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
@@ -254,6 +254,28 @@
     var go = function () { runOps([{ op: 'task.chk', id: t.id, pid: pid, d: !c.d }]); };
     if (REAL()) go(); else flush(go); // la Direction enregistre d'abord son brouillon : l'opération renvoie le document du serveur
   }
+  // Notes sur une tâche (texte seulement, posées et lues par le serveur) : ligne repliable « N notes » sous la tâche ; « Supprimer » pour les siennes (la Direction supprime toutes).
+  function noteList(t) { return Array.isArray(NOTES[String(t.id)]) ? NOTES[String(t.id)] : []; }
+  function noteAuthor(n) { if (!n.who) return n.n || 'Direction'; var p = person(n.who); return p ? p.n + (p.ancien ? ' (ancien employé)' : '') : 'Ancien employé'; }
+  function noteBlock(t) {
+    var l = noteList(t); if (!l.length) return '';
+    var open = !!NOTEO[String(t.id)], me0 = meId(S.role);
+    return '<div class="mgNotes"><button type="button" class="mgLink" data-a="notes:' + E(String(t.id)) + '" aria-expanded="' + open + '">' + l.length + ' note' + (l.length > 1 ? 's' : '') + (open ? ' ▴' : ' ▾') + '</button>' +
+      (open ? l.map(function (n) { return '<div class="entryCard mgMsg"><small>' + E(noteAuthor(n)) + ' · ' + E(incWhen(n.at)) + '</small><div>' + E(n.txt) + '</div>' + (S.role === 'dir' || (n.who && n.who === me0) ? '<button type="button" class="mini" data-a="notedel:' + E(String(t.id)) + ':' + E(n.id) + '">Supprimer</button>' : '') + '</div>'; }).join('') : '') + '</div>';
+  }
+  var NOTEO = {};
+  function noteSend() {
+    var m = S.modal && S.modal.note, txt = String(S.noteTxt || '').trim();
+    if (m === undefined || m === null || S.noteBusy) return;
+    if (!txt) { toast('Écrivez votre note'); return; }
+    if (S.preview || (S.role === 'vis')) { toast('Aperçu : aucune note n’est envoyée.'); return; }
+    var go = function () { S.noteBusy = true; post('/api/management/op', { op: 'task.note', id: m, txt: txt }).then(function (x) { S.noteBusy = false; if (opDone(x)) { S.modal = null; S.noteTxt = ''; NOTEO[String(m)] = true; toast('Note ajoutée'); } draw(); }); };
+    if (REAL()) go(); else flush(go);
+  }
+  function noteDel(id, nid) {
+    var go = function () { runOps([{ op: 'task.note.del', id: Number(id) == id ? Number(id) : id, nid: nid }], function () { toast('Note supprimée'); }); };
+    if (REAL()) go(); else flush(go);
+  }
   function trow(t) {
     var p = t.who ? person(t.who) : null;
     var s = '↻ ' + E(t.rec) + chkSum(t) + (coN(t).length ? ' · ' + crewLbl(t) : '') + (t.late && t.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (t.st === 'pending' ? ' · à valider' : '') + (t.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') +
@@ -261,7 +283,7 @@
       (t.valBy && t.valBy !== 'auto' ? ' · validation : ' + E(VL[t.valBy] || '').toLowerCase() : '') + (t.vis && t.vis !== 'Tous' && S.role === 'dir' ? ' · caché (' + E(t.vis) + ')' : '');
     return '<div class="tasksPopRow' + (t.st === 'done' ? ' done' : '') + '"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (t.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + t.id + '"></button><div class="tasksPopText"' + (t.chk && t.chk.length ? ' data-a="chko:' + E(String(t.id)) + '" role="button" tabindex="0"' : '') + '><b>' + E(t.l) + '</b><small>' + s + '</small></div>' +
       (p ? '<span data-a="person:' + p.id + '" class="mgPerson" role="button" tabindex="0" aria-label="' + E(p.n) + '">' + av(p.n, 28) + '</span>' : (t.st === 'done' ? '' : '<button class="brq" data-a="pick:' + t.id + '">Assigner</button>')) +
-      (S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign) ? '<button class="mini" data-a="opt:' + t.id + '" aria-label="Options de la tâche">⋯</button>' : '') + '</div>' + chkList(t);
+      (S.role !== 'vis' ? '<button class="mini" data-a="opt:' + t.id + '" aria-label="Options de la tâche">⋯</button>' : '') + '</div>' + chkList(t) + noteBlock(t);
   }
   function entNums(e) {
     var d = 0, t = 0, a = 0;
@@ -396,7 +418,7 @@
     return head(E(t.l), isInc(t) ? 'Incident escaladé' : 'Tâche bloquée', 1) + gl(
       gr(null, 'Site', E(siteName(t.site)) || '—') + gr(null, 'Personne', E(whoN(t)), t.who && person(t.who) ? 'person:' + t.who : '') + gr(null, 'Bloquée depuis', (t.blockedH || 0) + ' h') +
       (dir ? gr(null, 'Niveau actuel', lv.c ? E(lv.c.n) + ' · dès ' + escH(lv.c.k) + ' h' : 'Aucun niveau atteint') + gr(null, 'Niveau suivant', lv.n ? E(lv.n.n) + ' · dans ' + Math.max(0, +(escH(lv.n.k) - (t.blockedH || 0)).toFixed(1)) + ' h (à ' + escH(lv.n.k) + ' h)' : 'Dernier niveau atteint') : '') +
-      gr(null, 'Message de blocage', t.msg ? E(t.msg) : 'Aucun message')) +
+      gr(null, 'Message de blocage', t.msg ? E(t.msg) : 'Aucun message')) + noteBlock(t) +
       (dir ? bt('Historique (' + hist.length + ')') + (hist.length ? gl(hist.map(function (x) { return gr(null, E(x.w), E(dayLbl(x)) + ' · ' + E(x.t || '') + ' · ' + E(x.who || '')); }).join('')) : '<div class="hint mgEmpty">Aucune entrée du journal pour cette tâche.</div>') : '');
   }
   // ---------- incidents signalés (28 déc. 2026) : l'employé écrit à la direction ; seule la direction les lit tous et les marque réglés (le serveur fait foi) ----------
@@ -419,6 +441,7 @@
     return head('Incident signalé', 'Signalé par ' + E(incAuthor(x)), 1) +
       gl(gr(null, 'Date', E(incWhen(x.at))) + gr(null, 'Statut', x.st === 'done' ? 'Réglé' + (x.doneAt ? ' · ' + E(incWhen(x.doneAt)) : '') + (x.doneBy ? ' · ' + E(x.doneBy) : '') : 'Ouvert') + (x.tk != null ? gr(null, 'Tâche liée', tn ? E(tn) : 'Tâche supprimée') : '')) +
       bt('Message') + '<div class="entryCard mgMsg">' + E(x.txt) + '</div>' +
+      (x.tk != null && tk(x.tk) ? noteBlock(tk(x.tk)) : '') +
       (dir ? '<div class="mgCtl">' + (x.st === 'done' ? wide('Rouvrir', 'increo:' + x.id, false) : wide('Marquer réglé', 'incdone:' + x.id)) + '</div>' : '');
   }
   function incSend() {
@@ -886,7 +909,7 @@
   function me() {
     var id = meId(S.role), p = person(id); if (!p) return '<div class="hint">Profil introuvable.</div>';
     var t = T.filter(function (x) { return mine(x, id); }), L = CERT.filter(function (c) { return c.p === id; }).sort(function (u, v) { return cd(u) - cd(v); }), obj = OB.filter(seeObj);
-    var row = function (x) { return '<div class="tasksPopRow' + (x.st === 'done' ? ' done' : '') + '"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (x.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + x.id + '"></button><div class="tasksPopText"' + (x.chk && x.chk.length ? ' data-a="chko:' + E(String(x.id)) + '" role="button" tabindex="0"' : '') + '><b>' + E(x.l) + '</b><small>↻ ' + E(x.rec) + chkSum(x) + (x.late && x.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (x.st === 'pending' ? ' · en attente de validation' : '') + (x.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') + (x.lock ? ' · <span style="color:var(--purple)">verrouillée</span>' : '') + '</small></div>' + (x.st === 'blocked' ? '' : '<button class="mini" data-a="mb:' + x.id + '">Bloquée ?</button>') + '</div>' + chkList(x); };
+    var row = function (x) { return '<div class="tasksPopRow' + (x.st === 'done' ? ' done' : '') + '"><button class="tasksPopCheck" aria-label="Cocher la tâche" ' + (x.st === 'done' ? 'aria-pressed="true"' : '') + ' data-a="chk:' + x.id + '"></button><div class="tasksPopText"' + (x.chk && x.chk.length ? ' data-a="chko:' + E(String(x.id)) + '" role="button" tabindex="0"' : '') + '><b>' + E(x.l) + '</b><small>↻ ' + E(x.rec) + chkSum(x) + (x.late && x.st !== 'done' ? ' · <span style="color:' + O + '">en retard</span>' : '') + (x.st === 'pending' ? ' · en attente de validation' : '') + (x.st === 'blocked' ? ' · <span style="color:' + R + '">bloquée</span>' : '') + (x.lock ? ' · <span style="color:var(--purple)">verrouillée</span>' : '') + '</small></div>' + (x.st === 'blocked' ? '' : '<button class="mini" data-a="mb:' + x.id + '">Bloquée ?</button>') + (S.role !== 'vis' ? '<button class="mini" data-a="opt:' + x.id + '" aria-label="Options de la tâche">⋯</button>' : '') + '</div>' + chkList(x) + noteBlock(x); };
     var cm = L.length ? E(L[0].n) + ' · ' + (cd(L[0]) < 0 ? 'expirée' : 'expire dans ' + cd(L[0]) + ' jours') + (L.length > 1 ? ' · ' + (L.length - 1) + ' autre' + (L.length > 2 ? 's' : '') : '') : 'Aucune formation suivie';
     return '<div class="pageT mgPad">' + E(actName()) + '</div><div class="pageS">' + E(p.n) + ' · ' + E(p.role) + ' · ' + E(siteName(p.site)) + (S.role === 'vis' ? ' · lecture seule' : '') + '</div>' +
       stats([[t.filter(function (x) { return x.st === 'done'; }).length + ' / ' + t.length, 'Faites'], [t.filter(function (x) { return x.late && x.st !== 'done'; }).length, 'En retard', t.some(function (x) { return x.late && x.st !== 'done'; }) ? O : ''], [t.filter(function (x) { return x.st === 'blocked'; }).length, 'Bloquée', t.some(function (x) { return x.st === 'blocked'; }) ? R : G]]) +
@@ -915,7 +938,7 @@
     }
     var top = root.scrollTop;
     root.innerHTML = '<div class="mgScr" id="mgScr">' + h + '</div>' + (S.toast ? '<div class="mgToast" role="status">' + E(S.toast) + '</div>' : '') +
-      (S.modal ? '<div class="mgModalBg" data-a="close"><div class="mgModal cmpGlass" role="dialog" aria-modal="true"><div class="row2"><b class="grow mgMT">' + E(S.modal.t) + '</b><button class="cmpClose" data-a="mclose" aria-label="Fermer">✕</button></div><div class="mgModalBody">' + (S.modal.time ? '<input type="time" class="mgTime" data-tm="' + E(S.modal.time.id) + '" value="' + E(S.modal.time.v) + '" aria-label="Heure prévue">' : '') + (S.modal.items.length ? gl(S.modal.items.map(function (i) { return gr(null, E(i[0]), '', i[1]); }).join('')) : '') + '</div></div></div>' : '');
+      (S.modal ? '<div class="mgModalBg" data-a="close"><div class="mgModal cmpGlass" role="dialog" aria-modal="true"><div class="row2"><b class="grow mgMT">' + E(S.modal.t) + '</b><button class="cmpClose" data-a="mclose" aria-label="Fermer">✕</button></div><div class="mgModalBody">' + (S.modal.time ? '<input type="time" class="mgTime" data-tm="' + E(S.modal.time.id) + '" value="' + E(S.modal.time.v) + '" aria-label="Heure prévue">' : '') + (S.modal.note !== undefined ? '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="notetxt" rows="3" maxlength="500" placeholder="' + (S.role === 'dir' ? 'Votre note, visible par la direction…' : 'Votre note, visible par votre responsable et la direction…') + '" aria-label="Note">' + E(S.noteTxt || '') + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="nsend" aria-label="Envoyer"></button></div></div></div>' : '') + (S.modal.items.length ? gl(S.modal.items.map(function (i) { return gr(null, E(i[0]), '', i[1]); }).join('')) : '') + '</div></div></div>' : '');
     root.scrollTop = top;
   }
   function push(p, k) { S.stack.push({ p: p, k: k }); window.scrollTo(0, 0); }
@@ -987,9 +1010,13 @@
     else if (a === 'rpl') { var n8 = 0; T.forEach(function (t) { if (t.who === x && t.st !== 'done' && !(S.role !== 'dir' && t.lock)) { t.who = y; n8++; } }); S.modal = null; lg(n8 + ' tâche(s) de ' + person(x).n + ' réassignée(s) à ' + person(y).n); toast(n8 + ' tâche(s) réassignée(s) à ' + person(y).n); }
     else if (a === 'close') S.modal = null;
     else if (a === 'opt') {
-      var t9 = tk(x), shr = [['Ajouter une personne', 'coa:' + x]].concat((t9.co || []).map(function (c) { return ['Retirer ' + pn(c), 'cor:' + x + ':' + c]; })).concat([['Heure prévue : ' + (t9.due ? hhmm(t9.due) : 'aucune') + ' (changer)', 'dueq:' + x]]);
-      S.modal = { t: t9.l, items: (S.role === 'dir' ? [[t9.lock ? 'Déverrouiller la tâche' : 'Verrouiller la tâche…', (t9.lock ? 'lk:' : 'lkm:') + x], ['Visibilité : ' + (t9.vis || 'Tous') + ' (changer)', 'vz:' + x], ['Validation : ' + VL[t9.valBy || 'auto'] + ' (changer)', 'vl:' + x]] : []).concat(shr) };
+      var t9 = tk(x), canR = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign), nt = [['Ajouter une note', 'nota:' + x]], shr = !canR ? [] : [['Ajouter une personne', 'coa:' + x]].concat((t9.co || []).map(function (c) { return ['Retirer ' + pn(c), 'cor:' + x + ':' + c]; })).concat([['Heure prévue : ' + (t9.due ? hhmm(t9.due) : 'aucune') + ' (changer)', 'dueq:' + x]]);
+      S.modal = { t: t9.l, items: nt.concat(S.role === 'dir' ? [[t9.lock ? 'Déverrouiller la tâche' : 'Verrouiller la tâche…', (t9.lock ? 'lk:' : 'lkm:') + x], ['Visibilité : ' + (t9.vis || 'Tous') + ' (changer)', 'vz:' + x], ['Validation : ' + VL[t9.valBy || 'auto'] + ' (changer)', 'vl:' + x]] : []).concat(shr) };
     }
+    else if (a === 'nota') { var t32 = tk(x); if (!t32 || S.role === 'vis') return; S.noteTxt = ''; S.modal = { t: 'Note sur « ' + t32.l + ' »', items: [], note: t32.id }; }
+    else if (a === 'notes') { NOTEO[x] = !NOTEO[x]; }
+    else if (a === 'notedel') { noteDel(x, y); return; }
+    else if (a === 'nsend') { noteSend(); return; }
     else if (a === 'coa') { var t30 = tk(x); if (!t30 || grd(t30) || need('reassign', 'assigner')) return; S.modal = { t: 'Ajouter une personne à « ' + t30.l + ' »', items: P.filter(function (q) { return q.site === t30.site && q.id !== t30.who && (t30.co || []).indexOf(q.id) === -1 && !q.ancien && (S.role === 'dir' || (!isResp(q) && inTeam(q))); }).map(function (q) { return [q.n, 'cok:' + t30.id + ':' + q.id]; }) }; }
     else if (a === 'dueq') { var t31 = tk(x); if (!t31 || grd(t31) || need('reassign', 'planifier')) return; S.modal = { t: 'Heure prévue de « ' + t31.l + ' »', time: { id: t31.id, v: t31.due ? hhmm(t31.due) : '' }, items: t31.due ? [['Retirer l’heure prévue', 'dued:' + t31.id]] : [] }; }
     else if (a === 'lk') { var t10 = tk(x); t10.lock = 0; t10.lockWhy = ''; t10.lockEnd = ''; S.modal = null; lg('Tâche « ' + t10.l + ' » déverrouillée'); toast('Tâche déverrouillée'); }
@@ -1092,13 +1119,13 @@
   });
   root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-a]')) { e.preventDefault(); e.target.click(); } });
   root.addEventListener('input', function (e) {
-    var f = e.target.dataset && e.target.dataset.f; if (f === 'inctxt') { (S.inc = S.inc || { txt: '', tk: '' }).txt = e.target.value; return; } if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy') { (S.cg = S.cg || { from: '', to: '', why: '' })[f.slice(2)] = e.target.value; return; } if (f === 'cgdwhy') { S.cgWhy = e.target.value; return; } if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
+    var f = e.target.dataset && e.target.dataset.f; if (f === 'notetxt') { S.noteTxt = e.target.value; return; } if (f === 'inctxt') { (S.inc = S.inc || { txt: '', tk: '' }).txt = e.target.value; return; } if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy') { (S.cg = S.cg || { from: '', to: '', why: '' })[f.slice(2)] = e.target.value; return; } if (f === 'cgdwhy') { S.cgWhy = e.target.value; return; } if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
   });
   // Délais d'escalade et heures de notification : enregistrés à la fin de la saisie (sans redessiner pendant la frappe).
   root.addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.tm) { setDue(e.target.dataset.tm, e.target.value); return; }
     var f = e.target.dataset && e.target.dataset.f; if (!f) return;
-    if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy' || f === 'cgdwhy') return; // déjà repris à la frappe
+    if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy' || f === 'cgdwhy' || f === 'notetxt') return; // déjà repris à la frappe
     if (f === 'inctk') { (S.inc = S.inc || { txt: '', tk: '' }).tk = e.target.value; return; }
     if (f.indexOf(':') === -1) { if (S.ed) S.ed.v[f] = e.target.value; return; }
     var k = f.slice(f.indexOf(':') + 1), v = e.target.value;

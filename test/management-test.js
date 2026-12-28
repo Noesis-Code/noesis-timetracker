@@ -251,6 +251,95 @@ const T = makeCounter(); const assert = T.assert;
       assert(fi && fi.incidents.length === 2 && fi.incidents.every((x) => !('who' in x)) && !JSON.stringify(fi).includes('Caisse en panne'), 'export du salarié : ses incidents seulement');
       restoreRow();
     }
+    // Notes sur une tâche (28 déc. 2026, tâche 9) : texte seulement ; l'auteur est celui du serveur ; visibles par l'auteur, sa chaîne de responsables et la Direction ; stockées dans doc.NOTES (comme INC, jamais écrites par le PUT).
+    {
+      const dop = (body) => ent.c.post('/api/management/op', { activityId: B, ...body }), SEC = 'Note secrète NOTE-TEST';
+      assert((await dop({ op: 'task.co', id: 1, co: ['n3'] })).status === 200, 'note : n3 co-assigné sur la tâche 1');
+      assert((await op(uV, { op: 'task.note', id: 1, txt: 'x' })).status === 403, 'note : Visionneur refusé (403)');
+      assert((await op(uN, { op: 'task.note', id: 1, txt: 'x' })).status === 403, 'note : membre sans fiche reliée refusé (403)');
+      assert((await op(uA, { op: 'task.note', id: 2, txt: 'x' })).status === 403 && (await op(uR, { op: 'task.note', id: 3, txt: 'x' })).status === 403, 'note : tâche d’un collègue ou hors équipe refusée (403)');
+      assert((await op(uA, { op: 'task.note', id: 9999, txt: 'x' })).status === 404, 'note : tâche inexistante (404)');
+      assert((await op(uA, { op: 'task.note', id: 1, txt: '   ' })).status === 400 && (await op(uA, { op: 'task.note', id: 1 })).status === 400, 'note : texte vide ou absent refusé (400)');
+      assert((await op(uA, { op: 'task.note', id: 1, txt: 'a'.repeat(501) })).status === 400, 'note : 501 caractères refusés (400)');
+      const n1 = await op(uA, { op: 'task.note', id: 1, txt: '  ' + SEC + '  ', who: 'n1', at: '2001-01-01T00:00:00.000Z' });
+      const mine = n1.status === 200 && (n1.body.doc.NOTES['1'] || [])[0];
+      assert(mine && mine.txt === SEC && mine.who === 'n2' && mine.at.startsWith('20') && mine.at !== '2001-01-01T00:00:00.000Z', 'note : Acteur sur sa tâche, auteur et date posés par le serveur, texte rogné');
+      assert((await op(uA, { op: 'task.note', id: 1, txt: 'a'.repeat(500) })).status === 200, 'note : 500 caractères acceptés');
+      const nR = await op(uR, { op: 'task.note', id: 1, txt: 'Note du responsable' }), nA2 = await op(uA2, { op: 'task.note', id: 1, txt: 'Note du co-assigné' });
+      assert(nR.status === 200 && nA2.status === 200, 'note : Responsable (équipe) et co-assigné ajoutent');
+      const nD = await dop({ op: 'task.note', id: 1, txt: 'Note de la Direction' });
+      assert(nD.status === 200, 'note : Direction partout');
+      const txts = (r) => ((r.body.doc.NOTES || {})['1'] || []).map((x) => x.txt);
+      const vA = await uA.c.get(q(B)), vA2 = await uA2.c.get(q(B)), vR = await uR.c.get(q(B)), vV = await uV.c.get(q(B)), vD = await ent.c.get(q(B));
+      assert(txts(vA).length === 2 && txts(vA).every((t) => t !== 'Note du responsable' && t !== 'Note du co-assigné' && t !== 'Note de la Direction'), 'visibilité : l’auteur voit les siennes seulement');
+      assert(txts(vA2).join() === 'Note du co-assigné' && vA2.body.doc.T.some((t) => t.id === 1), 'visibilité : le co-assigné voit la tâche et ses propres notes, pas celles des autres Acteurs');
+      assert(txts(vR).length === 4 && txts(vR).includes('Note du responsable') && txts(vR).includes(SEC) && !txts(vR).includes('Note de la Direction'), 'visibilité : le Responsable voit les notes de son équipe et les siennes, pas celle de la Direction');
+      assert(vV.body.doc.NOTES && Object.keys(vV.body.doc.NOTES).length === 0, 'visibilité : le Visionneur n’a aucune note');
+      assert(txts(vD).length === 5 && vD.body.doc.NOTES['1'].find((x) => x.txt === SEC).who === 'n2', 'visibilité : la Direction voit tout (avec l’auteur)');
+      assert(!JSON.stringify(vD.body.doc.LOG).includes('NOTE-TEST') && vD.body.doc.LOG.some((l) => l.who === 'Julie' && /Note ajoutée/.test(l.w)), 'note : journal signé par le serveur, sans le texte');
+      assert(Object.keys(vA.body.doc.NOTES['1'][0]).sort().join() === 'at,id,txt,who', 'note : champs exposés limités');
+      // Hors équipe : le Responsable d'un autre site ne voit pas les notes (tâche hors périmètre) ; une note d'un employé hors de sa chaîne reste masquée.
+      assert((await op(uR, { op: 'task.note.del', id: 1, nid: mine.id })).status === 403 && (await op(uA2, { op: 'task.note.del', id: 1, nid: mine.id })).status === 403, 'suppression : ni le responsable ni un collègue ne suppriment la note d’un autre (403)');
+      assert((await op(uA, { op: 'task.note.del', id: 1, nid: 'zzz' })).status === 404, 'suppression : note inconnue (404)');
+      assert((await op(uV, { op: 'task.note.del', id: 1, nid: mine.id })).status === 403, 'suppression : Visionneur refusé');
+      // Le PUT complet de la Direction n'écrase ni n'ajoute de notes.
+      const dd = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); dd.doc.NOTES = { 1: [{ id: 'nf', who: 'n1', txt: 'faux', at: new Date().toISOString() }] };
+      assert((await ent.c.put('/api/management', { activityId: B, doc: dd.doc, baseVersion: dd.version })).status === 200 && txts(await ent.c.get(q(B))).length === 5 && !txts(await ent.c.get(q(B))).includes('faux'), 'note : un PUT de la Direction ne modifie pas les notes');
+      const dd2 = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); delete dd2.doc.NOTES;
+      assert((await ent.c.put('/api/management', { activityId: B, doc: dd2.doc, baseVersion: dd2.version })).status === 200 && txts(await ent.c.get(q(B))).length === 5, 'note : un PUT sans NOTES ne les efface pas');
+      // Merge côté client : les notes du serveur font foi.
+      const M = require('../public/js/management-merge.js');
+      const mg = M.mergeOwned({ T: [], NOTES: { 1: [{ id: 'loc' }] } }, { NOTES: { 1: [{ id: 'srv' }] } }, null);
+      assert(mg.NOTES['1'][0].id === 'srv' && !('NOTES' in M.mergeOwned({ NOTES: { 1: [] } }, {}, null)), 'merge : notes du serveur reprises, notes locales jamais conservées');
+      // Suppression : l'auteur, la Direction.
+      const dl = await op(uA, { op: 'task.note.del', id: 1, nid: mine.id });
+      assert(dl.status === 200 && !txts(dl).includes(SEC) && (await ent.c.get(q(B))).body.doc.LOG.some((l) => /Note supprimée/.test(l.w)), 'suppression : l’auteur supprime sa note (journal sans le texte)');
+      const dRn = vD.body.doc.NOTES['1'].find((x) => x.txt === 'Note du responsable');
+      assert((await dop({ op: 'task.note.del', id: 1, nid: dRn.id })).status === 200 && !txts(await ent.c.get(q(B))).includes('Note du responsable'), 'suppression : la Direction supprime la note d’un autre');
+      // Limite : 20 notes par tâche.
+      let last = 200; for (let i = 0; i < 25 && last === 200; i++) last = (await op(uA, { op: 'task.note', id: 1, txt: 'n' + i })).status;
+      assert(last === 400 && (await ent.c.get(q(B))).body.doc.NOTES['1'].length === 20, 'bornes : 20 notes au plus par tâche (400 au-delà)');
+      const big = (await op(uA, { op: 'task.note', id: 1, txt: 'x' }));
+      assert(big.status === 400 && /20 notes/.test(big.body.error || ''), 'bornes : message clair au-delà de 20');
+      assert(Buffer.byteLength(JSON.stringify((await ent.c.get(q(B))).body.doc.NOTES), 'utf8') < 20000, 'taille : 20 notes de 500 caractères au plus par tâche restent petites');
+      // Validation du document stocké.
+      const lib2 = require('../server/lib/management');
+      assert(lib2.roleOf(uA.id, B, roleDoc()).role === 'act', 'roleOf inchangé');
+      // Export du salarié : ses propres notes.
+      const fn = require('../server/lib/dataexport').buildUserExport(uA.id).managementFiche.find((f) => f.activityId === B);
+      assert(fn && fn.notes.length === 18 && fn.notes.every((x) => x.tk === '1' && x.txt) && !JSON.stringify(fn.notes).includes('Note du co-assigné'), 'export : managementFiche contient ses propres notes seulement');
+      // Purge, bornes et robustesse (relecteur).
+      const snapN = db.prepare('SELECT doc, version FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id);
+      const rawPut = (d) => db.prepare('UPDATE management_act_docs SET doc = ? WHERE activityId = ? AND userId = ?').run(JSON.stringify(d), B, ent.id);
+      const rawGet = () => JSON.parse(db.prepare('SELECT doc FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id).doc);
+      let g = rawGet();
+      // 1) suppression d'une tâche par PUT : ses notes partent ; id de tâche réutilisé : aucune note héritée.
+      const cleanup = async (id) => { const d = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); d.doc.T = d.doc.T.filter((t) => t.id !== id); return ent.c.put('/api/management', { activityId: B, doc: d.doc, baseVersion: d.version }); };
+      const nT = await dop({ op: 'task.add', l: 'Éphémère', site: 's1', who: 'n2' });
+      const eid = nT.body.doc.T.reduce((m, t) => Math.max(m, t.id), 0);
+      assert((await op(uA, { op: 'task.note', id: eid, txt: 'ne pas hériter' })).status === 200 && rawGet().NOTES[String(eid)].length === 1, 'purge : note posée sur une tâche éphémère');
+      assert((await cleanup(eid)).status === 200 && !(rawGet().NOTES || {})[String(eid)], 'purge : tâche supprimée par PUT, ses notes sont retirées');
+      const nT2 = await dop({ op: 'task.add', l: 'Réemploi', site: 's1', who: 'n2' });
+      assert(nT2.body.doc.T.some((t) => t.id === eid) && !(nT2.body.doc.NOTES || {})[String(eid)], 'purge : identifiant réutilisé, aucune note héritée');
+      // 2) archivage : une occurrence archivée par le serveur (ARCH) perd ses notes.
+      g = rawGet(); g.NOTES = g.NOTES || {}; g.NOTES['999'] = [{ id: 'nz', who: 'n2', txt: 'orpheline', at: new Date().toISOString() }]; rawPut(g);
+      await dop({ op: 'abs.set', personId: 'n2', value: '' });
+      assert(!('999' in (rawGet().NOTES || {})), 'purge : une clé sans tâche (tâche archivée ou disparue) est retirée à l’opération suivante');
+      // 3) employé supprimé : ses notes partent, celles des autres restent.
+      const ex = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body)); ex.doc.P = ex.doc.P.filter((x) => x.id !== 'n3'); ex.doc.T.forEach((t) => { if (t.who === 'n3') t.who = ''; if (t.co) t.co = t.co.filter((c) => c !== 'n3'); }); delete ex.doc.PLAN.n3; ex.doc.CERT = ex.doc.CERT.filter((c) => c.p !== 'n3');
+      const rm = await ent.c.put('/api/management', { activityId: B, doc: ex.doc, baseVersion: ex.version });
+      assert(rm.status === 200 && !(rawGet().NOTES['1'] || []).some((x) => x.who === 'n3') && (rawGet().NOTES['1'] || []).some((x) => x.who === 'n2'), 'purge : fiche supprimée, ses notes partent, celles des autres restent');
+      // 4) NOTES stocké invalide ou trop gros : jamais bloquant pour un PUT de la Direction.
+      g = rawGet(); g.NOTES = { 1: 'pas un tableau', abc: [{ id: 1 }] }; for (let i = 0; i < 2100; i++) g.NOTES['t' + i] = [{ id: 'a', who: 'n2', txt: 'x', at: new Date().toISOString() }]; rawPut(g);
+      const inv = JSON.parse(JSON.stringify((await ent.c.get(q(B))).body));
+      assert((await ent.c.put('/api/management', { activityId: B, doc: inv.doc, baseVersion: inv.version })).status === 200 && Object.keys(rawGet().NOTES || {}).length === 0, 'robustesse : NOTES stocké invalide ou trop gros, le PUT passe et le nettoie');
+      // 6) suppression par l'auteur après réassignation (hors périmètre) ; Direction sur une tâche disparue.
+      const mine2 = (await op(uA, { op: 'task.note', id: 1, txt: 'avant réassignation' })).body.doc.NOTES['1'].find((x) => x.txt === 'avant réassignation');
+      assert((await dop({ op: 'task.assign', id: 1, who: 'n1' })).status === 200 && (await op(uA, { op: 'task.note', id: 1, txt: 'x' })).status === 403, 'réassignation : la tâche sort du périmètre de l’auteur');
+      assert((await op(uA, { op: 'task.note.del', id: 1, nid: mine2.id })).status === 200, 'suppression : l’auteur supprime sa note après réassignation');
+      db.prepare('UPDATE management_act_docs SET doc = ?, version = ? WHERE activityId = ? AND userId = ?').run(snapN.doc, snapN.version, B, ent.id);
+      if (ex.status === 200 && ex.body && Array.isArray(ex.body.managementFiche)) assert(ex.body.managementFiche.some((f) => Array.isArray(f.notes)), 'export : managementFiche contient les notes du salarié');
+    }
     // Congés avec approbation (28 déc. 2026, tâche 7) : demandeur et droits posés par le serveur ; accepter marque l'absence aux bonnes dates (vue calculée, jamais enregistrée) ; les absences posées à la main ne sont jamais touchées.
     {
       const snapC = db.prepare('SELECT doc, version FROM management_act_docs WHERE activityId = ? AND userId = ?').get(B, ent.id), restoreC = () => db.prepare('UPDATE management_act_docs SET doc = ?, version = ? WHERE activityId = ? AND userId = ?').run(snapC.doc, snapC.version, B, ent.id);
