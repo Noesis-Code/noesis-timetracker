@@ -3,6 +3,7 @@
 const express = require('express');
 const { requireAuth } = require('../lib/session');
 const p = require('../lib/patrimoine');
+const rapport = require('../lib/patrimoine-rapport');
 const router = express.Router();
 
 router.use('/patrimoine', requireAuth);
@@ -26,6 +27,17 @@ router.post('/patrimoine/debts', (req, res) => handle(res, () => p.addDebt(req.u
 router.put('/patrimoine/debts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Dette invalide.' }); handle(res, () => p.updateDebt(req.userId, id, req.body || {})); });
 router.delete('/patrimoine/debts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Dette invalide.' }); handle(res, () => p.removeDebt(req.userId, id)); });
 router.get('/patrimoine/networth', (req, res) => handle(res, () => p.networth(req.userId)));
+// Export pour le comptable (CSV, année civile) : le compte connecté seulement, produit à la demande, jamais conservé ni journalisé.
+router.get('/patrimoine/report', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const out = rapport.report(req.userId, typeof req.query.year === 'string' || req.query.year === undefined ? req.query.year : 'x');
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="patrimoine-' + out.year + '.csv"').send(out.csv);
+  } catch (e) {
+    if (e instanceof rapport.RapportError) return res.status(e.status).json({ error: e.message });
+    return res.status(500).json({ error: 'Erreur du serveur.' });
+  }
+});
 router.put('/patrimoine/shares', (req, res) => handle(res, () => p.setShare(req.userId, req.body)));
 router.delete('/patrimoine/shares/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Partage invalide.' }); handle(res, () => p.removeShare(req.userId, id)); });
 
