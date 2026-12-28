@@ -108,7 +108,7 @@ function template(userId, aid, id, kind) {
 async function sendInvoice(userId, aid, id, m) {
   const d = f.loadDoc(userId, aid, id, 'inv'), v = f.docView(d), st = getSettings(userId, aid);
   if (m.kind === 'facture' && (v.status === 'brouillon' || v.status === 'annulee')) c.fail(409, 'Seule une facture émise peut être envoyée.');
-  if (m.kind === 'relance' && v.status !== 'recevoir' && v.status !== 'retard') c.fail(409, 'Cette facture n’est pas à recevoir.');
+  if (m.kind === 'relance' && v.status !== 'recevoir' && v.status !== 'retard' && v.status !== 'partielle') c.fail(409, 'Cette facture n’est pas à recevoir.');
   if (!PROVIDERS[st.provider]) c.fail(409, 'Fournisseur de courriel inconnu : l’envoi est refusé.');
   if (!st.fromEmail) c.fail(409, 'Renseignez d’abord votre adresse d’expéditeur (Courriel et signature).');
   const p = PROVIDERS[st.provider];

@@ -225,6 +225,28 @@ function linesOf(entryId) { return db.prepare('SELECT account, debit, credit FRO
 function activePayment(userId, aid, id) {
   return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND linkId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY id DESC LIMIT 1').get(userId, aid, id, 'pay', 'saisie');
 }
+// T08 (paiements partiels) : TOUS les paiements actifs d'un document (achat, charge ou vente), du plus ancien au plus récent : { id, date, amount } ; le montant d'un paiement = son débit (D 1010 pour une vente, D 2100 pour un achat).
+function activePayments(userId, aid, id) {
+  return db.prepare('SELECT id, date FROM compta_entries WHERE userId = ? AND activityId = ? AND linkId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY date, id').all(userId, aid, id, 'pay', 'saisie')
+    .map((p) => ({ id: p.id, date: p.date, amount: db.prepare('SELECT COALESCE(SUM(debit), 0) AS n FROM compta_lines WHERE entryId = ?').get(p.id).n }));
+}
+// État de paiement d'un document de total `total` (cents, taxes comprises) : paiements actifs, total payé, solde restant (jamais négatif), dernière date de paiement.
+function payState(userId, aid, id, total) {
+  const payments = activePayments(userId, aid, id), paid = payments.reduce((s, p) => s + p.amount, 0);
+  return { payments, paid, balance: Math.max(0, total - paid), settled: payments.length > 0 && paid >= total, lastDate: payments.length ? payments[payments.length - 1].date : null };
+}
+// Champs ajoutés aux vues SEULEMENT quand le document a un paiement partiel ou plusieurs paiements (ou sur demande : détail), pour que les sorties d'un document payé d'un coup ou non payé restent identiques à avant T08.
+const payExtras = (st) => ({ paidAmount: st.paid, balance: st.balance, payments: st.payments.map((p) => ({ id: p.id, date: p.date, amount: p.amount })) });
+const wantsExtras = (st, detail) => detail || st.payments.length > 1 || (st.payments.length === 1 && st.balance > 0);
+const moneyFr = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' $';
+// Montant d'un nouveau paiement : absent = le solde restant (paiement du total, comme avant T08) ; sinon un entier de cents > 0, jamais au-delà du solde (le total payé ne dépasse jamais le dû).
+function payAmount(st, amount) {
+  if (st.settled) fail(409, 'Cette saisie est déjà payée.');
+  if (amount === undefined || amount === null) return st.balance;
+  if (!Number.isInteger(amount) || amount <= 0 || amount > MAX_CENTS) fail(400, 'Montant du paiement invalide : indiquez un montant supérieur à 0.');
+  if (amount > st.balance) fail(400, 'Ce paiement dépasse le solde restant (' + moneyFr(st.balance) + ') : le total payé ne peut pas dépasser le montant dû.', 'depassement');
+  return amount;
+}
 
 // ----- Justificatif (facture) : UN fichier par saisie, conservé tel quel (table compta_receipts), jamais journalisé, jamais envoyé à un tiers -----
 // Types acceptés, chacun vérifié contre les premiers octets du fichier (un nom ou un type annoncé ne suffit pas).
@@ -290,13 +312,14 @@ function deleteReceipt(userId, aid, id) {
 }
 
 // Statut d'un achat / d'une charge, calculé ici : annulée, payée, en retard (échéance passée, non payée) ou à payer. Sans échéance, l'échéance est la date de la saisie.
-function payableStatus(e, paid) {
+function payableStatus(e, st) {
   if (e.revDate) return 'annulee';
-  if (paid) return 'payee';
-  return (e.dueDate || e.date) < today() ? 'retard' : 'apayer';
+  if (st.settled) return 'payee';
+  if ((e.dueDate || e.date) < today()) return 'retard'; // le retard porte sur le solde : un achat partiellement payé dont l'échéance est passée est en retard
+  return st.paid > 0 ? 'partielle' : 'apayer';
 }
 
-function view(e, plan) {
+function view(e, plan, detail) {
   const rc = receiptMeta(e.userId, e.activityId, e.id), names = (plan || planOf(e.userId, e.activityId)).names;
   const lines = linesOf(e.id).map((l) => ({ account: l.account, name: names[l.account], debit: l.debit, credit: l.credit }));
   const total = lines.reduce((s, l) => s + l.credit, 0);
@@ -305,8 +328,8 @@ function view(e, plan) {
     taxMode: e.taxMode, taxNoMissing: e.taxNoMissing === 1, receipt: !!rc, receiptFile: rc ? { fileName: rc.fileName, mimeType: rc.mimeType, size: rc.size } : null, linkId: e.linkId,
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
-  if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; out.status = payableStatus(e, !!p); }
-  if (e.type === 'vte') { const p = activePayment(e.userId, e.activityId, e.id); out.paid = !!p; out.paidOn = p ? p.date : null; } // vente d'une facture client (compta-factures.js)
+  if (e.type === 'ach' || e.type === 'chg') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; out.status = payableStatus(e, st); if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); }
+  if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
 }
@@ -315,7 +338,9 @@ function view(e, plan) {
 function listAchats(userId, aid) {
   return db.prepare('SELECT * FROM compta_entries WHERE userId = ? AND activityId = ? AND source = ? AND type = ? AND revDate IS NULL ORDER BY date DESC, id DESC').all(userId, aid, 'saisie', 'ach').map((e) => {
     const v = view(e);
-    return { id: v.id, date: v.date, dueDate: v.dueDate, supplier: v.supplier, supplierRef: v.supplierRef, category: v.category, total: v.total, status: v.status, paid: v.paid, paidOn: v.paidOn, receipt: v.receipt, taxNoMissing: v.taxNoMissing };
+    const o = { id: v.id, date: v.date, dueDate: v.dueDate, supplier: v.supplier, supplierRef: v.supplierRef, category: v.category, total: v.total, status: v.status, paid: v.paid, paidOn: v.paidOn, receipt: v.receipt, taxNoMissing: v.taxNoMissing };
+    if (v.balance !== undefined) { o.paidAmount = v.paidAmount; o.balance = v.balance; } // T08 : seulement s'il y a un paiement partiel
+    return o;
   });
 }
 
@@ -323,7 +348,14 @@ function listAchats(userId, aid) {
 function achat(userId, aid, id) {
   const e = loadEntry(userId, aid, id);
   if (e.source !== 'saisie' || e.type !== 'ach') fail(404, 'Facture à payer introuvable.');
-  return view(e);
+  return view(e, undefined, true);
+}
+
+// T08 : détail d'une saisie payable (achat, charge ou vente) avec ses paiements (payments, paidAmount, balance) : lecture seule.
+function entryDetail(userId, aid, id) {
+  const e = loadEntry(userId, aid, id);
+  if (e.source !== 'saisie' || !['ach', 'chg', 'vte'].includes(e.type)) fail(404, 'Saisie introuvable.');
+  return view(e, undefined, true);
 }
 
 // ----- Saisies -----
@@ -412,17 +444,18 @@ function createOpening(userId, aid, b) {
 function getOpening(userId, aid) { const e = openingActive(userId, aid); return e ? view(e) : null; }
 
 // Paiement d'un achat / d'une charge : écriture liée D 2100 / C 1010.
-function payEntry(userId, aid, id, date) {
+// T08 : `amount` facultatif (cents) = paiement partiel (acompte) ; absent = le solde restant. Plusieurs paiements possibles, jamais au-delà du total (taxes comprises).
+function payEntry(userId, aid, id, date, amount) {
   const e = loadEntry(userId, aid, id);
   if (e.type !== 'ach' && e.type !== 'chg') fail(400, 'Seul un achat ou une charge se paie.');
   if (e.revDate) fail(409, 'Cette saisie est annulée.');
-  if (activePayment(userId, aid, id)) fail(409, 'Cette saisie est déjà payée.');
-  assertOpen(userId, aid, date);
   const total = linesOf(id).reduce((s, l) => s + l.credit, 0);
+  const amt = payAmount(payState(userId, aid, id, total), amount);
+  assertOpen(userId, aid, date);
   insertEntry(userId, aid, { date, label: 'Paiement — ' + e.supplier, source: 'saisie', type: 'pay', supplier: e.supplier, linkId: id },
-    [{ account: '2100', debit: total, credit: 0 }, { account: '1010', debit: 0, credit: total }]);
+    [{ account: '2100', debit: amt, credit: 0 }, { account: '1010', debit: 0, credit: amt }]);
 }
-function pay(userId, aid, id, date) { return tx(() => { payEntry(userId, aid, id, date); return view(loadEntry(userId, aid, id)); }); }
+function pay(userId, aid, id, date, amount) { return tx(() => { payEntry(userId, aid, id, date, amount); return view(loadEntry(userId, aid, id), undefined, true); }); }
 
 // Annulation : jamais de suppression. Écriture inverse (débits et crédits échangés) datée de la saisie d'origine, ou d'aujourd'hui si
 // son mois est verrouillé ; l'original reçoit rev (date, auteur). Un achat payé annule aussi son paiement.
@@ -440,9 +473,23 @@ function cancel(userId, aid, id) {
     const e = loadEntry(userId, aid, id);
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
     if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
-    if (e.type === 'ach' || e.type === 'chg') { const p = activePayment(userId, aid, id); if (p) cancelOne(userId, aid, p); }
+    if (e.type === 'ach' || e.type === 'chg') activePayments(userId, aid, id).forEach((p) => cancelOne(userId, aid, loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     cancelOne(userId, aid, e);
     return view(loadEntry(userId, aid, id));
+  });
+}
+// T08 : annulation d'UN paiement précis (id de l'écriture « pay »), par écriture inverse (mêmes gardes que toute annulation : mois verrouillé = inverse datée d'aujourd'hui). Le document redevient « partiellement payé » ou « à payer » d'après ses paiements actifs restants.
+// Renvoie la vue détaillée du document lié (achat, charge ou vente).
+function cancelPayment(userId, aid, id) {
+  return tx(() => {
+    const p = loadEntry(userId, aid, id);
+    if (p.type !== 'pay' || p.source !== 'saisie' || !p.linkId) fail(404, 'Paiement introuvable.');
+    const doc = loadEntry(userId, aid, p.linkId);
+    if (!['ach', 'chg', 'vte'].includes(doc.type)) fail(404, 'Paiement introuvable.');
+    if (p.revDate) fail(409, 'Ce paiement est déjà annulé.');
+    if (doc.revDate) fail(409, 'Ce document est annulé : ses paiements l’ont été aussi.');
+    cancelOne(userId, aid, p);
+    return view(loadEntry(userId, aid, doc.id), undefined, true);
   });
 }
 
@@ -604,7 +651,7 @@ function saisiesRows(userId, aid, r) {
     const side = sgn > 0 ? 'debit' : 'credit', tot = sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
     const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
     rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + names[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
-      inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
+      inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : e.paidAmount > 0 ? 'Partiellement payée (solde ' + dec(e.balance) + ')' : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
   });
   return rows;
 }
@@ -639,5 +686,5 @@ function activityAllowed(userId, aid) {
   return !!r && r.comptaOn === 1;
 }
 
-module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, pay, cancel, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
-  tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
+module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, entryDetail, pay, cancel, cancelPayment, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
+  tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

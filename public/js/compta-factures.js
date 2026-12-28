@@ -29,7 +29,10 @@
     else r.sort(function (x, y) { return String(y.date || '').localeCompare(String(x.date || '')); });
     return r;
   }
-  function countBy(rows, status) { var c = 0, sum = 0; rows.forEach(function (d) { if (status === 'all' || d.status === status) { c++; sum += d.total || 0; } }); return { n: c, sum: sum }; }
+  // T08 : une facture ou un achat partiellement payé reste dans « À recevoir » / « À payer » (pas de puce de plus) ; les montants des puces sont les SOLDES restants.
+  function inChip(d, status) { return status === 'all' || d.status === status || (d.status === 'partielle' && (status === 'recevoir' || status === 'apayer')); }
+  function owed(d) { return d.balance != null ? d.balance : d.total || 0; }
+  function countBy(rows, status) { var c = 0, sum = 0; rows.forEach(function (d) { if (inChip(d, status)) { c++; sum += AMOUNT_FILTERS[status] ? owed(d) : d.total || 0; } }); return { n: c, sum: sum }; }
 
   function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
     var el = a.el, tr = a.tr, RO = !!(a.ro && a.ro()); // RO : invité comptable (T07), lecture seule : aucun bouton d'écriture (le serveur refuse de toute façon, 403 compta_lecture_seule)
@@ -43,8 +46,8 @@
     }
     function done() { a.reload(); } // le journal et les chiffres ont pu changer : compta.js recharge, puis rappelle render
 
-    var STATUS = { brouillon: 'brouillon', recevoir: 'à recevoir', apayer: 'à payer', retard: 'en retard', payee: 'payée', annulee: 'annulée', envoyee: 'envoyée', acceptee: 'acceptée', refusee: 'refusée', expiree: 'expirée' };
-    function statusText(d) { return tr(STATUS[d.status]) + (d.status === 'payee' && d.paidOn ? ' ' + tr('le') + ' ' + a.shortDay(d.paidOn) : ''); }
+    var STATUS = { brouillon: 'brouillon', recevoir: 'à recevoir', apayer: 'à payer', retard: 'en retard', partielle: 'partiellement payée', payee: 'payée', annulee: 'annulée', envoyee: 'envoyée', acceptee: 'acceptée', refusee: 'refusée', expiree: 'expirée' };
+    function statusText(d) { return tr(STATUS[d.status]) + (d.status === 'payee' && d.paidOn ? ' ' + tr('le') + ' ' + a.shortDay(d.paidOn) : '') + (d.balance != null && d.status !== 'payee' && d.status !== 'annulee' ? ' · ' + tr('solde') + ' ' + a.money(d.balance) : ''); }
     function pdf(kind, id) {
       var w = window.open('/api/compta/' + kind + '/' + id + '/pdf?activityId=' + encodeURIComponent(F.act), '_blank');
       if (w) { try { w.opener = null; } catch (e) { /* ignoré */ } }
@@ -67,6 +70,10 @@
     }
     function qtyText(q) { return String(q).replace('.', ','); }
 
+    function openFull(d) { // une facture émise s'ouvre avec ses paiements (la liste n'en porte pas)
+      if (d.kind === 'inv' && d.status !== 'brouillon' && d.status !== 'annulee') a.call('GET', url('factures/' + d.id)).then(openDoc, function () { openDoc(d); });
+      else openDoc(d);
+    }
     // ----- Détail d'une facture ou d'une soumission -----
     function openDoc(d) {
       var isInv = d.kind === 'inv', m = a.modal((isInv ? tr('Facture') : tr('Soumission')) + ' ' + (d.number || tr('(brouillon)'))), msg = el('p', 'msg comptaMsg');
@@ -80,9 +87,8 @@
         m.body.appendChild(btn('Émettre la facture', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/emettre', { activityId: F.act })); }));
         m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('inv', d); }));
       }
-      if (!RO && isInv && (d.status === 'recevoir' || d.status === 'retard')) {
-        var pd = dateInput(a.todayIso()); pd.min = d.date; m.body.appendChild(field('Date du paiement', pd));
-        m.body.appendChild(btn('Marquer payée', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/payer', { activityId: F.act, date: pd.value })); }));
+      if (isInv && d.status !== 'brouillon' && d.status !== 'annulee' && TMT.comptaPaiements) TMT.comptaPaiements.block(m, d, { ro: RO, cancelled: false, minDate: d.date, payUrl: '/api/compta/factures/' + d.id + '/payer', msg: msg, run: run }); // T08 : Payé · Solde, paiements (annulables), « Enregistrer un paiement » (composant unique de compta.js)
+      if (!RO && isInv && (d.status === 'recevoir' || d.status === 'retard' || d.status === 'partielle')) {
         m.body.appendChild(btn('Relance', 'cmpBtnIdle', function () { a.call('GET', url('factures/' + d.id + '/relance')).then(function (r) { m.close(); openReminder(r.text, d); }, function (er) { msg.textContent = er.message; }); }));
       }
       if (!RO && !isInv && !d.invoiceId) {
@@ -348,7 +354,7 @@
       list.textContent = '';
       var st = F.view === 'inv' ? F.filter : F.view === 'ach' ? F.afilter : F.qfilter;
       var rows = F.view === 'cli' ? F.cli.filter(function (d) { return matches(d, F.q, 'cli'); })
-        : sortRows(F[F.view].filter(function (d) { return (st === 'all' || d.status === st) && matches(d, F.q, F.view); }), F.sort);
+        : sortRows(F[F.view].filter(function (d) { return inChip(d, st) && matches(d, F.q, F.view); }), F.sort);
       if (!rows.length) {
         var filtered = F.q.trim() || (F.view !== 'cli' && st !== 'all');
         list.appendChild(el('p', 'comptaEmpty', tr(filtered ? 'Aucun résultat pour ce filtre.' : F.view === 'inv' ? 'Aucune facture.' : F.view === 'ach' ? 'Aucune facture à payer.' : F.view === 'quo' ? 'Aucune soumission.' : 'Aucun client.')));
@@ -368,7 +374,7 @@
         } else {
           left.appendChild(el('b', null, (d.number || tr('Facture')) + ' · ' + d.clientName));
           left.appendChild(el('span', 'comptaLineSub', a.shortDay(d.date) + ' · ' + statusText(d) + (d.recurrente ? ' · ' + tr('Récurrente') : '')));
-          r.appendChild(left); r.appendChild(el('span', 'comptaAmount', a.money(d.total))); r.addEventListener('click', function () { openDoc(d); });
+          r.appendChild(left); r.appendChild(el('span', 'comptaAmount', a.money(d.total))); r.addEventListener('click', function () { openFull(d); });
         }
         card.appendChild(r);
       });

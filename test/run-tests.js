@@ -202,6 +202,7 @@ const SUITE_FILES = [
   'fonctionnel-compta-achats.js',
   'fonctionnel-compta-courriel.js',
   'fonctionnel-compta-acces.js',
+  'fonctionnel-compta-paiements.js',
   'fonctionnel-type-activite.js',
   'fonctionnel-patrimoine.js',
   'fonctionnel-patrimoine-partage.js',

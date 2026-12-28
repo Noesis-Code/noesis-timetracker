@@ -7,8 +7,8 @@ const b = require('./compta-budget');
 
 const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'bilan', 'taxes', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
 const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', bilan: 'Bilan comptable', taxes: 'Rapport TPS/TVQ', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
-const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', payee: 'Payée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
-const ACH_STATUS = { apayer: 'À payer', retard: 'En retard', payee: 'Payée' };
+const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', partielle: 'Partiellement payée', payee: 'Payée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
+const ACH_STATUS = { apayer: 'À payer', retard: 'En retard', partielle: 'Partiellement payée', payee: 'Payée' };
 const inRange = (d, r) => d >= r.from && d <= r.to;
 
 // Liste demandée (« home,saisies ») : identifiants connus seulement, sans doublon ; null si invalide. L'ordre de sortie est toujours celui de PAGE_IDS.
@@ -49,13 +49,13 @@ function rowsOf(id, userId, aid, r) {
   }
   if (id === 'ventes' || id === 'soumissions') {
     const rows = [['Numéro', 'Date', 'Échéance', 'Client', 'Statut', 'Sous-total', 'TPS', 'TVQ', 'Total']];
-    f.listDocs(userId, aid, id === 'ventes' ? 'inv' : 'quo').filter((d) => inRange(d.date, r)).forEach((d) => rows.push([d.number || '', d.date, d.dueDate, d.clientName, DOC_STATUS[d.status] || d.status, c.dec(d.subtotal), c.dec(d.tps), c.dec(d.tvq), c.dec(d.total)]));
+    f.listDocs(userId, aid, id === 'ventes' ? 'inv' : 'quo').filter((d) => inRange(d.date, r)).forEach((d) => rows.push([d.number || '', d.date, d.dueDate, d.clientName, (DOC_STATUS[d.status] || d.status) + (d.balance === undefined ? '' : ' (solde ' + c.dec(d.balance) + ')'), c.dec(d.subtotal), c.dec(d.tps), c.dec(d.tvq), c.dec(d.total)]));
     return rows;
   }
   if (id === 'achats') {
     const rows = [['Date', 'Échéance', 'Fournisseur', 'N° du fournisseur', 'Catégorie', 'Total', 'Statut', 'Payée le']];
     const names = c.planOf(userId, aid).names;
-    c.listAchats(userId, aid).filter((a) => inRange(a.date, r)).forEach((a) => rows.push([a.date, a.dueDate, a.supplier || '', a.supplierRef || '', a.category ? a.category + ' ' + (names[a.category] || '') : '', c.dec(a.total), ACH_STATUS[a.status] || a.status, a.paidOn || '']));
+    c.listAchats(userId, aid).filter((a) => inRange(a.date, r)).forEach((a) => rows.push([a.date, a.dueDate, a.supplier || '', a.supplierRef || '', a.category ? a.category + ' ' + (names[a.category] || '') : '', c.dec(a.total), (ACH_STATUS[a.status] || a.status) + (a.balance === undefined ? '' : ' (solde ' + c.dec(a.balance) + ')'), a.paidOn || '']));
     return rows;
   }
   if (id === 'clients') {

@@ -85,7 +85,7 @@ const page = (res, html) => { res.set('Cache-Control', 'no-store'); res.type('ht
 const todayOf = (req) => { const h = req.query.testToday; return process.env.NODE_ENV === 'test' && c.isDate(h) ? h : undefined; };
 router.get('/compta/factures', (req, res) => handle(res, () => { if (!req.readOnly) rec.generate(req.userId, req.aid, todayOf(req)); /* T07 : un invité en lecture seule ne déclenche aucune écriture */ return f.listDocs(req.userId, req.aid, 'inv'); }));
 router.post('/compta/factures', (req, res) => { const b = docBody(req.body || {}, res); if (b) handle(res, () => f.createDoc(req.userId, req.aid, 'inv', b)); });
-router.get('/compta/factures/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.docView(f.loadDoc(req.userId, req.aid, id, 'inv'))); });
+router.get('/compta/factures/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.docView(f.loadDoc(req.userId, req.aid, id, 'inv'), true)); });
 router.put('/compta/factures/:id', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   const b = docBody(req.body || {}, res); if (b) handle(res, () => f.updateInvoice(req.userId, req.aid, id, b));
@@ -96,7 +96,7 @@ router.post('/compta/factures/:id/payer', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   const date = (req.body || {}).date === undefined ? c.today() : req.body.date;
   if (!c.isDate(date)) return bad(res, 'Date invalide.');
-  handle(res, () => f.markPaid(req.userId, req.aid, id, date));
+  handle(res, () => f.markPaid(req.userId, req.aid, id, date, (req.body || {}).amount)); // T08 : amount facultatif (cents) ; absent = le solde restant
 });
 router.post('/compta/factures/:id/annuler', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.cancelInvoice(req.userId, req.aid, id)); });
 router.get('/compta/factures/:id/relance', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => f.reminder(req.userId, req.aid, id)); });
