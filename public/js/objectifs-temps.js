@@ -326,11 +326,11 @@
     i.addEventListener('input', function () { var v = parseFloat(i.value.replace(/\s/g, '').replace(',', '.')); if (isFinite(v)) set(v); }); i.addEventListener('change', fin);
     f.appendChild(el('span', null, lab)); f.appendChild(i); if (unit) f.appendChild(el('span', 'otCrU', unit)); return f;
   }
-  var tgBtn = null;
+  var tgBtn = null, TGC = 'color-mix(in srgb, var(--purple) 50%, var(--text-light))'; // ligne de cible : violet GRISÉ (violet de l'app mêlé de gris sable), fine
   function placeTg() { // ✕ rouge officielle cerclée (R32) à gauche de la cible choisie
     if (!tgBtn || !plot) return; var h = null; (st.tgHits || []).forEach(function (q) { if (q.id === st.tgSel) h = q; });
     if (!h || !tgOn() || st.cstyle === 'B') { tgBtn.classList.add('hidden'); return; }
-    tgBtn.classList.remove('hidden'); tgBtn.style.left = (geo.pL != null ? geo.pL : 6) + 4 + 'px'; tgBtn.style.top = Math.round(h.y - 6) + 'px';
+    tgBtn.classList.remove('hidden'); tgBtn.style.left = Math.round((geo.xR || 0) - 19) + 'px'; tgBtn.style.top = Math.round(h.y - 6) + 'px'; // la ✕ rouge prend la place exacte du « + » (à côté de l'étiquette de valeur, sur l'axe des ordonnées)
   }
   function placeCross() { // l'édition de la valeur : s'ouvre en touchant la petite cellule blanche de la croix ; période et valeur sont lues dans la croix elle-même (date à l'axe, valeur en haut et sur l'axe Y)
     revBtn(); placeTg(); if (!crBar) return;
@@ -641,6 +641,11 @@
       if (tgYHit(e.clientX - rp0.left, e.clientY - rp0.top)) { tgPend = { x: e.clientX, y: e.clientY }; return; }
       if (cellHit(e.clientX - rp0.left, e.clientY - rp0.top)) { st.crEdit = true; crKey = ''; kick(); return; }
       if (crossHit(e.clientX - rp0.left, e.clientY - rp0.top)) { ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; xc = { fx: e.clientX - rp0.left, fy: e.clientY - rp0.top, lx: e.clientX - rp0.left, ly: e.clientY - rp0.top, px: st.crossPt.x, py: st.crossPt.y, pull: 0, moved: false }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } return; } // la croix : glisser en touchant un peu à côté la déplace (libre, ou le long de la courbe où elle est collée)
+      var qx = e.clientX - rp0.left, qy = e.clientY - rp0.top;
+      if (lastTap && n() === 0 && isCH() && st.cstyle !== 'B' && !st.cross && !tgPend && Date.now() - lastTap.t < 400 && Math.hypot(qx - lastTap.x, qy - lastTap.y) < 30 && qx >= 6 && qx <= geo.xR && qy >= geo.yTop && qy <= geo.Lc) { // un toucher court puis un 2e toucher, court OU maintenu : la croix se pose sous le 2e doigt et le suit s'il bouge
+        lastTap = null; ptr[e.pointerId] = { x: e.clientX, y: e.clientY }; down = 1; mode = 'xc'; tap = null; crossPlace(qx, qy); var c2 = st.cross; if (c2.lid != null && revM()) { rv().src = c2.lid; revTouch(false); revPanel(); }
+        xc = { fx: qx, fy: qy, lx: qx, ly: qy, px: qx, py: qy, pull: 0, moved: false, placed: true, fresh: true }; if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } } kick(); return;
+      }
       if (st.cross && !st.cross.mod) { st.cross = null; schedule(); } // un nouveau toucher retire le réticule (celui des modèles se retire en touchant à côté d'une courbe)
       if (plot.setPointerCapture) { try { plot.setPointerCapture(e.pointerId); } catch (x) { /* ignoré */ } }
       if (!running) st.tls = st.ls;
@@ -663,7 +668,7 @@
     plot.addEventListener('pointermove', function (e) {
       if (!ptr[e.pointerId]) return;
       var prev = ptr[e.pointerId]; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (mode === 'xc') { var rq = rect(), fx = e.clientX - rq.left, fy = e.clientY - rq.top, ddx = fx - xc.lx, ddy = fy - xc.ly; xc.lx = fx; xc.ly = fy; if (Math.abs(fx - xc.fx) > 4 || Math.abs(fy - xc.fy) > 4) xc.moved = true; if (xc.moved) crossDrag(xc, ddx, ddy); return; } // déplacement RELATIF : la croix ne saute pas sous le doigt, elle suit son mouvement
+      if (mode === 'xc') { if (xc.fresh && st.crossPt) { xc.px = st.crossPt.x; xc.py = st.crossPt.y; xc.fresh = false; } var rq = rect(), fx = e.clientX - rq.left, fy = e.clientY - rq.top, ddx = fx - xc.lx, ddy = fy - xc.ly; xc.lx = fx; xc.ly = fy; if (Math.abs(fx - xc.fx) > 4 || Math.abs(fy - xc.fy) > 4) xc.moved = true; if (xc.moved) crossDrag(xc, ddx, ddy); return; } // déplacement RELATIF : la croix ne saute pas sous le doigt, elle suit son mouvement
       if (cr) { var rr = rect(); st.cross = { x: e.clientX - rr.left, y: e.clientY - rr.top }; kick(); return; } // le doigt déplace le réticule, la vue ne bouge pas
       if (tap && (Math.abs(e.clientX - tap.x) > 8 || Math.abs(e.clientY - tap.y) > 8)) { tap.ok = false; window.clearTimeout(crTm); }
       if (n() === 1) {
@@ -678,13 +683,13 @@
       if (!ptr[e.pointerId]) return;
       window.clearTimeout(crTm); var wasCr = cr; cr = false; // le réticule reste affiché après le relâchement
       var was = n(), t = tap; delete ptr[e.pointerId]; d0 = 0; down = n();
-      if (mode === 'xc' && xc && !xc.moved && canTap) { st.cross = null; st.crEdit = false; schedule(); } // un simple toucher, même près de la croix, la retire
+      if (mode === 'xc' && xc && !xc.moved && !xc.placed && canTap) { st.cross = null; st.crEdit = false; schedule(); } // un simple toucher, même près de la croix, la retire
       if (!wasCr && was === 1 && t && t.ok && canTap) tapAt(e.clientX, e.clientY);
       if (down === 1) anc = null;
       if (down === 0) { tap = null; mode = ''; pa = null; light(false, false); }
       kick();
     }
-    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) { var g = tgAdd(st.crYTag.v); if (g) { st.tgSel = g.id; tgToast(tr('Cible ajoutée')); kick(); } else tgToast(tr('8 cibles au plus')); } return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, !!(tap && tap.ok && !cr && n() === 1 && Date.now() - tap.t < 450)); }); // iOS annule parfois le 2e toucher d'un double toucher (loupe) : un toucher immobile et court annulé compte comme un relâchement, sinon le double toucher n'est jamais compté
+    plot.addEventListener('pointerup', function (e) { if (tgPend) { var q = tgPend; tgPend = null; if (Math.hypot(e.clientX - q.x, e.clientY - q.y) < 10 && st.crYTag) tgAsk(st.crYTag.v); return; } up(e, true); }); plot.addEventListener('pointercancel', function (e) { up(e, !!(tap && tap.ok && !cr && n() === 1 && Date.now() - tap.t < 450)); }); // iOS annule parfois le 2e toucher d'un double toucher (loupe) : un toucher immobile et court annulé compte comme un relâchement, sinon le double toucher n'est jamais compté
     plot.addEventListener('wheel', function (e) { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { st.tr += e.deltaX / geo.Lm * Math.exp(st.ls); st.ttr = null; vel = 0; kick(); return; } if (!running) st.tls = st.ls; var px = (e.clientX || 0) - rect().left; anc = { day: dayAt(px), px: px }; st.tls = clampLs(st.tls + e.deltaY * .0012); kick(); }, { passive: false });
   }
   function tapAt(cx, cy) { // le point le plus proche, dans une zone de toucher de 44 px
@@ -1059,6 +1064,13 @@
       r.cibles = []; ch = true; if (m.id) TMT.api('PUT', '/api/objectifs/modeles/' + m.id, { nom: m.nom, donnees: { variables: [], revenu: r, rat: m.donnees.rat } }).catch(function () { /* repris au prochain chargement */ });
     }); if (ch) tgSave(a);
   }
+  function tgAsk(v0) { // le « + » de la croix : petit pop-up centré (composant TMT.ui.confirm : ✕ en haut à droite, bouton principal violet) pour entrer la VALEUR EXACTE de la cible, préremplie avec la valeur de la croix
+    if (!TMT.ui || !TMT.ui.confirm) return;
+    TMT.ui.confirm(tr('Valeur de la cible') + (modUnit() ? ' (' + modUnit() + ')' : ''), { ok: tr('Ajouter'), input: { value: String(Math.round(v0 * 100) / 100).replace('.', ','), inputMode: 'decimal', label: tr('Valeur de la cible') } }).then(function (txt) {
+      if (txt === false || txt == null) return; var v = parseFloat(String(txt).replace(/\s/g, '').replace(',', '.')); if (!isFinite(v)) return;
+      var g = tgAdd(v); if (g) { st.tgSel = g.id; tgToast(tr('Cible ajoutée')); kick(); } else tgToast(tr('8 cibles au plus'));
+    });
+  }
   function tgAdd(v) { var a = tgAll(); if (a.filter(function (g) { return g.u === revUnit(); }).length >= 8) return null; var g = { id: 'g' + Date.now().toString(36), nom: tr('Cible'), montant: Math.round(v * 100) / 100, u: revUnit() }; a.push(g); tgSave(a); return g; }
   var tgToastEl = null, tgToastTm = 0;
   function tgToast(txt) { // message court (le même verre que la bulle de la barre d'ajout des tâches), au-dessus du bouton du bas
@@ -1093,8 +1105,8 @@
     st.tgHits = []; var wT = c.W - c.xR - 2;
     tgList().forEach(function (g) { // cibles du graphique : ligne horizontale jaune, nom à gauche, valeur sur l'axe des ordonnées ; la courbe qui la franchit y est marquée (période)
       y = c.yS(g.montant); if (y < c.yT || y > c.Lc) return; var sel = st.tgSel === g.id; st.tgHits.push({ id: g.id, y: y });
-      o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:var(--warn-gold)" stroke-width="' + (sel ? 2 : 1.2) + '" stroke-dasharray="5 4"/><text x="' + (c.pL + 4 + (sel ? 22 : 0)) + '" y="' + (y - 5) + '" style="fill:var(--warn-gold)" font-size="11">' + esc(g.nom || tr('Cible')) + '</text>';
-      if (wT > 12) o += '<rect class="otTagBg" x="' + (c.xR + 2) + '" y="' + (y - 8) + '" width="' + wT + '" height="16" rx="4" style="stroke:var(--warn-gold)" stroke-width="1.2"/><text x="' + (c.xR + 2 + wT / 2) + '" y="' + (y + 3.5) + '" style="fill:var(--warn-gold)" font-size="10" text-anchor="middle">' + esc(hh(g.montant)) + '</text>';
+      o += '<line x1="' + c.pL + '" y1="' + y + '" x2="' + c.xR + '" y2="' + y + '" style="stroke:' + TGC + '" stroke-width="1" opacity="' + (sel ? .95 : .7) + '" stroke-dasharray="5 4"/><text x="' + (c.pL + 4) + '" y="' + (y - 5) + '" style="fill:' + TGC + '" font-size="11">' + esc(g.nom || tr('Cible')) + '</text>';
+      if (wT > 12) o += '<rect class="otTagBg" x="' + (c.xR + 2) + '" y="' + (y - 8) + '" width="' + wT + '" height="16" rx="4" style="stroke:' + TGC + '" stroke-width="1"/><text x="' + (c.xR + 2 + wT / 2) + '" y="' + (y + 3.5) + '" style="fill:' + TGC + '" font-size="10" text-anchor="middle">' + esc(hh(g.montant)) + '</text>';
       c.L2.forEach(function (Lk, k) {
         if (!(Lk.L.rvId || Lk.L.id === 'rvt')) return;
         for (var i = 1; i < rows.length; i++) { var a = rows[i - 1].v[k] || 0, b = rows[i].v[k] || 0; if (a < g.montant && b >= g.montant) { var t = (g.montant - a) / (b - a), x = rows[i - 1].x + t * (rows[i].x - rows[i - 1].x); if (x >= c.pL && x <= c.xR) o += '<circle cx="' + x + '" cy="' + y + '" r="5" fill="none" style="stroke:' + esc(Lk.L.color || '') + '" stroke-width="2"/><text x="' + cl(x, c.pL + 30, c.xR - 30) + '" y="' + (y - 9) + '" style="fill:var(--text-light)" font-size="9" text-anchor="middle">' + esc(chLabel(rows[i].d + (CHHALF[st.scale] || 0))) + '</text>'; break; }
