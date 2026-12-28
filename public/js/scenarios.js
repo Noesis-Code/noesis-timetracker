@@ -234,19 +234,20 @@
     }
     function freqPicker(cur, onPick) { // fréquence de base du modèle : même menu déroulant que les unités (Jour, Semaine, Période, Mois, Année)
       var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), open = false;
-      function d() { wr.textContent = ''; var pb = el('button', 'aiArrPick ok'); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, tr('Par') + ' ' + tr(BASE_LAB[cur] === 'sem.' ? 'semaine' : BASE_LAB[cur] === 'pér.' ? 'période' : BASE_LAB[cur]))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function () { open = !open; d(); }); wr.appendChild(pb);
-        if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); Object.keys(BASE_NOM).forEach(function (k) { var it = el('button', 'statsPeriodMenuItem' + (cur === k ? ' active' : ''), tr(BASE_NOM[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', cur === k ? 'true' : 'false'); it.addEventListener('click', function () { cur = k; open = false; onPick(k); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
+      function d() { wr.textContent = ''; var pb = el('button', 'aiArrPick ok'); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, tr('Par') + ' ' + tr(BASE_LAB[cur] === 'sem.' ? 'semaine' : BASE_LAB[cur] === 'pér.' ? 'période' : BASE_LAB[cur]))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function (e) { e.stopPropagation(); open = !open; d(); }); wr.appendChild(pb);
+        if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); Object.keys(BASE_NOM).forEach(function (k) { var it = el('button', 'statsPeriodMenuItem' + (cur === k ? ' active' : ''), tr(BASE_NOM[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', cur === k ? 'true' : 'false'); it.addEventListener('click', function (e) { e.stopPropagation(); cur = k; open = false; onPick(k); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
       d(); return wr;
     }
     function unitsDraw() { // page 1 : une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
       ub.textContent = ''; var d = m.donnees, cur = uniteDe(m);
+      ub.appendChild(el('p', 'scQ', tr('Choisissez votre fréquence'))); ub.appendChild(freqPicker(baseDe(m), function (b) { d.base = b; changed(); })); // première question : la fréquence
       ub.appendChild(el('p', 'scQ', tr('Quelle unité voulez-vous ?')));
       var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), pb = el('button', 'aiArrPick' + (cur ? ' ok' : '')); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', unitMenuOpen ? 'true' : 'false');
       pb.appendChild(el('span', null, tr(cur ? cur.u : 'Choisir'))); pb.appendChild(TMT.ui.chev(unitMenuOpen));
       pb.addEventListener('click', function () { unitMenuOpen = !unitMenuOpen; unitsDraw(); });
       wr.appendChild(pb);
-      if (unitMenuOpen) wr.appendChild(unitMenu(cur && cur.u, function (u) { var t = TYPES.filter(function (x) { return x[2].indexOf(u) >= 0; })[0]; d.unites = { y: { t: t[0], u: u } }; unitMenuOpen = false; unitsDraw(); layout(); table(); if (butBox) butDraw(); changed(); }));
-      ub.appendChild(wr); ub.appendChild(el('p', 'scQ', tr('Les montants sont exprimés par quelle durée ?'))); ub.appendChild(freqPicker(baseDe(m), function (b) { d.base = b; changed(); }));
+      if (unitMenuOpen) wr.appendChild(unitMenu(cur && cur.u, function (u) { var t = TYPES.filter(function (x) { return x[2].indexOf(u) >= 0; })[0]; d.unites = { y: { t: t[0], u: u } }; unitMenuOpen = false; unitsDraw(); layout(); table(); changed(); }));
+      ub.appendChild(wr);
       ub.appendChild(el('p', 'scNote', tr('Le graphique convertit ensuite ces valeurs à la fréquence choisie (jour, semaine, période, année).')));
     }
     // « Relation » : zone de texte libre au-dessus du tableau ; au toucher, le clavier de calculatrice remplace le clavier normal

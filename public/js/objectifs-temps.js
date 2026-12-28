@@ -1067,7 +1067,7 @@
   function revCibleMax() { var m = 0; tgList().forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function exDays(srcs, td) { var o = []; srcs.forEach(function (x) { (x.pts || []).forEach(function (q) { o.push(q[0] - td); }); (x.loc || []).forEach(function (e) { o.push(e.j - td - e.w, e.j - td, e.j - td + e.w); }); }); return o; } // jours échantillonnés en plus du pas de 7 jours : les valeurs posées restent exactes sur la courbe
   function revenuInto(by) {
-    var td = st.today, L = revL(), un = L.length === 1;
+    var td = st.today, L = revL(), un = !!revM();
     function lane(id, name, col, f, x, end, ex) { var ds = {}, pts = [], d; for (d = 0; d <= end; d += 7) ds[d] = 1; (ex || []).forEach(function (e) { e = Math.round(e); if (e >= 0 && e <= end) ds[e] = 1; }); Object.keys(ds).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) { pts.push({ y: 0, d: k, own: f(td + k), id: null }); }); by[id] = Object.assign({ id: id, name: name, color: col, ann: {}, pr: pts, tot: pts.length, kind: 'mod', fn: f }, x || {}); } // fn : la valeur de la ligne à un jour (repère de lecture)
     var ne = {}, exG = []; L.forEach(function (m) { exG = exG.concat(exDays(m.donnees.revenu.scenarios[0].sources, td)); }); // les mêmes jours pour toutes les lignes : aucune ligne ne tombe à 0 entre deux échantillons d'une autre
     L.forEach(function (m, mi) {
@@ -1228,11 +1228,10 @@
     if (on && !force) scDrop(m); else if (!on) scPut(JSON.parse(JSON.stringify(m)));
     st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick(); parSheet();
   }
-  function revEdit(m) { // UN toucher : la page de modification du modèle (sources, variables, paramètres : le même éditeur que les Réglages du graphique)
+  function revEdit(m) { // UN toucher sur un modèle de revenu : la Bibliothèque se ferme et le graphique le montre seul (valeurs : la croix ; sources et variables : Réglages du graphique, comme avant) ; aucune feuille de modification nouvelle
     st.libSel = false; var one = (st.scenes || []).length === 1 && scIs(st.scenes[0], m);
     if (!one) { (st.scenes || []).slice().forEach(scDrop); scPut(JSON.parse(JSON.stringify(m))); }
-    st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); kick();
-    revBoxEl = el('div', 'otRev'); showSheet('rev', m.nom || tr('Modèle'), [revBoxEl], null); bibBar(tr('Enregistrer'), false, revCommit, true); revPanel();
+    st.rev = { sc: 0, src: null }; st.vfix = null; st.cross = null; prepare(); closeAll(); kick(); revPanel();
   }
   var libLpDone = false, libLpInit = false; // vrai dès qu'un appui long a joué : le toucher qui suit (relâchement, même bien plus tard que 700 ms) n'est jamais lu comme un toucher simple
   function cardPress(card, m) { // appui long existant (500 ms, annulé au-delà de 10 px) : entre en sélection ; ensuite un toucher ajoute ou retire un modèle ; un toucher simple ouvre la page de modification
