@@ -577,6 +577,7 @@ function cancel(userId, aid, id) {
     if (e.type === 'clo') fail(409, 'Une écriture de clôture ne s’annule que par la réouverture de l’exercice.', 'ecriture_cloture');
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
     if (e.type === 'nc') fail(409, 'Cette écriture vient d’une note de crédit : annulez la note dans Facturation.', 'note_credit');
+    if (e.type === 'sto') require('./compta-stocks').onCancel(e.id); // T18 : quantité et valeur de l'article rétablies
     if (e.type === 'amo') require('./compta-immo').onCancel(e.id); // T16 : le mois de la dotation redevient passable
     if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
     if (e.type === 'ach' || e.type === 'chg') activePayments(userId, aid, id).forEach((p) => cancelOne(userId, aid, loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
@@ -751,7 +752,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée', clo: 'Clôture d’exercice', amo: 'Amortissement' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée', clo: 'Clôture d’exercice', amo: 'Amortissement', sto: 'Stock' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {

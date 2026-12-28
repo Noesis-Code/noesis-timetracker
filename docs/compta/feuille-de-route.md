@@ -46,7 +46,7 @@ Ordre qui tient compte des dépendances.
 - [x] T15 · Pièce jointe aux factures et soumissions (28 déc., staging)
 - [x] T16 · Immobilisations et amortissement (après T02)
 - [x] T17 · Plusieurs devises (après T06)
-- [ ] T18 · Stocks (après T02)
+- [x] T18 · Stocks (après T02)
 
 ## Détail des tâches
 - **T01 · Rapport TPS/TVQ** — Dans Résultats, afficher pour la période choisie les taxes perçues (2200, 2210), récupérables (1300, 1310) et le solde net, avec export CSV et PDF. *Terminé quand :* les totaux égalent ceux du journal, annulations comprises.

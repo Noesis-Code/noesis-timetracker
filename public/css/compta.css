@@ -90,3 +90,5 @@
 .comptaCardBody > .comptaMsg { flex: none; } /* T09 : un message d'erreur de plusieurs lignes ne se compresse plus dans le corps de fenêtre (flex en colonne) */
 .comptaImmoActs { margin-top: 12px; } /* T16 : espace entre « mois restants » et « Sortir le bien » */
 .comptaImmoWarn { text-align: left; margin-bottom: 12px; } /* T16 : avertissement d’écart aligné à gauche, espacé de la carte */
+.comptaStoTotal { margin-bottom: 12px; } /* T18 : total du stock espacé du titre suivant */
+.comptaStoRow { flex-wrap: wrap; row-gap: 8px; } .comptaStoRow .comptaLineMain { flex: 1 1 100%; min-width: 0; } .comptaStoRow .cmpBtn { margin-left: auto; } /* T18 : « Annuler » sous le texte, le titre n'est plus tronqué */
