@@ -53,9 +53,10 @@ Si une tâche est bloquée, écrire pourquoi sous la tâche, puis passer à la s
 - [x] **6. Rapport du jour : envoi automatique et historique.**
   Fini quand : la Direction reçoit le résumé à l'heure déjà réglable et peut consulter les 30 derniers jours, sans nouveau canal (notifications existantes, aucun courriel).
   Fait le 29 déc. 2026 (PR à venir) — à valider sur staging : activer le résumé de fin de journée, consulter l'historique des 30 derniers jours.
-- [ ] **7. Demande de congé avec approbation.**
+- [x] **7. Demande de congé avec approbation.**
   Constat : seule une absence peut être marquée (`abs.set`).
   Fini quand : un employé demande des dates avec un motif, son responsable ou la Direction accepte ou refuse, les deux sont notifiés, une demande acceptée marque l'absence aux bonnes dates.
+  Fait le 29 déc. 2026 (PR à venir) — à valider sur staging : demander un congé en tant qu'employé, l'accepter en tant que responsable, voir l'absence sur la fiche de l'employé et sur son accueil.
 
 ## Priorité 3 : relier
 

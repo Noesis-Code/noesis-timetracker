@@ -105,6 +105,29 @@ doc.NOTIF.hrs[2] = '20:30';
 assert(N.planDue(doc, at(20, 29), baseCtx()).every((x) => x.type !== 'resume') && N.planDue(doc, at(20, 30), baseCtx()).some((x) => x.type === 'resume'), 'résumé : heure du réglage');
 assert(N.planDue(doc, at(21), baseCtx({ sent: new Set(['sum:2026-12-25:dir', 'sum:2026-12-25:a', 'sum:2026-12-25:b', 'sum:2026-12-25:r', 'sum:2026-12-25:v']) })).every((x) => x.type !== 'resume'), 'résumé : une fois par jour');
 
+// Demande de congé (28 déc. 2026) : la décideuse (responsable direct relié, sinon Direction) est prévenue à la demande, le demandeur à la décision ; texte générique, jamais l'auteur du changement.
+const cgAsk = { id: 'gz9', p: 'a', from: '2027-02-01', to: '2027-02-03', why: 'SECRET-MOTIF', st: 'ask', at: at(8).toISOString() };
+const cg0 = mk(), cg1 = mk({ CONG: [cgAsk] }), cg2 = mk({ CONG: [Object.assign({}, cgAsk, { st: 'ok' })] }), cg3 = mk({ CONG: [Object.assign({}, cgAsk, { st: 'no', dwhy: 'SECRET-REFUS' })] });
+o = N.planImmediate(cg0, cg1, baseCtx({ actor: 'A1' }));
+assert(o.length === 1 && o[0].type === 'congeAsk' && o[0].uids.join() === 'R1' && !JSON.stringify(o).match(/SECRET|Alain|2027/), 'congé demandé : le responsable direct relié est prévenu, sans nom, date ni motif');
+const bossFree = mk({ P: [{ id: 'a', n: 'Alain', role: 'Employé', site: 's', uid: 'A1' }], CONG: [cgAsk] }), bossFree0 = mk({ P: [{ id: 'a', n: 'Alain', role: 'Employé', site: 's', uid: 'A1' }] });
+o = N.planImmediate(bossFree0, bossFree, baseCtx({ actor: 'A1' }));
+assert(o.length === 1 && o[0].type === 'congeAsk' && o[0].uids.join() === 'D1', 'congé demandé sans responsable : la Direction est prévenue');
+const bossGone = mk({ P: [{ id: 'r', n: 'Rita', role: 'Responsable', site: 's', ancien: true }, { id: 'a', n: 'Alain', role: 'Employé', site: 's', boss: 'r', uid: 'A1' }], CONG: [cgAsk] });
+o = N.planImmediate(mk({ P: bossGone.P }), bossGone, baseCtx({ actor: 'A1' }));
+assert(o.length === 1 && o[0].uids.join() === 'D1', 'congé demandé, responsable ancien employé : la Direction est prévenue');
+o = N.planImmediate(cg1, cg2, baseCtx({ actor: 'R1' }));
+assert(o.length === 1 && o[0].type === 'congeOk' && o[0].uids.join() === 'A1' && !JSON.stringify(o).match(/SECRET|Alain|2027/), 'congé accepté : le demandeur est prévenu, sans détail');
+o = N.planImmediate(cg1, cg3, baseCtx({ actor: 'D1' }));
+assert(o.length === 1 && o[0].type === 'congeNo' && o[0].uids.join() === 'A1' && !JSON.stringify(o).match(/SECRET/), 'congé refusé : le demandeur est prévenu, sans le motif');
+o = N.planImmediate(cg2, cg3, baseCtx({ actor: 'R1' }));
+assert(o.length === 1 && o[0].type === 'congeNo', 'congé accepté puis refusé : le demandeur est prévenu du refus');
+assert(N.planImmediate(cg1, cg1, baseCtx()).length === 0 && N.planImmediate(cg2, cg2, baseCtx()).length === 0 && N.planImmediate(cg1, cg2, baseCtx({ actor: 'A1' })).length === 0, 'congé : sans changement, ou auteur = destinataire : rien (jamais deux fois)');
+assert(N.planImmediate(cg0, cg1, baseCtx({ actor: 'A1', roleFor: () => null })).length === 0 && N.planImmediate(cg0, mk({ CONG: [Object.assign({}, cgAsk, { st: 'ok' })] }), baseCtx()).length === 0, 'congé : compte sans accès ou demande déjà décidée à l’arrivée : rien');
+{
+  const ps = require('fs').readFileSync(require('path').join(__dirname, '../server/lib/push.js'), 'utf8');
+  assert(/MGMT_TYPES = \[[^\]]*'congeAsk', 'congeOk', 'congeNo'/.test(ps) && ps.includes('Une demande de congé attend votre décision.') && ps.includes('Votre demande de congé a été acceptée.') && ps.includes('Votre demande de congé a été refusée.') && ps.includes('Your leave request has been approved.'), 'push : types et textes génériques fr et en des congés');
+}
 // Balayage réel (base temporaire, envoi simulé) : table de mémoire, purge, non-reliés.
 const now = new Date().toISOString();
 const ins = (sql, ...a) => db.prepare(sql).run(...a);

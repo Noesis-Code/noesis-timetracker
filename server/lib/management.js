@@ -8,6 +8,7 @@ const recur = require('./managementrec'); // tâches récurrentes et listes de c
 
 const MAX_BYTES = 1024 * 1024;
 const MAX_INC = 200, MAX_INC_TXT = 1000; // incidents signalés conservés (les plus anciens réglés sont purgés au-delà) et longueur du message
+const MAX_CONG = 200, MAX_CONG_WHY = 200, MAX_CONG_DAYS = 60, CONG_PAST_DAYS = 7; // demandes de congé conservées (les plus anciennes décidées sont purgées au-delà), longueur du motif, durée d'une demande, retard toléré sur la date de début
 const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
 
 // L'activité existe, la personne en est membre et y a allumé « Management ».
@@ -31,6 +32,8 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const str = (x, min, max) => typeof x === 'string' && x.trim().length >= min && x.length <= max;
 // Instant ISO (UTC, posé par le client pour l'heure prévue `due`, par le serveur pour `doneAt`), borné à 2000-2099.
 const isoOk = (x) => { if (typeof x !== 'string' || x.length > 40) return false; const m = Date.parse(x); return !isNaN(m) && m >= Date.UTC(2000, 0, 1) && m < Date.UTC(2100, 0, 1); };
+const dayNum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+const dayOk = (s) => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const t = dayNum(s); return new Date(t).toISOString().slice(0, 10) === s && s >= '2000-01-01' && s < '2100-01-01'; };
 const hasCo = (t, id) => !!id && Array.isArray(t.co) && t.co.includes(id);
 // Fin d'une tâche : doneAt (instant) et, si terminée avant l'heure prévue, aheadH (heures d'avance, 0,1 près) ; effacés si la tâche n'est plus terminée.
 function setAhead(t) {
@@ -175,6 +178,19 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (x.doneBy !== undefined && !str(x.doneBy, 0, 60)) return 'Auteur du règlement invalide.';
     }
   }
+  if ('CONG' in doc) { // demandes de congé : posées par le serveur seulement (ops conge.*) ; `p` peut viser une fiche supprimée depuis (donnée de l'employeur conservée)
+    if (!Array.isArray(doc.CONG) || doc.CONG.length > MAX_CONG) return 'Demandes de congé invalides (' + MAX_CONG + ' au plus).';
+    const gids = new Set();
+    for (const x of doc.CONG) {
+      if (!isObj(x) || typeof x.id !== 'string' || !/^[\w-]{1,40}$/.test(x.id) || gids.has(x.id)) return 'Demande de congé invalide.';
+      gids.add(x.id);
+      if (!str(x.p, 1, 40) || !dayOk(x.from) || !dayOk(x.to) || x.to < x.from || !isoOk(x.at) || (x.st !== 'ask' && x.st !== 'ok' && x.st !== 'no')) return 'Demande de congé invalide.';
+      if (x.why !== undefined && !str(x.why, 0, MAX_CONG_WHY)) return 'Motif du congé invalide.';
+      if (x.dwhy !== undefined && !str(x.dwhy, 0, MAX_CONG_WHY)) return 'Motif du refus invalide.';
+      if (x.by !== undefined && !str(x.by, 1, 40)) return 'Décideur du congé invalide.';
+      if (x.dAt !== undefined && !isoOk(x.dAt)) return 'Date de décision invalide.';
+    }
+  }
   if ('RJ' in doc) { // historique du Rapport du jour : instantanés compacts posés par le serveur seulement (managementnotif.runManagementHistory) ; aucun nom d'employé en champ, les titres de tâches sont du texte libre de la Direction (peuvent contenir un nom) ; purgés à 30 jours et supprimés avec l'activité ou le compte
     const e = rjError(doc.RJ); if (e) return e;
   }
@@ -217,6 +233,8 @@ function put(userId, activityId, doc, baseVersion, actorId) {
   if (prev && isObj(prev.RGEN)) doc.RGEN = prev.RGEN; else delete doc.RGEN; // jours déjà générés et archive des occurrences : écrits par le serveur seulement
   if (prev && Array.isArray(prev.ARCH)) doc.ARCH = prev.ARCH; else delete doc.ARCH;
   if (prev && Array.isArray(prev.INC)) doc.INC = prev.INC; else delete doc.INC; // incidents : jamais écrits par le document complet (ops incident.* seulement), le brouillon périmé de la Direction ne les efface pas
+  if (prev && Array.isArray(prev.CONG)) doc.CONG = prev.CONG; else delete doc.CONG; // demandes de congé : jamais écrites par le document complet (ops conge.* seulement)
+  delete doc.ABSC; // absences calculées des congés acceptés : jamais enregistrées (vue seulement)
   if (prev && Array.isArray(prev.RJ)) doc.RJ = rjClean(prev.RJ); else delete doc.RJ; // historique du rapport : écrit par le serveur seulement
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
   if (bad) return { ok: false, status: 400, error: bad };
@@ -292,13 +310,20 @@ function canAccess(userId, activityId) {
 }
 // Le document tel que ce rôle a le droit de le voir (copie : le document stocké n'est jamais modifié).
 const VIEW_KEYS = ['v', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'PROD', 'ABS', 'THR', 'THL'];
+// Congés acceptés qui couvrent aujourd'hui : { idPersonne: dernier jour du congé }, pour les personnes de `ids`. Jamais enregistré : calculé à chaque lecture, donc les absences posées à la main ne sont pas touchées.
+function absc(doc, ids) {
+  const today = recur.dayOf(new Date()), P = people(doc), out = {};
+  list(doc.CONG).forEach((c) => { if (isObj(c) && c.st === 'ok' && c.from <= today && today <= c.to && ids.has(c.p) && P.some((x) => x.id === c.p && !x.ancien) && !(out[c.p] >= c.to)) out[c.p] = c.to; });
+  return out;
+}
 function viewFor(role, personId, doc) {
-  if (!doc || role === 'dir') return doc;
+  if (!doc) return doc;
+  if (role === 'dir') { const a = absc(doc, new Set(people(doc).map((x) => x.id))); return Object.keys(a).length ? Object.assign({}, doc, { ABSC: a }) : doc; }
   const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
   VIEW_KEYS.forEach((k) => { if (k in full) d[k] = full[k]; }); // liste blanche : toute nouvelle clé reste masquée (journal, notifications, escalade… : Direction seulement)
   // Incidents : chacun ne voit que ses propres envois (jamais ceux des autres, pas même son responsable) ; le Visionneur n'en a pas.
   d.INC = role === 'vis' || !me ? [] : list(full.INC).filter((x) => x && x.who === me.id).map((x) => { const o = { id: x.id, txt: x.txt, at: x.at, st: x.st }; if (x.tk !== undefined && x.tk !== null) o.tk = x.tk; return o; });
-  if (!me) { d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; delete d.PROD; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
+  if (!me) { d.CONG = []; d.P = []; d.T = []; d.CERT = []; d.ABS = {}; d.PLAN = {}; d.BIL = {}; delete d.PROD; d.OB = []; d.SITES = {}; d.ENT = []; d.HIST = {}; return d; }
   const byKey = (o, ok) => { const r = {}; if (o && typeof o === 'object') Object.keys(o).forEach((k) => { if (ok(k)) r[k] = o[k]; }); return r; };
   let vis; // identifiants d'employés visibles
   if (role === 'resp') {
@@ -324,6 +349,10 @@ function viewFor(role, personId, doc) {
     d.PERM = byKey(d.PERM, (k) => k === role);
   }
   d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
+  const ab = absc(full, vis); if (Object.keys(ab).length) d.ABSC = ab;
+  // Demandes de congé : chacun voit les siennes ; un Responsable voit aussi celles de son équipe ; le Visionneur aucune.
+  const tm = role === 'resp' ? new Set(P.filter((x) => inTeam(full, me, x)).map((x) => x.id)) : new Set();
+  d.CONG = role === 'vis' ? [] : list(full.CONG).filter((c) => isObj(c) && (c.p === me.id || tm.has(c.p))).map((c) => { const o = { id: c.id, p: c.p, from: c.from, to: c.to, st: c.st }; if (c.why) o.why = c.why; if (c.dwhy) o.dwhy = c.dwhy; return o; });
   return d;
 }
 
@@ -488,6 +517,49 @@ function applyOp(doc, r, me, op, b, userId) {
     const l = prod.filter((x) => d[x.id] > 0).map((x) => ({ n: x.n, p: x.p, q: d[x.id] })); // copie figée : nom et prix du moment
     doc.BIL[site] = { l, t: cents(l.reduce((a, x) => a + x.p * x.q, 0)) };
     pushLog(doc, who, 'Bilan de fin de journée reçu : ' + doc.SITES[site].n, { k: 'Bilan' });
+    return null;
+  }
+  if (op === 'conge.ask') { // Acteur ou Responsable pour soi (le Visionneur est refusé plus haut) ; la personne est celle que le serveur connaît, jamais un champ du client ; motif facultatif
+    if (dir || !me) return bad(403, 'Seul un employé demande un congé.');
+    if (!dayOk(b.from) || !dayOk(b.to)) return bad(400, 'Dates invalides.');
+    if (b.to < b.from) return bad(400, 'La date de fin précède la date de début.');
+    if ((dayNum(b.to) - dayNum(b.from)) / 864e5 + 1 > MAX_CONG_DAYS) return bad(400, 'Une demande couvre ' + MAX_CONG_DAYS + ' jours au plus.');
+    if (dayNum(b.from) < dayNum(recur.dayOf(new Date())) - CONG_PAST_DAYS * 864e5) return bad(400, 'La date de début est trop ancienne.');
+    const why = b.why === undefined || b.why === null ? '' : typeof b.why === 'string' ? b.why.trim() : null;
+    if (why === null || why.length > MAX_CONG_WHY) return bad(400, 'Motif trop long (' + MAX_CONG_WHY + ' caractères au plus).');
+    if (!Array.isArray(doc.CONG)) doc.CONG = [];
+    if (doc.CONG.some((x) => isObj(x) && x.p === me.id && (x.st === 'ask' || x.st === 'ok') && x.from <= b.to && b.from <= x.to)) return bad(400, 'Ces dates chevauchent une autre demande en attente ou acceptée.');
+    if (doc.CONG.length >= MAX_CONG) { // purge des plus anciennes demandes décidées ; si toutes sont en attente, on refuse plutôt que d'en perdre une
+      const old = doc.CONG.filter((x) => x.st !== 'ask').sort((a, c) => Date.parse(a.at) - Date.parse(c.at));
+      while (doc.CONG.length >= MAX_CONG && old.length) doc.CONG.splice(doc.CONG.indexOf(old.shift()), 1);
+      if (doc.CONG.length >= MAX_CONG) return bad(400, 'Trop de demandes en attente : la direction doit en traiter quelques-unes.');
+    }
+    const c = { id: 'g' + require('crypto').randomBytes(6).toString('hex'), p: me.id, from: b.from, to: b.to, st: 'ask', at: new Date().toISOString() };
+    if (why) c.why = why;
+    doc.CONG.push(c);
+    pushLog(doc, who, 'Demande de congé du ' + b.from + ' au ' + b.to, { a: 'ajout', k: 'Congés' });
+    return null;
+  }
+  if (op === 'conge.cancel' || op === 'conge.decide') {
+    const c = list(doc.CONG).find((x) => isObj(x) && x.id === b.id);
+    if (!c) return bad(404, 'Demande introuvable.');
+    const q = person(c.p), nm = q ? q.n : 'un ancien employé';
+    if (op === 'conge.cancel') { // le demandeur tant que la demande est en attente ; la Direction à tout moment (les jours marqués disparaissent avec la demande)
+      if (!dir && !(me && c.p === me.id && c.st === 'ask')) return bad(403, 'Seul le demandeur annule une demande en attente.');
+      doc.CONG.splice(doc.CONG.indexOf(c), 1);
+      pushLog(doc, who, 'Demande de congé de ' + nm + ' annulée', { k: 'Congés' });
+      return null;
+    }
+    // Décision : la Direction, ou le responsable DIRECT de la personne (jamais pour soi-même ni pour quelqu'un hors de son équipe directe).
+    if (!dir && !(r.role === 'resp' && q && c.p !== me.id && q.boss === me.id)) return bad(403, 'Cette demande est hors de votre périmètre.');
+    if (typeof b.ok !== 'boolean') return bad(400, 'Décision invalide.');
+    const dwhy = b.dwhy === undefined || b.dwhy === null ? '' : typeof b.dwhy === 'string' ? b.dwhy.trim() : null;
+    if (dwhy === null || dwhy.length > MAX_CONG_WHY) return bad(400, 'Motif trop long (' + MAX_CONG_WHY + ' caractères au plus).');
+    if (!(c.st === 'ask' || (c.st === 'ok' && b.ok === false))) return bad(400, 'Cette demande est déjà décidée.'); // une demande acceptée peut encore être refusée (les jours sont alors retirés)
+    const prevSt = c.st;
+    c.st = b.ok ? 'ok' : 'no'; c.by = dir ? 'dir' : me.id; c.dAt = new Date().toISOString();
+    if (!b.ok && dwhy) c.dwhy = dwhy; else delete c.dwhy;
+    pushLog(doc, who, 'Demande de congé de ' + nm + ' du ' + c.from + ' au ' + c.to + (b.ok ? ' acceptée' : ' refusée'), { k: 'Congés', b: prevSt === 'ok' ? 'Acceptée' : 'En attente', f: b.ok ? 'Acceptée' : 'Refusée' });
     return null;
   }
   if (op === 'incident.add') { // Acteur ou Responsable (le Visionneur est refusé plus haut) ; l'auteur est celui que le serveur connaît, jamais un champ du client
@@ -712,4 +784,4 @@ function runRecurring(now) {
   return { created };
 }
 
-module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC };
+module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
