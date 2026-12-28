@@ -161,11 +161,18 @@ router.get('/compta/achats', (req, res) => handle(res, () => c.listAchats(req.us
 router.get('/compta/achats/:id', (req, res) => { const id = /^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null; if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => c.achat(req.userId, req.aid, id)); });
 
 const idOf = (req) => (/^\d{1,12}$/.test(req.params.id) ? Number(req.params.id) : null);
+router.get('/compta/entries/:id', (req, res) => { const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.'); handle(res, () => c.entryDetail(req.userId, req.aid, id)); }); // T08 : détail d'une saisie payable avec ses paiements
 router.post('/compta/entries/:id/pay', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
   const date = (req.body || {}).date === undefined ? c.today() : req.body.date;
   if (!c.isDate(date)) return bad(res, 'Date invalide.');
-  handle(res, () => c.pay(req.userId, req.aid, id, date));
+  const amount = (req.body || {}).amount; // T08 : montant facultatif (cents) = paiement partiel ; absent = le solde restant ; validé strictement par c.pay (entier > 0, jamais au-delà du solde)
+  handle(res, () => c.pay(req.userId, req.aid, id, date, amount));
+});
+// T08 : annulation d'UN paiement précis (id de l'écriture « pay »), par écriture inverse ; renvoie le document lié (achat, charge ou vente) avec ses paiements.
+router.post('/compta/payments/:id/cancel', (req, res) => {
+  const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');
+  handle(res, () => c.cancelPayment(req.userId, req.aid, id));
 });
 router.post('/compta/entries/:id/cancel', (req, res) => {
   const id = idOf(req); if (!id) return bad(res, 'Identifiant invalide.');

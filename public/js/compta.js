@@ -281,7 +281,7 @@
   function badges(e) { // mots de la maquette : « à payer », « payée le 1 déc. », « facture jointe », « sans facture »
     var b = [], inv = e.type === 'ach' || e.type === 'chg';
     if (e.cancelled) b.push(tr('annulée')); else if (e.source === 'annulation') b.push(tr('annulation'));
-    else if (inv) b.push(e.paid ? tr('payée le') + ' ' + shortDay(e.paidOn) : tr('à payer'));
+    else if (inv) b.push(e.paid ? tr('payée le') + ' ' + shortDay(e.paidOn) : e.paidAmount > 0 ? tr('partiellement payée') : tr('à payer'));
     if (!e.cancelled && e.source === 'saisie' && inv) { b.push(tr(e.receipt ? 'facture jointe' : 'sans facture')); if (e.taxNoMissing) b.push(tr('n° de taxe absent')); }
     return b;
   }
@@ -478,7 +478,44 @@
   }
   function receiptUrl(id) { return '/api/compta/entries/' + id + '/receipt?activityId=' + S.act; }
 
+  // T08 : bloc « paiements » d'un achat / d'une charge / d'une facture (détail), UN seul composant : « Payé · Solde », la liste des paiements (date, montant, « Annuler ce paiement » avec confirmation) et, tant qu'il reste un solde,
+  // « Enregistrer un paiement » (Montant prérempli au solde, Date du paiement). doc = vue détaillée du serveur (payments, paidAmount, balance, total) ; o = { ro, cancelled, minDate, payUrl, run(promesse), msg }. Le serveur fait foi (dépassement refusé, mois verrouillé).
+  function paymentsBlock(m, doc, o) {
+    var paid = doc.paidAmount || 0, bal = doc.balance != null ? doc.balance : Math.max(0, doc.total - paid), facts = el('div', 'comptaFacts');
+    [['Payé', money(paid)], ['Solde', money(bal)]].forEach(function (x) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(x[0]))); r.appendChild(el('b', null, x[1])); facts.appendChild(r); });
+    m.body.appendChild(facts);
+    (doc.payments || []).forEach(function (p) {
+      var f = el('div', 'comptaFacts'), r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr('Payé le') + ' ' + shortDay(p.date) + ' ' + p.date.slice(0, 4))); r.appendChild(el('b', null, money(p.amount))); f.appendChild(r); m.body.appendChild(f);
+      if (o.ro || o.cancelled) return;
+      var x = el('button', 'cmpBtn cmpBtnIdle', tr('Annuler ce paiement')); x.type = 'button';
+      x.addEventListener('click', function () {
+        TMT.ui.confirm(tr('Annuler ce paiement de') + ' ' + money(p.amount) + ' ?\n' + tr('Une écriture inverse est passée ; le solde est recalculé.'), { danger: true, ok: tr('Annuler ce paiement') }).then(function (ok) {
+          if (ok) o.run(call('POST', '/api/compta/payments/' + p.id + '/cancel', { activityId: S.act }));
+        });
+      });
+      m.body.appendChild(x);
+    });
+    if (o.ro || o.cancelled || bal <= 0) return;
+    var aw = el('label', 'comptaField'), ai = el('input'); ai.type = 'text'; ai.inputMode = 'decimal'; ai.autocomplete = 'off'; ai.maxLength = 14; ai.value = (bal / 100).toFixed(2).replace('.', ',');
+    aw.appendChild(el('span', 'comptaFieldLabel', tr('Montant'))); aw.appendChild(ai); m.body.appendChild(aw);
+    var pw = el('label', 'comptaField'), pd = el('input'); pd.type = 'date'; pd.value = todayIso(); if (o.minDate) pd.min = o.minDate; pw.appendChild(el('span', 'comptaFieldLabel', tr('Date du paiement'))); pw.appendChild(pd); m.body.appendChild(pw);
+    var pay = el('button', 'cmpBtn', tr('Enregistrer un paiement')), pm = el('p', 'msg comptaMsg comptaPayMsg'); pay.type = 'button'; // pm : message sous le bouton, visible sans défiler
+    function say(t) { pm.textContent = t; if (t && pm.scrollIntoView) pm.scrollIntoView({ block: 'nearest' }); }
+    pay.addEventListener('click', function () {
+      var amt = toCents(ai.value); say('');
+      if (amt === null || amt <= 0) { say(tr('Indiquez un montant supérieur à 0, par exemple 250,00.')); return; }
+      if (amt > bal) { say(tr('Ce paiement dépasse le solde restant') + ' (' + money(bal) + ').'); return; }
+      o.run(call('POST', o.payUrl, { activityId: S.act, date: pd.value || todayIso(), amount: amt }));
+    });
+    m.body.appendChild(pay); m.body.appendChild(pm);
+  }
+  TMT.comptaPaiements = { block: paymentsBlock }; // réutilisé par compta-factures.js (détail d'une facture)
+
   function openDetail(e, note) {
+    if ((e.type === 'ach' || e.type === 'chg') && e.source === 'saisie' && !e.cancelled && e.payments === undefined) { // la liste du journal ne porte pas les paiements : relire la saisie en détail
+      call('GET', '/api/compta/entries/' + e.id + '?activityId=' + encodeURIComponent(S.act)).then(function (v) { openDetail(v, note); }, function () { e.payments = []; openDetail(e, note); });
+      return;
+    }
     var m = modal(e.label); m.body.appendChild(el('p', 'comptaDetailSub', dayLabel(e.date) + ' · ' + money(e.total)));
     if (e.cancelled) m.body.appendChild(el('p', 'comptaWarn', tr('Annulée le') + ' ' + shortDay(e.rev.date) + ' ' + tr('au moyen d’une écriture inverse. L’écriture d’origine reste au journal.')));
     m.body.appendChild(linesTable(e));
@@ -486,7 +523,7 @@
     if (e.type === 'ver' && e.versement) { var vf = el('div', 'comptaFacts'), vr = el('div', 'comptaRow'); vr.appendChild(el('span', 'comptaDetailSub', tr('Revenu dans Capital'))); vr.appendChild(el('b', null, tr(repartit ? 'Réparti' : e.versement.status === 'cancelled' ? 'Annulé' : 'Provisoire'))); vf.appendChild(vr); m.body.appendChild(vf); }
     if (e.type === 'ach' || e.type === 'chg') {
       var inv = el('div', 'comptaFacts');
-      [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : tr('À payer')]].concat(e.type === 'ach' && e.dueDate ? [['Échéance', shortDay(e.dueDate) + ' ' + e.dueDate.slice(0, 4)]] : []).concat(e.supplierRef ? [['N° de facture du fournisseur', e.supplierRef]] : []).concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
+      [['Paiement', e.paid ? tr('Payée le') + ' ' + shortDay(e.paidOn) : e.paidAmount > 0 ? tr('Partiellement payée') : tr('À payer')]].concat(e.type === 'ach' && e.dueDate ? [['Échéance', shortDay(e.dueDate) + ' ' + e.dueDate.slice(0, 4)]] : []).concat(e.supplierRef ? [['N° de facture du fournisseur', e.supplierRef]] : []).concat(e.lines.some(function (l) { return l.account === '1300'; }) ? [['N° TPS du fournisseur', e.tpsNo || tr('Absent')]] : []).concat(e.lines.some(function (l) { return l.account === '1310'; }) ? [['N° TVQ du fournisseur', e.tvqNo || tr('Absent')]] : []).forEach(function (f) { var r = el('div', 'comptaRow'); r.appendChild(el('span', 'comptaDetailSub', tr(f[0]))); r.appendChild(el('b', null, f[1])); inv.appendChild(r); });
       m.body.appendChild(inv);
       var fb = el('div', 'comptaFileBlock'); fb.appendChild(el('span', 'comptaFieldLabel', tr('Facture'))); m.body.appendChild(fb);
       if (e.receipt && e.receiptFile) { // consultable même si la saisie est annulée : ouverte dans le visualiseur du navigateur
@@ -501,11 +538,7 @@
     }
     var msg = el('p', 'msg comptaMsg'); m.body.appendChild(msg); if (note) msg.textContent = note;
     function done(p) { return p.then(function () { m.close(); return load(); }, function (er) { msg.textContent = er.message; }); }
-    if (!S.readOnly && (e.type === 'ach' || e.type === 'chg') && !e.cancelled && !e.paid) {
-      var pw = el('label', 'comptaField'), pd = el('input'); pd.type = 'date'; pd.value = todayIso(); pd.min = e.date; pw.appendChild(el('span', 'comptaFieldLabel', tr('Date du paiement'))); pw.appendChild(pd); m.body.appendChild(pw);
-      var pay = el('button', 'cmpBtn', tr('Enregistrer le paiement')); pay.type = 'button';
-      pay.addEventListener('click', function () { done(call('POST', '/api/compta/entries/' + e.id + '/pay', { activityId: S.act, date: pd.value || todayIso() })); }); m.body.appendChild(pay);
-    }
+    if ((e.type === 'ach' || e.type === 'chg') && e.source === 'saisie' && !e.cancelled) paymentsBlock(m, e, { ro: S.readOnly, cancelled: e.cancelled, minDate: e.date, payUrl: '/api/compta/entries/' + e.id + '/pay', msg: msg, run: done });
     if (repartit && !e.cancelled) m.body.appendChild(el('p', 'comptaDetailSub', tr('Ce versement est déjà réparti dans votre patrimoine : il ne s’annule plus ici.')));
     else if (!S.readOnly && !e.cancelled && e.source === 'saisie' && e.type !== 'vte') { // une vente se corrige en annulant sa facture (Facturation)
       var man = e.type === 'man', cx = el('button', 'cmpBtn cmpBtnDanger', tr(man ? 'Annuler l’écriture' : 'Annuler cette saisie')); cx.type = 'button'; // R4 : action rare, tout en bas, séparée, en rouge

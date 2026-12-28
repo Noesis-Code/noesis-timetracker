@@ -104,18 +104,21 @@ function deleteClient(userId, aid, id) {
 
 // ----- Documents (facture « inv » et soumission « quo ») -----
 const lineTotal = (qtyMilli, unit) => Math.floor((qtyMilli * unit * 2 + 1000) / 2000); // demi vers le haut, en entiers
-function docView(d) {
+function docView(d, detail) {
   const cl = db.prepare('SELECT name FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, d.userId, d.activityId);
   const lines = db.prepare('SELECT description, qtyMilli, unitCents FROM compta_doc_lines WHERE docId = ? ORDER BY pos').all(d.id)
     .map((l) => ({ description: l.description, qty: l.qtyMilli / 1000, unit: l.unitCents, total: lineTotal(l.qtyMilli, l.unitCents) }));
   const subtotal = lines.reduce((s, l) => s + l.total, 0), t = c.taxes(subtotal, d.taxMode);
-  let status = d.status, paidOn = null;
+  let status = d.status, paidOn = null, extras = null;
   if (d.kind === 'inv' && d.status === 'emise') {
-    const p = c.activePayment(d.userId, d.activityId, d.entryId);
-    if (p) { status = 'payee'; paidOn = p.date; } else status = d.dueDate < c.today() ? 'retard' : 'recevoir';
+    const st = c.payState(d.userId, d.activityId, d.entryId, t.total);
+    if (st.settled) { status = 'payee'; paidOn = st.lastDate; }
+    else status = d.dueDate < c.today() ? 'retard' : st.paid > 0 ? 'partielle' : 'recevoir'; // T08 : le retard porte sur le solde (échéance passée et solde > 0, même partiellement payée)
+    if (c.wantsExtras(st, detail)) extras = c.payExtras(st);
   } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
-  return { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
+  const out = { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
     lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId, recurrente: d.recurrenteId != null };
+  return extras ? Object.assign(out, extras) : out; // paidAmount, balance, payments : seulement avec un paiement partiel ou plusieurs paiements (ou en détail)
 }
 function loadDoc(userId, aid, id, kind) {
   const d = db.prepare('SELECT * FROM compta_docs WHERE id = ? AND userId = ? AND activityId = ? AND kind = ?').get(id, userId, aid, kind);
@@ -123,7 +126,7 @@ function loadDoc(userId, aid, id, kind) {
   return d;
 }
 function listDocs(userId, aid, kind) {
-  return db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? ORDER BY date DESC, id DESC').all(userId, aid, kind).map(docView);
+  return db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? ORDER BY date DESC, id DESC').all(userId, aid, kind).map((d) => docView(d));
 }
 function writeLines(docId, lines) {
   db.prepare('DELETE FROM compta_doc_lines WHERE docId = ?').run(docId);
@@ -211,17 +214,19 @@ function issue(userId, aid, id) {
   });
 }
 // Paiement : écriture liée D 1010 / C 1100 (même mécanisme que le paiement d'un achat : type « pay », linkId = la vente).
-function markPaid(userId, aid, id, date) {
+// T08 : `amount` facultatif (cents) = paiement partiel ; absent = le solde restant. Plusieurs paiements, jamais au-delà du total (taxes comprises) : sinon 400 « depassement ».
+function markPaid(userId, aid, id, date, amount) {
   const d = loadDoc(userId, aid, id, 'inv');
   if (d.status !== 'emise') fail(409, d.status === 'annulee' ? 'Cette facture est annulée.' : 'Émettez la facture avant de l’encaisser.');
-  if (c.activePayment(userId, aid, d.entryId)) fail(409, 'Cette facture est déjà payée.');
+  const v0 = docView(d), st = c.payState(userId, aid, d.entryId, v0.total);
+  if (st.settled) fail(409, 'Cette facture est déjà payée.');
   if (date < d.date) fail(400, 'La date de paiement ne peut pas précéder la facture.');
   c.assertOpen(userId, aid, date);
   return c.tx(() => {
-    const v = docView(d);
-    c.insertEntry(userId, aid, { date, label: 'Paiement — Facture ' + d.number, source: 'saisie', type: 'pay', supplier: v.clientName, linkId: d.entryId },
-      [{ account: '1010', debit: v.total, credit: 0 }, { account: '1100', debit: 0, credit: v.total }]);
-    return docView(loadDoc(userId, aid, id, 'inv'));
+    const amt = c.payAmount(st, amount);
+    c.insertEntry(userId, aid, { date, label: 'Paiement — Facture ' + d.number, source: 'saisie', type: 'pay', supplier: v0.clientName, linkId: d.entryId },
+      [{ account: '1010', debit: amt, credit: 0 }, { account: '1100', debit: 0, credit: amt }]);
+    return docView(loadDoc(userId, aid, id, 'inv'), true);
   });
 }
 // Annulation : écriture inverse de la vente (et du paiement s'il existe) ; la facture garde son numéro et passe à « annulée ».
@@ -230,7 +235,7 @@ function cancelInvoice(userId, aid, id) {
   if (d.status === 'annulee') fail(409, 'Cette facture est déjà annulée.');
   if (d.status === 'brouillon') fail(409, 'Un brouillon se supprime ; l’annulation concerne une facture émise.');
   return c.tx(() => {
-    const p = c.activePayment(userId, aid, d.entryId); if (p) c.cancelOne(userId, aid, p);
+    c.activePayments(userId, aid, d.entryId).forEach((p) => c.cancelOne(userId, aid, c.loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     c.cancelOne(userId, aid, c.loadEntry(userId, aid, d.entryId));
     db.prepare('UPDATE compta_docs SET status = ? WHERE id = ?').run('annulee', id);
     return docView(loadDoc(userId, aid, id, 'inv'));
@@ -241,15 +246,18 @@ function cancelInvoice(userId, aid, id) {
 // de paiement actives datées ce jour ; à recevoir = factures émises au plus tard ce jour, non payées à la fin du jour ; en retard = parmi elles, échéance avant ce jour. Jamais une date future.
 function dayReport(userId, aid, date) {
   if (date > c.today()) fail(400, 'Le rapport ne peut pas porter sur un jour à venir.');
+  // T08 : paiements = CHAQUE paiement actif daté ce jour (montant du paiement) ; à recevoir = SOLDE de chaque facture à la fin du jour (total moins les paiements datés au plus tard ce jour) ; en retard = soldes des factures échues avant ce jour.
   const docs = db.prepare('SELECT * FROM compta_docs WHERE userId = ? AND activityId = ? AND kind = ? AND status = ? AND date <= ? ORDER BY date, id').all(userId, aid, 'inv', 'emise', date).map((d) => {
-    const v = docView(d), p = c.activePayment(userId, aid, d.entryId);
-    return { id: d.id, number: d.number, clientName: v.clientName, total: v.total, date: d.date, dueDate: d.dueDate, paidOn: p ? p.date : null };
+    const v = docView(d), pays = c.activePayments(userId, aid, d.entryId);
+    const settledBy = pays.filter((p) => p.date <= date).reduce((s, p) => s + p.amount, 0);
+    return { id: d.id, number: d.number, clientName: v.clientName, total: v.total, date: d.date, dueDate: d.dueDate, pays, balance: Math.max(0, v.total - settledBy) };
   });
   const row = (d, extra) => Object.assign({ id: d.id, number: d.number, clientName: d.clientName, total: d.total }, extra);
-  const issued = docs.filter((d) => d.date === date).map((d) => row(d)), paid = docs.filter((d) => d.paidOn === date).map((d) => row(d));
-  const open = docs.filter((d) => !d.paidOn || d.paidOn > date), sum = (l) => l.reduce((s, d) => s + d.total, 0);
+  const issued = docs.filter((d) => d.date === date).map((d) => row(d));
+  const paid = []; docs.forEach((d) => d.pays.filter((p) => p.date === date).forEach((p) => paid.push(row(d, { total: p.amount }))));
+  const open = docs.filter((d) => d.balance > 0), sumB = (l) => l.reduce((s, d) => s + d.balance, 0), sum = (l) => l.reduce((s, d) => s + d.total, 0);
   return { date, today: c.today(), issued: { count: issued.length, total: sum(issued), items: issued }, payments: { count: paid.length, total: sum(paid), items: paid },
-    receivable: sum(open), overdue: sum(open.filter((d) => d.dueDate < date)) };
+    receivable: sumB(open), overdue: sumB(open.filter((d) => d.dueDate < date)) };
 }
 
 // ----- Soumissions -----
@@ -279,10 +287,10 @@ const dateFr = (iso) => Number(iso.slice(8)) + (iso.slice(8) === '01' ? 'er' : '
 const money = (cents) => (cents < 0 ? '−' : '') + (Math.abs(cents) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
 function reminder(userId, aid, id, signoff) { // signoff : signature à mettre en fin (courriel) ; sans lui, le nom des mentions (texte à copier)
   const d = loadDoc(userId, aid, id, 'inv'), v = docView(d), biz = getBiz(userId, aid);
-  if (v.status !== 'recevoir' && v.status !== 'retard') fail(409, 'Cette facture n’est pas à recevoir.');
-  const late = v.status === 'retard';
+  if (v.status !== 'recevoir' && v.status !== 'retard' && v.status !== 'partielle') fail(409, 'Cette facture n’est pas à recevoir.');
+  const late = v.status === 'retard' || (v.status === 'partielle' && v.dueDate < c.today()), due = v.balance === undefined ? v.total : v.balance; // T08 : le montant dû est le solde restant
   const text = 'Bonjour ' + v.clientName + ',\n\n'
-    + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + money(v.total) + ', '
+    + (late ? 'Sauf erreur de notre part, la facture ' : 'Un petit rappel : la facture ') + v.number + ' du ' + dateFr(v.date) + ', au montant de ' + money(due) + (v.balance === undefined ? '' : ' (solde restant)') + ', '
     + (late ? 'est échue depuis le ' + dateFr(v.dueDate) + ' et n’a pas encore été réglée.' : 'arrive à échéance le ' + dateFr(v.dueDate) + '.') + '\n\n'
     + 'Pourriez-vous nous confirmer la date de paiement ? Si le paiement est déjà parti, merci de ne pas tenir compte de ce message.\n\n'
     + 'Cordialement,' + (signoff === undefined ? (biz.name ? '\n' + biz.name : '') : (signoff ? '\n' + signoff : ''));
@@ -295,7 +303,7 @@ const nl = (s) => esc(s).replace(/\n/g, '<br>');
 function printPage(userId, aid, id, kind) {
   const d = loadDoc(userId, aid, id, kind), v = docView(d), biz = getBiz(userId, aid), cl = loadClient(userId, aid, d.clientId);
   const isInv = kind === 'inv', title = (isInv ? 'Facture' : 'Soumission') + (v.number ? ' ' + v.number : ' (brouillon)');
-  const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), annulee: 'Annulée' }[v.status]
+  const stamp = isInv ? { brouillon: 'Brouillon', recevoir: '', retard: '', partielle: '', payee: 'Payée le ' + (v.paidOn ? dateFr(v.paidOn) : ''), annulee: 'Annulée' }[v.status]
     : { envoyee: '', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' }[v.status];
   const row = (l, a, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3">' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
   const tpsL = 'TPS' + (biz.tpsNo ? ' (n° ' + biz.tpsNo + ')' : ''), tvqL = 'TVQ' + (biz.tvqNo ? ' (n° ' + biz.tvqNo + ')' : '');

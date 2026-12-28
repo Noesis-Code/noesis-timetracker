@@ -157,19 +157,21 @@ function treasury(userId, aid, today) {
   const weekOf = (d) => Math.floor(daysBetween(today, d) / 7);
   // Entrées : factures à recevoir à leur échéance, ou aujourd'hui si elles sont en retard.
   let overdue = 0, overdueCount = 0;
-  fact.listDocs(userId, aid, 'inv').filter((d) => d.status === 'recevoir' || d.status === 'retard').forEach((d) => {
+  fact.listDocs(userId, aid, 'inv').filter((d) => d.status === 'recevoir' || d.status === 'retard' || d.status === 'partielle').forEach((d) => {
+    const due = d.balance === undefined ? d.total : d.balance; // T08 : entrées prévues = soldes restants
     const when = d.dueDate < today ? today : d.dueDate;
-    if (d.dueDate < today) { overdue += d.total; overdueCount += 1; }
+    if (d.dueDate < today) { overdue += due; overdueCount += 1; }
     if (when > horizon) return;
-    weeks[weekOf(when)].inflow += d.total;
+    weeks[weekOf(when)].inflow += due;
   });
   // Sorties 0 (24 déc. 2026) : factures de fournisseurs à payer (achats non payés, non annulés), à leur échéance (sans échéance : la date de la saisie) ou dans la première semaine si elles sont en retard.
   let payOverdue = 0, payOverdueCount = 0;
-  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard').forEach((x) => {
+  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard' || x.status === 'partielle').forEach((x) => {
+    const due = x.balance === undefined ? x.total : x.balance; // T08 : sorties prévues = soldes restants
     const late = x.dueDate < today, when = late ? today : x.dueDate;
-    if (late) { payOverdue += x.total; payOverdueCount += 1; }
+    if (late) { payOverdue += due; payOverdueCount += 1; }
     if (when > horizon) return;
-    weeks[weekOf(when)].outflow += x.total;
+    weeks[weekOf(when)].outflow += due;
   });
   // Sorties 1 : charges récurrentes détectées, à leur jour du mois, sauf si déjà passées ce mois-ci.
   const rec = recurringCharges(userId, aid, month), done = keysIn(userId, aid, month);
@@ -189,10 +191,10 @@ function treasury(userId, aid, today) {
   // Règle de non double compte : du budget d'une catégorie on retire (1) le déjà réalisé au journal ce mois-là, (2) les récurrentes ci-dessus, (3) les achats à payer qui tombent ce mois-là (déjà comptés à leur échéance)
   // et qui ne sont pas déjà dans le réalisé (saisis un autre mois). Le reste, jamais négatif, est l'estimation de budget.
   const payDue = {}; // achats à payer par mois d'échéance effective puis par catégorie, hors ceux saisis ce même mois (déjà dans le réalisé)
-  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard').forEach((x) => {
+  c.listAchats(userId, aid).filter((x) => x.status === 'apayer' || x.status === 'retard' || x.status === 'partielle').forEach((x) => {
     const m = (x.dueDate < today ? today : x.dueDate).slice(0, 7);
     if (x.date.slice(0, 7) === m || !x.category) return;
-    payDue[m] = payDue[m] || {}; payDue[m][x.category] = (payDue[m][x.category] || 0) + x.total;
+    payDue[m] = payDue[m] || {}; payDue[m][x.category] = (payDue[m][x.category] || 0) + (x.balance === undefined ? x.total : x.balance);
   });
   let remaining = 0;
   const budgetMonths = [];
