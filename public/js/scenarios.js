@@ -31,7 +31,8 @@
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
   function estNombre(f) { return NUM.test(String(f == null ? '' : f)); }
   function nombreDe(f) { return Number(String(f).replace('%', '').replace(',', '.')); }
-  function liste(m) { var s = m && m.donnees && m.donnees.scenarios; return s && s.length ? s : [{ nom: '', valeurs: {} }]; } // un modèle sans scénario (anciens) = un seul, sans nom
+  function unique(s) { return s.filter(function (x) { return x.nom === 'Réaliste'; })[0] || s[0]; } // UN seul scénario (28 déc. 2026) : « Moyen » (Réaliste) devient la valeur unique ; Bas et Haut restent enregistrés (jamais supprimés, S6) mais ne sont plus ni affichés ni utilisés
+  function liste(m) { var s = m && m.donnees && m.donnees.scenarios; return s && s.length ? [unique(s)] : [{ nom: '', valeurs: {} }]; } // un modèle sans scénario (anciens) = un seul, sans nom
   // Le modèle vu par UN scénario : mêmes variables, les nombres imposés remplacent les formules numériques.
   // Clé d'une ligne dans les scénarios : son nom ; une 2e ligne de la même variable (autre date) s'écrit « nom#2 », etc.
   function cles(vs) { var seen = {}; return vs.map(function (v) { var n = String(v.nom || '').trim(), k = n.toLowerCase(); seen[k] = (seen[k] || 0) + 1; return seen[k] > 1 ? n + '#' + seen[k] : n; }); }
@@ -188,9 +189,9 @@
       show();
     }
     function table() {
-      tblRef.textContent = ''; var sc = scs(), ks = cles(vars());
+      tblRef.textContent = ''; var sc = [unique(scs())], ks = cles(vars());
       var hd = el('div', 'scRow scHeadRow'); hd.appendChild(el('span', 'scCell scName', tr('Variable'))); hd.appendChild(el('span', 'scCell scChevCell'));
-      sc.forEach(function (s) { hd.appendChild(el('span', 'scCell scHead', etiq(s.nom))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
+      sc.forEach(function () { hd.appendChild(el('span', 'scCell scHead', tr('Valeur'))); }); hd.appendChild(el('span', 'scCell')); tblRef.appendChild(hd);
       vars().forEach(function (v, vi) {
         var row = el('div', 'scRow'), nom = ks[vi], num = !String(v.formule || '').trim() || estNombre(v.formule);
         var c0 = el('span', 'scCell scName scVarName');

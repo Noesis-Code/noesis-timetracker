@@ -1076,13 +1076,13 @@
       var r = m.donnees.revenu, r0 = m.donnees, v = rv(), end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), sc = un ? revSc() : r.scenarios[0], sel = un ? revSrc() : null;
       if (un) {
         sc.sources.forEach(function (x) {
-          var col = x.act == null && r0.rat ? revCol(r0.rat) : revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
+          var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
           lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
           if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td); }, { dash: '2 4', w: 1.5 }, end);
         });
-        if (sc.sources.length > 1) lane('rvt', tr('Total'), r0.rat ? revCol(r0.rat) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
       } else {
-        var x0 = sc.sources[0], rt = r0.rat, col = rt ? revCol(rt) : x0 ? revCol(x0) : REV_GRIS, key = rt ? (rt.act != null ? String(rt.act) : 'ext') : x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
+        var x0 = sc.sources[0], rt = null, col = rt ? revCol(rt) : x0 ? revCol(x0) : REV_GRIS, key = rt ? (rt.act != null ? String(rt.act) : 'ext') : x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
         ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
         lane(lid, m.nom || tr('Modèle'), col, function (j) { return RVU.total(r, sc, j, td, true); }, { rvId: lid, dash: REV_TIRETS[k % 4], w: 2.4, lab: m.nom || '' }, end, exG); // rvId : on peut toucher la ligne d'un modèle pour y poser le repère de lecture
       }
@@ -1223,7 +1223,7 @@
   function revMini(m) { // petit tracé d'un modèle de revenu : 24 mois de sa ligne (calcul local, jamais une saisie)
     var r = m.donnees.revenu, sc = r.scenarios[0], td = st.today, v = [], lo = 0, hi = 1, i, d;
     for (i = 0; i <= 24; i++) { var q = RVU.total(r, sc, td + Math.round(i * 30.4375), td, true); v.push(q); lo = Math.min(lo, q); hi = Math.max(hi, q); }
-    var x0 = sc.sources[0], col = m.donnees.rat ? revCol(m.donnees.rat) : x0 ? revCol(x0) : REV_GRIS; d = v.map(function (q, k) { return (k ? 'L' : 'M') + (k * 100 / 24).toFixed(1) + ' ' + (52 - (q - lo) / (hi - lo) * 48).toFixed(1); }).join('');
+    var x0 = sc.sources[0], col = x0 ? revCol(x0) : REV_GRIS; d = v.map(function (q, k) { return (k ? 'L' : 'M') + (k * 100 / 24).toFixed(1) + ' ' + (52 - (q - lo) / (hi - lo) * 48).toFixed(1); }).join('');
     return '<svg viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + '" fill="none" stroke-width="2.4" vector-effect="non-scaling-stroke" style="stroke:' + esc(col) + '"/></svg>';
   }
   function libU(m) { if (m.donnees && m.donnees.revenu) return m.donnees.revenu.unite === 'h' ? 'h' : '$'; var u = String(TMT.scenarios.uniteAff(m, 'S') || '').trim().toLowerCase(); return u === '' || /^\$/.test(u) ? '$' : /^h/.test(u) ? 'h' : 'o:' + u; } // unité d'un modèle : $ ou heures (filtre) ; les autres unités d'anciens modèles ne se voient que dans « Toutes »

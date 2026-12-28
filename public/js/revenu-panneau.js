@@ -30,7 +30,6 @@
     nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
     var nrow = h('div', 'otRevNameRow'), cp = h('button', 'cmpAdd cmpAddSquare', null); cp.type = 'button'; cp.setAttribute('aria-label', tr('Copier ce modèle')); cp.appendChild(h('b', null, '+')); cp.addEventListener('click', function () { A.copy(); });
     nrow.appendChild(nm); nrow.appendChild(cp); ed.appendChild(nrow);
-    var rx0 = sc.sources[0]; ed.appendChild(ratChamp(m.donnees.rat || (rx0 ? { act: rx0.act, cat: rx0.cat } : { act: null }), function (v) { m.donnees.rat = v; A.touch(true); again(); })); // rattachement du modèle : la couleur de sa courbe
     sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); bar.appendChild(b); });
     var add = chip('+ ' + tr('source'), false); add.classList.add('otRevAdd'); add.addEventListener('click', function () { formSource(root, sc, again); }); if (sc.sources.length < R().MAX_SRC) bar.appendChild(add);
     ed.appendChild(bar);
@@ -41,15 +40,6 @@
     if (x.act != null && TMT.fillCategorySelect) { var L = A.cats(x.act); if (L && L.length) { // pôle ou secteur de l'activité : le sélecteur existant du Chrono
       var cs = h('select'); cs.setAttribute('aria-label', tr('Pôle ou secteur')); TMT.fillCategorySelect(cs, L, x.cat ? { key: x.cat, label: '' } : null);
       cs.addEventListener('change', function () { if (cs.value === '') delete x.cat; else x.cat = cs.value; A.touch(true); again(); }); ed.appendChild(cs); } }
-    var seg = h('div', 'otRevSeg');
-    [['pts', 'Points'], ['f', 'Formule']].forEach(function (c) {
-      var b = chip(tr(c[1]), c[0] === tp);
-      b.addEventListener('click', function () { if (c[0] === tp) return; if (c[0] === 'f') { delete x.pts; x.f = 1; r.unite = '$'; } else { delete x.f; delete x.ov; x.pts = [[td, 100], [td + 365, 100]]; } A.touch(true); again(); });
-      seg.appendChild(b);
-    });
-    ed.appendChild(seg);
-    if (!x.f) { var us = h('div', 'otRevSeg'); [['$', '$ ' + tr('par semaine')], ['h', tr('Heures par semaine')]].forEach(function (c) { var b = chip(c[1], (r.unite || '$') === c[0]); b.addEventListener('click', function () { r.unite = c[0]; A.touch(true); again(); }); us.appendChild(b); }); ed.appendChild(us); }
-    ed.appendChild(h('p', 'otRevNote', x.f ? tr('Formule : clients × croissance × prix − coûts. Touchez la ligne sur le graphique : les variables de la période se changent en haut.') : tr('Touchez la ligne sur le graphique : la valeur de la période se change en haut.')));
     if (x.f) Object.keys(R().VARS).forEach(function (k) { var d = R().varsDe(r, x); var mod = x.ov && x.ov[k] != null; ed.appendChild(curseur(null, k, d[k], null, mod, function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, function () { delete x.ov[k]; A.touch(true); again(); })); });
     var dl = h('label', 'otRevField'), di = h('input'); di.type = 'month'; di.value = x.decl != null ? moisVal(x.decl) : ''; dl.appendChild(h('span', null, tr('Déclaré dès'))); dl.appendChild(di);
     di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
@@ -68,13 +58,12 @@
     var A2 = A, f = h('div', 'otRevCard otRevForm'), nm = h('input'), sel = h('select'), tp = 'pts', segr = h('div', 'otRevSeg'), ok = h('button', 'otRevOkBtn', tr('Ajouter')), bts = [];
     nm.type = 'text'; nm.placeholder = tr('Nom de la source'); nm.maxLength = 40; nm.setAttribute('aria-label', tr('Nom de la source'));
     A2.acts().forEach(function (a) { var o = h('option', null, a.name); o.value = String(a.id); sel.appendChild(o); }); var oe = h('option', null, tr('Externe')); oe.value = ''; sel.appendChild(oe);
-    [['pts', 'Points'], ['f', 'Formule']].forEach(function (c) { var b = chip(tr(c[1]), c[0] === tp); b.addEventListener('click', function () { tp = c[0]; bts.forEach(function (q, i) { q.setAttribute('aria-pressed', i === (tp === 'pts' ? 0 : 1) ? 'true' : 'false'); }); }); bts.push(b); segr.appendChild(b); });
     ok.type = 'button'; ok.addEventListener('click', function () {
       var r = A2.data(), td = A2.today(), id = R().nouvelId(sc.sources, 'x'), q = { id: id, nom: nm.value.trim(), act: sel.value === '' ? null : sel.value };
-      if (tp === 'f') q.f = 1; else q.pts = [[td, 100], [td + 365, 100]];
+      q.pts = [[td, 100], [td + 365, 100]]; // la ligne se place dans le graphique (aucun choix Points | Formule dans l'éditeur)
       sc.sources.push(q); A2.rv().src = id; A2.touch(true); again();
     });
-    f.appendChild(nm); f.appendChild(sel); f.appendChild(segr); f.appendChild(ok);
+    f.appendChild(nm); f.appendChild(sel); f.appendChild(ok);
     var old = root.querySelector('.otRevForm'); if (old) old.remove(); root.insertBefore(f, root.querySelector('.otRevCard')); nm.focus();
   }
   // « Rattaché à » (28 déc. 2026) : UN champ pour tout modèle (anciens et de revenu) = activité (ou Externe), puis pôle ou secteur ; mêmes sélecteurs que la création de tâche (fillCategorySelect). La courbe prend la couleur du pôle ; un secteur prend celle de son pôle. Stocké dans donnees.rat = { act, cat }.

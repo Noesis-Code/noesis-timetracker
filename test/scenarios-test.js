@@ -12,9 +12,10 @@ const m = { id: 'x', nom: 'Million', donnees: { variables: B.EXEMPLE_FINANCES, t
 ok(S.liste(m).length === 1 && S.liste(m)[0].nom === '', 'un modèle sans scénario : un seul scénario, sans nom');
 const rend = B.EXEMPLE_FINANCES.find((v) => /rendement/i.test(v.nom)); ok(!!rend, 'les finances types ont un rendement (' + (rend && rend.formule) + ')');
 const m3 = JSON.parse(JSON.stringify(m)); m3.donnees.scenarios = [{ nom: 'Prudent', valeurs: { [rend.nom]: 1 } }, { nom: 'Réaliste', valeurs: {} }, { nom: 'Ambitieux', valeurs: { [rend.nom]: 15 } }];
-const ph = S.phrases(m3); ok(ph.length === 3 && ph.every((p) => p.texte), 'une phrase par scénario');
+const ph = S.phrases(m3); ok(ph.length === 1 && ph[0].texte, 'UN seul scénario (Moyen) : une phrase ; Bas et Haut ne sont plus utilisés');
+ok(S.corps(m3).donnees.scenarios.length === 3, 'Bas et Haut restent enregistrés (jamais supprimés)');
 const fin = (i) => { const v = S.vue(m3, i), r = S.calcul(v), s = r.series.Capital; return s[s.length - 1]; };
-ok(fin(0) < fin(1) && fin(1) < fin(2), 'Prudent < Réaliste < Ambitieux sur le capital final (' + [0, 1, 2].map((i) => Math.round(fin(i))).join(' / ') + ')');
+ok(fin(0) > 0 && S.liste(m3)[0].nom === 'Réaliste', 'le scénario unique est Réaliste (Moyen)');
 ok(S.vue(m3, 1).donnees.variables.every((v, i) => v.formule === B.EXEMPLE_FINANCES[i].formule), 'un scénario sans nombre imposé garde les formules du modèle');
 ok(/%$/.test(S.vue(m3, 2).donnees.variables.find((v) => v.nom === rend.nom).formule) === /%\s*$/.test(rend.formule), 'un taux en % reste un taux en %');
 ok(S.corps(m3).donnees.scenarios.length === 3, 'le corps envoyé garde les scénarios');
