@@ -37,7 +37,7 @@
   }
 
   function render(box, a) {
-    var el = a.el, tr = a.tr, money = a.money;
+    var el = a.el, tr = a.tr, money = a.money, RO = !!(a.ro && a.ro()); // RO : invité comptable (T07), lecture seule
     var act = a.act(), month = a.month();
     if (B.act !== act || B.month !== month) { B.act = act; B.month = month; B.data = null; B.treso = null; B.seuil = null; B.edit = {}; B.msg = ''; }
     var tok = ++B.token;
@@ -74,11 +74,12 @@
       d.categories.forEach(function (c) {
         var row = el('label', 'cbRow cmpSepRow'), i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.placeholder = '0,00'; i.maxLength = 12;
         i.setAttribute('aria-label', tr(c.name) + ' (' + tr(c.kind === 'revenu' ? 'prévu' : 'budget') + ')');
-        i.value = B.edit[c.account] != null ? B.edit[c.account] : inputValue(c.budget);
+        i.value = B.edit[c.account] != null ? B.edit[c.account] : inputValue(c.budget); i.disabled = RO;
         row.appendChild(el('span', null, tr(c.name))); row.appendChild(i); card.appendChild(row); inputs[c.account] = i;
         i.addEventListener('input', function () { B.edit[c.account] = i.value; sync(); });
       });
       box.appendChild(card);
+      if (RO) return;
       var acts = el('div', 'cbActions');
       function fill(label, key, enabled) {
         var b = el('button', 'cmpBtn cmpBtnIdle', tr(label)); b.type = 'button'; b.disabled = !enabled;
@@ -150,7 +151,7 @@
         var row = el('label', 'activityEditRow activityEditVis cbMark cmpSepRow'), left = el('span', 'comptaLineMain');
         left.appendChild(el('span', null, tr(c.name))); left.appendChild(el('span', 'comptaLineSub', money(c.avg) + ' ' + tr('par mois') + (c.mark ? '' : ' · ' + tr('automatique'))));
         row.appendChild(left);
-        var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c.fixed; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', tr('Fixe') + ' : ' + tr(c.name));
+        var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c.fixed; cb.disabled = RO; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', tr('Fixe') + ' : ' + tr(c.name));
         sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(sw);
         cb.addEventListener('change', function () {
           var kind = cb.checked === c.detected ? 'auto' : cb.checked ? 'fixe' : 'variable'; // retrouver l'état détecté = retour à la détection automatique

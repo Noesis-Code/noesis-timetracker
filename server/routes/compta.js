@@ -6,18 +6,30 @@ const express = require('express');
 const { requireAuth } = require('../lib/session');
 const c = require('../lib/compta');
 const x = require('../lib/compta-export');
+const acces = require('../lib/compta-acces');
 const router = express.Router();
 
 router.use('/compta', requireAuth);
+// T07 : l'invité comptable (compta-acces.js) lit les livres du PROPRIÉTAIRE de l'activité en LECTURE SEULE : la garde remplace alors req.userId par celui du propriétaire (toutes les routes lisent
+// « les données du compte connecté ») et pose req.readOnly ; l'identité réelle reste dans req.viewerId. Toute méthode autre que GET/HEAD répond 403 « compta_lecture_seule », sauf la liste blanche
+// VIEWER_WRITE (se retirer soi-même). Aucune mémoire : l'accès est relu à chaque requête (révocation immédiate) ; propriétaire éteint ou accès retiré = 403 « compta_off », sans distinction.
+const VIEWER_WRITE = ['/access/leave'];
 function guard(req, res, next) {
+  if (req.aid) return next(); // déjà passée (compta-factures.js remonte la même garde sur ses sous-chemins)
   const raw = req.method === 'GET' ? req.query.activityId : (req.body || {}).activityId !== undefined ? req.body.activityId : req.query.activityId;
   const aid = typeof raw === 'number' ? raw : (/^\d{1,12}$/.test(String(raw)) ? Number(raw) : NaN);
   if (!Number.isInteger(aid) || aid <= 0) return res.status(400).json({ error: 'Activité invalide.' });
-  if (!c.activityAllowed(req.userId, aid)) return res.status(403).json({ error: 'La comptabilité n\'est pas activée pour cette activité.', code: 'compta_off' });
+  if (!c.activityAllowed(req.userId, aid)) {
+    const v = acces.activeFor(req.userId, aid);
+    if (!v || !c.activityAllowed(v.ownerId, aid)) return res.status(403).json({ error: 'La comptabilité n\'est pas activée pour cette activité.', code: 'compta_off' });
+    if (!['GET', 'HEAD'].includes(req.method) && !(req.method === 'POST' && VIEWER_WRITE.includes(req.path))) return res.status(403).json({ error: 'Accès en lecture seule : cette action est réservée au propriétaire de la comptabilité.', code: 'compta_lecture_seule' });
+    req.viewerId = req.userId; req.userId = v.ownerId; req.readOnly = true;
+  }
   req.aid = aid;
   next();
 }
 router.use('/compta', guard);
+router.VIEWER_WRITE = VIEWER_WRITE; // liste blanche des écritures permises à un invité (test : test/fonctionnel-compta-acces.js)
 router.guard = guard; // réutilisé par compta-factures.js (mêmes contrôles : activité membre et Comptabilité allumée)
 
 const bad = (res, msg) => res.status(400).json({ error: msg });
