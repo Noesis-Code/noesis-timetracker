@@ -21,6 +21,11 @@ router.post('/patrimoine/import', (req, res) => handle(res, () => p.importRows(r
 router.post('/patrimoine/suggest', (req, res) => handle(res, () => p.suggest((req.body || {}).text)));
 router.put('/patrimoine/accounts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Compte invalide.' }); handle(res, () => p.updateAccount(req.userId, id, req.body || {})); });
 router.delete('/patrimoine/accounts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Compte invalide.' }); handle(res, () => p.removeAccount(req.userId, id)); });
+router.get('/patrimoine/debts', (req, res) => handle(res, () => p.listDebts(req.userId)));
+router.post('/patrimoine/debts', (req, res) => handle(res, () => p.addDebt(req.userId, req.body || {})));
+router.put('/patrimoine/debts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Dette invalide.' }); handle(res, () => p.updateDebt(req.userId, id, req.body || {})); });
+router.delete('/patrimoine/debts/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Dette invalide.' }); handle(res, () => p.removeDebt(req.userId, id)); });
+router.get('/patrimoine/networth', (req, res) => handle(res, () => p.networth(req.userId)));
 router.put('/patrimoine/shares', (req, res) => handle(res, () => p.setShare(req.userId, req.body)));
 router.delete('/patrimoine/shares/:id', (req, res) => { const id = idOf(req); if (!Number.isInteger(id)) return res.status(400).json({ error: 'Partage invalide.' }); handle(res, () => p.removeShare(req.userId, id)); });
 
