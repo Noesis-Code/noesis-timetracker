@@ -7,7 +7,7 @@ const b = require('./compta-budget');
 
 const PAGE_IDS = ['home', 'saisies', 'journal', 'resultats', 'bilan', 'taxes', 'ventes', 'achats', 'soumissions', 'clients', 'budget'];
 const TITLES = { home: 'Accueil', saisies: 'Saisies', journal: 'Journal', resultats: 'Résultats', bilan: 'Bilan comptable', taxes: 'Rapport TPS/TVQ', ventes: 'Facturation : ventes', achats: 'Facturation : achats', soumissions: 'Facturation : soumissions', clients: 'Facturation : clients', budget: 'Budget' };
-const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', partielle: 'Partiellement payée', payee: 'Payée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
+const DOC_STATUS = { brouillon: 'Brouillon', recevoir: 'À recevoir', retard: 'En retard', partielle: 'Partiellement payée', payee: 'Payée', creditee: 'Créditée', annulee: 'Annulée', envoyee: 'Envoyée', acceptee: 'Acceptée', refusee: 'Refusée', expiree: 'Expirée' };
 const ACH_STATUS = { apayer: 'À payer', retard: 'En retard', partielle: 'Partiellement payée', payee: 'Payée' };
 const inRange = (d, r) => d >= r.from && d <= r.to;
 

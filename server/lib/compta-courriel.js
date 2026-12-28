@@ -93,9 +93,9 @@ function template(userId, aid, id, kind) {
   const sign = st.signature || biz.name || '';
   let subject, text;
   if (kind === 'facture') {
-    if (v.status === 'brouillon' || v.status === 'annulee') c.fail(409, 'Seule une facture émise peut être envoyée.');
+    if (v.status === 'brouillon' || v.status === 'annulee' || v.status === 'creditee') c.fail(409, 'Seule une facture émise et non créditée peut être envoyée.');
     subject = 'Facture ' + v.number + (biz.name ? ' — ' + biz.name : '');
-    text = 'Bonjour ' + v.clientName + ',\n\nVoici la facture ' + v.number + ' du ' + f.dateFr(v.date) + ', au montant de ' + f.money(v.total) + ', payable au plus tard le ' + f.dateFr(v.dueDate) + '.\n\n'
+    text = 'Bonjour ' + v.clientName + ',\n\nVoici la facture ' + v.number + ' du ' + f.dateFr(v.date) + ', au montant de ' + f.money(v.total - (v.credited || 0)) + ', payable au plus tard le ' + f.dateFr(v.dueDate) + '.\n\n'
       + 'N’hésitez pas à nous écrire si vous avez la moindre question.\n\nCordialement,' + (sign ? '\n' + sign : '');
   } else {
     text = f.reminder(userId, aid, id, sign).text; // refuse (409) si la facture n'est ni à recevoir ni en retard
@@ -107,7 +107,7 @@ function template(userId, aid, id, kind) {
 // ----- Envoi (geste explicite seulement) + journal -----
 async function sendInvoice(userId, aid, id, m) {
   const d = f.loadDoc(userId, aid, id, 'inv'), v = f.docView(d), st = getSettings(userId, aid);
-  if (m.kind === 'facture' && (v.status === 'brouillon' || v.status === 'annulee')) c.fail(409, 'Seule une facture émise peut être envoyée.');
+  if (m.kind === 'facture' && (v.status === 'brouillon' || v.status === 'annulee' || v.status === 'creditee')) c.fail(409, 'Seule une facture émise et non créditée peut être envoyée.');
   if (m.kind === 'relance' && v.status !== 'recevoir' && v.status !== 'retard' && v.status !== 'partielle') c.fail(409, 'Cette facture n’est pas à recevoir.');
   if (!PROVIDERS[st.provider]) c.fail(409, 'Fournisseur de courriel inconnu : l’envoi est refusé.');
   if (!st.fromEmail) c.fail(409, 'Renseignez d’abord votre adresse d’expéditeur (Courriel et signature).');

@@ -319,6 +319,9 @@ function payableStatus(e, st) {
   return st.paid > 0 ? 'partielle' : 'apayer';
 }
 
+// T09 (notes de crédit) : montant des notes de crédit actives liées à une vente (écriture `id`), fourni par compta-factures.js (la table y vit). Sans note : 0, donc aucune sortie ne change.
+let creditHook = () => 0;
+const setCreditHook = (fn) => { creditHook = fn; };
 function view(e, plan, detail) {
   const rc = receiptMeta(e.userId, e.activityId, e.id), names = (plan || planOf(e.userId, e.activityId)).names;
   const lines = linesOf(e.id).map((l) => ({ account: l.account, name: names[l.account], debit: l.debit, credit: l.credit }));
@@ -329,7 +332,7 @@ function view(e, plan, detail) {
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
   if (e.type === 'ach' || e.type === 'chg') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; out.status = payableStatus(e, st); if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); }
-  if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
+  if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total - creditHook(e.userId, e.activityId, e.id)); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
 }
@@ -472,6 +475,7 @@ function cancel(userId, aid, id) {
   return tx(() => {
     const e = loadEntry(userId, aid, id);
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
+    if (e.type === 'nc') fail(409, 'Cette écriture vient d’une note de crédit : annulez la note dans Facturation.', 'note_credit');
     if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
     if (e.type === 'ach' || e.type === 'chg') activePayments(userId, aid, id).forEach((p) => cancelOne(userId, aid, loadEntry(userId, aid, p.id))); // tous les paiements actifs (T08)
     cancelOne(userId, aid, e);
@@ -640,7 +644,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
@@ -687,4 +691,4 @@ function activityAllowed(userId, aid) {
 }
 
 module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, entryDetail, pay, cancel, cancelPayment, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, RECEIPT_TYPES,
-  tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
+  setCreditHook, tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

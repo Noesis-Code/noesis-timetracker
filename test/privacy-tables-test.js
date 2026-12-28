@@ -146,6 +146,8 @@ P.compta_receipts = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // fa
 // Comptabilité, lot 7 (facturation) : fiches clients, factures et soumissions, mentions de l'activité ; rien de stocké en fichier (le PDF est généré à la volée).
 for (const t of ['compta_biz', 'compta_clients', 'compta_docs']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' };
 P.compta_doc_lines = { cols: [], erase: 'via', exp: 'compta' };
+P.compta_credit_notes = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // T09 : notes de crédit (exportées sous compta.creditNotes)
+P.compta_credit_note_lines = { cols: [], erase: 'via', exp: 'compta' };
 // Comptabilité, lot 9 (budget et prévisions) : budget par catégorie et par mois, marque fixe / variable d'une charge ; les prévisions sont calculées, jamais stockées.
 for (const t of ['compta_budgets', 'compta_cost_marks', 'compta_accounts', 'compta_recurrentes', 'compta_courriel_reglages', 'compta_courriel_journal', 'compta_bank_lines']) P[t] = { cols: ['userId'], erase: 'cascade', exp: 'compta' }; // lots récurrentes, courriel (simulé), rapprochement bancaire : chacun exporté sous la clé compta
 P.compta_viewers = { cols: ['ownerId', 'viewerUserId'], erase: 'cascade', exp: 'compta' }; // T07 : accès comptable en lecture seule (donnés et reçus, clé compta.acces)
@@ -261,6 +263,8 @@ for (const t of ['community_members', 'community_posts']) db.prepare(`UPDATE ${t
 db.prepare('UPDATE network_notes SET contactId = (SELECT id FROM network_contacts WHERE ownerId = ?) WHERE ownerId = ?').run(B.id, B.id);
 // Factures de la Comptabilité : celle de B vise la saisie de B (celle de A disparaît avec A, sa facture avec elle : voulu).
 db.prepare('UPDATE compta_receipts SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
+// Notes de crédit (T09) : celle de B vise la facture de B (celle de A disparaît avec A, sa note avec elle : voulu).
+db.prepare('UPDATE compta_credit_notes SET invoiceId = (SELECT id FROM compta_docs WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // Versement à soi (Capitale, lot 8) : celui de B vise l'écriture de B (celle de A disparaît avec A, son versement avec elle : voulu).
 db.prepare('UPDATE capitale_versements SET entryId = (SELECT id FROM compta_entries WHERE userId = ? LIMIT 1) WHERE userId = ?').run(B.id, B.id);
 // Répartition d'une paie (Capitale, lot 3) : la ligne de B vise la paie de B (celle de A disparaît avec A, ses lignes avec elle : voulu).
