@@ -9,6 +9,7 @@ const ex = require('../lib/trade2/experts');
 const dump = require('../lib/trade2/exportdata');
 const erase = require('../lib/trade2/erase');
 const oauth = require('../lib/trade2/oauth');
+const div = require('../lib/trade2/dividends');
 const router = express.Router();
 
 // ---- Connexion Questrade par bouton (lot 9) : retour de Questrade ----
@@ -34,9 +35,9 @@ const handle = (res, fn, status) => {
   }
 };
 // Async (synchro courtier) : même format d'erreur ; rien de secret dans les messages.
-const handleAsync = async (res, fn) => {
+const handleAsync = async (res, fn, status) => {
   res.set('Cache-Control', 'no-store');
-  try { res.json(await fn()); } catch (e) {
+  try { const out = await fn(); res.status(status || 200).json(out); } catch (e) {
     if (e instanceof t.Trade2Error) return res.status(e.status).json(Object.assign({ error: e.message }, e.code ? { code: e.code } : {}, e.renewToken ? { renewToken: true } : {}));
     return res.status(500).json({ error: 'Erreur du serveur.' });
   }
@@ -74,6 +75,15 @@ router.delete('/trade2/data', (req, res) => {
   if (sync.limited(req.userId, 'erase')) return tooMany(res);
   return handle(res, () => erase.deleteAll(req.userId));
 });
+// Dividendes et frais payés (lot « dividendes et rendement ») : faits seulement. Une ligne `questrade` est en lecture seule (403) ; seules les saisies `manual` se modifient.
+router.get('/trade2/dividends', (req, res) => handle(res, () => div.listDividends(req.userId, { year: str(req.query.year) })));
+router.post('/trade2/dividends', (req, res) => handleAsync(res, () => div.addDividend(req.userId, req.body), 201));
+router.put('/trade2/dividends/:id', (req, res) => withId(req, res, 'Versement', (id) => handleAsync(res, () => div.updateDividend(req.userId, id, req.body))));
+router.delete('/trade2/dividends/:id', (req, res) => withId(req, res, 'Versement', (id) => handle(res, () => div.removeDividend(req.userId, id))));
+router.get('/trade2/fees', (req, res) => handle(res, () => div.listFees(req.userId, { year: str(req.query.year) })));
+router.post('/trade2/fees', (req, res) => handleAsync(res, () => div.addFee(req.userId, req.body), 201));
+router.put('/trade2/fees/:id', (req, res) => withId(req, res, 'Frais', (id) => handleAsync(res, () => div.updateFee(req.userId, id, req.body))));
+router.delete('/trade2/fees/:id', (req, res) => withId(req, res, 'Frais', (id) => handle(res, () => div.removeFee(req.userId, id))));
 router.put('/trade2/prices', (req, res) => handle(res, () => t.setPrice(req.userId, req.body)));
 
 // ---- Courtier Questrade (lecture seule, lot 2) : le jeton n'est jamais renvoyé ----

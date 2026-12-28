@@ -89,8 +89,9 @@ function allStats(positions, prices, today) {
 }
 
 // ---- Portefeuille ----
-function portfolio(positions, prices, others, today) {
+function portfolio(positions, prices, others, today, extras) {
   const stats = allStats(positions, prices, today);
+  const dividends = (extras && extras.dividends) || [];
   const brokerValue = stats.reduce((t, s) => t + s.valueCents, 0);
   const brokerCost = stats.reduce((t, s) => t + s.costCents, 0);
   const othersValue = others.reduce((t, o) => t + o.valueCents, 0);
@@ -107,7 +108,118 @@ function portfolio(positions, prices, others, today) {
     broker: { valueCents: brokerValue, costCents: brokerCost, gainCents: brokerValue - brokerCost, returnPct: pct2(brokerValue - brokerCost, brokerCost), positionsCount: stats.length, accounts },
     others: { valueCents: othersValue, items: others.map((o) => ({ id: o.id, name: o.name, kind: o.kind, qty: o.qty, valueCents: o.valueCents })) },
     gainCents: brokerValue - brokerCost, returnPct: pct2(brokerValue - brokerCost, brokerCost), returnScope: 'courtier',
+    // Lot dividendes et rendement : champs AJOUTÉS à côté du gain sur coût (rien d'existant ne change). Faits seulement : aucun jugement.
+    dividendsCents: dividends.reduce((t, d) => (isPaidDividend(d, today) ? t + d.cadCents : t), 0),
+    irr: irr(positions, prices, dividends, today), twr: twr(positions, prices, dividends, today),
   };
+}
+
+// ---- Rendement : TRI (XIRR) et rendement pondéré dans le temps (TWR). Faits seulement : un taux calculé, jamais un jugement. ----
+// Versement : { date, cadCents, status }. Compte seulement un versement REÇU (status 'paid', date <= aujourd'hui, montant converti connu) ; un versement annoncé n'entre jamais dans un calcul.
+const isPaidDividend = (d, today) => !!d && d.status === 'paid' && d.date <= today && Number.isInteger(d.cadCents) && d.cadCents > 0;
+const MIN_IRR_DAYS = 365; // TRI renvoyé seulement si le premier flux date d'au moins 365 jours
+const MAX_PRICE_AGE_DAYS = 35; // TWR : chaque valeur détenue doit avoir un prix connu datant d'au plus 35 jours à chaque point de mesure
+const REASONS = {
+  insufficient_history: 'Moins d’un an d’historique : le taux annualisé n’est pas calculé.',
+  insufficient_prices: 'Prix connus trop anciens ou absents pour mesurer ce rendement.',
+  no_data: 'Aucune donnée à calculer.',
+  not_computable: 'Le taux n’a pas pu être calculé avec ces données.',
+};
+const unavailable = (reason, since) => ({ pct: null, annualizedPct: null, reason, message: REASONS[reason], since: since || null });
+
+// XIRR : flux [{ date: 'YYYY-MM-DD', cents }] (négatif = argent versé, positif = argent reçu ou valeur actuelle). Taux annuel r (0,10 = 10 %) tel que
+// somme(cents / (1 + r)^(jours depuis le premier flux / 365)) = 0. Newton depuis 10 % (100 itérations au plus, arrêt quand |f| <= 1e-9 x somme des |flux|),
+// puis REPLI par bissection sur ]-1 ; borne haute doublée jusqu'à 1e9[ si Newton diverge, sort de ]-1 ; +inf[ ou ne vérifie pas |f| <= 1e-7 x somme des |flux|.
+// Racine unique quand les flux changent une seule fois de signe (achats puis versements puis valeur) ; sinon la bissection renvoie une racine du signe trouvé. null si impossible.
+function xirr(flows) {
+  const fl = (flows || []).filter((f) => f && Number.isInteger(f.cents) && f.cents !== 0 && isValidDate(f.date));
+  if (!fl.some((f) => f.cents < 0) || !fl.some((f) => f.cents > 0)) return null;
+  const d0 = fl.map((f) => f.date).reduce((a, b) => (a < b ? a : b));
+  const pts = fl.map((f) => ({ t: daysBetween(d0, f.date) / 365, c: f.cents }));
+  const scale = pts.reduce((t, p) => t + Math.abs(p.c), 0);
+  const f = (r) => pts.reduce((t, p) => t + p.c * Math.pow(1 + r, -p.t), 0);
+  const df = (r) => pts.reduce((t, p) => t - p.t * p.c * Math.pow(1 + r, -p.t - 1), 0);
+  const ok = (r) => Number.isFinite(r) && r > -1 && Math.abs(f(r)) <= 1e-7 * scale;
+  let r = 0.1;
+  for (let i = 0; i < 100; i++) {
+    const v = f(r);
+    if (!Number.isFinite(v)) break;
+    if (Math.abs(v) <= 1e-9 * scale) return ok(r) ? r : null;
+    const d = df(r);
+    if (!Number.isFinite(d) || d === 0) break;
+    let nr = r - v / d;
+    if (!Number.isFinite(nr)) break;
+    if (nr <= -1) nr = (r - 1) / 2;
+    if (Math.abs(nr - r) < 1e-13) { r = nr; break; }
+    r = nr;
+  }
+  if (ok(r)) return r;
+  let lo = -0.999999, hi = 1;
+  const flo = f(lo);
+  while (Math.sign(f(hi)) === Math.sign(flo) && hi < 1e9) hi *= 2;
+  if (Math.sign(f(hi)) === Math.sign(flo) || flo === 0) return null;
+  for (let i = 0; i < 300 && hi - lo > 1e-13 * (1 + Math.abs(lo)); i++) {
+    const mid = (lo + hi) / 2;
+    if (Math.sign(f(mid)) === Math.sign(flo)) lo = mid; else hi = mid;
+  }
+  const mid = (lo + hi) / 2;
+  return ok(mid) ? mid : null;
+}
+// TRI du courtier : achats (négatifs, coût = quantité x prix, une reprise négative = vente = flux positif), versements reçus (positifs), valeur actuelle (positive, aujourd'hui).
+// Seulement après un an (premier flux il y a >= 365 jours), sinon pct null + raison neutre.
+function irr(positions, prices, dividends, today) {
+  const flows = [];
+  (positions || []).forEach((p) => p.purchases.forEach((u) => { if (u.date <= today) { const c = costOf(u); if (c !== 0) flows.push({ date: u.date, cents: -c }); } }));
+  (dividends || []).forEach((d) => { if (isPaidDividend(d, today)) flows.push({ date: d.date, cents: d.cadCents }); });
+  if (!flows.some((f) => f.cents < 0)) return unavailable('no_data');
+  const since = flows.map((f) => f.date).reduce((a, b) => (a < b ? a : b));
+  if (daysBetween(since, today) < MIN_IRR_DAYS) return unavailable('insufficient_history', since);
+  const value = allStats(positions, prices, today).reduce((t, s) => t + s.valueCents, 0);
+  if (value > 0) flows.push({ date: today, cents: value });
+  const r = xirr(flows);
+  if (r === null) return unavailable('not_computable', since);
+  return { pct: Math.round(r * 10000) / 100, annualizedPct: Math.round(r * 10000) / 100, reason: null, message: null, since };
+}
+// TWR (rendement pondéré dans le temps), reconstitué avec les valeurs connues : prix saisis ou synchronisés et prix d'achat (il n'existe pas d'historique de cours).
+// Points de mesure = jours d'achat et de versement, puis aujourd'hui. Pour chaque période : (valeur juste AVANT le flux du jour + versement du jour) / (valeur juste APRÈS le flux précédent),
+// chaînées par produit. « Avant » = parts détenues avant ce jour au prix du jour ; « après » = parts détenues ce jour compris. Un versement est un revenu qui sort du portefeuille (pas réinvesti).
+// Données jugées SUFFISANTES seulement si, à chaque point de mesure, chaque valeur détenue a un prix connu daté d'au plus 35 jours ; sinon pct null (`insufficient_prices`) : on n'invente rien.
+// `pct` = rendement cumulé de la première mesure à aujourd'hui ; `annualizedPct` seulement après 365 jours.
+function twr(positions, prices, dividends, today) {
+  const lines = timelines(positions, prices);
+  const buyDates = [];
+  (positions || []).forEach((p) => p.purchases.forEach((u) => { if (u.date <= today) buyDates.push(u.date); }));
+  if (!buyDates.length) return unavailable('no_data');
+  const divs = (dividends || []).filter((d) => isPaidDividend(d, today));
+  const since = buyDates.reduce((a, b) => (a < b ? a : b));
+  const lastPointDate = (line, date) => { let r = null; for (const [d] of line || []) { if (d <= date) r = d; else break; } return r; };
+  // Valeur à une date ; `strict` = seulement les parts détenues AVANT ce jour. null si un prix manque ou est trop ancien.
+  const valueOn = (date, strict) => {
+    let total = 0;
+    for (const p of positions) {
+      const q = p.purchases.reduce((t, u) => (strict ? u.date < date : u.date <= date) ? t + u.quantity : t, 0);
+      if (!(q > 0)) continue;
+      const line = lines.get(p.symbol), pd = lastPointDate(line, date);
+      if (pd === null || daysBetween(pd, date) > MAX_PRICE_AGE_DAYS) return null;
+      total += Math.round(q * priceAt(line, date));
+    }
+    return total;
+  };
+  const dates = [...new Set(buyDates.concat(divs.map((d) => d.date), [today]))].filter((d) => d >= since).sort();
+  let growth = 1, prevAfter = null, periods = 0;
+  for (const d of dates) {
+    const before = valueOn(d, true), after = valueOn(d, false);
+    if (before === null || after === null) return unavailable('insufficient_prices', since);
+    if (prevAfter !== null && prevAfter > 0) {
+      const income = divs.filter((x) => x.date === d).reduce((t, x) => t + x.cadCents, 0);
+      growth *= (before + income) / prevAfter; periods++;
+    }
+    prevAfter = after;
+  }
+  if (!periods || !Number.isFinite(growth)) return unavailable('not_computable', since);
+  const days = daysBetween(since, today);
+  const annualized = days >= MIN_IRR_DAYS ? Math.round((Math.pow(growth, 365 / days) - 1) * 10000) / 100 : null;
+  return { pct: Math.round((growth - 1) * 10000) / 100, annualizedPct: annualized, reason: null, message: null, since };
 }
 
 // ---- Répartition ----
@@ -194,4 +306,4 @@ function history(positions, prices, { freq, by, symbol, today, snapshots }) {
   return Object.assign(head, { points: total, returnPct: windowReturn(positions, lines, w, freq), series, others });
 }
 
-module.exports = { TZ, FREQS, ACCOUNT_LABELS, todayMontreal, isValidDate, addDays, daysBetween, percentages, timelines, priceAt, costOf, positionStats, positionDetail, allStats, portfolio, allocation, windowFor, sampleDates, history };
+module.exports = { TZ, FREQS, ACCOUNT_LABELS, todayMontreal, isValidDate, addDays, daysBetween, percentages, timelines, priceAt, costOf, positionStats, positionDetail, allStats, portfolio, allocation, xirr, irr, twr, isPaidDividend, windowFor, sampleDates, history };

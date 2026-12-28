@@ -1,7 +1,8 @@
 // Trade 2, lot 2 : connecteurs courtier (LECTURE SEULE). Adapté de trade-tracker/server/lib/connectors/{questrade,demo,index}.js (non modifiés).
 // Interface : async fetchPortfolio(userId) -> { usdCad?: number, accounts: [{ externalId, type: 'CELI'|'REER'|'CELIAPP'|'AUTRE',
 //   positions: [{ symbol, name, sector, currency, quantity, avgCost, lastPrice }], transactions: [{ externalId, date, symbol, quantity, price, currency }] }] }
-// (montants en dollars décimaux ; la synchro les convertit en cents entiers CAD). Seuls les ACHATS sont repris des activités.
+// (montants en dollars décimaux ; la synchro les convertit en cents entiers CAD). Des activités : les ACHATS (transactions), plus `dividends` [{ externalId, date, symbol, amount, currency }]
+// et `fees` [{ externalId, date, amount, currency, category }] par compte (optionnels ; montants positifs).
 // Le client HTTP est INJECTÉ : aucun appel réseau sans lui (tests : faux client). Le jeton ne figure jamais dans une erreur.
 // Flux Questrade : jeton de renouvellement (usage unique, remplacé aussitôt) -> access_token en mémoire -> comptes, positions, activités (fenêtres <= 30 jours).
 const crypto = require('node:crypto');
@@ -75,6 +76,39 @@ function mapBuys(activities) {
   return out;
 }
 
+// Dividendes (lecture seule) : activités de type « Dividends » (action « DIV »), montant NET (netAmount) positif, devise de la ligne, date = transactionDate.
+// HYPOTHÈSE (docs/trade/trade2-socle.md) : Questrade ne donne pas d'identifiant d'activité ; si un champ `id` ou `activityId` existe il entre dans l'empreinte, sinon empreinte + rang parmi les lignes identiques.
+// Les lignes à montant net nul ou négatif (retenue, annulation) sont ignorées.
+function mapDividends(activities) {
+  const seen = new Map(), out = [];
+  for (const t of activities) {
+    if (String(t.type || '').toLowerCase() !== 'dividends' || !t.symbol || !t.transactionDate) continue;
+    const amount = Number(t.netAmount);
+    if (!(amount > 0)) continue;
+    const key = ['div', t.id === undefined ? t.activityId : t.id, t.transactionDate, t.type, t.action, t.symbol, t.netAmount, t.currency].join('|');
+    const n = (seen.get(key) || 0) + 1; seen.set(key, n);
+    out.push({ externalId: crypto.createHash('sha1').update(key).digest('hex').slice(0, 20) + '#' + n, date: String(t.transactionDate).slice(0, 10), symbol: t.symbol, amount, currency: t.currency === 'USD' ? 'USD' : 'CAD' });
+  }
+  return out;
+}
+// Frais (lecture seule) : commission d'une transaction (champ `commission` des lignes « Trades », valeur absolue, catégorie « commission ») et lignes « Fees and rebates » à montant net négatif
+// (catégorie « autre »). Un remboursement (montant positif) n'est pas un frais. Même empreinte que les dividendes.
+function mapFees(activities) {
+  const seen = new Map(), out = [];
+  const push = (t, amount, category) => {
+    const key = ['fee', category, t.id === undefined ? t.activityId : t.id, t.transactionDate, t.type, t.action, t.symbol, t.quantity, t.price, amount, t.currency].join('|');
+    const n = (seen.get(key) || 0) + 1; seen.set(key, n);
+    out.push({ externalId: crypto.createHash('sha1').update(key).digest('hex').slice(0, 20) + '#' + n, date: String(t.transactionDate).slice(0, 10), amount, currency: t.currency === 'USD' ? 'USD' : 'CAD', category });
+  };
+  for (const t of activities) {
+    if (!t.transactionDate) continue;
+    const type = String(t.type || '').toLowerCase();
+    if (type === 'trades') { const c = Math.abs(Number(t.commission)); if (c > 0 && Number.isFinite(c)) push(t, c, 'commission'); }
+    else if (type === 'fees and rebates') { const n = Number(t.netAmount); if (n < 0) push(t, Math.abs(n), 'autre'); }
+  }
+  return out;
+}
+
 function createQuestradeConnector({ http, env = process.env, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), lookbackDays = 365, retries = 2, baseDelayMs = 1000 } = {}) {
   const sessions = new Map(); // userId -> { accessToken, apiServer, expiresAt } (mémoire seulement)
   async function request(req, secrets, maxRetries = retries) {
@@ -138,7 +172,7 @@ function createQuestradeConnector({ http, env = process.env, now = () => Date.no
         const pos = list(await call(userId, 'v1/accounts/' + n + '/positions'), 'positions', 'positions');
         const acts = [];
         for (const w of dateWindows(now() - lookbackDays * DAY, now())) acts.push(...(await call(userId, 'v1/accounts/' + n + '/activities?startTime=' + encodeURIComponent(w.start) + '&endTime=' + encodeURIComponent(w.end))).activities || []);
-        accounts.push(Object.assign({}, m, { positions: pos.filter((p) => p.openQuantity > 0).map(mapPosition), transactions: mapBuys(acts) }));
+        accounts.push(Object.assign({}, m, { positions: pos.filter((p) => p.openQuantity > 0).map(mapPosition), transactions: mapBuys(acts), dividends: mapDividends(acts), fees: mapFees(acts) }));
       }
       return { accounts }; // Questrade n'expose pas de taux de change : les positions en USD seront ignorées par la synchro
     },
@@ -184,4 +218,4 @@ function getConnector(env = process.env) {
 }
 
 const forget = (userId) => { if (questrade) questrade.forget(userId); };
-module.exports = { forget, BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, testOrigin, connectorMode, getConnector, mapBuys, mapAccount, dateWindows };
+module.exports = { forget, BrokerError, createQuestradeConnector, createDemoConnector, createFetchHttp, testOrigin, connectorMode, getConnector, mapBuys, mapDividends, mapFees, mapAccount, dateWindows };

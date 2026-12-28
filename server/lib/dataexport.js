@@ -419,6 +419,9 @@ function buildUserExport(userId) {
     // Experts (lot 3) : préférence, partage expert (jamais le code ni son empreinte), abonnés et experts suivis (nom d'affichage, consentement daté).
     prefs: has('trade2_prefs') ? rows('SELECT compareEnabled, autoSync, autoSyncDate, updatedAt FROM trade2_prefs WHERE userId = ?', userId) : [],
     snapshots: has('trade2_snapshots') ? rows('SELECT date, othersCents FROM trade2_snapshots WHERE userId = ? ORDER BY date', userId) : [], // lot 8a : historique des autres investissements (cents)
+    // Dividendes et frais payés (cents ; montant d'origine, devise, montant converti en CAD et taux de la date). Jamais l'identifiant externe du courtier.
+    dividends: has('trade2_dividends') ? rows('SELECT id, payDate, symbol, amountCents, currency, cadCents, fxRate, status, source, accountType, createdAt FROM trade2_dividends WHERE userId = ? ORDER BY payDate, id', userId) : [],
+    fees: has('trade2_fees') ? rows('SELECT id, feeDate, amountCents, currency, cadCents, fxRate, category, source, accountType, createdAt FROM trade2_fees WHERE userId = ? ORDER BY feeDate, id', userId) : [],
     expert: has('trade2_experts') ? rows('SELECT displayName, mode, createdAt, hiddenSymbols, hiddenSectors, showAmounts, delayHours, exposureAckAt, exposureAckVersion FROM trade2_experts WHERE userId = ?', userId) : [],
     expertFollowers: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, u.name AS person FROM trade2_follows f JOIN users u ON u.id = f.followerId WHERE f.expertId = ? ORDER BY f.id', userId) : [],
     expertsFollowed: has('trade2_follows') ? rows('SELECT f.status, f.consentAt, f.followerConsentAt, f.createdAt, e.displayName FROM trade2_follows f JOIN trade2_experts e ON e.userId = f.expertId WHERE f.followerId = ? ORDER BY f.id', userId) : [],

@@ -12,6 +12,7 @@ const connectors = require('./connectors');
 const calc = require('./calc');
 const oauth = require('./oauth');
 const fx = require('./fx');
+const div = require('./dividends');
 
 const { Trade2Error } = t2;
 const running = new Set(); // une synchro à la fois par utilisateur
@@ -72,6 +73,7 @@ function deleteToken(userId) {
     oauth.clear(userId); // départs de connexion par bouton en attente
     db.prepare("DELETE FROM trade2_positions WHERE userId = ? AND source = 'questrade'").run(userId);
     db.prepare("DELETE FROM trade2_prices WHERE userId = ? AND source = 'questrade'").run(userId);
+    div.removeBrokerRows(userId); // dividendes et frais lus chez le courtier ; les saisies manuelles restent
     db.exec('COMMIT');
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
   forget(userId);
@@ -171,6 +173,10 @@ function apply(userId, data, now, rates) {
       db.prepare('DELETE FROM trade2_positions WHERE id = ?').run(p.id);
       db.prepare('DELETE FROM trade2_prices WHERE userId = ? AND symbol = ? AND source = \'questrade\' AND NOT EXISTS (SELECT 1 FROM trade2_positions WHERE userId = ? AND symbol = ?)').run(userId, p.symbol, userId, p.symbol);
     }
+    // Dividendes et frais lus dans les activités (jamais d'appel de plus) : idempotent, ne touche jamais aux lignes manuelles.
+    const imp = div.importFromBroker(userId, data, rates, today);
+    items += imp.dividends + imp.fees;
+    skipped.usd += imp.skippedUsd; skipped.invalid += imp.invalid;
     db.exec('COMMIT');
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
   const notes = [];
@@ -181,7 +187,7 @@ function apply(userId, data, now, rates) {
 }
 
 // Taux de change utile à CETTE synchro : celui du connecteur s'il en fournit un (démonstration), sinon la Banque du Canada, et seulement si des lignes USD existent.
-const hasUsd = (data) => (data.accounts || []).some((a) => (a.positions || []).some((p) => p.currency === 'USD') || (a.transactions || []).some((t) => t.currency === 'USD'));
+const hasUsd = (data) => (data.accounts || []).some((a) => (a.positions || []).some((p) => p.currency === 'USD') || (a.transactions || []).some((t) => t.currency === 'USD') || (a.dividends || []).some((t) => t.currency === 'USD') || (a.fees || []).some((t) => t.currency === 'USD'));
 async function ratesFor(data, t0) {
   if (data.usdCad > 0) return { today: Number(data.usdCad), at: null, label: 'taux du connecteur ' + Number(data.usdCad).toFixed(4).replace('.', ',') };
   if (!hasUsd(data)) return { today: 0, at: null, label: '' };

@@ -73,6 +73,41 @@ CREATE TABLE IF NOT EXISTS trade2_snapshots (
   othersCents INTEGER NOT NULL,
   PRIMARY KEY (userId, date)
 );
+-- Lot « dividendes et rendement » (28 déc. 2026) : versements reçus ou annoncés PAR L'UTILISATEUR (aucune source externe) et frais payés. Personnels (cascade), exportés sous trade2.
+-- source : 'manual' (saisie, modifiable) ou 'questrade' (lecture seule, dédoublonnée par externalId). cadCents = montant converti au taux de la date (fxRate mémorisé).
+CREATE TABLE IF NOT EXISTS trade2_dividends (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  payDate TEXT NOT NULL,
+  symbol TEXT NOT NULL,
+  amountCents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  cadCents INTEGER,
+  fxRate REAL,
+  status TEXT NOT NULL DEFAULT 'paid',
+  source TEXT NOT NULL DEFAULT 'manual',
+  accountType TEXT,
+  externalId TEXT,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_dividends_user ON trade2_dividends(userId, payDate);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_dividends_ext ON trade2_dividends(userId, externalId) WHERE externalId IS NOT NULL;
+CREATE TABLE IF NOT EXISTS trade2_fees (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  feeDate TEXT NOT NULL,
+  amountCents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'CAD',
+  cadCents INTEGER NOT NULL,
+  fxRate REAL NOT NULL DEFAULT 1,
+  category TEXT NOT NULL DEFAULT 'autre',
+  source TEXT NOT NULL DEFAULT 'manual',
+  accountType TEXT,
+  externalId TEXT,
+  createdAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_trade2_fees_user ON trade2_fees(userId, feeDate);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trade2_fees_ext ON trade2_fees(userId, externalId) WHERE externalId IS NOT NULL;
 `);
 // Lot 2 (Questrade) : identifiant externe d'un achat synchronisé (idempotence) et origine d'un prix (un prix synchronisé n'écrase jamais un prix saisi).
 const hasCol = (t, c) => db.prepare('PRAGMA table_info(' + t + ')').all().some((r) => r.name === c);
@@ -182,7 +217,9 @@ function housekeeping(userId, now) {
 }
 function touchLine(userId, now) { try { syncPatrimoineLine(userId, now); } catch (e) { /* idem */ } }
 
-function getPortfolio(userId, now) { housekeeping(userId, now); return calc.portfolio(loadPositions(userId), loadPrices(userId), loadOthers(userId), calc.todayMontreal(now)); }
+// Versements (dividendes) du compte, forme attendue par calc : { id, date, symbol, cadCents, status, source }.
+const loadDividends = (userId) => db.prepare('SELECT id, payDate AS date, symbol, amountCents, currency, cadCents, status, source FROM trade2_dividends WHERE userId = ? ORDER BY payDate, id').all(userId);
+function getPortfolio(userId, now) { housekeeping(userId, now); return calc.portfolio(loadPositions(userId), loadPrices(userId), loadOthers(userId), calc.todayMontreal(now), { dividends: loadDividends(userId) }); }
 function listPositions(userId, now) { return calc.allStats(loadPositions(userId), loadPrices(userId), calc.todayMontreal(now)); }
 function getPosition(userId, id, now) {
   const pos = loadPositions(userId).find((p) => p.id === id);
@@ -285,4 +322,4 @@ function setPrice(userId, a0, now) {
   return { symbol, date: a.date, priceCents: a.priceCents };
 }
 
-module.exports = { Trade2Error, cleanSymbol, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };
+module.exports = { Trade2Error, cleanSymbol, loadDividends, MAX_CENTS, noCtl, tx, ACCOUNT_TYPES, SOURCES, OTHER_KINDS, LINE_NAME, LINE_SOURCE, calc, syncPatrimoineLine, recordSnapshot, loadSnapshots, housekeeping, getPortfolio, listPositions, getPosition, getAllocation, getHistory, addPosition, updatePosition, removePosition, addPurchase, updatePurchase, removePurchase, setPrice };

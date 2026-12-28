@@ -1,5 +1,5 @@
 // Trade 2, lot 8a : suppression GLOBALE (irréversible) des données Trade du compte connecté, demandée par l'utilisateur lui-même.
-// Efface en UNE transaction : jeton chiffré, journal de synchro, positions (achats en cascade), prix, instantanés, préférences (dont autoSync), réglages d'expert
+// Efface en UNE transaction : jeton chiffré, journal de synchro, positions (achats en cascade), prix, instantanés, dividendes, frais, préférences (dont autoSync), réglages d'expert
 // (ses abonnés sont retirés), abonnements de ce compte aux experts, et la ligne « Trade (courtier) » de Patrimoine (source trade2).
 // NE touche PAS aux autres lignes de Patrimoine (les « autres investissements » saisis restent) ni au compte. Idempotent : un second appel renvoie des compteurs à 0.
 // Rien de personnel n'est journalisé. Taux de change (trade2_fx) : table partagée, jamais touchée.
@@ -17,6 +17,8 @@ function counts(userId) {
     purchases: count('SELECT COUNT(*) n FROM trade2_purchases u JOIN trade2_positions p ON p.id = u.positionId WHERE p.userId = ?', userId),
     prices: count('SELECT COUNT(*) n FROM trade2_prices WHERE userId = ?', userId),
     snapshots: count('SELECT COUNT(*) n FROM trade2_snapshots WHERE userId = ?', userId),
+    dividends: count('SELECT COUNT(*) n FROM trade2_dividends WHERE userId = ?', userId),
+    fees: count('SELECT COUNT(*) n FROM trade2_fees WHERE userId = ?', userId),
     syncLog: count('SELECT COUNT(*) n FROM trade2_sync_log WHERE userId = ?', userId),
     brokerToken: count('SELECT COUNT(*) n FROM trade2_broker_tokens WHERE userId = ?', userId),
     preferences: count('SELECT COUNT(*) n FROM trade2_prefs WHERE userId = ?', userId),
@@ -43,6 +45,8 @@ function deleteAll(userId) {
     db.prepare('DELETE FROM trade2_sync_log WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_prices WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_snapshots WHERE userId = ?').run(userId);
+    db.prepare('DELETE FROM trade2_dividends WHERE userId = ?').run(userId);
+    db.prepare('DELETE FROM trade2_fees WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_purchases WHERE positionId IN (SELECT id FROM trade2_positions WHERE userId = ?)').run(userId);
     db.prepare('DELETE FROM trade2_positions WHERE userId = ?').run(userId);
     db.prepare('DELETE FROM trade2_follows WHERE expertId = ? OR followerId = ?').run(userId, userId);

@@ -212,6 +212,7 @@ const SUITE_FILES = [
   'trade2-expert-v2-test.js',
   'trade2-export-test.js',
   'trade2-v8-test.js',
+  'trade2-dividendes-test.js',
   'fonctionnel-capitale.js',
   'fonctionnel-capitale-historique.js',
   'fonctionnel-capitale-patrimoine.js',
@@ -720,6 +721,9 @@ async function main() {
 
   try { await runChild('trade2-v8-test.js'); assert(true, 'Trade 2 lot 8a : USD, historique des autres, synchro auto, ligne Patrimoine, suppression globale (test/trade2-v8-test.js) passe'); }
   catch (e) { assert(false, 'Trade 2 lot 8a (test/trade2-v8-test.js) échoue'); }
+
+  try { await runChild('trade2-dividendes-test.js'); assert(true, 'Trade 2 : dividendes, frais, TRI, lecture Questrade, export et suppression (test/trade2-dividendes-test.js) passe'); }
+  catch (e) { assert(false, 'Trade 2 dividendes et rendement (test/trade2-dividendes-test.js) échoue'); }
 
   try { await childTrade(); assert(true, 'Trade Tracker (trade-tracker/test/run.js) passe'); }
   catch (e) { assert(false, 'Trade Tracker (trade-tracker/test/run.js) échoue'); }
