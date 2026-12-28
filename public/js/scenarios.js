@@ -27,7 +27,7 @@
   function uniteAff(m, aff) { var u = uniteNom(m); return u && resFlux(m) ? u + ' / ' + tr(BASE_LAB[aff || baseDe(m)]) : u; }
   function uniteVarAff(m, v, aff) { var u = uniteVar(m, v), nat = nature(m, v); return u && (nat === 'flux' || nat === 'taux') ? u + ' / ' + tr(BASE_LAB[aff || baseDe(m)]) : u; }
   function uniteNom(m) { var u = uniteDe(m); return u ? u.u : ''; } // étiquette de l'axe Y du graphique et unité des valeurs
-  function vide() { return { id: null, nom: '', donnees: { variables: [], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
+  function vide() { return { id: null, nom: '', donnees: { base: 'P', variables: [], scenarios: NOMS.map(function (n) { return { nom: n, valeurs: {} }; }) } }; }
   var NUM = /^\s*-?\d+([.,]\d+)?\s*%?\s*$/; // une valeur numérique simple (formule sans calcul) : un scénario peut l'imposer
   function estNombre(f) { return NUM.test(String(f == null ? '' : f)); }
   function nombreDe(f) { return Number(String(f).replace('%', '').replace(',', '.')); }
@@ -237,7 +237,7 @@
     function freqPicker(cur, onPick) { // fréquence de base du modèle : même menu déroulant que les unités (Jour, Semaine, Période, Mois, Année)
       var wr = el('div', 'statsPeriodMenuWrap aiArrPickWrap'), open = false;
       function d() { wr.textContent = ''; var pb = el('button', 'aiArrPick ok'); pb.type = 'button'; pb.setAttribute('aria-haspopup', 'listbox'); pb.setAttribute('aria-expanded', open ? 'true' : 'false'); pb.appendChild(el('span', null, tr('Par') + ' ' + tr(BASE_LAB[cur] === 'sem.' ? 'semaine' : BASE_LAB[cur] === 'pér.' ? 'période' : BASE_LAB[cur]))); pb.appendChild(TMT.ui.chev(open)); pb.addEventListener('click', function (e) { e.stopPropagation(); open = !open; d(); }); wr.appendChild(pb);
-        if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); Object.keys(BASE_NOM).forEach(function (k) { var it = el('button', 'statsPeriodMenuItem' + (cur === k ? ' active' : ''), tr(BASE_NOM[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', cur === k ? 'true' : 'false'); it.addEventListener('click', function (e) { e.stopPropagation(); cur = k; open = false; onPick(k); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
+        if (open) { var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox'); Object.keys(BASE_NOM).filter(function (k) { return k !== 'M' || cur === 'M'; }).forEach(function (k) { var it = el('button', 'statsPeriodMenuItem' + (cur === k ? ' active' : ''), tr(BASE_NOM[k])); it.type = 'button'; it.setAttribute('role', 'option'); it.setAttribute('aria-selected', cur === k ? 'true' : 'false'); it.addEventListener('click', function (e) { e.stopPropagation(); cur = k; open = false; onPick(k); d(); }); pm.appendChild(it); }); wr.appendChild(pm); } }
       d(); return wr;
     }
     function unitsDraw() { // page 1 : une question, un menu déroulant groupé (Temps, Argent, Nombre) : l'unité exacte en une seule sélection
