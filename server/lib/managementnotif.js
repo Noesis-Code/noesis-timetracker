@@ -65,6 +65,7 @@ function planImmediate(before, after, ctx) {
   const old = new Map(tasks(before).map((t) => [String(t.id), t]));
   tasks(after).forEach((t) => {
     const b = old.get(String(t.id));
+    if (t.rid && !b) return; // occurrence d'une tâche récurrente générée par le serveur : aucune notification (28 déc. 2026)
     const crew = (x) => (x ? [x.who].concat(list(x.co)).filter(Boolean) : []); // responsable + personnes qui partagent la tâche
     const fresh = crew(t).filter((id) => !crew(b).includes(id));
     if (fresh.length && t.st !== 'done') {
@@ -206,7 +207,7 @@ let timer = null;
 function startManagementNotif() {
   if (process.env.NOESIS_MANAGEMENT_NOTIF === '0' || process.env.NOESIS_DUE_REMINDERS === '0') { console.log('Rappels Management : désactivés'); return; }
   if (timer) return;
-  const tick = () => { try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
+  const tick = () => { try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
   setTimeout(tick, FIRST_SWEEP_MS).unref();
   timer = setInterval(tick, SWEEP_MS);
   timer.unref();
