@@ -1,8 +1,8 @@
 # Trade 2, lot 5 interface (Projection et cibles de répartition) : checklist R1 à R59, F1 à F5 et captures
 
-Branche `claude/trade2-projection-cibles` (validation d'Émilien sur `staging` avant `main`). Fichiers : `public/js/trade2.js` (`openProjection`, `openProjectionForm`, `openTargets`, `targetsOf`, légende du camembert), `public/sw.js` (CACHE_VERSION). Aucun CSS ajouté. Fiche : `trade2-socle.md` (section « Projection et cibles de répartition »).
+Branche `claude/trade2-projection-cibles2` (validation d'Émilien sur `staging` avant `main`). Fichiers : `public/js/trade2.js` (`openProjection`, `openProjectionForm`, `openTargets`, `targetsOf`, légende du camembert), `public/sw.js` (CACHE_VERSION). Aucun CSS ajouté. Fiche : `trade2-socle.md` (section « Projection et cibles de répartition »).
 
-Captures (390 et 360 px, `captures/ui14-NN-<nom>-{390,360}.png`, produites par le testeur) : `ui14-01-liste-portefeuille-*` (ligne Projection), `ui14-02-projection-vide-*`, `ui14-03-projection-calculee-*`, `ui14-04-repartition-cibles-*` (cibles et écarts), `ui14-05-saisie-cibles-*`.
+Captures (390 et 360 px, `captures/ui14-NN-<nom>-{390,360}.png`, produites par le testeur) : `ui14-01-liste-projection-*` (ligne Projection), `ui14-02-projection-vide-*`, `ui14-03-projection-calculee-*`, `ui14-04-cibles-ecarts-*` (cibles et écarts), `ui14-05-saisie-cibles-*`.
 
 ## Checklist
 - R1 [x] aucun bouton ajouté hors des actions demandées (Saisir mes hypothèses, Effacer, Ajouter une catégorie), tous en `cmpBtn`. R2 et R3 [x] aucun écran ni onglet : deux fenêtres (popup). R4 [x] sans objet. R5 [x] mots simples (Projection, Cibles, Mes hypothèses). R6 [x] aucune carte dans une carte. R7 [x] composants communs (`row`, `popup`, `formWindow`, `t2List`, `t2Total`).
