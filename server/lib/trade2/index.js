@@ -262,7 +262,7 @@ function getHistory(userId, q, now) {
 // ---- Écriture (saisie manuelle ; une ligne venue du courtier est en lecture seule) ----
 let bulkDepth = 0; // import CSV : pas de relecture de la position après chaque écriture ; la ligne Patrimoine est mise à jour une seule fois à la fin (bulk)
 const posView = (userId, id, now) => { if (bulkDepth) return { id }; touchLine(userId, now); return getPosition(userId, id, now); };
-function bulk(userId, fn, now) { bulkDepth++; try { return fn(); } finally { bulkDepth--; if (!bulkDepth) touchLine(userId, now); } }
+function bulk(userId, fn, now) { bulkDepth++; let ok = false; try { const r = fn(); ok = true; return r; } finally { bulkDepth--; if (!bulkDepth && ok) touchLine(userId, now); } } // en cas d'échec (transaction annulée), rien n'a changé : ni ligne Patrimoine ni évaluation d'alertes
 function ownPosition(userId, id) {
   const r = db.prepare('SELECT * FROM trade2_positions WHERE id = ? AND userId = ?').get(id, userId);
   if (!r) throw new Trade2Error(404, 'Position introuvable.');
