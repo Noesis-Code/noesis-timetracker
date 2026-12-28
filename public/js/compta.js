@@ -517,6 +517,7 @@
     });
     m.body.appendChild(pay); m.body.appendChild(pm);
   }
+  TMT.comptaFichiers = { importBtn: importBtn, prepare: prepareFile, fileRow: fileRow, sizeLabel: sizeLabel }; // réutilisé par compta-factures.js (pièce jointe d'une facture ou soumission, T15) : mêmes composants que les justificatifs
   TMT.comptaPaiements = { block: paymentsBlock }; // réutilisé par compta-factures.js (détail d'une facture)
 
   function openDetail(e, note) {

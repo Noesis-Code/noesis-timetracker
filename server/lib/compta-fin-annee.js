@@ -1,10 +1,11 @@
 // Comptabilité, T13 : dossier de fin d'année (lecture seule, rien de journalisé, aucun envoi à un tiers, aucune dépendance, pas de ZIP).
-// HTML imprimable (« Enregistrer en PDF » du navigateur) ou CSV multi-sections : page de garde, journal de l'année, résultats, bilan au 31 déc., rapport TPS/TVQ, soldes d'ouverture de l'année suivante, index des justificatifs
+// HTML imprimable (« Enregistrer en PDF » du navigateur) ou CSV multi-sections : page de garde, journal de l'année, résultats, bilan au 31 déc., rapport TPS/TVQ, soldes d'ouverture de l'année suivante, index des justificatifs et des pièces jointes des documents (T15)
 // (nom, saisie liée, date, taille, lien de lecture individuel ; les fichiers eux-mêmes ne sont PAS incorporés). Traitement à valider par un comptable : aucun texte légal ni avis n'est produit ici.
 const db = require('../db');
 const c = require('./compta');
 const x = require('./compta-export');
 const cl = require('./compta-cloture');
+const df = require('./compta-docfiles'); // T15 : pièces jointes des factures et soumissions (sans contenu)
 
 const MENTION = 'Traitement à valider par un comptable.';
 const kb = (n) => (n < 1024 ? n + ' o' : (n / 1024).toFixed(1).replace('.', ',') + ' Ko');
@@ -24,6 +25,7 @@ function build(userId, aid, year) {
   const receipts = receiptsOf(userId, aid, year);
   const rrows = [['Nom du fichier', 'Saisie liée', 'Date de la saisie', 'Taille', 'Lien de lecture']];
   receipts.forEach((f) => rrows.push([f.fileName, f.label, f.date, kb(f.size), linkOf(aid, f.id)]));
+  df.yearIndex(userId, aid, year).forEach((f) => rrows.push([f.fileName, (f.kind === 'inv' ? 'Facture ' : 'Soumission ') + (f.number || '(brouillon)'), f.date, kb(f.size), '/api/compta/documents/' + f.docId + '/fichier?activityId=' + aid])); // T15 : pièce jointe d'un document, index seulement
   const cover = [['Activité', name], ['Année (exercice)', String(year)], ['Statut', act ? 'Exercice clôturé le ' + act.closedAt.slice(0, 10) : 'Exercice non clôturé'], ['Mention', MENTION]];
   return {
     name, closed: !!act, cover,

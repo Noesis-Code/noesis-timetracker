@@ -137,6 +137,9 @@ const lineTotal = (qtyMilli, unit) => Math.floor((qtyMilli * unit * 2 + 1000) / 
 // T09 : notes de crédit ACTIVES (non annulées) d'une facture : total TTC cumulé et nombre. Sans note : { total: 0, count: 0 } (aucune sortie ne change).
 const creditSum = (userId, aid, invoiceId) => db.prepare('SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS count FROM compta_credit_notes WHERE userId = ? AND activityId = ? AND invoiceId = ? AND status = ?').get(userId, aid, invoiceId, 'emise');
 c.setCreditHook((userId, aid, entryId) => db.prepare('SELECT COALESCE(SUM(n.total), 0) AS t FROM compta_credit_notes n JOIN compta_docs d ON d.id = n.invoiceId WHERE d.entryId = ? AND n.userId = ? AND n.activityId = ? AND n.status = ?').get(entryId, userId, aid, 'emise').t);
+// T15 : pièce jointe du document (compta-docfiles.js) : le champ `attachment` ({ fileName, mimeType, size }) n'existe que s'il y a un fichier, donc aucune sortie ne change sans pièce jointe.
+let attachHook = () => null;
+const setAttachHook = (fn) => { attachHook = fn; };
 function docView(d, detail) {
   const cl = db.prepare('SELECT name FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, d.userId, d.activityId);
   const lines = db.prepare('SELECT description, qtyMilli, unitCents FROM compta_doc_lines WHERE docId = ? ORDER BY pos').all(d.id)
@@ -153,6 +156,8 @@ function docView(d, detail) {
   } else if (d.kind === 'quo' && d.status === 'envoyee' && d.dueDate < c.today()) status = 'expiree';
   const out = { id: d.id, kind: d.kind, number: d.number, status, stored: d.status, clientId: d.clientId, clientName: cl ? cl.name : '', date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes,
     lines, subtotal, tps: t.tps, tvq: t.tvq, total: t.total, paidOn, entryId: d.entryId, sourceId: d.sourceId, invoiceId: d.invoiceId, recurrente: d.recurrenteId != null };
+  const att = attachHook(d);
+  if (att) out.attachment = att;
   return extras ? Object.assign(out, extras) : out; // paidAmount, balance, payments : seulement avec un paiement partiel ou plusieurs paiements (ou en détail)
 }
 function loadDoc(userId, aid, id, kind) {
@@ -362,4 +367,4 @@ function printPage(userId, aid, id, kind) {
 }
 
 module.exports = { getBiz, setBiz, listClients, createClient, updateClient, deleteClient, listDocs, createDoc, updateInvoice, updateQuote, deleteDraft, issue, markPaid, cancelInvoice, dayReport,
-  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES, creditSum, loadClient, esc, nl };
+  setQuoteStatus, quoteToInvoice, reminder, printPage, loadDoc, docView, insertDoc, lineTotal, dateFr, money, MAX_LINES, creditSum, loadClient, esc, nl, setAttachHook };
