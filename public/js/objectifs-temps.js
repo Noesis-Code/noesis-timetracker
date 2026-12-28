@@ -534,7 +534,7 @@
     }
     if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
-    if (CH && revAny()) o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span } });
+    if (CH && revAny()) o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span }, hs: Math.max(8, Math.min(44, pxD * (st.scale === 'J' ? (pxD > 12 ? 1 : 30.4) : 28))) });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite
       var cd = Math.round(dayAt(cl(st.cross.x, pL, xR))), cxp = pos(cd), cyp = cl(st.cross.y, yTop, Lc), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
       var dl = new Date((st.today + cd) * DAY).toLocaleDateString(lg, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }), dw = dl.length * 6 + 14, dx = cl(cxp, pL + dw / 2, W - dw / 2);
@@ -687,7 +687,7 @@
   }
   function bindPill() { // une seule mesure (Chrono) : la bulle ne se glisse plus, un toucher ouvre la feuille
     pill.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
-    pill.addEventListener('click', function () { if (revM() && (rv().edit || revDirty())) { revCommit(); return; } modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
+    pill.addEventListener('click', function () { if (revM() && revDirty()) { revCommit(); return; } modLibrary(); }); // un toucher ouvre directement la Bibliothèque des modèles
   }
   function setParam(v) {
     window.setTimeout(renderSeg, 0);
@@ -947,7 +947,7 @@
   }
   function modLoad() { return TMT.api('GET', '/api/objectifs/modeles').then(function (d) { st.modeles = Array.isArray(d) ? d : []; }).catch(function () { st.modeles = st.modeles || []; }).then(scRevert); }
   // ---------- Scénarios de revenu (27 déc. 2026) : le modèle fournit des lignes (une par source, ou une par scénario) au moteur existant ; ce bloc n'ajoute que les cibles, les noms au bout des lignes et les points glissables ----------
-  var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revDrag = null, revTm = 0, lastTap = null;
+  var RVU = TMT.revenu, REV_GRIS = 'var(--text-light)', REV_TIRETS = ['', '6 4', '2 4', '8 3 2 3'], revEl = null, revDrag = null, revTm = 0;
   function rv() { return st.rev || (st.rev = { sc: 0, src: null }); }
   function revL() { return (st.model || []).filter(function (m) { return m.donnees && m.donnees.revenu; }); } // les modèles de revenu choisis dans la Bibliothèque
   function revAny() { return revL().length > 0; }
@@ -992,21 +992,27 @@
       var yy = c.yS(last.v[k] || 0); if (yy < c.yT || yy > c.Lc) return;
       o += '<text x="' + (c.xR - 4) + '" y="' + (yy - 6) + '" style="fill:' + esc(Lk.L.color || '') + '" font-size="10" text-anchor="end">' + esc(Lk.L.lab) + '</text>';
     });
-    var x = r && rv().edit ? revSrc() : null;
-    if (x && x.f) { var pe = rv().pend, hj = pe ? pe.j : (rv().hj || st.today + Math.round(8 * 30.4375)), hv = pe ? pe.V : RVU.valeur(r, x, hj, td); o += '<line x1="' + c.pos(hj - td) + '" y1="' + c.yS(hv) + '" x2="' + c.pos(hj - td) + '" y2="' + c.yS(0) + '" style="stroke:' + esc(revCol(x)) + '" stroke-dasharray="3 4" opacity=".6"/><circle cx="' + c.pos(hj - td) + '" cy="' + c.yS(hv) + '" r="8" style="fill:' + esc(revCol(x)) + '" stroke-width="2" class="otRevPt"/><circle data-h="f" cx="' + c.pos(hj - td) + '" cy="' + c.yS(hv) + '" r="24" fill="transparent" style="cursor:grab"/>'; }
-    if (x && !x.f) revGrille(c).forEach(function (h) { o += '<circle cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="7" style="fill:' + esc(revCol(x)) + '" stroke-width="2" class="otRevPt"/><circle data-h="' + h.j + '" cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="22" fill="transparent" style="cursor:grab"/>'; });
+    var x = r ? revSrc() : null, col = x ? esc(revCol(x)) : '';
+    if (x && x.f) { var G = revGrille(c), pe = rv().pend; revAxe = G.map(function (h) { return h.d; }); G.forEach(function (h) { var sp = Math.max(8, Math.min(22, c.hs / 2)); o += '<circle cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="6" style="fill:' + col + '" stroke-width="2" class="otRevPt"/><circle data-h="f' + h.j + '" cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="' + sp + '" fill="transparent" style="cursor:grab"/>'; }); if (pe) o += '<line x1="' + c.pos(pe.j - td) + '" y1="' + c.yS(pe.V) + '" x2="' + c.pos(pe.j - td) + '" y2="' + c.yS(0) + '" style="stroke:' + col + '" stroke-dasharray="3 4" opacity=".6"/><circle cx="' + c.pos(pe.j - td) + '" cy="' + c.yS(pe.V) + '" r="9" style="fill:' + col + '" stroke-width="2" class="otRevPt"/>'; }
+    if (x && !x.f) { var G2 = revGrille(c); revAxe = G2.map(function (h) { return h.d; }); G2.forEach(function (h) { o += '<circle cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="7" style="fill:' + col + '" stroke-width="2" class="otRevPt"/><circle data-h="' + h.j + '" cx="' + c.pos(h.d) + '" cy="' + c.yS(h.v) + '" r="' + Math.max(8, Math.min(22, c.hs / 2)) + '" fill="transparent" style="cursor:grab"/>'; }); }
     return o;
   }
-  function revGrille(c) { // les points de la source choisie : le pas suit le zoom horizontal (trimestres, mois, semaines) ; ses points enregistrés restent toujours visibles
-    var x = revSrc(), r = revD(), td = st.today, pas = RVU.pasZoom(c.span), lo = Math.max(0, Math.floor(c.tr - c.span)), hi = Math.ceil(c.tr), out = [], seen = {};
-    (x.pts || []).forEach(function (p) { var d = p[0] - td; if (d >= lo - pas && d <= hi + pas) { out.push({ j: p[0], d: d, v: p[1] }); seen[d] = 1; } });
-    for (var d = Math.ceil(lo / pas) * pas; d <= hi && out.length < 80; d += pas) { var near = false; (x.pts || []).forEach(function (p) { if (Math.abs(p[0] - td - d) < pas / 2) near = true; }); if (!near) out.push({ j: td + d, d: d, v: RVU.valeur(r, x, td + d, td) }); }
+  var revAxe = [];
+  function revGrille(c) { // UN point par graduation visible de l'axe X (années, périodes P, mois ou jours selon le zoom et la fréquence : mêmes seuils que l'axe) ; ses points enregistrés restent aussi visibles
+    var x = revSrc(), r = revD(), td = st.today, pxD = geo.Lm / c.span, lo = c.tr - c.span, hi = c.tr, ds = [], out = [], seen = {}, y, k, i, y0 = new Date((td + Math.floor(lo)) * DAY).getUTCFullYear() - 1, y1 = new Date((td + Math.ceil(hi)) * DAY).getUTCFullYear() + 1;
+    if (st.scale === 'J' && pxD > 12) { for (i = Math.floor(lo); i <= hi && ds.length < 80; i++) ds.push(i); }
+    else if (st.scale === 'J' && 30 * pxD > 24) { var mt = new Date((td + Math.floor(lo) - 31) * DAY); mt = Date.UTC(mt.getUTCFullYear(), mt.getUTCMonth(), 1); for (i = 0; i < 120 && mt <= (td + hi + 31) * DAY; i++) { var md = new Date(mt); ds.push(offOf(mt)); mt = Date.UTC(md.getUTCFullYear(), md.getUTCMonth() + 1, 1); } }
+    else if (st.scale !== 'J' && 28 * pxD > 14) { for (y = y0; y <= y1; y++) for (k = 0; k < 13; k++) ds.push(offOf(anchor(y)) + k * 28); }
+    else { for (y = y0; y <= y1; y++) ds.push(offOf(anchor(y))); }
+    ds.filter(function (d) { return d >= lo && d <= hi && d >= 0; }).forEach(function (d) { out.push({ j: td + d, d: d, v: RVU.valeur(r, x, td + d, td) }); seen[d] = 1; });
+    if (!x.f) (x.pts || []).forEach(function (p) { var d = p[0] - td; if (!seen[d] && d >= lo && d <= hi) out.push({ j: p[0], d: d, v: p[1] }); });
     return out;
   }
-  function revDragStart(h) { if (!rv().edit) return false; var x = revSrc(); if (!x) return false; if (x.f) { if (h !== 'f') return false; revDrag = { f: 1 }; st.vfix = st.vfix || geoV * 1.0; return true; } var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
+  function revDragStart(h) { var x = revSrc(); if (!x || !revM()) return false; if (x.f) { if (String(h).charAt(0) !== 'f') return false; revDrag = { f: 1, g: revDrag && revDrag.g || null }; st.vfix = st.vfix || geoV * 1.0; return true; } var j = parseInt(h, 10); if (!isFinite(j)) return false; var an = (x.pts || []).some(function (p) { return p[0] === j; }); revDrag = { x: x, cur: an ? j : null }; st.vfix = st.vfix || geoV * 1.0; return true; }
   function revDragMove(px, py) {
-    if (!revDrag) return; var pas = RVU.pasZoom(Math.exp(st.ls)), d = Math.max(0, Math.round(dayAt(px) / pas) * pas), v = (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd;
-    if (revDrag.f) { rv().pend = { j: st.today + Math.round(Math.round(d / 30.4375) * 30.4375), V: Math.round(v / 10) * 10 }; revTouch(false); return; } // formule : le point suit le doigt, rien ne change avant la réponse
+    if (!revDrag) return; var dj0 = dayAt(px), d = null, v = (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd;
+    revAxe.forEach(function (q) { if (d == null || Math.abs(q - dj0) < Math.abs(d - dj0)) d = q; }); if (d == null) d = Math.max(0, Math.round(dj0)); // l'abscisse se cale sur la graduation de l'axe la plus proche
+    if (revDrag.f) { var dj = dayAt(px), bj = null; revAxe.forEach(function (q) { if (bj == null || Math.abs(q - dj) < Math.abs(bj - dj)) bj = q; }); if (bj == null) bj = Math.max(0, Math.round(dj)); rv().pend = { j: st.today + bj, V: Math.round(v / 10) * 10 }; revTouch(false); return; } // formule : le point suit le doigt, rien ne change avant la réponse
     RVU.poser(revDrag.x, revDrag.cur, st.today + d, v); revDrag.cur = st.today + d; revTouch(false);
   }
   function revDragEnd() { if (!revDrag) return; var f = revDrag.f; revDrag = null; revTouch(true); if (f && rv().pend) revAsk(); else revPanel(); }
@@ -1023,22 +1029,22 @@
   function revPick(x, y) { // toucher une ligne la choisit ; le panneau se déroule en dessous
     if (!revM() || st.cstyle === 'B') return false;
     var best = null, bd = 22; chLines.forEach(function (L) { for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((x - a[0]) * dx + (y - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)); if (d < bd) { bd = d; best = L.id; } } });
-    if (best == null) { if (rv().edit && !revDirty()) { rv().edit = false; revBtn(); kick(); } return false; } var now = Date.now(), dbl = lastTap && now - lastTap.t < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30; lastTap = { t: now, x: x, y: y }; rv().src = best; if (dbl) rv().edit = true; revTouch(true); revPanel(); return true; // double-tap sur une ligne : mode modification (les points deviennent glissables)
+    if (best == null) return false; rv().src = best; revTouch(true); revPanel(); return true; // toucher une ligne la choisit ; les points de la source choisie sont toujours visibles et glissables (aucun mode caché, aucun double-tap)
   }
   function revTouch(final) { var m = revM(); if (!m) return; if (final) prepare(); else lanes = buildLanes(false).lanes; kick(); revBtn(); } // pendant un geste l'échelle verticale reste figée ; au relâchement elle se recalcule
   function revSaveNow(m) { window.clearTimeout(revTm); revTm = window.setTimeout(function () { if (m.sav) { revSaveNow(m); return; } m.sav = 1; TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), { nom: m.nom, donnees: { variables: [], revenu: m.donnees.revenu } }).then(function (res) { if (res && res.id && !m.id) m.id = res.id; if (m.id) { st.modeles = st.modeles || []; var cp = JSON.parse(JSON.stringify({ id: m.id, nom: m.nom, donnees: m.donnees })), k = -1; st.modeles.forEach(function (z, i) { if (z.id === m.id) k = i; }); if (k >= 0) st.modeles[k] = Object.assign({}, st.modeles[k], cp); else st.modeles.push(cp); } }).catch(function () { /* l'écran garde la version locale */ }).then(function () { m.sav = 0; }); }, 50); }
   function revNew() { closeAll(); var n = (st.modeles || []).filter(function (z) { return z.donnees && z.donnees.revenu; }).length + 1; st.rev = { sc: 0, src: null }; var rr = RVU.vide(), td = st.today; rr.scenarios[0].sources.push({ id: 'x1', nom: '', act: null, pts: [[td, 100], [td + 365, 100]] }); (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); scPut({ id: null, nom: tr('Revenu') + ' ' + n, donnees: { variables: [], revenu: rr } }); kick(); }
-  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); rv().edit = false; } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
+  function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
   function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu]); }
   function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
   function revDirty() { var m = revM(); return !!m && st.revSnap != null && revSnapOf(m) !== st.revSnap; }
   function revBtn() { // pendant une modification, « Bibliothèque » devient « Enregistrer » (R35 : grisé tant que rien n'a changé, violet dès le premier changement)
-    if (!pill) return; var on = !!revM() && (rv().edit || revDirty()), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
+    if (!pill) return; var on = !!revM() && revDirty(), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
     if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
     if (disc && disc.open && disc.page === 2 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !revDirty()); }
   }
-  function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); rv().edit = false; revSaveNow(m); revBtn(); kick(); }
-  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, edit: function (on) { rv().edit = on; revBtn(); }, hh: function () { return hh; } });
+  function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); revSaveNow(m); revBtn(); kick(); }
+  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
   function modUnit() { if (revAny()) return revUnit() + ' / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }

@@ -40,7 +40,7 @@ ok(!/otZone/.test(src) && !/zone\(k/.test(src), 'plus de zones translucides ni d
 ok(/if \(md\.revenu\) \{ if \(m === revL\(\)\[0\]\) revenuInto\(by\)/.test(corps('modelInto')), 'un modèle de revenu fournit ses lignes par revenuInto() au moteur existant');
 ok(/function revenuInto\(by\)/.test(src) && !/<polyline/.test(corps('revenuInto')) && !/innerHTML/.test(corps('revenuInto')), 'revenuInto ne dessine rien : il remplit des séries');
 ok(/revDragStart\(hd\)/.test(corps('bindGestures')) && /mode === 'pt'/.test(corps('bindGestures')), 'glisser un point : branché dans les gestes du graphique (pas de second mécanisme)');
-ok(/RVU\.pasZoom\(c\.span\)/.test(corps('revGrille')) && /span: span/.test(src), 'le pas des points suit le zoom horizontal du graphique');
+ok(/geo\.Lm \/ c\.span/.test(corps('revGrille')) && /anchor\(y\)/.test(corps('revGrille')) && /span: span/.test(src), 'UN point par graduation visible de l\'axe X (années, périodes, mois, jours selon le zoom)');
 ok(/revPick\(x, y\)/.test(corps('tapAt')), 'toucher une ligne : même fonction tapAt');
 ok(/revCibleMax\(\)/.test(src), 'les cibles entrent dans l\'échelle verticale');
 const R = require('../public/js/revenu.js');
@@ -56,9 +56,9 @@ const net = R.nettoyer({ scenarios: [{ id: 'a', nom: 'X', sources: [{ id: 'q', n
 ok(net.scenarios[0].sources[0].pts.length === 1 && net.cibles.length === 1 && net.vars['1'].clients === 1000, 'nettoyer : formes invalides retirées, valeurs bornées');
 // 6. modification sur le graphique lui-même (27 déc. 2026) : pas de réglages sous le graphique, double-tap = modification, « Bibliothèque » devient « Enregistrer », valeurs négatives
 ok(!/otRev hidden'\); frame\.appendChild/.test(src), 'aucun panneau de réglages sous le graphique');
-ok(/lastTap && now - lastTap\.t < 350/.test(corps('revPick')) && /if \(dbl\) rv\(\)\.edit = true/.test(corps('revPick')), 'double-tap sur une ligne = mode modification');
-ok(/if \(!rv\(\)\.edit\) return false/.test(corps('revDragStart')), 'les points ne se glissent qu\'en mode modification');
-ok(/pill\.addEventListener\('click', function \(\) \{ if \(revM\(\) && \(rv\(\)\.edit \|\| revDirty\(\)\)\) \{ revCommit\(\)/.test(src) && /cmpBtnInactif', on && !revDirty\(\)/.test(corps('revBtn')), 'le bouton Bibliothèque devient Enregistrer (grisé tant que rien n\'a changé) et enregistre');
+ok(!/dbl/.test(corps('revPick')) && !/rv\(\)\.edit/.test(src), 'aucun mode caché ni double-tap : les points sont toujours visibles et glissables');
+ok(!/edit/.test(corps('revDragStart')) && /revAxe\.forEach/.test(corps('revDragMove')), 'les points se glissent directement et se calent sur la graduation de l\'axe');
+ok(/pill\.addEventListener\('click', function \(\) \{ if \(revM\(\) && revDirty\(\)\) \{ revCommit\(\)/.test(src) && /cmpBtnInactif', on && !revDirty\(\)/.test(corps('revBtn')), 'le bouton Bibliothèque devient Enregistrer dès le premier changement et enregistre');
 ok(/function revDiscard\(\)/.test(src) && /revDiscard\(\); st\.revSnapM = null; closeSheet/.test(src), 'sans enregistrer, rien n\'est gardé');
 ok(/function pageEl\(p\)/.test(src) && /\['Réglages', 2\]/.test(src) && /t > \(revM\(\) \? 2 : 1\)/.test(src), 'les réglages du modèle sont la page voisine de la Discussion (même balayage, 3 pages)');
 ok(!/Math\.max\(0, \(\(v\.clients/.test(fs.readFileSync(require('path').join(__dirname, '../public/js/revenu.js'), 'utf8')), 'aucun plancher à 0 dans la formule');
