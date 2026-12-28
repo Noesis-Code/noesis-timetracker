@@ -12,7 +12,7 @@ const MAX_BYTES = 1000000;
 const MAX_LINES = 2000;
 const PREVIEW_ROWS = 50, PREVIEW_ERRORS = 100;
 const MAX_POSITIONS = 500, MAX_PURCHASES = 1000; // mêmes plafonds que index.js
-const HEADER = 'symbole;quantité;prix;devise;date d’achat;type de compte;secteur';
+const HEADER = 'symbole;quantité;prix;devise;date d’achat;type de compte;secteur;pays';
 const RATE = { preview: { max: 60, windowMs: 3600e3 }, commit: { max: 20, windowMs: 3600e3 } };
 const hits = new Map();
 function limited(userId, kind, now = Date.now()) {
@@ -32,7 +32,8 @@ const COLS = {
   currency: ['devise', 'currency'],
   date: ['date d achat', 'date achat', 'date', 'purchase date'],
   account: ['type de compte', 'compte', 'account', 'account type', 'type compte'],
-  sector: ['secteur', 'sector']
+  sector: ['secteur', 'sector'],
+  country: ['pays', 'country']
 };
 const REQUIRED = ['symbol', 'quantity', 'price', 'currency', 'date', 'account'];
 const LABEL = { symbol: 'symbole', quantity: 'quantité', price: 'prix', currency: 'devise', date: 'date d’achat', account: 'type de compte' };
@@ -110,12 +111,14 @@ async function analyze(userId, text, now) {
     if (!account) err(L, 'Type de compte inconnu (' + t2.ACCOUNT_TYPES.join(', ') + ').');
     const sector = c('sector');
     if (sector && (sector.length > 40 || !t2.noCtl(sector))) err(L, 'Secteur invalide (40 caractères au plus).');
+    const country = c('country');
+    if (country && (country.length < 2 || country.length > 40 || !t2.noCtl(country))) err(L, 'Pays invalide (2 à 40 caractères).');
     if (errors.length > before) continue;
     let rt = 1;
     if (cur === 'USD') { if (rateFail) continue; rt = rate.at(date) || rate.rate; }
     const priceCents = Math.round(price * rt * 100);
     if (!Number.isInteger(priceCents) || priceCents <= 0 || priceCents > t2.MAX_CENTS) { err(L, 'Prix invalide.'); continue; }
-    rows.push({ line: L, symbol, accountType: account, currency: cur, quantity: qty, priceCents, date, sector: sector || null });
+    rows.push({ line: L, symbol, accountType: account, currency: cur, quantity: qty, priceCents, date, sector: sector || null, country: country || null });
   }
 
   // Positions existantes du compte, groupes du fichier, doublons (même compte, symbole, date, quantité, prix) : chaque achat déjà présent n'absorbe qu'UNE ligne.
@@ -165,12 +168,14 @@ async function commit(userId, text, now) {
   if (!a.purchases) throw new Trade2Error(422, 'Tout est déjà enregistré : rien à importer.', 'import_nothing');
   const sectors = new Map();
   for (const r of a.rows) if (r.sector && !sectors.has(r.accountType + '|' + r.symbol)) sectors.set(r.accountType + '|' + r.symbol, r.sector);
+  const countries = new Map();
+  for (const r of a.rows) if (r.country && !countries.has(r.accountType + '|' + r.symbol)) countries.set(r.accountType + '|' + r.symbol, r.country);
   t2.tx(() => t2.bulk(userId, () => {
     for (const r of a.rows) {
       if (r.status !== 'new') continue;
       let p = db.prepare('SELECT id FROM trade2_positions WHERE userId = ? AND symbol = ? AND accountType = ?').get(userId, r.symbol, r.accountType);
       if (!p) {
-        const made = t2.addPosition(userId, { symbol: r.symbol, sector: sectors.get(r.accountType + '|' + r.symbol), accountType: r.accountType }, 'manuel', now);
+        const made = t2.addPosition(userId, { symbol: r.symbol, sector: sectors.get(r.accountType + '|' + r.symbol), country: countries.get(r.accountType + '|' + r.symbol), accountType: r.accountType }, 'manuel', now);
         if (r.currency === 'USD') db.prepare('UPDATE trade2_positions SET originCurrency = ? WHERE id = ? AND userId = ?').run('USD', made.id, userId);
         p = { id: made.id };
       }
