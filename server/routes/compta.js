@@ -129,12 +129,18 @@ router.patch('/compta/accounts/:number', (req, res) => {
 
 router.post('/compta/entries', (req, res) => {
   const b = req.body || {};
-  if (!['ach', 'chg', 'enc'].includes(b.type)) return bad(res, 'Type de saisie invalide.');
+  if (!['ach', 'chg', 'enc', 'bdj'].includes(b.type)) return bad(res, 'Type de saisie invalide.');
   if (!c.isDate(b.date)) return bad(res, 'Date invalide.');
   if (b.type === 'enc') {
     if (!cents(b.card) || !cents(b.cash)) return bad(res, 'Montants invalides.');
     if (b.card + b.cash <= 0) return bad(res, 'Indiquez un montant encaissé.');
     return handle(res, () => c.createEntry(req.userId, req.aid, { type: 'enc', date: b.date, card: b.card, cash: b.cash }));
+  }
+  if (b.type === 'bdj') {
+    if (!cents(b.sales) || b.sales <= 0) return bad(res, 'Les ventes doivent être supérieures à 0.');
+    if (!cents(b.cash) || !cents(b.card)) return bad(res, 'Montants invalides.');
+    if (!c.TAX_MODES.includes(b.taxMode)) return bad(res, 'Taxes invalides.');
+    return handle(res, () => c.createEntry(req.userId, req.aid, { type: 'bdj', date: b.date, sales: b.sales, taxMode: b.taxMode, cash: b.cash, card: b.card }));
   }
   const supplier = text(b.supplier, 80);
   if (!supplier) return bad(res, 'Le fournisseur est obligatoire.');

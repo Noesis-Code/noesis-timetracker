@@ -382,6 +382,10 @@ function view(e, plan, detail) {
     cancelled: !!e.revDate, rev: e.revDate ? { date: e.revDate, by: e.revBy, entryId: e.revEntryId } : null, total, lines,
   };
   if (e.type === 'ach' || e.type === 'chg') { const st = payState(e.userId, e.activityId, e.id, total); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; out.tpsNo = e.tpsNo; out.tvqNo = e.tvqNo; out.dueDate = e.dueDate || e.date; out.supplierRef = e.supplierRef || ''; if (detail) out.receiptsLocked = isLocked(e.userId, e.activityId, e.date.slice(0, 7)); out.status = payableStatus(e, st); if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); }
+  if (e.type === 'bdj') { // T11 : montant = total TTC des ventes (ligne 1030), écart de caisse (positif = manque, négatif = excédent)
+    out.total = lines.filter((l) => l.account === '1030').reduce((s, l) => s + l.debit, 0);
+    const g = lines.filter((l) => l.account === '5200').reduce((s, l) => s + l.debit - l.credit, 0); out.cashGap = e.source === 'annulation' ? -g : g;
+  }
   if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total - creditHook(e.userId, e.activityId, e.id)); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
@@ -422,6 +426,7 @@ function createEntry(userId, aid, b) {
         [{ account: '1010', debit: b.card, credit: 0 }, { account: '1020', debit: b.cash, credit: 0 }, { account: '1030', debit: 0, credit: b.card + b.cash }]);
       return view(loadEntry(userId, aid, id));
     }
+    if (b.type === 'bdj') return createBilanJour(userId, aid, b);
     const t = taxes(b.amount, b.taxMode);
     const missing = (b.taxMode === 'tps' && !b.tpsNo) || (b.taxMode === 'tpstvq' && (!b.tpsNo || !b.tvqNo));
     const id = insertEntry(userId, aid, {
@@ -431,6 +436,29 @@ function createEntry(userId, aid, b) {
     if (b.paid) payEntry(userId, aid, id, b.date);
     return view(loadEntry(userId, aid, id));
   });
+}
+
+// ----- Bilan de fin de journée (T11, 28 déc. 2026) : ventes d'une journée NON facturées, type « bdj » (source « saisie » : annulable par écriture inverse comme toute saisie) -----
+// body : { date, sales (cents AVANT taxes, > 0), taxMode, cash, card (cents encaissés, ≥ 0) }. Taxes par taxes() (aucun taux ici). Écart de caisse = TTC − (comptant + carte) : positif = manque (D 5200), négatif = excédent (C 5200).
+// UNE écriture : D 1030 TTC / C 4000 ventes / C 2200 TPS / C 2210 TVQ, puis D 1010 carte, D 1020 comptant, D 5200 manque (ou C 5200 excédent) / C 1030 TTC : 1030 se solde à zéro. Une facture passe par 1100 / 4000, un bilan par 1030 / 4000 : aucun double compte.
+// Une journée = un bilan actif (409 « bilan_existe ») jusqu'à son annulation. Le coût des produits vendus et les pertes dépendent du stock (T18) : hors périmètre.
+function bilanActif(userId, aid, date) {
+  return db.prepare('SELECT id FROM compta_entries WHERE userId = ? AND activityId = ? AND type = ? AND source = ? AND date = ? AND revDate IS NULL LIMIT 1').get(userId, aid, 'bdj', 'saisie', date);
+}
+function createBilanJour(userId, aid, b) {
+  const ok = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_CENTS;
+  if (!ok(b.sales) || b.sales <= 0) fail(400, 'Les ventes doivent être supérieures à 0.');
+  if (!ok(b.cash) || !ok(b.card)) fail(400, 'Montants invalides.');
+  if (!TAX_MODES.includes(b.taxMode)) fail(400, 'Taxes invalides.');
+  if (b.cash + b.card <= 0) fail(400, 'Indiquez au moins un montant encaissé.');
+  const t = taxes(b.sales, b.taxMode), gap = t.total - (b.cash + b.card);
+  if (t.total > MAX_CENTS) fail(400, 'Ce montant est trop élevé.');
+  if (Math.abs(gap) > t.total) fail(400, 'L’écart de caisse ne peut pas dépasser le total des ventes taxes comprises : vérifiez les montants encaissés.', 'ecart_trop_grand');
+  if (bilanActif(userId, aid, b.date)) fail(409, 'Un bilan existe déjà pour cette journée : annulez-le avant d’en saisir un autre.', 'bilan_existe');
+  const id = insertEntry(userId, aid, { date: b.date, label: 'Bilan de fin de journée', source: 'saisie', type: 'bdj', taxMode: b.taxMode, receipt: 0 },
+    [{ account: '1030', debit: t.total, credit: 0 }, { account: '4000', debit: 0, credit: b.sales }, { account: '2200', debit: 0, credit: t.tps }, { account: '2210', debit: 0, credit: t.tvq },
+      { account: '1010', debit: b.card, credit: 0 }, { account: '1020', debit: b.cash, credit: 0 }, { account: '5200', debit: gap > 0 ? gap : 0, credit: gap < 0 ? -gap : 0 }, { account: '1030', debit: 0, credit: t.total }]);
+  return view(loadEntry(userId, aid, id));
 }
 
 // ----- Écriture manuelle (T03, 27 déc. 2026) : type « man », source « saisie » (donc annulable par écriture inverse comme toute saisie, jamais modifiée ni supprimée) -----
@@ -694,7 +722,7 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
@@ -702,7 +730,7 @@ function saisiesRows(userId, aid, r) {
   const rows = [['Date', 'Type', 'Libellé', 'Fournisseur', 'Compte', 'Montant avant taxes', 'TPS', 'TVQ', 'Total', 'Paiement', 'Facture', 'Statut']];
   entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
     const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
-    const side = sgn > 0 ? 'debit' : 'credit', tot = sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
+    const side = sgn > 0 ? 'debit' : 'credit', tot = e.type === 'bdj' ? sgn * e.total : sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
     const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
     rows.push([e.date, TYPE_FR[e.type] || e.type, e.label, e.supplier || '', inv && cat ? cat + ' ' + names[cat] : '', ht == null ? '' : dec(ht), inv ? dec(sgn * sumOf(e, '1300', side)) : '', inv ? dec(sgn * sumOf(e, '1310', side)) : '', dec(tot),
       inv && e.source === 'saisie' ? (e.paid ? 'Payée le ' + e.paidOn : e.paidAmount > 0 ? 'Partiellement payée (solde ' + dec(e.balance) + ')' : 'À payer') : '', inv && e.source === 'saisie' ? (e.receipt ? 'Jointe' : 'Absente') : '', e.source === 'annulation' ? 'Annulation' : e.cancelled ? 'Annulée' : 'Valide']);
@@ -731,7 +759,7 @@ function exportPage(userId, aid, r, title) {
     + '<h2>Résumé</h2><table>' + line('Ventes', s.sales) + line('Charges', s.expenses) + line(s.sales ? 'Résultat' : 'Résultat (ventes à venir)', s.sales ? s.result : 0) + line(s.taxesDue < 0 ? 'Taxes à recouvrer' : 'Taxes à remettre', Math.abs(s.taxesDue)) + '</table>'
     + '<h2>État des résultats</h2><table>' + res.revenue.concat(res.cogs, res.opex).map((l) => line(l.account + ' ' + l.name, l.amount)).join('') + line('Résultat', res.result) + '</table>'
     + '<h2>Saisies (' + es.length + ')</h2><table><tr><th>Date</th><th>Libellé</th><th class="n">Total</th></tr>'
-    + es.map((e) => '<tr' + (e.cancelled ? ' class="x"' : '') + '><td>' + esc(e.date) + '</td><td>' + esc(e.label) + '</td><td class="n">' + money(e.source === 'annulation' ? -e.lines.reduce((a, l) => a + l.debit, 0) : e.total) + '</td></tr>').join('') + '</table></body></html>';
+    + es.map((e) => '<tr' + (e.cancelled ? ' class="x"' : '') + '><td>' + esc(e.date) + '</td><td>' + esc(e.label) + '</td><td class="n">' + money(e.type === 'bdj' ? (e.source === 'annulation' ? -e.total : e.total) : e.source === 'annulation' ? -e.lines.reduce((a, l) => a + l.debit, 0) : e.total) + '</td></tr>').join('') + '</table></body></html>';
 }
 
 // Accès : l'activité doit être celle de l'utilisateur (membre) ET avoir la Comptabilité allumée. Sinon 403 (module éteint pour cette activité).
