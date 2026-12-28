@@ -162,6 +162,6 @@
     return b;
   }
 
-  TMT.capitalePatrimoine = { paint: paint, invalidate: function () { S.stale = true; }, initF: initF, fields: fields, valid: valid, body: body, physical: function (k) { return PURCHASE.indexOf(k) >= 0; } };
+  TMT.capitalePatrimoine = { paint: paint, invalidate: function () { S.stale = true; }, initF: initF, select: select, fields: fields, valid: valid, body: body, physical: function (k) { return PURCHASE.indexOf(k) >= 0; } };
   document.addEventListener('click', function () { if (S.menu) { S.menu = ''; if (TMT.patrimoine && TMT.patrimoine.repaint) TMT.patrimoine.repaint(); } });
 })();
