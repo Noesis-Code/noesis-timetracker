@@ -109,7 +109,7 @@ CREATE INDEX IF NOT EXISTS idx_compta_accounts_user ON compta_accounts(userId, a
 const ACCOUNTS = {
   '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1100': 'Comptes clients', '1200': 'Stocks de matières',
   '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre',
-  '3000': 'Capital', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse',
+  '3000': 'Capital', '3200': 'Bénéfices non répartis', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse',
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
   '2300': 'Avances d’actionnaire', '3100': 'Prélèvements du propriétaire', '3500': 'Dividendes déclarés', '6500': 'Salaires', // lot 8 : versements à soi (compta-versements.js)
 };
@@ -118,8 +118,8 @@ const CATEGORIES = { ach: ['1200', '6400'], chg: ['6100', '6200', '6300'] };
 // Comptes protégés (T02) : référencés en dur par le moteur (saisies, paiements, taxes, factures, versements, soumissions, budget, saisie rapide) ; ni masqués, ni renommés, ni renumérotés.
 // Le NOM est protégé aussi : les écrans, exports et libellés de journal les affichent tels quels. Seuls 6100, 6200 et 6300 (simples catégories de charge) restent renommables et masquables.
 //   1010 1020 1030 (saisies, encaissements) · 1100 (factures) · 1200 (achats) · 1300 1310 2200 2210 (taxes) · 2100 (fournisseurs) · 2300 3100 3500 6500 (versements à soi) · 3000 (capital)
-//   4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
-const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3500', '4000', '5000', '5100', '5200', '6400', '6500'];
+//   3200 (report du résultat à la clôture d'exercice, T13) · 4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
+const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500'];
 const ACCOUNT_TYPES = ['actif', 'passif', 'capitaux', 'revenu', 'charge'];
 const TYPE_OF_CLASS = { 1: 'actif', 2: 'passif', 3: 'capitaux', 4: 'revenu', 5: 'charge', 6: 'charge' };
 const MAX_CUSTOM_ACCOUNTS = 200;
@@ -552,6 +552,7 @@ function cancelOne(userId, aid, e) {
 function cancel(userId, aid, id) {
   return tx(() => {
     const e = loadEntry(userId, aid, id);
+    if (e.type === 'clo') fail(409, 'Une écriture de clôture ne s’annule que par la réouverture de l’exercice.', 'ecriture_cloture');
     if (e.type === 'vte') fail(409, 'Cette vente vient d’une facture : annulez la facture dans Facturation.', 'vente_facture');
     if (e.type === 'nc') fail(409, 'Cette écriture vient d’une note de crédit : annulez la note dans Facturation.', 'note_credit');
     if (e.type === 'ver') require('./capitale-versements').onCancel(userId, e.id); // annule aussi le revenu provisoire lié (refusé s'il est déjà réparti)
@@ -627,9 +628,10 @@ function journal(userId, aid, x) {
 }
 
 // Solde par compte pour la plage (toutes les écritures, originaux et inverses : une annulation s'annule d'elle-même).
-function balances(userId, aid, r) {
+// T13 : les écritures de clôture d'exercice (type « clo ») sont EXCLUES par défaut : tous les chiffres périodiques (ventes, charges, résultats, budget) restent ceux de l'exercice ; seul le bilan (withClo = true) les inclut, car il lit des soldes cumulés.
+function balances(userId, aid, r, withClo) {
   const rows = db.prepare(`SELECT l.account AS account, SUM(l.debit) AS d, SUM(l.credit) AS c FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId
-    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? GROUP BY l.account`).all(userId, aid, r.from, r.to);
+    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ?` + (withClo ? '' : " AND e.type <> 'clo'") + ' GROUP BY l.account').all(userId, aid, r.from, r.to);
   const m = {};
   rows.forEach((x) => { m[x.account] = { debit: x.d, credit: x.c }; });
   return m;
@@ -678,11 +680,11 @@ function results(userId, aid, x) {
 
 // ----- Bilan comptable (T05, 27 déc. 2026) : actif, passif et capitaux propres AU `date` inclus, lus dans le journal (même source de soldes que figures() / taxFigures : balances(), une annulation est neutralisée par son écriture inverse) -----
 // Actif = comptes 1xxx (débit − crédit) ; passif = 2xxx (crédit − débit) ; capitaux = 3xxx (crédit − débit : 3100 Prélèvements et 3500 Dividendes, à sens inverse, ressortent en NÉGATIF, donc en déduction)
-// + une ligne « Résultat cumulé » = produits 4xxx − charges 5xxx / 6xxx de TOUTES les écritures dont la date ≤ date (depuis le début de l'activité, années confondues : aucune clôture d'exercice n'existe encore, T13 la prévoit).
+// + une ligne « Résultat cumulé » = produits 4xxx − charges 5xxx / 6xxx de TOUTES les écritures dont la date ≤ date (depuis le début de l'activité, années confondues : après une clôture d'exercice (T13) l'écriture « clo » a soldé les produits et charges de l'année et reporté le résultat à 3200 : le résultat cumulé ne garde que les années non closes).
 // Seuls les comptes au solde non nul figurent (masqués compris) ; un solde anormal garde son signe. Date : toute date valide (2000 à 2100), future comprise (elle montre alors le journal déjà daté jusque-là). equilibre = actif − (passif + capitaux) : 0 si le journal est équilibré.
 function balanceSheet(userId, aid, date) {
   if (!isDate(date)) fail(400, 'Date invalide (AAAA-MM-JJ).');
-  const m = balances(userId, aid, { from: '0000-01-01', to: date }), names = planOf(userId, aid).names;
+  const m = balances(userId, aid, { from: '0000-01-01', to: date }, true), names = planOf(userId, aid).names;
   const section = (pre, side, extra) => {
     const lines = Object.keys(m).filter((a) => a[0] === pre && net(m, a, side) !== 0).sort().map((a) => ({ account: a, name: names[a] || a, amount: net(m, a, side) }));
     if (extra && extra.amount !== 0) lines.push(extra);
@@ -722,13 +724,13 @@ const cell = (v) => {
 };
 const dec = (c) => { const a = Math.abs(c); return (c < 0 ? '-' : '') + Math.floor(a / 100) + ',' + String(a % 100).padStart(2, '0'); }; // 1234,56 : virgule décimale, sans espace ni symbole
 const csv = (rows) => '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
-const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée' };
+const TYPE_FR = { ach: 'Achat', chg: 'Charge', enc: 'Encaissement', pay: 'Paiement', vte: 'Vente', ver: 'Versement à soi', man: 'Écriture manuelle', ouv: 'Soldes de départ', nc: 'Note de crédit', bdj: 'Bilan de fin de journée', clo: 'Clôture d’exercice' };
 function sumOf(e, a, side) { return e.lines.filter((l) => l.account === a).reduce((s, l) => s + l[side], 0); }
 
 function saisiesRows(userId, aid, r) {
   const names = planOf(userId, aid).names;
   const rows = [['Date', 'Type', 'Libellé', 'Fournisseur', 'Compte', 'Montant avant taxes', 'TPS', 'TVQ', 'Total', 'Paiement', 'Facture', 'Statut']];
-  entriesIn(userId, aid, r).filter((e) => e.type !== 'pay').forEach((e) => {
+  entriesIn(userId, aid, r).filter((e) => e.type !== 'pay' && e.type !== 'clo').forEach((e) => {
     const sgn = e.source === 'annulation' ? -1 : 1, inv = e.type === 'ach' || e.type === 'chg';
     const side = sgn > 0 ? 'debit' : 'credit', tot = e.type === 'bdj' ? sgn * e.total : sgn > 0 ? e.total : -e.lines.reduce((s, l) => s + l.debit, 0);
     const cat = e.category || ((e.lines.find((l) => !['1300', '1310', '2100', '1010', '1020', '1030'].includes(l.account)) || {}).account), ht = inv ? sgn * sumOf(e, cat, side) : null; // une annulation n'a pas de catégorie propre : on la lit sur la ligne de charge inversée
@@ -750,7 +752,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&'
 // Page HTML sobre pour « Enregistrer en PDF » du navigateur (aucune bibliothèque PDF installée, aucune dépendance ajoutée). Aucun script, aucune ressource externe.
 function exportPage(userId, aid, r, title) {
   const s = figures(userId, aid, r), res = results(userId, aid, r), money = (c) => (c < 0 ? '−' : '') + (Math.abs(c) / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
-  const es = entriesIn(userId, aid, r).filter((e) => e.type !== 'pay');
+  const es = entriesIn(userId, aid, r).filter((e) => e.type !== 'pay' && e.type !== 'clo');
   const line = (l, a) => '<tr><td>' + esc(l) + '</td><td class="n">' + money(a) + '</td></tr>';
   return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>'
     + '<style>body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:24px auto;max-width:760px;padding:0 16px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:24px 0 8px}p{margin:4px 0;color:#444}'
@@ -769,4 +771,4 @@ function activityAllowed(userId, aid) {
 }
 
 module.exports = { activityAllowed, ACCOUNTS, CATEGORIES, PROTECTED, planOf, categoriesOf, accountsList, addAccount, updateAccount, TAX_MODES, MAX_CENTS, ComptaError, taxes, isMonth, isDate, today, createEntry, createManual, createOpening, getOpening, listAchats, achat, entryDetail, pay, cancel, cancelPayment, setLock, lockState, journal, summary, taxReport, results, balanceSheet, GRANS, rangeOf, prevRange, parseQuick, quickEntry, exportSaisies, exportJournal, exportPage, saisiesRows, journalRows, csv, dec, esc, figures, putReceipt, getReceipt, deleteReceipt, addReceipt, listReceipts, getReceiptById, replaceReceiptById, deleteReceiptById, MAX_RECEIPTS, RECEIPT_TYPES,
-  setCreditHook, tx, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)
+  setCreditHook, tx, balances, net, insertEntry, assertOpen, isLocked, cancelOne, activePayment, activePayments, payState, payExtras, wantsExtras, payAmount, loadEntry, view, fail }; // partagés avec compta-factures.js (facturation aux clients)

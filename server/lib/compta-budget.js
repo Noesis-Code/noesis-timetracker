@@ -48,7 +48,7 @@ const dayOf = (instant) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America
 // Solde net par mois et par compte : { 'AAAA-MM': { compte: { debit, credit } } } (originaux et inverses, une annulation s'annule d'elle-même, comme compta.js).
 function monthlyBalances(userId, aid, from, to) {
   const rows = db.prepare(`SELECT substr(e.date, 1, 7) AS m, l.account AS account, SUM(l.debit) AS d, SUM(l.credit) AS c FROM compta_lines l JOIN compta_entries e ON e.id = l.entryId
-    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? GROUP BY m, l.account`).all(userId, aid, from, to);
+    WHERE e.userId = ? AND e.activityId = ? AND e.date >= ? AND e.date <= ? AND e.type <> 'clo' GROUP BY m, l.account`).all(userId, aid, from, to); // T13 : jamais l'écriture de clôture d'exercice
   const out = {};
   rows.forEach((r) => { (out[r.m] = out[r.m] || {})[r.account] = { debit: r.d, credit: r.c }; });
   return out;
@@ -59,7 +59,7 @@ function amountOf(bal, month, account) {
   return account[0] === '4' ? x.credit - x.debit : x.debit - x.credit;
 }
 function firstMonth(userId, aid) {
-  const r = db.prepare('SELECT MIN(date) AS d FROM compta_entries WHERE userId = ? AND activityId = ? AND type != \'ouv\'').get(userId, aid);
+  const r = db.prepare('SELECT MIN(date) AS d FROM compta_entries WHERE userId = ? AND activityId = ? AND type NOT IN (\'ouv\', \'clo\')').get(userId, aid);
   return r && r.d ? r.d.slice(0, 7) : null;
 }
 // Les trois mois complets qui précèdent `month`, sans remonter avant le premier mois de saisies : { months, n }.

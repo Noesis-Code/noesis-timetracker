@@ -95,4 +95,4 @@ function htmlOf(ids, userId, aid, r) {
     + '<p class="noprint">Pour enregistrer en PDF : Imprimer, puis « Enregistrer en PDF ».</p>' + sections + '</body></html>';
 }
 
-module.exports = { PAGE_IDS, parsePages, csvOf, htmlOf };
+module.exports = { PAGE_IDS, parsePages, csvOf, htmlOf, rowsOf }; // rowsOf : réutilisé par le dossier de fin d'année (compta-fin-annee.js, T13)
