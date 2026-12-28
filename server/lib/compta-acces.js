@@ -71,10 +71,4 @@ function leave(viewerUserId, aid) {
   return { ok: true };
 }
 // Export du profil (Loi 25) : accès donnés par ce compte et accès reçus par ce compte.
-function exportFor(userId) {
-  return {
-    donnes: db.prepare('SELECT v.id, v.activityId, u.name AS viewer, v.createdAt, v.revokedAt FROM compta_viewers v JOIN users u ON u.id = v.viewerUserId WHERE v.ownerId = ? ORDER BY v.id').all(userId),
-    recus: db.prepare('SELECT v.id, v.activityId, u.name AS owner, v.createdAt, v.revokedAt FROM compta_viewers v JOIN users u ON u.id = v.ownerId WHERE v.viewerUserId = ? ORDER BY v.id').all(userId),
-  };
-}
-module.exports = { AccesError, activeFor, invitedActivities, listOwner, listViewer, invite, revoke, leave, exportFor };
+module.exports = { AccesError, activeFor, invitedActivities, listOwner, listViewer, invite, revoke, leave };
