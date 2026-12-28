@@ -80,6 +80,7 @@ function createFromInvoice(userId, aid, invoiceId, sch) {
   const cl = db.prepare('SELECT archived FROM compta_clients WHERE id = ? AND userId = ? AND activityId = ?').get(d.clientId, userId, aid);
   if (!cl) fail(404, 'Client introuvable.');
   if (cl.archived === 1) fail(409, 'Ce client est archivé.', 'client_archive');
+  if (d.currency) fail(409, 'Une facture en devise étrangère ne peut pas devenir récurrente : le taux de change change d’une facture à l’autre.', 'facture_devise'); // T17
   const lines = v.lines.map((l) => ({ description: l.description, qtyMilli: Math.round(l.qty * 1000), unitCents: l.unit }));
   const r = db.prepare('INSERT INTO compta_recurrentes (userId, activityId, clientId, lines, taxMode, day, freq, dow, month, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(userId, aid, d.clientId, JSON.stringify(lines), d.taxMode, sch.day, sch.freq, sch.dow, sch.month, new Date().toISOString());

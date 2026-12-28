@@ -40,6 +40,7 @@ function create(userId, aid, invoiceId, b) {
   const d = f.loadDoc(userId, aid, invoiceId, 'inv');
   if (d.status === 'brouillon') fail(409, 'Émettez la facture avant de la corriger par une note de crédit.', 'facture_brouillon');
   if (d.status === 'annulee') fail(409, 'Cette facture est annulée : une note de crédit ne s’y applique pas.', 'facture_annulee');
+  if (d.currency) fail(409, 'Une facture en devise étrangère ne se corrige pas par une note de crédit : annulez la facture et créez-en une nouvelle.', 'facture_devise'); // T17
   if (b.date < d.date) fail(400, 'La date de la note ne peut pas précéder la facture.');
   c.assertOpen(userId, aid, b.date);
   return c.tx(() => {

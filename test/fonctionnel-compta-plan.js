@@ -36,7 +36,7 @@ const T = makeCounter(); const assert = T.assert;
 
     // Plan par défaut : drapeaux
     const p0 = await acc();
-    assert(p0.accounts.length === 27 && !p0.accounts.some((x) => x.custom), 'plan par défaut : 27 comptes (3200 ajouté par T13, 1500 1590 6900 par T16), aucun personnalisé');
+    assert(p0.accounts.length === 29 && !p0.accounts.some((x) => x.custom), 'plan par défaut : 29 comptes (3200 ajouté par T13, 1500 1590 6900 par T16, 4900 6950 par T17), aucun personnalisé');
     assert(find(p0, '1010').protected && find(p0, '6400').protected && find(p0, '4000').protected && find(p0, '6500').protected && !find(p0, '6100').protected, 'protégés : moteur, pas Loyer / Énergie / Assurance');
     assert(find(p0, '6400').used && find(p0, '6100').used && !find(p0, '6200').used && find(p0, '6100').type === 'charge' && find(p0, '1010').type === 'actif' && find(p0, '2100').type === 'passif' && find(p0, '3000').type === 'capitaux' && find(p0, '4000').type === 'revenu', 'drapeau « utilisé » et types');
     assert(JSON.stringify(p0.categories.chg.map((x) => x.number)) === '["6100","6200","6300"]' && JSON.stringify(p0.categories.ach.map((x) => x.number)) === '["1200","6400","1500"]', 'catégories de saisie par défaut');
@@ -100,7 +100,7 @@ const T = makeCounter(); const assert = T.assert;
       const r = await patch(n, { name: 'Autre' }), h = await patch(n, { hidden: true });
       assert(r.status === 403 && r.body.code === 'compte_protege' && h.status === 403 && /utilisé par la comptabilité/.test(r.body.error), 'protégé ' + n + ' : renommer et masquer refusés (403)');
     }
-    assert(require('../server/lib/compta').PROTECTED.length === 24 && ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500', '1500', '1590', '6900'].every((n) => require('../server/lib/compta').PROTECTED.includes(n)), 'liste PROTECTED complète');
+    assert(require('../server/lib/compta').PROTECTED.length === 26 && ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500', '1500', '1590', '6900', '4900', '6950'].every((n) => require('../server/lib/compta').PROTECTED.includes(n)), 'liste PROTECTED complète');
     assert((await patch('6400', { number: '6401' })).status === 403 && (await patch('6150', { number: '6151' })).status === 409, 'numéro jamais modifiable (protégé 403, personnalisé 409)');
     assert((await acc()).accounts.find((x) => x.number === '6400').name === 'Fournitures', 'le moteur garde ses noms');
     assert((await c.del('/api/compta/accounts/6150', { activityId: A })).status === 404 && find(await acc(), '6150'), 'pas de DELETE : on masque');
@@ -125,7 +125,7 @@ const T = makeCounter(); const assert = T.assert;
     assert((await client(s.base).get('/api/compta/accounts?activityId=' + A)).status === 401, 'sans session : 401');
     assert((await c.get('/api/compta/accounts')).status === 400, 'sans activité : 400');
     const po = await acc(o.c, B);
-    assert(!po.accounts.some((x) => x.custom) && po.accounts.length === 27 && (await patch('6150', { name: 'X' }, o.c, B)).status === 404 && (await chg('6150', 100, o.c, B)).status === 400, 'l’autre compte ne voit ni n’utilise mes comptes');
+    assert(!po.accounts.some((x) => x.custom) && po.accounts.length === 29 && (await patch('6150', { name: 'X' }, o.c, B)).status === 404 && (await chg('6150', 100, o.c, B)).status === 400, 'l’autre compte ne voit ni n’utilise mes comptes');
     const second = await c.post('/api/activities', { name: 'Seconde' });
     await c.put('/api/activities/' + second.body.id, { userId: u.id, comptaOn: true });
     const p2a = await acc(c, second.body.id);

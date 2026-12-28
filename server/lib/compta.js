@@ -87,6 +87,10 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_compta_receipts_entry ON compta_receipts
 const entryCols = db.prepare('PRAGMA table_info(compta_entries)').all().map((x) => x.name);
 if (!entryCols.includes('dueDate')) db.exec('ALTER TABLE compta_entries ADD COLUMN dueDate TEXT');
 if (!entryCols.includes('supplierRef')) db.exec('ALTER TABLE compta_entries ADD COLUMN supplierRef TEXT');
+// T17 (28 déc. 2026, plusieurs devises) : devise d'origine (code), taux en micro-unités (entier) et montant étranger (cents) d'une écriture en devise étrangère ; NULL pour toute écriture en CAD. Migration additive et idempotente. Logique : compta-devises.js.
+if (!entryCols.includes('currency')) db.exec('ALTER TABLE compta_entries ADD COLUMN currency TEXT');
+if (!entryCols.includes('rateMicro')) db.exec('ALTER TABLE compta_entries ADD COLUMN rateMicro INTEGER');
+if (!entryCols.includes('foreignCents')) db.exec('ALTER TABLE compta_entries ADD COLUMN foreignCents INTEGER');
 
 // T02 (27 déc. 2026) : plan comptable modifiable PAR ACTIVITÉ. Une ligne = un compte personnalisé (numéro hors du plan par défaut) OU le nom / l'état masqué d'un compte par défaut non protégé
 // (6100, 6200, 6300). Jamais de suppression : on masque. Le journal reste immuable (aucune écriture modifiée). Migration additive et idempotente, ON DELETE CASCADE (Loi 25).
@@ -113,14 +117,15 @@ const ACCOUNTS = {
   '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures',
   '2300': 'Avances d’actionnaire', '3100': 'Prélèvements du propriétaire', '3500': 'Dividendes déclarés', '6500': 'Salaires', // lot 8 : versements à soi (compta-versements.js)
   '1500': 'Immobilisations', '1590': 'Amortissement cumulé', '6900': 'Dotation à l’amortissement', // T16 : registre des biens et amortissement linéaire (compta-immo.js) ; 1590 = compte de contrepartie, à solde créditeur
+  '4900': 'Gain de change', '6950': 'Perte de change', // T17 : écart entre le taux d'un document en devise et celui de son paiement (compta-devises.js)
 };
 // Catégories permises par type de saisie (plan par défaut ; le plan d'une activité les étend : categoriesOf).
 const CATEGORIES = { ach: ['1200', '6400', '1500'], chg: ['6100', '6200', '6300'] };
 // Comptes protégés (T02) : référencés en dur par le moteur (saisies, paiements, taxes, factures, versements, soumissions, budget, saisie rapide) ; ni masqués, ni renommés, ni renumérotés.
 // Le NOM est protégé aussi : les écrans, exports et libellés de journal les affichent tels quels. Seuls 6100, 6200 et 6300 (simples catégories de charge) restent renommables et masquables.
 //   1010 1020 1030 (saisies, encaissements) · 1100 (factures) · 1200 (achats) · 1300 1310 2200 2210 (taxes) · 2100 (fournisseurs) · 2300 3100 3500 6500 (versements à soi) · 3000 (capital)
-//   3200 (report du résultat à la clôture d'exercice, T13) · 1500 1590 6900 (immobilisations et amortissement, T16) · 4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
-const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500', '1500', '1590', '6900'];
+//   3200 (report du résultat à la clôture d'exercice, T13) · 1500 1590 6900 (immobilisations et amortissement, T16) · 4900 6950 (gain et perte de change, T17) · 4000 (ventes, seuil de rentabilité) · 5000 5100 5200 (coûts) · 6400 (saisie rapide, Discussion)
+const PROTECTED = ['1010', '1020', '1030', '1100', '1200', '1300', '1310', '2100', '2200', '2210', '2300', '3000', '3100', '3200', '3500', '4000', '5000', '5100', '5200', '6400', '6500', '1500', '1590', '6900', '4900', '6950'];
 const ACCOUNT_TYPES = ['actif', 'passif', 'capitaux', 'revenu', 'charge'];
 const TYPE_OF_CLASS = { 1: 'actif', 2: 'passif', 3: 'capitaux', 4: 'revenu', 5: 'charge', 6: 'charge' };
 const MAX_CUSTOM_ACCOUNTS = 200;
@@ -247,8 +252,10 @@ function activePayment(userId, aid, id) {
 }
 // T08 (paiements partiels) : TOUS les paiements actifs d'un document (achat, charge ou vente), du plus ancien au plus récent : { id, date, amount } ; le montant d'un paiement = son débit (D 1010 pour une vente, D 2100 pour un achat).
 function activePayments(userId, aid, id) {
-  return db.prepare('SELECT id, date FROM compta_entries WHERE userId = ? AND activityId = ? AND linkId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY date, id').all(userId, aid, id, 'pay', 'saisie')
-    .map((p) => ({ id: p.id, date: p.date, amount: db.prepare('SELECT COALESCE(SUM(debit), 0) AS n FROM compta_lines WHERE entryId = ?').get(p.id).n }));
+  return db.prepare('SELECT id, date, currency, rateMicro, foreignCents FROM compta_entries WHERE userId = ? AND activityId = ? AND linkId = ? AND type = ? AND source = ? AND revDate IS NULL ORDER BY date, id').all(userId, aid, id, 'pay', 'saisie')
+    .map((p) => p.currency // T17 : un paiement en devise porte, en plus, un écart de change : le montant payé est ce qui SOLDE le document (crédit 1100 d'une vente, débit 2100 d'un achat), jamais le débit total
+      ? { id: p.id, date: p.date, amount: db.prepare("SELECT COALESCE(SUM(CASE WHEN account = '1100' THEN credit WHEN account = '2100' THEN debit ELSE 0 END), 0) AS n FROM compta_lines WHERE entryId = ?").get(p.id).n, currency: p.currency, rateMicro: p.rateMicro, foreign: p.foreignCents }
+      : { id: p.id, date: p.date, amount: db.prepare('SELECT COALESCE(SUM(debit), 0) AS n FROM compta_lines WHERE entryId = ?').get(p.id).n });
 }
 // État de paiement d'un document de total `total` (cents, taxes comprises) : paiements actifs, total payé, solde restant (jamais négatif), dernière date de paiement.
 function payState(userId, aid, id, total) {
@@ -256,7 +263,7 @@ function payState(userId, aid, id, total) {
   return { payments, paid, balance: Math.max(0, total - paid), settled: payments.length > 0 && paid >= total, lastDate: payments.length ? payments[payments.length - 1].date : null };
 }
 // Champs ajoutés aux vues SEULEMENT quand le document a un paiement partiel ou plusieurs paiements (ou sur demande : détail), pour que les sorties d'un document payé d'un coup ou non payé restent identiques à avant T08.
-const payExtras = (st) => ({ paidAmount: st.paid, balance: st.balance, payments: st.payments.map((p) => ({ id: p.id, date: p.date, amount: p.amount })) });
+const payExtras = (st) => ({ paidAmount: st.paid, balance: st.balance, payments: st.payments.map((p) => (p.currency ? { id: p.id, date: p.date, amount: p.amount, currency: p.currency, rateMicro: p.rateMicro, foreign: p.foreign } : { id: p.id, date: p.date, amount: p.amount })) });
 const wantsExtras = (st, detail) => detail || st.payments.length > 1 || (st.payments.length === 1 && st.balance > 0);
 const moneyFr = (cents) => (cents / 100).toFixed(2).replace('.', ',') + ' $';
 // Montant d'un nouveau paiement : absent = le solde restant (paiement du total, comme avant T08) ; sinon un entier de cents > 0, jamais au-delà du solde (le total payé ne dépasse jamais le dû).
@@ -388,6 +395,7 @@ function view(e, plan, detail) {
     const g = lines.filter((l) => l.account === '5200').reduce((s, l) => s + l.debit - l.credit, 0); out.cashGap = e.source === 'annulation' ? -g : g;
   }
   if (e.type === 'vte') { const st = payState(e.userId, e.activityId, e.id, total - creditHook(e.userId, e.activityId, e.id)); out.paid = st.settled; out.paidOn = st.settled ? st.lastDate : null; if (wantsExtras(st, detail)) Object.assign(out, payExtras(st)); } // vente d'une facture client (compta-factures.js)
+  if (e.currency) Object.assign(out, require('./compta-devises').viewFields(e)); // T17 : devise d'origine, taux, montant étranger (seulement pour une écriture en devise)
   if (e.type === 'ver' && e.source === 'saisie') out.versement = require('./capitale-versements').statusOf(e.userId, e.id); // versement à soi : état du revenu lié dans Capitale (provisoire / réparti)
   return out;
 }
@@ -428,13 +436,16 @@ function createEntry(userId, aid, b) {
       return view(loadEntry(userId, aid, id));
     }
     if (b.type === 'bdj') return createBilanJour(userId, aid, b);
-    const t = taxes(b.amount, b.taxMode);
+    let amount = b.amount;
+    if (b.currency) { const fx = require('./compta-devises'); fx.assertNoTax(b.taxMode); amount = fx.toCad(b.amount, b.rateMicro); } // T17 : b.amount est alors en devise étrangère ; le journal reçoit le montant converti (CAD)
+    const t = taxes(amount, b.taxMode);
     const missing = (b.taxMode === 'tps' && !b.tpsNo) || (b.taxMode === 'tpstvq' && (!b.tpsNo || !b.tvqNo));
     const id = insertEntry(userId, aid, {
       date: b.date, label: b.supplier, source: 'saisie', type: b.type, supplier: b.supplier, category: b.category, taxMode: b.taxMode,
       tpsNo: b.tpsNo, tvqNo: b.tvqNo, taxNoMissing: missing, receipt: b.receipt, dueDate: b.dueDate, supplierRef: b.supplierRef,
-    }, [{ account: b.category, debit: b.amount, credit: 0 }, { account: '1300', debit: t.tps, credit: 0 }, { account: '1310', debit: t.tvq, credit: 0 }, { account: '2100', debit: 0, credit: t.total }]);
-    if (b.paid) payEntry(userId, aid, id, b.date);
+    }, [{ account: b.category, debit: amount, credit: 0 }, { account: '1300', debit: t.tps, credit: 0 }, { account: '1310', debit: t.tvq, credit: 0 }, { account: '2100', debit: 0, credit: t.total }]);
+    if (b.currency) require('./compta-devises').tag(id, b.currency, b.rateMicro, b.amount);
+    if (b.paid) payEntry(userId, aid, id, b.date, undefined, b.rateMicro); // T17 : « déjà payée » en devise = payée le jour même au taux du document (aucun écart de change)
     return view(loadEntry(userId, aid, id));
   });
 }
@@ -528,17 +539,26 @@ function getOpening(userId, aid) { const e = openingActive(userId, aid); return 
 
 // Paiement d'un achat / d'une charge : écriture liée D 2100 / C 1010.
 // T08 : `amount` facultatif (cents) = paiement partiel (acompte) ; absent = le solde restant. Plusieurs paiements possibles, jamais au-delà du total (taxes comprises).
-function payEntry(userId, aid, id, date, amount) {
+function payEntry(userId, aid, id, date, amount, rateMicro) {
   const e = loadEntry(userId, aid, id);
   if (e.type !== 'ach' && e.type !== 'chg') fail(400, 'Seul un achat ou une charge se paie.');
   if (e.revDate) fail(409, 'Cette saisie est annulée.');
   const total = linesOf(id).reduce((s, l) => s + l.credit, 0);
+  if (e.currency || rateMicro !== undefined) { // T17 : achat ou charge en devise étrangère (taux du jour du paiement obligatoire) ; un taux pour une saisie en CAD est refusé
+    if (!e.currency) fail(400, 'Cette saisie est en dollars canadiens : aucun taux de change à indiquer.');
+    if (rateMicro === undefined) fail(400, 'Indiquez le taux de change du jour du paiement (dollars canadiens pour 1 ' + e.currency + ').');
+    assertOpen(userId, aid, date);
+    return require('./compta-devises').pay(userId, aid, e, total, date, amount, rateMicro, 'Paiement — ' + e.supplier);
+  }
   const amt = payAmount(payState(userId, aid, id, total), amount);
   assertOpen(userId, aid, date);
   insertEntry(userId, aid, { date, label: 'Paiement — ' + e.supplier, source: 'saisie', type: 'pay', supplier: e.supplier, linkId: id },
     [{ account: '2100', debit: amt, credit: 0 }, { account: '1010', debit: 0, credit: amt }]);
 }
-function pay(userId, aid, id, date, amount) { return tx(() => { payEntry(userId, aid, id, date, amount); return view(loadEntry(userId, aid, id), undefined, true); }); }
+function pay(userId, aid, id, date, amount, rate) {
+  let rateMicro; // T17 : taux du jour du paiement (texte ou nombre) -> micro-unités
+  if (rate !== undefined && rate !== null && rate !== '') { const fx = require('./compta-devises'); rateMicro = fx.parseRate(rate); if (rateMicro === null) fail(400, fx.BAD_RATE); }
+  return tx(() => { payEntry(userId, aid, id, date, amount, rateMicro); return view(loadEntry(userId, aid, id), undefined, true); }); }
 
 // Annulation : jamais de suppression. Écriture inverse (débits et crédits échangés) datée de la saisie d'origine, ou d'aujourd'hui si
 // son mois est verrouillé ; l'original reçoit rev (date, auteur). Un achat payé annule aussi son paiement.

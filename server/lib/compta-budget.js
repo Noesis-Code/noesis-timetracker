@@ -91,8 +91,8 @@ function budget(userId, aid, month) {
   const lb = lookback(userId, aid, month), prevM = addMonths(month, -1);
   const bal = monthlyBalances(userId, aid, addMonths(month, -3) + '-01', monthEnd(month));
   const cur = budgetsOf(userId, aid, month), prev = budgetsOf(userId, aid, prevM);
-  const plan = c.planOf(userId, aid), names = plan.names, accounts = new Set(Object.keys(names).filter((a) => (a[0] === '4' || a[0] === '6') && a !== '6900' && !plan.hidden.has(a)));
-  Object.keys(names).filter((a) => a[0] === '5' || a === '6900' || (plan.hidden.has(a) && /^[46]/.test(a))).forEach((a) => { if (cur[a] || prev[a] || amountOf(bal, month, a) || lb.months.some((m) => amountOf(bal, m, a))) accounts.add(a); });
+  const plan = c.planOf(userId, aid), names = plan.names, accounts = new Set(Object.keys(names).filter((a) => (a[0] === '4' || a[0] === '6') && a !== '6900' && a !== '4900' && a !== '6950' && !plan.hidden.has(a))); // T16 / T17 : dotation, gain et perte de change n'apparaissent que lorsqu'ils ont un montant
+  Object.keys(names).filter((a) => a[0] === '5' || a === '6900' || a === '4900' || a === '6950' || (plan.hidden.has(a) && /^[46]/.test(a))).forEach((a) => { if (cur[a] || prev[a] || amountOf(bal, month, a) || lb.months.some((m) => amountOf(bal, m, a))) accounts.add(a); });
   const cats = [...accounts].sort().map((a) => {
     const actual = amountOf(bal, month, a), b = cur[a] || 0;
     const avg3 = lb.n ? Math.round(lb.months.reduce((s, m) => s + amountOf(bal, m, a), 0) / lb.n) : 0;
