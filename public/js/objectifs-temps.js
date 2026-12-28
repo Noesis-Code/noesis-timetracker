@@ -957,8 +957,12 @@
   function revSc() { var r = revD(); if (!r) return null; var v = rv(); v.sc = cl(v.sc, 0, r.scenarios.length - 1); return r.scenarios[v.sc]; }
   function revSrc() { var s = revSc(); if (!s) return null; var id = rv().src; for (var i = 0; i < s.sources.length; i++) if (s.sources[i].id === id) return s.sources[i]; return s.sources[0] || null; }
   function revActNom(x) { var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0]; return a ? a.name : tr('Activité'); }
-  function revCol(x) { if (x.act == null) return REV_GRIS; var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0]; return (a && a.color) || 'var(--purple)'; }
-  function revNomSc(s, i) { return s.nom || tr('Scénario') + ' ' + (i + 1); }
+  var revCatsMem = {};
+  function revCats(act, then) { // pôles et secteurs d'une activité (mis en mémoire) ; then() quand la liste arrive
+    var k = String(act), c = revCatsMem[k]; if (c && c.list) return c.list; if (!c) { c = revCatsMem[k] = { list: null }; TMT.api('GET', '/api/activities/' + k + '/goals/categories').then(function (d) { c.list = ((d && d.categories) || []).filter(function (q) { return q.inScope !== false; }); prepare(); kick(); revPanel(); }).catch(function () { c.list = []; }); } return null;
+  }
+  function revCol(x) { if (x.act == null) return REV_GRIS; var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0], col = (a && a.color) || 'var(--purple)';
+    if (x.cat && a) { var L = revCats(x.act); if (L) L.forEach(function (p, i) { if (String(p.key) === String(x.cat) || (p.secteurs || []).some(function (s) { return String(s.key) === String(x.cat); })) col = (TMT.poleColor && TMT.poleColor(a.color, i)) || col; }); } return col; }
   function revStyle(L) { return (L.dash ? ';stroke-dasharray:' + L.dash : '') + (L.w ? ';stroke-width:' + L.w : '') + (L.op != null ? ';opacity:' + L.op : ''); }
   function revCibleMax() { var r = revD(), m = 0; if (r) r.cibles.forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function revenuInto(by) {
@@ -1037,14 +1041,15 @@
   function revPanel() { var m = revM(); if (m && st.revSnapM !== m) { revDiscard(); st.revSnapM = m; st.revSnap = revSnapOf(m); } else if (!m) { revDiscard(); st.revSnapM = null; st.revSnap = null; } if (disc && disc.reg && TMT.revenuPanneau) TMT.revenuPanneau.render(disc.reg.firstChild); revBtn(); }
   function revSnapOf(m) { return JSON.stringify([m.nom, m.donnees.revenu]); }
   function revDiscard() { var m = st.revSnapM; if (m && st.revSnap != null) { var q = JSON.parse(st.revSnap); m.nom = q[0]; m.donnees.revenu = q[1]; } } // sans « Enregistrer », rien n'est gardé
-  function revDirty() { var m = revM(); return !!m && st.revSnap != null && revSnapOf(m) !== st.revSnap; }
+  function revDirty() { var m = revM(); return !!m && (!m.id || st.revSnap != null) && (!m.id || st.revSnap != null && revSnapOf(m) !== st.revSnap); }
+  function revCopy() { var m = revM(); if (!m) return; var c = JSON.parse(JSON.stringify({ nom: m.nom + ' (' + tr('copie') + ')', donnees: m.donnees })); c.id = null; (st.scenes || []).slice().forEach(function (z) { scDrop(z); }); st.rev = { sc: 0, src: null }; st.vfix = null; scPut(c); prepare(); kick(); revPanel(); } // une variante = une copie d'un modèle avec d'autres valeurs
   function revBtn() { // pendant une modification, « Bibliothèque » devient « Enregistrer » (R35 : grisé tant que rien n'a changé, violet dès le premier changement)
     if (!pill) return; var on = !!revM() && revDirty(), nm = pill.querySelector('.otMeasureName'); pill.classList.toggle('cmpBtn', on); pill.classList.toggle('otSave', on); pill.classList.toggle('cmpBtnInactif', on && !revDirty());
     if (nm) nm.textContent = on ? tr('Enregistrer') : tr('Bibliothèque'); pill.setAttribute('aria-label', on ? tr('Enregistrer') : tr('Bibliothèque'));
     if (disc && disc.open && disc.page === 2 && bibBarEl) { bibBarEl.classList.toggle('cmpBtnInactif', !revDirty()); }
   }
   function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); revSaveNow(m); revBtn(); kick(); }
-  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, nomSc: revNomSc, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
+  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
   function modUnit() { if (revAny()) return revUnit() + ' / ' + tr('sem.'); var m = st.model && st.model[0]; return m ? String(TMT.scenarios.uniteAff(m, st.scale) || '') : ''; }

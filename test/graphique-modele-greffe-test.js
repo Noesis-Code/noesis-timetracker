@@ -72,4 +72,10 @@ ok(/function revAsk\(\)/.test(src) && /RVU\.resoudre\(/.test(corps('revAsk')) &&
 const RV = require('../public/js/revenu.js'), fx = { f: 1, act: null, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, v8 = RV.valeur({ vars: {} }, fx, 243, 0);
 ok(Math.abs(RV.valeur({ vars: {} }, Object.assign({}, fx, { ov: Object.assign({}, fx.ov, { g: RV.resoudre({ vars: {} }, fx, 'g', 243, v8 * 1.5, 0).nouveau }) }), 243, 0) - v8 * 1.5) < v8 * 0.05, 'la valeur calculée atteint bien le montant demandé');
 ok(RV.resoudre({ vars: {} }, fx, 'couts', 243, 100000, 0).ok === false && RV.nettoyer({ unite: 'h' }).unite === 'h' && RV.nettoyer({}).unite === '$', 'hors limite = impossible ; l\'unité est gardée');
+// 8. rattachement d'une source à une activité, un pôle ou un secteur (28 déc. 2026) ; le mot « scénario » n'est plus dans les réglages ; « + » copie un modèle
+const PNL = fs.readFileSync(require('path').join(__dirname, '../public/js/revenu-panneau.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//, '');
+ok(!/cénario/i.test(PNL.replace(/\/\/.*$/gm, '')), 'plus de « scénario » dans les réglages');
+ok(/TMT\.fillCategorySelect/.test(PNL) && /window\.TMT\.fillCategorySelect = fillCategorySelect/.test(fs.readFileSync(require('path').join(__dirname, '../public/app.js'), 'utf8')), 'le sélecteur existant de pôle / secteur est réutilisé');
+ok(/TMT\.poleColor/.test(corps('revCol')) && /function revCopy\(\)/.test(src), 'la couleur est celle du pôle ; « + » copie un modèle');
+ok(require('../public/js/revenu.js').nettoyer({ scenarios: [{ sources: [{ act: '3', cat: 'c2', pts: [] }, { act: null, cat: 'c2', pts: [] }] }] }).scenarios[0].sources.map(function (q) { return q.cat || '-'; }).join() === 'c2,-', 'cat gardé seulement avec une activité');
 console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);

@@ -3225,6 +3225,7 @@
     }
     sel.value = currentKey ? currentKey : '';
   }
+  window.TMT = window.TMT || {}; window.TMT.fillCategorySelect = fillCategorySelect; // réutilisé par le Graphique (rattachement d'une source à un pôle ou un secteur)
 
   // 21 septembre 2026 (demande directe d'Emilien : « Je souhaite que ce soit
   // un vrai menu déroulant et pas simplement un menu flottant [...] Le menu

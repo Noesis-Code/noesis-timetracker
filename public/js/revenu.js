@@ -48,7 +48,7 @@
       var sc = { id: txt(s && s.id, 12) || 's' + (i + 1), nom: txt(s && s.nom, 40), sources: [] };
       (Array.isArray(s && s.sources) ? s.sources : []).slice(0, MAX_SRC).forEach(function (x, k) {
         if (!x || typeof x !== 'object') return;
-        var q = { id: txt(x.id, 12) || 'x' + (k + 1), nom: txt(x.nom, 40), act: x.act == null || x.act === '' ? null : txt(x.act, 40) };
+        var q = { id: txt(x.id, 12) || 'x' + (k + 1), nom: txt(x.nom, 40), act: x.act == null || x.act === '' ? null : txt(x.act, 40) }; if (q.act != null && x.cat) q.cat = txt(x.cat, 40); // cat : pôle ou secteur de l'activité
         if (x.f) { q.f = 1; var ov = {}; Object.keys(VARS).forEach(function (kk) { if (x.ov && x.ov[kk] != null && isFinite(Number(x.ov[kk]))) ov[kk] = Math.max(VARS[kk][1], Math.min(VARS[kk][2], Number(x.ov[kk]))); }); if (Object.keys(ov).length) q.ov = ov; }
         else q.pts = (Array.isArray(x.pts) ? x.pts : []).slice(0, MAX_PTS).filter(function (p) { return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])); }).map(function (p) { return [Math.round(Number(p[0])), Number(p[1])]; }).sort(function (a, b) { return a[0] - b[0]; });
         if (x.decl != null && isFinite(Number(x.decl))) q.decl = Math.round(Number(x.decl));

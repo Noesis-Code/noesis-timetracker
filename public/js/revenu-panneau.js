@@ -27,14 +27,19 @@
     root.classList.remove('hidden'); root.textContent = '';
     var ed = h('div', 'otRevCard'), nm = h('input', 'otRevNameBox'), bar = h('div', 'otRevChips');
     nm.type = 'text'; nm.value = m.nom || ''; nm.placeholder = tr('Nom du modèle'); nm.maxLength = 60; nm.setAttribute('aria-label', tr('Nom du modèle'));
-    nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); }); ed.appendChild(nm);
+    nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
+    var nrow = h('div', 'otRevNameRow'), cp = h('button', 'cmpAdd cmpAddSquare', null); cp.type = 'button'; cp.setAttribute('aria-label', tr('Copier ce modèle')); cp.appendChild(h('b', null, '+')); cp.addEventListener('click', function () { A.copy(); });
+    nrow.appendChild(nm); nrow.appendChild(cp); ed.appendChild(nrow);
     sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); bar.appendChild(b); });
     var add = chip('+ ' + tr('source'), false); add.classList.add('otRevAdd'); add.addEventListener('click', function () { formSource(root, sc, again); }); if (sc.sources.length < R().MAX_SRC) bar.appendChild(add);
     ed.appendChild(bar);
     if (!x) { ed.appendChild(h('p', 'otRevNote', tr('Aucune source : ajoutez-en une pour tracer la ligne.'))); root.appendChild(ed); return; }
     var sel = h('select'), tp = x.f ? 'f' : 'pts';
     sel.setAttribute('aria-label', tr('Activité')); A.acts().forEach(function (a) { var o = h('option', null, a.name); o.value = String(a.id); sel.appendChild(o); }); var oe = h('option', null, tr('Externe')); oe.value = ''; sel.appendChild(oe);
-    sel.value = x.act == null ? '' : String(x.act); sel.addEventListener('change', function () { x.act = sel.value === '' ? null : sel.value; A.touch(true); again(); }); ed.appendChild(sel);
+    sel.value = x.act == null ? '' : String(x.act); sel.addEventListener('change', function () { x.act = sel.value === '' ? null : sel.value; delete x.cat; A.touch(true); again(); }); ed.appendChild(sel);
+    if (x.act != null && TMT.fillCategorySelect) { var L = A.cats(x.act); if (L && L.length) { // pôle ou secteur de l'activité : le sélecteur existant du Chrono
+      var cs = h('select'); cs.setAttribute('aria-label', tr('Pôle ou secteur')); TMT.fillCategorySelect(cs, L, x.cat ? { key: x.cat, label: '' } : null);
+      cs.addEventListener('change', function () { if (cs.value === '') delete x.cat; else x.cat = cs.value; A.touch(true); again(); }); ed.appendChild(cs); } }
     var seg = h('div', 'otRevSeg');
     [['pts', 'Points'], ['f', 'Formule']].forEach(function (c) {
       var b = chip(tr(c[1]), c[0] === tp);
