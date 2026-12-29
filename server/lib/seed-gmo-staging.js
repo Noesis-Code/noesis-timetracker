@@ -7,6 +7,7 @@
 // n'est écrit nulle part dans le dépôt, seulement son empreinte. Aucun profil correspondant : rien n'est fait (une ligne de journal, sans identifiant).
 // GARDES : staging seulement (RAILWAY_ENVIRONMENT_NAME === 'staging') ; jamais en production, jamais en local. L'empreinte peut être remplacée par NOESIS_TEST_GMO_SHA
 // UNIQUEMENT quand NODE_ENV === 'test' (tests) : lue nulle part ailleurs.
+// 29 déc. 2026 : au démarrage et par le minuteur, c'est désormais seed-gmo-an.js (un an de données, drapeau `gmo-demo-v2`) qui tourne ; ce fichier garde le passage v1 (3 mois) pour le script manuel.
 // IDEMPOTENT : un drapeau `gmo-demo-v1` (table existante migration_flags) empêche tout second remplissage. Un module où le profil a déjà ses propres données n'est pas
 // rempli (jamais écrasé ni dupliqué) : activités, communauté et patrimoine sont testés séparément ; tout le reste dépend des activités créées ici.
 // Dates RELATIVES à aujourd'hui (fuseau America/Toronto) : 3 derniers mois, mois précédents verrouillés (compta), mois courant ouvert.
@@ -476,10 +477,19 @@ function seedGmoOnStaging(opts) {
   try {
     const db = require('../db');
     db.exec('CREATE TABLE IF NOT EXISTS migration_flags (name TEXT PRIMARY KEY, doneAt TEXT NOT NULL)');
-    if (db.prepare('SELECT 1 FROM migration_flags WHERE name = ?').get(FLAG)) return { skipped: 'déjà fait' };
+    // 29 déc. 2026 : le passage « un an de données » (drapeau gmo-demo-v2, seed-gmo-an.js) remplace le passage v1 ; le drapeau v1 reste posé (ou absent) sans effet.
+    const an = require('./seed-gmo-an');
+    const done = !!db.prepare('SELECT 1 FROM migration_flags WHERE name = ?').get(an.FLAG2);
     const id = findTargetUserId(db);
-    if (!id) { if (!(opts && opts.quiet)) console.log('[gmo-demo] profil de démonstration absent : rien à remplir (nouvelle tentative toutes les 5 minutes).'); return { skipped: 'profil absent' }; }
-    return seedGmoFor(db, id, {});
+    if (!id) { // profil absent (jamais créé, ou supprimé) : on retire ses 3 profils fictifs orphelins, jamais autre chose
+      const n = opts && opts.quiet ? 0 : an.cleanupFakes(db);
+      if (n) console.log('[gmo-demo] profil de démonstration absent : ' + n + ' profil(s) fictif(s) orphelin(s) retiré(s).');
+      if (done) return { skipped: 'déjà fait' };
+      if (!(opts && opts.quiet)) console.log('[gmo-demo] profil de démonstration absent : rien à remplir (nouvelle tentative toutes les 5 minutes).');
+      return { skipped: 'profil absent' };
+    }
+    if (done) return { skipped: 'déjà fait' };
+    return an.seedGmoAn(db, id, {});
   } finally { running = false; }
 }
 
