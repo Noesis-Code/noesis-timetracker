@@ -800,7 +800,7 @@
     if (!sheet || !sheet.classList.contains('on')) h = 0;
     if (h === kbH) return; kbH = h; if (h <= 0) kbList();
     document.documentElement.style.setProperty('--otKb', h + 'px'); document.documentElement.classList.toggle('otKbOn', h > 0);
-    var sg = segEl && segEl.getBoundingClientRect(), top = Math.max(24, sg && sg.height ? Math.ceil(sg.bottom) + 16 : 0); document.documentElement.style.setProperty('--otTop', top + 'px'); // jamais plus haut que le sélecteur Lignes | Barres (ni que la zone sûre) : 16 px de marge, propre à la feuille Bibliothèque
+    var sg = segEl && segEl.getBoundingClientRect(), segB = sg && sg.height ? sg.bottom : (segEl && segEl.classList.contains('hidden') && plot ? plot.getBoundingClientRect().top + (st.segH || 48) : 0), top = Math.max(24, segB ? Math.ceil(segB) + 16 : 0); /* pilule cachée (prévision) : sa place reste celle du bas de la pilule en analyse */ document.documentElement.style.setProperty('--otTop', top + 'px'); // jamais plus haut que le sélecteur Lignes | Barres (ni que la zone sûre) : 16 px de marge, propre à la feuille Bibliothèque
     if (h > 0) { var fo = document.activeElement; [0, 120, 320, 600, 900].forEach(function (d) { window.setTimeout(function () { kbPlace(fo); }, d); }); }
   }
   var kbOn = false;
@@ -1356,7 +1356,7 @@
   function renderSeg() { // pilule du haut : Lignes | Barres (Chrono) ; remplace la rangée « Affichage » de la feuille Paramètres
     if (!segEl) return; segEl.textContent = '';
     [['L', 'Lignes'], ['B', 'Barres']].forEach(function (c) { var b = el('button', 'otSegBtn' + ((st.cstyle === 'B') === (c[0] === 'B') ? ' on' : ''), tr(c[1])); b.type = 'button'; b.setAttribute('aria-pressed', (st.cstyle === 'B') === (c[0] === 'B') ? 'true' : 'false'); b.addEventListener('click', function () { st.cstyle = c[0]; if (c[0] === 'L') st.pas = {}; st.vfix = null; st.selBar = null; st.cross = null; renderSeg(); schedule(); }); segEl.appendChild(b); });
-    segEl.classList.toggle('hidden', st.param !== 'chrono' || !!st.model);
+    segEl.classList.toggle('hidden', st.param !== 'chrono' || !!st.model); if (!segEl.classList.contains('hidden') && segEl.offsetHeight) st.segH = segEl.offsetHeight;
   }
   function parReset() { var b = el('button', 'otOpt otReset', tr('Réinitialiser')); b.type = 'button'; b.addEventListener('click', function () { st.msel = { temps: true }; st.msub = {}; st.vq = ''; mesApply(); parSheet(); }); return b; } // en bas, à la place de celui de la feuille Activités
   function parSheet() { parShow(modNodes(), []); } // la Bibliothèque : les modèles, rien d'autre
