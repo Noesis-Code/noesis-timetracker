@@ -45,6 +45,7 @@ function run(db, userId) {
   const { validActivityColor } = require('./activitycolors');
   const { DARK_PALETTE } = require('../../public/theme-palette.js');
   const { makePinRecord } = require('./auth');
+  require('./objectifs'); // charge (et crée) les tables avant le repère d'avant passage
 
   const today = c.today(), now = new Date(), nowIso = now.toISOString(), rnd = mulberry(20261229);
   const S = D(today, -SPAN); // premier jour couvert
@@ -69,9 +70,14 @@ function run(db, userId) {
     maxFollow: db.prepare('SELECT COALESCE(MAX(id), 0) n FROM follows').get().n, maxPost: db.prepare('SELECT COALESCE(MAX(id), 0) n FROM profile_posts').get().n,
     maxGroup: db.prepare('SELECT COALESCE(MAX(id), 0) n FROM communities').get().n, maxGPost: db.prepare('SELECT COALESCE(MAX(id), 0) n FROM community_posts').get().n,
   };
-  const actHasData = (aid) => has('SELECT 1 FROM time_entries WHERE activityId = ?', aid) || has('SELECT 1 FROM compta_entries WHERE activityId = ?', aid) || has('SELECT 1 FROM capitale_shifts WHERE activityId = ?', aid)
-    || has('SELECT 1 FROM sub_projects WHERE activityId = ?', aid) || has('SELECT 1 FROM activity_goal_plans WHERE activityId = ?', aid) || has('SELECT 1 FROM goal_periods WHERE activityId = ?', aid)
-    || has('SELECT 1 FROM activity_goal_categories WHERE activityId = ?', aid) || has('SELECT 1 FROM management_act_docs WHERE activityId = ?', aid) || has('SELECT 1 FROM running_timers WHERE activityId = ?', aid);
+  // Toute table qui porte une colonne activityId (Discussion, commentaires, etc.), hors la ligne de l'activité et ses membres : une activité n'est « vide » que si AUCUNE n'a de ligne.
+  const actTables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name).filter((n) => {
+    if (['activities', 'activity_members'].includes(n)) return false;
+    try { return db.prepare('PRAGMA table_info(' + n + ')').all().some((x) => x.name === 'activityId'); } catch (e) { return false; }
+  });
+  const SCAFFOLD = ['member_scopes']; // créée avec l'appartenance (portée « toute l'activité »), pas une donnée du propriétaire
+  const actHasData = (aid) => actTables.filter((t) => !SCAFFOLD.includes(t)).some((t) => { try { return has('SELECT 1 FROM ' + t + ' WHERE activityId = ?', aid); } catch (e) { return true; /* table illisible : par prudence, non vide */ } });
+  const maxRow = {}; actTables.forEach((t) => { try { maxRow[t] = db.prepare('SELECT COALESCE(MAX(rowid), 0) n FROM ' + t).get().n; } catch (e) { maxRow[t] = null; } }); // repère d'avant passage : le rollback ne retire que les lignes créées ensuite
   const mine = db.prepare('SELECT a.id, a.name, a.shareToken FROM activities a JOIN activity_members m ON m.activityId = a.id AND m.userId = ? WHERE a.active = 1 AND a.ownerId = ? ORDER BY a.id').all(userId, userId)
     .filter((a) => db.prepare('SELECT COUNT(*) n FROM activity_members WHERE activityId = ?').get(a.id).n === 1);
   const allNames = new Set(db.prepare('SELECT a.name FROM activities a JOIN activity_members m ON m.activityId = a.id AND m.userId = ?').all(userId).map((r) => r.name));
@@ -581,13 +587,8 @@ function run(db, userId) {
   // ---- Erreur à mi-parcours : tout ou rien. On défait CE passage (rien d'autre n'est touché) ----
   if (out.errors.length) {
     const del = (sql, ...a) => { try { db.prepare(sql).run(...a); } catch (e) { /* meilleur effort */ } };
-    const scoped = (aid) => { // données d'une activité réutilisée : tout ce qui porte activityId (jamais la ligne de l'activité ni le membre)
-      del('DELETE FROM running_timers WHERE activityId = ?', aid); del('DELETE FROM time_entries WHERE activityId = ?', aid); del('DELETE FROM capitale_shifts WHERE activityId = ?', aid);
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().forEach((t) => {
-        if (['activities', 'activity_members'].includes(t.name)) return;
-        let cols = []; try { cols = db.prepare('PRAGMA table_info(' + t.name + ')').all(); } catch (e) { return; }
-        if (cols.some((x) => x.name === 'activityId')) del('DELETE FROM ' + t.name + ' WHERE activityId = ?', aid);
-      });
+    const scoped = (aid) => { // lignes CRÉÉES par ce passage dans une activité réutilisée (rowid postérieur au repère d'avant passage) : jamais un effacement global
+      actTables.forEach((t) => { if (maxRow[t] !== null) del('DELETE FROM ' + t + ' WHERE activityId = ? AND rowid > ?', aid, maxRow[t]); });
     };
     createdActs.forEach((id) => { try { require('./scenarios-staging').removeActivity(id); } catch (e) { /* meilleur effort */ } });
     reusedActs.forEach((r) => { scoped(r.aid); del('UPDATE activities SET name = ? WHERE id = ?', r.name, r.aid); if (r.am) del('UPDATE activity_members SET activityType = ?, comptaOn = ?, comptaSet = ?, managementOn = ? WHERE activityId = ? AND userId = ?', r.am.activityType, r.am.comptaOn, r.am.comptaSet, r.am.managementOn, r.aid, userId); });
