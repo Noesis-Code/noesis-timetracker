@@ -665,14 +665,11 @@ function seedModelesRevenuOnStaging() {
     return String(info.lastInsertRowid);
   };
   const today = Math.floor(Date.now() / 86400000), jm = (m) => today + Math.round(m * 30.4375);
-  const noe = actOf('Développement Noèsis'), jac = actOf('Jacopo (exemple)');
+  const noe = actOf('Développement Noèsis');
   const mk = (nom, src, cibles, unite) => ({ nom, donnees: { variables: [], revenu: Rv.nettoyer({ unite: unite || '$', scenarios: [{ id: 's1', nom: '', sources: [Object.assign({ id: 'x1', nom }, src)] }], cibles: cibles || [], vars: {} }) } });
   const MODELES = [
     mk('Noèsis (exemple)', { act: noe, f: 1, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, [{ nom: 'Étape', montant: 800, jour: jm(8) }]),
     mk('Noèsis accélère (exemple)', { act: noe, f: 1, ov: { clients: 20, prix: 40, couts: 600, g: 12 } }, [{ nom: 'Étape', montant: 400, jour: jm(4) }]),
-    mk('Jacopo réduit (exemple)', { act: jac, pts: [[jm(0), 300], [jm(8), 300], [jm(9), 100], [jm(23), 100]] }),
-    mk('Casino (exemple)', { act: null, pts: [[jm(1), 0], [jm(2), 18461], [jm(23), 18461]], decl: jm(8) }),
-    { nom: 'Noèsis + Jacopo (exemple)', donnees: { variables: [], revenu: Rv.nettoyer({ unite: '$', scenarios: [{ id: 's1', nom: '', sources: [{ id: 'x1', nom: 'Noèsis', act: noe, f: 1, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, { id: 'x2', nom: 'Jacopo', act: jac, pts: [[jm(0), 300], [jm(8), 300], [jm(9), 100], [jm(23), 100]] }, { id: 'x3', nom: 'Casino', act: null, pts: [[jm(1), 0], [jm(2), 600], [jm(23), 600]], decl: jm(8) }] }], cibles: [{ nom: 'Étape', montant: 800, jour: jm(8) }], vars: {} }) } },
     mk('Heures Noèsis (exemple)', { act: noe, pts: [[jm(0), 10], [jm(8), 20], [jm(23), 25]] }, [], 'h')
   ];
   let n = 0;
@@ -685,4 +682,22 @@ function seedModelesRevenuOnStaging() {
   return n;
 }
 
-module.exports = { seedModelesRevenuOnStaging, unlockEmilienOnStaging, deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };
+// 29 déc. 2026 (« Supprimer directement », Émilien) : les exemples qui mélangent plusieurs niveaux ou n'ont qu'une source tracée à points (Jacopo, Casino) ne peuvent exister que s'ils sont semés ; ils ne le sont plus et ceux déjà présents sont retirés. STAGING UNIQUEMENT, compte Emilien Staging seulement, ces trois noms seulement. Avant de supprimer, le contenu réel de chaque ligne est copié en JSON dans le dossier de données (backups-modeles-exemples-*.json). Sans effet une fois les lignes disparues.
+const MODELES_EXEMPLES_RETIRES = ['Jacopo réduit (exemple)', 'Casino (exemple)', 'Noèsis + Jacopo (exemple)'];
+function retirerModelesExemplesMultiNiveaux() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'staging') return 0;
+  const db = require('../db');
+  require('./modeles');
+  const u = db.prepare('SELECT id FROM users WHERE name = ? AND lastName = ?').get(EMILIEN_SEED_ACCOUNT.name, EMILIEN_SEED_ACCOUNT.lastName);
+  if (!u) return 0;
+  const rows = db.prepare('SELECT id, userId, nom, donnees, createdAt, updatedAt FROM graph_modeles WHERE userId = ? AND nom IN (' + MODELES_EXEMPLES_RETIRES.map(() => '?').join(',') + ')').all(u.id, ...MODELES_EXEMPLES_RETIRES);
+  if (!rows.length) return 0;
+  const fs = require('fs'), path = require('path');
+  const dir = path.dirname(db.name || '.'), file = path.join(dir, 'backups-modeles-exemples-' + new Date().toISOString().slice(0, 10) + '.json');
+  fs.writeFileSync(file, JSON.stringify(rows.map((r) => ({ id: r.id, nom: r.nom, createdAt: r.createdAt, updatedAt: r.updatedAt, donnees: JSON.parse(r.donnees) })), null, 2));
+  const del = db.prepare('DELETE FROM graph_modeles WHERE id = ? AND userId = ?'); rows.forEach((r) => del.run(r.id, u.id));
+  console.log('[modeles-revenu] ' + rows.length + ' modèle(s) d\'exemple retiré(s) (sauvegarde ' + file + ') : ' + rows.map((r) => r.nom + ' [' + r.id + ']').join(', '));
+  return rows.length;
+}
+
+module.exports = { retirerModelesExemplesMultiNiveaux, seedModelesRevenuOnStaging, unlockEmilienOnStaging, deleteStagingTestAccounts, attachEmilienEmailOnStaging, seedCompteAOnStaging, COMPTE_A_SEED_ACCOUNT, seedCompteBOnStaging, COMPTE_B_SEED_ACCOUNT, seedStagingData, shouldSeed, recreateEmilienAccount, seedDemoObjectives, seedDemoObjectivesOnStaging };

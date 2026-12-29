@@ -40,6 +40,7 @@ try { require('./lib/seed-staging').seedCompteAOnStaging(); } catch (e) { consol
 try { require('./lib/seed-staging').seedCompteBOnStaging(); } catch (e) { console.error('[compte-b]', e.message); }
 try { require('./lib/seed-staging').unlockEmilienOnStaging(); } catch (e) { console.error('[emilien-staging]', e.message); }
 try { require('./lib/seed-staging').deleteStagingTestAccounts(); } catch (e) { console.error('[staging-nettoyage]', e.message); }
+try { require('./lib/seed-staging').retirerModelesExemplesMultiNiveaux(); } catch (e) { console.error('[modeles-revenu]', e.message); }
 try { require('./lib/seed-staging').seedModelesRevenuOnStaging(); } catch (e) { console.error('[modeles-revenu]', e.message); }
 try { require('./lib/seed-staging').attachEmilienEmailOnStaging(); } catch (e) { console.error('[emilien-staging]', e.message); }
 // Staging seulement (sauf SEED_COMMUNITIES_DEMO=0) : (re)crée des communautés et membres fictifs pour voir le réseau.

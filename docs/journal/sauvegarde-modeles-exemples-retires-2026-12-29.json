@@ -1,0 +1,179 @@
+{
+  "note": "Copie de sauvegarde (contenu issu du semis seed-staging.js, base locale de développement) des modèles d'exemple multi-niveaux retirés sur demande d'Émilien le 29 déc. 2026. Sur staging, le contenu réel de chaque ligne est aussi copié dans le dossier de données avant suppression (backups-modeles-exemples-*.json). Dates en jours depuis 1970 relatives au jour du semis.",
+  "modeles": [
+    {
+      "id": "da3ca7ac-0327-473e-8955-a0275385baec",
+      "nom": "Jacopo réduit (exemple)",
+      "createdAt": "2026-12-28T18:05:30.455Z",
+      "updatedAt": "2026-12-28T18:05:30.455Z",
+      "donnees": {
+        "variables": [],
+        "revenu": {
+          "scenarios": [
+            {
+              "id": "s1",
+              "nom": "",
+              "sources": [
+                {
+                  "id": "x1",
+                  "nom": "Jacopo réduit (exemple)",
+                  "act": "12",
+                  "pts": [
+                    [
+                      20815,
+                      300
+                    ],
+                    [
+                      21059,
+                      300
+                    ],
+                    [
+                      21089,
+                      100
+                    ],
+                    [
+                      21515,
+                      100
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "cibles": [],
+          "vars": {},
+          "unite": "$"
+        }
+      }
+    },
+    {
+      "id": "4e994e84-ad3e-4f91-9e3e-01b27b8b4a0d",
+      "nom": "Casino (exemple)",
+      "createdAt": "2026-12-28T18:05:30.455Z",
+      "updatedAt": "2026-12-28T18:05:30.455Z",
+      "donnees": {
+        "variables": [],
+        "revenu": {
+          "scenarios": [
+            {
+              "id": "s1",
+              "nom": "",
+              "sources": [
+                {
+                  "id": "x1",
+                  "nom": "Casino (exemple)",
+                  "act": null,
+                  "pts": [
+                    [
+                      20845,
+                      0
+                    ],
+                    [
+                      20876,
+                      18461
+                    ],
+                    [
+                      21515,
+                      18461
+                    ]
+                  ],
+                  "decl": 21059
+                }
+              ]
+            }
+          ],
+          "cibles": [],
+          "vars": {},
+          "unite": "$"
+        }
+      }
+    },
+    {
+      "id": "9258fbce-815f-46c9-baec-b00997ba6a40",
+      "nom": "Noèsis + Jacopo (exemple)",
+      "createdAt": "2026-12-28T18:05:30.455Z",
+      "updatedAt": "2026-12-28T19:19:50.223Z",
+      "donnees": {
+        "variables": [],
+        "revenu": {
+          "scenarios": [
+            {
+              "id": "s1",
+              "nom": "",
+              "sources": [
+                {
+                  "id": "x1",
+                  "nom": "Noèsis",
+                  "act": "9",
+                  "f": 1,
+                  "ov": {
+                    "clients": 30,
+                    "prix": 25,
+                    "couts": 600,
+                    "g": 8
+                  },
+                  "loc": [
+                    {
+                      "j": 21270,
+                      "w": 28,
+                      "ov": {
+                        "clients": 137.15,
+                        "prix": 114.29
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "x2",
+                  "nom": "Jacopo",
+                  "act": "12",
+                  "pts": [
+                    [
+                      20815,
+                      300
+                    ],
+                    [
+                      21059,
+                      300
+                    ],
+                    [
+                      21089,
+                      100
+                    ],
+                    [
+                      21515,
+                      100
+                    ]
+                  ]
+                },
+                {
+                  "id": "x3",
+                  "nom": "Casino",
+                  "act": null,
+                  "pts": [
+                    [
+                      20845,
+                      0
+                    ],
+                    [
+                      20876,
+                      600
+                    ],
+                    [
+                      21515,
+                      600
+                    ]
+                  ],
+                  "decl": 21059
+                }
+              ]
+            }
+          ],
+          "cibles": [],
+          "vars": {},
+          "unite": "$"
+        }
+      }
+    }
+  ]
+}

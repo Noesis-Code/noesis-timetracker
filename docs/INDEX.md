@@ -48,6 +48,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `questions/` : `questions-emilien.md`, fichier unique des questions à Émilien.
 - `journal/` : journaux de chantiers, bilans, relectures croisées, plan de semaine.
   - `journal/diagnostic-mesures-iphone.md` : mode diagnostic invisible (mesures de mise en page iPhone sur staging, `?diag=1`).
+  - `journal/sauvegarde-modeles-exemples-retires-2026-12-29.json` : copie des 3 modèles d'exemple multi-niveaux retirés (Jacopo réduit, Casino, Noèsis + Jacopo).
 - `simplifications/` : `propositions.md`, liste vivante unique des propositions de simplification (S1 à S15 et suivantes).
 - `fonctionnalites/` : `patrimoine.md` (volet Capital : pages Comptes et actifs, Partager et Reçus), `comptabilite.md` (module Comptabilité, lot 1 : interrupteur par activité, journal, saisies, résultats), `management.md` (module Management : interrupteur par activité, pilule de l'onglet Communauté, « Tous », document par activité), `rendez-vous.md` (prise de rendez-vous, phase 1), `chantiers-planifies.md`, les 5 tâches planifiées qui font avancer les chantiers (rythme, exécution, rapports, rotation), `captures-chantiers.md` (une capture 390 px par chantier), `tiroir-taches.md` (tiroir des tâches mis de côté le 6 nov. 2026, code au repos dans `repos-tiroir/`).
 - `fonctionnalites/CHANTIER-TEAM.md` : chantier Team (module Management) d'Émilien du 27 déc. 2026 : 9 tâches à exécuter dans l'ordre, règles et cas d'arrêt ; coché au fil des fusions.
