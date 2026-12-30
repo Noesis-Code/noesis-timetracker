@@ -35,7 +35,7 @@ const T = makeCounter(); const assert = T.assert;
 
     // Réglages
     let g = await c.get(q('courriel/reglages'));
-    assert(g.status === 200 && g.body.provider === 'simule' && g.body.simulated === true && g.body.signature === '' && g.body.fromEmail === '' && g.body.bccSelf === false, 'réglages par défaut : simulé, rien de prérempli');
+    assert(g.status === 200 && g.body.provider === 'simule' && g.body.simulated === true && g.body.signature === '' && /@/.test(g.body.fromEmail) && g.body.fromEmail !== 'gaspard@exemple.ca' && g.body.bccSelf === false, 'réglages par défaut : simulé, expéditeur = courriel du compte');
     const okSet = { fromEmail: 'gaspard@exemple.ca', fromName: 'Gaspard Test', replyTo: 'reponse@exemple.ca', signature: 'Gaspard\nExemple inc.', bccSelf: true };
     const p1 = await c.put('/api/compta/courriel/reglages', bd(okSet));
     assert(p1.status === 200 && p1.body.fromEmail === 'gaspard@exemple.ca' && p1.body.signature === 'Gaspard\nExemple inc.' && p1.body.bccSelf === true && p1.body.provider === 'simule', 'réglages valides enregistrés');
@@ -43,7 +43,7 @@ const T = makeCounter(); const assert = T.assert;
       { signature: 'x'.repeat(1001) }, { signature: 'ok\u0000' }, { bccSelf: 'oui' }, { provider: 'resend' }, { provider: 5 }];
     for (const b of bads) assert((await c.put('/api/compta/courriel/reglages', bd(Object.assign({}, okSet, b)))).status === 400, 'réglage invalide refusé : ' + JSON.stringify(b).slice(0, 50));
     assert((await c.get(q('courriel/reglages'))).body.fromEmail === 'gaspard@exemple.ca', 'un refus ne modifie rien');
-    assert((await o.c.get('/api/compta/courriel/reglages?activityId=' + B)).body.fromEmail === '', 'isolation : autre compte sans réglages');
+    assert((await o.c.get('/api/compta/courriel/reglages?activityId=' + B)).body.fromEmail !== 'gaspard@exemple.ca', 'isolation : autre compte sans réglages');
 
     // Factures : un brouillon, une émise (à recevoir), une en retard
     const cl = (await c.post('/api/compta/clients', bd({ name: 'Client Courriel', email: 'client@exemple.ca' }))).body;
@@ -76,7 +76,7 @@ const T = makeCounter(); const assert = T.assert;
     assert((await o.c.post('/api/compta/factures/' + futur.id + '/courriel/envoyer', Object.assign({ activityId: B }, ok))).status === 404, 'envoi d’une facture d’un autre compte : 404');
     assert((await c.get(q('courriel/journal'))).body.length === 0, 'aucun refus n’a laissé de trace d’envoi');
     await c.put('/api/compta/courriel/reglages', bd(Object.assign({}, okSet, { fromEmail: '' })));
-    assert((await send(futur.id, ok)).status === 409, 'sans adresse d’expéditeur : 409');
+    { const d0 = await c.get(q('courriel/reglages')); assert(d0.body.fromEmail === g.body.fromEmail, 'sans adresse enregistrée : l’expéditeur reste le courriel du compte (aucun refus)'); }
     await c.put('/api/compta/courriel/reglages', bd(okSet));
 
     // Envoi simulé journalisé

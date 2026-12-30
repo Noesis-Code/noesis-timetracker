@@ -89,6 +89,10 @@
         m.body.appendChild(btn('Émettre la facture', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/emettre', { activityId: F.act })); }));
         m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('inv', d); }));
       }
+      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable ; en premier, visible sans défiler (analyse de simplicité, 30 déc. 2026)
+        m.body.appendChild(btn('Envoyer par courriel', '', function () { m.close(); openMail(d, 'facture'); }));
+        var sent = el('p', 'comptaDetailSub'); m.body.appendChild(sent); showSent(d.id, sent);
+      }
       if (isInv && d.status !== 'brouillon' && d.status !== 'annulee' && TMT.comptaPaiements) TMT.comptaPaiements.block(m, d, { ro: RO, cancelled: false, minDate: d.date, payUrl: '/api/compta/factures/' + d.id + '/payer', msg: msg, run: run }); // T08 : Payé · Solde, paiements (annulables), « Enregistrer un paiement » (composant unique de compta.js)
       if (isInv && d.status !== 'brouillon' && d.status !== 'annulee') { var cnBox = el('div'); cnBox.style.display = 'flex'; cnBox.style.flexDirection = 'column'; cnBox.style.gap = '8px'; m.body.appendChild(cnBox); showNotes(d, cnBox, m, run); } // T09 : notes de crédit de la facture (rien d'affiché s'il n'y en a pas)
       if (!RO && isInv && !d.currency && d.status !== 'brouillon' && d.status !== 'annulee' && d.status !== 'creditee') m.body.appendChild(btn('Note de crédit', 'cmpBtnIdle', function () { m.close(); openCredit(d); }));
@@ -103,10 +107,6 @@
       if (!isInv && d.invoiceId) m.body.appendChild(el('p', 'comptaDetailSub', tr('Déjà transformée en facture (brouillon ou émise).')));
       attachBlock(d, m); // T15 : pièce jointe (un fichier) ; jamais jointe au courriel ni à la page imprimable
       m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
-      if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable
-        m.body.appendChild(btn('Envoyer par courriel', 'cmpBtnIdle', function () { m.close(); openMail(d, 'facture'); }));
-        var sent = el('p', 'comptaDetailSub'); m.body.appendChild(sent); showSent(d.id, sent);
-      }
       if (!RO && isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter cette facture', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
       m.body.appendChild(msg);
       if (!RO && isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
@@ -340,7 +340,7 @@
       a.call('GET', url('courriel/reglages')).then(function (S) {
         var m = a.modal(tr('Courriel et signature')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg'), bcc = S.bccSelf;
         if (S.simulated) m.body.appendChild(el('p', 'comptaDetailSub', tr(SIMULE)));
-        m.body.appendChild(el('p', 'comptaDetailSub', tr('Ces informations servent à l’envoi de vos factures et relances. Rien n’est prérempli.')));
+        m.body.appendChild(el('p', 'comptaDetailSub', tr('Ces informations servent à l’envoi de vos factures et relances. Votre courriel de compte est proposé comme adresse d’expéditeur ; vous pouvez le changer.')));
         m.body.appendChild(b); m.body.appendChild(msg);
         var fe = input(S.fromEmail, 120), fn = input(S.fromName, 80), re = input(S.replyTo, 120), sg = el('textarea'); fe.type = 'email'; re.type = 'email'; sg.rows = 4; sg.maxLength = 1000; sg.value = S.signature;
         b.appendChild(field('Adresse d’expéditeur', fe)); b.appendChild(field('Nom affiché', fn)); b.appendChild(field('Répondre à', re)); b.appendChild(field('Signature', sg));
