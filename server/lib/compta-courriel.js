@@ -75,9 +75,13 @@ function validateMessage(b) {
 
 // ----- Réglages -----
 const view = (r) => ({ fromEmail: r.fromEmail, fromName: r.fromName, replyTo: r.replyTo, signature: r.signature, bccSelf: r.bccSelf === 1, provider: r.provider, simulated: isSimulated(r.provider), providers: Object.keys(PROVIDERS) });
+// Adresse d'expéditeur par défaut : le courriel du compte (l'utilisateur envoie sous son propre nom, modifiable dans « Courriel et signature »).
+const accountEmail = (userId) => { const u = db.prepare('SELECT email FROM users WHERE id = ?').get(userId); return u && u.email ? String(u.email) : ''; };
 function getSettings(userId, aid) {
   const r = db.prepare('SELECT fromEmail, fromName, replyTo, signature, bccSelf, provider FROM compta_courriel_reglages WHERE userId = ? AND activityId = ?').get(userId, aid);
-  return view(r || { fromEmail: '', fromName: '', replyTo: '', signature: '', bccSelf: 0, provider: 'simule' });
+  const v = view(r || { fromEmail: '', fromName: '', replyTo: '', signature: '', bccSelf: 0, provider: 'simule' });
+  if (!v.fromEmail) v.fromEmail = accountEmail(userId);
+  return v;
 }
 function setSettings(userId, aid, s) {
   db.prepare(`INSERT INTO compta_courriel_reglages (userId, activityId, fromEmail, fromName, replyTo, signature, bccSelf, provider) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
