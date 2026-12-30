@@ -448,9 +448,9 @@
     hits = [];
     // Axe : seulement de petits traits (longs pour les années, courts pour les périodes), alignés sur leur date.
     var ty0 = new Date((st.today + trr - span) * DAY).getUTCFullYear() - 1, ty1 = new Date((st.today + trr) * DAY).getUTCFullYear() + 1;
-    if (modAx()) { // AXE D'UN MODÈLE (Lignes) : UNE seule fréquence d'axe, aucune graduation intermédiaire. Jour : le 1er jour de chaque semaine (numéro du jour dans l'année) ; Semaine : la 1re semaine de chaque période ; Période et Année : le début de chaque année
+    if (modAx()) { // AXE D'UN MODÈLE (Lignes) : UNE seule fréquence d'axe, aucune graduation intermédiaire. Jour : nom du mois et jour du mois (1er jour de chaque semaine) ; Semaine : la 1re semaine de chaque période ; Période et Année : le début de chaque année
       var put = function (jj, lab, big) { var gx = pos(jj); if (gx <= pL + 4 || gx >= xR - 2) return; o += '<line class="otTk" x1="' + gx + '" y1="' + tk + '" x2="' + gx + '" y2="' + (tk + (big ? 9 : 5)) + '" opacity="' + (big ? .7 : .5) + '"/>'; if (gx > pL + 8 && gx < xR - 10) o += '<text class="' + (big ? 'otTx' : 'otTl') + '" x="' + gx + '" y="' + (yb + 4) + '" font-size="' + (big ? 12 : 10) + '" text-anchor="middle">' + esc(lab) + '</text>'; };
-      if (st.scale === 'J') { var tw = (st.today + Math.floor(trr - span) - 7) * DAY; tw -= ((new Date(tw).getUTCDay() + 6) % 7) * DAY; for (var kw0 = 0; kw0 < 400 && tw <= (st.today + trr + 7) * DAY; kw0++, tw += 7 * DAY) { var dw = new Date(tw); put(offOf(tw), String(Math.floor((tw - Date.UTC(dw.getUTCFullYear(), 0, 1)) / DAY) + 1), false); } }
+      if (st.scale === 'J') { var lgJ = 'fr'; try { lgJ = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t0 = (st.today + Math.floor(trr - span) - 31) * DAY, t1 = (st.today + trr + 7) * DAY, mxs = [], d0m = new Date(t0), mm = Date.UTC(d0m.getUTCFullYear(), d0m.getUTCMonth(), 1); for (; mm <= t1 && mxs.length < 200; ) { var dmm = new Date(mm); mxs.push([pos(offOf(mm)), mm]); mm = Date.UTC(dmm.getUTCFullYear(), dmm.getUTCMonth() + 1, 1); } /* Jour : le NOM DU MOIS (court) au début de chaque mois, et dans le mois le numéro du JOUR DU MOIS au 1er jour (lundi) de chaque semaine ; jamais le numéro dans l'année */ mxs.forEach(function (m) { var dm = new Date(m[1]); put(offOf(m[1]), dm.toLocaleDateString(lgJ, { month: 'short', timeZone: 'UTC' }), true); }); var tw = t0; tw -= ((new Date(tw).getUTCDay() + 6) % 7) * DAY; for (var kw0 = 0; kw0 < 400 && tw <= t1; kw0++, tw += 7 * DAY) { var gxw = pos(offOf(tw)), nearM = mxs.some(function (m) { return Math.abs(gxw - m[0]) < 26; }); if (!nearM) put(offOf(tw), String(new Date(tw).getUTCDate()), false); } }
       else for (var ym = ty0; ym <= ty1; ym++) { var jm = offOf(anchor(ym)); if (st.scale === 'S') { for (var pm = 0; pm < 13; pm++) put(jm + pm * 28, 'S' + (1 + 4 * pm), false); } else put(jm, (axUnit() * pxD > 44 ? String(ym) : '’' + String(ym).slice(2)), true); }
     } else
     for (var y = ty0; y <= ty1; y++) {
@@ -642,6 +642,8 @@
     function dist() { var k = Object.keys(ptr); return Math.hypot(ptr[k[0]].x - ptr[k[1]].x, ptr[k[0]].y - ptr[k[1]].y) + 12; }
     function rect() { return plot.getBoundingClientRect ? plot.getBoundingClientRect() : { left: 0, top: 0 }; }
     function midPx() { var k = Object.keys(ptr); return (ptr[k[0]].x + ptr[k[1]].x) / 2 - rect().left; }
+    function midPy() { var k = Object.keys(ptr); return (ptr[k[0]].y + ptr[k[1]].y) / 2 - rect().top; }
+    var ys0 = 1;
     function light(a, b) { if (st.axHi !== a || st.axHiP !== b) { st.axHi = a; st.axHiP = b; schedule(); } } // la zone touchée s'éclaircit pendant le geste
     ['dblclick', 'selectstart', 'contextmenu', 'dragstart'].forEach(function (k) { plot.addEventListener(k, function (e) { e.preventDefault(); }); }); // ni loupe de sélection, ni menu, ni zoom natif au double toucher : SEULEMENT sur le tracé
     plot.addEventListener('touchstart', function (e) { e.stopPropagation(); if (e.cancelable && e.touches.length === 1 && !(e.target.closest && e.target.closest('input, textarea, select, button, label, [contenteditable]'))) e.preventDefault(); }, { passive: false }); // le geste ne fait jamais passer à la page voisine (pager R20) ; iOS : sans preventDefault le double toucher / l'appui déclenche la loupe de sélection (bulle ovale en verre) puis un pointercancel, et la croix n'arrive jamais. Les pointeurs (pointerdown/up) restent émis.
@@ -660,7 +662,7 @@
       var r = rect(), px = e.clientX - r.left, py = e.clientY - r.top;
       if (n() === 1) {
         tap = { x: e.clientX, y: e.clientY, ok: true, t: Date.now() };
-        mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR && py > 10 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
+        mode = py >= geo.Lc - 4 ? 'dates' : (st.pw > .5 && px >= geo.xR - (modAx() ? 4 : 0) && py > 10 ? 'valeurs' : ''); // bande des dates = zoom du temps ; bord droit (avec un paramètre) = zoom des valeurs
         if (mode) tap.ok = false;
         anc = mode === 'dates' ? { day: dayAt(px), px: px } : null;
         pa = mode === 'valeurs' ? { py: py, v: (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd } : null;
@@ -670,7 +672,7 @@
           if (Date.now() - t0 < 450 || !tap || !tap.ok || n() !== 1 || (isCH() && st.cstyle === 'B') || tgOn()) return;
           tap.ok = false; cr = true; st.cross = { x: cx0, y: cy0 }; kick();
         }, 500); }
-      } else { window.clearTimeout(crTm); mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; } }
+      } else { window.clearTimeout(crTm); mode = ''; pa = null; light(false, false); if (tap) tap.ok = false; if (n() === 2) { d0 = dist(); s0 = st.tls; var m = midPx(); anc = { day: dayAt(m), px: m }; if (modAx() && st.pw > .5) { ys0 = st.ys; var my = midPy(); pa = { py: my, v: (geo.y0 - st.yo - (geo.yb || 0) - my) / geo.ppd }; } } }
       kick();
     });
     plot.addEventListener('pointermove', function (e) {
@@ -684,8 +686,8 @@
         var dx = e.clientX - prev.x, dy = e.clientY - prev.y, ts = e.timeStamp || 0, dt = Math.max(1, ts - lastT); lastT = ts;
         if (mode === 'dates') st.tls = clampLs(st.tls + dx / geo.Lm * SENS); // droite = dézoome, gauche = zoome, ancré sous le doigt
         else if (mode === 'valeurs') { st.ys = cl(st.ys * Math.exp(-dy * .008), ysMin(), ysMax()); var pn = st.ys * (geo.y0 - geo.yTop) / (geoV + (geo.ng || 0)); st.yo = geo.y0 - (geo.ng || 0) * pn - pa.py - pa.v * pn; } // zoom vertical ancré au point touché
-        else { st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
-      } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); }
+        else { if (modAx()) st.tls = st.ls; /* défilement pur : l'échelle des dates ne bouge pas */ st.tr = st.tr - dx / geo.Lm * Math.exp(st.ls); vel = .7 * vel + .3 * (dx / dt * 16); if (st.pw > .5) st.yo -= dy; } // glisser vertical avec un paramètre : décale la vue
+      } else if (n() === 2) { st.tls = clampLs(s0 + PINCH * Math.log(d0 / dist())); if (anc) anc.px = midPx(); if (pa && modAx() && st.pw > .5) { st.ys = cl(ys0 * dist() / d0, ysMin(), ysMax()); var pn2 = st.ys * (geo.y0 - geo.yTop) / (geoV + (geo.ng || 0)); st.yo = geo.y0 - (geo.ng || 0) * pn2 - pa.py - pa.v * pn2; } /* Lignes : le pincement zoome AUSSI la vue verticale, en synchro, chaque axe dans ses limites */ }
       kick();
     });
     function up(e, canTap) {
