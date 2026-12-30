@@ -219,13 +219,27 @@
     det.appendChild(detailRow(tr('Statut'), false, tr(s.status === 'confirmed' ? 'confirmé' : 'provisoire'), pp ? tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) : ''));
     w.body.appendChild(det);
   }
+  // Premier usage : un bouton par activité (un seul « Ajouter mon salaire » s'il n'y en a qu'une) ouvre directement le pop-up Activité rémunératrice (analyse de simplicité, 30 déc. 2026).
+  function emptyStart(h) {
+    var acts = ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.id; });
+    var C0 = C();
+    if (!acts.length || !C0.openSettings) { h.appendChild(el('p', 'comptaEmpty', tr('Aucun revenu pour l’instant. Ajoutez d’abord une activité dans les Réglages.'))); return; }
+    h.appendChild(el('p', 'comptaEmpty', acts.length > 1 ? tr('Aucun revenu pour l’instant. Quelle activité vous est payée ?') : tr('Aucun revenu pour l’instant.')));
+    acts.forEach(function (a) {
+      var b = el('button', 'cmpBtn', acts.length > 1 ? a.name : tr('Ajouter mon salaire')); b.type = 'button';
+      b.addEventListener('click', function () {
+        C0.call('GET', '/api/capitale/activities/' + a.id).then(function (s) { C0.openSettings(a, s, { onSaved: function () { load(); } }); }, function (e) { h.appendChild(el('p', 'msg comptaMsg', e.message)); });
+      });
+      h.appendChild(b);
+    });
+  }
   function paint() {
     if (!R.host) return;
     var h = R.host; h.textContent = '';
     if (R.error) { h.appendChild(el('p', 'msg comptaMsg', R.error)); return; }
     if (!R.data) { h.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
     var d = R.data;
-    if (!d.activities.length) { h.appendChild(el('p', 'comptaEmpty', tr('Aucune activité rémunératrice. Choisissez le type Salarié dans la fiche d’une activité.'))); return; }
+    if (!d.activities.length) { emptyStart(h); return; }
     h.appendChild(header(d));
     d.blocks.forEach(function (b, i) { h.appendChild(block(d, b, i === 0)); });
     if ((d.forecast || []).length) h.appendChild(forecast(d)); // lot 6 : « Prochaine paie estimée »
