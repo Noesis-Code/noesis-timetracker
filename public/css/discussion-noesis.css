@@ -12,6 +12,7 @@
 .dnIcon svg { width: 100%; height: 100%; }
 :root .dnCard .dnThread { position: absolute; left: 0; right: 0; top: 0; bottom: 0; max-height: none; height: auto; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 84px; transition: opacity .15s ease; } /* le fil va jusqu'en bas : les messages défilent DERRIÈRE la barre de verre */
 .dnOpen .dnThread { opacity: .35; }
+.dnCard .dnThread .dnNew { margin-top: 24px; } /* nouvelle séquence de questions (Modifier) : de l'air au-dessus du message */
 :root .discussionMsg.dnMsg { max-width: 290px; margin: 0; padding: 11px 15px; font-size: 15px; line-height: 1.35; border: 0; border-radius: 20px 20px 20px 6px; align-self: flex-start; background: var(--glass-calm-bg); box-shadow: none; }
 :root .discussionMsg.dnMine { align-self: flex-end; max-width: 270px; border-radius: 20px 20px 6px 20px; background: var(--text); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root .discussionMsg.dnMine .discussionMsgBody, :root .discussionMsg.dnMine .attachmentName { color: var(--on-action); }

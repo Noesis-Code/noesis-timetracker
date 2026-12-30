@@ -250,7 +250,7 @@
   }
 
   // Questions ÉCRITES D'AVANCE (aucun appel à l'IA, instantané, hors ligne) : le Graphique pose une question dans le fil ; la réponse est soit un nombre écrit dans la zone d'écriture, soit un ou plusieurs CHOIX touchés (chacun devient une pastille avec ✕ dans la zone d'écriture, jamais deux fois le même). Rien n'est enregistré dans le fil du serveur.
-  var sc = null, scLog = [], pend = Promise.resolve();
+  var sc = null, scLog = [], scSp = null, pend = Promise.resolve();
   function scBulle(role, text) { var b = bubble({ role: role, text: text }); scLog.push(b); ui.thread.appendChild(b); scrollEnd(); return b; }
   function scLabel(id) { var l = sc && sc.o.choices && sc.o.choices.filter(function (c) { return c.id === id; })[0]; return l ? l.label : id; }
   function scPuces() {
@@ -267,6 +267,7 @@
     var o = sc.o, v;
     if (o.choices) { if (!sc.sel.length) return; v = sc.sel.slice(); scBulle('user', v.map(scLabel).join(', ')); }
     else { v = Number(String(ui.text.value).replace(/\s/g, '').replace(',', '.')); if (!ui.text.value.trim() || !isFinite(v)) { notice(tr('Écris un nombre.')); return; } scBulle('user', ui.text.value.trim() + (o.unit ? ' ' + o.unit : '')); }
+    if (scSp) { scSp.remove(); scSp = null; }
     scSaisie(false); sc = null; ui.text.value = ''; fit(); ui.chips.textContent = ''; ui.text.blur();
     window.setTimeout(function () { o.onSend(v); }, 0);
   }
@@ -276,7 +277,8 @@
     pend.then(function () {
       scBulle('assistant', o.q); sc = { o: o, sel: [], box: null };
       if (o.choices) { var box = el('div', 'dnChoices'); sc.box = box; o.choices.forEach(function (c) { var b = el('button', 'dnChoice', c.label); b.type = 'button'; b.setAttribute('data-id', c.id); b.addEventListener('click', function () { if (sc.sel.indexOf(c.id) >= 0) return; sc.sel.push(c.id); b.disabled = true; scPuces(); }); box.appendChild(b); }); scLog[scLog.length - 1].appendChild(box); }
-      scSaisie(true); ui.text.value = ''; fit(); scPuces(); scrollEnd();
+      scSaisie(true); ui.text.value = ''; fit(); scPuces();
+      if (o.top) { var nb = scLog[scLog.length - 1]; nb.classList.add('dnNew'); scSp = el('div', 'dnSpace'); scSp.style.height = ui.thread.clientHeight + 'px'; ui.thread.appendChild(scSp); ui.thread.scrollTop = Math.max(0, nb.offsetTop - 16); } else scrollEnd(); // nouvelle séquence : la question va TOUT EN HAUT, avec de l'air au-dessus (on voit que c'est un nouveau message)
       if (!o.choices) window.setTimeout(function () { try { ui.text.focus(); } catch (e) { /* repli */ } }, 50);
     });
   }

@@ -1134,7 +1134,7 @@
   }
   function crossOn() { return !!(st.crossPt && st.cross && st.cross.mod && isCH() && st.cstyle !== 'B'); } // croix affichée : graphique gelé, tout le tracé déplace la croix
   function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && tgOn() && x >= t.x && Math.abs(y - t.y) <= 22); } // le petit « + » à côté de l'étiquette de valeur (axe des ordonnées) : le toucher pose une cible à la valeur de la croix
-  var STICK = 5, UNSTICK = 9; // à moins de ~1 mm (5 px) d'une courbe la croix s'y colle ; il faut tirer de 9 px pour la décoller (un peu plus, pour ne pas hésiter au bord)
+  var STICK = 4, UNSTICK = 4; // 1 mm = ~4 px : à moins de 1 mm d'une courbe la croix s'y colle automatiquement ; au-delà de 1 mm elle s'en sépare (Émilien, 30 déc. 2026)
   function vAtY(py) { return (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd; } // la valeur sous une ordonnée du tracé (inverse de yS)
   function nearLine(px, py, only) { // la courbe de modèle la plus proche d'un point du tracé : { id, dist } (distance au segment le plus proche)
     var best = null; chLines.forEach(function (L) { if (only != null && L.id !== only) return; for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((px - a[0]) * dx + (py - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)); if (!best || d < best.dist) best = { id: L.id, dist: d }; } }); return best;
@@ -1188,7 +1188,8 @@
   function mqDateLabel(j) { var t = j * DAY, d = new Date(t), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
     if (st.scale === 'A') return tr('l’année') + ' ' + d.getUTCFullYear();
     if (st.scale === 'S') { var q = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())), n = (q.getUTCDay() + 6) % 7; q.setUTCDate(q.getUTCDate() - n + 3); var w1 = new Date(Date.UTC(q.getUTCFullYear(), 0, 4)); return tr('la semaine') + ' ' + (1 + Math.round(((q - w1) / DAY - 3 + ((w1.getUTCDay() + 6) % 7)) / 7)) + ' (' + d.getUTCFullYear() + ')'; }
-    var f = d.toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'long' : undefined, day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); return (st.scale === 'P' ? tr('la période du') + ' ' : tr('le') + ' ') + f; }
+    if (st.scale === 'P') { var y = d.getUTCFullYear(), a = anchor(y); if (t < a) { y--; a = anchor(y); } return tr('la période') + ' ' + Math.min(13, 1 + Math.floor((t - a) / (28 * DAY))) + ' (' + y + ')'; } // une période = son NUMÉRO dans l'année (grille de 13 périodes de 28 jours), jamais une date
+    var f = d.toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'long' : undefined, day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); return tr('le') + ' ' + f; }
   function mqVars(r, x, j) { return RVU.varsDe(r, Object.assign({}, x, { ov: Object.assign({}, x.ov, (RVU.locDe(x, j) || {}).ov) })); }
   function mqTotal(mq, s) { var r = revD(), sc = revSc(), td = st.today, tot = 0;
     sc.sources.forEach(function (x) { var mine = mq.rows.filter(function (q) { return q.x === x; }); if (!mine.length) { tot += RVU.valeur(r, x, mq.j, td); return; } var ov = mqVars(r, x, mq.j); mine.forEach(function (q) { var d = RVU.VARS[q.k]; ov[q.k] = (q.man || s == null) ? q.apres : cl(q.avant * s, d[1], d[2]); }); tot += RVU.formule(r, x, ov, mq.j, td); });
@@ -1221,7 +1222,7 @@
       if (calc.length === 1) { mq.srcs = calc.slice(); qVars(); return; }
       D.script({ q: tr('Quelle source se modifie ?'), choices: calc.map(function (x) { return { id: x.id, label: x.nom || tr('Source') }; }), onSend: function (ids) { mq.srcs = calc.filter(function (x) { return ids.indexOf(x.id) >= 0; }); qVars(); } });
     }
-    D.script({ q: tr('Quelle valeur voulez-vous') + ' ' + mqDateLabel(j) + ' ?', unit: un + ' / ' + perLab(), onSend: function (v) { mq.V = v / rvF(); qSrc(); } });
+    D.script({ top: true, q: tr('Quelle valeur voulez-vous') + ' ' + mqDateLabel(j) + ' ?', unit: un + ' / ' + perLab(), onSend: function (v) { mq.V = v / rvF(); qSrc(); } });
   }
   function mqRender(box) { // le tableau : MÊMES classes que le tableau des modèles (.scTable / .scRow / .scCell) ; le résultat visé est fixe en haut
     var mq = st.mq, un = revUnit(); box.classList.remove('hidden'); box.textContent = '';
