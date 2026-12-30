@@ -1,0 +1,50 @@
+Team — rien d’allumé (vide)	a	2	Une phrase grise seule, on ne sait pas quoi toucher
+Team — rien d’allumé (vide)	b	2	« Management » ≠ « Team » du tiroir ; « (Avancé) » inexpliqué
+Team — rien d’allumé (vide)	c	3	Peu d’éléments mais aucune action visible
+Team — rien d’allumé (vide)	d	1	0 bouton : impasse (message seul sur la capture)
+Team — rien d’allumé (vide)	e	2	Le vide dit quoi faire mais pas comment
+Team — Tous (vue d’ensemble)	a	4	Chiffres clairs puis liste d’activités (capture)
+Team — Tous (vue d’ensemble)	b	3	« Management » dans la note, « Avancement » sans dire de quoi
+Team — Tous (vue d’ensemble)	c	4	Lignes de 60 px, 2 chiffres + liste, ≤7 éléments
+Team — Tous (vue d’ensemble)	d	4	2 touches du tiroir à la liste ; pas de ✕ nécessaire (volet)
+Team — Tous (vue d’ensemble)	e	3	3 lignes « Aucune donnée » sans suite proposée
+Team — Aperçu d’une activité	a	3	3 chiffres puis liste, mais « Escaladé 0 » n’éclaire pas
+Team — Aperçu d’une activité	b	2	« Escaladé », « Pôles », « À traiter » : jargon de pilotage
+Team — Aperçu d’une activité	c	3	Chip + lien + 2 onglets + 3 chiffres + rapport + pôles + équipe : 9 blocs
+Team — Aperçu d’une activité	d	3	Retour = chip « GMO ▾ » peu évident, aucun ✕
+Team — Aperçu d’une activité	e	4	Données et notes de bas de page présentes
+Team — Tâches d’un pôle	a	4	Titre + « Faites/À faire » lisibles
+Team — Tâches d’un pôle	b	4	Mots simples (« Faites », « À faire »)
+Team — Tâches d’un pôle	c	3	✕ 32 px, lien Réglages concurrent, bouton flottant sur la liste
+Team — Tâches d’un pôle	d	3	✕ en haut à droite mais 32 px
+Team — Tâches d’un pôle	e	4	Vide « Aucune tâche. » correct
+Team — Équipe et groupes	a	3	Titre clair, mais trois blocs empilés
+Team — Équipe et groupes	b	2	« assignation », « escalade », « responsable direct »
+Team — Équipe et groupes	c	2	>7 éléments : 3 listes, 3 boutons, note de 5 lignes
+Team — Équipe et groupes	d	3	Bouton actif qui ne fait que dire « Ajoutez d’abord un site »
+Team — Équipe et groupes	e	4	Messages d’état présents (« Aucun site pour l’instant. »)
+Team — Rapport du jour	a	3	Titre + totaux + longue liste
+Team — Rapport du jour	b	3	Initiales et ↻ non expliqués
+Team — Rapport du jour	c	2	54 lignes, cases 28×28, ⋯ 35×44
+Team — Rapport du jour	d	3	Retour ✕ présent ; Exporter + Réglages à côté
+Team — Rapport du jour	e	3	Vide géré (« Aucun jour enregistré »)
+Team — Comparaison	a	3	Graphique lisible mais sans valeur
+Team — Comparaison	b	3	« pts », « moyenne », M/M identiques
+Team — Comparaison	c	3	Carte unique, 7 barres
+Team — Comparaison	d	4	Onglet Aperçu à 1 touche
+Team — Comparaison	e	3	Chiffres incohérents (60 % vs 93 %)
+Team — Réglages du module	a	2	Longue liste sans hiérarchie
+Team — Réglages du module	b	2	Héritier, Escalade, Seuil de retard : jargon
+Team — Réglages du module	c	1	13 lignes + carte (limite 7 dépassée)
+Team — Réglages du module	d	3	✕ en haut à droite, sous-écrans en pile
+Team — Réglages du module	e	3	Valeurs résumées sous chaque ligne
+Team — Ajouter entreprise / site / employé	a	3	Le texte dit « Commencez par une entreprise » mais trois boutons égaux
+Team — Ajouter entreprise / site / employé	b	3	Mots simples
+Team — Ajouter entreprise / site / employé	c	4	Formulaire d’un champ
+Team — Ajouter entreprise / site / employé	d	3	Entreprise→site→employé : ≥14 touches dans 2 écrans
+Team — Ajouter entreprise / site / employé	e	3	Confirmation « Ajout enregistré » présente
+Activité > Avancé > Management (interrupteur)	a	2	Rien n’explique Management
+Activité > Avancé > Management (interrupteur)	b	2	« Management », « Type Perso/Salarié/Projet » mélangés
+Activité > Avancé > Management (interrupteur)	c	2	9 lignes dans Avancé
+Activité > Avancé > Management (interrupteur)	d	2	7 touches pour activer
+Activité > Avancé > Management (interrupteur)	e	3	« Enregistrer » ferme sans message de succès

@@ -1,0 +1,15 @@
+Tiroir des volets	a	9 lignes en 3 groupes « Allocation / Communauté / Stratégie » ; Capital, Client, Team ambigus.
+Tiroir des volets	b	« Allocation », « Capital », « Client », « Team » : jargon ; ≠ Réglages (Capitale, Chrono).
+Tiroir des volets	c	Lignes 289×52 px ; 2 icônes (profil E, engrenage) en haut sans mot.
+Tiroir des volets	d	N en bas à droite → ✕ au même endroit ; 1 touche pour un volet.
+Tiroir des volets	e	Volets actifs mis en violet ; correct.
+Barre du bas (N « Volets » + « + » « Assistant »)	a	Le « + » (bas gauche) ouvre l’assistant IA et non un ajout ; N sans mot.
+Barre du bas (N « Volets » + « + » « Assistant »)	b	Libellés ARIA « Volets » / « Assistant » invisibles.
+Barre du bas (N « Volets » + « + » « Assistant »)	c	2 boutons 52 px, bien placés.
+Barre du bas (N « Volets » + « + » « Assistant »)	d	Un seul chemin chacun.
+Barre du bas (N « Volets » + « + » « Assistant »)	e	Pas de barre du haut : pas d’indication de l’écran courant.
+Assistant (fenêtre du « + »)	a	Fenêtre vide « Message à Noèsis… » avec étiquette « Temps · Capital » (contexte).
+Assistant (fenêtre du « + »)	b	« Temps · Capital » jargon.
+Assistant (fenêtre du « + »)	c	Champ 36 px, envoi 36 px, ✕ 44 px.
+Assistant (fenêtre du « + »)	d	✕ en haut à droite.
+Assistant (fenêtre du « + »)	e	Pas de phrase d’exemple.

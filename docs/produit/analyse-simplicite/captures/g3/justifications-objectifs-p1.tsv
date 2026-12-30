@@ -1,0 +1,51 @@
+ecran	axe	note	justification
+Objectifs sans activité (nouvel utilisateur)	a	3	Phrase lisible mais aucun objet d'action sur 844 px de vide
+Objectifs sans activité (nouvel utilisateur)	b	4	Mots simples, vouvoiement correct
+Objectifs sans activité (nouvel utilisateur)	c	3	Un seul texte + le « + » des volets : peu chargé mais rien de primaire
+Objectifs sans activité (nouvel utilisateur)	d	1	Aucun bouton, il faut quitter l'onglet (5 touches pour créer l'activité)
+Objectifs sans activité (nouvel utilisateur)	e	2	Vide qui dit quoi faire mais pas comment : aucun accès direct
+Avis IA à la première ouverture	a	3	Comprend qu'il s'agit de données et d'IA mais pas ce qu'on attend de lui
+Avis IA à la première ouverture	b	3	« sous-traitant », « contrat de traitement des données », « 4.6 de la Politique »
+Avis IA à la première ouverture	c	2	274 mots, défilement, bouton bas de page
+Avis IA à la première ouverture	d	4	✕ en haut à droite, ne bloque rien (conforme)
+Avis IA à la première ouverture	e	3	Aucun état d'erreur à craindre ; s'affiche à chaque premier passage
+Arbre des objectifs : 1 activité, aucun objectif	a	2	Grille de cases vides sans titre ni phrase : on ne devine pas que ce sont des échéances
+Arbre des objectifs : 1 activité, aucun objectif	b	2	« 46/50 » = années 2046-2050, jamais expliqué
+Arbre des objectifs : 1 activité, aucun objectif	c	3	9 éléments visibles ; le bouton le plus fort (Modifier) n'est pas l'action utile ; contraste du « Mon travail » rouge 2,77:1
+Arbre des objectifs : 1 activité, aucun objectif	d	2	Créer = Modifier puis case : 2 touches cachées ; toucher une case seule change l'échelle
+Arbre des objectifs : 1 activité, aucun objectif	e	2	Vide qui ne guide pas ; activité par défaut en rouge (couleur d'erreur) sans l'avoir choisie
+Arbre en mode Modifier (« + » dans les cases)	a	3	Les « + » rendent l'intention lisible une fois vus
+Arbre en mode Modifier (« + » dans les cases)	b	2	Repères 26/30 toujours opaques
+Arbre en mode Modifier (« + » dans les cases)	c	3	≤7 éléments hors cases ; « + » à 1,44:1
+Arbre en mode Modifier (« + » dans les cases)	d	3	« Terminé » sort du mode ; pas de ✕ mais cohérent avec la barre
+Arbre en mode Modifier (« + » dans les cases)	e	3	Pas d'erreur possible ici
+Fenêtre Nouvel objectif, étape 1 (titre, Souple/Fixe, 3 groupes)	a	3	Le titre est en haut, mais la suite ressemble à un questionnaire
+Fenêtre Nouvel objectif, étape 1 (titre, Souple/Fixe, 3 groupes)	b	3	Souple/Fixe, « Avec quoi ? » ambigus
+Fenêtre Nouvel objectif, étape 1 (titre, Souple/Fixe, 3 groupes)	c	1	16 contrôles > 7 (R2) ; seul le titre est obligatoire
+Fenêtre Nouvel objectif, étape 1 (titre, Souple/Fixe, 3 groupes)	d	3	✕ en haut à droite, Suivant fixe en bas (R50)
+Fenêtre Nouvel objectif, étape 1 (titre, Souple/Fixe, 3 groupes)	e	3	Suivant grisé tant que le titre est vide : lisible
+Fenêtre Nouvel objectif, étape 2 (Niveau)	a	2	Pourquoi cette question ? aucune phrase d'explication
+Fenêtre Nouvel objectif, étape 2 (Niveau)	b	3	« Niveau », « Plusieurs résultats »
+Fenêtre Nouvel objectif, étape 2 (Niveau)	c	4	4 choix, 1 bouton : simple
+Fenêtre Nouvel objectif, étape 2 (Niveau)	d	3	‹ retour et ✕ présents
+Fenêtre Nouvel objectif, étape 2 (Niveau)	e	3	Suivant inactif sans message : on ne sait pas pourquoi
+Fenêtre Nouvel objectif, étape 3 (Temps)	a	2	Tableau à deux colonnes sans phrase d'invite
+Fenêtre Nouvel objectif, étape 3 (Temps)	b	2	« Chrono » vs « Objectif » ; 30 h d'où ?
+Fenêtre Nouvel objectif, étape 3 (Temps)	c	3	1 tableau + Terminer : peu d'éléments mais lecture difficile
+Fenêtre Nouvel objectif, étape 3 (Temps)	d	3	‹ ✕ Terminer clairs
+Fenêtre Nouvel objectif, étape 3 (Temps)	e	3	Champs « — » : état vide sans exemple
+Arbre après création d'un objectif	a	1	L'utilisateur ne retrouve pas ce qu'il vient de créer
+Arbre après création d'un objectif	b	3	Chiffre « 1 » sans unité
+Arbre après création d'un objectif	c	2	Contraste 1,44:1, rien d'autre à l'écran
+Arbre après création d'un objectif	d	2	Retrouver l'objectif : 3 niveaux de zoom sans résultat visible
+Arbre après création d'un objectif	e	1	Aucun message de succès, aucun retour visuel
+Arbre des objectifs (compte avec données)	a	2	Premier écran avec « un an de données » : trois colonnes de cases vides
+Arbre des objectifs (compte avec données)	b	2	« 46/50 », noms d'activités coupés
+Arbre des objectifs (compte avec données)	c	3	24 éléments interactifs, aucun contraste problématique
+Arbre des objectifs (compte avec données)	d	3	Zoom par toucher : bien, mais rien n'indique qu'on peut défiler
+Arbre des objectifs (compte avec données)	e	3	Pas d'erreur
+Réglages d'une activité (toucher la bulle)	a	2	On s'attend à entrer dans l'activité, on obtient des réglages
+Réglages d'une activité (toucher la bulle)	b	3	« Responsables », « Répartition des tâches »
+Réglages d'une activité (toucher la bulle)	c	3	3 lignes : peu chargé ; ✕ 32×32 (<44)
+Réglages d'une activité (toucher la bulle)	d	3	✕ en haut à droite, ferme sans perte
+Réglages d'une activité (toucher la bulle)	e	3	Enregistrer grisé sans rien à enregistrer

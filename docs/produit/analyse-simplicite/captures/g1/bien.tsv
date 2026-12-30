@@ -1,0 +1,11 @@
+ce qui est bien	fait mesuré	écran
+Un seul bouton accent par écran d’inscription	Continuer 52 px, violet #9C8CC8 sur #15111C = 6,2:1	Inscription
+Boutons de l’inscription	Tous 52 px de haut ; ✕ 44×44 en haut à droite	Continuer avec, Courriel, Verrou
+Code à 6 chiffres validé tout seul	Aucune touche « Valider » (saisie du 6e chiffre suffit)	Code
+Règles du mot de passe en direct	5 règles 13 px qui se cochent en tapant	Mot de passe
+Verrou personnalisé	« Bienvenue Camille. » + champ 52 px + œil 44 px	Verrou
+Premier chrono = 1 touche	Toucher la barre d’activité lance le chrono, « Arrêter » plein violet 52 px	Chrono
+Tiroir des volets	9 lignes 289×52 px, N bascule en ✕ au même endroit	Tiroir
+États vides courts	« Aucune invitation ni demande de suivi. »	Centre de notifications
+Vouvoiement partout	Aucun « tu/ton » dans les textes vus pendant cette analyse	Tous
+Pas de débordement à 360 px	Pas de défilement horizontal de la page à 360 px (scrollWidth = 360 sur reglages, volets, assistant)	360 px

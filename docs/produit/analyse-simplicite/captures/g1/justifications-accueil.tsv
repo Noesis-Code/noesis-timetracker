@@ -1,0 +1,85 @@
+Accueil (Commencer)	a	Slogan « Viser haut. Planifier juste. Converger ici. » : rien ne dit que c’est un chrono/une feuille de route.
+Accueil (Commencer)	b	« Converger ici » abstrait ; reste simple.
+Accueil (Commencer)	c	1 phrase + 1 bouton 52 px, mais N + image : le bouton Commencer reste inactif (inert, opacité 0) ~13 s mesurées (12,7 à 14 s) pendant la séquence animée.
+Accueil (Commencer)	d	Aucun moyen d’aller plus vite : 13 s d’attente avant la 1re touche.
+Accueil (Commencer)	e	Pendant l’attente : écran quasi vide (capture accueil-390, N seul).
+Continuer avec (Apple/Google/courriel)	a	3 choix clairs, Apple en accent.
+Continuer avec (Apple/Google/courriel)	b	« Continuer avec … » répété, mots simples.
+Continuer avec (Apple/Google/courriel)	c	3 boutons 52 px, ✕ 44 px (mesuré).
+Continuer avec (Apple/Google/courriel)	d	✕ en haut à droite, 1 touche pour la voie courriel.
+Continuer avec (Apple/Google/courriel)	e	Pas d’état d’erreur visible dans la capture ; correct.
+Courriel	a	Un champ, un bouton.
+Courriel	b	Titre « Mon courriel » mais placeholder « Adresse email » (courriel/email).
+Courriel	c	Champ 52 px, bouton 52 px.
+Courriel	d	✕ 44 px ; bouton Continuer inactif (opacité 0,5) tant que vide.
+Courriel	e	Ne dit pas qu’un code va être envoyé à cette adresse.
+Code reçu par courriel	a	« Entrez le code » + 6 cases vides, sans dire où il a été envoyé.
+Code reçu par courriel	b	Mots simples.
+Code reçu par courriel	c	Texte « Renvoyer le code (29 s) » 14 px, opacité 0,5 : contraste ≈ 2,4:1 (calcul #9C8CC8 à 50 % sur #15111C).
+Code reçu par courriel	d	« Changer de courriel » + ✕.
+Code reçu par courriel	e	Compte à rebours 30 s ; aucun message si le courriel n’arrive pas.
+Création du mot de passe (2 écrans)	a	Titre « Créez votre mot de passe » + règles.
+Création du mot de passe (2 écrans)	b	« Un symbole », « 10 caractères » : simples.
+Création du mot de passe (2 écrans)	c	5 règles 13 px qui se grisent/éclairent ; champ 52 px.
+Création du mot de passe (2 écrans)	d	Mot de passe puis Confirmer = 2 écrans, 2 touches de plus.
+Création du mot de passe (2 écrans)	e	Règles live ; bouton inactif tant que faible.
+Face ID (proposition)	a	Titre « Connexion rapide avec Face ID ».
+Face ID (proposition)	b	« Face ID » marque Apple affichée aussi sur un navigateur non Apple (Chromium).
+Face ID (proposition)	c	Texte 14 px, Passer 14 px / 44 px, Continuer 52 px.
+Face ID (proposition)	d	Passer ou Continuer.
+Face ID (proposition)	e	Que se passe-t-il si l’appareil n’a pas Face ID ? non dit.
+Conditions et politiques	a	3 lignes + case « Accepter » : on ne sait pas ce qu’on accepte ; « Vous avez 16 ans ou plus » ressemble à un lien mais n’est pas une case.
+Conditions et politiques	b	Mots simples.
+Conditions et politiques	c	Libellé « Accepter » 13 px gris #A59E96 (7:1 ok) mais case ~20 px.
+Conditions et politiques	d	Lire › ouvre les textes ; ✕.
+Conditions et politiques	e	Confirmer inactif tant que non coché.
+Domaine à exceller	a	« Dans quel domaine souhaitez-vous exceller ? » : 7 choix, effet inconnu.
+Domaine à exceller	b	Mots simples.
+Domaine à exceller	c	7 lignes de ~64 px, ✕ en haut.
+Domaine à exceller	d	1 touche, ✕ revient d’une étape.
+Domaine à exceller	e	Ne dit pas à quoi servira la réponse ni que « Autre » est permis.
+Identité (prénom, nom, téléphone)	a	4 champs dont téléphone obligatoire (*) sans raison donnée.
+Identité (prénom, nom, téléphone)	b	* rouge sans légende ; « Identité ».
+Identité (prénom, nom, téléphone)	c	Champs 52 px, bouton en bas.
+Identité (prénom, nom, téléphone)	d	✕ revient d’une étape.
+Identité (prénom, nom, téléphone)	e	Message d’erreur SMS et code non annoncés avant la touche Continuer.
+Code reçu par texto	a	Feuille « Entrez le code » sans rappeler le numéro.
+Code reçu par texto	b	Mots simples.
+Code reçu par texto	c	6 cases 52×64 px.
+Code reçu par texto	d	✕ « Fermer » + Renvoyer.
+Code reçu par texto	e	Renvoi (29 s) ; erreur « Service indisponible. » vue seulement hors config SMS.
+Connecter votre IA	a	Deux cartes « Mon IA utilise Noèsis » / « Noèsis utilise mon IA » : sens inversés, indistinguables.
+Connecter votre IA	b	« IA », « connexion », « Choisir mon IA » non expliqués.
+Connecter votre IA	c	2 cartes + 1 case + 3 boutons, Passer en lien discret 14 px.
+Connecter votre IA	d	Passer = seule sortie simple ; le plein écran n’a pas de ✕ visible utile.
+Connecter votre IA	e	Pas d’état vide à expliquer.
+Créez vos activités	a	Un nom, une pastille rouge, Catégories, Membres, Avancé, + Ajouter : on ne sait pas ce qu’est une « activité ».
+Créez vos activités	b	« Catégories », « Membres », « Avancé » non expliqués.
+Créez vos activités	c	7 éléments, couleur imposée (rouge) ; Continuer 52 px.
+Créez vos activités	d	Continuer 1 touche une fois le nom saisi.
+Créez vos activités	e	Aucun exemple (« Travail », « Études »).
+Chrono vide (premier usage)	a	« 0 min » + barre rouge « Maîtrise » : rien n’indique qu’il faut la toucher pour lancer le chrono.
+Chrono vide (premier usage)	b	Mots simples.
+Chrono vide (premier usage)	c	Texte #15111C sur rouge #A03933 = 2,77:1 ; barre 351×48.
+Chrono vide (premier usage)	d	1 touche pour démarrer (bien) mais non devinable.
+Chrono vide (premier usage)	e	État vide sans guide, ni phrase « Touchez une activité pour démarrer ».
+Type de l’activité (fenêtre)	a	« Quel est le type de cette activité ? Maîtrise / Perso / Salarié / Projet » : le nom saisi (« Maîtrise ») est aussi proposé comme type.
+Type de l’activité (fenêtre)	b	« Salarié », « Projet », « type » : jargon non expliqué.
+Type de l’activité (fenêtre)	c	✕ 32×32 px (<44) ; Enregistrer inactif tant que rien choisi.
+Type de l’activité (fenêtre)	d	✕ ne mémorise rien : la question revient au rechargement (constaté, elle réapparaît sous le verrou) ; 2 touches (type + Enregistrer) avant le 1er chrono.
+Type de l’activité (fenêtre)	e	Bloque l’écran au moment de la 1re action de l’utilisateur.
+Chrono en cours	a	Compteur 00:00:01 + « Arrêter » plein violet.
+Chrono en cours	b	« Historique » ok ; « Rentrée/Sortie » (si type non choisi) = vocabulaire de paie.
+Chrono en cours	c	Un seul bouton accent 52 px.
+Chrono en cours	d	Arrêter 1 touche.
+Chrono en cours	e	Chrono visible, état clair.
+Chrono en cours — type non choisi (✕)	a	Deux boutons supplémentaires « + Rentrée » « + Sortie » apparaissent sans explication.
+Chrono en cours — type non choisi (✕)	b	Rentrée/Sortie : jargon de paie.
+Chrono en cours — type non choisi (✕)	c	4 actions au lieu de 1.
+Chrono en cours — type non choisi (✕)	d	Arrêter reste simple.
+Chrono en cours — type non choisi (✕)	e	Pas d’erreur.
+Verrou (mot de passe)	a	« Bienvenue Camille. » + champ + Continuer.
+Verrou (mot de passe)	b	Mots simples.
+Verrou (mot de passe)	c	Champ 52 px, œil 44 px, lien « Mot de passe oublié » 14 px / 44 px.
+Verrou (mot de passe)	d	✕ 44 px ; Mot de passe oublié → numéro de téléphone (1 écran de plus).
+Verrou (mot de passe)	e	Bouton inactif tant que vide.

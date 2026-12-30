@@ -1,0 +1,23 @@
+gravité	module/écran	capture	effet sur l’utilisateur	correction proposée	effort	fichier
+8	Accueil > Type de l’activité (fenêtre)	type-activite-390	Fenêtre bloquante (« Maîtrise / Perso / Salarié / Projet ») au moment de lancer le 1er chrono ; fermée par ✕ elle revient au rechargement, même sous le verrou ; +2 touches.	Ne plus la montrer à l’arrivée ; « Perso » par défaut, modifiable dans Réglages.	petit	public/app.js
+8	Accueil > Connecter votre IA	ia-390	Écran d’arrivée « Mon IA utilise Noèsis / Noèsis utilise mon IA » incompréhensible ; un utilisateur qui n’a rien vu ne sait pas quoi répondre.	Retirer l’écran de l’arrivée (la fonction reste dans Réglages > Mon IA).	petit	public/js/connexion-ia.js
+7	Accueil (Commencer)	accueil-390	Le bouton Commencer n’est actif qu’après ~13 s (12,7–14 s mesurées) ; slogan sans explication de l’usage.	Activer Commencer en ~2 s, phrase d’usage.	petit	public/index.html
+7	Accueil > Chrono vide	chrono-vide-390	Après 21 touches, rien n’indique qu’il faut toucher la barre rouge pour lancer le chrono ; texte sur rouge 2,77:1.	Phrase « Touchez une activité pour démarrer » ; texte clair.	petit	public/styles.css, public/app.js
+6	Menus > Barre du bas	chrono-vide-390	Le « + » bas gauche ouvre l’assistant IA, pas un ajout ; N sans mot.	Icône bulle de discussion ; libellé visible.	petit	public/js/barre-volets.js
+6	Menus > Tiroir des volets	volets-390	Groupes « Allocation / Communauté / Stratégie », volets « Capital », « Client », « Team » : jargon, différents de Réglages (Chrono, Capitale).	Mêmes mots partout, groupes retirés.	moyen	public/js/barre-volets.js, public/js/modules.js
+6	Réglages-Profil > Profil	profil-390	La page de l’avatar est un fil de discussion ; 3 icônes sans mot (32 px) et un « + » énigmatique.	Libellés ou menu ⋯ ; titre « Communauté ».	moyen	public/index.html
+6	Aide > Aide et suggestions	aide-390	Aucune aide : un formulaire de message sous le titre « Aide ».	Renommer ; 3 réponses courtes.	moyen	public/index.html
+5	Accueil > Identité	identite-390	Téléphone obligatoire (*) sans raison ; puis 2e code (SMS) : 2 codes à saisir.	Dire pourquoi ; étape facultative.	petit	public/app.js
+5	Accueil > Code courriel	code-390	L’adresse n’est pas rappelée ; « Renvoyer le code » à ≈2,4:1.	Rappeler l’adresse ; pleine opacité.	petit	public/index.html
+5	Accueil > Conditions	legal-390	« Accepter » sans objet précis ; ligne « 16 ans » ni case ni lien.	Une case, une phrase.	petit	public/index.html
+5	Réglages-Profil > Capitale	capitale-390	« Capitale », « Activités rémunératrices », « TIP », « Paramétrage avancé » ; phrase circulaire.	Vocabulaire du tiroir, « Pourboire ».	petit	public/js/capitale-reglages.js
+5	Réglages-Profil > Mon IA	mon-ia-390	Partiel/Absent, adresse de connexion, Expansion, J’ai un code.	Un bouton « Connecter mon IA » ; retirer Partiel/Absent.	moyen	public/js/connexion-ia.js
+5	Notifications > Centre	centre-notif-390	Seul centre de notifications = icône avion 32 px dans le Profil, sans mot.	Libellé, point non lu, 44 px.	petit	public/index.html
+5	Aide > Information IA	consent-ia-390	Mur de 6 paragraphes au 1er passage Objectifs, jargon légal.	3 phrases + « En savoir plus ».	petit	public/index.html
+4	Accueil > Face ID	face-390	Écran d’option affiché dans le Chromium de test ; +2 touches (Passer).	Afficher seulement si l’appareil le gère.	petit	public/index.html
+4	Accueil > Mot de passe	mdp-390	Confirmation sur un 2e écran (+2 touches).	Champ œil, pas de confirmation.	moyen	public/index.html
+4	Accueil > Créez vos activités	activites-390	Catégories / Membres / Avancé non expliqués, couleur rouge imposée.	Nom + Continuer.	moyen	public/app.js
+4	Réglages > Notifications	notif-reglages-390	Phrase serveur technique « pas configurées sur ce serveur ».	Phrase simple ou masquer.	petit	public/app.js, public/i18n.js
+4	Réglages (liste, cibles)	reglages-390	✕ 32×32, crayons 26×26, interrupteurs 40×22 (<44) ; ✕ en haut ici mais « ‹ Retour » dans les sous-pages.	Zones 44 px.	petit	public/styles.css
+4	Chrono en cours (type non choisi)	chrono-apres-croix-390	« + Rentrée / + Sortie » apparaissent sans explication.	Masquer hors Comptabilité.	petit	public/app.js
+3	Menus > Assistant	assistant-390	Fenêtre vide, étiquette « Temps · Capital ».	Message d’accueil.	petit	public/app.js

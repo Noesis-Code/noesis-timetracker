@@ -1,0 +1,15 @@
+ce qui est bien	fait observé
+Accès à la Comptabilité depuis le tiroir	2 touches (Volets > Comptabilité) depuis n'importe quel écran (tiroir-390)
+Formulaire de facture : « Ajoutez d'abord un client » + bouton « Nouveau client »	le vide du formulaire dit quoi faire (factu-nouvelle) ; aucun cul-de-sac
+Bouton d'enregistrement qui dit ce qui manque	« Il manque : nom », « Il manque : lignes », « Il manque : fournisseur, montant »
+Taxes et totaux calculés en direct (TPS 25,00 / TVQ 49,88 / total 574,88 $)	facture-form-bas ; aucun calcul à faire à la main
+Numéro de facture automatique (F-2026-001)	attribué à l'émission, sans saisie
+Paiement : montant et date préremplis	1 touche (Enregistrer un paiement) : la facture passe à « payée le 30 déc. » (facture-payee)
+Cibles tactiles 44 px et texte >= 13 px	mesuré sur 7 pages x 2 largeurs : aucun texte < 13 px, aucun débordement horizontal ; seul le bouton d'activité (35 px) et la ✕ (32 px) sont sous 44
+Contrastes du texte secondaire	calculé 6,9 à 7,0:1 (rgb 165,158,150 sur fond sombre)
+Vouvoiement	tous les textes lus (« Ajoutez d'abord un client », « Renseignez d'abord votre adresse »)
+Écart budgétaire en mots	« +19 % · au-dessus du budget », « dans le budget » (Budget > Prévu / réel)
+Relance = texte prêt à copier, rien n'est envoyé	facture-relance : « Texte prêt à copier : rien n'est envoyé »
+Envoi de courriel : « rien ne part avant que vous appuyiez sur Envoyer »	fenêtre Facture par courriel : message et objet modifiables
+Écritures non supprimables, annulation par écriture inverse	règle serveur ; ne pas toucher
+Facture émise non modifiable, texte explicatif	« Une facture émise ne se modifie plus : annulez-la et créez-en une nouvelle »

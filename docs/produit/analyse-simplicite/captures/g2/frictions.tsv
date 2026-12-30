@@ -1,0 +1,16 @@
+gravité	module/écran	capture	effet sur l'utilisateur	correction proposée	effort	fichier
+9	Statistiques/Graphique	graphique-390.png	Courbes sans légende ni titre : impossible de dire quelle courbe est quelle activité ni ce que mesure l'écran	Phrase de lecture + légende des activités (noms colorés)	moyen	public/js/objectifs-temps.js
+8	Chrono/Période	chrono-semaine-390.png	La semaine n'est visible qu'en touchant l'anneau (rien ne l'indique) et s'appelle « S52 »	Libellés « Cette semaine / période / année »	petit	public/app.js l.4253
+8	Chrono/Sans activité	chrono-vide-390.png	Nouvel usager : phrase tutoyée, aucun bouton, Réglages caché = impasse	Bouton « Ajouter une activité » + vouvoiement	petit	public/index.html l.1298
+7	Statistiques/Graphique à vide	graphique-vide-390.png	« Aucun objectif. » + 22 graduations 0,05 h : message faux et écran étrange	Message clair + axe réduit	petit	public/js/objectifs-temps.js l.615
+7	Tâches/Liste	taches-390.png	Calendrier + promo avant la liste : la 1re tâche est à 702 px sur 844	Liste d'abord, calendrier replié, promo retirée	moyen	public/js/aujourdhui.js
+6	Tâches/Sans activité	taches-vide-390.png	Écran quasi vide, ni bouton ni saisie	Bouton direct + barre d'ajout	petit	public/js/objectifs-page1.js l.44
+6	Statistiques/Graphique	graphique-390.png	Valeur d'un point seulement à l'appui long ; un toucher ne fait rien	Toucher = valeur	moyen	public/js/objectifs-temps.js
+6	Statistiques/Bibliothèque	graphique-biblio-390.png	« Bibliothèque » ne dit pas « choisir quoi mesurer » ; deux « + »	Renommer, retirer « + Modèle »	petit	public/js/objectifs-temps.js
+5	Chrono/Accueil	chrono-390.png	Texte sur bande rouge : contraste 2,77:1	Texte clair	petit	public/styles.css
+5	Communauté/Réseau	communaute-reseau-390.png	Toile, Pistes, Globe : sens inconnu	Mots d'usage	moyen	public/index.html l.1605
+5	Chrono/Historique	chrono-historique-390.png	Durées en 4 formats, « TIP », titre coupé	Un format, mots clairs	moyen	public/app.js l.3842-3901
+4	Chrono/En cours	chrono-en-cours-390.png	Arrêter demande 2 touches et des dates à la seconde	Arrêt direct	moyen	public/app.js l.3731
+4	Tâches/Avis IA	taches-avis-390.png	Texte juridique de ~200 mots avant la 1re tâche	2 phrases	petit	public/js/aujourdhui.js
+4	Communauté/Profil	communaute-profil-390.png	Se désabonner rouge en haut, 29 px	Statistiques d'abord, bouton en bas	petit	public/app.js
+3	Communauté/Membres	communaute-390.png	« Communauté » dans le menu, « Client » sur la ligne	Un mot	petit	public/js/barre-volets.js

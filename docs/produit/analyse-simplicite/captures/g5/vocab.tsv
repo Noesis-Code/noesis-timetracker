@@ -1,0 +1,28 @@
+avant	après	où trouvé
+Émettre la facture	Finaliser la facture (ou Envoyer au client)	détail d'une facture brouillon
+brouillon	À envoyer (un seul mot, comme la pastille)	carte de facture ; pastille « À envoyer »
+Relance	Rappel de paiement	détail d'une facture émise
+Note de crédit	Corriger par un remboursement (ou retirer)	détail d'une facture émise
+Mes mentions	Mes informations d'entreprise	bas de Facturation
+Courriel et signature	Mon courriel d'envoi	bas de Facturation
+Copie cachée à moi-même	(retirer le réglage)	fenêtre Courriel et signature
+Répondre à	(retirer ; utiliser le courriel du compte)	fenêtre Courriel et signature
+Un fournisseur doit être connecté	Le courriel n'est pas encore branché (mode essai)	bandeau Envoi simulé
+N° de taxes / N° de TPS / N° de TVQ	Numéro de TPS / TVQ (facultatif), à demander à votre comptable	Nouveau client, Mes mentions, Saisir
+Saisir	Saisir une dépense	bouton en haut de chaque page
+Encaissement	Paiement reçu	Saisir, filtres des Saisies
+Bilan du jour	Ventes du jour (sans facture)	Saisir ; Accueil dit « Bilan de fin de journée »
+Versement à soi / revenu provisoire	Retrait pour moi (paie, dividende)	Saisir > Versement
+Détaxé / Exonéré	Sans taxe	formulaires de saisie et de facture
+Journal	Écritures (pour votre comptable)	menu des pages
+Débit / Crédit / 1010 Banque	Sortie / Entrée / Banque (sans n° de compte)	Journal, Bilan
+Écriture manuelle, Soldes de départ, Rapprochement bancaire, Plan comptable, Clôture d'exercice, Immobilisations, Stocks, Accès comptable	Ranger sous un seul bouton « Pour votre comptable »	pied du Journal
+Bilan (Actif, Passif, Capitaux propres)	Ce que vous avez / Ce que vous devez	page Bilan
+TPS · perçue / récupérable / à remettre	TPS à remettre (ce que vous devez verser)	Résultats
+Marge brute	(retirer tant qu'il n'y a pas de coût des produits)	Résultats
+Seuil mensuel / taux de marge	(retirer l'onglet Seuil) ou « Ventes minimales pour couvrir vos frais »	Budget
+Prévu / réel	Prévu et réel	Budget
+Trésorerie	Argent à venir	Budget
+Aujourd'hui (Accueil)	(retirer, garder le mois)	Accueil
+Sem. / Période	(retirer des choix d'export)	Exporter
+Volets > Allocation	(titre de groupe peu clair : Temps, Capital, Comptabilité)	tiroir

@@ -1,0 +1,10 @@
+ce_qui_est_bien	fait
+Pop-up de création d'un objectif : ✕ en haut à droite, Suivant fixe en bas, ‹ retour entre les étapes	objectif-nouveau-1/2/3 : cmpClose et .cmpNavArrow 44×44 (R13, R50)
+Barre d'écriture unique « Nouvelle tâche… » avec ↑ dans la zone	taches-vide : 1 champ, bouton Ajouter 36×36 dans la zone (R13)
+La phrase « Rien n'est rangé sans vous : ↑ valide ce rangement » dit ce qui va se passer	tache-propose-390.png
+Ajouter une activité : 2 champs (nom, couleur) + Enregistrer, sans étape	activite-nouvelle-390.png : 5 touches de bout en bout
+Flèches ‹ › de pôle à 44×44 en page 2	page2-activite : goalsPrevPoleBtn/NextPoleBtn 44×44
+Pop-up Rendez-vous : Enregistrer fixe, ✕ en haut à droite, onglets Réglages | Statistiques	rdv-popup-390.png
+Fenêtre « Gérer les catégories » : 3 pôles lisibles, « Ajouter un pôle » en bas, ✕ en haut à droite	gerer-categories-390.png
+Avis IA : ✕ présent et ne bloque rien	avis-ia-390.png : aiNoticeClose
+Aucun défilement horizontal de page à 390 et 360 px sur tous les écrans mesurés	m-full : hscroll=false (14 écrans)

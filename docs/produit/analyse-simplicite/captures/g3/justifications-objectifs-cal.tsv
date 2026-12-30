@@ -1,0 +1,26 @@
+ecran	axe	note	justification
+Volet Tâches : calendrier de 4 semaines (compte avec données)	a	3	Calendrier reconnaissable, mais la liste est sous le pli
+Volet Tâches : calendrier de 4 semaines (compte avec données)	b	2	P13, S52, 44/53
+Volet Tâches : calendrier de 4 semaines (compte avec données)	c	2	Jours 36×36, 10 px sur les repères, 37 cibles <44 px
+Volet Tâches : calendrier de 4 semaines (compte avec données)	d	3	Toucher un jour/filtre : clair ; pas de piège
+Volet Tâches : calendrier de 4 semaines (compte avec données)	e	3	Données présentes ; états de chargement non vus
+Volet Tâches : premier usage (aucune tâche)	a	2	Quatre semaines de dates vides ; on cherche où écrire
+Volet Tâches : premier usage (aucune tâche)	b	3	Mots simples, vouvoiement
+Volet Tâches : premier usage (aucune tâche)	c	2	Promo + calendrier + filtre « Tous » : 4 blocs avant l'action
+Volet Tâches : premier usage (aucune tâche)	d	3	Une seule barre d'écriture : bien
+Volet Tâches : premier usage (aucune tâche)	e	3	Message de vide à moitié caché
+Tâche : proposition « Noèsis propose » (activité/pôle/date)	a	3	Titre + 3 lignes + phrase « ↑ valide ce rangement » : compréhensible
+Tâche : proposition « Noèsis propose » (activité/pôle/date)	b	2	« Pôle » inconnu d'un nouvel utilisateur
+Tâche : proposition « Noèsis propose » (activité/pôle/date)	c	3	≤7 éléments ; fenêtre au-dessus de la barre
+Tâche : proposition « Noèsis propose » (activité/pôle/date)	d	3	✕ présent ; ↑ réutilisé pour valider : 2 touches sur le même bouton
+Tâche : proposition « Noèsis propose » (activité/pôle/date)	e	3	Pas d'état d'erreur vu
+Tâche : choix « Partiel / Absent » (1re fois)	a	2	Pourquoi maintenant, quel est l'effet ?
+Tâche : choix « Partiel / Absent » (1re fois)	b	2	« Partiel », « Absent » : jargon
+Tâche : choix « Partiel / Absent » (1re fois)	c	4	2 choix, ✕
+Tâche : choix « Partiel / Absent » (1re fois)	d	4	✕ en haut à droite
+Tâche : choix « Partiel / Absent » (1re fois)	e	3	Texte explique le chemin Réglages
+Tâche : « Rangement proposé » Oui / Non	a	2	Il faut relire pour comprendre où va la tâche
+Tâche : « Rangement proposé » Oui / Non	b	2	« Rangement », mois « Dec »
+Tâche : « Rangement proposé » Oui / Non	c	4	Deux boutons Oui/Non : simple
+Tâche : « Rangement proposé » Oui / Non	d	3	✕ + Oui/Non ; 3e confirmation de suite (7 touches au total)
+Tâche : « Rangement proposé » Oui / Non	e	2	Une date en anglais dans une app française

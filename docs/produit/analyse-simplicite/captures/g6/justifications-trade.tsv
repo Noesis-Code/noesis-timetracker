@@ -1,0 +1,45 @@
+Trade — Activer le module	a	2	Deux interrupteurs sans explication
+Trade — Activer le module	b	2	Capitale/Capital
+Trade — Activer le module	c	3	Écran léger (2 interrupteurs, 3 cartes)
+Trade — Activer le module	d	1	Trade invisible avant activation : 7 touches avec ☰ ⚙ Capitale toggle ‹ ☰ Trade
+Trade — Activer le module	e	2	Pas de feedback visible après l’interrupteur
+Trade — Bienvenue (base vide)	a	3	Phrase d’accueil claire (« voir tous vos placements »)
+Trade — Bienvenue (base vide)	b	2	« Jeton », « Questrade », « API centre » non expliqués
+Trade — Bienvenue (base vide)	c	3	Bouton principal pâle (contraste 3,7:1), 3 actions concurrentes
+Trade — Bienvenue (base vide)	d	3	Saisie manuelle en 1 touche, connexion Questrade : guide + 4 étapes
+Trade — Bienvenue (base vide)	e	3	Message d’erreur présent mais jamais vu
+Trade — Portefeuille (base pleine)	a	3	Total en grand, liste dessous
+Trade — Portefeuille (base pleine)	b	3	« Positions » vs « Autres investissements » ambigus
+Trade — Portefeuille (base pleine)	c	4	Carte total + 5 lignes + bouton, ≤7
+Trade — Portefeuille (base pleine)	d	4	2 touches depuis le tiroir ; pas de ✕ (page du volet)
+Trade — Portefeuille (base pleine)	e	3	Contradiction total/positions
+Trade — Répartition et Historique (vides)	a	4	Onglets lisibles
+Trade — Répartition et Historique (vides)	b	4	Mots simples
+Trade — Répartition et Historique (vides)	c	4	Peu d’éléments
+Trade — Répartition et Historique (vides)	d	4	Bouton « Ajouter une position » partout
+Trade — Répartition et Historique (vides)	e	3	Historique guide, Répartition non
+Trade — Nouvelle position (formulaire)	a	4	Titre « Nouvelle position » clair
+Trade — Nouvelle position (formulaire)	b	3	CELIAPP, Secteur, Pays
+Trade — Nouvelle position (formulaire)	c	2	9 champs (>7), défilement
+Trade — Nouvelle position (formulaire)	d	3	✕ 32 px ; bouton dit « Il manque le symbole » (bon retour)
+Trade — Nouvelle position (formulaire)	e	3	Message du bouton guide
+Trade — Paramètres de Trade	a	3	6 lignes claires
+Trade — Paramètres de Trade	b	3	Réglage module / Paramètres de Trade
+Trade — Paramètres de Trade	c	4	6 lignes ≥44 px
+Trade — Paramètres de Trade	d	3	✕ en haut à droite
+Trade — Paramètres de Trade	e	3	Valeur résumée sous chaque ligne
+Trade — Guide de connexion Questrade	a	4	Titre et sécurité clairs
+Trade — Guide de connexion Questrade	b	2	Jeton d’actualisation, API centre
+Trade — Guide de connexion Questrade	c	3	Fenêtre longue (défilement)
+Trade — Guide de connexion Questrade	d	4	✕ à droite
+Trade — Guide de connexion Questrade	e	4	Contenu complet
+Trade — Projection (pop-up vide)	a	3	Pop-up court
+Trade — Projection (pop-up vide)	b	3	« hypothèses »
+Trade — Projection (pop-up vide)	c	4	1 bouton
+Trade — Projection (pop-up vide)	d	4	✕ + bouton
+Trade — Projection (pop-up vide)	e	3	Vide mais guide
+Ancien Trade Tracker (iframe)	a	2	Deux produits « Trade Tracker » et « Trade »
+Ancien Trade Tracker (iframe)	b	3	—
+Ancien Trade Tracker (iframe)	c	4	Écran presque vide
+Ancien Trade Tracker (iframe)	d	2	✕ à gauche
+Ancien Trade Tracker (iframe)	e	2	Message sans bon chemin

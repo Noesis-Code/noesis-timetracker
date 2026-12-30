@@ -1,0 +1,10 @@
+ce qui est bien fait	fait observé
+Export comptable	Une année, une phrase sur la non-conservation, un seul bouton violet, ✕ en haut à droite (export-390.png)
+Fiche d’un quart	Montant net en grand, 9 lignes lisibles, ✕ en haut à droite (quart-390.png)
+Confirmation avant retrait	Le partage se retire par une croix rouge avec zone de toucher 44 px (R25) ; consentement daté en une phrase
+Pop-up « Paie à répartir »	Montant en grand, un seul bouton violet « Valider », ✕ en haut à droite (paie-repartir-390.png)
+Anneau d’une seule teinte	Revenu et patrimoine partagent le même anneau violet, un seul accent (revenu-390.png, comptes-390.png)
+Contrastes du texte gris	Gris sable #A59E96 sur fond sombre : rapport 7,0:1 mesuré, texte 13 à 15 px
+Ajout de dette	Formulaire court : Nom, Type, Solde restant dû, Note (facultatif)
+Partager : résultat visible	Après Enregistrer, la ligne « Alex Tremblay · Pourcentages · 2 comptes · date » apparaît tout de suite
+Pas de défilement horizontal de page	Aucun débordement de page à 360 px sur les écrans vus (seuls les chips de type défilent volontairement)

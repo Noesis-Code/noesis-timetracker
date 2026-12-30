@@ -1,0 +1,20 @@
+module	écran	a	b	c	d	e	global	verdict	fichier	problème	correction	effort
+Capital	Revenu (année, données)	3	2	2	3	3	2.5	à refaire	public/js/capitale-revenu.js	12 lignes de détail, total qui passe à la ligne dans l’anneau, libellé plus large que l’anneau, Brut/Retenues/Retrait/TIP non expliqués, total différent de l’Historique	Anneau + total + une ligne « Détail › » ; retirer le menu ⋯ ; durées en heures	moyen
+Capital	Revenu (1er usage, vide)	2	3	4	1	2	2.5	à refaire	public/js/capitale-revenu.js	Phrase seule sans bouton ; indication inexacte (type Salarié ne suffit pas)	Un bouton « Ajouter mon salaire » qui ouvre le pop-up	moyen
+Capital	Revenu (activité sans paie)	3	3	3	3	3	3.0	à retoucher	public/js/capitale-revenu.js	« provisoire » dit deux fois ; libellé mord sur l’anneau	Retirer la phrase du bas	petit
+Capital	Réglages › Capitale	2	2	2	3	3	2.5	à refaire	public/js/capitale-reglages.js	Capital/Capitale ; nom d’activité absent ; boucle de renvois ; Partage en double ; 8 réglages avancés	Un seul mot, retirer Partage, réduire Avancé à 3 réglages	moyen
+Capital	Pop-up Activité rémunératrice + Paie	3	3	3	2	3	3.0	à retoucher	public/js/capitale-activite.js	Salaire horaire sans champ ni unité ; ✕ défait l’activation ; Enregistrer sous le pop-up	$/h visible ; ✕ garde le brouillon	petit
+Capital	Retenues et heures	3	2	4	3	3	3.0	à retoucher	public/js/capitale-salarie.js	Titre sans nom ; jargon de paie ; 4 sous-écrans	Ligne visible seulement si cochée	moyen
+Capital	Tâche Paie à répartir	3	2	4	4	3	3.0	à retoucher	server/lib/capitale-paie.js	Titre sans date ni montant ; Versement/Répartition/Bancaire	Titre « Paie du 28 nov. · 2 800 $ »	petit
+Capital	Historique (liste)	3	3	3	4	4	3.5	à retoucher	public/js/capitale-revenu.js	Bloc Total en double avec total différent ; Heures payées/Montant/Total ; secondes affichées	Retirer le bloc Total et son ⋯ ; 6 h 20	petit
+Capital	Fiche d’un quart	4	3	4	4	4	4.0	clair	public/js/capitale-revenu.js	Brut/Net sans explication	—	petit
+Capital	Comptes et actifs (données)	4	3	2	3	3	3.0	à retoucher	public/js/capital-patrimoine.js	Filtres secteurs/lieux ambigus ; 2 boutons égaux ; noms de types incohérents	Retirer les filtres ; Importer et Exporter dans un seul ⋯	moyen
+Capital	Comptes et actifs (vide)	3	3	3	4	3	3.0	à retoucher	public/js/capital-patrimoine.js	Valeur nette 0,00 $, dettes et export visibles à vide	À vide : un seul bouton Ajouter un actif	petit
+Capital	Ajouter un actif	2	3	2	3	3	2.5	à refaire	public/js/capital-patrimoine.js	Deux façons (IA + manuel) ; 7 champs ; types qui défilent (606>290 px à 360)	Nom + Valeur + Type en liste	moyen
+Capital	Détail d’un type / compte	4	3	3	3	3	3.0	à retoucher	public/js/capital-patrimoine.js	Formulaire complet dans la liste ; même mot sous le type	Retirer Lieu/Secteur	petit
+Capital	Dettes + Ajouter une dette	4	3	4	3	3	3.5	à retoucher	public/js/capital-dettes.js	Valeur nette collée à l’export	Séparer, reformuler	petit
+Capital	Valeur nette dans le temps	3	2	4	4	3	3.0	à retoucher	public/js/capital-dettes.js	Jargon ; 12 chiffres sans courbe	« Ce que vous possédez moins ce que vous devez »	petit
+Capital	Exporter pour le comptable	4	3	4	4	4	4.0	clair	public/js/capital-rapport.js	—	—	petit
+Capital	Partage (vide)	2	2	4	3	3	3.0	à retoucher	public/js/capital-patrimoine.js	« Aucun abonné, aucun code » ; « Personne n’a encore partagé… » ambigu	Phrase qui dit ce que l’autre verra ; masquer Reçus à vide	petit
+Capital	Partager avec une personne (formulaire)	3	2	1	3	3	2.5	à refaire	public/js/capital-patrimoine.js	~20 éléments, Enregistrer à 1515 px, deux niveaux Montant/%	Une question à la fois ; un seul niveau	grand
+Capital	Partage enregistré / modification	3	3	3	3	4	3.0	à retoucher	public/js/capital-patrimoine.js	Ouvre le long formulaire ; croix de retrait loin du bouton	Résumé + Modifier / Retirer	moyen

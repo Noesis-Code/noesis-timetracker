@@ -1,0 +1,11 @@
+Team / Aperçu : lignes de 60 px (349×60), chiffres en grand, note de confidentialité claire	Ne pas toucher le rythme des lignes ni la note « Seule la direction du groupe voit cette page. »	team-apercu-390.png
+Team / formulaire d’ajout inline : un seul champ, Annuler + Enregistrer, confirmation « Ajout enregistré »	Garder ce modèle	—
+Team / « Ajoutez d’abord un site » : le message dit la cause	Garder (rendre le bouton inactif plutôt)	team-equipe-390.png
+Trade / Historique vide : « L’historique se construit à partir de vos achats : ajoutez une position… ou connectez Questrade. »	Modèle d’état vide à copier dans Répartition	—
+Trade / sécurité dite en une phrase : « Trade ne passe aucun ordre » ; guide : lecture seule	Ne pas toucher	trade-guide-390.png
+Trade / Paramètres : 6 lignes ≥44 px avec valeur résumée	Garder	trade-reglage-390.png
+Trade / bouton du formulaire dit pourquoi il est inactif (« Il manque le symbole »)	Modèle à reprendre dans Team	trade-position-form-390.png
+Contrastes : gris sable 6,9 à 7,0:1, lien violet 10,1:1, texte 16,1:1	Ne pas toucher	—
+Aucun débordement horizontal à 360 px (scrollWidth = 360) sur Team (4 écrans), Trade (3), Mes données, Connexions	Garder	team-accueil-360.png
+Connexions : « Vos mots de passe ne passent jamais par Noèsis. Retirez une connexion quand vous voulez. » + consentement avec interrupteur	Ne pas toucher le texte	connexions-390.png
+Mon IA : un bouton principal, Détails replié, état « Non connectée »	Garder	monia-390.png

@@ -1,0 +1,21 @@
+ecran	axe	note	justification
+Réglages sans activité (nouvel utilisateur)	a	3	Réglages riche ; l'activité vient après 7 lignes
+Réglages sans activité (nouvel utilisateur)	b	3	« Capitale », « Mon IA »
+Réglages sans activité (nouvel utilisateur)	c	3	7 lignes + liste + 2 boutons bas
+Réglages sans activité (nouvel utilisateur)	d	3	Bouton Déconnexion/Supprimer en bas (R4)
+Réglages sans activité (nouvel utilisateur)	e	3	Message de vide présent mais mentionne un « + » absent
+Nouvelle activité (nom + couleur)	a	4	Nom + Enregistrer : évident
+Nouvelle activité (nom + couleur)	b	4	Mots simples
+Nouvelle activité (nom + couleur)	c	3	Une pastille 20×20 (<44)
+Nouvelle activité (nom + couleur)	d	3	Enregistrer reste au même endroit, pas de ✕ (le bloc se ferme au clic)
+Nouvelle activité (nom + couleur)	e	3	Activité visible tout de suite après
+Modifier une activité (Catégories / Membres / Avancé)	a	3	Trois lignes lisibles
+Modifier une activité (Catégories / Membres / Avancé)	b	2	« Catégories » vs « Pôles » vs « secteurs »
+Modifier une activité (Catégories / Membres / Avancé)	c	3	✎ 26×26 et pastille 20×20
+Modifier une activité (Catégories / Membres / Avancé)	d	3	Fermeture implicite ; Enregistrer grisé
+Modifier une activité (Catégories / Membres / Avancé)	e	3	Pas d'état d'erreur vu
+Gérer mes catégories (pôles et secteurs)	a	3	Liste claire de 3 pôles
+Gérer mes catégories (pôles et secteurs)	b	2	Catégories/Pôles & secteurs
+Gérer mes catégories (pôles et secteurs)	c	3	3 lignes + Ajouter ; ✎ 26×26
+Gérer mes catégories (pôles et secteurs)	d	4	✕ en haut à droite
+Gérer mes catégories (pôles et secteurs)	e	3	Aucun état vide vu

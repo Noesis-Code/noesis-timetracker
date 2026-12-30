@@ -1,0 +1,20 @@
+écran	a (compréhension)	b (vocabulaire)	c (hiérarchie, charge)	d (chemin, retour)	e (états)
+Revenu (données)	Anneau + total lisibles mais 12 lignes dessous	Brut, Retenues, Retrait, TIP, 1793h55m00s non expliqués	12 lignes > 7 ; total coupé sur 2 lignes ; ⋯ 32×32 px	Flèches ‹ › + menu ⋯ = deux chemins pour la période ; Historique en bas	Chargement texte ; « provisoire » ; pas d’erreur vue
+Revenu (vide)	Phrase seule, pas d’action	Vocabulaire simple mais chemin inexact (type Salarié)	Peu d’éléments (1 phrase)	Impasse : aucun bouton	Vide qui guide mal
+Revenu (sans paie)	Un montant, une légende	provisoire dit 2 fois	Peu d’éléments ; libellé 134 px > vide d’anneau ≈128 px	Historique à 1 touche	Provisoire expliqué
+Réglages › Capitale	Interrupteur + liste + Avancé : le but n’est pas dit	Capital / Capitale ; quart ; Punch à punch	8 réglages dans Avancé ; nom d’activité absent	Boucle de renvois entre Réglages et fiche d’activité	Message vide « Aucune activité rémunératrice pour l’instant »
+Pop-up Activité rémunératrice	Titre clair, 5 lignes	Pourboires ? TIP, Paie À définir	5 lignes ; taux sans unité	✕ défait l’activation ; Enregistrer sous le pop-up	Interrupteur inerte pendant le chargement
+Retenues et heures	Quatre lignes de valeurs	Retenues, ×1,5, Banque d’heures	4 lignes	✕ ; titre se termine par « · »	Valeurs affichées à droite
+Paie à répartir	Montant en grand, Répartition, Valider	Versement, Répartition, Bancaire	1 montant, 1 ligne, 1 bouton	✕ + Valider	Tâche cochée « terminé »
+Historique	Liste de journées avec montants	quart, Total/Montant/Heures payées	Bloc Total + ⋯ + 2 en-têtes de jour	✕ en haut à droite	« Aucun quart rémunéré sur cette période. », « 500 quarts les plus récents »
+Fiche d’un quart	Net en grand, 9 lignes	Brut/Net sans explication	9 lignes courtes	✕ en haut à droite	—
+Comptes et actifs (données)	Anneau, total, 7 types	Secteurs/Lieux, CSV, types incohérents	2 filtres + 7 types + 4 boutons/blocs	Un toucher déroule un type	Chargement texte
+Comptes et actifs (vide)	« Aucun compte ni actif pour l’instant. »	Simple	Valeur nette 0,00 $ et Export visibles	Action « Ajouter un actif » évidente	Vide qui guide un peu
+Ajouter un actif	Deux méthodes dans un formulaire	Noèsis propose, Lieu, Secteur	7 champs ; types qui défilent (606>290 px)	Pas de ✕ ; formulaire dans la page	Bouton inactif tant que vide
+Détail d’un type / compte	Liste puis formulaire	Types incohérents	Formulaire complet dans la liste	Enregistrer / Supprimer	—
+Dettes	Liste + total + bouton	Solde restant dû : bon	4 champs	Enregistrer	« Aucune dette enregistrée. »
+Valeur nette dans le temps	Total puis liste mensuelle	Valeur nette = jargon (sous-titre « Actifs moins dettes »)	12 lignes de chiffres	✕ en haut à droite	« La valeur nette se construit au fil des jours. »
+Exporter pour le comptable	Année + bouton	comptable, CSV	3 éléments	✕ ; télécharger	Message d’échec « Réessayez. »
+Partage (vide)	Titre + 1 phrase + bouton	« Aucun abonné, aucun code » ; « Personne n’a encore partagé »	4 éléments	Bouton clair	Vide Reçus peu utile
+Partager avec une personne	Une personne + niveau + comptes	Niveau par défaut, Montant/%, Sélection	~20 éléments ; Enregistrer à 1515 px	Pas de ✕ ; 2 balayages	Texte de consentement
+Partage enregistré	Ligne résumée claire	Pourcentages	Ligne simple	Croix rouge 13 px (zone 44 px)	Ligne apparaît (succès visible)

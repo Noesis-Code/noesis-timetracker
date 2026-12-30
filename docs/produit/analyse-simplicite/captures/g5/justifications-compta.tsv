@@ -1,0 +1,71 @@
+écran	axe	note	justification
+Accueil	a	3	Trois périodes mélangées (aujourd'hui 0 / à recevoir 38 699 $ / ventes du mois) sur GMO
+Accueil	b	3	« Bilan de fin de journée », « Taxes à recouvrer », « Saisir »
+Accueil	c	3	8 éléments, puce d'activité 176x35 px, puce Accueil grise alors que les autres pages sont violettes
+Accueil	d	3	Facturation à 2 touches mais 6e du menu ; Saisir ouvre un achat
+Accueil	e	3	Vide : 6 zéros et « — » sans bouton
+Menu pages	a	3	7 entrées de même poids
+Menu pages	b	3	Bilan / Bilan du jour
+Menu pages	c	3	7 éléments (limite), cibles 44 px
+Menu pages	d	3	Fermeture par nouveau tap ; pas de retour explicite
+Menu pages	e	4	Aucun état de chargement problématique observé
+Saisies	a	4	Liste par jour, montant à droite
+Saisies	b	3	« Versement à soi », « sans facture », « Encaissements »
+Saisies	c	3	6 pastilles, « Versem… » coupée ; titres coupés à 360 px (350 px dans 203 px)
+Saisies	d	4	Ouvrir une saisie en 1 touche
+Saisies	e	3	« Aucune saisie ce mois-ci. » sans geste
+Nouvelle saisie	a	3	Ouvre un achat par défaut
+Nouvelle saisie	b	2	Achat / Charge / Encaissement / Bilan du jour / Versement, Détaxé, Exonéré, revenu provisoire
+Nouvelle saisie	c	3	Champs à bordure native 2 px inset ; ✕ 32 px ; 10+ champs
+Nouvelle saisie	d	3	Fermer par ✕ haut droite ; Enregistrer fixe en bas
+Nouvelle saisie	e	4	« Il manque : fournisseur, montant »
+Journal	a	2	Tableau Débit/Crédit sans introduction
+Journal	b	1	Débit, Crédit, 1010 Banque, Rapprochement bancaire, Clôture d'exercice, Immobilisations
+Journal	c	2	8 boutons au vide ; 8 969 px de haut sans filtre
+Journal	d	3	Pas d'impasse ; boutons en bas de liste
+Journal	e	2	Vide sans guide
+Résultats	a	3	Lignes en double
+Résultats	b	3	perçue / récupérable / à remettre
+Résultats	c	4	Montants alignés, résultat en gras
+Résultats	d	4	Pas d'impasse
+Résultats	e	3	Vide = 11 zéros
+Bilan	a	2	Pas d'explication
+Bilan	b	1	Actif, Passif, Capitaux propres, n° de compte
+Bilan	c	3	Date en champ natif ; 1231 px
+Bilan	d	4	Navigation par date
+Bilan	e	3	Vide avec Actif = Passif ✓ à 0
+Facturation	a	3	4 onglets + 6 pastilles
+Facturation	b	3	brouillon / À envoyer ; Relance ; Mes mentions
+Facturation	c	2	17 commandes au vide
+Facturation	d	3	Retour clair, mais client puis facture à refaire
+Facturation	e	3	« Aucune facture. »
+Nouveau client	a	4	Titre clair
+Nouveau client	b	3	N° de taxes
+Nouveau client	c	4	4 champs
+Nouveau client	d	3	Retourne à la liste
+Nouveau client	e	4	« Il manque : nom »
+Nouvelle facture	a	4	Formulaire lisible
+Nouvelle facture	b	3	Échéance, Devise, Taxes
+Nouvelle facture	c	3	9 champs, ✕ 32 px
+Nouvelle facture	d	3	Pas de message de succès
+Nouvelle facture	e	4	« Il manque : lignes », « Ajoutez d'abord un client »
+Facture détail	a	3	Statut dit deux fois
+Facture détail	b	3	Émettre, Note de crédit, Relance
+Facture détail	c	2	8 actions, bouton violet = paiement
+Facture détail	d	2	Émettre sans confirmation ; Envoyer hors écran
+Facture détail	e	3	Aucun message de succès
+Envoi courriel	a	3	Message et objet préremplis
+Envoi courriel	b	2	« Un fournisseur doit être connecté »
+Envoi courriel	c	3	Champs natifs
+Envoi courriel	d	1	Impasse : adresse d'expéditeur à renseigner ailleurs
+Envoi courriel	e	3	Erreur lisible mais sans lien d'action
+Budget	a	3	4 sous-onglets
+Budget	b	2	Seuil, taux de marge, charges fixes
+Budget	c	3	Montants sans $ ; boutons cachés sous la barre flottante
+Budget	d	4	Aucune impasse
+Budget	e	3	Vide = 8 champs à 0
+Exporter	a	3	Icône seule
+Exporter	b	3	Rapport TPS/TVQ, Sem., Période
+Exporter	c	3	15 contrôles
+Exporter	d	4	✕ haut droite
+Exporter	e	4	Phrase d'aide sur le PDF

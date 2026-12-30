@@ -1,0 +1,12 @@
+gravité	module/écran	capture	effet sur l’utilisateur	correction proposée	effort	fichier
+9	Capital › Revenu (1er usage)	vide-revenu-390.png	Aucun bouton : l’utilisateur ne sait pas comment entrer sa paie ; la phrase indique un chemin inexact ; 10 touches mesurées	Bouton « Ajouter mon salaire » ouvrant le pop-up	moyen	public/js/capitale-revenu.js
+8	Capital › Partager avec une personne	partage-form-390.png	Formulaire d’environ 20 éléments, Enregistrer à presque 2 écrans, deux niveaux Montant/Pourcentage	Une question à la fois, un seul niveau	grand	public/js/capital-patrimoine.js
+8	Capital › Revenu (données)	revenu-390.png	12 lignes de détail sous l’anneau, total coupé sur 2 lignes, jargon (Brut, Retenues, Retrait)	Anneau + total + « Détail › »	moyen	public/js/capitale-revenu.js
+7	Réglages › Capitale / Capital	reglages-capitale-390.png	Deux noms (Capital/Capitale) ; nom de l’activité absent ; renvois en boucle	Un seul mot ; afficher le nom ; retirer les renvois	moyen	public/js/capitale-reglages.js
+6	Pop-up Activité rémunératrice	popup-activite-390.png	Le ✕ désactive l’activité et efface le taux sans prévenir ; taux sans champ ni unité visibles	✕ garde le brouillon ; « $/h » dans le champ	petit	public/js/capitale-activite.js
+6	Capital › Revenu vs Historique	historique-390.png	Revenu 129 163 $ contre Historique Total 70 863 $ pour la même année	Un seul total ; retirer le bloc Total	petit	public/js/capitale-revenu.js
+5	Capital › Ajouter un actif	ajout-actif-390.png	IA ou saisie manuelle dans le même formulaire ; types qui défilent hors écran (606>290 px à 360)	Nom + Valeur + Type en liste	moyen	public/js/capital-patrimoine.js
+5	Capital › Comptes et actifs	comptes-390.png	Filtres « Tous les secteurs / Tous les lieux » ambigus ; deux gros boutons concurrents	Retirer les filtres ; un seul menu ⋯	moyen	public/js/capital-patrimoine.js
+4	Tâche Paie à répartir	paie-repartir-390.png	40+ tâches identiques « Paie à répartir · Salaire » sans date ni montant	Titre « Paie du 28 nov. · 2 800 $ »	petit	server/lib/capitale-paie.js
+4	Capital › Partage (vide)	vide-partage-390.png	« Personne n’a encore partagé avec vous » se lit comme un prénom ; « Aucun abonné, aucun code » sans question	Phrases reformulées ; Reçus masqué à vide	petit	public/js/capital-patrimoine.js
+3	Cibles tactiles	revenu-390.png	Menu ⋯ 32×32 px ; points de pagination 17×44 px (cibles < 44)	Retirer ⋯ ; élargir les points	petit	public/css/compta-commun.css

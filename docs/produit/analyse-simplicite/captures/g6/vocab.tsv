@@ -1,0 +1,15 @@
+avant	après	où
+Management (message et réglage) / Team (tiroir)	Team (un seul mot partout)	management.js:79 ; fiche activité > Avancé ; note du bas de Team
+Capitale (Réglages) / Capital (tiroir)	Capital	Réglages > Capitale ; modules.js
+Réglage module (Trade) / Paramètres de Trade (titre) / Réglages du module (Team) / Réglages › (sous-écrans)	Réglages	trade2.js ; management.js
+Jeton Questrade / Collez votre jeton / jeton d’actualisation	Code d’accès Questrade	trade2.js:171 ; guide
+Escaladé (0)	Remontés à la direction	management.js:341
+Héritier du module	Qui reprend l’équipe si vous supprimez votre compte	management.js:514
+assignation des tâches / escalade des incidents / responsable direct	Qui reçoit les tâches / Qui est prévenu / Responsable	management.js (note d’Équipe et groupes)
+adresse ICS / URL invalide. / https://…/basic.ics	Lien de votre agenda / Ce lien ne fonctionne pas : copiez-le depuis votre agenda	app.js:10107 ; index.html:3375
+Répartition selon mon agenda / Temps limité / Aucune tâche (règles d’agenda)	à clarifier (texte d’aide) — signalé	Mes données après l’ajout d’un agenda
+Autres investissements (Portefeuille ET Paramètres de Trade)	un seul endroit	trade2.js
+CELIAPP / Positions vs Autres investissements	CELIAPP : à expliquer ; « Positions » : « Titres suivis »	trade2.js (formulaire, portefeuille)
+Connecter mon IA : adresse de connexion / case ci-dessous / Partiel / Absent	Créer le lien / Autoriser l’écriture / à clarifier	connexion-ia.js ; Mon IA
+pôle / Pôles (Aperçu Team)	à trancher par Émilien : ambigu hors Objectifs (mot verrouillé R47)	management.js:343
+ajoutes-en une	ajoutez-en une	index.html:1298 ; i18n.js:311

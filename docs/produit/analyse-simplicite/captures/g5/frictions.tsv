@@ -1,0 +1,17 @@
+gravité	module/écran	capture	effet sur l'utilisateur	correction proposée	effort	fichier
+9	Facturation / Envoi par courriel	facture-envoyer-390	Après « Émettre », « Envoyer » répond « Renseignez d'abord votre adresse d'expéditeur » : impasse, il faut fermer, descendre, ouvrir « Courriel et signature », revenir	Préremplir l'expéditeur avec le courriel du compte	moyen	public/js/compta-factures.js
+8	Comptabilité / Saisir	saisir-390	Le bouton le plus visible « + Saisir » ouvre un achat (Fournisseur) : mauvaise porte pour qui veut facturer	Renommer « Saisir une dépense » + lien « Facturer un client »	petit	public/js/compta.js
+8	Journal	journal-390	Tableau Débit/Crédit avec n° de compte, aucune phrase d'explication ; incompréhensible pour un non-comptable	Résumé en phrase, tableau replié	moyen	public/js/compta.js
+7	Journal (vide)	journal-vide-390	8 boutons experts de même poids (Soldes de départ, Rapprochement bancaire, Clôture d'exercice…) sans explication	Un seul bouton « Pour votre comptable »	petit	public/js/compta.js
+7	Facturation / détail émise	facture-emise-390	8 actions, bouton violet = paiement alors que l'étape suivante est l'envoi (hors écran) ; Émettre sans confirmation ni message	Envoyer en premier, « Plus » pour le reste, confirmation d'une ligne	moyen	public/js/compta-factures.js
+7	Bilan	bilan-390	Actif/Passif/Capitaux propres, n° de compte, « Actif = Passif + Capitaux propres ✓ »	Sortir du menu principal	moyen	public/js/compta.js
+6	Facturation (vide)	factu-vide-390	17 commandes pour zéro facture ; « Aucune facture. » ne guide pas	Masquer pastilles/recherche/tri ; phrase + bouton	moyen	public/js/compta-factures.js
+6	Accueil	accueil-390	Trois périodes mélangées (aujourd'hui, total, mois) et deux sélecteurs de période	Retirer « Aujourd'hui »	petit	public/js/compta.js
+5	Champs de saisie (Compta)	client-nouveau-390	inputs en bordure native 2 px inset, coins carrés, vs zone de texte arrondie : aspect inachevé	Bordure 1 px + rayon 10 px	petit	public/css/compta-commun.css l.28
+5	Facturation / Nouveau client	client-nouveau-390	Après l'enregistrement du client on retombe sur la liste, pas sur la facture commencée	Rouvrir la facture avec le client choisi	petit	public/js/compta-factures.js
+5	Exporter	exporter-390	Icône ↓ sans libellé ; 15 contrôles	Ajouter le mot Exporter ; présélection	petit	public/js/compta.js
+5	Budget	budget-seuil-390	Seuil mensuel, taux de marge, charges fixes : jargon ; montants sans $	Retirer Seuil ; format unique	petit	public/js/compta-budget.js
+4	Saisies (360 px)	saisies-360	Titres coupés (350 px de texte dans 203 px) : le client n'est plus lisible	Titre sur 2 lignes	petit	public/css/compta.css
+4	Résultats	resultats-390	« Ventes » affichée deux fois + « Marge brute » identique	Retirer les doublons	petit	public/js/compta.js
+3	Toutes fenêtres Compta	facture-detail-390	✕ de fermeture 32×32 px (< 44)	Zone tactile 44 px	petit	public/js/compta.js (modal l.443) ; css
+3	Puce d'activité	accueil-390	Bouton 35 px de haut (< 44) ; puce « Accueil » grise, autres pages violettes	Hauteur 44 px, même style	petit	public/css/compta.css

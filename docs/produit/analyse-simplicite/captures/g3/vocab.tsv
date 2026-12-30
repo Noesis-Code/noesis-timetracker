@@ -1,0 +1,16 @@
+avant	apres	ou_trouve
+ajoutes-en (tutoiement)	Ajoutez-en	public/index.html:1298, i18n.js:311 (Chrono vide)
+46/50 … 26/30	2046-2050 … 2026-2030	Objectifs, repères de l'arbre (objectifs-arbre.js)
+Année N · 2026	2026	Arbre périodique (objectifs-page2-objectif.js)
+Souple / Fixe	Date flexible / Date fixe	Nouvel objectif (objectifs-creer.js:346)
+Chrono (colonne du tableau Temps)	Temps enregistré	Nouvel objectif, étape 3
+Niveau — Ce que vous avez déjà accompli	(retirer ou préciser « Où en êtes-vous ? »)	Nouvel objectif, étape 2
+P13 · S52 · 44 / 53	période 13 ; semaine 52 ; 44 tâches faites sur 53	Volet Tâches (aujourdhui.js:129)
+Pôle : Mon travail (répète l'activité)	(ne pas afficher s'il n'y a qu'un pôle)	Bulle Noèsis propose
+Partiel / Absent	Noèsis range pour moi / Je range moi-même	Comment Noèsis gère vos tâches ?
+Rangement proposé — Où la tâche est rangée	Ajouter la tâche à « Finir mon rapport annuel » ?	Confirmation de rangement
+Battement	Pause entre deux rendez-vous	rendez-vous.js:45
+Catégories / Pôles & secteurs / pôle	Pôles et secteurs (un seul libellé)	Réglages > activité > Catégories
+Capitale	(à expliquer ou renommer : « Modules »)	Réglages
+Répartition des tâches / Responsables	Qui fait quoi	Réglages d'une activité (bulle)
+Touchez « + » pour ajouter	Touchez Ajouter une activité	Réglages (aucune activité)
