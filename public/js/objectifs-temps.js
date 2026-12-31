@@ -633,7 +633,7 @@
   var AXU = { J: 7, S: 28, P: 365.25, A: 365.25 }; // jours entre deux graduations : semaine, période, année
   function axUnit() { return AXU[st.scale] || 7; }
   var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
-  function clampLs(v) { var b = modAx() ? [2 * axUnit(), Math.max(2 * axUnit() + 1, axUnit() * (geo && geo.Lm ? geo.Lm : 280) / 36)] : st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* modèle en Lignes : zoom avant bloqué à 2 graduations, dézoom bloqué quand elles se touchent (< 36 px) */  /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
+  function clampLs(v) { var b = modAx() ? [2 * axUnit(), Math.max(2 * axUnit() + 1, st.scale === 'A' ? 5 * axUnit() : axUnit() * (geo && geo.Lm ? geo.Lm : 280) / 36)] : st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* modèle en Lignes : zoom avant bloqué à 2 graduations, dézoom bloqué quand elles se touchent (< 36 px) ; Année : EXACTEMENT 5 ans à l'écran (bloc de 5 ans) */  /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
