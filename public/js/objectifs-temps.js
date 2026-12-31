@@ -1163,7 +1163,7 @@
   }
   function crossOn() { return !!(st.crossPt && st.cross && st.cross.mod && isCH() && st.cstyle !== 'B'); } // croix affichée : graphique gelé, tout le tracé déplace la croix
   function tgYHit(x, y) { var t = st.crYTag; return !!(t && st.cross && st.cross.mod && tgOn() && x >= t.x && Math.abs(y - t.y) <= 22); } // le petit « + » à côté de l'étiquette de valeur (axe des ordonnées) : le toucher pose une cible à la valeur de la croix
-  var STICK = 4, UNSTICK = 4; // 1 mm = ~4 px : à moins de 1 mm d'une courbe la croix s'y colle automatiquement ; au-delà de 1 mm elle s'en sépare (Émilien, 30 déc. 2026)
+  var STICK = 6, UNSTICK = 6; // 1 mm sur un iPhone = ~6 pt : à moins de 1 mm d'une courbe la croix s'y colle automatiquement ; au-delà elle s'en sépare (un seul seuil, Émilien, 30 déc. 2026)
   function vAtY(py) { return (geo.y0 - st.yo - (geo.yb || 0) - py) / geo.ppd; } // la valeur sous une ordonnée du tracé (inverse de yS)
   function nearLine(px, py, only) { // la courbe de modèle la plus proche d'un point du tracé : { id, dist } (distance au segment le plus proche)
     var best = null; chLines.forEach(function (L) { if (only != null && L.id !== only) return; for (var i = 1; i < L.p.length; i++) { var a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dy = b[1] - a[1], q = dx * dx + dy * dy, t = q ? cl(((px - a[0]) * dx + (py - a[1]) * dy) / q, 0, 1) : 0, d = Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy)); if (!best || d < best.dist) best = { id: L.id, dist: d }; } }); return best;
