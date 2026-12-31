@@ -1156,7 +1156,7 @@
         sc.sources.forEach(function (x) {
           var col = revCol(x), dash = '', on = sel && sel.id === x.id;
           lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td) * rvF(); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
-          if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td) * rvF(); }, { dash: '2 4', w: 1.5 }, end);
+          if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td) * rvF(); }, { w: 1.5 }, end);
         });
         if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td) * rvF(); }, { w: 1.3, lab: tr('Total') }, end, exG);
       } else {
