@@ -56,19 +56,16 @@
     if (!m) { root.classList.add('hidden'); root.textContent = ''; return; }
     var r = A.data(), sc = A.sc(), x = A.src(), again = function () { render(root); };
     root.classList.remove('hidden'); root.textContent = '';
-    var c1 = h('div', 'otRevCard'), nm = h('input', 'otRevNameBox'), bar = h('div', 'otRevChips');
-    nm.type = 'text'; nm.value = m.nom || ''; nm.placeholder = tr('Nom du modèle'); nm.maxLength = 60; nm.setAttribute('aria-label', tr('Nom du modèle'));
-    nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
-    c1.appendChild(nm);
+    var c1 = h('div', 'otRevPlain'), bar = h('div', 'otRevChips');
     var niv = {}; sc.sources.forEach(function (y) { niv[A.kind(y)] = 1; }); var nk = Object.keys(niv), cat = nk.length > 1 ? tr('Mixte') : nk[0] === 'pole' ? tr('Pôle') : nk[0] === 'secteur' ? tr('Secteur') : tr('Activité');
-    c1.appendChild(h('p', 'otRevNote', tr('Catégorie') + ' : ' + cat + ' · ' + tr('Unité de mesure') + ' : ' + A.unit() + ' · ' + tr('Fréquence') + ' : ' + tr(({ J: 'Jour', S: 'Semaine', P: 'Période', A: 'Année' })[A.st().scale] || 'Semaine')));
+    c1.appendChild(TMT.ui.meta(cat, A.unit(), ({ J: 'Jour', S: 'Semaine', P: 'Période', A: 'Année' })[A.st().scale] || 'Semaine'));
     c1.appendChild(h('p', 'otRevNote', tr('Sources')));
     sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); }, sc.sources.length < 2)); bar.appendChild(w); }); // retirer une source du modèle ne supprime ni ne modifie rien de ce qui est stocké
     c1.appendChild(bar);
     var lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite'), rch = recherche(lvl, A.unit(), function (c) { return sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }, function (c) { if (sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); });
     c1.appendChild(rch); root.appendChild(c1);
     if (!x || !x.f) return;
-    var c2 = h('div', 'otRevCard'), rl = h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3');
+    var c2 = h('div', 'otRevPlain'), rl = h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3');
     c2.appendChild(h('p', 'otRevNote', tr('Relation de la source'))); c2.appendChild(rl); c2.appendChild(h('p', 'otRevNote', tr('Elle ne change jamais : seules les valeurs changent.')));
     c2.appendChild(h('p', 'otRevNote', tr('Variables de la source')));
     var d0 = R().varsDe(r, x); c2.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); } }; })));
@@ -102,12 +99,12 @@
     box.appendChild(lab); box.appendChild(sel); box.appendChild(cs); return box;
   }
   function carteAncien(m, o) { // carte 1 de l'artefact pour un ANCIEN modèle : nom, Catégorie · Unité · Fréquence, Sources (la source rattachée = une pastille C, ✕), recherche. Les données du modèle ne sont jamais supprimées : retirer la source remet « Externe ».
-    var card = h('div', 'otRevCard'), sm = h('p', 'otRevNote'), bar = h('div', 'otRevChips'), slot = h('div');
-    card.appendChild(o.titre); card.appendChild(sm); card.appendChild(h('p', 'otRevNote', tr('Sources'))); card.appendChild(bar); card.appendChild(slot);
+    var card = h('div', 'otRevPlain'), sm = h('div'), bar = h('div', 'otRevChips'), slot = h('div');
+    card.appendChild(sm); card.appendChild(h('p', 'otRevNote', tr('Sources'))); card.appendChild(bar); card.appendChild(slot);
     function draw() {
       var rat = m.donnees.rat || { act: null }; bar.textContent = ''; slot.textContent = '';
       var fin = function (kind, nom, col) {
-        sm.textContent = tr('Catégorie') + ' : ' + (kind === 'pole' ? tr('Pôle') : kind === 'secteur' ? tr('Secteur') : tr('Activité')) + ' · ' + tr('Unité de mesure') + ' : ' + o.unite() + ' · ' + tr('Fréquence') + ' : ' + o.freq();
+        sm.textContent = ''; sm.appendChild(TMT.ui.meta(kind === 'pole' ? 'Pôle' : kind === 'secteur' ? 'Secteur' : 'Activité', o.unite(), o.freq()));
         var b = chip(nom, true, col, kind);
         var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { m.donnees.rat = { act: null }; o.changed(); draw(); }, rat.act == null)); bar.appendChild(w);
         slot.appendChild(recherche(kind, o.unite(), function (c) { return rat.act != null && String(rat.act) === c.act && String(rat.cat || '') === String(c.cat || ''); }, function (c) { m.donnees.rat = c.cat ? { act: c.act, cat: c.cat } : { act: c.act }; o.changed(); draw(); }));

@@ -1,0 +1,34 @@
+// VERROU des règles validées par Émilien sur le Graphique : chaque règle = une assertion nommée. Si un changement ailleurs en défait une, ce test échoue.
+// À relancer avant TOUT push qui touche public/js/objectifs-temps.js, revenu-panneau.js, scenarios.js ou leurs CSS.
+const fs = require('fs'), path = require('path');
+const rd = (f) => fs.readFileSync(path.join(__dirname, '../public/' + f), 'utf8');
+const T = rd('js/objectifs-temps.js'), P = rd('js/revenu-panneau.js'), SC = rd('js/scenarios.js'), CSS = rd('css/graphique-revenu.css'), CMP = rd('js/composants.js'), CMPC = rd('css/composants.css');
+let failed = 0; const ok = (c, m) => { console.log((c ? '  ok  ' : '  ÉCHEC  ') + m); if (!c) failed++; };
+const i0 = T.indexOf("if (modAx()) { // AXE D'UN MODÈLE"), i1 = T.indexOf('} else\n    for (var y = ty0', i0), AX = i0 >= 0 && i1 > i0 ? T.slice(i0, i1) : '';
+ok(AX.length > 200, 'axe des dates d’un modèle (Lignes) présent');
+// (a) axe Lignes
+ok(/var AXT = \{ J: 1, S: 7, P: 28, A: 365\.25 \}/.test(T), 'axe : un trait par unité (J 1 j, S 7 j, P 28 j, A 365,25 j)');
+ok(/var TK_MARK = \.7, TK_SOFT = \.35/.test(T), 'axe : opacité 0,7 avec inscription, 0,35 sans (nuances de l’axe des ordonnées)');
+ok(/opacity="' \+ \(lab \? TK_MARK : TK_SOFT\)/.test(AX), 'axe : le trait prend 0,7 avec inscription et 0,35 sans');
+ok(/\(tk \+ 9\)/.test(AX) && !/\(lab \? 9 : 5\)/.test(AX), 'axe : tous les traits ont la MÊME longueur');
+ok(!/<line[^>]*x1="' \+ pL/.test(AX) && !/otAxis/.test(AX), 'axe : aucune ligne d’axe sous les dates (seule la ligne du 0 existe)');
+ok(/pxD >= 34 \|\| dw\.getUTCDay\(\) === 1/.test(AX), 'axe Jour : chaque jour s’écrit à partir de 34 px, sinon le lundi');
+ok(/pxD \* 7 >= 34 \? kw < 53 : kw < 52 && kw % 4 === 0\) \? 'S' \+ \(1 \+ kw\)/.test(AX), 'axe Semaine : S1, S2… puis seulement S1 S5 S9 S13');
+ok(/pxD \* 28 >= 28 \? 'P' \+ Math\.min\(kp \+ 1, 13\) : kp === 0 \? String\(ym\)/.test(AX), 'axe Période : P1 à P13 tant que ≥ 28 px, sinon seule l’année au début de chaque année');
+ok(/365\.25 \* pxD >= 34 \|\| ym % 5 === 0\) \? String\(ym\)/.test(AX), 'axe Année : chaque année, puis seulement 2025, 2030… (blocs de 5 ans)');
+ok(/\(AXT\[st\.scale\] \|\| 1\) \* \(geo && geo\.Lm \? geo\.Lm : 280\) \/ 8/.test(T), 'dézoom borné à ~8 px entre deux traits');
+ok(/\[2 \* \(AXT\[st\.scale\] \|\| 1\), /.test(T), 'zoom avant bloqué à 2 graduations');
+ok(!/setScale\([^)]*\)[^;]*(ls|tls)[^;]*auto/i.test(T) && /function setScale\(k\) \{ st\.scale = k;/.test(T), 'aucun changement automatique de fréquence (setScale n’est appelé que par le choix)');
+// (b) croix
+ok(/STICK = 6, UNSTICK = 6/.test(T), 'croix : seuil de collage 6 px (1 mm)');
+ok(/function numPer\(/.test(T) && /tr\('Semaine'\) : tr\('Période'\)\) \+ ' ' \+ numPer\(t\)/.test(T), 'étiquette de la croix : « Période N (année) » / « Semaine N », jamais une date');
+// (c) Paramètres du modèle
+ok(/shTitle\.appendChild\(ti\)/.test(T) && /ti = el\('input', 'scTitle'\)/.test(T), 'Paramètres : le TITRE est le nom du modèle (modifiable au toucher)');
+ok(/TMT\.ui\.meta\(/.test(P) && /meta: function/.test(CMP) && /\.cmpMeta/.test(CMPC), 'Paramètres : ligne Catégorie · Unité · Fréquence en symboles (composant partagé)');
+ok(/TMT\.ui\.pastille|chip\(/.test(P) && /retirer\(tr\('Retirer la source'\)/.test(P), 'Paramètres : pastilles de sources avec ✕ rouge');
+ok(/Rechercher une source dans les pôles/.test(P) && /Unité différente/.test(P), 'Paramètres : barre de recherche de source avec « Unité différente »');
+ok(/Relation de la source/.test(P) && /Variables de la source/.test(P) && /TMT\.scenarios\.badge\('V'/.test(P), 'Paramètres : relation, variables, badges V');
+ok(/otRevPlain/.test(P) && !/otRevCard'\), rl/.test(P) && /\.otRevPlain \{[^}]*flex-direction: column/.test(CSS), 'Paramètres : sections posées sur le fond, sans cadre');
+ok(/Appliquer aux objectifs/.test(T) && /overscroll-behavior-y: none/.test(CSS), 'Paramètres : barre du bas « Appliquer aux objectifs » fixe (aucun rebond)');
+ok(/otRevChipW \.cmpRemove--corner \{ top: -6px; right: -6px/.test(CSS), 'Paramètres : ✕ dans l’angle de la pastille');
+if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

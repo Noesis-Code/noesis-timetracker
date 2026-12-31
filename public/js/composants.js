@@ -144,6 +144,14 @@
     couleursReset: function () { colorCache = null; colorMap = null; },
     removeBtn: function (onClick, label) { return btn('cmpRemove', label || 'Retirer', onClick); },
     // Pastille de source (30 déc. 2026, option C) : UNE définition (R29). activité = pastille pleine de sa couleur ; pôle = ANNEAU plein dans sa nuance attitrée ; secteur = anneau POINTILLÉ dans la nuance de son pôle. level : 'activite' | 'pole' | 'secteur'.
+    meta: function (cat, unite, freq) { // ligne sans cadre sous le titre d'un modèle : cercle + catégorie, signe de l'unité + mot, calendrier + fréquence (gris sable, symboles et signe en violet clair)
+      var T = function (s) { return typeof window.t === 'function' ? window.t(s) : s; }, U = { '$': ['$', 'dollars'], h: ['h', 'heures'], heures: ['h', 'heures'], minutes: ['min', 'minutes'], jours: ['j', 'jours'], '%': ['%', 'pourcentage'], 'pers.': ['pers.', 'personnes'] }[unite] || [unite, unite];
+      var NS = 'http://www.w3.org/2000/svg', box = document.createElement('div'); box.className = 'cmpMeta';
+      function it(ico, mot) { var s = document.createElement('span'); s.className = 'cmpMetaIt'; if (ico) { var v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '0 0 16 16'); v.setAttribute('aria-hidden', 'true'); v.innerHTML = ico; s.appendChild(v); } return s; }
+      var a = it('<circle cx="8" cy="8" r="5.5"/>'), c = it('<rect x="2" y="3.5" width="12" height="10.5" rx="2"/><path d="M2 7h12M5.5 2v3M10.5 2v3"/>');
+      a.appendChild(document.createTextNode(T(cat))); var b = document.createElement('span'); b.className = 'cmpMetaIt'; var sg = document.createElement('span'); sg.className = 'cmpMetaU'; sg.textContent = U[0]; b.appendChild(sg); b.appendChild(document.createTextNode(T(U[1]))); c.appendChild(document.createTextNode(T(freq)));
+      box.appendChild(a); box.appendChild(b); box.appendChild(c); return box;
+    },
     pastille: function (level, color) { var s = document.createElement('span'); s.className = 'cmpDot' + (level === 'pole' ? ' cmpDot--pole' : level === 'secteur' ? ' cmpDot--secteur' : ''); if (color) s.style.setProperty('--dot', color); s.setAttribute('aria-hidden', 'true'); return s; },
     heures: function (min) { if (min == null) return '—'; var t = Math.max(0, Math.round(min)), h = Math.floor(t / 60), r = t % 60; return h ? h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : '') : r + ' min'; }, // UN SEUL format d'heures NORMALES (« 6 h », « 2 h 30 », « 45 min »), jamais de décimales : colonne de droite de l'arbre ET détail par catégorie (R29)
     editBtn: function (onClick, label) { var b = btn('cmpEdit', label || 'Modifier', onClick); b.innerHTML = EDIT_SVG; return b; },

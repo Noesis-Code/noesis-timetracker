@@ -36,7 +36,7 @@
 .otRevOk { color: var(--good); } .otRevBad { color: var(--danger); }
 .otRevLink { align-self: flex-start; min-height: 44px; background: none; border: 0; padding: 0; color: var(--link-blue); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .otRevField { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-light); font-size: 13px; }
-.otRev input[type="text"], .otRevCard input.otRevNameBox, .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
+.otRev input[type="text"], .otRevPlain input.otRevNameBox, .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
 .otRevCible { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-right: 32px; }
 .otRevCible .cmpRemove--corner { top: 8px; right: 0; }
 .otRevForm { gap: 12px; }
@@ -81,9 +81,13 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .scRow.scGroup { grid-template-columns: subgrid; min-height: 36px; margin-top: 8px; background: var(--glass-calm-bg); } .scRow.scGroup .scCell { grid-column: 1 / -1; gap: 8px; color: var(--link, var(--text)); }
 .otRevNm { flex-direction: column; align-items: flex-start; justify-content: center; white-space: normal; }
 .otRevNm .otRevLink { padding: 0; font-size: 12px; text-align: left; }
-.otRevCard .scRelLab { display: none; } /* le libellé « Relation de la source » est celui de la carte */
+.otRevPlain .scRelLab { display: none; } /* le libellé « Relation de la source » est celui de la carte */
 .otRevOff { opacity: .35; }
-.otRevCard .scRel { gap: 0; padding: 12px 16px; margin-bottom: 0; }
-.otRevCard .scRelMsg:empty { display: none; }
+.otRevPlain .scRel { gap: 0; padding: 12px 16px; margin-bottom: 0; }
+.otRevPlain .scRelMsg:empty { display: none; }
 .scEd { padding-bottom: 112px; } /* le dernier élément (+ Variable, corbeille) reste visible au-dessus de la barre du bas */
 .otRev { gap: 16px; }
+.otRevPlain { display: flex; flex-direction: column; gap: 8px; }
+.otRevChipW .otRevChip { padding-right: 16px; }
+.otRevChipW .cmpRemove--corner { top: -6px; right: -6px; }
+.otSheetBody, .otRev, .scEd, .otDiscPage { overscroll-behavior-y: none; } /* au-delà du bas, rien ne rebondit : la barre du bas et le N restent fixes */

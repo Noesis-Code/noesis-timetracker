@@ -482,11 +482,11 @@
     if (modAx()) { // AXE D'UN MODÈLE (Lignes) : TOUJOURS un trait par unité de la fréquence (jour, semaine, période, année), même quand l'inscription disparaît ; les traits à inscription sont plus marqués (nuance de la ligne du 0), les autres plus gris (nuance des traits de l'axe des ordonnées)
       var put = function (jj, lab, big) { var gx = pos(jj); if (gx <= pL + 4 || gx >= xR - 2) return; o += '<line class="otTk" x1="' + gx + '" y1="' + tk + '" x2="' + gx + '" y2="' + (tk + 9) + '" opacity="' + (lab ? TK_MARK : TK_SOFT) + '"/>'; if (lab && gx > pL + 8 && gx < xR - 10) o += '<text class="' + (big ? 'otTx' : 'otTl') + '" x="' + gx + '" y="' + (yb + 4) + '" font-size="' + (big ? 12 : 10) + '" text-anchor="middle">' + esc(lab) + '</text>'; };
       if (st.scale === 'J') { var lgJ = 'fr'; try { lgJ = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t0 = (st.today + Math.floor(trr - span) - 31) * DAY, t1 = (st.today + trr + 7) * DAY, mxs = [], d0m = new Date(t0), mm = Date.UTC(d0m.getUTCFullYear(), d0m.getUTCMonth(), 1); for (; mm <= t1 && mxs.length < 200; ) { var dmm = new Date(mm); mxs.push([pos(offOf(mm)), mm]); mm = Date.UTC(dmm.getUTCFullYear(), dmm.getUTCMonth() + 1, 1); }
-        var t00 = Math.floor(t0 / DAY) * DAY; for (var tw = t00, kd = 0; kd < 500 && tw <= t1; kd++, tw += DAY) { var dw = new Date(tw), gxd = pos(offOf(tw)), lb = ''; if (dw.getUTCDate() === 1) lb = dw.toLocaleDateString(lgJ, { month: 'short', timeZone: 'UTC' }); else if (dw.getUTCDay() === 1 && !mxs.some(function (m) { return Math.abs(gxd - m[0]) < 26; })) lb = String(dw.getUTCDate()); put(offOf(tw), lb, dw.getUTCDate() === 1); } /* nom du mois au 1er du mois ; numéro du jour du mois chaque lundi ; un trait chaque jour */ }
+        var t00 = Math.floor(t0 / DAY) * DAY; for (var tw = t00, kd = 0; kd < 500 && tw <= t1; kd++, tw += DAY) { var dw = new Date(tw), gxd = pos(offOf(tw)), lb = ''; if (dw.getUTCDate() === 1) lb = dw.toLocaleDateString(lgJ, { month: 'short', timeZone: 'UTC' }); else if ((pxD >= 34 || dw.getUTCDay() === 1) && !mxs.some(function (m) { return Math.abs(gxd - m[0]) < 26; })) lb = String(dw.getUTCDate()); /* ≥ 34 px par jour : chaque jour s'écrit ; sinon seulement le lundi */ put(offOf(tw), lb, dw.getUTCDate() === 1); } /* nom du mois au 1er du mois ; numéro du jour du mois chaque lundi ; un trait chaque jour */ }
       else for (var ym = ty0; ym <= ty1; ym++) { var jm = offOf(anchor(ym)), jn = offOf(anchor(ym + 1));
-        if (st.scale === 'S') { for (var kw = 0, jw = jm; jw < jn; kw++, jw += 7) put(jw, kw < 52 && kw % 4 === 0 ? 'S' + (1 + kw) : '', false); }
-        else if (st.scale === 'P') { for (var kp = 0, jp = jm; jp < jn; kp++, jp += 28) put(jp, kp === 0 ? (365.25 * pxD > 44 ? String(ym) : '’' + String(ym).slice(2)) : '', true); }
-        else put(jm, (ym % 5 === 0 || 365.25 * pxD >= 34) ? (365.25 * pxD * (ym % 5 === 0 && 365.25 * pxD < 34 ? 5 : 1) > 44 ? String(ym) : '’' + String(ym).slice(2)) : '', true); }
+        if (st.scale === 'S') { for (var kw = 0, jw = jm; jw < jn; kw++, jw += 7) put(jw, (pxD * 7 >= 34 ? kw < 53 : kw < 52 && kw % 4 === 0) ? 'S' + (1 + kw) : '', false); }
+        else if (st.scale === 'P') { for (var kp = 0, jp = jm; jp < jn; kp++, jp += 28) put(jp, pxD * 28 >= 28 ? 'P' + Math.min(kp + 1, 13) : kp === 0 ? String(ym) : '', kp === 0); } /* P1 à P13 tant que ≥ 28 px par période, l'année dessous ; sinon seule l'année s'écrit */
+        else put(jm, (365.25 * pxD >= 34 || ym % 5 === 0) ? String(ym) : '', true); }
     } else
     for (var y = ty0; y <= ty1; y++) {
       var j = offOf(anchor(y)), jn = offOf(anchor(y + 1)), x = pos(j), yw = (jn - j) * pxD, big = y % 5 === 0;
@@ -670,7 +670,7 @@
   var AXU = { J: 7, S: 28, P: 365.25, A: 365.25 }; // jours entre deux graduations : semaine, période, année
   function axUnit() { return AXU[st.scale] || 7; }
   var ZB = { J: [1.5, 90], S: [14, 400], P: [56, 1100], A: [365, 5500] }; // bornes du zoom par fréquence (largeur visible en jours) : l'axe ne descend jamais sous l'unité de la fréquence (heures seulement en Jour)
-  function clampLs(v) { var b = modAx() ? [2 * axUnit(), Math.max(2 * axUnit() + 1, (AXT[st.scale] || 1) * (geo && geo.Lm ? geo.Lm : 280) / 8)] : st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* modèle en Lignes : zoom avant bloqué à 2 graduations, dézoom bloqué quand elles se touchent (< 36 px) ; Année : EXACTEMENT 5 ans à l'écran (bloc de 5 ans) */  /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
+  function clampLs(v) { var b = modAx() ? [2 * (AXT[st.scale] || 1), Math.max(2 * (AXT[st.scale] || 1) + 1, (AXT[st.scale] || 1) * (geo && geo.Lm ? geo.Lm : 280) / 8)] : st.model ? [ZMIN, ZMAX] : (ZB[st.scale] || [ZMIN, ZMAX]); /* modèle en Lignes : zoom avant bloqué à 2 graduations, dézoom bloqué quand elles se touchent (< 36 px) ; Année : EXACTEMENT 5 ans à l'écran (bloc de 5 ans) */  /* un modèle se zoome à volonté : aucune borne par fréquence */ return cl(v, Math.log(b[0]), Math.log(b[1])); /* scénarios tracés : l'échelle Année s'élargit jusqu'à 70 ans pour voir toute la durée */ }
 
   // ---------- Gestes : un doigt déplace (inertie), deux doigts et molette zooment (ancrés), bande des dates = zoom du temps, bord droit = zoom vertical ----------
   function bindGestures() {
@@ -895,7 +895,7 @@
     if (disc.mode === 'lib') { if (p === 1 && !disc.saved) disc.saved = [].slice.call(shTitle.childNodes); } // l'en-tête de la page de gauche (recherche ou nom du modèle) est gardé tel quel
     while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
     if (disc.mode === 'lib') { if (p === 1) shTitle.appendChild(disc.tag); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; } }
-    else if (p === 0) shTitle.appendChild(disc.tag); else shTitle.appendChild(el('span', 'otRegTitle', mqOn() ? tr('Réglages du graphique') : tr('Paramètres du modèle')));
+    else if (p === 0) shTitle.appendChild(disc.tag); else { var mm = !mqOn() && revM(); if (mm) { var ti = el('input', 'scTitle'); ti.type = 'text'; ti.value = mm.nom || ''; ti.placeholder = tr('Nom du modèle'); ti.maxLength = 60; ti.setAttribute('aria-label', tr('Nom du modèle')); ti.setAttribute('autocomplete', 'off'); ti.spellcheck = false; ti.addEventListener('change', function () { mm.nom = ti.value.trim() || mm.nom; ti.value = mm.nom; revTouch(true); }); shTitle.appendChild(ti); } else shTitle.appendChild(el('span', 'otRegTitle', mqOn() ? tr('Réglages du graphique') : tr('Paramètres du modèle'))); } // le nom du modèle est le TITRE (touchez-le pour le modifier)
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
   }
   function discToggle() { // (A) le N de la Bibliothèque : glisse vers la Discussion ; on revient par le balayage inverse ou le point ; retoucher le N (page de gauche) ferme
@@ -1340,7 +1340,7 @@
     showSheet('mod', '', body, null);
     function entete(n) { // page 1 d'un nouveau modèle : l'en-tête dit « Nouveau modèle » et le champ « Nom » est dans la page ; ensuite le nom prend la place de la recherche, à gauche de la croix
       shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); // titre ALIGNÉ À GAUCHE (✕ à droite), comme la Bibliothèque
-      shTitle.textContent = n === 1 ? tr('Nouveau modèle') : tr('Paramètres du modèle');
+      if (n === 1) shTitle.textContent = tr('Nouveau modèle'); else shTitle.appendChild(ed.titre);
     }
     entete(ed.etape()); barre(ed.etape());
   }
