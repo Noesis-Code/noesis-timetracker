@@ -154,19 +154,22 @@
     return rows.length ? { rows: rows } : { error: tr('Le fichier est vide.') };
   }
   var importMsg = el('p', 'comptaDetailSub');
+  var importInp = null;
   function pickFile() {
-    var inp = el('input'); inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain'; inp.hidden = true;
+    if (!importInp) {
+      importInp = el('input'); importInp.type = 'file'; importInp.accept = '.csv,text/csv,text/plain'; importInp.hidden = true; document.body.appendChild(importInp); // un seul champ, réutilisé : rien ne s'accumule si on annule
+      importInp.addEventListener('change', function () {
+        var f = importInp.files && importInp.files[0]; importInp.value = ''; if (!f) return;
+        if (f.size > 1000000) { importMsg.textContent = tr('Fichier trop volumineux.'); return; }
+        importMsg.textContent = '';
+        f.text().then(function (txt) {
+          var r = parseCsv(txt); if (r.error) throw new Error(r.error);
+          return call('POST', '/api/patrimoine/import', { rows: r.rows });
+        }).then(function () { importMsg.textContent = ''; return load(); }, function (e) { importMsg.textContent = e.message; });
+      });
+    }
     importMsg.textContent = tr('Fichier Excel : nom ; type ; valeur');
-    inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
-      if (f.size > 1000000) { importMsg.textContent = tr('Fichier trop volumineux.'); return; }
-      importMsg.textContent = '';
-      f.text().then(function (txt) {
-        var r = parseCsv(txt); if (r.error) throw new Error(r.error);
-        return call('POST', '/api/patrimoine/import', { rows: r.rows });
-      }).then(function () { importMsg.textContent = ''; return load(); }, function (e) { importMsg.textContent = e.message; });
-    });
-    document.body.appendChild(inp); inp.click();
+    importInp.click();
   }
   // UN seul menu ⋯ (composant commun TMT.ui.dotsMenu) pour tout ce qui n'est pas l'action principale : importer un fichier, exporter pour le comptable.
   function moreMenu() {
@@ -228,21 +231,21 @@
     if (liveShare) liveShare.close();
     var vals = s ? Object.keys(s.levels || {}).map(function (k) { return s.levels[k]; }) : [];
     var lv0 = vals.length && vals.every(function (x) { return x === vals[0]; }) ? vals[0] : (s ? s.level : 'pct');
-    var F = s ? { to: s.toUserId, name: s.name, level: lv0, ids: s.accountIds.slice(), scope: 'sel', kinds: s.autoKinds.slice() }
-      : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', ids: [], scope: 'all', kinds: [] };
+    var mixed = !!s && !(vals.length && vals.every(function (x) { return x === vals[0]; })); // niveaux différents d'un compte à l'autre : conservés tant que l'étape « Voit » n'est pas changée
+    var F = s ? { to: s.toUserId, name: s.name, level: lv0, levels: Object.assign({}, s.levels), touched: false, ids: s.accountIds.slice(), scope: 'sel', kinds: s.autoKinds.slice() }
+      : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', levels: {}, touched: true, ids: [], scope: 'all', kinds: [] };
     var allIds = P.accounts.map(function (a) { return a.id; });
     function ofKinds(ks) { return P.accounts.filter(function (a) { return ks.indexOf(a.kind) >= 0; }).map(function (a) { return a.id; }); }
     var SC = { all: allIds, invest: ofKinds(['invest', 'actions']), bank: ofKinds(['bank']) };
     function same(x, y) { return x.length > 0 && x.length === y.length && x.every(function (i) { return y.indexOf(i) >= 0; }); }
     if (s) F.scope = same(SC.all, F.ids) ? 'all' : same(SC.invest, F.ids) ? 'invest' : same(SC.bank, F.ids) ? 'bank' : 'sel';
-    var autoOf = { all: KINDS.map(function (k) { return k[0]; }), invest: ['invest', 'actions'], bank: ['bank'], sel: [] };
-    var kinds0 = F.kinds.slice(), scope0 = F.scope;
+    var kinds0 = F.kinds.slice(); // inclusion automatique : celle du partage existant, jamais modifiée ici ; aucune pour un nouveau partage
     var steps = s ? ['what', 'level'] : ['who', 'what', 'level'], at = 0;
     var veil = el('div', 'cmpConfirmVeil t2Veil'), card = el('div', 'cmpConfirmCard cmpGlass t2Card'), head = el('div', 't2CardHead'), body = el('div', 't2CardBody'), foot = el('div', 'capShareFoot');
     var title = tr('Partager mon patrimoine');
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', title);
     var m = { close: function () { document.removeEventListener('keydown', onKey, true); veil.remove(); if (liveShare === m) liveShare = null; } };
-    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); m.close(); } }
+    function onKey(e) { if (e.key === 'Escape' && !document.querySelector('.cmpConfirmVeil:not(.t2Veil)')) { e.stopPropagation(); m.close(); } }
     var back = el('button', 'cmpNavArrow', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Retour'));
     back.addEventListener('click', function () { if (at > 0) { at--; paintStep(); } });
     head.appendChild(back); head.appendChild(el('p', 'cmpBlockTitle', title));
@@ -261,8 +264,10 @@
     function ok() { var k = steps[at]; return k === 'who' ? !!F.to : k === 'what' ? ids().length > 0 : true; }
     function refresh() { var g = ok(); next.disabled = !g; next.classList.toggle('cmpBtnInactif', !g); }
     function consent() {
-      var who = F.name || tr('Cette personne'), t = F.level === 'total' ? who + ' ' + tr('verra vos montants.') : who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.');
-      var a = F.scope === 'sel' ? (s && F.scope === scope0 ? kinds0 : []) : autoOf[F.scope];
+      var who = F.name || tr('Cette personne'), t;
+      if (mixed && !F.touched) { var am = [], pc = []; P.accounts.forEach(function (x) { if (ids().indexOf(x.id) >= 0) ((F.levels[x.id] || F.level) === 'total' ? am : pc).push(x.name); }); t = !pc.length || !am.length ? '' : who + ' ' + tr('verra les montants de') + ' ' + namesOf(am) + ' ' + tr('et seulement les pourcentages de') + ' ' + namesOf(pc) + '.'; }
+      if (!t) t = F.level === 'total' ? who + ' ' + tr('verra vos montants.') : who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.');
+      var a = kinds0;
       if (a.length) t += ' ' + tr('Les nouveaux comptes de type') + ' ' + namesOf(a.map(kindName)) + ' ' + tr('seront inclus automatiquement.');
       return t;
     }
@@ -286,7 +291,8 @@
         });
       } else {
         fs.appendChild(el('p', 'cmpBlockTitle', tr('Voit : montants / pourcentages')));
-        fs.appendChild(seg('Voit : montants / pourcentages', [['total', 'Montants'], ['pct', 'Pourcentages']], function () { return F.level; }, function (v) { F.level = v; paintStep(); }));
+        fs.appendChild(seg('Voit : montants / pourcentages', [['total', 'Montants'], ['pct', 'Pourcentages']], function () { return mixed && !F.touched ? '' : F.level; }, function (v) { F.level = v; F.touched = true; paintStep(); }));
+        if (mixed && !F.touched) fs.appendChild(el('p', 'comptaDetailSub', tr('Mixte : montants sur certains comptes, pourcentages sur d’autres. Ils restent tels quels tant que vous ne choisissez pas ici.')));
         fs.appendChild(el('p', 'comptaDetailSub', consent()));
         fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
       }
@@ -295,9 +301,8 @@
     next.addEventListener('click', function () {
       if (at < steps.length - 1) { at++; paintStep(); return; }
       next.disabled = true; msg.textContent = '';
-      var lv = {}; ids().forEach(function (i) { lv[i] = F.level; });
-      var auto = F.scope === 'sel' ? (s && scope0 === 'sel' ? kinds0 : []) : autoOf[F.scope];
-      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: ids(), levels: lv, autoKinds: auto, consent: true }).then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
+      var lv = {}; ids().forEach(function (i) { lv[i] = F.touched ? F.level : (F.levels[i] || F.level); });
+      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: ids(), levels: lv, autoKinds: kinds0, consent: true }).then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
     document.body.appendChild(veil); liveShare = m; paintStep();
   }

@@ -130,4 +130,4 @@
   }
 
   TMT.capitalePatrimoine = { paint: paint, invalidate: function () { S.stale = true; }, initF: initF, select: select, fields: fields, valid: valid, body: body, physical: function (k) { return PURCHASE.indexOf(k) >= 0; } };
-  })();
+})();
