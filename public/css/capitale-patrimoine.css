@@ -1,11 +1,6 @@
 /* Capitale, lot 4 « Patrimoine » (public/js/capitale-patrimoine.js) : mise en page seulement. Composants partagés : .capRev* (anneau, légende, filtre) de capitale-revenu.css, .cmpGlass, .cmpSepRow,
    .tasksFilter*, .comptaField. Jetons seulement (--purple en nuances d'opacité : UNE teinte), aucune couleur nouvelle. Espacements 8/12/16/24, cibles 44 px, texte 13 px minimum. */
-.capPatFilters { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.capPatFilter { position: relative; }
-.capPatFilter .capRevScopeBtn { padding: 0 4px; color: var(--text-light); }
-.capRevScopePanel.capPatPanel { background: color-mix(in srgb, var(--black) 97%, transparent); transform: none; min-width: 220px; max-width: calc(100vw - 32px); max-height: 56vh; overflow-y: auto; }
-.capPatFilter--sector .capRevScopePanel.capPatPanel { left: 0; right: auto; }
-.capPatFilter--place .capRevScopePanel.capPatPanel { left: auto; right: 0; }
+.capPatFilters { display: flex; align-items: center; justify-content: flex-end; margin-bottom: 8px; } /* seul le menu ⋯ (importer, exporter) */
 .capPatCard { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radius-lg); margin-bottom: 8px; }
 .capPatTitle { margin: 0; padding: 0; }
 .capPatList { display: flex; flex-direction: column; }
@@ -28,8 +23,11 @@
 
 /* Lot 10 « Partage du patrimoine » (23 déc. 2026) : un niveau par compte (.cmpSeg Montant | %), types inclus automatiquement (une ligne à interrupteur par type : toggleRow existant),
    détail reçu : la croix .cmpRemove--corner ne recouvre plus le premier montant, les montants restent sur une ligne. Aucune couleur nouvelle. */
-.capShareAcc { display: flex; flex-direction: column; gap: 8px; }
-.capShareAcc > .comptaFiltersScroll { padding-left: 8px; }
+/* Partage en une question à la fois (31 déc. 2026) : fenêtre .t2Card (‹ retour, titre, ✕), bouton « Suivant » fixe sous le corps qui défile. */
+.t2CardHead > .cmpNavArrow { margin-left: -12px; }
+.t2CardHead > .cmpRemove { position: relative; top: auto; right: auto; flex: none; margin: 0; }
+.capShareFoot { display: flex; flex-direction: column; gap: 8px; }
+.capShareFoot .msg:empty { display: none; }
 .comptaList > .comptaInline.capShareDetail { padding-top: 56px; }
 .capShareDetail .comptaRow b { white-space: nowrap; overflow-wrap: normal; }
 .capShareDetail .comptaRow span { min-width: 0; overflow-wrap: anywhere; }

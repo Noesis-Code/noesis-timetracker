@@ -56,7 +56,7 @@
   function openTimeline() {
     var k = K(), el = k.el;
     var veil = el('div', 'cmpConfirmVeil t2Veil'), card = el('div', 'cmpConfirmCard cmpGlass t2Card'), head = el('div', 't2CardHead'), body = el('div', 't2CardBody');
-    var title = tr('Valeur nette dans le temps');
+    var title = tr('Évolution dans le temps');
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', title);
     var m = { veil: veil };
     function onKey(e) { if (e.key === 'Escape' && live[live.length - 1] === m) { e.stopPropagation(); m.close(); } } // clavier écouté sur le document : Échap ferme la fenêtre du dessus, même si le focus est resté sur le bouton d'ouverture
@@ -72,11 +72,11 @@
       var pts = d.points || [];
       if (pts.length) {
         var last = pts[pts.length - 1], tot = el('div', 't2Total cmpGlass');
-        tot.appendChild(el('small', null, tr('Valeur nette') + ' · ' + dayLabel(last.date))); tot.appendChild(el('b', null, k.money(last.netCents)));
+        tot.appendChild(el('small', null, tr('Ce que vous possédez moins ce que vous devez') + ' · ' + dayLabel(last.date))); tot.appendChild(el('b', null, k.money(last.netCents)));
         tot.appendChild(el('small', null, tr('Actifs') + ' ' + k.money(last.assetsCents) + ' · ' + tr('Dettes') + ' ' + k.money(last.debtsCents)));
         body.appendChild(tot);
       }
-      if (pts.length < 2) { body.appendChild(el('p', 'comptaEmpty', tr('La valeur nette se construit au fil des jours.'))); return; }
+      if (pts.length < 2) { body.appendChild(el('p', 'comptaEmpty', tr('Ce calcul se construit au fil des jours.'))); return; }
       var byMonth = {}, order = [];
       pts.forEach(function (p) { var key = p.date.slice(0, 7); if (!byMonth[key]) order.push(key); byMonth[key] = p; }); // un point par mois : le dernier du mois
       var list = el('div', 't2List cmpGlass');
@@ -113,8 +113,8 @@
     if (D.open === 'new') { var f = debtForm(null); f.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(f); }
     // Valeur nette : ligne SÉPARÉE (actifs du total ci-dessus moins les dettes), montant seulement.
     var nl = el('div', 'comptaList cmpGlass');
-    nl.appendChild(k.line(tr('Valeur nette'), tr('Actifs moins dettes'), k.money(d.netCents), openTimeline, false));
-    if (TMT.capitalRapport) nl.appendChild(k.line(tr('Exporter pour le comptable'), tr('Fichier CSV d’une année'), null, TMT.capitalRapport.open, false)); // lot 4 « Rapports » (js/capital-rapport.js)
+    nl.appendChild(k.line(tr('Ce que vous possédez moins ce que vous devez'), tr('Actifs moins dettes'), k.money(d.netCents), openTimeline, false));
+    // « Exporter pour le comptable » (js/capital-rapport.js) est dans le menu ⋯ de la page (js/capital-patrimoine.js).
     box.appendChild(nl);
   }
   function invalidate() { D.stale = true; }
