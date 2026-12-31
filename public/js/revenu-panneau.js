@@ -17,50 +17,58 @@
     lignes.forEach(function (q, qi) {
       var d = R().VARS[q.k], row = h('div', 'scRow'), nm = h('span', 'scCell scName otRevNm'), c = h('span', 'scCell scNum'), i = h('input', 'scIn');
       nm.appendChild(h('span', null, tr(d[0]) + (q.k === 'g' ? ' (%)' : '')));
-      if (q.mod) { var l = h('button', 'otRevLink', tr('Rétablir la valeur de l’activité')); l.type = 'button'; l.addEventListener('click', q.reset); nm.appendChild(l); }
       i.type = 'text'; i.inputMode = 'decimal'; i.value = String(q.val).replace('.', ','); i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', tr(d[0]));
       i.addEventListener('change', function () { var v = Number(String(i.value).replace(/\s/g, '').replace(',', '.')); if (!isFinite(v)) { i.value = String(q.val).replace('.', ','); return; } v = Math.max(d[1], Math.min(d[2], v)); q.set(v, true); });
       c.appendChild(i); row.appendChild(TMT.scenarios.badge('V' + (qi + 1))); row.appendChild(nm); row.appendChild(c); tab.appendChild(row);
     });
     return tab;
   }
-  function render(root) { // la page Réglages : UN modèle choisi = ses paramètres (nom, activité, type, variables ; les cibles sont au graphique, pas au modèle) ; tout se règle aussi en bougeant le graphique
+  function candidats(niv, cb) { // sources de recherche : TOUTES celles du même niveau que le modèle (activité, pôle ou secteur) ; titre du secteur, activité et pôle en petit au-dessus
+    loadActs(function (acts) {
+      var out = [], pend = acts.length; if (!pend) { cb(out); return; }
+      acts.forEach(function (a) {
+        if (niv === 'activite') out.push({ act: String(a.id), cat: null, titre: a.name, sous: '' });
+        loadCats(a.id, function (L) {
+          (L || []).forEach(function (q) { if (niv === 'pole') out.push({ act: String(a.id), cat: String(q.key), titre: q.label, sous: a.name }); if (niv === 'secteur') (q.secteurs || []).forEach(function (z) { out.push({ act: String(a.id), cat: String(z.key), titre: z.label, sous: a.name + ' · ' + q.label }); }); });
+          if (--pend === 0) cb(out);
+        });
+      });
+    });
+  }
+  function render(root) { // « Paramètres du modèle » = l'ARTEFACT (modeles-maquette-complete, onglet 1) : carte 1 (nom, Catégorie · Unité · Fréquence, Sources, recherche), carte 2 (Relation, Variables). Création, révision et page de droite de la Discussion montrent CE MÊME écran.
     if (!A || !root) return;
     var m = A.model();
     if (!m) { root.classList.add('hidden'); root.textContent = ''; return; }
-    var r = A.data(), sc = A.sc(), x = A.src(), td = A.today(), again = function () { render(root); };
+    var r = A.data(), sc = A.sc(), x = A.src(), again = function () { render(root); };
     root.classList.remove('hidden'); root.textContent = '';
-    var ed = h('div', 'otRevCard'), nm = h('input', 'otRevNameBox'), bar = h('div', 'otRevChips');
+    var c1 = h('div', 'otRevCard'), nm = h('input', 'otRevNameBox'), bar = h('div', 'otRevChips');
     nm.type = 'text'; nm.value = m.nom || ''; nm.placeholder = tr('Nom du modèle'); nm.maxLength = 60; nm.setAttribute('aria-label', tr('Nom du modèle'));
     nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
-    var nrow = h('div', 'otRevNameRow'), cp = h('button', 'cmpAdd cmpAddSquare', null); cp.type = 'button'; cp.setAttribute('aria-label', tr('Copier ce modèle')); cp.appendChild(h('b', null, '+')); cp.addEventListener('click', function () { A.copy(); });
-    nrow.appendChild(nm); nrow.appendChild(cp); ed.appendChild(nrow);
-    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // ✕ de retrait sur chaque pastille quand il reste plusieurs sources
-    var add = chip('+ ' + tr('source'), false); add.classList.add('otRevAdd'); add.addEventListener('click', function () { formSource(root, sc, again); }); if (sc.sources.length < R().MAX_SRC) bar.appendChild(add);
+    c1.appendChild(nm);
     var niv = {}; sc.sources.forEach(function (y) { niv[A.kind(y)] = 1; }); var nk = Object.keys(niv), cat = nk.length > 1 ? tr('Mixte') : nk[0] === 'pole' ? tr('Pôle') : nk[0] === 'secteur' ? tr('Secteur') : tr('Activité');
-    ed.appendChild(h('p', 'otRevNote otRevSum', tr('Catégorie') + ' : ' + cat + ' · ' + tr('Unité de mesure') + ' : ' + A.unit() + ' · ' + tr('Fréquence') + ' : ' + tr(({ J: 'Jour', S: 'Semaine', P: 'Période', A: 'Année' })[A.st().scale] || 'Semaine'))); // lecture seule : la catégorie est le niveau des sources, l'unité celle du résultat, la fréquence se règle dans le graphique
-    ed.appendChild(bar);
-    if (!x) { ed.appendChild(h('p', 'otRevNote', tr('Aucune source : ajoutez-en une pour tracer la ligne.'))); root.appendChild(ed); return; }
-    var sel = h('select'), tp = x.f ? 'f' : 'pts';
-    sel.setAttribute('aria-label', tr('Activité')); A.acts().forEach(function (a) { var o = h('option', null, a.name); o.value = String(a.id); sel.appendChild(o); }); var oe = h('option', null, tr('Externe')); oe.value = ''; sel.appendChild(oe);
-    sel.value = x.act == null ? '' : String(x.act); sel.addEventListener('change', function () { x.act = sel.value === '' ? null : sel.value; delete x.cat; A.touch(true); again(); }); ed.appendChild(sel);
-    if (x.act != null && TMT.fillCategorySelect) { var L = A.cats(x.act); if (L && L.length) { // pôle ou secteur de l'activité : le sélecteur existant du Chrono
-      var cs = h('select'); cs.setAttribute('aria-label', tr('Pôle ou secteur')); TMT.fillCategorySelect(cs, L, x.cat ? { key: x.cat, label: '' } : null);
-      cs.addEventListener('change', function () { if (cs.value === '') delete x.cat; else x.cat = cs.value; A.touch(true); again(); }); ed.appendChild(cs); } }
-    if (x.f) { var rl = h('div', 'otRevRel'); rl.appendChild(h('span', 'otRevK', tr('Relation de la source'))); rl.appendChild(h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3')); rl.appendChild(h('small', 'otRevNote', tr('Elle ne change jamais : seules les valeurs changent.'))); ed.appendChild(rl); } // la formule d'un modèle de revenus est fixe (Clients, Prix, Coûts, Croissance = V1 à V4)
-    if (x.f) { var d0 = R().varsDe(r, x); ed.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], mod: !!(x.ov && x.ov[k] != null), set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); }, reset: function () { delete x.ov[k]; A.touch(true); again(); } }; }))); }
-    var dl = h('label', 'otRevField'), di = h('input'); di.type = 'month'; di.value = x.decl != null ? moisVal(x.decl) : ''; dl.appendChild(h('span', null, tr('Déclaré dès'))); dl.appendChild(di);
-    di.addEventListener('change', function () { var j = moisJour(di.value); if (j == null) delete x.decl; else x.decl = j; A.touch(true); again(); }); ed.appendChild(dl);
-    
-    root.appendChild(ed);
-    var det = h('details', 'otRevCard'), sm = h('summary', null, tr('Variables des activités')); det.appendChild(sm); det.open = !!ouvert.vars; det.addEventListener('toggle', function () { ouvert.vars = det.open; });
-    var seen = {}, keys = []; sc.sources.forEach(function (y) { if (y.f && !seen[R().cle(y)]) { seen[R().cle(y)] = y; keys.push(R().cle(y)); } });
-    if (!keys.length) det.appendChild(h('p', 'otRevNote', tr('Aucune source calculée pour le moment.')));
-    keys.forEach(function (k) {
-      det.appendChild(h('b', 'otRevH', actNom(seen[k]))); var vals = R().varsDe(r, { act: seen[k].act });
-      det.appendChild(tableau(Object.keys(R().VARS).map(function (q) { return { k: q, val: vals[q], mod: false, set: function (val, fin) { r.vars[k] = r.vars[k] || {}; r.vars[k][q] = val; A.touch(fin); } }; })));
+    c1.appendChild(h('p', 'otRevNote', tr('Catégorie') + ' : ' + cat + ' · ' + tr('Unité de mesure') + ' : ' + A.unit() + ' · ' + tr('Fréquence') + ' : ' + tr(({ J: 'Jour', S: 'Semaine', P: 'Période', A: 'Année' })[A.st().scale] || 'Semaine')));
+    c1.appendChild(h('p', 'otRevNote', tr('Sources')));
+    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // retirer une source du modèle ne supprime ni ne modifie rien de ce qui est stocké
+    c1.appendChild(bar);
+    var q = h('input', 'otRevNameBox'), res = h('div', 'otRevRes'), lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite');
+    q.type = 'text'; q.placeholder = tr('Rechercher une source dans les pôles…'); q.setAttribute('aria-label', tr('Rechercher une source')); q.setAttribute('autocomplete', 'off');
+    q.addEventListener('input', function () {
+      var t = q.value.trim().toLowerCase(); res.textContent = ''; if (!t) return;
+      candidats(lvl, function (L) {
+        var L2 = L.filter(function (c) { return c.titre.toLowerCase().indexOf(t) >= 0 && !sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }).slice(0, 8); res.textContent = '';
+        if (!L2.length) { res.appendChild(h('p', 'otRevNote', tr('Aucune source dans cette catégorie.'))); return; }
+        L2.forEach(function (c) { var b = h('button', 'otRevResBtn'); b.type = 'button'; if (c.sous) b.appendChild(h('small', null, c.sous)); b.appendChild(h('span', null, c.titre)); res.appendChild(b);
+          TMT.api('GET', '/api/objectifs/sources/variables?activityId=' + encodeURIComponent(c.act) + '&cat=' + encodeURIComponent(c.cat || '')).then(function (d) { if (d && d.relation && d.relation.unite !== A.unit()) { b.disabled = true; b.appendChild(h('small', null, tr('Unité différente'))); } }).catch(function () { /* sans relation stockée : la formule du modèle donne son unité */ });
+          b.addEventListener('click', function () { if (b.disabled || sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); }); });
+      });
     });
-    root.appendChild(det);
+    c1.appendChild(q); c1.appendChild(res); root.appendChild(c1);
+    if (!x || !x.f) return;
+    var c2 = h('div', 'otRevCard'), rl = h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3');
+    c2.appendChild(h('p', 'otRevNote', tr('Relation de la source'))); c2.appendChild(rl); c2.appendChild(h('p', 'otRevNote', tr('Elle ne change jamais : seules les valeurs changent.')));
+    c2.appendChild(h('p', 'otRevNote', tr('Variables de la source')));
+    var d0 = R().varsDe(r, x); c2.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); } }; })));
+    root.appendChild(c2);
   }
   function formSource(root, sc, again) { // « + source » : un nom, une activité (ou Externe), points ou formule
     var A2 = A, f = h('div', 'otRevCard otRevForm'), nm = h('input'), sel = h('select'), tp = 'pts', segr = h('div', 'otRevSeg'), ok = h('button', 'otRevOkBtn', tr('Ajouter')), bts = [];
