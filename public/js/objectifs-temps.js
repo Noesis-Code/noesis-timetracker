@@ -1154,11 +1154,11 @@
       var r = m.donnees.revenu, r0 = m.donnees, v = rv(), end = Math.min(3650, Math.max(730, RVU.fin(r) - td) + 365), sc = un ? revSc() : r.scenarios[0], sel = un ? revSrc() : null;
       if (un) {
         sc.sources.forEach(function (x) {
-          var col = revCol(x), dash = x.act == null ? REV_TIRETS[(ne.e = (ne.e || 0) + 1) % 4] : '', on = sel && sel.id === x.id;
+          var col = revCol(x), dash = '', on = sel && sel.id === x.id;
           lane('rv' + x.id, x.nom || tr('Source'), col, function (j) { return RVU.valeur(r, x, j, td) * rvF(); }, { rvId: x.id, dash: dash, w: on ? 3 : 2, op: on ? 1 : .65, lab: x.nom || revActNom(x) || m.nom || '' }, end, exG);
           if (x.decl != null) lane('rvd' + x.id, (x.nom || '') + ' (' + tr('déclaré') + ')', col, function (j) { return j < x.decl ? 0 : RVU.valeur(r, x, j, td) * rvF(); }, { dash: '2 4', w: 1.5 }, end);
         });
-        if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td) * rvF(); }, { dash: '2 3', w: 1.3, lab: tr('Total') }, end, exG);
+        if (sc.sources.length > 1) lane('rvt', tr('Total'), sc.sources[0] ? revCol(sc.sources[0]) : REV_GRIS, function (j) { return RVU.total(r, sc, j, td) * rvF(); }, { w: 1.3, lab: tr('Total') }, end, exG);
       } else {
         var x0 = sc.sources[0], rt = null, col = rt ? revCol(rt) : x0 ? revCol(x0) : REV_GRIS, key = rt ? (rt.act != null ? String(rt.act) : 'ext') : x0 && x0.act != null ? String(x0.act) : 'ext', k = ne[key] = (ne[key] || 0), lid = 'rm' + mi + '_' + (m.id || 'n');
         ne[key]++; // une même activité : tirets différents pour distinguer ses modèles
@@ -1325,7 +1325,6 @@
         else { var nom = TMT.boucle.tracee(SC.vue(m, i)), r = SC.calcul(SC.vue(m, i)), sr = nom && r.series[nom]; if (!sr) return; var ds = TMT.boucle.dates(sr.length, new Date(st.today * DAY).toISOString().slice(0, 10)); sr.forEach(function (v, k) { if (v == null) return; var q = ds[k].split('-'); pts.push({ y: 0, d: Math.floor(Date.UTC(+q[0], +q[1] - 1, +q[2]) / DAY) - st.today, own: v, id: null }); }); }
         if (!pts.length) return;
         by['mod' + mi + '_' + i] = { id: 'mod' + mi + '_' + i, name: (plusieurs ? (m.nom || '') + ' · ' : '') + SC.etiq(x.nom), sc: x.nom, color: md.rat ? revCol(md.rat) : SC.TONE[x.nom] || TONES[(mi + i) % TONES.length], ann: {}, pr: pts, tot: pts.length, kind: 'mod' }; // « Rattaché à » : la courbe prend la couleur du pôle (tirets pour distinguer les scénarios d'un même modèle)
-        if (md.rat) by['mod' + mi + '_' + i].dash = ['', '6 4', '2 4'][i % 3];
         by['mod' + mi + '_' + i].rvId = 'mod' + mi + '_' + i; // la croix peut se coller à la courbe d'un ancien modèle ; sa valeur est lue sur ses points (interpolation)
       });
     });
