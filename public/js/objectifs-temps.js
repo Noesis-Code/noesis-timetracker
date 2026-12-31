@@ -291,7 +291,12 @@
   }
   function fmtA(v) { var r = Math.round(v * 100) / 100; return Math.abs(r - Math.round(r)) < 1e-6 ? fmt(r) : String(r).replace('.', ','); } // étiquette d'axe : décimales gardées (1,5 et non 2)
   function hh(v) { if (st.model) return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); return (Math.round(v * 10) / 10 + '').replace('.', ',') + (st.param === 'mesures' ? '' : ' h'); }
-  function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
+  function numPer(t) { // une SEMAINE ou une PÉRIODE se dit par son NUMÉRO dans l'année, jamais par une date : « 12 (2027) » ; t = jour en ms (UTC)
+    var d = new Date(t);
+    if (st.scale === 'S') { var q = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())), n = (q.getUTCDay() + 6) % 7; q.setUTCDate(q.getUTCDate() - n + 3); var w1 = new Date(Date.UTC(q.getUTCFullYear(), 0, 4)); return (1 + Math.round(((q - w1) / DAY - 3 + ((w1.getUTCDay() + 6) % 7)) / 7)) + ' (' + d.getUTCFullYear() + ')'; }
+    var y = d.getUTCFullYear(), a = anchor(y); if (t < a) { y--; a = anchor(y); } return Math.min(13, 1 + Math.floor((t - a) / (28 * DAY))) + ' (' + y + ')';
+  }
+  function chLabel(d) { var lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ } var t = (st.today + d - (CHHALF[st.scale] || 0)) * DAY, f = new Date(t).toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'short' : undefined, day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); if (st.model && (st.scale === 'S' || st.scale === 'P')) return (st.scale === 'S' ? tr('Semaine') : tr('Période')) + ' ' + numPer(t); /* modèles : numéro, jamais une date */ return st.scale === 'A' ? String(new Date(t).getUTCFullYear()) : (st.scale === 'S' ? tr('Semaine du') + ' ' : st.scale === 'P' ? tr('Période du') + ' ' : '') + f; }
   function yAt(pp, x) { for (var i = 1; i < pp.length; i++) if (pp[i][0] >= x) { var p = pp[i - 1], q = pp[i], t = q[0] === p[0] ? 1 : (x - p[0]) / (q[0] - p[0]); return p[1] + t * (q[1] - p[1]); } return pp.length ? pp[pp.length - 1][1] : null; }
   function chronoPaint(c) {
     var rows = chRows(c), lrows = chRows(c, true), out = '', i; chBars = []; chLines = [];
@@ -1216,8 +1221,8 @@
   function mqOn() { return !!(st.mq && st.mq.rows && disc && disc.open && disc.mode === 'n' && st.sheet === 'n'); }
   function mqDateLabel(j) { var t = j * DAY, d = new Date(t), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
     if (st.scale === 'A') return tr('l’année') + ' ' + d.getUTCFullYear();
-    if (st.scale === 'S') { var q = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())), n = (q.getUTCDay() + 6) % 7; q.setUTCDate(q.getUTCDate() - n + 3); var w1 = new Date(Date.UTC(q.getUTCFullYear(), 0, 4)); return tr('la semaine') + ' ' + (1 + Math.round(((q - w1) / DAY - 3 + ((w1.getUTCDay() + 6) % 7)) / 7)) + ' (' + d.getUTCFullYear() + ')'; }
-    if (st.scale === 'P') { var y = d.getUTCFullYear(), a = anchor(y); if (t < a) { y--; a = anchor(y); } return tr('la période') + ' ' + Math.min(13, 1 + Math.floor((t - a) / (28 * DAY))) + ' (' + y + ')'; } // une période = son NUMÉRO dans l'année (grille de 13 périodes de 28 jours), jamais une date
+    if (st.scale === 'S') return tr('la semaine') + ' ' + numPer(t);
+    if (st.scale === 'P') return tr('la période') + ' ' + numPer(t);
     var f = d.toLocaleDateString(lg, { weekday: st.scale === 'J' ? 'long' : undefined, day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); return tr('le') + ' ' + f; }
   function mqVars(r, x, j) { return RVU.varsDe(r, Object.assign({}, x, { ov: Object.assign({}, x.ov, (RVU.locDe(x, j) || {}).ov) })); }
   function mqTotal(mq, s) { var r = revD(), sc = revSc(), td = st.today, tot = 0;
