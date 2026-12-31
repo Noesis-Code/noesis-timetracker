@@ -60,7 +60,7 @@ ok(/ybn = ng \* ppd/.test(src) && /function yS\(c\) \{ return y0 - yo - ybn - c 
 ok(require('../public/js/revenu.js').valeur({ vars: {} }, { f: 1, act: 'a', ov: { clients: 1, prix: 1, couts: 500 } }, 0, 0) < 0, 'un bénéfice négatif reste négatif');
 // 7. la sélection dans la Bibliothèque fait le mode (28 déc. 2026) : plus de Détail / Comparer, tri par unité, formule = point glissé + question
 ok(!/Détail|Comparer/.test(fs.readFileSync(require('path').join(__dirname, '../public/js/revenu-panneau.js'), 'utf8')), 'plus de boutons Détail / Comparer');
-ok(/function revM\(\) \{ if \(revOv\) return revOv; var l = revL\(\); return l\.length === 1 && st\.model\.length === 1/.test(src), 'un seul modèle choisi = modification, plusieurs = comparaison');
+ok(/function revM1\(\) \{ var l = revL\(\); return l\.length === 1 && st\.model\.length === 1/.test(src), 'un seul modèle choisi = modification, plusieurs = comparaison');
 const RV = require('../public/js/revenu.js'), fx = { f: 1, act: null, ov: { clients: 30, prix: 25, couts: 600, g: 8 } }, v8 = RV.valeur({ vars: {} }, fx, 243, 0);
 ok(Math.abs(RV.valeur({ vars: {} }, Object.assign({}, fx, { ov: Object.assign({}, fx.ov, { g: RV.resoudre({ vars: {} }, fx, 'g', 243, v8 * 1.5, 0).nouveau }) }), 243, 0) - v8 * 1.5) < v8 * 0.05, 'la valeur calculée atteint bien le montant demandé');
 ok(RV.resoudre({ vars: {} }, fx, 'couts', 243, 100000, 0).ok === false && RV.nettoyer({ unite: 'h' }).unite === 'h' && RV.nettoyer({}).unite === '$', 'hors limite = impossible ; l\'unité est gardée');

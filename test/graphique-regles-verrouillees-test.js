@@ -41,4 +41,6 @@ ok(!/otLegV/.test(T) && /color: var\(--text\); display: flex/.test(CSS) && /rN\.
 ok(/c: 'var\(--danger\)'/.test(T) && /c: 'var\(--good\)'/.test(T), 'courbes d\u2019une même activité : le plus négatif en rouge, le plus positif en vert');
 ok(/g.length >= 4 \? MID_W\[/.test(T) && /MID_W = \[1\.5, 2\.4, 3\.3, 4\.2, 5\.1\]/.test(T), 'courbes : à partir de 4 modèles d\u2019une même activité, le milieu se distingue par l\u2019épaisseur (valeurs communes)');
 ok(!/dash: REV_TIRETS\[k % 4\], w: 2\.4/.test(T), 'courbes : aucun pointillé pour distinguer un modèle');
+ok(/function mqModelOf\(\)/.test(T) && /isCH\(\) && mqModelOf\(\) && st\.sheet !== 'n'/.test(T) && /\^rm\(\\d\+\)_/.test(T), 'Modifier : présent avec plusieurs modèles dès que la croix est collée à une courbe (le modèle de la courbe)');
+ok(/un = !!revM1\(\)/.test(T) && /st\.mqM = mqm/.test(T) && /st\.mqM = null; closeSheet\(\)/.test(T), 'Modifier à plusieurs modèles : seuls le modèle visé est édité et enregistré, les autres restent affichés et inchangés');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

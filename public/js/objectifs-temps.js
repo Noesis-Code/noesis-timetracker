@@ -916,7 +916,7 @@
     if (!TMT.discussionNoesis) return;
     if (st.sheet === 'par' || st.sheet === 'mod' || st.sheet === 'rev') return; // dans la Bibliothèque, le N est celui de la Bibliothèque
     if (st.sheet === 'n') { closeSheet(); return; }
-    st.mq = null; showSheet('n', '', [], null); shBody.classList.add('hidden');
+    st.mq = null; st.mqM = null; showSheet('n', '', [], null); shBody.classList.add('hidden');
     discBuild('n', ['Discussion', 'Réglages']);
     disc.open = true; disc.page = 0; disc.tag = TMT.discussionNoesis.mount(disc.host).tag; disc.host.classList.remove('hidden'); disc.reg.classList.add('hidden'); disc.dotBox.classList.toggle('hidden', !revAny()); // les points n'existent que s'il y a une page à droite
     discHead(0);
@@ -1098,7 +1098,9 @@
   function revAny() { return revL().length > 0; }
   function tgOn() { return revAny() || !!(st.model && st.model.length); } // cibles : tout modèle (de revenu ou ancien), unité = celle du modèle
   var revOv = null; // page Réglages à plusieurs modèles : le modèle dont on dessine la section (lecture seule)
-  function revM() { if (revOv) return revOv; var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
+  function revM1() { var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; }
+  function revM() { if (revOv) return revOv; if (st.mqM && st.sheet === 'n') return st.mqM; return revM1(); } // Modifier avec plusieurs modèles : le temps du flux, seul le modèle de la courbe visée est « le modèle » (les autres restent affichés, inchangés)
+  function mqModelOf() { var m1 = revM1(); if (m1) return m1; var p = st.crossPt, mt = p && p.lid != null ? /^rm(\d+)_/.exec(String(p.lid)) : null; return mt ? (revL()[+mt[1]] || null) : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
   function revUnit() { var l = revL(); if (!l.length && st.model && st.model[0]) return libU(st.model[0]); return l.length && l[0].donnees.revenu.unite === 'h' ? 'h' : '$'; }
   function revD() { var m = revM(); return m ? m.donnees.revenu : null; }
   function revSc() { var r = revD(); if (!r) return null; var v = rv(); v.sc = cl(v.sc, 0, r.scenarios.length - 1); return r.scenarios[v.sc]; }
@@ -1142,7 +1144,7 @@
   function revCibleMax() { var m = 0; tgList().forEach(function (c) { m = Math.max(m, c.montant); }); return m; }
   function exDays(srcs, td) { var o = []; srcs.forEach(function (x) { (x.pts || []).forEach(function (q) { o.push(q[0] - td); }); (x.loc || []).forEach(function (e) { o.push(e.j - td - e.w, e.j - td, e.j - td + e.w); }); }); return o; } // jours échantillonnés en plus du pas de 7 jours : les valeurs posées restent exactes sur la courbe
   function revenuInto(by) {
-    var td = st.today, L = revL(), un = !!revM();
+    var td = st.today, L = revL(), un = !!revM1();
     function lane(id, name, col, f, x, end, ex) { var ds = {}, pts = [], d; for (d = 0; d <= end; d += 7) ds[d] = 1; (ex || []).forEach(function (e) { e = Math.round(e); if (e >= 0 && e <= end) ds[e] = 1; }); Object.keys(ds).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) { pts.push({ y: 0, d: k, own: f(td + k), id: null }); }); by[id] = Object.assign({ id: id, name: name, color: col, ann: {}, pr: pts, tot: pts.length, kind: 'mod', fn: f }, x || {}); } // fn : la valeur de la ligne à un jour (repère de lecture)
     var ne = {}, exG = []; L.forEach(function (m) { exG = exG.concat(exDays(m.donnees.revenu.scenarios[0].sources, td)); }); // les mêmes jours pour toutes les lignes : aucune ligne ne tombe à 0 entre deux échantillons d'une autre
     var rk = {}; // règle d'Émilien (31 déc.) : modèles d'une MÊME activité classés par valeur à droite : le plus négatif en rouge, le plus positif en vert, ceux du milieu à la couleur de l'activité ; à partir de 4 modèles, le milieu se distingue par l'épaisseur
@@ -1242,7 +1244,7 @@
   // ---------- « Modifier » (croix collée à une courbe) : questions écrites d'avance dans la Discussion, puis le tableau à droite (page Réglages) ----------
   // Résultat visé = le TOTAL du modèle à la date de la croix ; les variables choisies se répartissent à proportions égales (un même facteur) pour l'atteindre ; la relation ne change jamais ; une ligne corrigée à la main ne bouge plus et les autres se réajustent. Seules les sources calculées (variables) sont proposées : une source tracée à points n'a pas de variable.
   var MQV = { clients: ['Clients', ''], prix: ['Prix', '$'], couts: ['Coûts', '$'], g: ['Croissance', '%'] };
-  function mqOk() { var p = st.crossPt; return !!(p && p.lid != null && st.cross && st.cross.mod && st.cstyle !== 'B' && isCH() && revM() && st.sheet !== 'n'); }
+  function mqOk() { var p = st.crossPt; return !!(p && p.lid != null && st.cross && st.cross.mod && st.cstyle !== 'B' && isCH() && mqModelOf() && st.sheet !== 'n'); }
   function mqOn() { return !!(st.mq && st.mq.rows && disc && disc.open && disc.mode === 'n' && st.sheet === 'n'); }
   function mqDateLabel(j) { var t = j * DAY, d = new Date(t), lg = 'fr'; try { lg = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
     if (st.scale === 'A') return tr('l’année') + ' ' + d.getUTCFullYear();
@@ -1265,8 +1267,9 @@
   function mqChanged() { return !!(st.mq && st.mq.rows && st.mq.rows.some(function (q) { return Math.abs(q.apres - q.avant) > 1e-9; })); }
   function mqStart() { // le bouton blanc « Modifier » : la Discussion s'ouvre, Noèsis pose ses questions (écrites d'avance, sans IA)
     if (!mqOk() || !TMT.discussionNoesis) return;
-    var r = revD(), sc = revSc(), td = st.today, j = td + st.crossPt.d, calc = sc.sources.filter(function (x) { return x.f; }), un = revUnit();
+    var mqm = mqModelOf(), j0 = st.crossPt.d;
     openN(); if (!disc || !disc.open) return;
+    st.mqM = mqm; var r = revD(), sc = revSc(), td = st.today, j = td + j0, calc = sc.sources.filter(function (x) { return x.f; }), un = revUnit();
     var mq = st.mq = { j: j, V: RVU.total(r, sc, j, td), srcs: [], rows: null, msg: '' }, D = TMT.discussionNoesis;
     if (!calc.length) { D.script({ q: tr('Aucune source de ce modèle n’a de variable à modifier.'), unit: '', onSend: function () {} }); return; }
     function fin(keys) { // construit le tableau, résout, charge la page Réglages et GLISSE vers elle (aucun message intermédiaire)
@@ -1305,7 +1308,7 @@
   function mqValider() { // « avant → après » validé : les écarts s'écrivent à CETTE période seulement, comme avant ; une ligne corrigée à la main est marquée manuelle
     var mq = st.mq, r = revD(), w = CHSPAN[st.scale] || 1; if (!mq || !mq.rows || !mqChanged()) return;
     mq.rows.forEach(function (q) { if (Math.abs(q.apres - q.avant) < 1e-9) return; RVU.locPoser(r, q.x, mq.j, w, q.k, q.apres); var e = RVU.locDe(q.x, mq.j); if (e && q.man) e.man = 1; });
-    st.mq = null; revTouch(true); revCommit(); closeSheet(); kick();
+    st.mq = null; revTouch(true); revCommit(); st.mqM = null; closeSheet(); kick();
   }
   if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, peutSuppr: function () { return !revOv && !!(revM() && revM().id); }, supprimer: revDelete, data: revD, sc: revSc, src: revSrc, col: revCol, kind: revKind, unit: revUnit, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
