@@ -14,10 +14,10 @@ ok(/\(tk \+ 9\)/.test(AX) && !/\(lab \? 9 : 5\)/.test(AX), 'axe : tous les trait
 ok(!/<line[^>]*x1="' \+ pL/.test(AX) && !/otAxis/.test(AX), 'axe : aucune ligne d’axe sous les dates (seule la ligne du 0 existe)');
 ok(/pxD >= 34 \|\| dw\.getUTCDay\(\) === 1/.test(AX), 'axe Jour : chaque jour s’écrit à partir de 34 px, sinon le lundi');
 ok(/pxD \* 7 >= 34 \? kw < 53 : kw < 52 && kw % 4 === 0\) \? 'S' \+ \(1 \+ kw\)/.test(AX), 'axe Semaine : S1, S2… puis seulement S1 S5 S9 S13');
-ok(/pxD \* 28 >= 28 \? 'P' \+ Math\.min\(kp \+ 1, 13\) : kp === 0 \? String\(ym\)/.test(AX), 'axe Période : P1 à P13 tant que ≥ 28 px, sinon seule l’année au début de chaque année');
+ok(/pxD \* 28 >= 20 \? 'P' \+ Math\.min\(kp \+ 1, 13\) : kp === 0 \? String\(ym\)/.test(AX), 'axe Période : P1 à P13 tant que ≥ 20 px (1 an tient en 13 numéros), sinon seule l’année au début de chaque année');
 ok(/365\.25 \* pxD >= 34 \|\| ym % 5 === 0\) \? String\(ym\)/.test(AX), 'axe Année : chaque année, puis seulement 2025, 2030… (blocs de 5 ans)');
 ok(/\(st\.scale === 'P' \? 365\.25 \/ 36 : \(AXT\[st\.scale\] \|\| 1\) \/ 8\) \* \(geo && geo\.Lm \? geo\.Lm : 280\)/.test(T), 'dézoom borné à ~8 px entre deux traits (Jour, Semaine, Année) ; EXCEPTION Période : ~7,5 ans (365,25 j par 36 px), un trait par période, années écrites');
-ok(/var hz = fq === 'P' \? 13 \* 28/.test(T), 'ouverture en Période : environ 1 an (P1 à P13 visibles)');
+ok(/var hz = fq === 'P' \? 13 \* 28 \/ 1\.12/.test(T), 'ouverture en Période : environ 1 an (P1 à P13 visibles)');
 ok(/\[2 \* \(AXT\[st\.scale\] \|\| 1\), /.test(T), 'zoom avant bloqué à 2 graduations');
 ok(!/setScale\([^)]*\)[^;]*(ls|tls)[^;]*auto/i.test(T) && /function setScale\(k\) \{ st\.scale = k;/.test(T), 'aucun changement automatique de fréquence (setScale n’est appelé que par le choix)');
 // (b) croix
@@ -34,4 +34,6 @@ ok(/Appliquer aux objectifs/.test(T) && /overscroll-behavior-y: none/.test(CSS),
 ok(/otRevChipW \.cmpRemove--corner \{ top: -6px; right: -6px/.test(CSS), 'Paramètres : ✕ dans l’angle de la pastille');
 ok(/function corb\(\)/.test(P) && /TMT\.scenarios\.corbeille/.test(P) && /function revDelete/.test(T) && /TMT\.ui\.confirm\(tr\('Supprimer ce modèle \?'\)/.test(T), 'Paramètres : corbeille de suppression (confirmation maison) sur TOUS les modèles, y compris revenus');
 ok(/Points de la ligne/.test(P) && /x\.f \? 'V1 ×/.test(P), 'Paramètres : tableau des variables aussi pour une source tracée à la main (pas de modèle sans tableau)');
+ok(/function fmtY\(v, u\)/.test(T) && /replace\(\/\\s\*\\\/\\s\*\.\*\$\//.test(T), 'ordonnées : jamais la fréquence dans l\u2019étiquette (« 8 M$ », pas « / période »)');
+ok(/\[1e9, 'G'\]/.test(T) && /\[1e6, 'M'\]/.test(T) && /\[1e3, 'k'\]/.test(T) && /fmtY\(v, unit\)/.test(T), 'ordonnées : abréviations k, M, G (au plus 1 décimale), axe branché sur fmtY');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

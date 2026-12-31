@@ -290,6 +290,11 @@
     return rows.slice(Math.max(0, a - 1), b + 2); // + le palier voisin de chaque côté : les segments gardent leur vraie pente jusqu'au bord, jamais à plat
   }
   function fmtA(v) { var r = Math.round(v * 100) / 100; return Math.abs(r - Math.round(r)) < 1e-6 ? fmt(r) : String(r).replace('.', ','); } // étiquette d'axe : décimales gardées (1,5 et non 2)
+  function fmtY(v, u) { // étiquette de l'axe des ordonnées : jamais la fréquence (donnée par l'axe du bas) ; milliers « k », millions « M », milliards « G » (1 décimale utile au plus) ; heures et petites valeurs inchangées
+    var a = Math.abs(v), q = a >= 1e9 ? [1e9, 'G'] : a >= 1e6 ? [1e6, 'M'] : a >= 1e3 ? [1e3, 'k'] : null, un = String(u || '').replace(/\s*\/\s*.*$/, '');
+    if (!q) return fmtA(v) + (un ? ' ' + esc(un) : '');
+    var r = Math.round(v / q[0] * 10) / 10; return String(r).replace('.', ',') + ' ' + q[1] + esc(un);
+  }
   function hh(v) { if (st.model) return Math.abs(v) >= 100 ? Math.round(v).toLocaleString('fr-CA') : fmtA(v); return (Math.round(v * 10) / 10 + '').replace('.', ',') + (st.param === 'mesures' ? '' : ' h'); }
   function numPer(t) { // une SEMAINE ou une PÉRIODE se dit par son NUMÉRO dans l'année, jamais par une date : « 12 (2027) » ; t = jour en ms (UTC)
     var d = new Date(t);
@@ -485,7 +490,7 @@
         var t00 = Math.floor(t0 / DAY) * DAY; for (var tw = t00, kd = 0; kd < 500 && tw <= t1; kd++, tw += DAY) { var dw = new Date(tw), gxd = pos(offOf(tw)), lb = ''; if (dw.getUTCDate() === 1) lb = dw.toLocaleDateString(lgJ, { month: 'short', timeZone: 'UTC' }); else if ((pxD >= 34 || dw.getUTCDay() === 1) && !mxs.some(function (m) { return Math.abs(gxd - m[0]) < 26; })) lb = String(dw.getUTCDate()); /* ≥ 34 px par jour : chaque jour s'écrit ; sinon seulement le lundi */ put(offOf(tw), lb, dw.getUTCDate() === 1); } /* nom du mois au 1er du mois ; numéro du jour du mois chaque lundi ; un trait chaque jour */ }
       else for (var ym = ty0; ym <= ty1; ym++) { var jm = offOf(anchor(ym)), jn = offOf(anchor(ym + 1));
         if (st.scale === 'S') { for (var kw = 0, jw = jm; jw < jn; kw++, jw += 7) put(jw, (pxD * 7 >= 34 ? kw < 53 : kw < 52 && kw % 4 === 0) ? 'S' + (1 + kw) : '', false); }
-        else if (st.scale === 'P') { for (var kp = 0, jp = jm; jp < jn; kp++, jp += 28) put(jp, pxD * 28 >= 28 ? 'P' + Math.min(kp + 1, 13) : kp === 0 ? String(ym) : '', kp === 0); } /* P1 à P13 tant que ≥ 28 px par période, l'année dessous ; sinon seule l'année s'écrit */
+        else if (st.scale === 'P') { for (var kp = 0, jp = jm; jp < jn; kp++, jp += 28) put(jp, pxD * 28 >= 20 ? 'P' + Math.min(kp + 1, 13) : kp === 0 ? String(ym) : '', kp === 0); } /* P1 à P13 tant que ≥ 28 px par période, l'année dessous ; sinon seule l'année s'écrit */
         else put(jm, (365.25 * pxD >= 34 || ym % 5 === 0) ? String(ym) : '', true); }
     } else
     for (var y = ty0; y <= ty1; y++) {
@@ -555,10 +560,10 @@
     L2.forEach(function (Lk, q) { Lk.lx = Lk.all[Lk.all.length - 1].m; Lk.i = q; });
     // Échelle des valeurs à droite (avec un paramètre) : niveaux imbriqués qui apparaissent en fondu selon l'espacement en pixels.
     if (pw > .02 && pd) {
-      var ppl = ppd / tmf, vmx = (y0 - yo - ybn - 12) / ppl, vmn = ng ? -(yo + ybn) / ppl : Math.max(0, -yo / ppl), tA = {}, unit = pd.unite ? ' ' + esc(pd.unite) : '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
+      var ppl = ppd / tmf, vmx = (y0 - yo - ybn - 12) / ppl, vmn = ng ? -(yo + ybn) / ppl : Math.max(0, -yo / ppl), tA = {}, unit = pd.unite || '', stp = []; // ppl : pixels par unité AFFICHÉE (valeur × facteur du temps)
       for (var e = -2; e <= 9; e++) { stp.push(Math.pow(10, e)); stp.push(5 * Math.pow(10, e)); }
       stp.forEach(function (s2) { var a2 = cl((s2 * ppl - 22) / 12, 0, 1); if (a2 <= 0) return; for (var v = Math.floor(vmn / s2) * s2, n = 0; v <= vmx && n < 400; v += s2, n++) { var kk = String(Math.round(v * 1e6) / 1e6); tA[kk] = Math.max(tA[kk] || 0, a2); } });
-      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - ybn - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (TK_SOFT * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmtA(v) + unit + '</text>'; });
+      Object.keys(tA).forEach(function (kv) { var v = +kv, yy = y0 - yo - ybn - v * ppl; if (yy < 12 || yy > y0 + 1) return; var a3 = tA[kv] * pw; o += '<line class="otTk" x1="' + (xR + 2) + '" y1="' + yy + '" x2="' + (xR + 5) + '" y2="' + yy + '" opacity="' + (TK_SOFT * a3) + '"/><text class="otTl" x="' + (xR + 8) + '" y="' + (yy + 3.5) + '" font-size="10" opacity="' + a3 + '">' + fmtY(v, unit) + '</text>'; });
     }
     var grid = [instX]; L2.forEach(function (Lk) { Lk.all.forEach(function (p) { grid.push(p.m); }); }); grid.sort(function (a, b) { return a - b; });
     // Remplissages (cumulatif) : une bande par activité entre sa courbe et celle du dessous, halo doux vertical de sa couleur (opaque en haut, transparent en bas). Dessinées de la plus haute à la plus basse : chaque bande recouvre le fond de la précédente, aucun mélange de couleurs.
@@ -1080,7 +1085,7 @@
     st.selBar = null; st.cross = null; st.vfix = null; setScale(d.freq); renderSeg();
   }
   function scIs(x, m) { return x === m || (!!m.id && x.id === m.id); }
-  function scPut(m) { st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first && !scVue(m)) { var bs = TMT.scenarios.baseDe(m), fq = { J: 'J', S: 'S', P: 'P', M: 'P', A: 'A' }[bs] || 'P'; if (st.scale !== fq) setScale(fq); var hz = fq === 'P' ? 13 * 28 : 24 * TMT.scenarios.BASE_J[bs]; /* Période : environ 1 an à l'ouverture (P1 à P13 lisibles) */ st.tls = clampLs(Math.log(hz * 1.12)); st.ttr = Math.min(hz * 1.05, Math.exp(st.tls) * .96); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
+  function scPut(m) { st.scenes = st.scenes || []; var k = -1, first = !st.scenes.length; st.scenes.forEach(function (x, i) { if (scIs(x, m)) k = i; }); if (k >= 0) st.scenes[k] = m; else st.scenes.push(m); scSync(); if (first && !scVue(m)) { var bs = TMT.scenarios.baseDe(m), fq = { J: 'J', S: 'S', P: 'P', M: 'P', A: 'A' }[bs] || 'P'; if (st.scale !== fq) setScale(fq); var hz = fq === 'P' ? 13 * 28 / 1.12 : 24 * TMT.scenarios.BASE_J[bs]; /* Période : environ 1 an à l'ouverture (P1 à P13 lisibles) */ st.tls = clampLs(Math.log(hz * 1.12)); st.ttr = Math.min(hz * 1.05, Math.exp(st.tls) * .96); } /* premier modèle : l'échelle laisse voir toute sa durée dans la Prévision */ } // un modèle se trace en Prévision (à droite d'aujourd'hui) : la vue s'y place
   function scDrop(m) { st.scenes = (st.scenes || []).filter(function (x) { return !scIs(x, m); }); scSync(); }
   function scRevert() { // les modèles tracés reviennent à leur version enregistrée ; un modèle jamais enregistré disparaît du tracé
     st.scenes = (st.scenes || []).map(function (x) { return x.id ? (st.modeles || []).filter(function (y) { return y.id === x.id; })[0] || null : null; }).filter(Boolean); scSync();
