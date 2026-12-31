@@ -10101,14 +10101,14 @@
     var msg = $('externalCalendarMsg');
     var url = $('externalCalendarUrl').value.trim();
     msg.textContent = '';
-    if (!url) { msg.textContent = t('Collez d\u2019abord l\u2019adresse de votre agenda.'); return; }
+    if (!url) { msg.textContent = t('Collez d\u2019abord le lien de votre agenda.'); return; }
     api('POST', '/api/calendar/external', { userId: profile.id, icsUrl: url })
       .then(function (res) {
         msg.textContent = t('Agenda enregistré.');
         $('externalCalendarUrl').value = '';
         renderExternalCalendarUrls(res && res.urls);
       })
-      .catch(function (err) { msg.textContent = err.message; });
+      .catch(function (err) { msg.textContent = /^URL invalide/.test(err.message || '') ? t('Ce lien ne fonctionne pas : copiez-le depuis votre agenda.') : err.message; });
   });
 
   $('calendarFeedCreateBtn').addEventListener('click', function () {
