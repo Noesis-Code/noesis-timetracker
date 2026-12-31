@@ -1,7 +1,7 @@
 /* Capital, pages Patrimoine (20 déc. 2026, décision d'Émilien) : deux pages à DROITE de l'écran Comptabilité (js/compta.js), qu'on atteint en glissant vers la gauche.
  *  - Page « Comptes et actifs » (Collecter) : liste de ses comptes bancaires, placements et actifs libres (or, pièces, autres), saisie manuelle (UN seul « + », .cmpAdd),
- *    aide de Noèsis à remplir (proposition à valider, jamais enregistrée seule) et import d'un fichier CSV. Aucune connexion à un agrégateur.
- *  - Page « Partager / Reçus » : une personne + un niveau (Total, Pourcentages) + les comptes cochés ; consentement explicite et daté ; chacun garde le contrôle.
+ *    aide de Noèsis à remplir (proposition à valider, jamais enregistrée seule) et import d'un fichier Excel (menu ⋯). Aucune connexion à un agrégateur.
+ *  - Page « Partager / Reçus » : une personne, puis quoi partager, puis un seul niveau (montants ou pourcentages), UNE question à la fois dans une fenêtre (shareWizard) ; consentement explicite et daté ; chacun garde le contrôle.
  * Serveur : server/routes/patrimoine.js (montants en cents, jamais de montant au niveau Pourcentages). Composants communs : TMT.ui.addBtn, removeBtn, confirm, .cmpSeg, .cmpBtn,
  * .cmpGlass, .cmpBlockTitle, .cmpSepRow, .toggleSwitch. Fiche : docs/fonctionnalites/patrimoine.md. Données financières : appels fetch directs, aucune copie hors ligne, rien en console. */
 (function () {
@@ -11,7 +11,7 @@
   var KINDS = [['bank', 'Banque'], ['invest', 'Placement'], ['actions', 'Actions'], ['or', 'Or'], ['pieces', 'Pièces'], ['cash', 'Cash'], ['crypto', 'Crypto'], ['immobilier', 'Immobilier'], ['autre', 'Autre']]; // lot 4 : actions, cash et crypto ont leur propre type
   function hasQty(k) { return k !== 'bank' && k !== 'invest' && k !== 'cash'; } // quantité : nombre d'actions, onces, pièces, unités
   var MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  var P = { accounts: [], shares: [], people: [], received: [], loaded: false, error: '', openA: null, openS: null, openR: null, host: null };
+  var P = { accounts: [], shares: [], people: [], received: [], loaded: false, error: '', openA: null, openR: null, host: null };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(c) { return (c / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0$'; } // espace insécable : le montant ne passe jamais sur deux lignes
@@ -59,16 +59,16 @@
     if (TMT.capitalePatrimoine) { // lot 4 : anneau, filtres secteur et lieu, une ligne par type (js/capitale-patrimoine.js) ; la liste ci-dessous reste le repli
       box.textContent = '';
       if (!P.accounts.length && P.openA !== 'new') box.appendChild(el('p', 'comptaEmpty', tr('Aucun compte ni actif pour l’instant.')));
-      TMT.capitalePatrimoine.paint(box, { accounts: P.accounts, openId: function () { return P.openA; }, setOpen: function (id) { P.openA = id; }, accForm: accForm, repaint: paint });
+      TMT.capitalePatrimoine.paint(box, { menu: moreMenu(), accounts: P.accounts, openId: function () { return P.openA; }, setOpen: function (id) { P.openA = id; }, accForm: accForm, repaint: paint });
       box.appendChild(TMT.ui.addBtn(tr('Ajouter un actif'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
       if (P.openA === 'new') { var nf0 = accForm(null); nf0.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(nf0); }
-      box.appendChild(importBlock());
-      if (TMT.capitalDettes) TMT.capitalDettes.paint(box, { repaint: paint }); // lot 4 : groupe « Dettes » et ligne « Valeur nette », sous les actifs (js/capital-dettes.js)
+      box.appendChild(importMsg);
+      if (TMT.capitalDettes) TMT.capitalDettes.paint(box, { repaint: paint }); // lot 4 : groupe « Dettes » et ligne « Ce que vous possédez moins ce que vous devez », sous les actifs (js/capital-dettes.js)
       return;
     }
     box.appendChild(TMT.ui.addBtn(tr('Ajouter'), function () { P.openA = P.openA === 'new' ? null : 'new'; paint(); }));
     if (P.openA === 'new') { var nf = accForm(null); nf.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(nf); }
-    box.appendChild(importBlock());
+    box.appendChild(importMsg);
     if (!P.accounts.length) { if (P.openA !== 'new') box.appendChild(el('p', 'comptaEmpty', tr('Aucun compte ni actif pour l’instant.'))); return; }
     var list = el('div', 'comptaList cmpGlass');
     P.accounts.forEach(function (a) {
@@ -105,7 +105,7 @@
       }
       var n = input(F.name, 'Nom', null, 80); n.addEventListener('input', function () { F.name = n.value; refresh(); });
       fs.appendChild(field('Nom', n));
-      fs.appendChild(seg('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); }));
+      fs.appendChild(X ? X.select('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); }) : seg('Type', KINDS, function () { return F.kind; }, function (v) { F.kind = v; paintForm(); })); // neuf types : liste déroulante (R42)
       if (hasQty(F.kind)) { var q = input(F.qty, '', 'decimal', 12); q.addEventListener('input', function () { F.qty = q.value.trim(); refresh(); }); fs.appendChild(field(F.kind === 'actions' ? 'Nombre d’actions' : 'Quantité', q)); }
       var v = input(F.value, '0,00', 'decimal', 14); v.addEventListener('input', function () { F.value = v.value; refresh(); }); fs.appendChild(field(F.kind === 'immobilier' ? 'Valeur actuelle ($)' : X && X.physical(F.kind) ? 'Valeur du jour ($)' : 'Valeur ($)', v));
       if (F.kind === 'immobilier') { var nt = input(F.note, '', null, 120); nt.addEventListener('input', function () { F.note = nt.value; }); fs.appendChild(field('Adresse ou note (facultatif)', nt)); }
@@ -130,7 +130,7 @@
     });
     paintForm(); return card;
   }
-  // Import d'un fichier CSV (nom ; type ; valeur) : lu dans l'appareil, envoyé tout ou rien ; aucun relevé n'est conservé.
+  // Import d'un fichier Excel enregistré en CSV (nom ; type ; valeur) : lu dans l'appareil, envoyé tout ou rien ; aucun relevé n'est conservé.
   function typeOf(s) {
     var w = String(s || '').trim().toLowerCase();
     if (/immobili|maison|condo|appartement|terrain|chalet|duplex|logement/.test(w)) return 'immobilier';
@@ -153,26 +153,26 @@
     }
     return rows.length ? { rows: rows } : { error: tr('Le fichier est vide.') };
   }
-  function importBlock() {
-    var w = el('div', 'comptaFileBlock'), msg = el('p', 'comptaDetailSub');
-    var btn = el('button', 'cmpBtn cmpBtnIdle comptaImportBtn'); btn.type = 'button';
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
-    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M6 4h12M12 20V8M7 13l5-5 5 5'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(path); btn.appendChild(svg); btn.appendChild(el('span', null, tr('Importer un fichier')));
-    var inp = el('input'); inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain'; inp.hidden = true; inp.setAttribute('aria-hidden', 'true'); inp.tabIndex = -1;
-    btn.addEventListener('click', function () { inp.click(); });
+  var importMsg = el('p', 'comptaDetailSub');
+  function pickFile() {
+    var inp = el('input'); inp.type = 'file'; inp.accept = '.csv,text/csv,text/plain'; inp.hidden = true;
+    importMsg.textContent = tr('Fichier Excel : nom ; type ; valeur');
     inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
-      if (f.size > 1000000) { msg.textContent = tr('Fichier trop volumineux.'); return; }
-      btn.disabled = true; msg.textContent = '';
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      if (f.size > 1000000) { importMsg.textContent = tr('Fichier trop volumineux.'); return; }
+      importMsg.textContent = '';
       f.text().then(function (txt) {
         var r = parseCsv(txt); if (r.error) throw new Error(r.error);
         return call('POST', '/api/patrimoine/import', { rows: r.rows });
-      }).then(function () { return load(); }, function (e) { msg.textContent = e.message; btn.disabled = false; });
+      }).then(function () { importMsg.textContent = ''; return load(); }, function (e) { importMsg.textContent = e.message; });
     });
-    var row = el('div', 'comptaImport'); row.appendChild(btn); row.appendChild(inp); w.appendChild(row);
-    w.appendChild(el('p', 'comptaDetailSub', tr('Fichier CSV : nom ; type ; valeur')));
-    w.appendChild(msg); return w;
+    document.body.appendChild(inp); inp.click();
+  }
+  // UN seul menu ⋯ (composant commun TMT.ui.dotsMenu) pour tout ce qui n'est pas l'action principale : importer un fichier, exporter pour le comptable.
+  function moreMenu() {
+    var items = [{ label: tr('Importer un fichier Excel'), onClick: pickFile }];
+    if (TMT.capitalRapport) items.push({ label: tr('Exporter pour le comptable'), onClick: TMT.capitalRapport.open });
+    return TMT.ui.dotsMenu(tr('Plus'), items);
   }
 
   // ---------- Page 2 : Partager et Reçus ----------
@@ -181,15 +181,13 @@
   function paintB(box) {
     box.appendChild(el('p', 'cmpBlockTitle', tr('Partager mon patrimoine')));
     box.appendChild(el('p', 'comptaDetailSub', tr('Réservé à la personne que vous choisissez. Aucun abonné, aucun code.')));
-    if (free().length) box.appendChild(TMT.ui.addBtn(tr('Partager avec une personne'), function () { P.openS = P.openS === 'new' ? null : 'new'; paint(); }));
+    if (free().length) box.appendChild(TMT.ui.addBtn(tr('Partager avec une personne'), function () { shareWizard(null); }));
     else if (!P.people.length) box.appendChild(el('p', 'comptaDetailSub', tr('Aucune personne liée. Liez-vous d’abord à quelqu’un dans Communauté.')));
-    if (P.openS === 'new') { var ns = shareForm(null); ns.classList.add('cmpGlass', 'comptaFormCard'); box.appendChild(ns); }
     if (P.shares.length) {
       var list = el('div', 'comptaList cmpGlass');
       P.shares.forEach(function (s) {
-        var open = P.openS === s.id, n = s.accountIds.length;
-        list.appendChild(line(s.name, levelText(s.level, s.levels) + ' · ' + n + ' ' + tr(n > 1 ? 'comptes' : 'compte') + ' · ' + dateLabel(s.consentAt) + (s.linked === false ? ' · ' + tr('lien interrompu') : ''), null, function () { P.openS = open ? null : s.id; paint(); }, open));
-        if (open) list.appendChild(shareForm(s));
+        var n = s.accountIds.length;
+        list.appendChild(line(s.name, levelText(s.level, s.levels) + ' · ' + n + ' ' + tr(n > 1 ? 'comptes' : 'compte') + ' · ' + dateLabel(s.consentAt) + (s.linked === false ? ' · ' + tr('lien interrompu') : ''), null, function () { shareWizard(s); }, false));
       });
       box.appendChild(list);
     }
@@ -221,71 +219,87 @@
     }, tr('Me retirer')));
     return d;
   }
-  // Partage : personne + niveau par défaut + comptes cochés, chacun à son niveau (Montant ou %) + types inclus automatiquement ; la phrase de consentement dit ce que l'autre voit ; la date est celle de l'enregistrement.
+  // Partage en UNE QUESTION À LA FOIS (modèle : « Nouvel objectif », js/objectifs-creer.js) : fenêtre avec ‹ retour (.cmpNavArrow) et ✕ (TMT.ui.closeBtn) en haut, bouton fixe en bas.
+  // Étapes : Qui ? (liste) -> Quoi partager ? (liste : tout, placements, banques, choisir) -> Voit : montants ou pourcentages (UN seul niveau pour tout le partage). La phrase de consentement
+  // dit ce que l'autre voit ; la date est celle de l'enregistrement. Le serveur et la route PUT /api/patrimoine/shares ne changent pas (un niveau par compte = le même pour tous).
   function namesOf(list) { return list.length > 1 ? list.slice(0, -1).join(', ') + ' ' + tr('et') + ' ' + list[list.length - 1] : list[0]; }
-  function shareForm(s) {
-    var F = s ? { to: s.toUserId, name: s.name, level: s.level, ids: s.accountIds.slice(), levels: Object.assign({}, s.levels), auto: s.autoKinds.length > 0, kinds: s.autoKinds.slice() }
-      : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', ids: [], levels: {}, auto: false, kinds: [] };
-    var card = el('div', 'comptaInline'), msg = el('p', 'msg comptaMsg');
-    var save = saveBtn('Enregistrer', false);
-    function ok() { return !!F.to && F.ids.length > 0; }
-    function refresh() { var g = ok(); save.disabled = !g; save.classList.toggle('cmpBtnInactif', !g); }
-    function add(id) { if (F.ids.indexOf(id) < 0) { F.ids.push(id); F.levels[id] = F.level; } } // un compte coché prend le niveau par défaut du partage
-    function preset() { var inv = P.accounts.filter(function (a) { return a.kind === 'invest' || a.kind === 'actions'; }).map(function (a) { return a.id; }), bk = P.accounts.filter(function (a) { return a.kind === 'bank'; }).map(function (a) { return a.id; }); return { invest: inv, bank: bk }; }
-    function cur() { var p = preset(), same = function (x) { return x.length > 0 && x.length === F.ids.length && x.every(function (i) { return F.ids.indexOf(i) >= 0; }); }; return same(p.invest) ? 'invest' : same(p.bank) ? 'bank' : 'sel'; }
-    function lvl(id) { return F.levels[id] || F.level; }
+  var liveShare = null;
+  function shareWizard(s) {
+    if (liveShare) liveShare.close();
+    var vals = s ? Object.keys(s.levels || {}).map(function (k) { return s.levels[k]; }) : [];
+    var lv0 = vals.length && vals.every(function (x) { return x === vals[0]; }) ? vals[0] : (s ? s.level : 'pct');
+    var F = s ? { to: s.toUserId, name: s.name, level: lv0, ids: s.accountIds.slice(), scope: 'sel', kinds: s.autoKinds.slice() }
+      : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', ids: [], scope: 'all', kinds: [] };
+    var allIds = P.accounts.map(function (a) { return a.id; });
+    function ofKinds(ks) { return P.accounts.filter(function (a) { return ks.indexOf(a.kind) >= 0; }).map(function (a) { return a.id; }); }
+    var SC = { all: allIds, invest: ofKinds(['invest', 'actions']), bank: ofKinds(['bank']) };
+    function same(x, y) { return x.length > 0 && x.length === y.length && x.every(function (i) { return y.indexOf(i) >= 0; }); }
+    if (s) F.scope = same(SC.all, F.ids) ? 'all' : same(SC.invest, F.ids) ? 'invest' : same(SC.bank, F.ids) ? 'bank' : 'sel';
+    var autoOf = { all: KINDS.map(function (k) { return k[0]; }), invest: ['invest', 'actions'], bank: ['bank'], sel: [] };
+    var kinds0 = F.kinds.slice(), scope0 = F.scope;
+    var steps = s ? ['what', 'level'] : ['who', 'what', 'level'], at = 0;
+    var veil = el('div', 'cmpConfirmVeil t2Veil'), card = el('div', 'cmpConfirmCard cmpGlass t2Card'), head = el('div', 't2CardHead'), body = el('div', 't2CardBody'), foot = el('div', 'capShareFoot');
+    var title = tr('Partager mon patrimoine');
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', title);
+    var m = { close: function () { document.removeEventListener('keydown', onKey, true); veil.remove(); if (liveShare === m) liveShare = null; } };
+    function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); m.close(); } }
+    var back = el('button', 'cmpNavArrow', '‹'); back.type = 'button'; back.setAttribute('aria-label', tr('Retour'));
+    back.addEventListener('click', function () { if (at > 0) { at--; paintStep(); } });
+    head.appendChild(back); head.appendChild(el('p', 'cmpBlockTitle', title));
+    if (s) head.appendChild(removeCorner(function () {
+      TMT.ui.confirm(tr('Retirer ce partage ? La personne ne verra plus vos chiffres.'), { ok: tr('Retirer'), danger: true }).then(function (y) {
+        if (y) call('DELETE', '/api/patrimoine/shares/' + s.id).then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; });
+      });
+    }, tr('Retirer le partage')));
+    head.appendChild(TMT.ui.closeBtn(m.close, tr('Fermer')));
+    var msg = el('p', 'msg comptaMsg'), next = saveBtn('Suivant', false); next.classList.add('capShareNext');
+    foot.appendChild(msg); foot.appendChild(next);
+    card.appendChild(head); card.appendChild(body); card.appendChild(foot); veil.appendChild(card);
+    veil.addEventListener('click', function (e) { if (e.target === veil) m.close(); });
+    document.addEventListener('keydown', onKey, true);
+    function ids() { return F.scope === 'sel' ? F.ids : SC[F.scope]; }
+    function ok() { var k = steps[at]; return k === 'who' ? !!F.to : k === 'what' ? ids().length > 0 : true; }
+    function refresh() { var g = ok(); next.disabled = !g; next.classList.toggle('cmpBtnInactif', !g); }
     function consent() {
-      var who = F.name || tr('Cette personne'), am = [], pc = [];
-      P.accounts.forEach(function (a) { if (F.ids.indexOf(a.id) >= 0) (lvl(a.id) === 'total' ? am : pc).push(a.name); });
-      var t = !pc.length ? who + ' ' + tr('verra vos montants.') : !am.length ? who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.')
-        : who + ' ' + tr('verra les montants de') + ' ' + namesOf(am) + ' ' + tr('et seulement les pourcentages de') + ' ' + namesOf(pc) + '.';
-      if (F.auto && F.kinds.length) t += ' ' + tr('Les nouveaux comptes de type') + ' ' + namesOf(F.kinds.map(kindName)) + ' ' + tr('seront inclus automatiquement, au niveau par défaut.');
+      var who = F.name || tr('Cette personne'), t = F.level === 'total' ? who + ' ' + tr('verra vos montants.') : who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.');
+      var a = F.scope === 'sel' ? (s && F.scope === scope0 ? kinds0 : []) : autoOf[F.scope];
+      if (a.length) t += ' ' + tr('Les nouveaux comptes de type') + ' ' + namesOf(a.map(kindName)) + ' ' + tr('seront inclus automatiquement.');
       return t;
     }
-    function paintForm() {
-      card.textContent = ''; var fs = el('div', 'comptaFormFields');
-      if (s) fs.appendChild(el('p', 'comptaDetailSub', s.name));
-      else {
+    function paintStep() {
+      var k = steps[at]; body.textContent = ''; msg.textContent = '';
+      back.style.visibility = at === 0 ? 'hidden' : 'visible';
+      next.textContent = at === steps.length - 1 ? tr('Enregistrer') : tr('Suivant');
+      var fs = el('div', 'comptaFormFields');
+      if (k === 'who') {
+        fs.appendChild(el('p', 'cmpBlockTitle', tr('Avec qui ?')));
         var sel = el('select'); sel.setAttribute('aria-label', tr('Personne'));
         free().forEach(function (p) { var o = el('option', null, p.name); o.value = p.userId; if (p.userId === F.to) o.selected = true; sel.appendChild(o); });
-        sel.addEventListener('change', function () { F.to = sel.value; var p = free().filter(function (x) { return x.userId === sel.value; })[0]; F.name = p ? p.name : ''; paintForm(); });
+        sel.addEventListener('change', function () { F.to = sel.value; var p = free().filter(function (x) { return x.userId === sel.value; })[0]; F.name = p ? p.name : ''; refresh(); });
         fs.appendChild(field('Personne', sel));
-      }
-      fs.appendChild(el('span', 'comptaFieldLabel', tr('Niveau par défaut')));
-      fs.appendChild(seg('Niveau par défaut', [['total', 'Montant'], ['pct', 'Pourcentage']], function () { return F.level; }, function (v) { F.level = v; paintForm(); }));
-      var accs = el('div', 'comptaFormFields');
-      fs.appendChild(el('span', 'comptaFieldLabel', tr('Comptes partagés')));
-      fs.appendChild(seg('Comptes', [['invest', 'Placements'], ['bank', 'Banques'], ['sel', 'Sélection']], cur, function (v) { if (v !== 'sel') { F.ids = []; preset()[v].forEach(add); paintForm(); } }));
-      P.accounts.forEach(function (a) {
-        var on = F.ids.indexOf(a.id) >= 0, w = el('div', 'capShareAcc');
-        w.appendChild(toggleRow(a.name + ' · ' + kindName(a.kind), on, function (v) { var k = F.ids.indexOf(a.id); if (v) add(a.id); else if (k >= 0) { F.ids.splice(k, 1); delete F.levels[a.id]; } paintForm(); }));
-        if (on) w.appendChild(seg('Niveau de ' + a.name, [['total', 'Montant'], ['pct', '%']], function () { return lvl(a.id); }, function (v) { F.levels[a.id] = v; paintForm(); }));
-        accs.appendChild(w);
-      });
-      fs.appendChild(accs);
-      fs.appendChild(toggleRow(tr('Inclure automatiquement les nouveaux comptes de ces types'), F.auto, function (v) {
-        F.auto = v; if (v && !F.kinds.length) P.accounts.forEach(function (a) { if (F.ids.indexOf(a.id) >= 0 && F.kinds.indexOf(a.kind) < 0) F.kinds.push(a.kind); }); paintForm();
-      }));
-      if (F.auto) {
-        KINDS.forEach(function (k) {
-          fs.appendChild(toggleRow(tr(k[1]), F.kinds.indexOf(k[0]) >= 0, function (v) { var n = F.kinds.indexOf(k[0]); if (v && n < 0) F.kinds.push(k[0]); if (!v && n >= 0) F.kinds.splice(n, 1); paintForm(); }));
+      } else if (k === 'what') {
+        fs.appendChild(el('p', 'cmpBlockTitle', tr('Que partager ?')));
+        var opts = [['all', 'Tout']]; if (SC.invest.length) opts.push(['invest', 'Seulement les placements']); if (SC.bank.length) opts.push(['bank', 'Seulement les banques']); opts.push(['sel', 'Choisir']);
+        fs.appendChild(TMT.capitalePatrimoine.select('Partager', opts, function () { return F.scope; }, function (v) { F.scope = v; paintStep(); }));
+        if (F.scope === 'sel') P.accounts.forEach(function (a) {
+          fs.appendChild(toggleRow(a.name + ' · ' + kindName(a.kind), F.ids.indexOf(a.id) >= 0, function (v) { var n = F.ids.indexOf(a.id); if (v && n < 0) F.ids.push(a.id); if (!v && n >= 0) F.ids.splice(n, 1); refresh(); }));
         });
+      } else {
+        fs.appendChild(el('p', 'cmpBlockTitle', tr('Voit : montants / pourcentages')));
+        fs.appendChild(seg('Voit : montants / pourcentages', [['total', 'Montants'], ['pct', 'Pourcentages']], function () { return F.level; }, function (v) { F.level = v; paintStep(); }));
+        fs.appendChild(el('p', 'comptaDetailSub', consent()));
+        fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
       }
-      fs.appendChild(el('p', 'comptaDetailSub', consent()));
-      fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
-      card.appendChild(fs); card.appendChild(msg); card.appendChild(save); refresh();
-      if (s) card.appendChild(removeCorner(function () {
-        TMT.ui.confirm(tr('Retirer ce partage ? La personne ne verra plus vos chiffres.'), { ok: tr('Retirer'), danger: true }).then(function (y) {
-          if (y) call('DELETE', '/api/patrimoine/shares/' + s.id).then(function () { P.openS = null; return load(); }, function (e) { msg.textContent = e.message; });
-        });
-      }, tr('Retirer le partage')));
+      body.appendChild(fs); refresh();
     }
-    save.addEventListener('click', function () {
-      save.disabled = true; msg.textContent = '';
-      var lv = {}; F.ids.forEach(function (i) { lv[i] = lvl(i); });
-      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: F.ids, levels: lv, autoKinds: F.auto ? F.kinds : [], consent: true }).then(function () { P.openS = null; return load(); }, function (e) { msg.textContent = e.message; refresh(); });
+    next.addEventListener('click', function () {
+      if (at < steps.length - 1) { at++; paintStep(); return; }
+      next.disabled = true; msg.textContent = '';
+      var lv = {}; ids().forEach(function (i) { lv[i] = F.level; });
+      var auto = F.scope === 'sel' ? (s && scope0 === 'sel' ? kinds0 : []) : autoOf[F.scope];
+      call('PUT', '/api/patrimoine/shares', { toUserId: F.to, level: F.level, accountIds: ids(), levels: lv, autoKinds: auto, consent: true }).then(function () { m.close(); return load(); }, function (e) { msg.textContent = e.message; refresh(); });
     });
-    paintForm(); return card;
+    document.body.appendChild(veil); liveShare = m; paintStep();
   }
 
   // ---------- montage ----------

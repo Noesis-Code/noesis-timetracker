@@ -1,5 +1,5 @@
-/* Capitale, lot 4 « Patrimoine » (22 déc. 2026) : vue d'ensemble de la page « Comptes et actifs » (js/capital-patrimoine.js, qui l'appelle) : filtres discrets « Tous les secteurs ▾ » et
- * « Tous les lieux ▾ », anneau d'UNE teinte (composant du Revenu : TMT.capitaleRevenu.ring), total, une ligne par type de compte ou, sous filtre, une ligne par compte ou actif.
+/* Capitale, lot 4 « Patrimoine » (22 déc. 2026) : vue d'ensemble de la page « Comptes et actifs » (js/capital-patrimoine.js, qui l'appelle) : (filtres secteur et lieu retirés le 31 déc. 2026,
+ * simplification ; un seul menu ⋯ en haut), anneau d'UNE teinte (composant du Revenu : TMT.capitaleRevenu.ring), total, une ligne par type de compte ou, sous filtre, une ligne par compte ou actif.
  * Champs ajoutés au formulaire d'un compte : lieu, secteur, et pour les placements physiques valeur à l'achat, date d'achat, valeur du jour (saisie à la main : la source des cours
  * du marché n'est pas décidée, aucune API externe) avec « Mis à jour … ».
  * Serveur : GET /api/patrimoine/summary (server/lib/patrimoine.js). Composants communs : .cmpGlass, .cmpBlockTitle, .cmpSepRow, .tasksFilter*, .tasksChoice, TMT.ui.addBtn, .comptaField.
@@ -13,7 +13,7 @@
   var PLACES = [['physique', 'Physique'], ['celi', 'CELI'], ['reer', 'REER'], ['cri', 'CRI'], ['reee', 'REEE']];
   var PURCHASE = ['or', 'pieces', 'crypto', 'autre']; // actifs qui ont une valeur à l'achat (facultative) et une valeur du jour
   var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-  var S = { sector: '', place: '', menu: '', openKind: null, data: null, stale: true, loading: false, seq: 0, error: '' };
+  var S = { sector: '', place: '', openKind: null, data: null, stale: true, loading: false, seq: 0, error: '' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(c) { return (c / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '\u00a0$'; }
@@ -33,36 +33,13 @@
     var q = '?sector=' + encodeURIComponent(S.sector) + '&place=' + encodeURIComponent(S.place);
     fetch('/api/patrimoine/summary' + q, { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Erreur.'); return d; }); }).then(function (d) {
       if (n !== S.seq) return; S.data = d; S.stale = false; S.loading = false; S.error = '';
-      if (S.sector !== d.sector) S.sector = d.sector; if (S.place !== d.place) S.place = d.place; // un filtre qui n'existe plus (compte retiré) retombe sur « Tous »
       repaint();
     }, function (e) { if (n !== S.seq) return; S.loading = false; S.error = tr(e && e.message ? e.message : 'Connexion impossible. Réessayez.'); repaint(); });
   }
 
-  // Menu discret (même mécanique que le filtre d'activité du Revenu : .tasksFilter, .tasksChoice).
-  function filter(which, allLabel, items, ctx) {
-    var cur = which === 'sector' ? S.sector : S.place, open = S.menu === which;
-    var box = el('div', 'tasksFilter capPatFilter capPatFilter--' + which);
-    var label = allLabel;
-    items.forEach(function (it) { if (it.id === cur) label = it.label; });
-    var b = el('button', 'capRevScopeBtn'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false'); b.setAttribute('aria-haspopup', 'true');
-    b.appendChild(el('span', null, tr(label))); b.appendChild(el('span', 'capRevCaret', open ? '▴' : '▾'));
-    b.addEventListener('click', function (e) { e.stopPropagation(); S.menu = open ? '' : which; ctx.repaint(); });
-    box.appendChild(b);
-    if (open) {
-      var panel = el('div', 'tasksFilterPanel cmpGlass capRevScopePanel capPatPanel');
-      function choice(text, id) {
-        var r = el('button', 'tasksChoice' + (id === cur ? ' on' : ''), tr(text)); r.type = 'button';
-        r.addEventListener('click', function (e) {
-          e.stopPropagation(); S.menu = ''; S.openKind = null; if (which === 'sector') S.sector = id; else S.place = id;
-          ctx.setOpen(null); S.stale = true; ctx.repaint();
-        });
-        panel.appendChild(r);
-      }
-      choice(allLabel, ''); items.forEach(function (it) { choice(it.label, it.id); });
-      box.appendChild(panel);
-    }
-    return box;
-  }
+  // Un seul nom par type, le même sur toutes les pages (le serveur renvoie « Compte bancaire » et « Investissement »).
+  var CAT = { bank: 'Banque', invest: 'Placement', autre: 'Autre' };
+  function catLabel(c) { return CAT[c.kind] || c.label; }
 
   function accountRow(a, i, ctx, withKind) {
     var open = ctx.openId() === a.id, wrap = el('div', 'capPatItem');
@@ -71,7 +48,7 @@
     var m = el('span', 'capPatMain'), place = a.place ? nameOf(PLACES, a.place) : '';
     m.appendChild(el('b', null, a.name + (place && S.place ? ' · ' + place : '')));
     var sub = [];
-    if (withKind) sub.push(tr(S.data.categories.filter(function (c) { return c.kind === a.kind; })[0].label));
+    if (withKind) sub.push(tr(catLabel(S.data.categories.filter(function (c) { return c.kind === a.kind; })[0])));
     if (a.qty) sub.push(String(a.qty).replace('.', ','));
     if (place && !S.place) sub.push(place);
     if (a.sector) sub.push(tr(nameOf(SECTORS, a.sector)));
@@ -94,14 +71,9 @@
     if (!d) { box.appendChild(el('p', 'msg comptaMsg', S.error || tr('Chargement…'))); return; }
     if (S.error) box.appendChild(el('p', 'msg comptaMsg', S.error));
     var any = ctx.accounts.length > 0;
-    if (any && (d.sectors.length || d.places.length)) {
-      var bar = el('div', 'capPatFilters');
-      bar.appendChild(filter('sector', 'Tous les secteurs', d.sectors, ctx)); bar.appendChild(filter('place', 'Tous les lieux', d.places, ctx));
-      box.appendChild(bar);
-    }
-    var filtered = !!(d.sector || d.place);
+    if (any && ctx.menu) { var bar = el('div', 'capPatFilters'); bar.appendChild(ctx.menu); box.appendChild(bar); } // un seul menu ⋯ (importer, exporter)
     if (any) {
-      var items = filtered ? d.accounts.map(function (a) { return { cents: a.valueCents }; }) : d.categories.map(function (c) { return { cents: c.valueCents }; });
+      var items = d.categories.map(function (c) { return { cents: c.valueCents }; });
       var card = el('section', 'capPatCard cmpGlass');
       card.appendChild(el('p', 'cmpBlockTitle capPatTitle', tr('Patrimoine')));
       var wrap = el('div', 'capRevRingWrap');
@@ -110,22 +82,19 @@
         svg.setAttribute('aria-label', tr('Patrimoine') + ' ' + money(d.totalCents)); wrap.appendChild(svg);
       }
       var mid = el('div', 'capRevRingMid'); mid.appendChild(el('b', 'capRevTotal', money(d.totalCents)));
-      var what = d.place ? nameOf(PLACES, d.place) : d.sector ? (d.sector === 'none' ? 'Sans secteur' : nameOf(SECTORS, d.sector)) : 'Total';
-      mid.appendChild(el('span', 'capLight', tr(what))); wrap.appendChild(mid); card.appendChild(wrap);
+      mid.appendChild(el('span', 'capLight', tr('Total'))); wrap.appendChild(mid); card.appendChild(wrap);
       var leg = el('div', 'capPatList');
-      if (!d.accounts.length) leg.appendChild(el('p', 'comptaEmpty', tr('Aucun compte ni actif pour ce filtre.')));
-      else if (filtered) d.accounts.forEach(function (a, i) { leg.appendChild(accountRow(a, i, ctx, true)); });
+      if (!d.accounts.length) leg.appendChild(el('p', 'comptaEmpty', tr('Aucun compte ni actif pour l’instant.')));
       else d.categories.forEach(function (c, i) {
         var open = S.openKind === c.kind || d.accounts.some(function (a) { return a.kind === c.kind && ctx.openId() === a.id; });
         var b = el('button', 'capPatRow capPatCat'); b.type = 'button'; b.setAttribute('aria-expanded', open ? 'true' : 'false');
         var dot = el('span', 'capRevDot'); dot.style.opacity = shade(i); b.appendChild(dot);
-        b.appendChild(el('b', 'capPatMain', tr(c.label))); b.appendChild(el('b', 'capPatVal', money(c.valueCents))); b.appendChild(el('span', 'capRevChev' + (open ? ' capPatChevOpen' : ''), '›'));
+        b.appendChild(el('b', 'capPatMain', tr(catLabel(c)))); b.appendChild(el('b', 'capPatVal', money(c.valueCents))); b.appendChild(el('span', 'capRevChev' + (open ? ' capPatChevOpen' : ''), '›'));
         b.addEventListener('click', function () { S.openKind = open ? null : c.kind; if (open) ctx.setOpen(null); ctx.repaint(); });
         leg.appendChild(b);
         if (open) { var inner = el('div', 'capPatInner'); d.accounts.filter(function (a) { return a.kind === c.kind; }).forEach(function (a) { inner.appendChild(accountRow(a, i, ctx, false)); }); leg.appendChild(inner); }
       });
       card.appendChild(leg); box.appendChild(card);
-      if (filtered) box.appendChild(el('p', 'capRevNote', tr('Les comptes et actifs hors filtre sont masqués.')));
     }
   }
 
@@ -150,8 +119,6 @@
       d.addEventListener('change', function () { F.purchasedAt = d.value; onChange(); });
       var w2 = el('label', 'comptaField'); w2.appendChild(el('span', 'comptaFieldLabel', tr('Date d’achat'))); w2.appendChild(d); parent.appendChild(w2);
     }
-    parent.appendChild(select('Lieu', [['', 'Aucun lieu']].concat(PLACES), function () { return placeOf(F); }, function (v) { F.place = v; F.placeSet = true; onChange(); }));
-    parent.appendChild(select('Secteur', [['', 'Sans secteur']].concat(SECTORS), function () { return F.sector; }, function (v) { F.sector = v; onChange(); }));
   }
   function valid(F) { return PURCHASE.indexOf(F.kind) < 0 || F.purchase === '' || toCents(F.purchase) != null; }
   function body(F, acc, b) {
@@ -163,5 +130,4 @@
   }
 
   TMT.capitalePatrimoine = { paint: paint, invalidate: function () { S.stale = true; }, initF: initF, select: select, fields: fields, valid: valid, body: body, physical: function (k) { return PURCHASE.indexOf(k) >= 0; } };
-  document.addEventListener('click', function () { if (S.menu) { S.menu = ''; if (TMT.patrimoine && TMT.patrimoine.repaint) TMT.patrimoine.repaint(); } });
-})();
+  })();
