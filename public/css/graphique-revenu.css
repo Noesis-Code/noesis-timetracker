@@ -2,8 +2,8 @@
 .otRev { flex: none; max-height: 44%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 4px 16px; display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 2; touch-action: pan-y; }
 .otRev.hidden { display: none; }
 /* Légende repliable : flèche nue (sans cadre) sous le tracé, à droite ; panneau flottant en fond uni des menus (R31) */
-.otLegBtn { position: absolute; right: 0; z-index: 3; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--link-blue); display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
-.otLegBtn .cmpChev { margin: 0; font-size: 24px; color: var(--link-blue); transform: rotate(90deg); }
+.otLegBtn { position: absolute; right: 0; z-index: 3; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+.otLegBtn .cmpChev { margin: 0; font-size: 24px; color: var(--text); transform: rotate(90deg); }
 .otLegBtn .cmpChev.open { transform: rotate(-90deg); }
 .otLegPanel { position: absolute; right: 8px; z-index: 3; max-width: calc(100% - 16px); min-width: 200px; max-height: 60%; overflow-y: auto; padding: 8px 12px; background: var(--pop-bg); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-elevated); }
 .otLegRow { display: flex; align-items: center; gap: 12px; min-height: 36px; color: var(--text); font-size: 14px; }

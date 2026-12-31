@@ -351,9 +351,9 @@
   function legSync() {
     if (!plot) return; if (!legData || !legData.length) { legHide(); if (legOpen) legClose(); return; }
     if (!legBtn) { legBtn = el('button', 'otLegBtn'); legBtn.type = 'button'; legBtn.setAttribute('aria-label', tr('Légende')); legBtn.appendChild(TMT.ui.chev(false)); legBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); legBtn.addEventListener('click', function () { if (legOpen) legClose(); else legOpenNow(); }); plot.appendChild(legBtn); legPanel = el('div', 'otLegPanel hidden'); legPanel.setAttribute('role', 'list'); plot.appendChild(legPanel); }
-    legBtn.classList.remove('hidden'); legBtn.style.top = Math.round(geo.Lc) + 'px'; legBtn.firstChild.classList.toggle('open', legOpen);
+    legBtn.classList.remove('hidden'); legBtn.style.top = Math.round(geo.Lc) + 'px'; try { var nb = bibNEl && bibNEl.offsetParent ? bibNEl : document.getElementById('tabbarAi'); if (nb) { var rN = nb.getBoundingClientRect(), rP = plot.getBoundingClientRect(); legBtn.style.right = 'auto'; legBtn.style.left = Math.round(rN.left + rN.width / 2 - rP.left - 22) + 'px'; var rc = legBtn.firstChild.getBoundingClientRect(); if (rc.width) legBtn.style.left = (parseFloat(legBtn.style.left) + Math.round(rN.left + rN.width / 2 - (rc.left + rc.width / 2)) + 4) + 'px'; } } catch (e) { /* repli : coin droit */ } // la flèche est centrée sur le N, juste au-dessus ; aucune valeur dans la légende (les valeurs vivent sur l'axe des ordonnées) legBtn.firstChild.classList.toggle('open', legOpen);
     if (!legOpen) { legPanel.classList.add('hidden'); return; }
-    legPanel.textContent = ''; legData.forEach(function (it) { var row = el('div', 'otLegRow'); row.setAttribute('role', 'listitem'); row.appendChild(TMT.ui.pastille(it.kind, it.col)); row.appendChild(el('span', 'otLegNm', it.nom)); row.appendChild(el('span', 'otLegV', fmtA(it.v) + ' ' + it.un)); legPanel.appendChild(row); });
+    legPanel.textContent = ''; legData.forEach(function (it) { var row = el('div', 'otLegRow'); row.setAttribute('role', 'listitem'); row.appendChild(TMT.ui.pastille(it.kind, it.col)); row.appendChild(el('span', 'otLegNm', it.nom)); legPanel.appendChild(row); });
     legPanel.classList.remove('hidden'); legPanel.style.bottom = Math.max(8, Math.round((plot.clientHeight || 0) - geo.Lc + 4)) + 'px';
   }
   var crBar = null, crKey = '';
