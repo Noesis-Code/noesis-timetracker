@@ -915,7 +915,7 @@
     var box = disc.reg.firstChild; revPanel();
     if (!revM()) { box.classList.remove('hidden'); box.textContent = ''; box.appendChild(el('p', 'otNote', tr('Choisis une courbe sur le graphique : un seul modèle à la fois.'))); }
   }
-  function regShow() { regFill(); if (revM()) { bibBar(mqOn() ? tr('Valider') : tr('Enregistrer'), false, mqOn() ? mqValider : revCommit, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); bibN(true); disc.reg.appendChild(bibNEl); revBtn(); } } // page Réglages : contenu, « Enregistrer » et N appartiennent à la page ; posés AVANT le glissement pour arriver avec elle
+  function regShow() { regFill(); if (revM()) { bibBar(mqOn() ? tr('Valider') : tr('Appliquer aux objectifs'), false, mqOn() ? mqValider : revApply, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); bibN(true); disc.reg.appendChild(bibNEl); revBtn(); } } // page Réglages : contenu, « Enregistrer » et N appartiennent à la page ; posés AVANT le glissement pour arriver avec elle
   function discSet(p) {
     if (disc.mode === 'lib') { shBody.classList.toggle('hidden', p === 1); disc.host.classList.toggle('hidden', p !== 1); discHead(p); return; }
     disc.host.classList.toggle('hidden', p !== 0); disc.reg.classList.toggle('hidden', p !== 1); discHead(p);
@@ -1213,6 +1213,12 @@
     
     if (bibBarEl && ((disc && disc.open && disc.mode === 'n' && disc.page === 1) || st.sheet === 'rev')) { bibBarEl.classList.toggle('cmpBtnInactif', mqOn() ? !mqChanged() : !dirty); }
   }
+  var REV_VN = [['clients', 'Clients au départ', 'pers.'], ['prix', 'Prix par client et par mois', '$'], ['couts', 'Coûts fixes par mois', '$'], ['g', 'Croissance par mois', '%']];
+  function revApply() { // « Appliquer aux objectifs » : écrit les variables (V1 à V4) et la relation des sources PRÉSENTES du modèle dans le stockage des sources (rien n'est jamais supprimé), puis enregistre le modèle
+    var m = revM(); if (!m || !revDirty()) return; var r = revD(), sc = revSc(), un = revUnit(), puts = [];
+    sc.sources.forEach(function (x) { if (x.act == null || !x.f) return; var v = RVU.varsDe(r, x); puts.push(TMT.api('PUT', '/api/objectifs/sources/variables', { activityId: String(x.act), cat: x.cat || '', variables: REV_VN.map(function (q) { return { nom: tr(q[1]), unite: q[2], valeur: v[q[0]] }; }), relation: { formule: 'V1 × (1 + V4 / 100)^t × V2 − V3', unite: un }, uniteModele: un })); });
+    Promise.all(puts).then(function () { revCommit(); }).catch(function (e) { tgToast((e && e.message) || tr('Enregistrement impossible.')); });
+  }
   function revCommit() { var m = revM(); if (!m || !revDirty()) return; st.revSnap = revSnapOf(m); revSaveNow(m); revBtn(); kick(); }
   // ---------- « Modifier » (croix collée à une courbe) : questions écrites d'avance dans la Discussion, puis le tableau à droite (page Réglages) ----------
   // Résultat visé = le TOTAL du modèle à la date de la croix ; les variables choisies se répartissent à proportions égales (un même facteur) pour l'atteindre ; la relation ne change jamais ; une ligne corrigée à la main ne bouge plus et les autres se réajustent. Seules les sources calculées (variables) sont proposées : une source tracée à points n'a pas de variable.
@@ -1282,7 +1288,7 @@
     mq.rows.forEach(function (q) { if (Math.abs(q.apres - q.avant) < 1e-9) return; RVU.locPoser(r, q.x, mq.j, w, q.k, q.apres); var e = RVU.locDe(q.x, mq.j); if (e && q.man) e.man = 1; });
     st.mq = null; revTouch(true); revCommit(); closeSheet(); kick();
   }
-  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, kind: revKind, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
+  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, kind: revKind, unit: revUnit, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
   function perLab() { return { J: tr('j'), S: tr('sem.'), P: tr('période'), A: tr('an') }[st.scale] || tr('sem.'); }
