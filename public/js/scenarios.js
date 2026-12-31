@@ -344,5 +344,5 @@
     draw();
     return { node: box, refresh: function () {}, titre: titre, etape: function () { return etape; }, unitsOk: unitsOk, relationOk: function () { var e = etatRelation(m); return !(e && e.erreur); }, suivant: function () { if (etape === 1 && unitsOk()) { etape = 2; table(); layout(); signal(); changed(); } } };
   }
-  TMT.scenarios = { uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, courbePas: courbePas, baseDe: baseDe, facteur: facteur, resFlux: resFlux, nature: nature, conv: conv, uniteAff: uniteAff, uniteVarAff: uniteVarAff, BASE_J: BASE_J, BASE_NOM: BASE_NOM, BASE_LAB: BASE_LAB, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
+  TMT.scenarios = { badge: badge, uniteNom: uniteNom, uniteDe: uniteDe, etiq: etiq, cles: cles, phrase: phrase, phrases: phrases, vide: vide, copie: copie, corps: corps, calcul: calcul, courbeRel: courbeRel, courbePas: courbePas, baseDe: baseDe, facteur: facteur, resFlux: resFlux, nature: nature, conv: conv, uniteAff: uniteAff, uniteVarAff: uniteVarAff, BASE_J: BASE_J, BASE_NOM: BASE_NOM, BASE_LAB: BASE_LAB, relationDe: relationDe, editor: editor, mini: mini, TONE: TONE, liste: liste, vue: vue, NOMS: NOMS };
 })();

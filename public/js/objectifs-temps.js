@@ -1231,9 +1231,12 @@
     var top = el('div', 'otMqTop'); top.appendChild(el('span', 'otMqLab', tr('Résultat visé'))); top.appendChild(el('span', 'otMqVal', fmtA(mq.V * rvF()) + ' ' + un + ' / ' + perLab())); box.appendChild(top);
     var tab = el('div', 'scTable otMqTab'), hd = el('div', 'scRow scHeadRow'); ['Variable', 'Avant', 'Après'].forEach(function (t, i) { hd.appendChild(el('span', 'scCell ' + (i ? 'scNum scHead' : 'scName'), tr(t))); }); tab.appendChild(hd);
     var nom = function (x) { return x.nom || tr('Source'); };
-    mq.rows.forEach(function (q) {
+    var qk = Object.keys(MQV), grp = null;
+    mq.rows.slice().sort(function (a, b) { return mq.srcs.indexOf(a.x) - mq.srcs.indexOf(b.x); }).forEach(function (q) { // disposition « par source » : une ligne d'en-tête par source (pastille de sa couleur), puis ses variables avec leur badge V
+      if (q.x !== grp) { grp = q.x; var gr = el('div', 'scRow scGroup'), gc = el('span', 'scCell scName'), dt = el('i', 'otMqDot'); dt.style.background = revCol(q.x); gc.appendChild(dt); gc.appendChild(document.createTextNode(nom(q.x))); gr.appendChild(gc); tab.appendChild(gr); }
       var row = el('div', 'scRow'), d = RVU.VARS[q.k];
-      row.appendChild(el('span', 'scCell scName', (mq.srcs.length > 1 ? nom(q.x) + ' · ' : '') + tr(MQV[q.k][0]) + (MQV[q.k][1] ? ' (' + MQV[q.k][1] + ')' : '')));
+      row.appendChild(TMT.scenarios.badge('V' + (qk.indexOf(q.k) + 1)));
+      row.appendChild(el('span', 'scCell scName', tr(MQV[q.k][0]) + (MQV[q.k][1] ? ' (' + MQV[q.k][1] + ')' : '')));
       row.appendChild(el('span', 'scCell scNum', fmtA(q.avant)));
       var c = el('span', 'scCell scNum'), i = el('input', 'scIn'); i.type = 'text'; i.inputMode = 'decimal'; i.value = fmtA(q.apres); i.setAttribute('autocomplete', 'off'); i.setAttribute('aria-label', tr('Après') + ' : ' + nom(q.x) + ' ' + tr(MQV[q.k][0]));
       i.addEventListener('change', function () { var v = Number(String(i.value).replace(/\s/g, '').replace(',', '.')); if (!isFinite(v)) { i.value = fmtA(q.apres); return; } q.apres = Math.round(cl(v, d[1], d[2]) * 100) / 100; q.man = true; mqSolve(mq); mqRender(box); revBtn(); });
