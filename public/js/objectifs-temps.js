@@ -858,7 +858,7 @@
     if (disc.mode === 'lib') { if (p === 1 && !disc.saved) disc.saved = [].slice.call(shTitle.childNodes); } // l'en-tête de la page de gauche (recherche ou nom du modèle) est gardé tel quel
     while (shTitle.firstChild) shTitle.removeChild(shTitle.firstChild); shTitle.classList.add('otTitleSearch');
     if (disc.mode === 'lib') { if (p === 1) shTitle.appendChild(disc.tag); else { (disc.saved || []).forEach(function (n) { shTitle.appendChild(n); }); disc.saved = null; } }
-    else if (p === 0) shTitle.appendChild(disc.tag); else shTitle.appendChild(el('span', 'otRegTitle', tr('Réglages du graphique')));
+    else if (p === 0) shTitle.appendChild(disc.tag); else shTitle.appendChild(el('span', 'otRegTitle', mqOn() ? tr('Réglages du graphique') : tr('Paramètres du modèle')));
     disc.dots.forEach(function (d, k) { d.classList.toggle('on', k === p); });
   }
   function discToggle() { // (A) le N de la Bibliothèque : glisse vers la Discussion ; on revient par le balayage inverse ou le point ; retoucher le N (page de gauche) ferme

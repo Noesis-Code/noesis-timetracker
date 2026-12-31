@@ -1,6 +1,8 @@
 /* Panneau des scénarios de revenu (27 déc. 2026) : sous le graphique, sur place (R36). Grille 8/12/16/24, zones de toucher 44 px. js/revenu-panneau.js */
 .otRev { flex: none; max-height: 44%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 4px 16px; display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 2; touch-action: pan-y; }
 .otRev.hidden { display: none; }
+.otRevChipW { position: relative; display: inline-flex; }
+.otRevChipW .otRevChip { padding-right: 32px; }
 .otRevChips, .otRevSeg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .otRevChip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text-light); font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .otRevChip[aria-pressed="true"] { color: var(--text); border-color: var(--purple); }
