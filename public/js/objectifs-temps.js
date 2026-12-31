@@ -1015,7 +1015,8 @@
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
   function anaOuv(k) { return Math.log({ J: 35, S: 100, P: 380, A: 2900 }[k] || 100); } // toutes les vues : à chaque fréquence, une largeur d'ouverture où les traits sont distincts
-  function setScale(k) { st.scale = k; st.tls = clampLs(anaOuv(k)); if (st.model && revAny()) st.ttr = Math.exp(st.tls) * .96; /* un modèle se lit à partir d'aujourd'hui : la fenêtre suit la nouvelle largeur */ /* analyse : à chaque fréquence, une largeur d'ouverture où les traits sont distincts (P1 à P13 pour la Période) */ st.selBar = null; st.cross = null; if (st.param === 'chrono' || revAny()) prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function anaPos() { if (st.model && revAny()) st.ttr = Math.exp(st.tls) * .96; } // un modèle se lit à partir d'aujourd'hui : la fenêtre suit la nouvelle largeur
+  function setScale(k) { st.scale = k; st.tls = clampLs(anaOuv(k)); anaPos(); /* analyse : à chaque fréquence, une largeur d'ouverture où les traits sont distincts (P1 à P13 pour la Période) */ st.selBar = null; st.cross = null; if (st.param === 'chrono' || revAny()) prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : pop-up centré, même format que celui des mesures (✕ en haut à droite) : les 4 fréquences, puis le pas (facultatif, aucun par défaut ; retoucher le pas choisi le désélectionne)
     if (st.sheet === 'time') { closeSheet(); return; }
     closeBand(); freqSheet();
