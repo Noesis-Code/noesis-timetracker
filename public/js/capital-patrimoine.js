@@ -231,7 +231,7 @@
     if (liveShare) liveShare.close();
     var vals = s ? Object.keys(s.levels || {}).map(function (k) { return s.levels[k]; }) : [];
     var lv0 = vals.length && vals.every(function (x) { return x === vals[0]; }) ? vals[0] : (s ? s.level : 'pct');
-    var mixed = !!s && !(vals.length && vals.every(function (x) { return x === vals[0]; })); // niveaux différents d'un compte à l'autre : conservés tant que l'étape « Voit » n'est pas changée
+    var mixed = !!s && vals.some(function (x) { return x !== vals[0]; }); // niveaux différents d'un compte à l'autre : conservés tant que l'étape « Voit » n'est pas changée
     var F = s ? { to: s.toUserId, name: s.name, level: lv0, levels: Object.assign({}, s.levels), touched: false, ids: s.accountIds.slice(), scope: 'sel', kinds: s.autoKinds.slice() }
       : { to: free().length ? free()[0].userId : '', name: free().length ? free()[0].name : '', level: 'pct', levels: {}, touched: true, ids: [], scope: 'all', kinds: [] };
     var allIds = P.accounts.map(function (a) { return a.id; });
@@ -263,10 +263,13 @@
     function ids() { return F.scope === 'sel' ? F.ids : SC[F.scope]; }
     function ok() { var k = steps[at]; return k === 'who' ? !!F.to : k === 'what' ? ids().length > 0 : true; }
     function refresh() { var g = ok(); next.disabled = !g; next.classList.toggle('cmpBtnInactif', !g); }
+    function realLevels() { var o = {}; ids().forEach(function (i) { o[F.touched ? F.level : (F.levels[i] || F.level)] = 1; }); return Object.keys(o); } // niveaux réels des comptes retenus
     function consent() {
       var who = F.name || tr('Cette personne'), t;
-      if (mixed && !F.touched) { var am = [], pc = []; P.accounts.forEach(function (x) { if (ids().indexOf(x.id) >= 0) ((F.levels[x.id] || F.level) === 'total' ? am : pc).push(x.name); }); t = !pc.length || !am.length ? '' : who + ' ' + tr('verra les montants de') + ' ' + namesOf(am) + ' ' + tr('et seulement les pourcentages de') + ' ' + namesOf(pc) + '.'; }
-      if (!t) t = F.level === 'total' ? who + ' ' + tr('verra vos montants.') : who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.');
+      var am = [], pc = []; // d'après les niveaux RÉELS des comptes retenus (ceux enregistrés tant que l'étape « Voit » n'est pas touchée)
+      P.accounts.forEach(function (x) { if (ids().indexOf(x.id) >= 0) ((F.touched ? F.level : (F.levels[x.id] || F.level)) === 'total' ? am : pc).push(x.name); });
+      t = !pc.length ? who + ' ' + tr('verra vos montants.') : !am.length ? who + ' ' + tr('verra le cash et des pourcentages par compte, jamais un montant. Les pourcentages se calculent sur les seuls comptes partagés.')
+        : who + ' ' + tr('verra les montants de') + ' ' + namesOf(am) + ' ' + tr('et seulement les pourcentages de') + ' ' + namesOf(pc) + '.';
       var a = kinds0;
       if (a.length) t += ' ' + tr('Les nouveaux comptes de type') + ' ' + namesOf(a.map(kindName)) + ' ' + tr('seront inclus automatiquement.');
       return t;
@@ -291,8 +294,8 @@
         });
       } else {
         fs.appendChild(el('p', 'cmpBlockTitle', tr('Voit : montants / pourcentages')));
-        fs.appendChild(seg('Voit : montants / pourcentages', [['total', 'Montants'], ['pct', 'Pourcentages']], function () { return mixed && !F.touched ? '' : F.level; }, function (v) { F.level = v; F.touched = true; paintStep(); }));
-        if (mixed && !F.touched) fs.appendChild(el('p', 'comptaDetailSub', tr('Mixte : montants sur certains comptes, pourcentages sur d’autres. Ils restent tels quels tant que vous ne choisissez pas ici.')));
+        fs.appendChild(seg('Voit : montants / pourcentages', [['total', 'Montants'], ['pct', 'Pourcentages']], function () { var r = realLevels(); return r.length > 1 ? '' : (r[0] || F.level); }, function (v) { F.level = v; F.touched = true; paintStep(); }));
+        if (realLevels().length > 1) fs.appendChild(el('p', 'comptaDetailSub', tr('Mixte : montants sur certains comptes, pourcentages sur d’autres. Ils restent tels quels tant que vous ne choisissez pas ici.')));
         fs.appendChild(el('p', 'comptaDetailSub', consent()));
         fs.appendChild(el('p', 'comptaDetailSub', tr('En enregistrant, vous consentez à ce partage, daté d’aujourd’hui. Vous pouvez le changer ou le retirer quand vous voulez.')));
       }
