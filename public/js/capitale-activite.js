@@ -31,7 +31,7 @@
     return Math.round(parseFloat(v) * 100);
   }
   function plain(cents) { return (cents / 100).toFixed(2).replace('.', ','); }
-  function tip() { var s = el('span', 'capTip', tr('Pourboire')); s.setAttribute('aria-label', tr('Pourboire')); return s; } // symbole du pourboire : petit rectangle gris
+  function tip() { var s = el('span', 'capTip', 'TIP'); s.setAttribute('aria-label', tr('Pourboire')); return s; } // symbole du pourboire : petit rectangle gris
 
   // Fenêtre centrée : voile + carte de verre commune, titre à gauche, ✕ en haut à droite (R13, R31).
   function modal(title, onClose) {
@@ -69,6 +69,7 @@
     rate.setAttribute('aria-label', tr('Salaire horaire') + ' (' + (SYMBOL[s.currency] || '$') + '/h)');
     var rateBox = el('span', 'capRateBox'); rateBox.appendChild(rate); rateBox.appendChild(el('span', 'capLight', (SYMBOL[s.currency] || '$') + '/h')); rateRow.appendChild(rateBox); // unité visible dans le champ
     var tips = toggle(tr('Pourboires ?'), F.tipsOn, function (v) { F.tipsOn = v; paint(); });
+    tips.word.appendChild(document.createTextNode(' ')); tips.word.appendChild(tip());
     var modeBox = el('div', 'capModeBox cmpSepRow'), extra = toggle(tr('Montant exceptionnel ?'), F.extraOn, function (v) { F.extraOn = v; });
     function paintMode() {
       modeBox.textContent = '';
@@ -147,6 +148,7 @@
     m.body.appendChild(activityLine(shift, color, true));
     function field(label, withTip, value) {
       var w = el('label', 'capField'), l = el('span', 'capLight', label);
+      if (withTip) { l.appendChild(document.createTextNode(' ')); l.appendChild(tip()); }
       var i = el('input', 'capFieldInput'); i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.maxLength = 9; i.placeholder = '0,00'; i.value = value ? plain(value) : '';
       w.appendChild(l); w.appendChild(i); m.body.appendChild(w);
       return i;
@@ -193,7 +195,7 @@
     var sym = SYMBOL[shift.currency] || '$';
     line(el('b', null, tr('Salaire')), dur(shift.durationSeconds) + ' × ' + plain(shift.hourlyCents) + ' ' + sym + '/h', shift.wageCents);
     if (s.tipsOn) {
-      var tn = el('b', null, tr('Pourboires'));
+      var tn = el('b', null, tr('Pourboires')); tn.appendChild(document.createTextNode(' ')); tn.appendChild(tip());
       line(tn, shift.tipMode === 'hour' ? tr('Par heure') + ' : ' + plain(shift.tipInputCents) + ' ' + sym + '/h' : tr('Total du quart'), shift.tipCents);
     }
     if (s.extraOn) line(el('b', null, tr('Montant exceptionnel')), '', shift.extraCents);

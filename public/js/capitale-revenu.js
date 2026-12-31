@@ -50,6 +50,7 @@
     next.disabled = d.range.to >= isoOf(new Date());
     nav.appendChild(prev); nav.appendChild(el('span', 'cmpNavLabel', periodLabel(d.range, d.gran))); nav.appendChild(next);
     prev.addEventListener('click', function () { ops.step(-1); }); next.addEventListener('click', function () { ops.step(1); });
+    if (ops.period) nav.appendChild(TMT.ui.dotsMenu(tr('Période'), GRANS.map(function (g) { return { label: tr(g[1]), onClick: function () { ops.period(g[0]); } }; }))); // Historique : même menu « Période » que Revenu
     box.appendChild(nav);
     if (d.activities.length > 1) box.appendChild(scope(d, S, ops)); // une seule activité rémunératrice : rien à filtrer (R8)
     return box;
@@ -166,7 +167,7 @@
         if (n !== H.seq) return; H.data = d; H.error = ''; H.loading = false; H.gran = d.gran; H.ref = H.ref || d.range.from; draw();
       }, function (e) { if (n !== H.seq) return; H.error = e.message; H.loading = false; draw(); });
     }
-    var ops = { paint: draw, load: hload, step: function (dir) { if (H.loading || !H.data) return; H.ref = dir < 0 ? addDays(H.data.range.from, -1) : addDays(H.data.range.to, 1); hload(); } };
+    var ops = { paint: draw, load: hload, period: function (g) { H.gran = g; var today = isoOf(new Date()); H.ref = H.data.range.from <= today && today <= H.data.range.to ? today : H.data.range.from; hload(); }, step: function (dir) { if (H.loading || !H.data) return; H.ref = dir < 0 ? addDays(H.data.range.from, -1) : addDays(H.data.range.to, 1); hload(); } };
     function draw() {
       var b = m.body; b.textContent = '';
       if (H.error) { b.appendChild(el('p', 'msg comptaMsg', H.error)); return; }
