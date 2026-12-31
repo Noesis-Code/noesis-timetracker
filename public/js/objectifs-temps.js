@@ -492,56 +492,6 @@
         if (st.scale === 'S') { for (var kw = 0, jw = jm; jw < jn; kw++, jw += 7) put(jw, (pxD * 7 >= 34 ? kw < 53 : kw < 52 && kw % 4 === 0) ? 'S' + (1 + kw) : '', false); }
         else if (st.scale === 'P') { for (var kp = 0, jp = jm; jp < jn; kp++, jp += 28) put(jp, pxD * 28 >= 20 ? 'P' + Math.min(kp + 1, 13) : kp === 0 ? String(ym) : '', kp === 0); } /* P1 à P13 tant que ≥ 28 px par période, l'année dessous ; sinon seule l'année s'écrit */
         else put(jm, (365.25 * pxD >= 34 || ym % 5 === 0) ? String(ym) : '', true); }
-    } else
-    for (var y = ty0; y <= ty1; y++) {
-      var j = offOf(anchor(y)), jn = offOf(anchor(y + 1)), x = pos(j), yw = (jn - j) * pxD, big = y % 5 === 0;
-      if (x > pL + 8 && x < xR - 4) {
-        o += '<line class="otTk" x1="' + x + '" y1="' + tk + '" x2="' + x + '" y2="' + (tk + (big ? 9 : 7)) + '" opacity="' + (big ? .7 : .45) + '"/>';
-        if (yw > 20 || big) o += '<text class="otTx" x="' + x + '" y="' + (yb + 4) + '" font-size="' + (big ? 12 : 11) + '" font-weight="' + (big ? 600 : 400) + '" text-anchor="middle">' + (yw > 44 ? y : '’' + String(y).slice(2)) + '</text>';
-      }
-      for (var i = 2; i <= 13; i++) {
-        var l = LV[i - 1], cx = pos(j + (i - 1) * 28); if (cx < pL + 8 || cx > xR - 4) continue;
-        var a = st.scale !== 'J' ? cl((pxP - 14) / 8, 0, 1) : 0; var dt = cx - x; if (dt < 30) a *= cl((dt - 20) / 10, 0, 1);
-        var dn = pos(jn) - cx; if (dn < 30) a *= cl((dn - 20) / 10, 0, 1);
-        if (a > 0) {
-          o += '<line class="otTk" x1="' + cx + '" y1="' + tk + '" x2="' + cx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * a) + '"/>';
-          o += '<text class="otTl" x="' + cx + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + a + '">P' + i + '</text>';
-        }
-      }
-    }
-    // Repères de l'axe des dates (19 déc. 2026, modèle TradingView) : ils suivent le NIVEAU DE ZOOM, jamais la fréquence (la fréquence ne règle que la valeur de chaque point). Du plus large au plus fin : années, mois, semaines (S), jours, heures ; chaque niveau apparaît en fondu quand il tient et cède la place au suivant, jamais deux niveaux superposés. Les périodes (P) remplacent les mois quand la fréquence est Période.
-    var dLo = trr - span, dHi = trr, yTx = []; for (var yy2 = ty0; yy2 <= ty1; yy2++) { var yx = pos(offOf(anchor(yy2))); if (yx > pL && yx < xR) yTx.push(yx); }
-    var nearY = function (cx2) { for (var q2 = 0; q2 < yTx.length; q2++) if (Math.abs(cx2 - yTx[q2]) < 17) return true; return false; };
-    var fin = st.scale === 'J' ? 3 : st.scale === 'S' ? 2 : 1, daA = fin > 2 ? cl((pxD - 12) / 6, 0, 1) : 0, weA = cl((7 * pxD - 14) / 8, 0, 1), wkA = 0, moA = st.scale === 'J' ? cl((30 * pxD - 24) / 10, 0, 1) * (1 - daA) : 0, /* jamais de repère plus fin que la fréquence choisie : Période n'affiche pas les semaines, on écarte seulement les périodes */ lgA = 'fr'; try { lgA = document.documentElement.lang || 'fr'; } catch (e) { /* repli */ }
-    if (uniAx()) { daA = 0; weA = 0; wkA = 0; moA = 0; } // l'axe d'un modèle n'a aucun repère plus fin
-    if (moA > 0) { // mois : le 1er de chaque mois, nom court (janvier cède la place à l'année)
-      var mt = new Date((st.today + Math.floor(dLo) - 31) * DAY); mt = Date.UTC(mt.getUTCFullYear(), mt.getUTCMonth(), 1);
-      for (var km = 0; km < 120 && mt <= (st.today + dHi + 31) * DAY; km++) {
-        var md = new Date(mt), mx = pos(offOf(mt)); mt = Date.UTC(md.getUTCFullYear(), md.getUTCMonth() + 1, 1);
-        if (mx <= pL + 4 || mx >= xR - 2) continue;
-        o += '<line class="otTk" x1="' + mx + '" y1="' + tk + '" x2="' + mx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * moA) + '"/>';
-        if (!nearY(mx) && mx > pL + 8 && mx < xR - 10) o += '<text class="otTl" x="' + mx + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + moA + '">' + esc(md.toLocaleDateString(lgA, { month: 'short', timeZone: 'UTC' }).replace('.', '')) + '</text>';
-      }
-    }
-    if (wkA > 0) { // semaines : S1, S2… (grille du serveur)
-      var t7 = (st.today + Math.floor(dLo) - 7) * DAY; t7 -= ((new Date(t7).getUTCDay() + 6) % 7) * DAY;
-      for (var kw = 0; kw < 80 && t7 <= (st.today + dHi + 7) * DAY; kw++, t7 += 7 * DAY) {
-        var wx = pos(offOf(t7)), wn = Math.floor((t7 - anchor(gridYear(t7))) / (7 * DAY)) + 1;
-        if (wx > pL + 4 && wx < xR - 2) o += '<line class="otTk" x1="' + wx + '" y1="' + tk + '" x2="' + wx + '" y2="' + (tk + 4) + '" opacity="' + (.4 * wkA) + '"/>';
-        if (wx > pL + 8 && wx < xR - 4 && !nearY(wx)) o += '<text class="otTl" x="' + wx + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + wkA + '">S' + wn + '</text>';
-      }
-    }
-    if (daA > 0) { // jours : le numéro du jour ; très zoomé, les heures (6 h, puis 3 h) entre les jours
-      var hOk = st.scale === 'J' ? 1 : 0, haA = hOk * cl((.25 * pxD - 26) / 8, 0, 1), hbA = hOk * cl((.125 * pxD - 26) / 8, 0, 1);
-      for (var kd = Math.floor(dLo) - 1, kn = 0; kd <= dHi + 1 && kn < 80; kd++, kn++) {
-        var dx2 = pos(kd), dd = new Date((st.today + kd) * DAY);
-        if (dx2 > pL + 4 && dx2 < xR - 2) o += '<line class="otTk" x1="' + dx2 + '" y1="' + tk + '" x2="' + dx2 + '" y2="' + (tk + 4) + '" opacity="' + (.4 * daA) + '"/>';
-        if (dx2 > pL + 8 && dx2 < xR - 4 && !nearY(dx2)) o += '<text class="otTl" x="' + dx2 + '" y="' + (yb + 4) + '" font-size="10" text-anchor="middle" opacity="' + daA + '">' + dd.getUTCDate() + '</text>';
-        if (haA > 0 || hbA > 0) [3, 6, 9, 12, 15, 18, 21].forEach(function (h) {
-          var ha = h % 6 === 0 ? Math.max(haA, hbA) : hbA, hx = pos(kd + h / 24); if (ha <= 0 || hx <= pL + 8 || hx >= xR - 12) return;
-          o += '<line class="otTk" x1="' + hx + '" y1="' + tk + '" x2="' + hx + '" y2="' + (tk + 3) + '" opacity="' + (.3 * ha) + '"/><text class="otTl" x="' + hx + '" y="' + (yb + 4) + '" font-size="9" text-anchor="middle" opacity="' + ha + '">' + h + ' h</text>';
-        });
-      }
     }
     var CH = isCH(); // Chrono : tracé dédié (lignes par activité + total, ou barres empilées), sans halo ni points
     // Activités affichées : positions en pixels, valeur propre de chaque point (le périodique passe de la valeur de l'annuel à la sienne avec le zoom).
@@ -669,7 +619,7 @@
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
-  function uniAx() { return isCH(); } // UNE seule règle d'axe des dates pour toutes les vues datées : analyse du Chrono (sans modèle), Lignes, Barres, prévision
+  function uniAx() { return true; } // UNE seule règle d'axe des dates pour toutes les vues datées : analyse du Chrono (sans modèle), Lignes, Barres, prévision
   function modAx() { return !!(st.model && isCH() && st.cstyle !== 'B'); } // axe des modèles en Lignes : nouvelle règle d'axe (Chrono et Barres inchangés)
   var TK_MARK = .7, TK_SOFT = .35; // nuances de l'axe des dates : trait à inscription = le blanc des gros traits d'axe (.7) ; trait sans inscription = le gris des traits de l'axe des ordonnées (.35) ; même LONGUEUR pour tous
   var AXT = { J: 1, S: 7, P: 28, A: 365.25 }; // jours entre deux TRAITS : dézoom bloqué quand ils ne sont plus distincts (~8 px)
@@ -1064,7 +1014,8 @@
   }
 
   // Feuille Temps : réglages PROVISOIRES (en mémoire, aucune plage de dates : le zoom les remplace)
-  function setScale(k) { st.scale = k; st.tls = clampLs(!st.model && uniAx() ? Math.log({ J: 35, S: 100, P: 380, A: 2900 }[k] || 100) : st.tls); /* analyse : à chaque fréquence, une largeur d'ouverture où les traits sont distincts (P1 à P13 pour la Période) */ st.selBar = null; st.cross = null; if (st.param === 'chrono' || revAny()) prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
+  function anaOuv(k) { return Math.log({ J: 35, S: 100, P: 380, A: 2900 }[k] || 100); } // toutes les vues : à chaque fréquence, une largeur d'ouverture où les traits sont distincts
+  function setScale(k) { st.scale = k; st.tls = clampLs(anaOuv(k)); /* analyse : à chaque fréquence, une largeur d'ouverture où les traits sont distincts (P1 à P13 pour la Période) */ st.selBar = null; st.cross = null; if (st.param === 'chrono' || revAny()) prepare(); renderBubble(); kick(); } // la fréquence règle la valeur de chaque point ; le zoom de l'axe des dates ne bouge pas
   function timeSheet() { // Fréquence : pop-up centré, même format que celui des mesures (✕ en haut à droite) : les 4 fréquences, puis le pas (facultatif, aucun par défaut ; retoucher le pas choisi le désélectionne)
     if (st.sheet === 'time') { closeSheet(); return; }
     closeBand(); freqSheet();
