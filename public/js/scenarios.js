@@ -216,11 +216,11 @@
         }
       });
     }
-    var relBox = null, ratBox = null, trashBtn = null, dateOpen = [], ub = null, addBtn = null;
+    var c2 = null, relBox = null, ratBox = null, trashBtn = null, dateOpen = [], ub = null, addBtn = null;
     function unitsOk() { return !!(uniteDe(m) && String(m.nom || '').trim()); } // étape 1 complète : un nom ET une unité
     var etape = !m.id && !vars().some(function (v) { return String(v.nom || '').trim(); }) ? 1 : 2; // ÉTAPE 1 : nom + unité, puis « Suivant » ; ÉTAPE 2 : le tableau (un ancien modèle ouvre directement l'étape 2)
     function signal() { if (opts && opts.onEtape) opts.onEtape(etape, unitsOk()); }
-    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn'); if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [ratBox, relBox, tblRef, addBtn, trashBtn].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
+    function layout() { if (opts && opts.titreHors && titre) { if (etape === 1) { titre.classList.add('scNameIn'); if (titre.parentNode !== box) box.insertBefore(titre, box.firstChild); } else { titre.classList.remove('scNameIn', 'scTitle'); titre.classList.add('otRevNameBox'); var cd = ratBox && ratBox.firstChild; if (cd && cd.classList && cd.classList.contains('otRevCard') && titre.parentNode !== cd) cd.insertBefore(titre, cd.firstChild); else if (titre.parentNode === box) box.removeChild(titre); } } if (ub) ub.style.display = etape === 1 ? '' : 'none'; [ratBox, c2, addBtn, trashBtn].forEach(function (e) { if (e) e.style.display = etape === 2 ? '' : 'none'; }); signal(); }
     var unitMenuOpen = false;
     function unitMenu(cur, onPick, avecDate, only) { // UN seul menu d'unités (Temps, Argent, Nombre ; + « Date » pour un but) : page 1, variables et but
       var pm = el('div', 'statsPeriodMenu aiArrPickMenu scUnitMenu'); pm.setAttribute('role', 'listbox');
@@ -280,9 +280,10 @@
       var t = el('input', 'scTitle'); t.type = 'text'; t.value = m.nom == null ? '' : m.nom; t.placeholder = tr('Nom'); t.setAttribute('aria-label', tr('Nom')); t.setAttribute('autocomplete', 'off'); t.spellcheck = false;
       t.addEventListener('input', function () { m.nom = t.value; changed(); }); titre = t; if (!(opts && opts.titreHors)) box.appendChild(t);
       ub = el('div', 'scUnits'); box.appendChild(ub); unitsDraw();
-      ratBox = el('div'); box.appendChild(ratBox); if (TMT.ratChamp) ratBox.appendChild(TMT.ratChamp(m.donnees.rat || { act: null }, function (v) { m.donnees.rat = v; changed(); })); // « Rattaché à » : en haut du tableau, sous la fréquence
-      relBox = el('div', 'scRel'); box.appendChild(relBox);
-      tblRef = el('div', 'scTable'); box.appendChild(tblRef); relDraw(); table();
+      ratBox = el('div'); box.appendChild(ratBox); if (TMT.carteAncien) ratBox.appendChild(TMT.carteAncien(m, { titre: t, unite: function () { var u = uniteDe(m); return u ? u.u : '–'; }, freq: function () { return tr(BASE_NOM[baseDe(m)]); }, changed: changed })); else if (TMT.ratChamp) ratBox.appendChild(TMT.ratChamp(m.donnees.rat || { act: null }, function (v) { m.donnees.rat = v; changed(); })); // carte 1 de l'artefact (nom, Catégorie · Unité · Fréquence, Sources, recherche) ; l'ancien « Rattaché à » (ratChamp) n'est plus affiché
+      c2 = el('div', 'otRevCard'); box.appendChild(c2); c2.appendChild(el('p', 'otRevNote', tr('Relation de la source')));
+      relBox = el('div', 'scRel'); c2.appendChild(relBox); c2.appendChild(el('p', 'otRevNote', tr('Variables de la source')));
+      tblRef = el('div', 'scTable'); c2.appendChild(tblRef); relDraw(); table();
       var add = el('button', 'cmpAdd otAdd'); add.type = 'button'; add.appendChild(el('b', null, '+')); add.appendChild(el('span', null, tr('Variable')));
       var DOMS = [['temps', 'Temps'], ['capital', 'Capital'], ['client', 'Client'], ['team', 'Team']], DOMU = { temps: ['heures'], capital: ['$', '%', 'pers.'], client: ['pers.', '$', '%'], team: ['pers.', '$', '%', 'tâches'] }; // unités permises par domaine (comme le serveur) : Temps = heures seulement
       var srch = el('div', 'scSrch'), qIn = el('input', 'scSrchIn'), list = el('div', 'scSrchList'), mk = el('div', 'scMk'), cat = null, mkDom = null, mkUni = null;

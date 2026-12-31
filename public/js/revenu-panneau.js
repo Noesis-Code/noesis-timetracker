@@ -35,6 +35,21 @@
       });
     });
   }
+  function recherche(lvl, unite, dejaLa, onPick) { // barre « Rechercher une source dans les pôles… » : sources du même niveau ; « Unité différente » si la relation stockée de la source n'est pas dans l'unité du modèle
+    var box = h('div'), q = h('input', 'otRevNameBox'), res = h('div', 'otRevRes');
+    q.type = 'text'; q.placeholder = tr('Rechercher une source dans les pôles…'); q.setAttribute('aria-label', tr('Rechercher une source')); q.setAttribute('autocomplete', 'off');
+    q.addEventListener('input', function () {
+      var t = q.value.trim().toLowerCase(); res.textContent = ''; if (!t) return;
+      candidats(lvl, function (L) {
+        var L2 = L.filter(function (c) { return c.titre.toLowerCase().indexOf(t) >= 0 && !dejaLa(c); }).slice(0, 8); res.textContent = '';
+        if (!L2.length) { res.appendChild(h('p', 'otRevNote', tr('Aucune source dans cette catégorie.'))); return; }
+        L2.forEach(function (c) { var b = h('button', 'otRevResBtn'); b.type = 'button'; if (c.sous) b.appendChild(h('small', null, c.sous)); b.appendChild(h('span', null, c.titre)); res.appendChild(b);
+          TMT.api('GET', '/api/objectifs/sources/variables?activityId=' + encodeURIComponent(c.act) + '&cat=' + encodeURIComponent(c.cat || '')).then(function (d) { if (d && d.relation && d.relation.unite !== unite) { b.disabled = true; b.appendChild(h('small', null, tr('Unité différente'))); } }).catch(function () { /* sans relation stockée */ });
+          b.addEventListener('click', function () { if (!b.disabled) onPick(c); }); });
+      });
+    });
+    box.appendChild(q); box.appendChild(res); return box;
+  }
   function render(root) { // « Paramètres du modèle » = l'ARTEFACT (modeles-maquette-complete, onglet 1) : carte 1 (nom, Catégorie · Unité · Fréquence, Sources, recherche), carte 2 (Relation, Variables). Création, révision et page de droite de la Discussion montrent CE MÊME écran.
     if (!A || !root) return;
     var m = A.model();
@@ -50,24 +65,14 @@
     c1.appendChild(h('p', 'otRevNote', tr('Sources')));
     sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // retirer une source du modèle ne supprime ni ne modifie rien de ce qui est stocké
     c1.appendChild(bar);
-    var q = h('input', 'otRevNameBox'), res = h('div', 'otRevRes'), lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite');
-    q.type = 'text'; q.placeholder = tr('Rechercher une source dans les pôles…'); q.setAttribute('aria-label', tr('Rechercher une source')); q.setAttribute('autocomplete', 'off');
-    q.addEventListener('input', function () {
-      var t = q.value.trim().toLowerCase(); res.textContent = ''; if (!t) return;
-      candidats(lvl, function (L) {
-        var L2 = L.filter(function (c) { return c.titre.toLowerCase().indexOf(t) >= 0 && !sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }).slice(0, 8); res.textContent = '';
-        if (!L2.length) { res.appendChild(h('p', 'otRevNote', tr('Aucune source dans cette catégorie.'))); return; }
-        L2.forEach(function (c) { var b = h('button', 'otRevResBtn'); b.type = 'button'; if (c.sous) b.appendChild(h('small', null, c.sous)); b.appendChild(h('span', null, c.titre)); res.appendChild(b);
-          TMT.api('GET', '/api/objectifs/sources/variables?activityId=' + encodeURIComponent(c.act) + '&cat=' + encodeURIComponent(c.cat || '')).then(function (d) { if (d && d.relation && d.relation.unite !== A.unit()) { b.disabled = true; b.appendChild(h('small', null, tr('Unité différente'))); } }).catch(function () { /* sans relation stockée : la formule du modèle donne son unité */ });
-          b.addEventListener('click', function () { if (b.disabled || sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); }); });
-      });
-    });
-    c1.appendChild(q); c1.appendChild(res); root.appendChild(c1);
+    var lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite'), rch = recherche(lvl, A.unit(), function (c) { return sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }, function (c) { if (sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); });
+    c1.appendChild(rch); root.appendChild(c1);
     if (!x || !x.f) return;
     var c2 = h('div', 'otRevCard'), rl = h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3');
     c2.appendChild(h('p', 'otRevNote', tr('Relation de la source'))); c2.appendChild(rl); c2.appendChild(h('p', 'otRevNote', tr('Elle ne change jamais : seules les valeurs changent.')));
     c2.appendChild(h('p', 'otRevNote', tr('Variables de la source')));
     var d0 = R().varsDe(r, x); c2.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); } }; })));
+    var tb = c2.lastChild; (x.eph || []).forEach(function (e) { var row = h('div', 'scRow'), c = h('span', 'scCell scNum'); row.appendChild(h('span', 'scCell scName otRevNm', tr('Éphémère') + ' · ' + (e.date || ''))); c.textContent = String(e.valeur == null ? '' : e.valeur).replace('.', ','); row.appendChild(c); tb.appendChild(row); }); // ligne « Éphémère · date » quand une variable a une date (aucune donnée actuelle n'en a)
     root.appendChild(c2);
   }
   function formSource(root, sc, again) { // « + source » : un nom, une activité (ou Externe), points ou formule
@@ -96,6 +101,26 @@
     cs.addEventListener('change', function () { cur.cat = cs.value === '' ? null : cs.value; sortie(); });
     box.appendChild(lab); box.appendChild(sel); box.appendChild(cs); return box;
   }
+  function carteAncien(m, o) { // carte 1 de l'artefact pour un ANCIEN modèle : nom, Catégorie · Unité · Fréquence, Sources (la source rattachée = une pastille C, ✕), recherche. Les données du modèle ne sont jamais supprimées : retirer la source remet « Externe ».
+    var card = h('div', 'otRevCard'), sm = h('p', 'otRevNote'), bar = h('div', 'otRevChips'), slot = h('div');
+    card.appendChild(o.titre); card.appendChild(sm); card.appendChild(h('p', 'otRevNote', tr('Sources'))); card.appendChild(bar); card.appendChild(slot);
+    function draw() {
+      var rat = m.donnees.rat || { act: null }; bar.textContent = ''; slot.textContent = '';
+      var fin = function (kind, nom, col) {
+        sm.textContent = tr('Catégorie') + ' : ' + (kind === 'pole' ? tr('Pôle') : kind === 'secteur' ? tr('Secteur') : tr('Activité')) + ' · ' + tr('Unité de mesure') + ' : ' + o.unite() + ' · ' + tr('Fréquence') + ' : ' + o.freq();
+        var b = chip(nom, true, col, kind);
+        if (rat.act != null) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { m.donnees.rat = { act: null }; o.changed(); draw(); })); bar.appendChild(w); } else bar.appendChild(b);
+        slot.appendChild(recherche(kind, o.unite(), function (c) { return rat.act != null && String(rat.act) === c.act && String(rat.cat || '') === String(c.cat || ''); }, function (c) { m.donnees.rat = c.cat ? { act: c.act, cat: c.cat } : { act: c.act }; o.changed(); draw(); }));
+      };
+      if (rat.act == null) { fin('activite', tr('Externe'), 'var(--text-light)'); return; }
+      loadActs(function (acts) { var a = acts.filter(function (z) { return String(z.id) === String(rat.act); })[0], nom = a ? a.name : tr('Activité'), col = (a && a.color) || 'var(--purple)';
+        if (!rat.cat) { fin('activite', nom, col); return; }
+        loadCats(rat.act, function (L) { var kind = 'activite', cn = nom; (L || []).forEach(function (p, i) { if (String(p.key) === String(rat.cat)) { kind = 'pole'; cn = p.label; col = (TMT.poleColor && a && TMT.poleColor(a.color, i)) || col; } else (p.secteurs || []).forEach(function (z) { if (String(z.key) === String(rat.cat)) { kind = 'secteur'; cn = z.label; col = (TMT.poleColor && a && TMT.poleColor(a.color, i)) || col; } }); }); fin(kind, cn, col); });
+      });
+    }
+    draw(); return card;
+  }
+  TMT.carteAncien = carteAncien;
   TMT.ratChamp = ratChamp;
   TMT.revenuPanneau = { init: function (a) { A = a; }, render: render };
 })();

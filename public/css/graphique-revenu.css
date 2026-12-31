@@ -36,7 +36,7 @@
 .otRevOk { color: var(--good); } .otRevBad { color: var(--danger); }
 .otRevLink { align-self: flex-start; min-height: 44px; background: none; border: 0; padding: 0; color: var(--link-blue); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
 .otRevField { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text-light); font-size: 13px; }
-.otRev input[type="text"], .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
+.otRev input[type="text"], .otRevCard input.otRevNameBox, .otRev input[type="number"], .otRev input[type="month"], .otRev select { min-height: 44px; min-width: 0; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--glass-bg); color: var(--text); font: inherit; font-size: 13px; }
 .otRevCible { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-right: 32px; }
 .otRevCible .cmpRemove--corner { top: 8px; right: 0; }
 .otRevForm { gap: 12px; }
@@ -81,3 +81,4 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .scRow.scGroup { grid-template-columns: subgrid; min-height: 36px; margin-top: 8px; background: var(--glass-calm-bg); } .scRow.scGroup .scCell { grid-column: 1 / -1; gap: 8px; color: var(--link, var(--text)); }
 .otRevNm { flex-direction: column; align-items: flex-start; justify-content: center; white-space: normal; }
 .otRevNm .otRevLink { padding: 0; font-size: 12px; text-align: left; }
+.otRevCard .scRelLab { display: none; } /* le libellé « Relation de la source » est celui de la carte */

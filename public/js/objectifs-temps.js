@@ -1327,7 +1327,7 @@
     function barre(n) { // la barre du bas suit l'étape : « Suivant » (étape 1), puis « Afficher » (étape 2)
       if (etapeBar === n && bibBarEl && bibBarEl.classList.contains('on')) { changed(); return; } etapeBar = n;
       if (n === 1) bibBar(tr('Suivant'), false, function () { if (ed.unitsOk()) ed.suivant(); }, true);
-      else bibBar(tr('Afficher'), false, function () {
+      else bibBar(tr('Appliquer aux objectifs'), false, function () {
         if (!hasVal()) return; // rien dans le tableau ou relation invalide : bouton grisé (R35)
         Object.assign(m.donnees, vueCourante()); // le modèle garde les réglages du graphique au moment de l'enregistrement
         TMT.api(m.id ? 'PUT' : 'POST', '/api/objectifs/modeles' + (m.id ? '/' + m.id : ''), sc.corps(m)).then(function (r) { scDrop(m); if (r && r.id) { r.donnees.lignes = undefined; scPut(r); } closeAll(); kick(); }).catch(function (e) { msg.textContent = (e && e.message) || tr('Enregistrement impossible.'); msg.classList.remove('hidden'); });
@@ -1340,7 +1340,7 @@
     showSheet('mod', '', body, null);
     function entete(n) { // page 1 d'un nouveau modèle : l'en-tête dit « Nouveau modèle » et le champ « Nom » est dans la page ; ensuite le nom prend la place de la recherche, à gauche de la croix
       shTitle.textContent = ''; shTitle.classList.add('otTitleSearch'); // titre ALIGNÉ À GAUCHE (✕ à droite), comme la Bibliothèque
-      if (n === 1) shTitle.textContent = tr('Nouveau modèle'); else shTitle.appendChild(ed.titre);
+      shTitle.textContent = n === 1 ? tr('Nouveau modèle') : tr('Paramètres du modèle');
     }
     entete(ed.etape()); barre(ed.etape());
   }
