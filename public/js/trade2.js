@@ -1,6 +1,6 @@
 /* Module « Trade » (Trade 2, lots 4 à 6 : interface 1, Historique, Experts, Autres investissements et Mes données, 22 déc. 2026). Page plein écran #trade2Page (css/trade2.css), ouverte par la ligne « Trade » du tiroir (barre-volets.js)
  * quand le module trade2 est actif (TMT.modules.isOn('trade2'), Réglages > Modules). Les fenêtres se ferment par la croix ✕ ; la page se quitte par un volet ou le tiroir (écart à R13, 27 déc.). Maquette : docs/trade/module-complet-maquette.html (A1 à A4, B1 à B8).
- * Écrans : mise en route (connexion Questrade par bouton OAuth, jeton collé en repli ; retour : handleReturn), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Paramètres de Trade
+ * Écrans : mise en route (connexion Questrade par bouton OAuth, code d’accès collé en repli ; retour : handleReturn), Portefeuille, Répartition + Positions, « Mes investissements », détail des achats (saisie manuelle), Réglages
  * (Courtier, Comptes, Autres investissements, Synchronisation, Mes données), Synchronisation (journal), Historique (courbes SVG écrites ici, plein écran, choix d'une valeur), Partage (option « Me comparer à des experts », experts suivis, devenir expert), onglet Expert (écarts, répartition et achats de l'expert ; maquette C1 à C7). Serveur : /api/trade2/* (docs/trade/trade2-socle.md), montants en cents, CAD.
  * Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). Composants communs : TMT.ui.closeBtn/confirm/addBtn/editBtn/removeBtn/chev/dockEnregistrer,
  * .cmpSubTabs, .cmpSeg, .cmpBtn, .cmpGlass, .cmpBlockTitle, .cmpSepRow. Le camembert est redessiné ici (donut app.js : cx=cy=50, rayons 46 et 27, classes .pie* de styles.css). */
@@ -15,7 +15,7 @@
   var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
   var TOKEN_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
   var CONSENT = 'Vous allez être redirigé vers Questrade pour vous y connecter et autoriser Trade à lire vos comptes. Trade ne peut ni acheter ni vendre, et ne voit jamais votre mot de passe Questrade. Vous pourrez retirer l’accès à tout moment.';
-  var RETURN_MSG = { denied: 'La connexion à Questrade a été refusée. Réessayez, ou collez un jeton.', expired: 'La connexion à Questrade a expiré. Réessayez, ou collez un jeton.', failed: 'La connexion à Questrade a échoué. Réessayez, ou collez un jeton.' };
+  var RETURN_MSG = { denied: 'La connexion à Questrade a été refusée. Réessayez, ou utilisez un code d’accès.', expired: 'La connexion à Questrade a expiré. Réessayez, ou utilisez un code d’accès.', failed: 'La connexion à Questrade a échoué. Réessayez, ou utilisez un code d’accès.' };
   var S = { loaded: false, error: '', tab: 'portefeuille', by: 'sector', pf: null, positions: [], alloc: {}, broker: { connected: false }, skip: false, syncing: false, msg: '', msgErr: false, log: null, compare: false, autoSync: false, experts: { experts: [], pending: [] }, sel: '', mine: null, paste: false };
   var live = []; // fenêtres ouvertes : { render } ; redessinées après chaque rechargement des données
   var fab = null, msgTimer = 0;
@@ -150,7 +150,7 @@
     function restore() { go.disabled = false; go.classList.remove('cmpBtnInactif'); go.textContent = label; go.removeAttribute('aria-busy'); }
     return call('GET', '/api/trade2/broker/oauth/start').then(function (d) {
       var u = d && typeof d.url === 'string' ? d.url : '';
-      if (u.indexOf('https://login.questrade.com/') !== 0) throw new Error('La connexion à Questrade est indisponible. Réessayez, ou collez un jeton.');
+      if (u.indexOf('https://login.questrade.com/') !== 0) throw new Error('La connexion à Questrade est indisponible. Réessayez, ou utilisez un code d’accès.');
       window.location.assign(u); setTimeout(restore, 15000); // retour arrière du navigateur : le bouton redevient utilisable
     }).catch(function (e) { msg.textContent = e.message; restore(); });
   }
@@ -160,16 +160,18 @@
     if (S.msg) { var fm = el('p', 't2Msg' + (S.msgErr ? ' err' : ''), S.msg); fm.setAttribute('role', S.msgErr ? 'alert' : 'status'); w.appendChild(fm); }
     var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert');
     var ob = oa ? btn(pasting ? 'cmpBtn cmpBtnIdle' : 'cmpBtn', 'Connecter Questrade', function () { startOAuth(ob, msg, 'Connecter Questrade'); }) : null;
+    w.appendChild(el('p', null, 'Trade suit vos placements en lecture seule ; il ne passe aucun ordre.'));
+    w.appendChild(TMT.ui.addBtn('Saisir à la main', function () { S.skip = true; render(); openPositionForm(); }));
     if (!pasting) {
-      w.appendChild(el('p', null, 'Connectez Questrade pour voir tous vos placements au même endroit.'));
+      w.appendChild(el('p', null, 'Ou connectez Questrade pour voir tous vos placements au même endroit.'));
       w.appendChild(el('p', 't2Note', CONSENT));
       w.appendChild(ob); w.appendChild(msg);
-      w.appendChild(btn('cmpBtn cmpBtnIdle', 'Coller un jeton à la place', function () { S.paste = true; render(); }));
+      w.appendChild(btn('cmpBtn cmpBtnIdle', 'Utiliser un code d’accès', function () { S.paste = true; render(); }));
       w.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
     } else {
-      w.appendChild(el('p', null, 'Connectez Questrade pour voir tous vos placements au même endroit. Le jeton est chiffré et ne peut que lire vos comptes : Trade ne passe aucun ordre.'));
-      var tok = input('', 'Collez votre jeton', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Jeton Questrade');
-      w.appendChild(field('Jeton Questrade', tok));
+      w.appendChild(el('p', null, 'Ou connectez Questrade. Le code d’accès est chiffré et ne peut que lire vos comptes.'));
+      var tok = input('', 'Collez votre code d’accès', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Code d’accès Questrade');
+      w.appendChild(field('Code d’accès Questrade', tok));
       var go = btn('cmpBtn cmpBtnInactif', 'Connecter'); go.disabled = true;
       tok.addEventListener('input', function () { var v = TOKEN_RE.test(tok.value.trim()); go.disabled = !v; go.classList.toggle('cmpBtnInactif', !v); });
       go.addEventListener('click', function () { connect(tok.value.trim(), go, msg); });
@@ -177,7 +179,6 @@
       if (oa) w.appendChild(ob);
       w.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
     }
-    w.appendChild(TMT.ui.addBtn('Saisir mes positions à la main', function () { S.skip = true; render(); openPositionForm(); }));
     body.appendChild(w);
   }
   // Jeton enregistré, puis première synchronisation ; un échec de synchro garde le jeton (le message dit pourquoi).
@@ -227,9 +228,10 @@
     if (pf.irr && pf.irr.pct != null) total.appendChild(el('small', null, 'TRI annualisé · ' + pct(pf.irr.pct)));
     else if (pf.irr && pf.irr.message && pf.irr.reason !== 'no_data') total.appendChild(el('small', null, pf.irr.message));
     if (pf.twr && pf.twr.pct != null) total.appendChild(el('small', null, 'Rendement pondéré dans le temps · ' + pct(pf.twr.pct)));
+    if (pf.others.valueCents > 0 && pf.totalCents > 0) total.appendChild(el('small', null, 'dont ' + money(pf.others.valueCents) + ' en autres investissements'));
     body.appendChild(total);
     var l1 = el('div', 't2List cmpGlass');
-    l1.appendChild(row(S.broker.connected ? 'Courtier Questrade' : 'Positions', S.broker.connected ? (S.broker.lastSyncAt ? 'Synchronisé ' + timeLabel(S.broker.lastSyncAt) : 'Pas encore synchronisé') : 'Saisies à la main', money(b.valueCents), null, null, S.broker.connected ? openBroker : null));
+    l1.appendChild(row(S.broker.connected ? 'Courtier Questrade' : 'Titres suivis', S.broker.connected ? (S.broker.lastSyncAt ? 'Synchronisé ' + timeLabel(S.broker.lastSyncAt) : 'Pas encore synchronisé') : 'Saisies à la main', money(b.valueCents), null, null, S.broker.connected ? openBroker : null));
     l1.appendChild(row('Autres investissements', 'Saisies à la main', money(pf.others.valueCents), null, null, openOthers));
     l1.appendChild(row('Dividendes', 'Total reçu', money(pf.dividendsCents || 0), null, null, openDividends));
     l1.appendChild(row('Frais payés', 'Année ' + todayIso().slice(0, 4), S.fees ? money(feesThisYear()) : '—', null, null, openFees));
@@ -243,7 +245,7 @@
     }
     if (S.positions.length) body.appendChild(el('p', 't2Note', 'Votre portefeuille courtier apparaît dans Patrimoine (Capitale) sous « Trade (courtier) », avec le montant seulement.'));
     if (!b.accounts.length && !S.positions.length) {
-      body.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.'));
+      body.appendChild(el('p', 't2Empty', 'Aucun titre suivi pour l’instant.'));
       body.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); }));
     }
   }
@@ -260,10 +262,10 @@
   }
   function renderAllocation() {
     var top = S.positions.slice().sort(function (a, b) { return b.valueCents - a.valueCents; }).slice(0, 3);
-    var g = el('div', 't2Group'), h = el('div', 't2Head'); h.appendChild(el('p', 'cmpBlockTitle', 'Aperçu des positions'));
-    if (S.positions.length) { var all = btn('t2Link', 'Voir tout ›', function () { openAll(); }); all.setAttribute('aria-label', 'Voir toutes les positions'); h.appendChild(all); }
+    var g = el('div', 't2Group'), h = el('div', 't2Head'); h.appendChild(el('p', 'cmpBlockTitle', 'Aperçu des titres suivis'));
+    if (S.positions.length) { var all = btn('t2Link', 'Voir tout ›', function () { openAll(); }); all.setAttribute('aria-label', 'Voir tous les titres suivis'); h.appendChild(all); }
     g.appendChild(h);
-    if (!top.length) { g.appendChild(el('p', 't2Empty', 'Aucune position pour l’instant.')); g.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); })); body.appendChild(g); return; }
+    if (!top.length) { g.appendChild(el('p', 't2Empty', 'Aucun titre suivi pour l’instant.')); g.appendChild(TMT.ui.addBtn('Ajouter une position', function () { openPositionForm(); })); body.appendChild(g); return; }
     var l = el('div', 't2List cmpGlass'); top.forEach(function (p) { l.appendChild(positionRow(p, function () { openPosition(p.id); })); }); g.appendChild(l); body.appendChild(g);
     body.appendChild(seg('Regroupement', BY_ALLOC, function () { return S.by; }, function (v) { S.by = v; render(); }));
     if (S.by === 'country' && !S.positions.some(function (p) { return p.country; })) body.appendChild(el('p', 't2Empty', 'Aucun pays saisi. Ajoutez-le dans la fiche d’une position.')); // état neutre : le pays n'est jamais déduit
@@ -728,7 +730,7 @@
       box.appendChild(field('Nom (facultatif)', bind('name', input(F.name, 'iShares Tout-en-un actions', null, 80))));
       box.appendChild(field('Secteur (facultatif)', bind('sector', input(F.sector, 'Autre', null, 40))));
       box.appendChild(field('Pays (facultatif)', bind('country', input(F.country, 'Canada', null, 40))));
-      var cw = el('div', 't2Field'); cw.appendChild(el('span', 't2FieldLabel', 'Compte')); cw.appendChild(seg('Compte', ACCOUNTS, function () { return F.account; }, function (v) { F.account = v; refresh(); })); box.appendChild(cw);
+      var cw = el('div', 't2Field'); cw.appendChild(el('span', 't2FieldLabel', 'Compte')); cw.appendChild(seg('Compte', ACCOUNTS, function () { return F.account; }, function (v) { F.account = v; refresh(); })); cw.appendChild(el('p', 't2Note', 'CELIAPP : compte d’épargne pour l’achat d’une première propriété.')); box.appendChild(cw);
       if (!edit) {
         var di = el('input'); di.type = 'date'; di.value = F.date; di.max = todayIso(); di.setAttribute('aria-label', 'Date du premier achat'); di.addEventListener('input', function () { F.date = di.value; refresh(); });
         box.appendChild(field('Date du premier achat', di));
@@ -1043,16 +1045,15 @@
     });
   }
 
-  // ---------- Paramètres de Trade ----------
+  // ---------- Réglages ----------
   function openSettings() {
-    var m = popup('Paramètres de Trade');
+    var m = popup('Réglages');
     m.render = function () {
       m.body.textContent = '';
       var l = el('div', 't2List cmpGlass'), accs = (S.pf && S.pf.broker.accounts || []).map(function (a) { return accountLabel(a.accountType); });
       var b = row('Courtier Questrade', S.broker.connected ? 'Connecté · lecture seule' : 'Non connecté', null, null, null, openBroker);
       l.appendChild(b);
       l.appendChild(row('Comptes', accs.length ? accs.join(', ') : 'Aucun compte', null, null, null, openAccounts));
-      l.appendChild(row('Autres investissements', 'Cash, or, achats physiques', null, null, null, openOthers));
       l.appendChild(row('Synchronisation', (S.autoSync ? 'Automatique chaque jour · ' : '') + (S.broker.lastSyncAt ? 'Dernière : ' + whenLabel(S.broker.lastSyncAt) : 'Jamais synchronisé'), null, null, null, openSync));
       l.appendChild(row('Partage', (S.compare ? 'Comparaison avec des experts : activée' : 'Comparaison avec des experts : désactivée') + (S.mine && S.mine.enabled ? ' · Mode expert actif' : ''), null, null, null, openShare));
       l.appendChild(row('Mes données', 'Ce que Trade conserve', null, null, null, openData));
@@ -1149,10 +1150,10 @@
     [['Positions', 'Vos valeurs, saisies à la main ou venues de Questrade, avec leur compte.'],
      ['Achats', 'La date, la quantité et le prix de chaque achat.'],
      ['Prix saisis', 'Les prix que vous avez entrés à la main.'],
-     ['Journal de synchronisation', 'La date et le résultat de chaque synchronisation, sans aucun jeton.'],
+     ['Journal de synchronisation', 'La date et le résultat de chaque synchronisation, sans aucun code d’accès.'],
      ['Experts suivis', 'Les experts que vous suivez et la date de votre accord.'],
      ['Préférences', 'Votre choix de vous comparer ou non à des experts.'],
-     ['Jeton Questrade', 'Chiffré, jamais affiché ni exporté ; il ne peut que lire vos comptes.']
+     ['Code d’accès Questrade', 'Chiffré, jamais affiché ni exporté ; il ne peut que lire vos comptes.']
     ].forEach(function (r) { l1.appendChild(row(r[0], r[1])); });
     g1.appendChild(l1); m.body.appendChild(g1);
     var ex = el('div', 't2Group'), msg = el('p', 't2Msg'), go = btn('cmpBtn', 'Exporter mes données Trade');
@@ -1162,11 +1163,11 @@
       exportTrade().then(function () { msg.textContent = 'Le fichier a été téléchargé.'; }, function (e) { msg.className = 't2Msg err'; msg.setAttribute('role', 'alert'); msg.textContent = e.message; }).then(function () { go.disabled = false; go.classList.remove('cmpBtnInactif'); });
     });
     ex.appendChild(go); ex.appendChild(msg);
-    ex.appendChild(el('p', 't2Note', 'Un fichier JSON avec ces données et vos autres investissements. Il ne contient jamais le jeton Questrade ni le code d’un expert.'));
+    ex.appendChild(el('p', 't2Note', 'Un fichier JSON avec ces données et vos autres investissements. Il ne contient jamais le code d’accès Questrade ni le code d’un expert.'));
     m.body.appendChild(ex);
     var g2 = el('div', 't2Group'); g2.appendChild(el('p', 'cmpBlockTitle', 'Retirer des données'));
     var l2 = el('div', 't2List cmpGlass');
-    l2.appendChild(row('Retirer Questrade', 'Supprime le jeton, les positions, les achats et les prix du courtier.', null, null, null, openBroker));
+    l2.appendChild(row('Retirer Questrade', 'Supprime le code d’accès, les positions, les achats et les prix du courtier.', null, null, null, openBroker));
     l2.appendChild(row('Supprimer une position', 'Ouvrez une position, puis Modifier.', null, null, null, openAll));
     l2.appendChild(row('Supprimer un achat', 'Ouvrez une position, puis la croix rouge de l’achat.', null, null, null, openAll));
     l2.appendChild(row('Se retirer d’un expert', 'Dans Partage, « Se retirer ».', null, null, null, openShare));
@@ -1180,7 +1181,7 @@
 
   // ---------- Suppression globale (irréversible, lot 8b) : (a) résumé, (b) saisie du mot SUPPRIMER. Texte : docs/trade/suppression-donnees-texte.md (proposé, à valider par Émilien avant staging). ----------
   var ERASE_WORD = 'SUPPRIMER';
-  var ERASE_ROWS = [['positions', 'Positions'], ['purchases', 'Achats'], ['prices', 'Prix saisis'], ['snapshots', 'Historique quotidien', 0, 'Des autres investissements'], ['syncLog', 'Journal de synchronisation'], ['brokerToken', 'Jeton Questrade', 1],
+  var ERASE_ROWS = [['positions', 'Positions'], ['purchases', 'Achats'], ['prices', 'Prix saisis'], ['snapshots', 'Historique quotidien', 0, 'Des autres investissements'], ['syncLog', 'Journal de synchronisation'], ['brokerToken', 'Code d’accès Questrade', 1],
     ['projection', 'Hypothèses de projection', 1], ['targets', 'Cibles de répartition'], ['preferences', 'Préférences', 1], ['expertSettings', 'Réglages du mode expert', 1], ['expertFollowers', 'Abonnés à votre mode expert'], ['followedExperts', 'Experts que vous suivez'], ['patrimoineLine', 'Ligne « Trade (courtier) »', 1, 'Dans Patrimoine']];
   function openEraseAll() {
     var m = popup('Supprimer mes données Trade'), sent = false;
@@ -1239,12 +1240,10 @@
       m.body.appendChild(el('p', 'cmpBlockTitle', title));
       var ol = el('ol', 't2Steps'); steps.forEach(function (t) { ol.appendChild(el('li', 't2Note', t)); }); m.body.appendChild(ol);
     }
-    m.body.appendChild(el('p', 't2Note', 'Trade lit vos comptes, vos positions et vos achats passés, en lecture seule. Il ne peut ni acheter, ni vendre, ni rien modifier chez Questrade, et il ne voit jamais votre mot de passe Questrade.'));
-    section('Avant de commencer', ['Ayez un compte Questrade actif.', 'Pour la méthode du jeton, ayez accès au portail Questrade (section « API centre »).']);
-    if (oa) section('Méthode du bouton', ['Touchez « Connecter Questrade ».', 'Connectez-vous chez Questrade et autorisez l’accès en lecture.', 'Vous revenez dans Trade : « Questrade est connecté. » La première synchronisation démarre.']);
-    section('Méthode du jeton' + (oa ? ' (si le bouton ne marche pas)' : ''), ['Connectez-vous au portail Questrade, ouvrez l’« API centre », puis créez ou ouvrez votre application personnelle.', 'Générez un jeton d’actualisation et ne cochez que les droits de lecture.', 'Dans Trade, touchez « Coller un jeton à la place », collez le jeton, puis touchez « Connecter ».', 'Un jeton ne sert qu’une fois : Trade garde le nouveau, chiffré, après chaque synchronisation. Ne réutilisez pas l’ancien.']);
-    section('Retirer l’accès', ['Dans Trade : Paramètres de Trade > Courtier Questrade > « Retirer Questrade et ses données ».', 'Chez Questrade : portail > API centre > révoquez l’application ou le jeton.']);
-    section('Si ça ne marche pas', ['« La connexion a été refusée » : réessayez et acceptez l’accès, ou collez un jeton.', '« La connexion a expiré » : touchez de nouveau « Connecter Questrade ».', '« Questrade a refusé le jeton » : générez un nouveau jeton et collez-le.']);
+    m.body.appendChild(el('p', 't2Note', 'Trade lit vos comptes et vos achats, en lecture seule : il ne peut ni acheter, ni vendre, et ne voit jamais votre mot de passe Questrade. Le code d’accès est une clé que Questrade génère pour vous.'));
+    if (oa) section('Avec le bouton', ['Touchez « Connecter Questrade », connectez-vous chez Questrade et autorisez la lecture : vous revenez dans Trade, connecté.']);
+    section(oa ? 'Avec un code d’accès (si le bouton ne marche pas)' : 'Connexion', ['Sur le portail Questrade, ouvrez « API centre », puis votre application personnelle (à créer au besoin) et générez un code d’accès, en ne cochant que les droits de lecture.', 'Dans Trade, touchez « Utiliser un code d’accès », collez-le, puis touchez « Connecter ». Il ne sert qu’une fois : Trade garde le nouveau, chiffré.']);
+    section('Retirer l’accès', ['Dans Trade : Réglages > Courtier Questrade > « Retirer Questrade et ses données ». Chez Questrade : API centre > révoquez l’application.']);
   }
   function openBroker() {
     var m = popup('Courtier Questrade'), tok = null, paste = false;
@@ -1254,7 +1253,7 @@
       box.appendChild(el('small', null, 'État')); box.appendChild(el('b', '', c ? 'Connecté · lecture seule' : 'Non connecté'));
       if (c && S.broker.lastSyncAt) box.appendChild(el('small', null, 'Dernière synchronisation : ' + whenLabel(S.broker.lastSyncAt)));
       m.body.appendChild(box);
-      if (S.broker.renewToken) { var w = el('p', 't2Msg err', 'Questrade a refusé le jeton. Collez-en un nouveau.'); w.setAttribute('role', 'alert'); m.body.appendChild(w); }
+      if (S.broker.renewToken) { var w = el('p', 't2Msg err', 'Questrade a refusé le code d’accès. Collez-en un nouveau.'); w.setAttribute('role', 'alert'); m.body.appendChild(w); }
       else if (S.broker.error) { var w2 = el('p', 't2Msg err', S.broker.error); w2.setAttribute('role', 'alert'); m.body.appendChild(w2); }
       var oa = !!S.broker.oauthAvailable, pasting = !oa || paste;
       var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert');
@@ -1263,14 +1262,14 @@
       if (!pasting) {
         m.body.appendChild(el('p', 't2Note', CONSENT));
         m.body.appendChild(ob); m.body.appendChild(msg);
-        m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Coller un jeton à la place', function () { paste = true; m.render(); }));
+        m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Utiliser un code d’accès à la place', function () { paste = true; m.render(); }));
         m.body.appendChild(btn('cmpBtn cmpBtnIdle', 'Guide de connexion', openGuide));
       } else {
-        tok = input('', 'Collez votre jeton', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Jeton Questrade');
-        m.body.appendChild(field(c ? 'Nouveau jeton' : 'Jeton Questrade', tok));
-        m.body.appendChild(el('p', 't2Note', 'Le jeton est chiffré et ne peut que lire vos comptes. Trade ne passe aucun ordre.'));
+        tok = input('', 'Collez votre code d’accès', null, 512); tok.type = 'password'; tok.setAttribute('aria-label', 'Code d’accès Questrade');
+        m.body.appendChild(field(c ? 'Nouveau code d’accès' : 'Code d’accès Questrade', tok));
+        m.body.appendChild(el('p', 't2Note', 'Le code d’accès est chiffré et ne peut que lire vos comptes. Trade ne passe aucun ordre.'));
         m.body.appendChild(msg);
-        var go = btn('cmpBtn cmpBtnInactif', c ? 'Remplacer le jeton' : 'Connecter'); go.disabled = true;
+        var go = btn('cmpBtn cmpBtnInactif', c ? 'Remplacer le code d’accès' : 'Connecter'); go.disabled = true;
         tok.addEventListener('input', function () { var v = TOKEN_RE.test(tok.value.trim()); go.disabled = !v; go.classList.toggle('cmpBtnInactif', !v); });
         m.body.appendChild(go);
         go.addEventListener('click', function () {
@@ -1279,7 +1278,7 @@
           call('POST', '/api/trade2/broker/token', { token: tok.value.trim() }).then(function () {
             m.close(); S.syncing = true; paintFab();
             return call('POST', '/api/trade2/sync').then(function () { return null; }, function (e) { return e; }).then(function (err) {
-              S.syncing = false; return refresh2().then(function () { if (err) flash(err.message, true); else flash(was ? 'Jeton remplacé et synchronisé.' : 'Questrade est connecté.'); });
+              S.syncing = false; return refresh2().then(function () { if (err) flash(err.message, true); else flash(was ? 'Code d’accès remplacé et synchronisé.' : 'Questrade est connecté.'); });
             });
           }, function (e) { msg.textContent = e.message; go.disabled = false; });
         });
@@ -1289,7 +1288,7 @@
       if (c) {
         var dr = el('div', 't2Danger'); dr.appendChild(el('span', null, 'Retirer Questrade et ses données'));
         dr.appendChild(TMT.ui.removeBtn(function () {
-          TMT.ui.confirm('Retirer Questrade ? Le jeton, les positions, les achats et les prix qui en viennent seront supprimés. Vos saisies à la main sont conservées.', { ok: 'Retirer', danger: true }).then(function (yes) {
+          TMT.ui.confirm('Retirer Questrade ? Le code d’accès, les positions, les achats et les prix qui en viennent seront supprimés. Vos saisies à la main sont conservées.', { ok: 'Retirer', danger: true }).then(function (yes) {
             if (!yes) return;
             call('DELETE', '/api/trade2/broker/token').then(function () { return refresh2(); }, function (e) { msg.textContent = e.message; });
           });
@@ -1312,14 +1311,14 @@
       if (busy) return; busy = true; cb.disabled = true; msg.textContent = '';
       call('PUT', '/api/trade2/prefs', { autoSync: cb.checked }).then(function (r) { S.autoSync = !!(r && r.autoSync); busy = false; render(); if (m.render) m.render(); }, function (e) { busy = false; cb.checked = S.autoSync; cb.disabled = !connected && !S.autoSync; msg.textContent = e.message; });
     });
-    g.appendChild(el('p', 't2Note', 'Trade se synchronise avec votre courtier chaque matin, vers 6 h 30, avec votre jeton enregistré. Vous pouvez l’arrêter à tout moment.'));
-    if (!connected && !S.autoSync) g.appendChild(el('p', 't2Note', 'Aucun jeton n’est enregistré : enregistrez d’abord votre jeton Questrade pour activer la synchronisation automatique.'));
+    g.appendChild(el('p', 't2Note', 'Trade se synchronise avec votre courtier chaque matin, vers 6 h 30, avec votre code d’accès enregistré. Vous pouvez l’arrêter à tout moment.'));
+    if (!connected && !S.autoSync) g.appendChild(el('p', 't2Note', 'Aucun code d’accès n’est enregistré : enregistrez d’abord votre code d’accès Questrade pour activer la synchronisation automatique.'));
     if (S.autoSync) {
       var last = null; (S.log || []).some(function (e) { if (e.kind === 'auto') { last = e; return true; } return false; });
       g.appendChild(el('p', 't2Note', last ? 'Dernière synchronisation automatique : ' + whenLabel(last.at) + ' · ' + (last.status === 'OK' ? 'réussie' : last.status === 'PARTIEL' ? 'partielle' : 'échec') + '.' : 'Aucune synchronisation automatique pour l’instant : la première aura lieu demain matin.'));
       if (S.broker.renewToken) {
-        var w = el('p', 't2Msg err', 'Questrade a refusé le jeton : la synchronisation automatique est en pause. Collez un nouveau jeton pour la reprendre.'); w.setAttribute('role', 'alert'); g.appendChild(w);
-        g.appendChild(btn('t2Link t2LinkStart', 'Renouveler le jeton', function () { openBroker(); }));
+        var w = el('p', 't2Msg err', 'Questrade a refusé le code d’accès : la synchronisation automatique est en pause. Collez un nouveau code pour la reprendre.'); w.setAttribute('role', 'alert'); g.appendChild(w);
+        g.appendChild(btn('t2Link t2LinkStart', 'Renouveler le code d’accès', function () { openBroker(); }));
       } else if (S.broker.error) { var w2 = el('p', 't2Msg err', S.broker.error); w2.setAttribute('role', 'alert'); g.appendChild(w2); }
     }
     g.appendChild(msg);
@@ -1346,7 +1345,7 @@
         m.body.appendChild(l);
       } else if (!err) m.body.appendChild(el('p', 't2Empty', 'Aucune synchronisation pour l’instant.'));
       if (S.broker.connected) { var go = btn('cmpBtn', 'Synchroniser maintenant', function () { sync().then(function () { if (m.render) m.render(); }); }); go.disabled = S.syncing; go.classList.toggle('cmpBtnInactif', S.syncing); m.body.appendChild(go); }
-      var tk = btn('cmpBtn cmpBtnIdle', S.broker.connected ? 'Coller un nouveau jeton' : 'Connecter Questrade', function () { openBroker(); }); m.body.appendChild(tk);
+      var tk = btn('cmpBtn cmpBtnIdle', S.broker.connected ? 'Coller un nouveau code d’accès' : 'Connecter Questrade', function () { openBroker(); }); m.body.appendChild(tk);
     }
     m.render();
   }
@@ -1766,10 +1765,10 @@
       g1.appendChild(bullets(['vos positions visibles et leur poids en pourcentage de la partie visible de votre portefeuille ;', 'les dates d’achat ;', 'les montants, les quantités et les prix seulement si vous choisissez de les montrer ;', 'votre nom d’affichage, jamais votre nom de famille.']));
       wrap.appendChild(g1);
       var g2 = el('div', 't2Group'); g2.appendChild(el('p', 'cmpBlockTitle', 'Ce qu’ils ne verront jamais'));
-      g2.appendChild(bullets(['votre patrimoine, vos autres investissements et vos comptes ;', 'votre jeton Questrade et votre journal de synchronisation ;', 'les positions et les secteurs que vous masquez.'])); wrap.appendChild(g2);
+      g2.appendChild(bullets(['votre patrimoine, vos autres investissements et vos comptes ;', 'votre code d’accès Questrade et votre journal de synchronisation ;', 'les positions et les secteurs que vous masquez.'])); wrap.appendChild(g2);
       wrap.appendChild(lead('Délai :', (nbH === 0 ? 'vos abonnés voient votre portefeuille sans délai (réglable).' : 'vos abonnés voient votre portefeuille avec un retard de ' + hoursText(nbH) + ' (réglable).')));
       wrap.appendChild(lead('Mode « Avec mon code » :', 'quiconque possède votre code peut vous suivre sans que vous l’acceptiez. Ne diffusez le code qu’aux personnes de votre choix. Vous pouvez régénérer le code ou retirer un abonné à tout moment ; le retrait est immédiat.'));
-      wrap.appendChild(lead('À savoir :', 'ce qu’un abonné a déjà vu peut avoir été noté ou capturé ; il n’est pas possible de le reprendre. Le statut « Expert » reste affiché dans les Paramètres de Trade tant qu’il est actif. Vous pouvez le désactiver à tout moment : vos abonnés sont alors retirés.'));
+      wrap.appendChild(lead('À savoir :', 'ce qu’un abonné a déjà vu peut avoir été noté ou capturé ; il n’est pas possible de le reprendre. Le statut « Expert » reste affiché dans les Réglages de Trade tant qu’il est actif. Vous pouvez le désactiver à tout moment : vos abonnés sont alors retirés.'));
       var label = !cfg.enabled ? 'Activer le mode expert' : ackOnly ? 'Confirmer' : 'Confirmer et enregistrer';
       var msg = el('p', 't2Msg err'); msg.setAttribute('role', 'alert');
       var go = btn('cmpBtn cmpBtnInactif', label); go.disabled = true;
@@ -1824,7 +1823,7 @@
   // ---------- ouverture / fermeture ----------
   function buildHeader() {
     head.textContent = '';
-    var g = btn('cmpBtn cmpBtnIdle', 'Réglage module', openSettings); g.setAttribute('aria-label', 'Réglage module'); // 27 déc. 2026 (Gaspard) : le libellé remplace l'engrenage
+    var g = btn('cmpBtn cmpBtnIdle', 'Réglages', openSettings); g.setAttribute('aria-label', 'Réglages'); // 27 déc. 2026 (Gaspard) : le libellé remplace l'engrenage
     head.appendChild(g); // pas de croix ✕ ici (demande de Gaspard, 27 déc. 2026) : on quitte Trade par un volet de la barre ou par le tiroir (bouton « + » en bas à gauche), pas par Échap (il ne ferme que les fenêtres)
   }
   function open() {
