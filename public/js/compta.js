@@ -227,15 +227,15 @@
   // ----- Rapport du jour (24 déc. 2026, demande de Gaspard) : ventes et factures d'UNE journée, calculées par le serveur (GET /api/compta/rapport-jour) ; ‹ › jour par jour, jamais après aujourd'hui -----
   function rapportJour() {
     var wrap = el('section', 'comptaDay'), rj = S.rj;
-    if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = todayIso(); rj.data = null; }
-    function label(d) { return shortDay(d) + ' ' + d.slice(0, 4); }
-    function go(n) { var d = addDays(rj.date, n); if (d > todayIso()) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
+    if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = addDays(todayIso(), -1); rj.data = null; }
+    function label(d) { return d === addDays(todayIso(), -1) ? tr('Hier') : shortDay(d) + ' ' + d.slice(0, 4); } // « Aujourd’hui » n'est plus proposé : le dernier jour affiché est hier
+    function go(n) { var d = addDays(rj.date, n); if (d > addDays(todayIso(), -1)) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
     function open(id) { if (TMT.comptaFactures) TMT.comptaFactures.render(el('div'), { ro: function () { return S.readOnly; }, act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load }, { openId: id }); }
     function paint() {
       wrap.textContent = '';
       var nav = el('div', 'cmpNav cmpNav--sm'), prev = el('button', 'cmpNavArrow', '‹'), next = el('button', 'cmpNavArrow', '›');
       prev.type = next.type = 'button'; prev.setAttribute('aria-label', tr('Jour précédent')); next.setAttribute('aria-label', tr('Jour suivant'));
-      next.disabled = rj.date >= todayIso(); prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
+      next.disabled = rj.date >= addDays(todayIso(), -1); prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
       nav.appendChild(prev); nav.appendChild(el('span', 'cmpNavLabel', label(rj.date))); nav.appendChild(next);
       wrap.appendChild(el('p', 'cmpBlockTitle', tr('Ventes et factures'))); wrap.appendChild(nav);
       var d = rj.data; if (!d) return;
@@ -353,7 +353,7 @@
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
-    var h = el('div', 'comptaLn comptaLnHead'); h.appendChild(el('span', null, tr('Compte'))); h.appendChild(el('span', null, tr('Entrée'))); h.appendChild(el('span', null, tr('Sortie'))); t.appendChild(h);
+    var h = el('div', 'comptaLn comptaLnHead'); h.appendChild(el('span', null, tr('Compte'))); h.appendChild(el('span', null, tr('Débit'))); h.appendChild(el('span', null, tr('Crédit'))); t.appendChild(h);
     e.lines.forEach(function (l) {
       var r = el('div', 'comptaLn'); r.appendChild(el('span', null, l.account + ' ' + tr(l.name || ACC[l.account] || '')));
       r.appendChild(el('span', 'comptaNum', l.debit ? money(l.debit) : '')); r.appendChild(el('span', 'comptaNum', l.credit ? money(l.credit) : '')); t.appendChild(r);
