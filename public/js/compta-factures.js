@@ -535,6 +535,8 @@
       if (F.loaded && !F[F.view].length) { // rien dans cette vue : ni puces, ni recherche, ni tri ; une phrase et UN bouton (analyse de simplicité, 31 déc. 2026)
         box.appendChild(el('p', 'comptaEmpty', tr(F.view === 'inv' ? 'Aucune facture pour l’instant. Créez la première pour la suivre jusqu’au paiement.' : F.view === 'ach' ? 'Aucune facture à payer. Ajoutez celles de vos fournisseurs pour ne rien oublier.' : F.view === 'quo' ? 'Aucune soumission. Proposez un prix à un client, puis transformez-la en facture.' : 'Aucun client. Ajoutez-en un pour le facturer en quelques gestes.')));
         if (!RO) box.appendChild(TMT.ui.addBtn(tr(addDef[0]), addDef[1]));
+        if (!RO && F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions légales restent réglables avant la première facture
+        if (!RO && F.view === 'inv') box.appendChild(btn('Courriel et signature', 'cmpBtnIdle', openMailSettings));
         return;
       }
       if (F.view !== 'cli') {
