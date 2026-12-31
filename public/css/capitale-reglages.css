@@ -10,7 +10,6 @@ html[data-modules-off~="capitale"] [data-module~="capitale"] { display: none !im
 .capReglCard { display: block; width: 100%; box-sizing: border-box; padding: 0 16px; border-radius: var(--radius-lg); text-align: left; }
 .capReglCard > .capList > :last-child { border-bottom: 0; }
 .capReglEmpty { margin: 0; padding: 16px 0; font-size: 15px; }
-.capReglFoot { margin: 8px 0 0; font-size: 15px; }
 .capReglMsg { margin: 8px 0 0; }
 .capReglAct { gap: 12px; }
 .capReglActLeft { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }

@@ -16,13 +16,13 @@
     if (body !== undefined) o.body = JSON.stringify(body);
     return fetch(url, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || tr('Erreur du serveur.')); return j; }); });
   }
-  // Montants : « 133,00 $ » (centimes entiers -> texte français) ; durées : « 05h00m00s ».
+  // Montants : « 133,00 $ » (centimes entiers -> texte français) ; durées : « 5 h » ou « 6 h 20 » (sans les secondes).
   function money(cents, cur) {
     var n = (Math.round(cents) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
     var s = SYMBOL[cur] || '$';
     return n + '\u00a0' + s;
   }
-  function dur(sec) { function p(n) { return (n < 10 ? '0' : '') + n; } return p(Math.floor(sec / 3600)) + 'h' + p(Math.floor(sec % 3600 / 60)) + 'm' + p(sec % 60) + 's'; }
+  function dur(sec) { var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return (h ? h + '\u00a0h' : '') + (m || !h ? (h ? '\u00a0' : '') + (h && m < 10 ? '0' : '') + m + (h ? '' : '\u00a0min') : ''); }
   // Saisie « 6,80 » ou « 6.8 » -> centimes ; vide = 0 ; invalide = null.
   function toCents(v) {
     v = String(v == null ? '' : v).replace(/[\s\u00a0\u202f$]/g, '').replace(',', '.');
@@ -67,7 +67,7 @@
     var rateRow = el('label', 'capRow cmpSepRow'); rateRow.appendChild(el('span', 'capLight', tr('Salaire horaire')));
     var rate = el('input', 'capInput'); rate.type = 'text'; rate.inputMode = 'decimal'; rate.autocomplete = 'off'; rate.maxLength = 9; rate.placeholder = '0,00'; rate.value = F.rate;
     rate.setAttribute('aria-label', tr('Salaire horaire') + ' (' + (SYMBOL[s.currency] || '$') + '/h)');
-    rateRow.appendChild(rate);
+    var rateBox = el('span', 'capRateBox'); rateBox.appendChild(rate); rateBox.appendChild(el('span', 'capLight', (SYMBOL[s.currency] || '$') + '/h')); rateRow.appendChild(rateBox); // unité visible dans le champ
     var tips = toggle(tr('Pourboires ?'), F.tipsOn, function (v) { F.tipsOn = v; paint(); });
     tips.word.appendChild(document.createTextNode(' ')); tips.word.appendChild(tip());
     var modeBox = el('div', 'capModeBox cmpSepRow'), extra = toggle(tr('Montant exceptionnel ?'), F.extraOn, function (v) { F.extraOn = v; });
@@ -113,7 +113,7 @@
     var row = el('label', 'activityEditRow activityEditVis capAdvRow'), word = el('span', null, tr('Activité rémunératrice ?'));
     var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('role', 'switch'); cb.disabled = true;
     sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(word); row.appendChild(sw);
-    var note = el('button', 'capNote hidden', tr('Modifications possibles dans Paramétrage avancé de Capitale.')); note.type = 'button';
+    var note = el('button', 'capNote hidden', tr('Modifier le salaire et les pourboires.')); note.type = 'button';
     row.setAttribute('data-module', 'capitale'); note.setAttribute('data-module', 'capitale'); // lot 5 : module Capitale éteint, la case et son message quittent le panneau (css/capitale-reglages.css)
     var cur = null, bank = TMT.capitaleSalarie ? TMT.capitaleSalarie.bankLine(a) : null; // lot 6 : solde de la banque d'heures sous la case
     function paintNote() { note.classList.toggle('hidden', !cb.checked); if (bank) bank.setVisible(cb.checked); }
@@ -200,7 +200,7 @@
     }
     if (s.extraOn) line(el('b', null, tr('Montant exceptionnel')), '', shift.extraCents);
     m.body.appendChild(list);
-    m.body.appendChild(el('p', 'capFoot', tr('Ajouté à Capitale (Revenu).')));
+    m.body.appendChild(el('p', 'capFoot', tr('Ajouté à Capital (Revenu).')));
   }
   // Appelé par app.js après l'enregistrement de l'arrêt du chrono (entryId = time_entries.id renvoyé par POST /api/timer/stop).
   function afterStop(entryId, activityId, color) {
