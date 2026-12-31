@@ -1,13 +1,13 @@
 /* Comptabilité, lot 9 « Budget et prévisions » (23 déc. 2026) : page « Budget » du volet Comptabilité (js/compta.js l'appelle par TMT.comptaBudget.render). Quatre vues (sélecteur .cmpSeg) :
  * Budget (un montant par catégorie pour le mois, remplissable par la moyenne des 3 derniers mois ou par le mois précédent), Prévu / réel (écart en $ et en %, « au-dessus / sous le budget »),
- * Trésorerie (8 semaines) et Seuil de rentabilité. TOUT est calculé par le serveur à partir du journal et des factures (server/lib/compta-budget.js) ; seuls le budget et la marque fixe / variable
+ * Trésorerie (8 semaines). TOUT est calculé par le serveur à partir du journal et des factures (server/lib/compta-budget.js) ; seuls le budget et la marque fixe / variable
  * d'une charge se saisissent. Les prévisions sont des ESTIMATIONS et le disent. Composants communs : .cmpSeg, .comptaFiltersScroll, .cmpGlass, .cmpBtn, .comptaFigure, .toggleSwitch, .cmpSepRow.
  * Aucune couleur nouvelle (écarts en texte neutre, jamais rouge ni vert). Données financières : appels fetch directs, aucune copie hors ligne, rien en console (Loi 25). */
 (function () {
   'use strict';
   var TMT = window.TMT = window.TMT || {};
-  var VIEWS = [['budget', 'Budget'], ['reel', 'Prévu / réel'], ['treso', 'Trésorerie'], ['seuil', 'Seuil']];
-  var B = { view: 'budget', act: null, month: null, token: 0, data: null, treso: null, seuil: null, edit: {}, msg: '' };
+  var VIEWS = [['budget', 'Budget'], ['reel', 'Prévu / réel'], ['treso', 'Trésorerie']];
+  var B = { view: 'budget', act: null, month: null, token: 0, data: null, treso: null, edit: {}, msg: '' };
 
   var cmpSigned = function (money, c) { return (c > 0 ? '+' : '') + money(c); };
   // Ligne « prévu contre réel » (3 lignes : nom et écart en $, « Réel … · Prévu … », écart en % et sa position) : partagée par la vue Prévu / réel et par le bloc de la page Résultats.
@@ -39,13 +39,13 @@
   function render(box, a) {
     var el = a.el, tr = a.tr, money = a.money, RO = !!(a.ro && a.ro()); // RO : invité comptable (T07), lecture seule
     var act = a.act(), month = a.month();
-    if (B.act !== act || B.month !== month) { B.act = act; B.month = month; B.data = null; B.treso = null; B.seuil = null; B.edit = {}; B.msg = ''; }
+    if (B.act !== act || B.month !== month) { B.act = act; B.month = month; B.data = null; B.treso = null; B.edit = {}; B.msg = ''; }
     var tok = ++B.token;
     function url(p, extra) { return '/api/compta/' + p + '?activityId=' + encodeURIComponent(act) + (extra || ''); }
     function mine() { return tok === B.token && box.isConnected; }
     function fail(e) { if (mine()) { box.textContent = ''; box.appendChild(seg()); box.appendChild(el('p', 'msg comptaMsg', e.message)); } }
     function load() {
-      var need = B.view === 'treso' ? (B.treso ? null : ['treasury', 'treso', '']) : B.view === 'seuil' ? (B.seuil ? null : ['breakeven', 'seuil', '']) : (B.data ? null : ['budget', 'data', '&month=' + month]);
+      var need = B.view === 'treso' ? (B.treso ? null : ['treasury', 'treso', '']) : (B.data ? null : ['budget', 'data', '&month=' + month]);
       if (!need) return paint();
       paint(true);
       a.call('GET', url(need[0], need[2])).then(function (d) { if (!mine()) return; B[need[1]] = d; paint(); }, fail);
@@ -58,7 +58,7 @@
       });
       wrap.appendChild(s); return wrap;
     }
-    function inputValue(c) { return c > 0 ? (c / 100).toFixed(2).replace('.', ',') : ''; }
+    function inputValue(c) { return c > 0 ? (c / 100).toLocaleString('fr-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''; } // même format que partout : 23 800,00 ($ affiché à droite du champ)
     function signed(c) { return (c > 0 ? '+' : '') + money(c); }
     function note(t) { return el('p', 'comptaDetailSub', tr(t)); }
     function figure(label, value, sub) { var f = el('div', 'comptaFigure cmpGlass'); f.appendChild(el('span', null, tr(label))); f.appendChild(el('b', null, value)); if (sub) f.appendChild(el('small', null, sub)); return f; }
@@ -75,7 +75,7 @@
         var row = el('label', 'cbRow cmpSepRow'), i = el('input'); i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.placeholder = '0,00'; i.maxLength = 12;
         i.setAttribute('aria-label', tr(c.name) + ' (' + tr(c.kind === 'revenu' ? 'prévu' : 'budget') + ')');
         i.value = B.edit[c.account] != null ? B.edit[c.account] : inputValue(c.budget); i.disabled = RO;
-        row.appendChild(el('span', null, tr(c.name))); row.appendChild(i); card.appendChild(row); inputs[c.account] = i;
+        row.appendChild(el('span', null, tr(c.name))); row.appendChild(i); row.appendChild(el('span', 'cbUnit', '$')); card.appendChild(row); inputs[c.account] = i;
         i.addEventListener('input', function () { B.edit[c.account] = i.value; sync(); });
       });
       box.appendChild(card);
@@ -132,43 +132,11 @@
       if (d.overdue.count > 0) box.appendChild(note(d.overdue.count + ' ' + tr(d.overdue.count > 1 ? 'factures en retard comptées aujourd’hui' : 'facture en retard comptée aujourd’hui') + ' (' + money(d.overdue.cents) + ').'));
     }
 
-    // ----- Seuil de rentabilité -----
-    var REASONS = { no_data: 'Pas assez de données : il faut des ventes enregistrées au cours des 3 derniers mois complets.', no_fixed: 'Aucune charge fixe détectée : marquez une charge comme fixe ci-dessous.', bad_margin: 'Vos charges variables dépassent vos ventes : aucun seuil possible.' };
-    function viewSeuil() {
-      var d = B.seuil;
-      box.appendChild(note('Estimation sur les 3 derniers mois complets : charges fixes divisées par le taux de marge.'));
-      if (d.threshold == null) box.appendChild(el('p', 'comptaEmpty', tr(REASONS[d.reason] || REASONS.no_data)));
-      else {
-        var g = el('div', 'comptaFigures'), part = d.threshold > 0 ? Math.round(d.currentSales * 100 / d.threshold) : 0;
-        g.appendChild(figure('Seuil mensuel', money(d.threshold), tr('marge') + ' ' + (d.marginBp / 100).toFixed(1).replace('.', ',') + '\u00a0%'));
-        g.appendChild(figure('Ventes du mois', money(d.currentSales), part + '\u00a0% ' + tr('du seuil')));
-        box.appendChild(g);
-      }
-      if (!d.charges.length) return;
-      box.appendChild(el('p', 'cmpBlockTitle cbTitle', tr('Charges fixes ou variables')));
-      var card = el('div', 'comptaList cmpGlass');
-      d.charges.forEach(function (c) {
-        var row = el('label', 'activityEditRow activityEditVis cbMark cmpSepRow'), left = el('span', 'comptaLineMain');
-        left.appendChild(el('span', null, tr(c.name))); left.appendChild(el('span', 'comptaLineSub', money(c.avg) + ' ' + tr('par mois') + (c.mark ? '' : ' · ' + tr('automatique'))));
-        row.appendChild(left);
-        var sw = el('span', 'toggleSwitch'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!c.fixed; cb.disabled = RO; cb.setAttribute('role', 'switch'); cb.setAttribute('aria-label', tr('Fixe') + ' : ' + tr(c.name));
-        sw.appendChild(cb); sw.appendChild(el('span', 'toggleSwitchTrack')); row.appendChild(sw);
-        cb.addEventListener('change', function () {
-          var kind = cb.checked === c.detected ? 'auto' : cb.checked ? 'fixe' : 'variable'; // retrouver l'état détecté = retour à la détection automatique
-          a.call('PUT', '/api/compta/breakeven/mark', { activityId: act, account: c.account, kind: kind }).then(function (r) { B.seuil = r; if (mine()) paint(); }, function (e) { cb.checked = !cb.checked; B.msg = e.message; if (mine()) paint(); });
-        });
-        card.appendChild(row);
-      });
-      box.appendChild(card);
-      box.appendChild(note('Interrupteur allumé = charge fixe. Une charge qui revient chaque mois est détectée comme fixe.'));
-      if (B.msg) box.appendChild(el('p', 'msg comptaMsg', B.msg));
-    }
-
     function paint(loading) {
       box.textContent = '';
       box.appendChild(seg());
       if (loading) { box.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
-      ({ budget: viewBudget, reel: viewReel, treso: viewTreso, seuil: viewSeuil })[B.view]();
+      ({ budget: viewBudget, reel: viewReel, treso: viewTreso })[B.view]();
     }
     load();
   }

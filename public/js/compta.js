@@ -19,9 +19,9 @@
   var CAT = { '1500': 'Immobilisations', '1200': 'Matières premières', '6400': 'Fournitures', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance' };
   var CATS = { ach: ['1200', '6400', '1500'], chg: ['6100', '6200', '6300'] };
   var VERS = [['salaire', 'Salaire'], ['dividende', 'Dividende'], ['avance', 'Remboursement d’avance'], ['retrait', 'Retrait ou prélèvement']]; // lot 8 : versements à soi (comptes : server/lib/capitale-versements.js)
-  var TAXES = [['detaxe', 'Détaxé'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Exonéré']];
-  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['bilan', 'Bilan'], ['facturation', 'Facturation'], ['budget', 'Budget']];
-  var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Encaissements'], ['ver', 'Versements'], ['nodoc', 'Sans justificatif']];
+  var TAXES = [['detaxe', 'Sans taxe (détaxé)'], ['tps', 'TPS seulement'], ['tpstvq', 'TPS + TVQ'], ['exonere', 'Sans taxe (exonéré)']];
+  var PAGES = [['home', 'Accueil'], ['saisies', 'Saisies'], ['journal', 'Journal'], ['resultats', 'Résultats'], ['facturation', 'Facturation'], ['budget', 'Budget']];
+  var FILTERS = [['all', 'Tout'], ['ach', 'Achats'], ['chg', 'Charges'], ['enc', 'Paiements reçus'], ['ver', 'Versements'], ['nodoc', 'Sans justificatif']];
   var ACC = { '1010': 'Banque', '1020': 'Caisse', '1030': 'Encaissements à rapprocher', '1200': 'Stocks de matières', '1300': 'TPS à recouvrer', '1310': 'TVQ à recouvrer', '1500': 'Immobilisations', '1590': 'Amortissement cumulé', '2100': 'Fournisseurs', '2200': 'TPS à remettre', '2210': 'TVQ à remettre', '4000': 'Ventes', '5000': 'Coût des produits vendus', '5100': 'Pertes et invendus', '5200': 'Écarts de caisse', '6100': 'Loyer', '6200': 'Énergie', '6300': 'Assurance', '6400': 'Fournitures', '6900': 'Dotation à l’amortissement' };
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -166,7 +166,7 @@
     pMain.appendChild(head);
     // Rangée unique : « Saisir » à gauche (accès rapide à la saisie, sur toutes les sous-pages), menu déroulant des sous-pages à droite (même mécanisme que le choix d'activité).
     var bar = el('div', 'comptaBar');
-    if (!S.readOnly) bar.appendChild(TMT.ui.addBtn(tr('Saisir'), function () { openForm(); })); // invité comptable (T07) : aucun bouton d'écriture
+    if (!S.readOnly) bar.appendChild(TMT.ui.addBtn(tr('Saisir une dépense'), function () { openForm(); })); // invité comptable (T07) : aucun bouton d'écriture
     bar.appendChild(pageMenu());
     bar.appendChild(exportBtn());
     pMain.appendChild(bar);
@@ -181,7 +181,7 @@
   // Menu des sous-pages (remplace la rangée d'onglets) : même bouton et même panneau que le choix d'activité (.tasksFilterBtn / .tasksFilterPanel / .tasksChoice).
   var pageOpen = false;
   function pageMenu() {
-    var box = el('div', 'tasksFilter comptaPageMenu'), curP = PAGES.filter(function (p) { return p[0] === S.page; })[0] || PAGES[0];
+    var box = el('div', 'tasksFilter comptaPageMenu'), curP = PAGES.filter(function (p) { return p[0] === S.page; })[0] || (S.page === 'bilan' ? ['bilan', 'Bilan'] : PAGES[0]);
     var b = el('button', 'caSubProjectBtn tasksFilterBtn on' + (S.page === 'home' ? '' : ' comptaPageOn')); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); if (S.page !== 'home') b.setAttribute('aria-current', 'page'); b.setAttribute('aria-expanded', pageOpen ? 'true' : 'false');
     b.appendChild(el('span', null, tr(curP[1]))); b.setAttribute('aria-label', tr('Sous-page') + ' : ' + tr(curP[1]));
     b.addEventListener('click', function (e) { e.stopPropagation(); pageOpen = !pageOpen; build(); var nb = pMain.querySelector('.comptaPageMenu .tasksFilterBtn'); if (nb) nb.focus(); });
@@ -227,15 +227,15 @@
   // ----- Rapport du jour (24 déc. 2026, demande de Gaspard) : ventes et factures d'UNE journée, calculées par le serveur (GET /api/compta/rapport-jour) ; ‹ › jour par jour, jamais après aujourd'hui -----
   function rapportJour() {
     var wrap = el('section', 'comptaDay'), rj = S.rj;
-    if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = todayIso(); rj.data = null; }
-    function label(d) { var t = todayIso(); return d === t ? tr('Aujourd’hui') : d === addDays(t, -1) ? tr('Hier') : shortDay(d) + ' ' + d.slice(0, 4); }
-    function go(n) { var d = addDays(rj.date, n); if (d > todayIso()) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
+    if (rj.act !== S.act || !rj.date) { rj.act = S.act; rj.date = addDays(todayIso(), -1); rj.data = null; }
+    function label(d) { return d === addDays(todayIso(), -1) ? tr('Hier') : shortDay(d) + ' ' + d.slice(0, 4); } // « Aujourd’hui » n'est plus proposé : le dernier jour affiché est hier
+    function go(n) { var d = addDays(rj.date, n); if (d > addDays(todayIso(), -1)) return; rj.date = d; rj.data = null; paint(); fetchDay(); }
     function open(id) { if (TMT.comptaFactures) TMT.comptaFactures.render(el('div'), { ro: function () { return S.readOnly; }, act: function () { return S.act; }, el: el, tr: tr, money: money, toCents: toCents, taxes: taxes, call: call, modal: modal, todayIso: todayIso, addDays: addDays, shortDay: shortDay, dayLabel: dayLabel, reload: load }, { openId: id }); }
     function paint() {
       wrap.textContent = '';
       var nav = el('div', 'cmpNav cmpNav--sm'), prev = el('button', 'cmpNavArrow', '‹'), next = el('button', 'cmpNavArrow', '›');
       prev.type = next.type = 'button'; prev.setAttribute('aria-label', tr('Jour précédent')); next.setAttribute('aria-label', tr('Jour suivant'));
-      next.disabled = rj.date >= todayIso(); prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
+      next.disabled = rj.date >= addDays(todayIso(), -1); prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
       nav.appendChild(prev); nav.appendChild(el('span', 'cmpNavLabel', label(rj.date))); nav.appendChild(next);
       wrap.appendChild(el('p', 'cmpBlockTitle', tr('Ventes et factures'))); wrap.appendChild(nav);
       var d = rj.data; if (!d) return;
@@ -323,7 +323,7 @@
       byDay[d].forEach(function (e) {
         var r = el('button', 'comptaLine cmpSepRow' + (e.cancelled ? ' cancelled' : '')); r.type = 'button';
         var left = el('span', 'comptaLineMain'); left.appendChild(el('b', null, e.label));
-        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Encaissement') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : e.type === 'amo' ? tr('Amortissement') : e.type === 'sto' ? tr('Stock') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
+        left.appendChild(el('span', 'comptaLineSub', [e.type === 'enc' ? tr('Paiement reçu') : e.type === 'bdj' ? tr('Bilan du jour') : e.type === 'vte' ? tr('Vente') : e.type === 'nc' ? tr('Note de crédit') : e.type === 'ver' ? tr('Versement à soi') : e.type === 'man' ? tr('Écriture manuelle') : e.type === 'ouv' ? tr('Soldes de départ') : e.type === 'amo' ? tr('Amortissement') : e.type === 'sto' ? tr('Stock') : tr(CAT[e.category] || '')].concat(badges(e)).filter(Boolean).join(' · ')));
         r.appendChild(left); r.appendChild(el('span', 'comptaAmount', money(e.total)));
         r.addEventListener('click', function () { openDetail(e); }); card.appendChild(r);
       });
@@ -334,6 +334,7 @@
   // ----- Journal : par jour, débit / crédit -----
   function pageJournal(box) {
     var es = S.journal.entries;
+    box.appendChild(el('p', 'comptaDetailSub', tr('Les écritures sont passées automatiquement ; ce tableau sert à votre comptable.')));
     if (!es.length) box.appendChild(el('p', 'comptaEmpty', tr(curGran() === 'month' ? 'Aucune écriture ce mois-ci.' : 'Aucune écriture sur cette période.')));
     var byDay = {}; es.forEach(function (e) { (byDay[e.date] = byDay[e.date] || []).push(e); });
     Object.keys(byDay).sort().forEach(function (d) {
@@ -341,15 +342,14 @@
       byDay[d].forEach(function (e) { var c = el('div', 'comptaEntry cmpGlass'); c.appendChild(el('p', 'comptaEntryTitle', e.label)); if (e.type === 'man') c.appendChild(el('p', 'comptaDetailSub', tr('Manuelle'))); if (e.type === 'ouv') c.appendChild(el('p', 'comptaDetailSub', tr('Soldes de départ'))); c.appendChild(linesTable(e)); grp.appendChild(c); });
       box.appendChild(grp);
     });
-    var pc = el('button', 'cmpBtn cmpBtnIdle', tr('Plan comptable')); pc.type = 'button'; pc.addEventListener('click', openPlan); // T02 : accès discret, en bas du Journal
-    var mb = el('button', 'cmpBtn cmpBtnIdle', tr('Écriture manuelle')); mb.type = 'button'; mb.addEventListener('click', openManual); // T03 : écriture de journal à la main, sans bouton flottant
-    var cb = el('button', 'cmpBtn cmpBtnIdle', tr('Clôture d’exercice')); cb.type = 'button'; cb.addEventListener('click', openClosing); // T13 : clôture d'exercice et dossier de fin d'année (l'invité n'y voit que le dossier)
-    var ob = el('button', 'cmpBtn cmpBtnIdle', tr('Soldes de départ')); ob.type = 'button'; ob.addEventListener('click', openOpening); // T04
-    var bb = el('button', 'cmpBtn cmpBtnIdle', tr('Rapprochement bancaire')); bb.type = 'button'; bb.addEventListener('click', openBank); // T06
-    var ac = el('button', 'cmpBtn cmpBtnIdle', tr('Accès comptable')); ac.type = 'button'; ac.addEventListener('click', openAccess); // T07 : propriétaire = inviter / retirer ; invité = voir son accès et le quitter
-    var ib = el('button', 'cmpBtn cmpBtnIdle', tr('Immobilisations')); ib.type = 'button'; ib.addEventListener('click', openImmo); // T16 : registre des biens et amortissement (l'invité le consulte seulement)
-    var sb = el('button', 'cmpBtn cmpBtnIdle', tr('Stocks')); sb.type = 'button'; sb.addEventListener('click', openStocks); // T18 : articles, entrées, sorties et pertes (l'invité consulte seulement)
-    var foot = el('div', 'comptaJournalFoot'); if (!S.readOnly) { foot.appendChild(mb); foot.appendChild(ob); foot.appendChild(bb); } foot.appendChild(pc); foot.appendChild(cb); foot.appendChild(ib); foot.appendChild(sb); foot.appendChild(ac); box.appendChild(foot);
+    var items = [['Plan comptable', openPlan], ['Clôture d’exercice', openClosing], ['Immobilisations', openImmo], ['Stocks', openStocks], ['Accès comptable', openAccess], ['Bilan', function () { S.page = 'bilan'; build(); }]];
+    if (!S.readOnly) items.push(['Rapprochement bancaire', openBank], ['Écriture manuelle', openManual], ['Soldes de départ', openOpening]);
+    var cb = el('button', 'cmpBtn cmpBtnIdle', tr('Pour votre comptable')); cb.type = 'button';
+    cb.addEventListener('click', function () { // un seul bouton : la liste des outils réservés au comptable (T02 à T18)
+      var m = modal(tr('Pour votre comptable')); m.body.appendChild(el('p', 'comptaDetailSub', tr('Outils et écritures destinés à votre comptable.')));
+      var l = el('div', 'comptaFormFields'); items.forEach(function (it) { var x = el('button', 'cmpBtn cmpBtnIdle', tr(it[0])); x.type = 'button'; x.addEventListener('click', function () { m.close(); it[1](); }); l.appendChild(x); }); m.body.appendChild(l);
+    });
+    var foot = el('div', 'comptaJournalFoot'); foot.appendChild(cb); box.appendChild(foot);
   }
   function linesTable(e) {
     var t = el('div', 'comptaLines');
@@ -620,8 +620,9 @@
   function openForm(opts) {
     var payable = !!(opts && opts.payable); // « Nouvelle facture à payer » (vue Achats de Facturation) : le même formulaire d'achat, sans choix de type ni de paiement, avec échéance et n° du fournisseur
     var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', currency: '', rate: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '', sales: '' };
-    var m = modal(tr(payable ? 'Nouvelle facture à payer' : 'Nouvelle saisie')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
+    var m = modal(tr(payable ? 'Nouvelle facture à payer' : 'Saisir une dépense')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.card.classList.add('comptaCardSaisie'); // hauteur fixe : la fenêtre ne bouge pas entre Achat, Charge et Encaissement
+    if (!payable) { var lk = el('button', 'comptaLinkBtn', tr('Facturer un client')); lk.type = 'button'; lk.addEventListener('click', function () { m.close(); S.page = 'facturation'; pageOpen = false; build(); }); m.body.appendChild(lk); } // une facture à un client se crée dans Facturation
     m.body.appendChild(b); m.body.appendChild(msg);
     var save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
     function seg(label, options, get, set) {
@@ -657,7 +658,7 @@
     function paint() {
       b.textContent = ''; recap = null;
       var tsc = el('div', 'comptaFiltersScroll'); // quatre types : la rangée défile comme celle des filtres des Saisies (même composant)
-      if (!payable) tsc.appendChild(seg('Type', [['ach', 'Achat'], ['chg', 'Charge'], ['enc', 'Encaissement'], ['bdj', 'Bilan du jour'], ['ver', 'Versement']], function () { return F.type; }, function (v) { F.type = v; if (CATS[v]) F.category = CATS[v][0]; })); if (!payable) b.appendChild(tsc);
+      if (!payable) tsc.appendChild(seg('Type', [['ach', 'Achat'], ['chg', 'Charge'], ['enc', 'Paiement reçu'], ['bdj', 'Bilan du jour'], ['ver', 'Versement']], function () { return F.type; }, function (v) { F.type = v; if (CATS[v]) F.category = CATS[v][0]; })); if (!payable) b.appendChild(tsc);
       var tOn = tsc.querySelector('.on'); if (tOn && tOn.scrollIntoView) tsc.scrollLeft = Math.max(0, tOn.offsetLeft - 16);
       var dr = el('div', 'comptaDate');
       var di = el('input'); di.type = 'date'; di.value = F.date; di.setAttribute('aria-label', tr('Date')); di.addEventListener('change', function () { if (di.value) { F.date = di.value; paint(); } });
@@ -1328,13 +1329,14 @@
     var b = el('button', 'cmpEdit comptaExportBtn'); b.type = 'button'; b.setAttribute('aria-label', tr('Exporter')); b.setAttribute('title', tr('Exporter'));
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '22'); svg.setAttribute('height', '22');
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', 'M12 4v11M7 10l5 5 5-5M5 20h14'); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); path.setAttribute('stroke-linecap', 'round'); path.setAttribute('stroke-linejoin', 'round');
-    svg.appendChild(path); b.appendChild(svg); b.addEventListener('click', openExport); return b;
+    svg.appendChild(path); b.appendChild(svg); b.appendChild(el('span', null, tr('Exporter'))); b.addEventListener('click', openExport); return b;
   }
   function exportUrl(ids, fmt) { return '/api/compta/export/page?activityId=' + encodeURIComponent(S.act) + '&pages=' + ids.join(',') + '&format=' + fmt + '&from=' + S.range.from + '&to=' + S.range.to; }
   function openExport() {
     if (S.act == null) return;
     var m = modal(tr('Exporter')), E = { sel: {}, subs: {}, fmt: 'pdf', mode: 'one' }, msg = el('p', 'msg comptaMsg'), busy = false;
     EXPORT_PAGES.forEach(function (p) { E.sel[p[0]] = p[0] === S.page; });
+    if (curGran() !== 'year') { S.gran = 'year'; S.ref = todayIso(); S.range = null; load().then(function () { if (m.veil.isConnected) paint(); }); } // l'année en cours est présélectionnée
     EXPORT_SUBS.forEach(function (p) { E.subs[p[0]] = true; });
     function ids() { var out = []; ['home', 'saisies', 'journal', 'resultats', 'bilan', 'taxes'].forEach(function (k) { if (E.sel[k]) out.push(k); }); if (E.sel.facturation) EXPORT_SUBS.forEach(function (k) { if (E.subs[k[0]]) out.push(k[0]); }); if (E.sel.budget) out.push('budget'); return out; }
     var go = el('button', 'cmpBtn cmpBtnInactif', tr('Exporter')); go.type = 'button'; go.disabled = true;

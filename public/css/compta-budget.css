@@ -3,7 +3,9 @@
    Jetons seulement, aucune couleur nouvelle (écarts en texte neutre). Espacements 8/12/16/24, cibles 44 px, texte 13 px au moins. */
 .cbRow, .cbLine { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; box-sizing: border-box; color: var(--text); font: inherit; }
 .cbRow > span { min-width: 0; overflow-wrap: anywhere; }
-.cbRow > input { flex: 0 0 120px; width: 120px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; border: 0; border-radius: 12px; } /* R59 : champ de verre sans contour */
+.cbRow > span:first-child { flex: 1 1 auto; }
+.cbUnit { flex: none; margin-left: -8px; color: var(--text-light); }
+.cbRow > input { flex: 0 0 120px; width: 120px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 15px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; border: 1px solid var(--border); border-radius: var(--radius-md); }
 .cbReel { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; box-sizing: border-box; color: var(--text); }
 .cbReelTop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .cbReelTop > b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
