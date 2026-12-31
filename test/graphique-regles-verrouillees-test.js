@@ -46,4 +46,25 @@ ok(/un = !!revM1\(\)/.test(T) && /st\.mqM = mqm/.test(T) && /st\.mqM = null; clo
 ok(!/REV_TIRETS\[/.test(T) && !/dash: '2 3'/.test(T) && !/dash: '2 4', w: 1\.5/.test(T) && !/\.dash = \['', '6 4'/.test(T), 'pointillé : jamais pour distinguer un modèle, une source Externe, un total ou un ancien modèle (réservé aux secteurs)');
 ok(/function uniAx\(\) \{ return true; \}/.test(T) && /uniAx\(\) \? \[2 \* \(AXT/.test(T) && /function anaOuv\(k\) \{ return Math\.log\(\{ J: 35, S: 100, P: 380, A: 2900/.test(T), 'axe unique : la même règle (traits, nuances, inscriptions, bornes de zoom) pour l’analyse du Chrono sans modèle, Lignes et Barres ; ouverture lisible à chaque fréquence');
 ok(!/for \(var y = ty0; y <= ty1; y\+\+\) \{\n      var j = offOf/.test(T) && !/daA/.test(T) && !/nearY/.test(T), 'axe unique : l’ancien axe (années/périodes en fondu) est supprimé de TOUTES les vues');
+// Une assertion par règle numérotée de docs/regles/graphique-regles-validees.md (sur le code source ; le comportement à l'écran est vérifié par capture)
+ok(/function setScale\(k\) \{ st\.scale = k;/.test(T) && !/setScale\([^)]*\)[^;]*auto/i.test(T) && !/for \(var y = ty0; y <= ty1; y\+\+\) \{\n      var j = offOf/.test(T), 'R1 : la fréquence choisie règle l\u2019axe (un seul axe, aucun changement automatique)');
+ok(/\(tk \+ 9\)/.test(AX), 'R2 : un trait par unité, même longueur');
+ok(/TK_MARK = \.7, TK_SOFT = \.35/.test(T), 'R3 : nuances 0,7 / 0,35');
+ok(/pxD >= 34/.test(AX) && /pxD \* 28 >= 20/.test(AX) && /ym % 5 === 0/.test(AX), 'R4 : inscriptions Jour / Semaine / Période / Année');
+ok(/365\.25 \/ 36/.test(T) && /2 \* \(AXT\[st\.scale\] \|\| 1\)/.test(T), 'R5 : bornes de zoom (2 graduations ; dézoom traits distincts, Période ~7,5 ans)');
+ok(/J: 35, S: 100, P: 380, A: 2900/.test(T), 'R6 : ouverture lisible à chaque fréquence');
+ok(/function numPer\(t\)/.test(T) && /Période ' \+|tr\('Période'\)/.test(T), 'R7 : période et semaine par leur numéro');
+ok(/function anchor\(y\) \{ var j = Date\.UTC\(y, 0, 1\); return j \+ \(\(8 - new Date\(j\)\.getUTCDay\(\)\) % 7\) \* DAY; \}/.test(T), 'R8 : année = 13 périodes de 28 jours, calée sur le premier lundi de janvier');
+ok(/function fmtY\(v, u\)/.test(T), 'R9 : ordonnées sans fréquence, abrégées');
+ok(/axNeed/.test(T), 'R10 : marge droite mesurée sur les étiquettes');
+ok(/ng/.test(T) && /yS/.test(T), 'R11 : l\u2019axe peut descendre sous 0 (verrou faible : présence du calcul des valeurs négatives)');
+ok(/crYTag/.test(T), 'R12 : la valeur de la croix s\u2019écrit à l\u2019axe des ordonnées');
+ok(/var STICK = 6, UNSTICK = 6/.test(T), 'R13 : croix collée à moins de 6 px');
+ok(/function mqModelOf\(\)/.test(T) && /otRevSec/.test(T), 'R14 : Modifier pour le modèle de la courbe ; N sans croix = tableau général par modèle');
+ok(!/REV_TIRETS\[/.test(T) && !/dash: '2 4', w: 1\.5/.test(T), 'R15 : pointillé réservé aux secteurs');
+ok(/var\(--danger\)/.test(T) && /var\(--good\)/.test(T) && /MID_W/.test(T), 'R16 : rouge / vert / activité ; épaisseur dès 4 modèles');
+ok(/cmpDot--pole/.test(CMP) && /cmpDot--secteur/.test(CMP), 'R17 : pastilles activité pleine / pôle anneau / secteur pointillé');
+ok(!/otLegV/.test(T) && /otLegW/.test(T), 'R18 : légende sans valeur, trait d\u2019épaisseur');
+ok(/aujSans = !!st\.model/.test(T), 'R19 : aujourd\u2019hui / grisé (partiel : ligne et grisé retirés pour les modèles ; espaces et cas « les deux » non codés)');
+ok(/class="scTitle"|'scTitle'/.test(T) && /otRevPlain/.test(P) && /TMT\.ui\.meta/.test(P), 'R20 : titre = nom du modèle, ligne symboles, sections sans cadre');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

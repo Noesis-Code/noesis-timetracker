@@ -32,6 +32,7 @@ Cinq chantiers tournent en veille permanente (décision d'Émilien, 20 oct. 2026
 **Référence design unique** : ce même fichier fait foi pour la palette « Violet cendré » (R11), les couleurs sémantiques (R12) et la fermeture ✕ (R13) ; le code garde l'ancienne palette jusqu'à demande d'Émilien.
 - Lire ce fichier avant toute modification d'interface (`public/`) ; ne pas l'assouplir sans accord d'Émilien.
 - Joindre au compte rendu la checklist R1–R29 (cochée ou justifiée) et les captures avant/après à 390 px et 360 px. **R30 (21 oct. 2026)** : toute modification visuelle a d'abord une capture du plan (champ `capture` de la liste Prochaines tâches), depuis le 9 déc. 2026 plus d'attente du Oui d'Émilien avant de coder ou pousser sur `staging` (il valide APRÈS sur `staging`, avant `main`), et la capture finale doit être conforme au plan (mode d'emploi : `docs/fonctionnalites/chantiers-planifies.md`).
+- Graphique : lire `docs/regles/graphique-regles-validees.md` avant toute modification ; ne jamais changer une de ses règles sans l'accord d'Émilien.
 - Nouvelle règle = application partout : chaque règle ajoutée à `docs/regles/regles-rangement.md` déclenche un audit de toute l'app (`public/`, `trade-tracker/`, Expansion) par le chantier « Simplification et design général » (ou tâche « à venir »), en réutilisant le composant unique de R29 (jamais recopié).
 - Le relecteur refuse toute branche touchant `public/` sans cette checklist ou avec une règle violée sans justification.
 

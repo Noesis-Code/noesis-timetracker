@@ -23,6 +23,7 @@ Tout nouveau document va dans le sous-dossier de son sujet et est listé ici.
 - `DESIGN.md` : lexique de design.
 - `docs/compta/feuille-de-route.md` : feuille de route Comptabilité T01 à T18 (suivi coché, décisions réservées), 27 déc. 2026.
 - `docs/regles/regles-rangement.md` : règles de design et de rangement.
+- `docs/regles/graphique-regles-validees.md` : règles du Graphique validées par Émilien (axes, croix, courbes, légende, Paramètres), verrouillées par `test/graphique-regles-verrouillees-test.js`.
 - `docs/objectifs/structure-validee-2026-11-12.md` : structure des objectifs validée par Émilien (cadre, types, temps, parcours) ; à lire avant tout code sur la création d'objectif, l'arbre, le Temps, le Chrono.
 
 ## Sous-dossiers
