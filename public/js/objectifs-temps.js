@@ -304,13 +304,14 @@
       });
       return out;
     }
+    legHide(); legData = st.model && modAx() && revAny() ? legItems(c) : null;
     var tEnd = Math.min(c.pos(0), c.xR), tToday = c.pos(0), lbls = []; // les lignes vont toujours jusqu'à la ligne d'aujourd'hui (à 0 h elles restent à plat), jamais un vide avant les pointillés
     c.L2.forEach(function (Lk, k) { // une ligne par activité ; à 0 h elle descend à 0 et reste plate
       if (lrows.length < 2) return;
       var lastAll = lrows[lrows.length - 1]; chLines.push({ id: Lk.L.rvId || Lk.L.id, p: lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), r: lrows.map(function (r) { return [r.d, r.v[k] || 0]; }), fn: !!Lk.L.fn }); // toute courbe datée peut recevoir la croix (collage) ; r : valeurs par jour pour les courbes sans formule
       var cls = 'otLn' + (Lk.L.kind === 'pole' ? ' otLnPole' : Lk.L.kind === 'sec' ? ' otLnSec' : ''), pp = lrows.map(function (r) { return [r.x, c.yS(r.v[k] || 0)]; }), stl = 'stroke:' + esc(Lk.L.color || '') + revStyle(Lk.L);
       if (lastAll.x < c.xR && tEnd > lastAll.x) pp.push([tEnd, c.yS(lastAll.v[k] || 0)]); // activité : trait normal ; pôle : un peu plus fin, sa nuance ; secteur : pointillé du secteur de la Feuille de route, couleur de son pôle
-      if (Lk.L.lab && revL().length > 1 && tToday > c.pL && tToday <= c.xR) { var ty = yAt(pp, tToday); if (ty != null) lbls.push({ y: ty, txt: String(Lk.L.lab).length > 18 ? String(Lk.L.lab).slice(0, 17) + '…' : String(Lk.L.lab), col: Lk.L.color || '' }); } // comparaison de plusieurs modèles seulement : le nom est écrit UNE seule fois, à l'horizontale, juste à GAUCHE de la ligne d'aujourd'hui, sur la valeur du jour (jamais à droite, jamais ailleurs sur la courbe) ; un seul modèle : aucun titre
+      // plus de nom écrit sur les courbes : la légende repliable (flèche en bas à droite) les remplace
       var pl = function (a) { return a.length > 1 ? '<polyline class="' + cls + '" points="' + a.map(function (q) { return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" style="' + stl + '" stroke-linejoin="round" stroke-linecap="round"/>' : ''; };
       out += pl(pp);
     });
@@ -318,7 +319,32 @@
     var gap = 1e9; for (var q = 1; q < rows.length; q++) gap = Math.min(gap, rows[q].x - rows[q - 1].x);
     var da = rows.length < 2 ? 1 : cl((gap - 6) / 6, 0, 1); // un point par pas de la fréquence (jour, semaine, période, année) ; trop serrés, ils s'estompent puis disparaissent, comme les étiquettes (jamais de chevauchement)
     if (da > 0 && !st.model) c.L2.forEach(function (Lk, k) { rows.forEach(function (r) { if (r.x < c.pL || r.x > c.xR) return; out += '<circle class="otDot" cx="' + r.x + '" cy="' + c.yS(r.v[k] || 0) + '" r="4" style="fill:' + esc(Lk.L.color || '') + '" opacity="' + da + '"/>'; }); });
+    legSync();
     return out;
+  }
+  // LÉGENDE REPLIABLE (Lignes, modèles de revenus) : une flèche sans cadre sous le tracé, à droite ; elle ouvre un panneau flottant par-dessus le tracé (une ligne par modèle, ou par source pour un seul modèle) ; un toucher n'importe où la referme sans rien déclencher d'autre
+  var legData = null, legOpen = false, legBtn = null, legPanel = null, legBound = false;
+  function legItems(c) {
+    var td = st.today, d = st.cross && st.cross.mod && st.cross.d != null ? st.cross.d : Math.max(0, Math.round(st.tr || 0)), un = revUnit(), out = [], L = revL();
+    if (L.length > 1) L.forEach(function (m, mi) { var r = m.donnees.revenu, lid = 'rm' + mi + '_' + (m.id || 'n'), col = '', v = RVU.total(r, r.scenarios[0], td + d, td, true) * rvF(); c.L2.forEach(function (Lk) { if (Lk.L.rvId === lid) col = Lk.L.color || ''; }); out.push({ nom: m.nom || tr('Modèle'), kind: 'activite', col: col, v: v, un: un }); });
+    else if (L.length) { var m0 = L[0], r0 = m0.donnees.revenu, sc = revM() ? revSc() : r0.scenarios[0]; sc.sources.forEach(function (x) { out.push({ nom: x.nom || revActNom(x), kind: revKind(x), col: revCol(x), v: RVU.valeur(r0, x, td + d, td) * rvF(), un: un }); }); }
+    return out;
+  }
+  function legHide() { if (legBtn) legBtn.classList.add('hidden'); if (legPanel) legPanel.classList.add('hidden'); }
+  function legClose() {
+    if (!legOpen) return; legOpen = false; if (legPanel) legPanel.classList.add('hidden'); if (legBtn) legBtn.firstChild.classList.remove('open');
+    document.removeEventListener('pointerdown', legDown, true);
+    var sw = function (e) { e.stopPropagation(); e.preventDefault(); document.removeEventListener('click', sw, true); }; document.addEventListener('click', sw, true); window.setTimeout(function () { document.removeEventListener('click', sw, true); }, 500); // le toucher qui ferme ne déclenche rien d'autre (ni son clic)
+  }
+  function legDown(e) { e.stopPropagation(); legClose(); }
+  function legOpenNow() { if (legOpen) return; legOpen = true; document.addEventListener('pointerdown', legDown, true); schedule(); }
+  function legSync() {
+    if (!plot) return; if (!legData || !legData.length) { legHide(); if (legOpen) legClose(); return; }
+    if (!legBtn) { legBtn = el('button', 'otLegBtn'); legBtn.type = 'button'; legBtn.setAttribute('aria-label', tr('Légende')); legBtn.appendChild(TMT.ui.chev(false)); legBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); }); legBtn.addEventListener('click', function () { if (legOpen) legClose(); else legOpenNow(); }); plot.appendChild(legBtn); legPanel = el('div', 'otLegPanel hidden'); legPanel.setAttribute('role', 'list'); plot.appendChild(legPanel); }
+    legBtn.classList.remove('hidden'); legBtn.style.top = Math.round(geo.Lc) + 'px'; legBtn.firstChild.classList.toggle('open', legOpen);
+    if (!legOpen) { legPanel.classList.add('hidden'); return; }
+    legPanel.textContent = ''; legData.forEach(function (it) { var row = el('div', 'otLegRow'); row.setAttribute('role', 'listitem'); row.appendChild(TMT.ui.pastille(it.kind, it.col)); row.appendChild(el('span', 'otLegNm', it.nom)); row.appendChild(el('span', 'otLegV', fmtA(it.v) + ' ' + it.un)); legPanel.appendChild(row); });
+    legPanel.classList.remove('hidden'); legPanel.style.bottom = Math.max(8, Math.round((plot.clientHeight || 0) - geo.Lc + 4)) + 'px';
   }
   var crBar = null, crKey = '';
   function crField(lab, val, set, fin, unit) { // champ du repère : la valeur se change ici, à cette période seulement
@@ -1064,6 +1090,7 @@
   }
   function revCol(x) { if (x.act == null) return REV_GRIS; var a = (st.allActs || []).filter(function (q) { return String(q.id) === String(x.act); })[0], col = (a && a.color) || 'var(--purple)';
     if (x.cat && a) { var L = revCats(x.act); if (L) L.forEach(function (p, i) { if (String(p.key) === String(x.cat) || (p.secteurs || []).some(function (s) { return String(s.key) === String(x.cat); })) col = (TMT.poleColor && TMT.poleColor(a.color, i)) || col; }); } return col; }
+  function revKind(x) { if (x.act == null || !x.cat) return 'activite'; var L = revCats(x.act), k = 'activite'; if (L) L.forEach(function (p) { if (String(p.key) === String(x.cat)) k = 'pole'; else if ((p.secteurs || []).some(function (s) { return String(s.key) === String(x.cat); })) k = 'secteur'; }); return k; } // niveau de la source : activité, pôle ou secteur
   function revStyle(L) { return (L.dash ? ';stroke-dasharray:' + L.dash : '') + (L.w ? ';stroke-width:' + L.w : '') + (L.op != null ? ';opacity:' + L.op : ''); }
   var TGK = 'tmtCiblesGraphique';
   function tgAll() { try { var a = JSON.parse(window.localStorage.getItem(TGK) || '[]'); return Array.isArray(a) ? a.filter(function (g) { return g && isFinite(g.montant); }) : []; } catch (e) { return []; } }
@@ -1233,7 +1260,7 @@
     var nom = function (x) { return x.nom || tr('Source'); };
     var qk = Object.keys(MQV), grp = null;
     mq.rows.slice().sort(function (a, b) { return mq.srcs.indexOf(a.x) - mq.srcs.indexOf(b.x); }).forEach(function (q) { // disposition « par source » : une ligne d'en-tête par source (pastille de sa couleur), puis ses variables avec leur badge V
-      if (q.x !== grp) { grp = q.x; var gr = el('div', 'scRow scGroup'), gc = el('span', 'scCell scName'), dt = el('i', 'otMqDot'); dt.style.background = revCol(q.x); gc.appendChild(dt); gc.appendChild(document.createTextNode(nom(q.x))); gr.appendChild(gc); tab.appendChild(gr); }
+      if (q.x !== grp) { grp = q.x; var gr = el('div', 'scRow scGroup'), gc = el('span', 'scCell scName'), dt = TMT.ui.pastille(revKind(q.x), revCol(q.x)); gc.appendChild(dt); gc.appendChild(document.createTextNode(nom(q.x))); gr.appendChild(gc); tab.appendChild(gr); }
       var row = el('div', 'scRow'), d = RVU.VARS[q.k];
       row.appendChild(TMT.scenarios.badge('V' + (qk.indexOf(q.k) + 1)));
       row.appendChild(el('span', 'scCell scName', tr(MQV[q.k][0]) + (MQV[q.k][1] ? ' (' + MQV[q.k][1] + ')' : '')));
@@ -1250,7 +1277,7 @@
     mq.rows.forEach(function (q) { if (Math.abs(q.apres - q.avant) < 1e-9) return; RVU.locPoser(r, q.x, mq.j, w, q.k, q.apres); var e = RVU.locDe(q.x, mq.j); if (e && q.man) e.man = 1; });
     st.mq = null; revTouch(true); revCommit(); closeSheet(); kick();
   }
-  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
+  if (TMT.revenuPanneau) TMT.revenuPanneau.init({ st: function () { return st; }, rv: rv, model: revM, data: revD, sc: revSc, src: revSrc, col: revCol, kind: revKind, cats: revCats, copy: revCopy, touch: revTouch, acts: function () { return st.allActs || []; }, today: function () { return st.today; }, span: function () { return Math.exp(st.ls); }, redo: function () { revPanel(); }, dirty: revDirty, hh: function () { return hh; } });
   function tPeriodes(fq) { return function (k) { var j = (k + 1) * 30.4375; return fq === 'J' ? j : fq === 'S' ? j / 7 : fq === 'P' ? j / 28 : fq === 'A' ? j / 365.25 : k + 1; }; } // t : périodes écoulées depuis le début (aujourd'hui) à ce point mensuel, dans l'unité de la fréquence du modèle (mois par défaut)
   // Un modèle ne dessine RIEN lui-même : modelInto() lui fait fournir ses séries (valeur par date, à la fréquence affichée) au tracé des courbes datées du graphique (axes, zoom, sélection, Lignes/Barres)
   function perLab() { return { J: tr('j'), S: tr('sem.'), P: tr('période'), A: tr('an') }[st.scale] || tr('sem.'); }

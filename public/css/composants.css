@@ -132,6 +132,10 @@
 /* Bascule texte repliable : libellé à gauche, flèche à droite (R21) */
 .cmpToggle { display: flex; align-items: center; width: 100%; text-align: left; }
 .cmpChev.open { transform: rotate(90deg); }
+/* Pastille de source (option C) : plein = activité, anneau = pôle, anneau pointillé = secteur ; la couleur arrive par --dot (nuance déjà définie dans l'app) */
+.cmpDot { display: inline-block; flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; background: var(--dot, var(--purple)); }
+.cmpDot--pole { background: none; border: 2px solid var(--dot, var(--purple)); }
+.cmpDot--secteur { background: none; border: 2px dotted var(--dot, var(--purple)); }
 
 /* Modifier ✎ (R15/R21) : icône fournie par TMT.ui.editIcon() */
 .cmpEdit {

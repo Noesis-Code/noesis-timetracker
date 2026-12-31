@@ -143,6 +143,8 @@
     couleurSync: function (aid, pk, label) { return colorMap ? colorMap(Number(aid), pk || null, label || null) : ''; },
     couleursReset: function () { colorCache = null; colorMap = null; },
     removeBtn: function (onClick, label) { return btn('cmpRemove', label || 'Retirer', onClick); },
+    // Pastille de source (30 déc. 2026, option C) : UNE définition (R29). activité = pastille pleine de sa couleur ; pôle = ANNEAU plein dans sa nuance attitrée ; secteur = anneau POINTILLÉ dans la nuance de son pôle. level : 'activite' | 'pole' | 'secteur'.
+    pastille: function (level, color) { var s = document.createElement('span'); s.className = 'cmpDot' + (level === 'pole' ? ' cmpDot--pole' : level === 'secteur' ? ' cmpDot--secteur' : ''); if (color) s.style.setProperty('--dot', color); s.setAttribute('aria-hidden', 'true'); return s; },
     heures: function (min) { if (min == null) return '—'; var t = Math.max(0, Math.round(min)), h = Math.floor(t / 60), r = t % 60; return h ? h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : '') : r + ' min'; }, // UN SEUL format d'heures NORMALES (« 6 h », « 2 h 30 », « 45 min »), jamais de décimales : colonne de droite de l'arbre ET détail par catégorie (R29)
     editBtn: function (onClick, label) { var b = btn('cmpEdit', label || 'Modifier', onClick); b.innerHTML = EDIT_SVG; return b; },
     addBtn: function (label, onClick) {

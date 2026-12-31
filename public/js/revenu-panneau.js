@@ -9,7 +9,7 @@
   function moisVal(j) { var d = new Date(j * DAY); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function moisJour(v) { var q = /^(\d{4})-(\d{2})$/.exec(v || ''); return q ? Math.floor(Date.UTC(+q[1], +q[2] - 1, 1) / DAY) : null; }
   function actNom(x) { if (x.act == null) return tr('Externe'); var a = A.acts().filter(function (q) { return String(q.id) === String(x.act); })[0]; return a ? a.name : tr('Activité'); }
-  function chip(txt, on, col) { var b = h('button', 'otRevChip', null); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (col) { var d = h('i', 'dot'); d.style.background = col; b.appendChild(d); } b.appendChild(document.createTextNode(txt)); return b; }
+  function chip(txt, on, col, kind) { var b = h('button', 'otRevChip', null); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (col) b.appendChild(TMT.ui.pastille(kind || 'activite', col)); b.appendChild(document.createTextNode(txt)); return b; }
   function retirer(label, fn) { var b = h('button', 'cmpRemove cmpRemove--corner'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
   function tableau(lignes) { // MÊME tableau que l'éditeur des modèles (.scTable / .scRow / .scCell) : Variable | Valeur, la valeur se modifie en place, au toucher ; aucun curseur
     var tab = h('div', 'scTable otRevTab'), hd = h('div', 'scRow scHeadRow');
@@ -35,7 +35,7 @@
     nm.addEventListener('change', function () { m.nom = nm.value.trim() || m.nom; A.touch(true); again(); });
     var nrow = h('div', 'otRevNameRow'), cp = h('button', 'cmpAdd cmpAddSquare', null); cp.type = 'button'; cp.setAttribute('aria-label', tr('Copier ce modèle')); cp.appendChild(h('b', null, '+')); cp.addEventListener('click', function () { A.copy(); });
     nrow.appendChild(nm); nrow.appendChild(cp); ed.appendChild(nrow);
-    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // ✕ de retrait sur chaque pastille quand il reste plusieurs sources
+    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // ✕ de retrait sur chaque pastille quand il reste plusieurs sources
     var add = chip('+ ' + tr('source'), false); add.classList.add('otRevAdd'); add.addEventListener('click', function () { formSource(root, sc, again); }); if (sc.sources.length < R().MAX_SRC) bar.appendChild(add);
     ed.appendChild(bar);
     if (!x) { ed.appendChild(h('p', 'otRevNote', tr('Aucune source : ajoutez-en une pour tracer la ligne.'))); root.appendChild(ed); return; }
