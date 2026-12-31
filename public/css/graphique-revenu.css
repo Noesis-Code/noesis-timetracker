@@ -9,6 +9,8 @@
 .otLegRow { display: flex; align-items: center; gap: 12px; min-height: 36px; color: var(--text); font-size: 14px; }
 .otLegNm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otLegV { flex: none; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.otRevSec { margin-bottom: 24px; pointer-events: none; }
+.otRevSecH { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--text); }
 .otRevRel { padding: 12px 0 0; }
 .otRevRelF { padding: 12px 16px; margin-top: 8px; border-radius: 12px; background: var(--glass-calm-bg); color: var(--text); }
 .otRevSum { margin: 0 0 8px; }

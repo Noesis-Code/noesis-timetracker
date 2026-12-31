@@ -919,7 +919,10 @@
   function pageEl(p) { return disc.mode === 'lib' ? (p ? disc.host : shBody) : (p === 1 ? disc.reg : disc.host); }
   function regFill() { // page Réglages (B) : le MÊME éditeur que la page de modification d'un modèle ; sans courbe choisie, une invitation
     var box = disc.reg.firstChild; revPanel();
-    if (!revM()) { box.classList.remove('hidden'); box.textContent = ''; box.appendChild(el('p', 'otNote', tr('Choisis une courbe sur le graphique : un seul modèle à la fois.'))); }
+    if (!revM() && revL().length > 1 && TMT.revenuPanneau) { // plusieurs modèles, aucune croix collée : une section par modèle, ses paramètres tels que dans la Bibliothèque (lecture seule ; pour modifier, choisir un seul modèle)
+      box.classList.remove('hidden'); box.textContent = '';
+      revL().forEach(function (m) { var sec = el('div', 'otRevSec'), hd = el('div', 'otRevSecH'), body = el('div'), s0 = m.donnees.revenu.scenarios[0].sources[0]; hd.appendChild(TMT.ui.pastille('activite', s0 ? revCol(s0) : REV_GRIS)); hd.appendChild(el('span', null, m.nom || tr('Modèle'))); sec.appendChild(hd); sec.appendChild(body); box.appendChild(sec); revOv = m; try { TMT.revenuPanneau.render(body); } finally { revOv = null; } });
+    } else if (!revM()) { box.classList.remove('hidden'); box.textContent = ''; box.appendChild(el('p', 'otNote', tr('Choisis une courbe sur le graphique : un seul modèle à la fois.'))); }
   }
   function regShow() { regFill(); if (revM()) { bibBar(mqOn() ? tr('Valider') : tr('Appliquer aux objectifs'), false, mqOn() ? mqValider : revApply, true); disc.reg.appendChild(bibBarEl); bibBarEl.classList.add('otRegBar'); bibN(true); disc.reg.appendChild(bibNEl); revBtn(); } } // page Réglages : contenu, « Enregistrer » et N appartiennent à la page ; posés AVANT le glissement pour arriver avec elle
   function discSet(p) {
@@ -1089,7 +1092,8 @@
   function revL() { return (st.model || []).filter(function (m) { return m.donnees && m.donnees.revenu; }); } // les modèles de revenu choisis dans la Bibliothèque
   function revAny() { return revL().length > 0; }
   function tgOn() { return revAny() || !!(st.model && st.model.length); } // cibles : tout modèle (de revenu ou ancien), unité = celle du modèle
-  function revM() { var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
+  var revOv = null; // page Réglages à plusieurs modèles : le modèle dont on dessine la section (lecture seule)
+  function revM() { if (revOv) return revOv; var l = revL(); return l.length === 1 && st.model.length === 1 ? l[0] : null; } // UN seul modèle choisi = on le modifie ; deux ou plus = comparaison (aucun bouton Détail / Comparer)
   function revUnit() { var l = revL(); if (!l.length && st.model && st.model[0]) return libU(st.model[0]); return l.length && l[0].donnees.revenu.unite === 'h' ? 'h' : '$'; }
   function revD() { var m = revM(); return m ? m.donnees.revenu : null; }
   function revSc() { var r = revD(); if (!r) return null; var v = rv(); v.sc = cl(v.sc, 0, r.scenarios.length - 1); return r.scenarios[v.sc]; }
