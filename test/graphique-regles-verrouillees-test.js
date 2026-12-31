@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const rd = (f) => fs.readFileSync(path.join(__dirname, '../public/' + f), 'utf8');
 const T = rd('js/objectifs-temps.js'), P = rd('js/revenu-panneau.js'), SC = rd('js/scenarios.js'), CSS = rd('css/graphique-revenu.css'), CMP = rd('js/composants.js'), CMPC = rd('css/composants.css');
 let failed = 0; const ok = (c, m) => { console.log((c ? '  ok  ' : '  ÉCHEC  ') + m); if (!c) failed++; };
-const i0 = T.indexOf("if (modAx()) { // AXE D'UN MODÈLE"), i1 = T.indexOf('} else\n    for (var y = ty0', i0), AX = i0 >= 0 && i1 > i0 ? T.slice(i0, i1) : '';
+const i0 = T.indexOf("if (uniAx()) { // AXE UNIQUE des dates"), i1 = T.indexOf('} else\n    for (var y = ty0', i0), AX = i0 >= 0 && i1 > i0 ? T.slice(i0, i1) : '';
 ok(AX.length > 200, 'axe des dates d’un modèle (Lignes) présent');
 // (a) axe Lignes
 ok(/var AXT = \{ J: 1, S: 7, P: 28, A: 365\.25 \}/.test(T), 'axe : un trait par unité (J 1 j, S 7 j, P 28 j, A 365,25 j)');
@@ -44,4 +44,5 @@ ok(!/dash: REV_TIRETS\[k % 4\], w: 2\.4/.test(T), 'courbes : aucun pointillé po
 ok(/function mqModelOf\(\)/.test(T) && /isCH\(\) && mqModelOf\(\) && st\.sheet !== 'n'/.test(T) && /\^rm\(\\d\+\)_/.test(T), 'Modifier : présent avec plusieurs modèles dès que la croix est collée à une courbe (le modèle de la courbe)');
 ok(/un = !!revM1\(\)/.test(T) && /st\.mqM = mqm/.test(T) && /st\.mqM = null; closeSheet\(\)/.test(T), 'Modifier à plusieurs modèles : seuls le modèle visé est édité et enregistré, les autres restent affichés et inchangés');
 ok(!/REV_TIRETS\[/.test(T) && !/dash: '2 3'/.test(T) && !/dash: '2 4', w: 1\.5/.test(T) && !/\.dash = \['', '6 4'/.test(T), 'pointillé : jamais pour distinguer un modèle, une source Externe, un total ou un ancien modèle (réservé aux secteurs)');
+ok(/function uniAx\(\) \{ return isCH\(\); \}/.test(T) && /uniAx\(\) \? \[2 \* \(AXT/.test(T) && /!st\.model && uniAx\(\) \? Math\.log\(\{ J: 35, S: 100, P: 380, A: 2900/.test(T), 'axe unique : la même règle (traits, nuances, inscriptions, bornes de zoom) pour l’analyse du Chrono sans modèle, Lignes et Barres ; ouverture lisible à chaque fréquence');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');
