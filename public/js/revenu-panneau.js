@@ -64,13 +64,15 @@
     c1.appendChild(bar);
     var lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite'), rch = recherche(lvl, A.unit(), function (c) { return sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }, function (c) { if (sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); });
     c1.appendChild(rch); root.appendChild(c1);
-    if (!x || !x.f) return;
-    var c2 = h('div', 'otRevPlain'), rl = h('div', 'otRevRelF', 'V1 × (1 + V4 / 100)^t × V2 − V3');
+    function corb() { if (A.peutSuppr && A.peutSuppr()) root.appendChild(TMT.scenarios.corbeille(function () { A.supprimer(); })); } // corbeille en bas, discrète, comme sur les anciens modèles
+    if (!x) { corb(); return; }
+    var c2 = h('div', 'otRevPlain'), rl = h('div', 'otRevRelF', x.f ? 'V1 × (1 + V4 / 100)^t × V2 − V3' : 'V1');
     c2.appendChild(h('p', 'otRevNote', tr('Relation de la source'))); c2.appendChild(rl); c2.appendChild(h('p', 'otRevNote', tr('Elle ne change jamais : seules les valeurs changent.')));
     c2.appendChild(h('p', 'otRevNote', tr('Variables de la source')));
+    if (!x.f) { var tp = h('div', 'scTable otRevTab'), hp = h('div', 'scRow scHeadRow'), rp = h('div', 'scRow'), np = h('span', 'scCell scName otRevNm'), cp = h('span', 'scCell scNum'); hp.appendChild(h('span', 'scCell scName', tr('Variable'))); hp.appendChild(h('span', 'scCell scNum scHead', tr('Valeur'))); tp.appendChild(hp); np.appendChild(h('span', null, tr('Points de la ligne'))); cp.textContent = '—'; rp.appendChild(TMT.scenarios.badge('V1')); rp.appendChild(np); rp.appendChild(cp); tp.appendChild(rp); c2.appendChild(tp); c2.appendChild(h('p', 'otRevNote', tr('Cette ligne se trace directement dans le graphique.'))); root.appendChild(c2); corb(); return; } // source tracée à la main : une variable, sa valeur se règle dans le graphique
     var d0 = R().varsDe(r, x); c2.appendChild(tableau(Object.keys(R().VARS).map(function (k) { return { k: k, val: d0[k], set: function (val, fin) { x.ov = x.ov || {}; x.ov[k] = val; A.touch(fin); if (fin) again(); } }; })));
     var tb = c2.lastChild; (x.eph || []).forEach(function (e) { var row = h('div', 'scRow'), c = h('span', 'scCell scNum'); row.appendChild(h('span', 'scCell scName otRevNm', tr('Éphémère') + ' · ' + (e.date || ''))); c.textContent = String(e.valeur == null ? '' : e.valeur).replace('.', ','); row.appendChild(c); tb.appendChild(row); }); // ligne « Éphémère · date » quand une variable a une date (aucune donnée actuelle n'en a)
-    root.appendChild(c2);
+    root.appendChild(c2); corb();
   }
   function formSource(root, sc, again) { // « + source » : un nom, une activité (ou Externe), points ou formule
     var A2 = A, f = h('div', 'otRevCard otRevForm'), nm = h('input'), sel = h('select'), tp = 'pts', segr = h('div', 'otRevSeg'), ok = h('button', 'otRevOkBtn', tr('Ajouter')), bts = [];
