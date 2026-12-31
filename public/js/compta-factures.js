@@ -15,7 +15,7 @@
   var AMOUNT_FILTERS = { recevoir: 1, retard: 1, apayer: 1 };
   var TAXES = [['tpstvq', 'TPS + TVQ'], ['tps', 'TPS seulement'], ['detaxe', 'Détaxé'], ['exonere', 'Exonéré']];
   var QUO_STATUS = [['envoyee', 'Envoyée'], ['acceptee', 'Acceptée'], ['refusee', 'Refusée']];
-  var F = { view: 'inv', filter: 'all', afilter: 'all', qfilter: 'all', q: '', sort: 'date', act: null, inv: [], ach: [], quo: [], cli: [], rec: 0, token: 0 };
+  var F = { view: 'inv', filter: 'all', afilter: 'all', qfilter: 'all', q: '', sort: 'date', act: null, inv: [], ach: [], quo: [], cli: [], rec: 0, loaded: false, token: 0 };
 
   function norm(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function matches(d, q, view) { // recherche par client ou numéro (sans accent ni casse)
@@ -36,12 +36,12 @@
 
   function render(box, a, opts) { // opts.openId : n'ouvre que le détail de cette facture (rapport du jour de l'Accueil), sans peindre la page
     var el = a.el, tr = a.tr, RO = !!(a.ro && a.ro()); // RO : invité comptable (T07), lecture seule : aucun bouton d'écriture (le serveur refuse de toute façon, 403 compta_lecture_seule)
-    if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.ach = []; F.quo = []; F.cli = []; F.rec = 0; }
+    if (F.act !== a.act()) { F.act = a.act(); F.inv = []; F.ach = []; F.quo = []; F.cli = []; F.rec = 0; F.loaded = false; }
     var tok = ++F.token;
     function url(p, extra) { return '/api/compta/' + p + '?activityId=' + encodeURIComponent(F.act) + (extra || ''); }
     function refresh() { // relit les trois listes puis repeint (la page garde ses données entre deux affichages)
       Promise.all([a.call('GET', url('factures')), a.call('GET', url('soumissions')), a.call('GET', url('clients')), a.call('GET', url('recurrentes')), a.call('GET', url('achats'))]).then(function (r) {
-        if (tok !== F.token || !box.isConnected) return; F.inv = r[0]; F.quo = r[1]; F.cli = r[2]; F.rec = r[3].length; F.ach = r[4]; paint();
+        if (tok !== F.token || !box.isConnected) return; F.inv = r[0]; F.quo = r[1]; F.cli = r[2]; F.rec = r[3].length; F.ach = r[4]; F.loaded = true; paint();
       }, function (e) { if (tok === F.token && box.isConnected) { box.textContent = ''; box.appendChild(el('p', 'msg comptaMsg', e.message)); } });
     }
     function done() { a.reload(); } // le journal et les chiffres ont pu changer : compta.js recharge, puis rappelle render
@@ -85,8 +85,13 @@
       m.body.appendChild(ls); m.body.appendChild(totals(d));
       if (d.notes) { var nt = el('p', 'comptaDetailSub'); nt.style.whiteSpace = 'pre-wrap'; nt.style.overflowWrap = 'anywhere'; nt.textContent = d.notes; m.body.appendChild(nt); }
       function run(p) { return p.then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; }); }
+      var more = el('div'), moreBtn = null; // actions rares d'une facture : repliées sous « Plus » (un seul bouton, même style que les autres actions secondaires)
+      more.style.display = 'none'; more.style.flexDirection = 'column'; more.style.gap = '8px';
+      moreBtn = btn('Plus', 'cmpBtnIdle', function () { var open = more.style.display === 'none'; more.style.display = open ? 'flex' : 'none'; moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); }); moreBtn.setAttribute('aria-expanded', 'false');
       if (!RO && isInv && d.status === 'brouillon') {
-        m.body.appendChild(btn('Émettre la facture', '', function () { run(a.call('POST', '/api/compta/factures/' + d.id + '/emettre', { activityId: F.act })); }));
+        m.body.appendChild(btn('Émettre la facture', '', function () { // un numéro est consommé : une confirmation d'une ligne avant d'émettre (analyse de simplicité, 31 déc. 2026)
+          TMT.ui.confirm(tr('Émettre cette facture ?') + '\n' + tr('Elle recevra son numéro et ne pourra plus être modifiée.'), { ok: tr('Émettre') }).then(function (ok) { if (ok) run(a.call('POST', '/api/compta/factures/' + d.id + '/emettre', { activityId: F.act })); });
+        }));
         m.body.appendChild(btn('Modifier', 'cmpBtnIdle', function () { m.close(); openEditor('inv', d); }));
       }
       if (!RO && isInv && d.status !== 'brouillon' && d.status !== 'annulee') { // envoi par courriel : geste explicite, après aperçu modifiable ; en premier, visible sans défiler (analyse de simplicité, 30 déc. 2026)
@@ -95,9 +100,9 @@
       }
       if (isInv && d.status !== 'brouillon' && d.status !== 'annulee' && TMT.comptaPaiements) TMT.comptaPaiements.block(m, d, { ro: RO, cancelled: false, minDate: d.date, payUrl: '/api/compta/factures/' + d.id + '/payer', msg: msg, run: run }); // T08 : Payé · Solde, paiements (annulables), « Enregistrer un paiement » (composant unique de compta.js)
       if (isInv && d.status !== 'brouillon' && d.status !== 'annulee') { var cnBox = el('div'); cnBox.style.display = 'flex'; cnBox.style.flexDirection = 'column'; cnBox.style.gap = '8px'; m.body.appendChild(cnBox); showNotes(d, cnBox, m, run); } // T09 : notes de crédit de la facture (rien d'affiché s'il n'y en a pas)
-      if (!RO && isInv && !d.currency && d.status !== 'brouillon' && d.status !== 'annulee' && d.status !== 'creditee') m.body.appendChild(btn('Note de crédit', 'cmpBtnIdle', function () { m.close(); openCredit(d); }));
+      if (!RO && isInv && !d.currency && d.status !== 'brouillon' && d.status !== 'annulee' && d.status !== 'creditee') more.appendChild(btn('Note de crédit', 'cmpBtnIdle', function () { m.close(); openCredit(d); }));
       if (!RO && isInv && (d.status === 'recevoir' || d.status === 'retard' || d.status === 'partielle')) {
-        m.body.appendChild(btn('Relance', 'cmpBtnIdle', function () { a.call('GET', url('factures/' + d.id + '/relance')).then(function (r) { m.close(); openReminder(r.text, d); }, function (er) { msg.textContent = er.message; }); }));
+        more.appendChild(btn('Relance', 'cmpBtnIdle', function () { a.call('GET', url('factures/' + d.id + '/relance')).then(function (r) { m.close(); openReminder(r.text, d); }, function (er) { msg.textContent = er.message; }); }));
       }
       if (!RO && !isInv && !d.invoiceId) {
         m.body.appendChild(seg(QUO_STATUS, function () { return d.stored; }, function (v) { run(a.call('POST', '/api/compta/soumissions/' + d.id + '/statut', { activityId: F.act, status: v })); }));
@@ -106,8 +111,9 @@
       }
       if (!isInv && d.invoiceId) m.body.appendChild(el('p', 'comptaDetailSub', tr('Déjà transformée en facture (brouillon ou émise).')));
       attachBlock(d, m); // T15 : pièce jointe (un fichier) ; jamais jointe au courriel ni à la page imprimable
-      m.body.appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
-      if (!RO && isInv && d.status !== 'annulee') m.body.appendChild(btn('Répéter cette facture', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
+      (isInv ? more : m.body).appendChild(btn('Aperçu / PDF', 'cmpBtnIdle', function () { pdf(isInv ? 'factures' : 'soumissions', d.id); }));
+      if (!RO && isInv && d.status !== 'annulee') more.appendChild(btn('Répéter cette facture', 'cmpBtnIdle', function () { m.close(); openRepeat(d); }));
+      if (isInv) { m.body.appendChild(moreBtn); m.body.appendChild(more); }
       m.body.appendChild(msg);
       if (!RO && isInv && d.status === 'brouillon') { // R4 : action rare, tout en bas, en rouge
         var del = btn('Supprimer le brouillon', 'cmpBtnDanger', function () {
@@ -357,10 +363,10 @@
     }
 
     // ----- Éditeur de facture / de soumission -----
-    function openEditor(kind, d) {
+    function openEditor(kind, d, pickId) {
       var isInv = kind === 'inv', clients = F.cli.filter(function (c) { return !c.archived || (d && d.clientId === c.id); });
       var D = d ? { clientId: d.clientId, date: d.date, dueDate: d.dueDate, taxMode: d.taxMode, notes: d.notes || '', currency: d.currency || '', rate: d.currency ? TMT.comptaDevises.rateText(d.rateMicro) : '', lines: d.lines.map(function (l) { return { description: l.description, qty: qtyText(l.qty), unit: (l.unit / 100).toFixed(2).replace('.', ',') }; }) }
-        : { clientId: clients.length ? clients[0].id : null, date: a.todayIso(), dueDate: a.addDays(a.todayIso(), 30), taxMode: 'tpstvq', notes: '', currency: '', rate: '', lines: [{ description: '', qty: '1', unit: '' }] };
+        : { clientId: pickId != null ? pickId : clients.length ? clients[0].id : null, date: a.todayIso(), dueDate: a.addDays(a.todayIso(), 30), taxMode: 'tpstvq', notes: '', currency: '', rate: '', lines: [{ description: '', qty: '1', unit: '' }] };
       var dv = TMT.comptaDevises, m = a.modal(d ? (isInv ? tr('Facture') + ' ' + tr('(brouillon)') : tr('Soumission') + ' ' + d.number) : tr(isInv ? 'Nouvelle facture' : 'Nouvelle soumission')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
       m.card.classList.add('comptaCardSaisie'); m.body.appendChild(b); m.body.appendChild(msg);
       var save = el('button', 'cmpBtn cmpBtnInactif', tr('Enregistrer')); save.type = 'button'; save.disabled = true;
@@ -382,7 +388,7 @@
       }
       function paint() {
         b.textContent = '';
-        if (!clients.length) { b.appendChild(el('p', 'comptaDetailSub', tr('Ajoutez d’abord un client.'))); b.appendChild(btn('Nouveau client', '', function () { m.close(); openClient(null); })); return; }
+        if (!clients.length) { b.appendChild(el('p', 'comptaDetailSub', tr('Ajoutez d’abord un client.'))); b.appendChild(btn('Nouveau client', '', function () { m.close(); openClient(null, function (c) { F.cli.push(c); openEditor(kind, d, c.id); }); })); return; } // le client créé est déjà choisi à la réouverture
         var cs = el('select'); clients.forEach(function (c) { var o = el('option', null, c.name); o.value = c.id; if (D.clientId === c.id) o.selected = true; cs.appendChild(o); });
         cs.addEventListener('change', function () { D.clientId = Number(cs.value); refresh(); }); b.appendChild(field('Client', cs));
         var di = dateInput(D.date), du = dateInput(D.dueDate);
@@ -476,7 +482,7 @@
     }
 
     // ----- Fiche client -----
-    function openClient(c) {
+    function openClient(c, onCreated) { // onCreated (facultatif) : rappelé avec le client créé, au lieu de revenir à la liste
       var C = { name: c ? c.name : '', address: c ? c.address : '', email: c ? c.email : '', taxNo: c ? c.taxNo : '' };
       var m = a.modal(c ? c.name : tr('Nouveau client')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
       m.body.appendChild(b); m.body.appendChild(msg);
@@ -498,7 +504,7 @@
       function saveIt(archived) {
         var body = { activityId: F.act, name: C.name.trim(), address: C.address.trim(), email: C.email.trim(), taxNo: C.taxNo.trim(), archived: archived };
         save.disabled = true;
-        a.call(c ? 'PUT' : 'POST', '/api/compta/clients' + (c ? '/' + c.id : ''), body).then(function () { m.close(); done(); }, function (er) { msg.textContent = er.message; save.disabled = false; });
+        a.call(c ? 'PUT' : 'POST', '/api/compta/clients' + (c ? '/' + c.id : ''), body).then(function (nc) { m.close(); if (!c && onCreated && nc && nc.id != null) onCreated(nc); else done(); }, function (er) { msg.textContent = er.message; save.disabled = false; });
       }
       save.addEventListener('click', function () { saveIt(c ? c.archived : false); });
     }
@@ -525,6 +531,14 @@
     function paint() {
       box.textContent = '';
       var vs = el('div', 'comptaFiltersScroll'); vs.appendChild(seg(VIEWS, function () { return F.view; }, function (v) { F.view = v; paint(); })); box.appendChild(vs); // quatre vues : même rangée défilante que les puces, « Soumissions » n'est plus coupé
+      var addDef = F.view === 'inv' ? ['Nouvelle facture', function () { openEditor('inv', null); }] : F.view === 'ach' ? ['Nouvelle facture à payer', function () { a.openForm({ payable: true }); }] : F.view === 'quo' ? ['Nouvelle soumission', function () { openEditor('quo', null); }] : ['Nouveau client', function () { openClient(null); }];
+      if (F.loaded && !F[F.view].length) { // rien dans cette vue : ni puces, ni recherche, ni tri ; une phrase et UN bouton (analyse de simplicité, 31 déc. 2026)
+        box.appendChild(el('p', 'comptaEmpty', tr(F.view === 'inv' ? 'Aucune facture pour l’instant. Créez la première pour la suivre jusqu’au paiement.' : F.view === 'ach' ? 'Aucune facture à payer. Ajoutez celles de vos fournisseurs pour ne rien oublier.' : F.view === 'quo' ? 'Aucune soumission. Proposez un prix à un client, puis transformez-la en facture.' : 'Aucun client. Ajoutez-en un pour le facturer en quelques gestes.')));
+        if (!RO) box.appendChild(TMT.ui.addBtn(tr(addDef[0]), addDef[1]));
+        if (!RO && F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions légales restent réglables avant la première facture
+        if (!RO && F.view === 'inv') box.appendChild(btn('Courriel et signature', 'cmpBtnIdle', openMailSettings));
+        return;
+      }
       if (F.view !== 'cli') {
         var isInv = F.view === 'inv', isAch = F.view === 'ach', defs = isInv ? INV_FILTERS : isAch ? ACH_FILTERS : QUO_FILTERS, all = F[F.view];
         var chips = defs.map(function (o) {
@@ -547,8 +561,7 @@
         var sf = el('div', 'comptaField'); sf.appendChild(so); tools.appendChild(sf);
       }
       box.appendChild(tools);
-      var add = F.view === 'inv' ? ['Nouvelle facture', function () { openEditor('inv', null); }] : F.view === 'ach' ? ['Nouvelle facture à payer', function () { a.openForm({ payable: true }); }] : F.view === 'quo' ? ['Nouvelle soumission', function () { openEditor('quo', null); }] : ['Nouveau client', function () { openClient(null); }];
-      if (!RO) box.appendChild(TMT.ui.addBtn(tr(add[0]), add[1]));
+      if (!RO) box.appendChild(TMT.ui.addBtn(tr(addDef[0]), addDef[1]));
       if (!RO && F.view === 'inv') box.appendChild(btn('Facture à partir du temps', 'cmpBtnIdle', openTime)); // T12 : brouillon prérempli avec les heures du chrono
       list = el('div'); box.appendChild(list); paintList();
       if (!RO && F.view !== 'ach') box.appendChild(btn('Mes mentions', 'cmpBtnIdle', openBiz)); // les mentions figurent sur les PDF de vente : inutiles pour les achats
