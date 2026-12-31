@@ -471,7 +471,7 @@
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd, ng: ng, yb: ybn };
     function pos(t) { return pL + Lm - (trr - t) * Lm / span; }
     function yS(c) { return y0 - yo - ybn - c * ppd; }
-    var instX = pos(INST), tx0 = pos(0);
+    var instX = pos(INST), tx0 = pos(0), aujSans = !!st.model; /* règle d'Émilien : ligne « aujourd'hui » et grisé seulement quand un modèle a À LA FOIS du passé réel et une prévision ; aucun modèle n'a de passé réel pour l'instant (courbes projetées seulement) : ni ligne ni grisé */
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
       '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + Math.max(1, tx0 + 60) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="' + lerp(.08, 1, ana) + '"/></filter>' + // avant aujourd'hui : grisé en Prévision, en couleurs en Analyse
@@ -613,7 +613,7 @@
     });
     if (CH) s += chronoPaint({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
     // Avant aujourd'hui : traits et couleurs très grisés (clip gauche), après : couleurs pleines (clip droit).
-    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (tx0 < W + 60 && ana < 1 ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 ? '<g clip-path="url(#otCL)"' + (ana < .999 ? ' filter="url(#otGry)"' : '') + '><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
+    o += '<defs><g id="otCnt">' + s + '</g></defs><g clip-path="url(#otCp)">' + (aujSans ? '<use href="#otCnt"/>' : '') + (tx0 < W + 60 && ana < 1 && !aujSans ? '<g clip-path="url(#otCR)" filter="url(#otGryF)" opacity="' + (1 - Math.max(0, ana * 2 - 1)) + '"><use href="#otCnt"/></g>' : '') + (tx0 > -60 && !aujSans ? '<g clip-path="url(#otCL)"' + (ana < .999 && !aujSans ? ' filter="url(#otGry)"' : '') + '><use href="#otCnt"/></g>' : '') + '</g>'; // une moitié entièrement hors écran n'est pas dessinée (le futur disparaît tout à fait en Analyse)
     // Étiquettes de valeur au bord droit : pointillé coloré (ligne finie) + valeur encadrée, décalées de 18 px, effacées si la ligne sort du cadre.
     if (pw > .02 && pd && !CH) {
       var tg = [], unit2 = pd.unite ? ' ' + esc(pd.unite) : '';
@@ -631,7 +631,7 @@
         o += '<g opacity="' + (pw * g2.va) + '"><rect class="otTagBg" x="' + (xR + 3) + '" y="' + (g2.ty - 8) + '" width="46" height="16" rx="4" style="stroke:' + c + '" stroke-width="1.2"/><text x="' + (xR + 26) + '" y="' + (g2.ty + 3.5) + '" style="fill:' + c + '" font-size="10" text-anchor="middle">' + fmt(g2.val) + unit2 + '</text></g>';
       });
     }
-    if (tx0 > pL && tx0 < xR) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
+    if (tx0 > pL && tx0 < xR && !aujSans) o += '<line class="otToday" x1="' + tx0 + '" y1="4" x2="' + tx0 + '" y2="' + Lc + '" stroke-width="1" stroke-dasharray="2 4"/>'; // pointillé « aujourd'hui », au-dessus des couches
     if (CH) o += chronoOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span });
     if (CH && tgOn() && st.cstyle !== 'B') o += revOverlay({ L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, yT: yTop, span: span, tr: trr, c: { L2: L2, pos: pos, yS: yS, W: W, pL: pL, xR: xR, Lc: Lc, pxD: Lm / span }, hs: Math.max(8, Math.min(44, pxD * (st.scale === 'J' ? (pxD > 12 ? 1 : 30.4) : 28))) });
     if (st.cross && !CH) { // réticule : deux traits pointillés (les pointillés de l'app), date exacte (au jour près) sur l'axe du bas, valeur sur l'axe de droite

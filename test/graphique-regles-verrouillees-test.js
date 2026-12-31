@@ -36,4 +36,6 @@ ok(/function corb\(\)/.test(P) && /TMT\.scenarios\.corbeille/.test(P) && /functi
 ok(/Points de la ligne/.test(P) && /x\.f \? 'V1 ×/.test(P), 'Paramètres : tableau des variables aussi pour une source tracée à la main (pas de modèle sans tableau)');
 ok(/function fmtY\(v, u\)/.test(T) && /replace\(\/\\s\*\\\/\\s\*\.\*\$\//.test(T), 'ordonnées : jamais la fréquence dans l\u2019étiquette (« 8 M$ », pas « / période »)');
 ok(/\[1e9, 'G'\]/.test(T) && /\[1e6, 'M'\]/.test(T) && /\[1e3, 'k'\]/.test(T) && /fmtY\(v, unit\)/.test(T), 'ordonnées : abréviations k, M, G (au plus 1 décimale), axe branché sur fmtY');
+ok(/aujSans = !!st\.model/.test(T) && /!aujSans\) o \+= '<line class="otToday"/.test(T) && /ana < \.999 && !aujSans/.test(T), 'aujourd\u2019hui : aucune ligne ni grisé pour un modèle sans passé réel (analyse seule / prévision seule)');
+ok(!/otLegV/.test(T) && /color: var\(--text\); display: flex/.test(CSS) && /rN\.left \+ rN\.width \/ 2/.test(T), 'légende : flèche blanche centrée sur le N, aucune valeur dans la légende');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');
