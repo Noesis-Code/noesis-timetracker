@@ -195,7 +195,6 @@
     body.appendChild(section(tr('Modules')));
     var mods = el('div', 'capList capReglMods');
     mods.appendChild(C().toggle(tr('Capital'), capOn(), function (v) { setModule('capitale', v); }).row);
-    if (S.tradeAvail) mods.appendChild(C().toggle(tr('Trade'), !!S.mods.trade2, function (v) { setModule('trade2', v); }).row);
     body.appendChild(mods);
     if (S.msg) body.appendChild(el('p', 'msg capReglMsg', S.msg));
     if (capOn() && S.prefs) {
