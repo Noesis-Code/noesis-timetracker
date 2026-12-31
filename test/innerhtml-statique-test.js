@@ -27,6 +27,9 @@ const REVIEWED = [
   [/^folderRemoveId === f\.id \? /, 'test de comparaison ; ses branches sont des littéraux et des appels déjà relevés'],
   [/^info \? '<b>'$|^'<b>'$/, 'littéral'],
   [/^\/\/ /, 'commentaire pris à tort pour un opérande'],
+  [/^ico$/, 'TMT.ui.meta : SVG constant du code (symboles catégorie, unité, fréquence), jamais une saisie'],
+  [/^ic\.outerHTML\.split\('tabAiHole'\)/, 'copie du SVG constant de l\'icône N de la barre'],
+  [/^revMini\(/, 'petit tracé SVG d\'un modèle : chemin numérique calculé, couleur échappée par esc (relu, objectifs-temps.js revMini)'],
 ];
 const sites = scanAll();
 assert(sites.length > 150, 'le relevé voit les insertions HTML (' + sites.length + ' trouvées)');
