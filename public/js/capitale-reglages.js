@@ -1,7 +1,7 @@
-/* Capitale, lot 5 « Réglages » (22 déc. 2026) : ligne « Capitale » de Réglages > Paramètres (images 25 à 31 de docs/produit/capitale-visuels/).
- *  - Modules : deux interrupteurs INDÉPENDANTS, « Capitale » et « Trade » (Trade n'est proposé qu'aux comptes autorisés ; éteint, rien n'est supprimé).
- *  - Capitale allumé : « Activités rémunératrices » en lecture seule (taux par heure, TIP), Partage, puis « Paramétrage avancé » (fermé par défaut) : activités rémunératrices (choisir l'activité,
- *    puis le pop-up du lot 1), devise par activité, pourboires, visibilité du revenu, arrondi des heures, période affichée, définition du quart, et à la FIN « Lier Capitale et Trade à une activité » + couleur.
+/* Capitale, lot 5 « Réglages » (22 déc. 2026) : ligne « Capital » de Réglages > Paramètres (images 25 à 31 de docs/produit/capitale-visuels/).
+ *  - Modules : deux interrupteurs INDÉPENDANTS, « Capital » et « Trade » (Trade n'est proposé qu'aux comptes autorisés ; éteint, rien n'est supprimé).
+ *  - Capital allumé : « Activités rémunératrices » en lecture seule (taux par heure, TIP), Partage, puis « Paramétrage avancé » (fermé par défaut) : activités rémunératrices (choisir l'activité,
+ *    puis le pop-up du lot 1), devise par activité, pourboires, visibilité du revenu, arrondi des heures, période affichée, définition du quart, et à la FIN « Lier Capital et Trade à une activité » + couleur.
  *  - Les réglages Trade (Courtier, Sécurité…) n'existent pas encore côté interface : rien n'est inventé ici (voir le compte rendu du lot).
  * Serveur : /api/capitale/prefs et /api/capitale/activities (server/lib/capitale-reglages.js, capitale.js). Teinte des anneaux : variable CSS --cap-tint sur <html> (violet par défaut).
  * Composants communs : TMT.capitale (modal, toggle, money, tip, call, openSettings), TMT.ui (chev, dockEnregistrer R50), .cmpSeg, .cmpBlockTitle, .cmpSepRow, .cmpGlass, .toggleSwitch.
@@ -20,7 +20,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function pid() { var p = typeof TMT.getProfile === 'function' ? TMT.getProfile() : null; return p && p.id; }
   function acts() { return ((TMT.getActivitiesCache && TMT.getActivitiesCache()) || []).filter(function (a) { return a && a.active !== false; }); }
-  function actById(id) { var l = acts(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function actById(id) { var l = acts(); for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i]; return null; } // ids numériques côté activités, textes côté Capital : comparés en texte (le nom restait vide)
   function capOn() { return !S.mods || S.mods.capitale !== false; }
   function curLabel(code) { for (var i = 0; i < CURS.length; i++) if (CURS[i][0] === code) return CURS[i][1]; return '$ CA'; }
 
@@ -177,9 +177,9 @@
     [['week', tr('Semaine')], ['month', tr('Mois')], ['year', tr('Année')]].forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; if (o[0] === p.period) op.selected = true; sel.appendChild(op); });
     sel.addEventListener('change', function () { save({ period: sel.value }); }); per.appendChild(sel); rows.appendChild(per);
     rows.appendChild(segment(tr('Définition du quart'), [['punch', tr('Punch à punch')], ['day', tr('Journée')]], p.shiftDef, function (v) { save({ shiftDef: v }); }));
-    // tout à la fin : lier Capitale et Trade à une activité, puis la couleur (seulement si Capitale n'est lié à aucune activité)
-    rows.appendChild(el('p', 'capReglLinkTitle', tr('Lier Capitale et Trade à une activité')));
-    rows.appendChild(rowBtn(tr('Capitale'), linkedLabel(p.capitaleActivityId), function () { linkModal('capitaleActivityId', tr('Capitale')); }));
+    // tout à la fin : lier Capital et Trade à une activité, puis la couleur (seulement si Capitale n'est lié à aucune activité)
+    rows.appendChild(el('p', 'capReglLinkTitle', tr('Lier Capital et Trade à une activité')));
+    rows.appendChild(rowBtn(tr('Capital'), linkedLabel(p.capitaleActivityId), function () { linkModal('capitaleActivityId', tr('Capital')); }));
     if (S.mods && S.mods.trade2) rows.appendChild(rowBtn(tr('Trade'), linkedLabel(p.tradeActivityId), function () { linkModal('tradeActivityId', tr('Trade')); }));
     if (!p.capitaleActivityId) {
       var cur = COLORS.filter(function (c) { return c[0] === (p.color || ''); })[0] || COLORS[0], v = el('span', 'capReglColorVal');
@@ -194,7 +194,7 @@
     if (!S.mods) { body.appendChild(el('p', 'msg capReglMsg', S.msg || tr(S.loading ? 'Chargement…' : ''))); return; }
     body.appendChild(section(tr('Modules')));
     var mods = el('div', 'capList capReglMods');
-    mods.appendChild(C().toggle(tr('Capitale'), capOn(), function (v) { setModule('capitale', v); }).row);
+    mods.appendChild(C().toggle(tr('Capital'), capOn(), function (v) { setModule('capitale', v); }).row);
     if (S.tradeAvail) mods.appendChild(C().toggle(tr('Trade'), !!S.mods.trade2, function (v) { setModule('trade2', v); }).row);
     body.appendChild(mods);
     if (S.msg) body.appendChild(el('p', 'msg capReglMsg', S.msg));
@@ -204,7 +204,6 @@
       if (list.length) { var box = el('div', 'capList'); list.forEach(function (s) { box.appendChild(actLine(s)); }); card.appendChild(box); }
       else card.appendChild(el('p', 'capLight capReglEmpty', tr('Aucune activité rémunératrice pour l’instant.')));
       body.appendChild(card);
-      body.appendChild(el('p', 'capLight capReglFoot', tr('Les activités se créent dans les Réglages de l’app.')));
       body.appendChild(section(tr('Partage')));
       var sh = el('button', 'cmpGlass capReglCard capReglShare'); sh.type = 'button';
       var txt = el('span', 'capReglShareTxt'); txt.appendChild(el('b', null, tr('Partage'))); txt.appendChild(el('span', 'capLight', S.shares + ' ' + tr(S.shares > 1 ? 'personnes' : 'personne')));

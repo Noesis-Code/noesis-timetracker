@@ -8,6 +8,7 @@
 .capRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; width: 100%; box-sizing: border-box; font-size: 15px; color: var(--text); }
 .capLight { font-size: 13px; color: var(--text-light); }
 .capRow > .capLight { font-size: 15px; }
+.capRateBox { display: inline-flex; align-items: center; gap: 4px; }
 :root:root:root .capInput { width: 96px; min-height: 44px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: right; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .capModeBox:empty { display: none; }
 .capModeBox { padding: 4px 0; }

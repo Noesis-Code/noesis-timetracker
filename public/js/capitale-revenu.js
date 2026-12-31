@@ -116,23 +116,27 @@
       li.appendChild(dot); li.appendChild(el('span', 'capRevLegName', a.name)); li.appendChild(el('b', 'capRevLegAmt', m.money(a.totalCents, b.currency))); leg.appendChild(li);
     });
     card.appendChild(leg); sec.appendChild(card);
-    if ((b.shifts || nver) && b.status === 'provisional') sec.appendChild(el('p', 'capRevNote', tr(b.shifts ? 'Montants provisoires jusqu’à la validation de la paie.' : 'Montants provisoires jusqu’à la répartition des versements.')));
-    else if (b.paidOn) { var pp = parts(b.paidOn); sec.appendChild(el('p', 'capRevNote', tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) + ' ' + tr('validée : montants confirmés.'))); } // 37
-    sec.appendChild(el('p', 'cmpBlockTitle capRevDetailTitle', tr('Détail')));
-    var det = el('div', 'capRevDetail');
+    if (b.paidOn && !((b.shifts || nver) && b.status === 'provisional')) { var pp = parts(b.paidOn); sec.appendChild(el('p', 'capRevNote', tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) + ' ' + tr('validée : montants confirmés.'))); } // 37 ; « provisoire » n'est dit qu'une fois, dans l'anneau
+    var more = el('button', 'capRevHist cmpGlass'); more.type = 'button'; more.appendChild(el('b', null, tr('Détail'))); more.appendChild(el('span', 'capRevChev', '›'));
+    more.addEventListener('click', function () { openDetail(d, b); }); sec.appendChild(more);
+    return sec;
+  }
+  // Détail du revenu (heures, pourboires, congés, impôts…) : une seule ligne « Détail › » sous l'anneau l'ouvre (analyse de simplicité, 31 déc. 2026).
+  function openDetail(d, b) {
+    var m = d.revenueVisible === false ? Object.assign({}, C(), { money: function () { return '••••'; } }) : C(), nver = (b.versements || []).length;
+    var w = C().modal(tr('Détail') + (d.blocks.length > 1 ? ' · ' + b.currency : ''), null), det = el('div', 'capRevDetail');
     if (b.shifts || !nver) det.appendChild(detailRow(tr('Heures payées'), false, m.dur(b.durationSeconds), m.money(b.wageCents, b.currency)));
-    if (b.tipsOn) det.appendChild(detailRow(tr('Pourboires'), true, m.money(b.tipCents, b.currency), b.tipPerHourCents ? m.money(b.tipPerHourCents, b.currency).replace(/\u00a0(\S+)$/, '\u00a0$1/h') : ''));
+    if (b.tipsOn) det.appendChild(detailRow(tr('Pourboires'), false, m.money(b.tipCents, b.currency), b.tipPerHourCents ? m.money(b.tipPerHourCents, b.currency).replace(/\u00a0(\S+)$/, '\u00a0$1/h') : ''));
     if (b.extraOn) det.appendChild(detailRow(tr('Montant exceptionnel'), false, m.money(b.extraCents, b.currency), ''));
     if (b.overtimeCents > 0) det.appendChild(detailRow(tr('Heures supplémentaires'), false, m.money(b.overtimeCents, b.currency), '')); // lot 6 : réglages Salarié
     if (b.vacationCents > 0) det.appendChild(detailRow(tr('Congés payés'), false, m.money(b.vacationCents, b.currency), ''));
     (b.versementsByForm || []).forEach(function (f) { det.appendChild(detailRow(tr(f.label), false, m.money(f.cents, b.currency), f.count > 1 ? f.count + ' ' + tr('versements') : '')); }); // lot 8 : une ligne par forme
-    if (b.hasDeductions) { // lot 6 : brut, retenues, net (retenues saisies par l'utilisateur)
-      det.appendChild(detailRow(tr('Brut'), false, m.money(b.grossCents, b.currency), ''));
-      det.appendChild(detailRow(tr('Retenues'), false, '−' + m.money(b.deductionsCents, b.currency), ''));
-      det.appendChild(detailRow(tr('Net'), false, m.money(b.netCents, b.currency), ''));
+    if (b.hasDeductions) { // lot 6 : avant impôts, impôts et cotisations, dans votre poche (retenues saisies par l'utilisateur)
+      det.appendChild(detailRow(tr('Avant impôts'), false, m.money(b.grossCents, b.currency), ''));
+      det.appendChild(detailRow(tr('Impôts et cotisations'), false, '−' + m.money(b.deductionsCents, b.currency), ''));
+      det.appendChild(detailRow(tr('Dans votre poche'), false, m.money(b.netCents, b.currency), ''));
     }
-    sec.appendChild(det);
-    return sec;
+    w.body.appendChild(det);
   }
   // Lot 6 : estimation de la prochaine paie (heures déjà faites x taux, pourboires, congés, puis retenues), calculée par le serveur ; jamais présentée comme définitive.
   function forecast(d) {
@@ -141,7 +145,7 @@
     d.forecast.forEach(function (f) {
       var pp = parts(f.payDate), when = pp.d + ' ' + tr(MONTHS_SHORT[pp.m]);
       det.appendChild(detailRow(tr('Prochaine paie estimée') + (d.forecast.length > 1 ? ' · ' + f.name : ''), false, m.money(f.hasDeductions ? f.netCents : f.grossCents, f.currency),
-        when + ' · ' + tr(f.hasDeductions ? 'net' : 'brut')));
+        when + ' · ' + tr(f.hasDeductions ? 'dans votre poche' : 'avant impôts')));
     });
     sec.appendChild(det);
     sec.appendChild(el('p', 'capRevNote', tr('Estimation d’après les heures déjà faites : le montant définitif dépend de votre paie.')));
@@ -169,17 +173,6 @@
       if (!H.data) { b.appendChild(el('p', 'msg comptaMsg', tr('Chargement…'))); return; }
       var d = H.data, mon = d.revenueVisible === false ? Object.assign({}, K, { money: function () { return '••••'; } }) : K;
       b.appendChild(header(d, H, ops));
-      d.totals.forEach(function (t, i) { // un bloc par devise (jamais d'addition de devises)
-        var card = el('div', 'capRevCard cmpGlass'), top = el('div', 'capRevCardTop');
-        top.appendChild(el('p', 'cmpBlockTitle', tr('Total') + (i ? ' · ' + t.currency : '')));
-        if (i === 0) top.appendChild(TMT.ui.dotsMenu(tr('Période'), GRANS.map(function (g) { return { label: tr(g[1]), onClick: function () { H.gran = g[0]; var today = isoOf(new Date()); H.ref = d.range.from <= today && today <= d.range.to ? today : d.range.from; hload(); } }; })));
-        card.appendChild(top);
-        var det = el('div', 'capRevDetail');
-        det.appendChild(detailRow(tr('Heures payées'), false, mon.dur(t.durationSeconds), ''));
-        det.appendChild(detailRow(tr('Pourboires'), true, mon.money(t.tipCents, t.currency), ''));
-        det.appendChild(detailRow(tr('Montant'), false, mon.money(t.totalCents, t.currency), ''));
-        card.appendChild(det); b.appendChild(card);
-      });
       if (!d.shifts.length) { b.appendChild(el('p', 'comptaEmpty', tr('Aucun quart rémunéré sur cette période.'))); return; }
       var list = null, day = '';
       d.shifts.forEach(function (s) {
@@ -200,20 +193,20 @@
     var K = C(), w = K.modal(dayWord(s.date) + ' · ' + s.activityName, null), money = function (c) { return mon.money(c, s.currency); };
     w.card.classList.add('capShift');
     w.body.appendChild(el('p', 'capTotal', money(s.hasDeductions ? s.netCents : s.grossCents)));
-    w.body.appendChild(el('p', 'capLine capCenter', mon.dur(s.durationSeconds) + ' · ' + tr(s.hasDeductions ? 'net' : 'brut')));
+    w.body.appendChild(el('p', 'capLine capCenter', mon.dur(s.durationSeconds) + ' · ' + tr(s.hasDeductions ? 'dans votre poche' : 'avant impôts')));
     var det = el('div', 'capRevDetail');
     det.appendChild(detailRow(tr('Horaire'), false, hm(s.startTime) + ' – ' + hm(s.endTime), ''));
     det.appendChild(detailRow(tr('Heures payées'), false, mon.dur(s.durationSeconds), ''));
     det.appendChild(detailRow(tr('Taux'), false, money(s.hourlyCents) + '/h', s.wageManual ? tr('Corrigé à la main') : ''));
     det.appendChild(detailRow(tr('Salaire'), false, money(s.wageCents), ''));
     if (s.overtimeCents > 0) det.appendChild(detailRow(tr('Heures supplémentaires'), false, money(s.overtimeCents), ''));
-    if (s.tipCents > 0) det.appendChild(detailRow(tr('Pourboires'), true, money(s.tipCents), ''));
+    if (s.tipCents > 0) det.appendChild(detailRow(tr('Pourboires'), false, money(s.tipCents), ''));
     if (s.extraCents > 0) det.appendChild(detailRow(tr('Montant exceptionnel'), false, money(s.extraCents), ''));
     if (s.vacationCents > 0) det.appendChild(detailRow(tr('Congés payés'), false, money(s.vacationCents), ''));
     if (s.hasDeductions) {
-      det.appendChild(detailRow(tr('Brut'), false, money(s.grossCents), ''));
+      det.appendChild(detailRow(tr('Avant impôts'), false, money(s.grossCents), ''));
       s.deductions.forEach(function (r) { det.appendChild(detailRow(r.name, false, '−' + money(r.cents), '')); });
-      det.appendChild(detailRow(tr('Net'), false, money(s.netCents), ''));
+      det.appendChild(detailRow(tr('Dans votre poche'), false, money(s.netCents), ''));
     }
     var pp = s.paidOn ? parts(s.paidOn) : null;
     det.appendChild(detailRow(tr('Statut'), false, tr(s.status === 'confirmed' ? 'confirmé' : 'provisoire'), pp ? tr('Paie du') + ' ' + pp.d + ' ' + tr(MONTHS_SHORT[pp.m]) : ''));
