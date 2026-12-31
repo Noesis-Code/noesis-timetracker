@@ -1,0 +1,25 @@
+// Variables et relation d'une source (activité, pôle, secteur) : écriture, lecture, isolation, retrait sans suppression. Usage : node test/source-variables-test.js
+process.env.NOESIS_DATA_DIR = require('./lib/tmpdir').mkTmp('tmt-srcvars-');
+process.env.RAILWAY_ENVIRONMENT_NAME = 'staging';
+const db = require('../server/db');
+require('../server/lib/seed-staging').seedStagingData(db);
+const S = require('../server/lib/source-variables');
+let failed = 0;
+const ok = (c, l) => { if (c) console.log('  ok  ' + l); else { failed += 1; console.log('  FAIL ' + l); } };
+const e = (f) => { try { f(); return null; } catch (x) { return x.statusCode; } };
+const users = db.prepare('SELECT id FROM users LIMIT 2').all(), A = users[0].id, B = users[1].id;
+const act = db.prepare('SELECT activityId FROM activity_members WHERE userId = ? LIMIT 1').get(A).activityId, actB = db.prepare('SELECT activityId FROM activity_members WHERE userId = ? AND activityId NOT IN (SELECT activityId FROM activity_members WHERE userId = ?) LIMIT 1').get(B, A);
+const r1 = S.ecrire(A, { activityId: act, cat: 'pole1', variables: [{ nom: 'Clients', unite: 'pers.', valeur: 30 }, { nom: 'Prix', unite: '$', valeur: 25 }, { nom: 'Bonus', unite: 'pers.', valeur: 100, ephemere: true, date: '2027-03-12' }], relation: { formule: 'V1 × V2', unite: '$' }, uniteModele: '$' });
+ok(r1.variables.length === 3 && r1.relation.formule === 'V1 × V2' && r1.variables[2].ephemere && r1.variables[2].date === '2027-03-12', 'écriture puis lecture : 3 variables (une éphémère datée) et la relation');
+ok(S.lire(A, { activityId: act, cat: 'pole1' }).variables.length === 3 && S.lire(A, { activityId: act, cat: '' }).variables.length === 0, 'chaque source (activité, pôle, secteur) a les siennes');
+ok(e(() => S.ecrire(A, { activityId: act, cat: 'pole1', variables: [{ nom: 'a', valeur: 1 }], relation: { formule: 'V1 × V2', unite: '$' } })) === 400, 'relation qui cite une variable absente refusée');
+ok(e(() => S.ecrire(A, { activityId: act, cat: 'pole1', variables: [{ nom: 'a', valeur: 1 }], relation: { formule: 'V1', unite: 'h' }, uniteModele: '$' })) === 400, 'relation dont le résultat n\'est pas dans l\'unité du modèle refusée');
+ok(e(() => S.ecrire(A, { activityId: act, cat: 'x', variables: [{ nom: 'a', valeur: 1, ephemere: true }] })) === 400, 'éphémère sans date refusée');
+ok(e(() => S.ecrire(A, { activityId: act, cat: 'x', variables: [{ nom: 'a', valeur: 1 }], relation: { formule: 'alert(1)', unite: '$' } })) === 400, 'relation avec des caractères étrangers refusée');
+const id1 = r1.variables[0].id;
+const r2 = S.ecrire(A, { activityId: act, cat: 'pole1', variables: [{ id: id1, nom: 'Clients', unite: 'pers.', valeur: 45 }] });
+ok(r2.variables.length === 1 && r2.variables[0].valeur === 45 && r2.relation.formule === 'V1 × V2', 'modifier une variable ; la relation reste si elle n\'est pas renvoyée');
+ok(db.prepare('SELECT COUNT(*) n FROM source_variables WHERE userId = ? AND removed = 1').get(A).n === 2, 'une variable retirée est marquée, jamais supprimée');
+const horsB = db.prepare('SELECT m.activityId a FROM activity_members m WHERE m.userId = ? AND m.activityId NOT IN (SELECT activityId FROM activity_members WHERE userId = ?) LIMIT 1').get(A, B);
+ok(!horsB || e(() => S.lire(B, { activityId: horsB.a, cat: '' })) === 404, 'un compte sans accès à l\'activité reçoit 404');
+console.log(failed ? failed + ' échec(s)' : 'Tout est bon'); process.exit(failed ? 1 : 0);
