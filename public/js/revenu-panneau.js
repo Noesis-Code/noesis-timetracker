@@ -10,7 +10,7 @@
   function moisJour(v) { var q = /^(\d{4})-(\d{2})$/.exec(v || ''); return q ? Math.floor(Date.UTC(+q[1], +q[2] - 1, 1) / DAY) : null; }
   function actNom(x) { if (x.act == null) return tr('Externe'); var a = A.acts().filter(function (q) { return String(q.id) === String(x.act); })[0]; return a ? a.name : tr('Activité'); }
   function chip(txt, on, col, kind) { var b = h('button', 'otRevChip', null); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (col) b.appendChild(TMT.ui.pastille(kind || 'activite', col)); b.appendChild(document.createTextNode(txt)); return b; }
-  function retirer(label, fn) { var b = h('button', 'cmpRemove cmpRemove--corner'); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); }); return b; }
+  function retirer(label, fn, off) { var b = h('button', 'cmpRemove cmpRemove--corner' + (off ? ' otRevOff' : '')); b.type = 'button'; b.setAttribute('aria-label', label); if (off) b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', function (e) { e.stopPropagation(); if (!off) fn(); }); return b; } // off : dernière source, ✕ grisé (retirer viderait le modèle)
   function tableau(lignes) { // MÊME tableau que l'éditeur des modèles (.scTable / .scRow / .scCell) : Variable | Valeur, la valeur se modifie en place, au toucher ; aucun curseur
     var tab = h('div', 'scTable otRevTab'), hd = h('div', 'scRow scHeadRow');
     hd.appendChild(h('span', 'scCell scName', tr('Variable'))); hd.appendChild(h('span', 'scCell scNum scHead', tr('Valeur'))); tab.appendChild(hd);
@@ -63,7 +63,7 @@
     var niv = {}; sc.sources.forEach(function (y) { niv[A.kind(y)] = 1; }); var nk = Object.keys(niv), cat = nk.length > 1 ? tr('Mixte') : nk[0] === 'pole' ? tr('Pôle') : nk[0] === 'secteur' ? tr('Secteur') : tr('Activité');
     c1.appendChild(h('p', 'otRevNote', tr('Catégorie') + ' : ' + cat + ' · ' + tr('Unité de mesure') + ' : ' + A.unit() + ' · ' + tr('Fréquence') + ' : ' + tr(({ J: 'Jour', S: 'Semaine', P: 'Période', A: 'Année' })[A.st().scale] || 'Semaine')));
     c1.appendChild(h('p', 'otRevNote', tr('Sources')));
-    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); if (sc.sources.length > 1) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); })); bar.appendChild(w); } else bar.appendChild(b); }); // retirer une source du modèle ne supprime ni ne modifie rien de ce qui est stocké
+    sc.sources.forEach(function (y) { var b = chip(y.nom || actNom(y), x && y.id === x.id, A.col(y), A.kind(y)); b.addEventListener('click', function () { A.rv().src = y.id; A.touch(true); again(); }); var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { sc.sources.splice(sc.sources.indexOf(y), 1); A.rv().src = null; A.touch(true); again(); }, sc.sources.length < 2)); bar.appendChild(w); }); // retirer une source du modèle ne supprime ni ne modifie rien de ce qui est stocké
     c1.appendChild(bar);
     var lvl = nk.length === 1 ? nk[0] : (x ? A.kind(x) : 'activite'), rch = recherche(lvl, A.unit(), function (c) { return sc.sources.some(function (y) { return String(y.act) === c.act && String(y.cat || '') === String(c.cat || ''); }); }, function (c) { if (sc.sources.length >= R().MAX_SRC) return; var id = R().nouvelId(sc.sources, 'x'); sc.sources.push({ id: id, nom: c.titre, act: c.act, cat: c.cat || undefined, f: 1 }); A.rv().src = id; A.touch(true); again(); });
     c1.appendChild(rch); root.appendChild(c1);
@@ -109,7 +109,7 @@
       var fin = function (kind, nom, col) {
         sm.textContent = tr('Catégorie') + ' : ' + (kind === 'pole' ? tr('Pôle') : kind === 'secteur' ? tr('Secteur') : tr('Activité')) + ' · ' + tr('Unité de mesure') + ' : ' + o.unite() + ' · ' + tr('Fréquence') + ' : ' + o.freq();
         var b = chip(nom, true, col, kind);
-        if (rat.act != null) { var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { m.donnees.rat = { act: null }; o.changed(); draw(); })); bar.appendChild(w); } else bar.appendChild(b);
+        var w = h('span', 'otRevChipW'); w.appendChild(b); w.appendChild(retirer(tr('Retirer la source'), function () { m.donnees.rat = { act: null }; o.changed(); draw(); }, rat.act == null)); bar.appendChild(w);
         slot.appendChild(recherche(kind, o.unite(), function (c) { return rat.act != null && String(rat.act) === c.act && String(rat.cat || '') === String(c.cat || ''); }, function (c) { m.donnees.rat = c.cat ? { act: c.act, cat: c.cat } : { act: c.act }; o.changed(); draw(); }));
       };
       if (rat.act == null) { fin('activite', tr('Externe'), 'var(--text-light)'); return; }
