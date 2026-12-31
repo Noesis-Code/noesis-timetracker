@@ -91,3 +91,4 @@ details.otRevCard > summary { min-height: 44px; display: flex; align-items: cent
 .otRevChipW .otRevChip { padding-right: 16px; }
 .otRevChipW .cmpRemove--corner { top: -6px; right: -6px; }
 .otSheetBody, .otRev, .scEd, .otDiscPage { overscroll-behavior-y: none; } /* au-delà du bas, rien ne rebondit : la barre du bas et le N restent fixes */
+.otLegW { flex: none; width: 28px; border-radius: 2px; }

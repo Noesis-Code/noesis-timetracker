@@ -38,4 +38,7 @@ ok(/function fmtY\(v, u\)/.test(T) && /replace\(\/\\s\*\\\/\\s\*\.\*\$\//.test(T
 ok(/\[1e9, 'G'\]/.test(T) && /\[1e6, 'M'\]/.test(T) && /\[1e3, 'k'\]/.test(T) && /fmtY\(v, unit\)/.test(T), 'ordonnées : abréviations k, M, G (au plus 1 décimale), axe branché sur fmtY');
 ok(/aujSans = !!st\.model/.test(T) && /!aujSans\) o \+= '<line class="otToday"/.test(T) && /ana < \.999 && !aujSans/.test(T), 'aujourd\u2019hui : aucune ligne ni grisé pour un modèle sans passé réel (analyse seule / prévision seule)');
 ok(!/otLegV/.test(T) && /color: var\(--text\); display: flex/.test(CSS) && /rN\.left \+ rN\.width \/ 2/.test(T), 'légende : flèche blanche centrée sur le N, aucune valeur dans la légende');
+ok(/c: 'var\(--danger\)'/.test(T) && /c: 'var\(--good\)'/.test(T), 'courbes d\u2019une même activité : le plus négatif en rouge, le plus positif en vert');
+ok(/g.length >= 4 \? MID_W\[/.test(T) && /MID_W = \[1\.5, 2\.4, 3\.3, 4\.2, 5\.1\]/.test(T), 'courbes : à partir de 4 modèles d\u2019une même activité, le milieu se distingue par l\u2019épaisseur (valeurs communes)');
+ok(!/dash: REV_TIRETS\[k % 4\], w: 2\.4/.test(T), 'courbes : aucun pointillé pour distinguer un modèle');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');
