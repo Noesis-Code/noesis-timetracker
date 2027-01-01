@@ -46,11 +46,7 @@
 // demande d'Emilien) : v6 → v7 ; objectifs-page2.js/.css remplacés par
 // fenetre-activite.js/.css et objectifs-page2-objectif.js/.css.
 // 2 oct. 2026 : v9 → v10, ajout de stats-avance.js/.css (Statistiques, page 2).
-<<<<<<< HEAD
-const CACHE_VERSION = 'noesis-v2188';
-=======
-const CACHE_VERSION = 'noesis-v2188';
->>>>>>> be6fa0ee (Paramètres du modèle : catégorie en rond plein (activité), vide (pôle), pointillé (secteur) en violet ; icônes et texte de la ligne réduits à 12 px)
+const CACHE_VERSION = 'noesis-v2189';
 
 // File d'attente des tâches capturées hors ligne (voir l'en-tête de
 // public/offline-queue.js). Chargée ici pour que Background Sync puisse la
