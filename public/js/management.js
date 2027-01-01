@@ -958,7 +958,7 @@
     if (REAL() && OPA[a]) { opAct(a, x, y, z); return; } // employé relié : opérations ciblées du serveur, jamais le PUT du document
     if (a === 'quit') { save(true); if (typeof TMT.switchTab === 'function') TMT.switchTab('community'); return; }
     if (a === 'goalsmod') { openObjectives(); return; }
-    if (a === 'opt') { S.opt = !S.opt; draw(); return; }
+    if (a === 'opt' && x === undefined) { S.opt = !S.opt; draw(); return; }
     if (a === 'scope') { ACT.open = !ACT.open; draw(); return; }
     if (a === 'back') { if (S.stack.length > 1) S.stack.pop(); }
     else if (a === 'reload') { NET.loaded = false; load(); return; }
