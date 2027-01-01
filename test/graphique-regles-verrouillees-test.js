@@ -36,7 +36,7 @@ ok(/function corb\(\)/.test(P) && /TMT\.scenarios\.corbeille/.test(P) && /functi
 ok(/Points de la ligne/.test(P) && /x\.f \? 'V1 ×/.test(P), 'Paramètres : tableau des variables aussi pour une source tracée à la main (pas de modèle sans tableau)');
 ok(/function fmtY\(v, u\)/.test(T) && /replace\(\/\\s\*\\\/\\s\*\.\*\$\//.test(T), 'ordonnées : jamais la fréquence dans l\u2019étiquette (« 8 M$ », pas « / période »)');
 ok(/\[1e9, 'G'\]/.test(T) && /\[1e6, 'M'\]/.test(T) && /\[1e3, 'k'\]/.test(T) && /fmtY\(v, unit\)/.test(T), 'ordonnées : abréviations k, M, G (au plus 1 décimale), axe branché sur fmtY');
-ok(/aujSans = !!st\.model/.test(T) && /!aujSans\) o \+= '<line class="otToday"/.test(T) && /ana < \.999 && !aujSans/.test(T), 'aujourd\u2019hui : aucune ligne ni grisé pour un modèle sans passé réel (analyse seule / prévision seule)');
+ok(/aujSans = !mixteRP\(\)/.test(T) && /!aujSans\) o \+= '<line class="otToday"/.test(T) && /ana < \.999 && !aujSans/.test(T), 'aujourd\u2019hui : aucune ligne ni grisé pour un modèle sans passé réel (analyse seule / prévision seule)');
 ok(!/otLegV/.test(T) && /color: var\(--text\); display: flex/.test(CSS) && /rN\.left \+ rN\.width \/ 2/.test(T), 'légende : flèche blanche centrée sur le N, aucune valeur dans la légende');
 ok(/c: 'var\(--danger\)'/.test(T) && /c: 'var\(--good\)'/.test(T), 'courbes d\u2019une même activité : le plus négatif en rouge, le plus positif en vert');
 ok(/g.length >= 4 \? MID_W\[/.test(T) && /MID_W = \[1\.5, 2\.4, 3\.3, 4\.2, 5\.1\]/.test(T), 'courbes : à partir de 4 modèles d\u2019une même activité, le milieu se distingue par l\u2019épaisseur (valeurs communes)');
@@ -65,7 +65,7 @@ ok(!/REV_TIRETS\[/.test(T) && !/dash: '2 4', w: 1\.5/.test(T), 'R15 : pointillé
 ok(/var\(--danger\)/.test(T) && /var\(--good\)/.test(T) && /MID_W/.test(T), 'R16 : rouge / vert / activité ; épaisseur dès 4 modèles');
 ok(/cmpDot--pole/.test(CMP) && /cmpDot--secteur/.test(CMP), 'R17 : pastilles activité pleine / pôle anneau / secteur pointillé');
 ok(!/otLegV/.test(T) && /otLegW/.test(T), 'R18 : légende sans valeur, trait d\u2019épaisseur');
-ok(/aujSans = !!st\.model/.test(T), 'R19 : aujourd\u2019hui / grisé (partiel : ligne et grisé retirés pour les modèles ; espaces et cas « les deux » non codés)');
+ok(/aujSans = !mixteRP\(\)/.test(T) && /function mixteRP\(\) \{ return false; \}/.test(T) && /pmA = pw >= \.999 \|\| !mixteRP\(\)/.test(T), 'R19 : ni ligne « aujourd\u2019hui » ni grisé ni voile du passé, sauf série avec passé réel ET prévision (toutes les vues ; les petites marges sont du design)');
 ok(/class="scTitle"|'scTitle'/.test(T) && /otRevPlain/.test(P) && /TMT\.ui\.meta/.test(P), 'R20 : titre = nom du modèle, ligne symboles, sections sans cadre');
 ok(/cmpMetaC--plein/.test(CMP) && /cmpMetaC--pointille/.test(CMP) && /svg\.cmpMetaC--plein \{ fill: var\(--purple\)/.test(CMPC) && /cmpMetaC--pointille circle \{ stroke-dasharray/.test(CMPC) && /\.cmpMetaIt svg \{ width: 12px; height: 12px/.test(CMPC), 'R20 (ligne de symboles) : catégorie = rond plein (activité), vide (pôle), pointillé (secteur), toujours violet ; icônes 12 px, texte 12 px');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

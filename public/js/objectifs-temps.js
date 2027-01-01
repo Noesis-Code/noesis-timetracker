@@ -471,7 +471,7 @@
     geo = { Lm: Lm, xR: xR, Lc: Lc, y0: y0, yTop: yTop, ppd: ppd, ng: ng, yb: ybn };
     function pos(t) { return pL + Lm - (trr - t) * Lm / span; }
     function yS(c) { return y0 - yo - ybn - c * ppd; }
-    var instX = pos(INST), tx0 = pos(0), aujSans = !!st.model; /* règle d'Émilien : ligne « aujourd'hui » et grisé seulement quand un modèle a À LA FOIS du passé réel et une prévision ; aucun modèle n'a de passé réel pour l'instant (courbes projetées seulement) : ni ligne ni grisé */
+    var instX = pos(INST), tx0 = pos(0), aujSans = !mixteRP(); /* règle d'Émilien : ligne « aujourd'hui » et grisé seulement quand un modèle a À LA FOIS du passé réel et une prévision ; aucun modèle n'a de passé réel pour l'instant (courbes projetées seulement) : ni ligne ni grisé */
     function perOf(m) { var d = trr - (xR - m) * span / Lm, t = (st.today + d) * DAY; return gridYear(t) * 20 + periodOf(t); } // période (grille du serveur) sous une abscisse
     var o = '<defs><filter id="otGoo" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="1.4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -12"/></filter>' +
       '<filter id="otGry" filterUnits="userSpaceOnUse" x="-60" y="-60" width="' + Math.max(1, tx0 + 60) + '" height="' + (H + 120) + '"><feColorMatrix type="saturate" values="' + lerp(.08, 1, ana) + '"/></filter>' + // avant aujourd'hui : grisé en Prévision, en couleurs en Analyse
@@ -530,7 +530,7 @@
       Lk.ld = curve(pts, 'M'); defs += '<path id="otAd' + k + '" d="' + Lk.ld + 'L' + endX + ' ' + bot + 'L' + instX + ' ' + bot + 'Z"/>';
     });
     o += '<defs>' + defs + '</defs>';
-    var s = '', pmA = pw >= .999 ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
+    var s = '', pmA = pw >= .999 || !mixteRP() ? '' : ' mask="url(#otPm)"'; // à pleine opacité (paramètre actif) le masque « avant aujourd'hui » est transparent : inutile
     for (var idx = (CH ? 0 : L2.length) - 1; idx >= 0; idx--) { // de la bande du haut à celle du bas ; « Comparer » : courbes libres, sans remplissage
       var Lf = L2[idx], k = Lf.k, fo = st.cmp || !Lf.L.hasV ? 0 : pw;
       if (fo > .001) s += '<g opacity="' + fo + '" mask="url(#otFm' + k + ')"><use href="#otAd' + k + '" class="otBgFill"/><g' + pmA + '><use href="#otAd' + k + '" style="fill:url(#otVg' + k + ')"/></g></g>';
@@ -619,6 +619,7 @@
     if (go || down > 0) window.requestAnimationFrame(loop); else { running = false; anc = null; }
   }
   function dayAt(px) { return st.tr - (geo.xR - px) * Math.exp(st.ls) / geo.Lm; }
+  function mixteRP() { return false; } // vrai seulement pour une série qui a À LA FOIS du passé réel et une prévision (ligne pointillée « aujourd'hui », jamais de grisé) ; aucune donnée ne le permet encore : partout ailleurs ni ligne ni grisé
   function uniAx() { return true; } // UNE seule règle d'axe des dates pour toutes les vues datées : analyse du Chrono (sans modèle), Lignes, Barres, prévision
   function modAx() { return !!(st.model && isCH() && st.cstyle !== 'B'); } // axe des modèles en Lignes : nouvelle règle d'axe (Chrono et Barres inchangés)
   var TK_MARK = .7, TK_SOFT = .35; // nuances de l'axe des dates : trait à inscription = le blanc des gros traits d'axe (.7) ; trait sans inscription = le gris des traits de l'axe des ordonnées (.35) ; même LONGUEUR pour tous
