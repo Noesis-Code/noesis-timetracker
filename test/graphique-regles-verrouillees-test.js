@@ -67,4 +67,5 @@ ok(/cmpDot--pole/.test(CMP) && /cmpDot--secteur/.test(CMP), 'R17 : pastilles act
 ok(!/otLegV/.test(T) && /otLegW/.test(T), 'R18 : légende sans valeur, trait d\u2019épaisseur');
 ok(/aujSans = !!st\.model/.test(T), 'R19 : aujourd\u2019hui / grisé (partiel : ligne et grisé retirés pour les modèles ; espaces et cas « les deux » non codés)');
 ok(/class="scTitle"|'scTitle'/.test(T) && /otRevPlain/.test(P) && /TMT\.ui\.meta/.test(P), 'R20 : titre = nom du modèle, ligne symboles, sections sans cadre');
+ok(/cmpMetaC--plein/.test(CMP) && /cmpMetaC--pointille/.test(CMP) && /svg\.cmpMetaC--plein \{ fill: var\(--purple\)/.test(CMPC) && /cmpMetaC--pointille circle \{ stroke-dasharray/.test(CMPC) && /\.cmpMetaIt svg \{ width: 12px; height: 12px/.test(CMPC), 'R20 (ligne de symboles) : catégorie = rond plein (activité), vide (pôle), pointillé (secteur), toujours violet ; icônes 12 px, texte 12 px');
 if (failed) { console.log(failed + ' échec(s)'); process.exit(1); } console.log('Tout est bon');

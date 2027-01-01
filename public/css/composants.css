@@ -133,10 +133,13 @@
 .cmpToggle { display: flex; align-items: center; width: 100%; text-align: left; }
 .cmpChev.open { transform: rotate(90deg); }
 /* Pastille de source (option C) : plein = activité, anneau = pôle, anneau pointillé = secteur ; la couleur arrive par --dot (nuance déjà définie dans l'app) */
-.cmpMeta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--text-light); font-size: 13px; }
+.cmpMeta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--text-light); font-size: 12px; }
 .cmpMetaIt { display: inline-flex; align-items: center; gap: 6px; }
-.cmpMetaIt svg { width: 16px; height: 16px; fill: none; stroke: var(--violet-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.cmpMetaU { font-weight: 700; font-size: 15px; color: var(--violet-soft); }
+.cmpMetaIt svg { width: 12px; height: 12px; fill: none; stroke: var(--violet-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cmpMetaIt svg.cmpMetaC { stroke: var(--purple); }
+.cmpMetaIt svg.cmpMetaC--plein { fill: var(--purple); }
+.cmpMetaIt svg.cmpMetaC--pointille circle { stroke-dasharray: 2.2 2.6; }
+.cmpMetaU { font-weight: 700; font-size: 12px; color: var(--violet-soft); }
 .cmpDot { display: inline-block; flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; background: var(--dot, var(--purple)); }
 .cmpDot--pole { background: none; border: 2px solid var(--dot, var(--purple)); }
 .cmpDot--secteur { background: none; border: 2px dotted var(--dot, var(--purple)); }
