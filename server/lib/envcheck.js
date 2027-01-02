@@ -1,6 +1,6 @@
 // Contrôle des variables d'environnement Expansion (Stripe, ouverture de l'achat, courriels) au démarrage.
 // Ne bloque jamais le démarrage ; ne journalise que des NOMS de variables, jamais une valeur (ni secret, ni préfixe).
-const NOMS_SURVEILLES = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_OFFER1_PRICE_ID', 'OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS', 'RESEND_API_KEY', 'RESEND_FROM', 'RAILWAY_ENVIRONMENT_NAME'];
+const NOMS_SURVEILLES = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_OFFER1_PRICE_ID', 'OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS', 'RESEND_API_KEY', 'RESEND_FROM', 'RAILWAY_ENVIRONMENT_NAME', 'RECUS_AUTO'];
 
 function check(env) {
   const out = [];
@@ -33,7 +33,7 @@ function check(env) {
   if (!staging && env.OFFER_CHECKOUT_OPEN === '1' && !(set('STRIPE_SECRET_KEY') && set('STRIPE_OFFER1_PRICE_ID') && set('STRIPE_WEBHOOK_SECRET'))) {
     out.push('OFFER_CHECKOUT_OPEN=1 mais STRIPE_SECRET_KEY, STRIPE_OFFER1_PRICE_ID ou STRIPE_WEBHOOK_SECRET manque : achat indisponible ou activation impossible.');
   }
-  for (const k of ['OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS']) {
+  for (const k of ['OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS', 'RECUS_AUTO']) {
     if (set(k) && !dirty(k) && str(k) !== '1') out.push(k + ' : valeur ignorée (seule la valeur 1 l\'active).');
   }
   if (env.EXPANSION_MAILS === '1') {
