@@ -456,12 +456,12 @@
   function sizeLabel(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'; }
   function readUrl(blob) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { ko(new Error(tr('Fichier illisible.'))); }; r.readAsDataURL(blob); }); }
   // Photo : côté long 1600 px, JPEG 0,85 (reste très en dessous de 5 Mo, facture toujours lisible). Petite image ou décodage impossible (HEIC hors Safari) : envoyée telle quelle.
-  function shrink(f) {
+  function shrink(f, maxSide) {
     return new Promise(function (ok) {
       var url = URL.createObjectURL(f), img = new Image();
       img.onload = function () {
         URL.revokeObjectURL(url);
-        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w, h));
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, (maxSide || 1600) / Math.max(w, h));
         if (k === 1 && f.size <= 1572864) return ok(null);
         var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
         var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
@@ -480,6 +480,7 @@
       return readUrl(blob).then(function (u) { return { dataUrl: u, fileName: name, mimeType: out, size: blob.size, preview: out.indexOf('image/') === 0 ? URL.createObjectURL(blob) : '' }; });
     });
   }
+  var recusRefused = false; // accord refusé : une seule demande par ouverture de l'application
   function importBtn(label, onFile, accept, multiple) { // composant commun .cmpBtn (variante neutre) + un <input type=file> sans capture ; multiple : onFile reçoit la liste des fichiers choisis (T10)
     var btn = el('button', 'cmpBtn cmpBtnIdle comptaImportBtn'); btn.type = 'button';
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('width', '18'); svg.setAttribute('height', '18');
@@ -619,7 +620,7 @@
   // ----- Nouvelle saisie (sans lecture de facture) -----
   function openForm(opts) {
     var payable = !!(opts && opts.payable); // « Nouvelle facture à payer » (vue Achats de Facturation) : le même formulaire d'achat, sans choix de type ni de paiement, avec échéance et n° du fournisseur
-    var F = { type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', currency: '', rate: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '', sales: '' };
+    var F = { touched: {}, type: 'ach', date: todayIso(), dueDate: addDays(todayIso(), 30), supplierRef: '', supplier: '', category: '1200', form: 'salaire', note: '', amount: '', currency: '', rate: '', taxMode: 'tpstvq', tpsNo: '', tvqNo: '', paid: false, files: [], card: '', cash: '', sales: '' };
     var m = modal(tr(payable ? 'Nouvelle facture à payer' : 'Saisir une dépense')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
     m.card.classList.add('comptaCardSaisie'); // hauteur fixe : la fenêtre ne bouge pas entre Achat, Charge et Encaissement
     if (!payable) { var lk = el('button', 'comptaLinkBtn', tr('Facturer un client')); lk.type = 'button'; lk.addEventListener('click', function () { m.close(); S.page = 'facturation'; pageOpen = false; build(); }); m.body.appendChild(lk); } // une facture à un client se crée dans Facturation
@@ -631,7 +632,7 @@
       return s;
     }
     function field(label, input) { var w = el('label', 'comptaField'); w.appendChild(el('span', 'comptaFieldLabel', tr(label))); w.appendChild(input); return w; }
-    function text(key, ph, mode, max) { var i = el('input'); i.type = 'text'; i.value = F[key]; i.placeholder = ph ? tr(ph) : ''; if (mode) i.inputMode = mode; i.maxLength = max || 80; i.autocomplete = 'off'; i.addEventListener('input', function () { F[key] = i.value; refresh(true); }); return i; }
+    function text(key, ph, mode, max) { var i = el('input'); i.type = 'text'; i.value = F[key]; i.placeholder = ph ? tr(ph) : ''; if (mode) i.inputMode = mode; i.maxLength = max || 80; i.autocomplete = 'off'; i.addEventListener('input', function () { F[key] = i.value; F.touched[key] = true; refresh(true); }); return i; }
     function missing() { // « Il manque : fournisseur, montant » (libellé de la maquette)
       var m = [];
       if (F.type === 'enc') { var k = toCents(F.card || '0'), h = toCents(F.cash || '0'); if (k == null || h == null || k + h <= 0) m.push('montant'); }
@@ -655,14 +656,40 @@
       if (F.currency) { var rm = parseRate(F.rate); recap.appendChild(fxNote(c > 0 && rm ? tr('Total payé') + ' : ' + fxLine(c, F.currency, rm) : tr('Indiquez le montant et le taux.'))); return; } // T17 : en devise, ni TPS ni TVQ ; conversion affichée
       [['TPS', t.tps], ['TVQ', t.tvq], ['Total payé', t.total]].forEach(function (r) { var row = el('div', 'comptaRow' + (r[0] === 'Total payé' ? ' strong' : '')); row.appendChild(el('span', null, tr(r[0]))); row.appendChild(el('b', 'comptaNum', money(r[1]))); recap.appendChild(row); });
     }
+    // Lecture automatique du reçu (photo seulement, UNE lecture par import) : la proposition préremplit les champs encore vides, jamais ceux déjà remplis ou touchés ; rien n'est enregistré.
+    // Sans la fonction (serveur : RECUS_AUTO absent, compte gratuit, clé absente) la réponse est « indisponible » et rien ne change à l'écran.
+    function readReceipt(f, p) {
+      if ((F.type !== 'ach' && F.type !== 'chg') || !/^image\/(jpeg|png|webp)$/.test(p.mimeType) || !TMT.comptaRecus) return;
+      shrink(f, 1300).then(function (b) { return b ? readUrl(b) : p.dataUrl; }, function () { return p.dataUrl; }).then(function (url) {
+        var mt = (/^data:([^;,]+)/.exec(url) || [])[1] || p.mimeType;
+        function send() { return call('POST', '/api/compta/recus/lire', { activityId: S.act, dataUrl: url, fileName: 'recu', mimeType: mt }); }
+        return send().then(function (r) {
+          if (r && r.available && r.consent === false) { // Loi 25 : l'image part chez un tiers ; accord demandé avant le premier envoi, mémorisé par compte
+            if (recusRefused) return null;
+            // TEXTE À FAIRE VALIDER PAR ÉMILIEN / JURISTE (libellé neutre provisoire ; aucun texte juridique rédigé)
+            return TMT.ui.confirm(tr('Pour lire ce reçu, la photo est envoyée à un fournisseur d’intelligence artificielle (Anthropic), hors de Noèsis.') + '\n' + tr('Si vous refusez, la saisie reste entièrement manuelle.'), { ok: tr('Accepter') }).then(function (ok) {
+              if (!ok) { recusRefused = true; return null; }
+              return call('POST', '/api/compta/recus/accord', { activityId: S.act }).then(send);
+            });
+          }
+          return r;
+        });
+      }).then(function (r) {
+        if (!r || !r.available || !document.body.contains(m.veil)) return;
+        if (r.message) { say(r.message); return; }
+        if (F.type !== 'ach' && F.type !== 'chg') return;
+        var done = r.fields ? TMT.comptaRecus.fill(F, r.fields, F.touched) : [];
+        if (done.length) { paint(); say(tr('Champs préremplis à partir du reçu : vérifiez-les avant d’enregistrer.')); }
+      }).then(null, function () { /* lecture impossible : saisie manuelle, rien à signaler */ });
+    }
     function paint() {
       b.textContent = ''; recap = null;
       var tsc = el('div', 'comptaFiltersScroll'); // quatre types : la rangée défile comme celle des filtres des Saisies (même composant)
       if (!payable) tsc.appendChild(seg('Type', [['ach', 'Achat'], ['chg', 'Charge'], ['enc', 'Paiement reçu'], ['bdj', 'Bilan du jour'], ['ver', 'Versement']], function () { return F.type; }, function (v) { F.type = v; if (CATS[v]) F.category = CATS[v][0]; })); if (!payable) b.appendChild(tsc);
       var tOn = tsc.querySelector('.on'); if (tOn && tOn.scrollIntoView) tsc.scrollLeft = Math.max(0, tOn.offsetLeft - 16);
       var dr = el('div', 'comptaDate');
-      var di = el('input'); di.type = 'date'; di.value = F.date; di.setAttribute('aria-label', tr('Date')); di.addEventListener('change', function () { if (di.value) { F.date = di.value; paint(); } });
-      dr.appendChild(seg('Date', [[todayIso(), 'Aujourd’hui'], [addDays(todayIso(), -1), 'Hier']], function () { return F.date; }, function (v) { F.date = v; })); dr.appendChild(di); b.appendChild(dr);
+      var di = el('input'); di.type = 'date'; di.value = F.date; di.setAttribute('aria-label', tr('Date')); di.addEventListener('change', function () { if (di.value) { F.date = di.value; F.touched.date = true; paint(); } });
+      dr.appendChild(seg('Date', [[todayIso(), 'Aujourd’hui'], [addDays(todayIso(), -1), 'Hier']], function () { return F.date; }, function (v) { F.date = v; F.touched.date = true; })); dr.appendChild(di); b.appendChild(dr);
       if (F.type === 'ver') { // versement à soi : forme, montant, note facultative ; aucun impôt ni retenue calculé
         var fsel = el('select'); VERS.forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.form === k[0]) o.selected = true; fsel.appendChild(o); }); fsel.addEventListener('change', function () { F.form = fsel.value; });
         b.appendChild(field('Versement à soi', fsel));
@@ -684,7 +711,7 @@
         b.appendChild(field('Catégorie', sel));
         fxFields(b, F, field, function () { if (F.currency && F.taxMode !== 'exonere') F.taxMode = 'detaxe'; paint(); }, function () { refresh(true); }); // T17 : devise facultative (CAD par défaut) ; en devise, détaxé ou exonéré seulement
         b.appendChild(field(F.currency ? tr('Montant') + ' (' + F.currency + ')' : 'Montant avant taxes', text('amount', '0,00', 'decimal')));
-        var tsel = el('select'); TAXES.filter(function (k) { return !F.currency || k[0] === 'detaxe' || k[0] === 'exonere'; }).forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.taxMode === k[0]) o.selected = true; tsel.appendChild(o); }); tsel.addEventListener('change', function () { F.taxMode = tsel.value; paint(); }); b.appendChild(field('Taxes', tsel));
+        var tsel = el('select'); TAXES.filter(function (k) { return !F.currency || k[0] === 'detaxe' || k[0] === 'exonere'; }).forEach(function (k) { var o = el('option', null, tr(k[1])); o.value = k[0]; if (F.taxMode === k[0]) o.selected = true; tsel.appendChild(o); }); tsel.addEventListener('change', function () { F.taxMode = tsel.value; F.touched.taxMode = true; paint(); }); b.appendChild(field('Taxes', tsel));
         recap = el('div', 'comptaRecap cmpGlass'); b.appendChild(recap);
         if (F.taxMode === 'tps' || F.taxMode === 'tpstvq') {
           b.appendChild(field('N° de TPS', text('tpsNo', '123456789 RT0001')));
@@ -701,9 +728,9 @@
         });
         if (F.files.length < 10) fb.appendChild(importBtn(F.files.length ? 'Ajouter un justificatif' : 'Importer', function (fs, btn) {
           btn.disabled = true; msg.textContent = '';
-          var fails = [], room = 10 - F.files.length;
-          fs.slice(0, room).reduce(function (ch, f) { return ch.then(function () { return prepareFile(f).then(function (p) { F.files.push(p); }); }).then(null, function (er) { fails.push((f.name || tr('Fichier')) + ' : ' + er.message); }); }, Promise.resolve())
-            .then(function () { paint(); if (fails.length) { msg.textContent = fails.join(' '); if (msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); } });
+          var fails = [], room = 10 - F.files.length, first = null;
+          fs.slice(0, room).reduce(function (ch, f) { return ch.then(function () { return prepareFile(f).then(function (p) { F.files.push(p); if (!first) first = { f: f, p: p }; }); }).then(null, function (er) { fails.push((f.name || tr('Fichier')) + ' : ' + er.message); }); }, Promise.resolve())
+            .then(function () { paint(); if (fails.length) { msg.textContent = fails.join(' '); if (msg.scrollIntoView) msg.scrollIntoView({ block: 'nearest' }); } if (first && !fails.length) readReceipt(first.f, first.p); });
         }, null, true));
         b.appendChild(fb);
       }
