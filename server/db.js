@@ -3160,6 +3160,23 @@ CREATE TABLE IF NOT EXISTS management_act_docs (
 );
 `);
 
+// 2 janv. 2027 : Team, pointage Arrivée/Départ (option « pointage » de la Direction, éteinte par défaut). Données du personnel (Loi 25) : conservées 12 mois puis purgées, supprimées avec le compte de l'employé ou l'activité, exportées, vidées des sauvegardes. Séparé du Chrono (aucun lien avec time_entries). Jour = date de Toronto de l'arrivée. Aucune géolocalisation.
+db.exec(`
+CREATE TABLE IF NOT EXISTS management_pointages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  activityId INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  ownerId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  personId TEXT NOT NULL,
+  userId TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  inAt TEXT NOT NULL,
+  outAt TEXT,
+  fixes TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS idx_mgmt_pointages_act ON management_pointages(activityId, day);
+CREATE INDEX IF NOT EXISTS idx_mgmt_pointages_user ON management_pointages(userId, activityId);
+`);
+
 // 22 déc. 2026 — Capitale, lot 1 « Activité rémunératrice » (docs/produit/capitale-fonctionnement.html). Logique : server/lib/capitale.js. Additif, idempotent.
 // capitale_activities : paramétrage de paie PERSONNEL par (compte, activité), en centimes ; désactiver ne supprime rien (enabled = 0, le reste est conservé).
 // capitale_shifts : montants d'un quart, liés 1-1 à time_entries (les heures restent dans le chrono, source unique) ; le salaire suit toute modification d'heures (recalcul à la lecture).

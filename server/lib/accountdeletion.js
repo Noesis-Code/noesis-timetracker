@@ -157,7 +157,7 @@ function deleteAccountData(user) {
       'horaire_qualifications', 'horaire_positions', 'horaire_employees'].forEach((t) => {
       if (tableExists(t)) db.prepare('DELETE FROM ' + t + ' WHERE userId = ?').run(user.id);
     });
-    ['management_docs', 'management_act_docs'].forEach((t) => { if (tableExists(t)) db.prepare('DELETE FROM ' + t + ' WHERE userId = ?').run(user.id); }); // module « Management » (personnel, Loi 25) : cascade + effacement explicite
+    ['management_docs', 'management_act_docs', 'management_pointages'].forEach((t) => { if (tableExists(t)) db.prepare('DELETE FROM ' + t + ' WHERE userId = ?').run(user.id); }); // module « Management » (personnel, Loi 25) : cascade + effacement explicite (pointages : ceux de l'employé ; ceux d'une activité transférée à l'héritier lui restent)
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     db.exec('COMMIT');
   } catch (e) {

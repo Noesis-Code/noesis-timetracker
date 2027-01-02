@@ -282,9 +282,10 @@ function runManagementHistory(now) {
 
 let timer = null;
 function startManagementNotif() {
+  try { mg.purgePointages(); } catch (e) { console.warn('[management] purge des pointages :', e.message); } // conservation de 12 mois : aussi au démarrage, même si les rappels sont désactivés
   if (process.env.NOESIS_MANAGEMENT_NOTIF === '0' || process.env.NOESIS_DUE_REMINDERS === '0') { console.log('Rappels Management : désactivés'); return; }
   if (timer) return;
-  const tick = () => { try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { runManagementHistory(); } catch (e) { console.warn('[management] historique du rapport :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
+  const tick = () => { try { mg.purgePointages(); } catch (e) { console.warn('[management] purge des pointages :', e.message); } try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { runManagementHistory(); } catch (e) { console.warn('[management] historique du rapport :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
   setTimeout(tick, FIRST_SWEEP_MS).unref();
   timer = setInterval(tick, SWEEP_MS);
   timer.unref();

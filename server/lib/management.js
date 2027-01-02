@@ -64,10 +64,10 @@ const optOn = (doc, k) => !!doc && isObj(doc.OPT) && doc.OPT[k] === 1;
 const obOk = (x) => isObj(x) && Number.isInteger(x.id) && x.id > 0 && typeof x.l === 'string' && x.l.length <= 120 && (x.p === undefined || (typeof x.p === 'string' && x.p.length <= 40)) && Object.keys(x).every((k) => k === 'id' || k === 'l' || k === 'p');
 // Champs écrits par le serveur seulement (ops task.obj et chrono.info) : un PUT de la Direction ne peut ni les injecter ni les effacer ; les totaux calculés (TM, OBJ, CH) ne sont jamais enregistrés.
 function keepServerOwned(doc, prev) {
-  delete doc.TM; delete doc.OBJ; delete doc.CH;
+  delete doc.TM; delete doc.OBJ; delete doc.CH; delete doc.PT; // PT (pointages) : calculé à la lecture, jamais enregistré
   const pt = new Map(list(prev && prev.T).filter(isObj).map((t) => [String(t.id), t])), pp = new Map(people(prev).filter(isObj).map((x) => [x.id, x]));
   list(doc.T).forEach((t) => { if (!isObj(t)) return; const o = pt.get(String(t.id)); if (o && isObj(o.ob)) t.ob = o.ob; else delete t.ob; });
-  people(doc).forEach((x) => { if (!isObj(x)) return; const o = pp.get(x.id); if (o && o.ci) x.ci = o.ci; else delete x.ci; });
+  people(doc).forEach((x) => { if (!isObj(x)) return; const o = pp.get(x.id); if (o && o.ci) x.ci = o.ci; else delete x.ci; if (o && o.pi) x.pi = o.pi; else delete x.pi; });
 }
 const MAX_PROD = 100, MAX_PRIX = 1e6;
 const cents = (n) => Math.round(n * 100) / 100;
@@ -130,6 +130,7 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (p.ancien !== undefined && typeof p.ancien !== 'boolean') return 'Statut d’ancien employé invalide.'; // fiche conservée après le départ de l'employé (compte supprimé ou parti)
       if (p.ancienDate !== undefined && (typeof p.ancienDate !== 'string' || p.ancienDate.length > 40)) return 'Date de départ invalide.';
       if (p.ci !== undefined && !isoOk(p.ci)) return 'Date d’information invalide.'; // acceptation de l'information sur le chrono : posée par le serveur (op chrono.info)
+      if (p.pi !== undefined && !isoOk(p.pi)) return 'Date d’information invalide.'; // acceptation de l'information sur le pointage : posée par le serveur (op pointage.info)
       people.set(p.id, p);
     }
     for (const p of doc.P) {
@@ -399,10 +400,99 @@ function chronoExtras(activityId, role, me, doc, T) {
   }
   return out;
 }
+// ---- Pointage Arrivée/Départ (option « pointage », 2 janv. 2027) : table management_pointages, jamais le document ni le Chrono. ----
+const PT_KEEP_MONTHS = 12; // conservation proposée (à valider) : purge serveur au-delà
+const MAX_PT_ROWS = 500, MAX_PT_FIX = 20, MAX_PT_WHY = 200, MAX_PT_SPAN_H = 24;
+let ptClock = () => new Date(); // temps injectable (tests)
+const ptDay = (d) => recur.dayOf(d); // jour ISO à l'heure de Toronto
+const ptAdd = (day, n) => new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + n)).toISOString().slice(0, 10);
+const ptWeekStart = (day) => ptAdd(day, -((recur.weekdayOf(day) + 6) % 7)); // lundi de la semaine du jour
+const ptFixes = (r) => { try { const a = JSON.parse(r.fixes); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+// PT { day, wk (lundi), rows: [{ id, p, day, in, out|null, fx: [{ at, by, why }] }] } : le Visionneur ne reçoit rien ; l'employé ses pointages ; le Responsable ceux de son équipe ; la Direction tous.
+// Lignes : la semaine en cours (du lundi à aujourd'hui) et tout pointage encore ouvert.
+function pointageExtras(activityId, role, me, doc) {
+  if (!activityId || role === 'vis' || !optOn(doc, 'pointage')) return {};
+  const day = ptDay(ptClock()), wk = ptWeekStart(day), P = people(doc);
+  let ok;
+  if (role === 'dir') ok = () => true;
+  else if (!me) return {};
+  else if (role === 'resp') { const team = new Set(P.filter((x) => inTeam(doc, me, x)).map((x) => x.id)); team.add(me.id); ok = (id) => team.has(id); }
+  else ok = (id) => id === me.id;
+  const rows = db.prepare('SELECT id, personId, day, inAt, outAt, fixes FROM management_pointages WHERE activityId = ? AND (day >= ? OR outAt IS NULL) ORDER BY inAt DESC').all(activityId, wk)
+    .filter((r) => ok(r.personId)).slice(0, MAX_PT_ROWS)
+    .map((r) => ({ id: r.id, p: r.personId, day: r.day, in: r.inAt, out: r.outAt || null, fx: ptFixes(r).map((f) => ({ at: f.at, by: f.by, why: f.why })) }));
+  return { PT: { day, wk, rows } };
+}
+// Contexte commun : activité, document, rôle réel, fiche (Acteur et Responsable seulement, comme le chrono). `lenient` : le départ reste permis si l'option ou Team sont éteints depuis.
+function pointageGate(userId, activityId, lenient) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const doc = get(owner, activityId).doc, r = doc ? roleOf(userId, activityId, doc) : null;
+  if (!r || (r.role !== 'act' && r.role !== 'resp')) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const me = people(doc).find((x) => x.id === r.personId);
+  if (!me || me.ancien) return bad(403, 'Accès refusé.', 'management_forbidden');
+  if (!lenient) {
+    if (!isOn(userId, activityId)) return bad(403, 'Team est éteint pour cette activité.', 'management_off');
+    if (!optOn(doc, 'pointage')) return optOff();
+  }
+  return { ok: true, owner, doc, r, me };
+}
+const docVersion = (owner, activityId) => (db.prepare('SELECT version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(owner, activityId) || {}).version || 0;
+// Opérations pointage.in / .out / .fix : écrites dans leur table, le document n'est ni relu pour écriture ni versionné. Renvoie { ok, version, PT, me } ou { ok:false, status, error, code }.
+function pointageOp(userId, activityId, name, b) {
+  const now = ptClock();
+  if (name === 'pointage.fix') return pointageFix(userId, activityId, b, now);
+  const g = pointageGate(userId, activityId, name === 'pointage.out');
+  if (!g.ok) return g;
+  const open = db.prepare('SELECT id FROM management_pointages WHERE activityId = ? AND userId = ? AND outAt IS NULL ORDER BY id DESC LIMIT 1').get(activityId, userId);
+  if (name === 'pointage.in') {
+    if (!g.me.pi) return bad(403, 'Lisez d’abord l’information sur le pointage.', 'pointage_info');
+    if (open) return bad(409, 'Vous êtes déjà pointé(e) : un seul pointage ouvert à la fois.', 'pointage_open');
+    db.prepare('INSERT INTO management_pointages (activityId, ownerId, personId, userId, day, inAt, outAt, fixes) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)').run(activityId, g.owner, g.me.id, userId, ptDay(now), now.toISOString(), '[]');
+  } else {
+    if (!open) return bad(409, 'Aucun pointage ouvert.', 'pointage_none');
+    db.prepare('UPDATE management_pointages SET outAt = ? WHERE id = ?').run(now.toISOString(), open.id);
+  }
+  return { ok: true, version: docVersion(g.owner, activityId), PT: pointageExtras(activityId, g.r.role, g.me, g.doc).PT || null, me: g.r };
+}
+// Correction : la Direction ou le responsable DIRECT de la personne ; motif obligatoire ; avant et après conservés dans `fixes` (auteur, date, motif).
+function pointageFix(userId, activityId, b, now) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const doc = get(owner, activityId).doc, r = doc ? roleOf(userId, activityId, doc) : null;
+  if (!r || (r.role !== 'dir' && r.role !== 'resp')) return bad(403, 'Accès refusé.', 'management_forbidden');
+  if (!isOn(userId, activityId)) return bad(403, 'Team est éteint pour cette activité.', 'management_off');
+  if (!optOn(doc, 'pointage')) return optOff();
+  const row = Number.isInteger(b.id) ? db.prepare('SELECT * FROM management_pointages WHERE id = ? AND activityId = ?').get(b.id, activityId) : null;
+  if (!row) return bad(404, 'Pointage introuvable.');
+  const p = people(doc).find((x) => x.id === row.personId), me = r.personId ? people(doc).find((x) => x.id === r.personId) : null;
+  if (r.role === 'resp' && !(p && me && p.boss === me.id)) return bad(403, 'Seuls la Direction et le responsable direct corrigent un pointage.');
+  const why = typeof b.why === 'string' ? b.why.trim() : '';
+  if (!why) return bad(400, 'Le motif de la correction est obligatoire.');
+  if (why.length > MAX_PT_WHY) return bad(400, 'Motif trop long (' + MAX_PT_WHY + ' caractères au plus).');
+  const inAt = b.in === undefined ? row.inAt : b.in, outAt = b.out === undefined ? row.outAt : b.out;
+  if (!isoOk(inAt) || (outAt !== null && !isoOk(outAt))) return bad(400, 'Heure invalide.');
+  if (inAt === row.inAt && outAt === row.outAt) return bad(400, 'Rien à corriger.');
+  if (row.outAt !== null && outAt === null) return bad(400, 'Un départ saisi ne s’efface pas.');
+  if (outAt !== null && (Date.parse(outAt) <= Date.parse(inAt) || Date.parse(outAt) - Date.parse(inAt) > MAX_PT_SPAN_H * 36e5)) return bad(400, 'Le départ doit suivre l’arrivée, de ' + MAX_PT_SPAN_H + ' h au plus.');
+  if (Date.parse(inAt) > now.getTime() + 6e4 || (outAt !== null && Date.parse(outAt) > now.getTime() + 6e4)) return bad(400, 'Une heure ne peut pas être dans le futur.');
+  const fixes = ptFixes(row);
+  if (fixes.length >= MAX_PT_FIX) return bad(400, 'Trop de corrections sur ce pointage.');
+  fixes.push({ at: now.toISOString(), by: authorName(userId, r.role, me), byId: r.personId || '', why, bi: row.inAt, bo: row.outAt, ai: inAt, ao: outAt });
+  db.prepare('UPDATE management_pointages SET inAt = ?, outAt = ?, day = ?, fixes = ? WHERE id = ?').run(inAt, outAt, ptDay(new Date(inAt)), JSON.stringify(fixes), row.id);
+  return { ok: true, version: docVersion(owner, activityId), PT: pointageExtras(activityId, r.role, me, doc).PT || null, me: r };
+}
+// Purge : tout pointage dont le jour a plus de 12 mois (temps injectable). Appelée par le balayage Team (managementnotif). Renvoie le nombre de lignes supprimées.
+function purgePointages(now) {
+  now = now instanceof Date ? now : ptClock();
+  const d = new Date(now.getTime()); d.setUTCMonth(d.getUTCMonth() - PT_KEEP_MONTHS);
+  return db.prepare('DELETE FROM management_pointages WHERE day < ?').run(ptDay(d)).changes;
+}
+
 function viewFor(role, personId, doc, activityId) {
   if (!doc) return doc;
   if (role === 'dir') {
-    const a = absc(doc, new Set(people(doc).map((x) => x.id))), add = Object.assign(Object.keys(a).length ? { ABSC: a } : {}, chronoExtras(activityId, 'dir', null, doc, list(doc.T).filter(isObj)));
+    const a = absc(doc, new Set(people(doc).map((x) => x.id))), add = Object.assign(Object.keys(a).length ? { ABSC: a } : {}, chronoExtras(activityId, 'dir', null, doc, list(doc.T).filter(isObj)), pointageExtras(activityId, 'dir', null, doc));
     return Object.keys(add).length ? Object.assign({}, doc, add) : doc;
   }
   const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
@@ -436,8 +526,8 @@ function viewFor(role, personId, doc, activityId) {
   }
   d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
   if (!optOn(full, 'chrono')) d.T.forEach((t) => { delete t.ob; }); // option éteinte : rien du lien ni du chrono n'est visible
-  d.P.forEach((x) => { if (x.id !== me.id) delete x.ci; }); // l'acceptation de l'information est propre à chaque personne
-  Object.assign(d, chronoExtras(activityId, role, me, full, d.T));
+  d.P.forEach((x) => { if (x.id !== me.id) { delete x.ci; delete x.pi; } }); // l'acceptation de l'information est propre à chaque personne
+  Object.assign(d, chronoExtras(activityId, role, me, full, d.T), pointageExtras(activityId, role, me, full));
   const ab = absc(full, vis); if (Object.keys(ab).length) d.ABSC = ab;
   // Notes sur les tâches : l'auteur, les responsables de l'auteur (chaîne hiérarchique, même règle que l'équipe) et la Direction ; un co-assigné ne voit pas celles des autres Acteurs ; le Visionneur aucune.
   d.NOTES = {};
@@ -468,6 +558,7 @@ function transferDoc(activityId, fromUserId, toUserId) {
     db.prepare('DELETE FROM management_act_docs WHERE userId = ? AND activityId = ?').run(toUserId, activityId);
   }
   db.prepare('UPDATE management_act_docs SET userId = ? WHERE userId = ? AND activityId = ?').run(toUserId, fromUserId, activityId);
+  db.prepare('UPDATE management_pointages SET ownerId = ? WHERE ownerId = ? AND activityId = ?').run(toUserId, fromUserId, activityId);
   return 'moved';
 }
 
@@ -554,6 +645,12 @@ function applyOp(doc, r, me, op, b, userId, activityId) {
     if (!optOn(doc, 'chrono')) return optOff();
     if (dir || !me) return bad(403, 'Seul un employé accepte cette information.');
     if (!me.ci) { me.ci = new Date().toISOString(); pushLog(doc, who, 'Information sur le chrono des tâches lue', { k: 'Chrono' }); }
+    return null;
+  }
+  if (op === 'pointage.info') { // la personne a lu l'information sur le pointage : l'instant est celui du serveur
+    if (!optOn(doc, 'pointage')) return optOff();
+    if (dir || !me) return bad(403, 'Seul un employé accepte cette information.');
+    if (!me.pi) { me.pi = new Date().toISOString(); pushLog(doc, who, 'Information sur le pointage lue', { k: 'Pointage' }); }
     return null;
   }
   if (op === 'task.chk') { // coche d'un point de la liste de contrôle d'une occurrence : l'auteur et l'instant sont ceux du serveur ; mêmes droits et périmètre que task.set
@@ -759,6 +856,7 @@ function applyOp(doc, r, me, op, b, userId, activityId) {
 function op(userId, activityId, name, body) {
   const owner = docOwner(activityId);
   if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.');
+  if (name === 'pointage.in' || name === 'pointage.out' || name === 'pointage.fix') return pointageOp(userId, activityId, name, body || {}); // table à part : le document n'est ni réécrit ni versionné
   db.exec('BEGIN IMMEDIATE');
   try {
     const row = db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(owner, activityId);
@@ -1016,4 +1114,4 @@ function runRecurring(now) {
   return { created };
 }
 
-module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, chronoStart, chronoStop, weeklyGoals, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
+module.exports = { purgePointages, setPointageClock: (f) => { ptClock = typeof f === 'function' ? f : () => new Date(); }, runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, chronoStart, chronoStop, weeklyGoals, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
