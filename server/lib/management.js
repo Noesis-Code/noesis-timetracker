@@ -9,6 +9,7 @@ const recur = require('./managementrec'); // tâches récurrentes et listes de c
 const MAX_BYTES = 1024 * 1024;
 const MAX_INC = 200, MAX_INC_TXT = 1000; // incidents signalés conservés (les plus anciens réglés sont purgés au-delà) et longueur du message
 const MAX_NOTES = 20, MAX_NOTE_TXT = 500, MAX_NOTE_KEYS = 2000; // notes sur une tâche : par tâche, longueur
+const MAX_FILS = 300, MAX_FILS_BYTES = 250 * 1024, FIL_KEEP_DAYS = 60; // fils de messages (option « fils », 2 janv. 2027) : fils au plus, taille totale des notes, conservation après la clôture de la tâche ou de l'incident
 const MAX_CONG = 200, MAX_CONG_WHY = 200, MAX_CONG_DAYS = 60, CONG_PAST_DAYS = 7; // demandes de congé conservées (les plus anciennes décidées sont purgées au-delà), longueur du motif, durée d'une demande, retard toléré sur la date de début
 const MAX_LOG = 500; // entrées du journal conservées : les plus récentes d'abord, les plus anciennes sont purgées
 
@@ -250,14 +251,16 @@ function rjClean(rj) {
 }
 
 // Notes : nettoyage silencieux (comme rjClean) d'un NOTES stocké, jamais un refus. Retire les clés sans tâche dans doc.T (tâche supprimée, occurrence archivée : la clé n'est jamais réutilisée par un nouvel identifiant), les notes d'un auteur dont la fiche n'existe plus, les entrées invalides ; borne à 20 par tâche et 2000 tâches. Réutilisée par put(), op() et runRecurring.
+// Fils (option « fils ») : le fil d'un incident est la clé « inc-<id> » de NOTES ; il part avec l'incident (purgé au-delà de 200 incidents ou retiré).
 function pruneNotes(doc) {
   if (!doc) return;
   if (!isObj(doc.NOTES)) { delete doc.NOTES; return; }
+  const hasInc = Array.isArray(doc.INC), iids = new Set(hasInc ? doc.INC.filter(isObj).map((x) => 'inc-' + x.id) : []);
   const hasT = Array.isArray(doc.T), ids = new Set(hasT ? doc.T.filter(isObj).map((t) => String(t.id)) : []), hasP = Array.isArray(doc.P), pids = new Set(hasP ? doc.P.filter(isObj).map((x) => x.id) : []), out = {};
   let n = 0;
   for (const k of Object.keys(doc.NOTES)) {
     if (n >= MAX_NOTE_KEYS) break;
-    if (!/^[\w-]{1,40}$/.test(k) || (hasT && !ids.has(k)) || !Array.isArray(doc.NOTES[k])) continue;
+    if (!/^[\w-]{1,40}$/.test(k) || (k.startsWith('inc-') ? (hasInc && !iids.has(k)) : (hasT && !ids.has(k))) || !Array.isArray(doc.NOTES[k])) continue;
     const seen = new Set(), a = [];
     for (const x of doc.NOTES[k]) {
       if (a.length >= MAX_NOTES) break;
@@ -347,6 +350,22 @@ function inTeam(doc, r, p) {
   for (let c = p, n = 0; c && c.boss && n++ < 50; c = P.find((q) => q.id === c.boss)) if (c.boss === r.id) return true;
   return false;
 }
+// Fils de messages (option « fils ») : qui voit quoi. `r` est un responsable direct ou indirect de `p` (chaîne des `boss`, bornée).
+function inChain(doc, r, p) {
+  const P = people(doc);
+  for (let c = p, n = 0; c && c.boss && n++ < 50; c = P.find((q) => q.id === c.boss)) if (c.boss === r.id) return true;
+  return false;
+}
+// Fil d'une TÂCHE : la personne assignée (who), les co-assignés (co), leur chaîne de responsables et la Direction ; jamais le Visionneur.
+function filSeesTask(doc, role, me, t) {
+  if (role === 'dir') return isObj(t);
+  if (role === 'vis' || !me || !isObj(t)) return false;
+  const crew = [t.who].concat(list(t.co)).filter(Boolean);
+  if (crew.includes(me.id)) return true;
+  return role === 'resp' && crew.some((id) => { const p = people(doc).find((x) => x.id === id); return !!p && inChain(doc, me, p); });
+}
+// Fil d'un INCIDENT : son auteur et la Direction seulement (pas la chaîne de responsables, pas le Visionneur).
+function filSeesInc(role, me, x) { return isObj(x) && (role === 'dir' || (role !== 'vis' && !!me && x.who === me.id)); }
 // { role: 'dir'|'resp'|'act'|'vis', personId } ou null si le compte n'a aucun accès à ce document.
 function roleOf(userId, activityId, doc) {
   if (!isMember(userId, activityId)) return null;
@@ -489,6 +508,41 @@ function purgePointages(now) {
   return db.prepare('DELETE FROM management_pointages WHERE day < ?').run(ptDay(d)).changes;
 }
 
+// Plafonds des fils : 300 fils au plus (clés de NOTES) et 250 Ko de messages au total ; refus sans rien perdre.
+function filCapError(doc, key) {
+  const N = isObj(doc.NOTES) ? doc.NOTES : {};
+  if (!(key in N) && Object.keys(N).length >= MAX_FILS) return 'Trop de fils ouverts (' + MAX_FILS + ') : la direction doit en supprimer quelques-uns avant d’en ouvrir un nouveau.';
+  if (Buffer.byteLength(JSON.stringify(N), 'utf8') >= MAX_FILS_BYTES) return 'Les fils ont atteint leur taille maximale : supprimez d’anciens messages avant d’en ajouter.';
+  return null;
+}
+// Purge : le fil d'une tâche ou d'un incident clos depuis plus de 60 jours est supprimé (temps injectable). Appelée par le balayage Team (managementnotif) et au démarrage ; ne lève jamais. Renvoie le nombre de fils supprimés.
+function purgeFils(now) {
+  now = now instanceof Date ? now : new Date();
+  const cut = now.getTime() - FIL_KEEP_DAYS * 864e5;
+  let purged = 0;
+  const old = (x) => isObj(x) && x.st === 'done' && typeof x.doneAt === 'string' && !isNaN(Date.parse(x.doneAt)) && Date.parse(x.doneAt) <= cut;
+  let rows = [];
+  try { rows = db.prepare("SELECT userId, activityId FROM management_act_docs WHERE doc LIKE '%\"NOTES\"%'").all(); } catch (e) { return 0; }
+  for (const x of rows) {
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      const row = db.prepare('SELECT doc, version FROM management_act_docs WHERE userId = ? AND activityId = ?').get(x.userId, x.activityId), doc = row && parse(row.doc);
+      let n = 0;
+      if (doc && isObj(doc.NOTES) && optOn(doc, 'fils')) { // option éteinte : les notes existantes ne sont jamais purgées
+        list(doc.T).filter(old).forEach((t) => { if (String(t.id) in doc.NOTES) { delete doc.NOTES[String(t.id)]; n++; } });
+        list(doc.INC).filter(old).forEach((i) => { if ('inc-' + i.id in doc.NOTES) { delete doc.NOTES['inc-' + i.id]; n++; } });
+      }
+      if (n) {
+        if (!Object.keys(doc.NOTES).length) delete doc.NOTES;
+        db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(JSON.stringify(doc), row.version + 1, now.toISOString(), x.userId, x.activityId);
+        purged += n;
+      }
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } console.warn('[management] purge des fils ignorée :', e.message); }
+  }
+  return purged;
+}
+
 function viewFor(role, personId, doc, activityId) {
   if (!doc) return doc;
   if (role === 'dir') {
@@ -530,12 +584,18 @@ function viewFor(role, personId, doc, activityId) {
   Object.assign(d, chronoExtras(activityId, role, me, full, d.T), pointageExtras(activityId, role, me, full));
   const ab = absc(full, vis); if (Object.keys(ab).length) d.ABSC = ab;
   // Notes sur les tâches : l'auteur, les responsables de l'auteur (chaîne hiérarchique, même règle que l'équipe) et la Direction ; un co-assigné ne voit pas celles des autres Acteurs ; le Visionneur aucune.
+  // Option « fils » allumée : le fil d'une tâche (ses notes) est lu en entier par les personnes du fil (assignée, co-assignés, chaîne de responsables, Direction) et le fil d'un incident
+  // (clé « inc-<id> ») par son auteur seulement ; le nom d'un auteur absent de la vue est ajouté (un fil nomme ses participants). Éteinte : règle des notes ci-dessus, aucun fil d'incident.
   d.NOTES = {};
   if (role !== 'vis') {
-    const shown = new Set(d.T.map((t) => String(t.id)));
+    const fils = optOn(full, 'fils'), shown = new Set(d.T.map((t) => String(t.id))), inView = new Set(d.P.map((x) => x.id));
+    const all = (a) => list(a).filter(isObj).map((n) => { const o = { id: n.id, who: n.who, txt: n.txt, at: n.at }; if (n.who && !inView.has(n.who)) { const p = P.find((x) => x.id === n.who); if (p) o.n = String(p.n).slice(0, 60); } return o; });
     Object.keys(full.NOTES || {}).forEach((k) => {
-      if (!shown.has(k)) return;
-      const out = list(full.NOTES[k]).filter((n) => isObj(n) && (n.who === me.id || (role === 'resp' && n.who && inTeam(full, me, P.find((x) => x.id === n.who))))).map((n) => ({ id: n.id, who: n.who, txt: n.txt, at: n.at }));
+      let out;
+      if (k.startsWith('inc-')) { if (!fils || !list(full.INC).some((x) => isObj(x) && 'inc-' + x.id === k && filSeesInc(role, me, x))) return; out = all(full.NOTES[k]); }
+      else if (!shown.has(k)) return;
+      else if (fils) { if (!filSeesTask(full, role, me, list(full.T).find((t) => isObj(t) && String(t.id) === k))) return; out = all(full.NOTES[k]); }
+      else out = list(full.NOTES[k]).filter((n) => isObj(n) && (n.who === me.id || (role === 'resp' && n.who && inTeam(full, me, P.find((x) => x.id === n.who))))).map((n) => ({ id: n.id, who: n.who, txt: n.txt, at: n.at }));
       if (out.length) d.NOTES[k] = out;
     });
   }
@@ -727,6 +787,8 @@ function applyOp(doc, r, me, op, b, userId, activityId) {
       if (txt.length > MAX_NOTE_TXT) return bad(400, 'Note trop longue (' + MAX_NOTE_TXT + ' caractères au plus).');
       if (arr.length >= MAX_NOTES) return bad(400, 'Cette tâche a déjà ' + MAX_NOTES + ' notes : supprimez-en une avant d’en ajouter.');
       if (!(key in doc.NOTES) && Object.keys(doc.NOTES).length >= MAX_NOTE_KEYS) return bad(400, 'Trop de tâches portent déjà des notes (' + MAX_NOTE_KEYS + ') : supprimez-en quelques-unes avant d’en ajouter.');
+      const fc = optOn(doc, 'fils') ? filCapError(doc, key) : null; // mêmes plafonds que le fil quand l'option est allumée (la note est le premier message du fil)
+      if (fc) return bad(400, fc);
       const n = { id: 'n' + require('crypto').randomBytes(6).toString('hex'), who: dir ? '' : me.id, txt, at: new Date().toISOString() };
       if (dir) n.n = who.slice(0, 60);
       arr.push(n); doc.NOTES[key] = arr;
@@ -742,6 +804,37 @@ function applyOp(doc, r, me, op, b, userId, activityId) {
     if (arr.length) doc.NOTES[key] = arr; else delete doc.NOTES[key];
     const t = task();
     pushLog(doc, who, 'Note supprimée sur ' + (t ? 'la tâche « ' + t.l + ' »' : 'une tâche retirée'), { k: 'Tâches' });
+    return null;
+  }
+  if (op === 'fil.add' || op === 'fil.del') { // fil de messages d'une tâche (b.id) ou d'un incident (b.inc) : les notes de la tâche, ou la clé « inc-<id> » ; option « fils » (éteinte : 403 option_off) ; le Visionneur est refusé plus haut
+    if (!optOn(doc, 'fils')) return optOff();
+    if (!dir && !me) return bad(403, 'Accès refusé.');
+    const isInc = b.inc !== undefined && b.inc !== null, key = isInc ? 'inc-' + String(b.inc) : String(b.id);
+    if (!/^[\w-]{1,40}$/.test(key) || (!isInc && key.startsWith('inc-'))) return bad(400, isInc ? 'Incident invalide.' : 'Tâche invalide.');
+    if (!isObj(doc.NOTES)) doc.NOTES = {};
+    const arr = Array.isArray(doc.NOTES[key]) ? doc.NOTES[key] : [];
+    if (op === 'fil.add') {
+      const x = isInc ? list(doc.INC).find((i) => isObj(i) && i.id === String(b.inc)) : null, t = isInc ? null : task();
+      if (isInc ? !x : !t) return bad(404, isInc ? 'Incident introuvable.' : 'Tâche introuvable.');
+      if (isInc ? !filSeesInc(r.role, me, x) : !filSeesTask(doc, r.role, me, t)) return bad(403, 'Ce fil est hors de votre périmètre.');
+      const txt = typeof b.txt === 'string' ? b.txt.trim() : '';
+      if (!txt) return bad(400, 'Écrivez votre message.');
+      if (txt.length > MAX_NOTE_TXT) return bad(400, 'Message trop long (' + MAX_NOTE_TXT + ' caractères au plus).');
+      if (arr.length >= MAX_NOTES) return bad(400, 'Ce fil a déjà ' + MAX_NOTES + ' messages : supprimez-en un avant d’en ajouter.');
+      const fc = filCapError(doc, key);
+      if (fc) return bad(400, fc);
+      const n = { id: 'n' + require('crypto').randomBytes(6).toString('hex'), who: dir ? '' : me.id, txt, at: new Date().toISOString() };
+      if (dir) n.n = who.slice(0, 60);
+      arr.push(n); doc.NOTES[key] = arr;
+      pushLog(doc, who, 'Message ajouté dans le fil ' + (isInc ? 'd’un incident' : 'de la tâche « ' + t.l + ' »'), { a: 'ajout', k: isInc ? 'Incidents' : 'Tâches' }); // le texte n'est jamais recopié au journal
+      return null;
+    }
+    const n = arr.find((x) => isObj(x) && x.id === b.nid); // suppression : l'auteur ou la Direction (la tâche ou l'incident peut ne plus être dans le périmètre de l'auteur)
+    if (!n) return bad(404, 'Message introuvable.');
+    if (!dir && !(me && n.who === me.id)) return bad(403, 'Seul l’auteur supprime son message.');
+    arr.splice(arr.indexOf(n), 1);
+    if (arr.length) doc.NOTES[key] = arr; else delete doc.NOTES[key];
+    pushLog(doc, who, 'Message supprimé dans le fil ' + (isInc ? 'd’un incident' : 'd’une tâche'), { k: isInc ? 'Incidents' : 'Tâches' });
     return null;
   }
   if (op === 'abs.set') {
@@ -1114,4 +1207,4 @@ function runRecurring(now) {
   return { created };
 }
 
-module.exports = { purgePointages, setPointageClock: (f) => { ptClock = typeof f === 'function' ? f : () => new Date(); }, runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, chronoStart, chronoStop, weeklyGoals, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
+module.exports = { purgeFils, filSeesTask, filSeesInc, inChain, purgePointages, setPointageClock: (f) => { ptClock = typeof f === 'function' ? f : () => new Date(); }, runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, chronoStart, chronoStop, weeklyGoals, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };

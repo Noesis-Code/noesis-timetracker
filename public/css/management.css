@@ -167,3 +167,6 @@
   #mgPrint th, #mgPrint td { border: 1px solid #999; padding: 3px 6px; text-align: left; }
 }
 #tab-management .mgRecDays { flex-wrap: wrap; gap: 8px; }
+/* Fil de messages (option « fils », 2 janv. 2027) : la liste des messages défile dans la fenêtre, la zone d'écriture reste visible dessous. */
+#tab-management .mgFil { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 12px; }
+#tab-management .mgFil .mgMsg:last-child { margin-bottom: 0; }
