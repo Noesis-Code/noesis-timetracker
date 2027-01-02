@@ -2045,6 +2045,14 @@ if (tableExists('running_timers') && !columnExists('running_timers', 'goalCatego
 if (columnExists('time_entries', 'goalCategory')) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_entries_goalcategory ON time_entries(activityId, goalCategory)');
 }
+// Team x Chrono (2 janv. 2027) : tâche Team chronométrée (identifiant de tâche du document Management, TEXT libre, aucune clé étrangère : la tâche vit dans un document JSON).
+// NULL = chrono ou entrée ordinaire. Le temps par tâche est recalculé à la lecture à partir de ces lignes (jamais copié dans le document).
+if (tableExists('time_entries') && !columnExists('time_entries', 'mgTaskId')) {
+  db.exec('ALTER TABLE time_entries ADD COLUMN mgTaskId TEXT');
+}
+if (tableExists('running_timers') && !columnExists('running_timers', 'mgTaskId')) {
+  db.exec('ALTER TABLE running_timers ADD COLUMN mgTaskId TEXT');
+}
 // Statistiques (10 oct. 2026) : les sommes de temps par activité et plage de dates (estimations, cartes) balayaient toute l'activité.
 if (tableExists('time_entries')) db.exec('CREATE INDEX IF NOT EXISTS idx_entries_activity_date ON time_entries(activityId, isoDate)');
 

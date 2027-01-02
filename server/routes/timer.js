@@ -1,13 +1,13 @@
 const express = require('express');
 const db = require('../db');
 const textlimits = require('../lib/textlimits');
-const { isoDateOf, dayNameOf, formatElapsed } = require('../lib/dates');
+const { formatElapsed } = require('../lib/dates');
 // Rattachement OPTIONNEL du temps à une CATÉGORIE Objectifs (17 septembre
 // 2026, suppression totale des sous-projets — remplace le rattachement
 // sous-projet du 4 septembre 2026, retiré). Toute la validation vit dans
 // ce module partagé avec server/routes/history.js — voir son en-tête.
 const { resolveCategoryKey, categorySummary } = require('../lib/entrycategory');
-const { checkEntryTimes } = require('../lib/entryguard');
+const timerstop = require('../lib/timerstop');
 
 const router = express.Router();
 
@@ -190,16 +190,12 @@ router.post('/timer/stop', (req, res) => {
     if (stopTime.getTime() > nowTs + 60 * 1000 && startTime.getTime() <= nowTs + 60 * 1000) stopTime = new Date(nowTs);
   }
 
-  if (stopTime <= startTime) {
-    return res.status(400).json({ error: "L'heure de fin doit être après l'heure de début." });
-  }
   // Anti-triche : un arrêt simple (aucune heure saisie) garde sa durée réelle, même d'un chrono oublié. Dès que le début
   // est corrigé à la main : mêmes règles que l'historique (pas de chevauchement, 24 h au plus, 48 h en arrière).
-  // Le chrono reste en cours si l'arrêt est refusé.
-  const guardMsg = checkEntryTimes(user.id, startTime, stopTime, 0, undefined, { manual: req.body.startTime !== undefined, overlapToleranceMs: 60 * 1000, noMaxDuration: req.body.startTime === undefined, noOverlapCheck: req.body.startTime === undefined });
+  // Le chrono reste en cours si l'arrêt est refusé. (Règles dans server/lib/timerstop.js, partagées avec le chrono sur une tâche Team.)
+  const guardMsg = timerstop.checkStop(user.id, startTime, stopTime, req.body.startTime !== undefined);
   if (guardMsg) return res.status(400).json({ error: guardMsg });
 
-  const durationSeconds = Math.max(0, Math.round((stopTime - startTime) / 1000));
   const noteChk = textlimits.clean(req.body.note !== undefined ? req.body.note : running.note, { max: textlimits.LIMITS.SESSION_NOTE, word: 'Note', fem: true, kind: 'text' });
   if (noteChk.error) return res.status(400).json({ error: noteChk.error });
   const note = noteChk.text;
@@ -224,17 +220,12 @@ router.post('/timer/stop', (req, res) => {
   // exactement le bug déjà corrigé le 30 août 2026 pour le fuseau du
   // serveur lui-même (voir server/index.js) mais qui reste entier pour
   // quiconque n'est pas à l'heure de l'Est.
-  const info = db.prepare(`INSERT INTO time_entries (userId, activityId, note, startTime, endTime, durationSeconds, isoDate, dayOfWeek, goalCategory)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(user.id, running.activityId, note, startTime.toISOString(), stopTime.toISOString(), durationSeconds,
-      isoDateOf(startTime, req.timezone), dayNameOf(startTime, req.timezone), resolved.categoryKey);
-
-  db.prepare('DELETE FROM running_timers WHERE userId = ?').run(user.id);
+  const saved = timerstop.saveEntry(user.id, running, startTime, stopTime, note, resolved.categoryKey, req.timezone);
 
   res.json({
     message: `Activité enregistrée : ${activity ? activity.name : ''}`,
-    elapsed: formatElapsed(durationSeconds * 1000),
-    entryId: info.lastInsertRowid,
+    elapsed: formatElapsed(saved.durationSeconds * 1000),
+    entryId: saved.entryId,
     category: categorySummary(running.activityId, resolved.categoryKey),
   });
 });

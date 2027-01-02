@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var J = function (x) { return JSON.stringify(x === undefined ? null : x); };
-  var STATE = ['st', 'doneAt', 'aheadH', 'blockedAt', 'blockedH', 'msg', 'co', 'chk', 'doneBy']; // champs de tâche que les rôles non-Direction modifient par opération (sans `base`)
+  var STATE = ['st', 'doneAt', 'aheadH', 'blockedAt', 'blockedH', 'msg', 'co', 'chk', 'doneBy', 'ob']; // champs de tâche que les rôles non-Direction modifient par opération (sans `base`)
   // Objet indexé par clé (BIL par site, ABS par personne) : le serveur fait foi, sauf pour ce que la Direction a changé elle-même depuis `base`.
   function mergeKeyed(local, server, base) {
     var out = {}, l = local && typeof local === 'object' ? local : {}, s = server && typeof server === 'object' ? server : {}, b = base && typeof base === 'object' ? base : null;
@@ -25,8 +25,8 @@
     (sv.P || []).forEach(function (p) { if (p && p.id) sp[p.id] = p; });
     (out.P || []).forEach(function (p) {
       var s = sp[p.id];
-      delete p.uid; delete p.ancien; delete p.ancienDate;
-      if (s) { if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
+      delete p.uid; delete p.ancien; delete p.ancienDate; delete p.ci;
+      if (s) { if (s.ci) p.ci = s.ci; if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
     });
     if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
     if (Array.isArray(sv.INC)) out.INC = sv.INC; // incidents signalés : le serveur seul les écrit
@@ -36,6 +36,7 @@
     if (Array.isArray(sv.RJ)) out.RJ = sv.RJ; else delete out.RJ; // historique du Rapport du jour : le serveur seul l'écrit
     if (sv.RGEN && typeof sv.RGEN === 'object') out.RGEN = sv.RGEN; else delete out.RGEN; // tâches récurrentes : jours générés et archive appartiennent au serveur (REC reste celui de la Direction)
     if (Array.isArray(sv.ARCH)) out.ARCH = sv.ARCH; else delete out.ARCH;
+    ['TM', 'OBJ', 'CH'].forEach(function (k) { if (sv[k] && typeof sv[k] === 'object') out[k] = sv[k]; else delete out[k]; }); // chrono sur les tâches : totaux et chrono en cours calculés par le serveur (jamais enregistrés) ; OPT reste celui de la Direction
     if (sv.ABS) out.ABS = mergeKeyed(out.ABS, sv.ABS, bs && bs.ABS);
     if (Array.isArray(sv.LOG)) { // le serveur fait foi ; on y ajoute en tête les entrées locales pas encore envoyées
       var seen = {}; sv.LOG.forEach(function (l) { seen[J(l)] = 1; });
