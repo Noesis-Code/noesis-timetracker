@@ -1,0 +1,42 @@
+# Management : lot « Pointage Arrivée/Départ » (2 janv. 2027, étape 2)
+Branche `claude/team-pointage`. Fiche : `docs/fonctionnalites/management.md`. Checklist : `checklist.md`. Captures : `avant-*` (staging, option absente), `plan-*` (maquettes HTML statiques, 390 px), `final-eteint-*` (ce lot, option ÉTEINTE) et `final-<écran>-390|360.png` (option allumée), 780×1688 et 720×1688 px (facteur 2), quantifiées (96 couleurs).
+
+## Demande (Gaspard, 2 janv. 2027)
+Pointage Arrivée/Départ dans Team : option éteinte par défaut, activée par la Direction dans la page « Options » ; séparé du Chrono ; géolocalisation NON construite (à définir plus tard) ; rien dans les journaux du serveur ; aucun texte juridique inventé.
+
+## Plan (R30), honnêtement
+Aucune maquette validée n'existait. Les **plan-*** (`plan-options`, `plan-accueil`, `plan-accueil-depart`, `plan-info`, `plan-presents`, `plan-correction`, 390 px) sont des **maquettes HTML statiques réalisées APRÈS l'écriture du code** (et non avant, contrairement à la consigne) ; elles réutilisent les feuilles de style et les classes existantes (`gl`, `gr`, `mini`, `mgModal`, `entryCard`). Le rendu final leur est comparé ici.
+Écarts plan -> final : (1) plan-options : identique (le final ajoute le lien « Réglages › » déjà présent sur toutes les sous-pages de la Direction) ; (2) plan-accueil / plan-accueil-depart : identiques, le final ajoute les statistiques et le reste de l'accueil réel ; (3) plan-info : identique ; (4) plan-presents : le final ajoute la ligne « Historique (30 jours) » et les autres sections du rapport, et « Présents (N) » ne compte que les personnes encore pointées (la liste montre aussi les départs du jour) ; (5) plan-correction : le final affiche en plus l'historique des corrections et le lien « Réglages › ». Aucun autre écart relevé.
+**Option ÉTEINTE** : `final-eteint-*` comparées pixel à pixel aux `avant-*` de staging : accueil de l'employé, accueil du responsable, Rapport du jour (Direction et Responsable) et Réglages sont **identiques au pixel** (les deux pages Réglages affichent « Aucune option activée ») ; `final-eteint-direction-390` diffère seulement par le texte « Chargement… » d'une section qui se charge (aléa d'attente, même écran) ; seule la page « Options » change (une ligne de plus, « Pointage Arrivée/Départ », sur « Non »).
+
+## Contenu du lot
+- **Option** : `OPT.pointage` (0/1, éteinte par défaut, clé déjà acceptée par la validation de l'étape 1), ligne « Pointage Arrivée/Départ » de la page Options ; la ligne « Options » de Réglages résume l'état (« Aucune option activée », « X : activé » ou « N options activées »).
+- **Employé (Acteur, Responsable avec fiche)** : carte « Pointage » avec UN bouton Arrivée / Départ sur l'accueil ; avant le premier pointage, fenêtre d'information (texte provisoire « à valider ») ; le serveur garde l'instant de lecture (`pi`) et refuse tout pointage sans lui (403 `pointage_info`).
+- **Lecture** : l'employé voit les siens ; le Responsable ceux de son équipe ; la Direction tous ; le Visionneur rien. Rapport du jour (Direction et Responsable) : « Présents (N) » (pointages d'aujourd'hui et pointages encore ouverts) et « Pointages de la semaine » (total par personne, du lundi à aujourd'hui).
+- **Correction** : le ⋯ d'une ligne de « Présents » ouvre la page « Corriger un pointage » (heures d'arrivée et de départ, motif obligatoire) pour la Direction et pour le responsable DIRECT de la personne seulement ; la correction garde l'avant, l'après, l'auteur, la date et le motif, et l'employé les voit.
+- **Données** : table `management_pointages` (jour = date de Toronto de l'arrivée), conservation de **12 mois** (proposée, à valider) avec purge par le balayage Team existant ; supprimée avec le compte de l'employé ou l'activité ; exportée ; vidée des sauvegardes ; classée dans `test/privacy-tables-test.js`. Séparée du Chrono : aucune ligne `running_timers` ni `time_entries`.
+
+## PHRASE D'INFORMATION PROVISOIRE (à faire valider)
+« Texte provisoire, à valider. Votre arrivée et votre départ sont enregistrés avec l’heure. Vous les voyez ; votre responsable direct, les responsables de votre équipe et la Direction aussi. Une correction garde son auteur, sa date et son motif. Les pointages sont conservés 12 mois, puis supprimés. Aucun lieu n’est enregistré. » Le **texte légal (Loi 25) reste à fournir par Émilien ou Gaspard** ; il n'a pas été rédigé ici. La durée de 12 mois est une **proposition**. La géolocalisation n'est **pas construite** (la phrase « Aucun lieu n'est enregistré » est vraie de ce code ; à réécrire si elle est ajoutée un jour).
+
+## Décisions du développeur (à confirmer)
+- Les ops `pointage.in` / `.out` / `.fix` passent par `POST /management/op` (donc ouvertes à l'employé de portée « - ») mais écrivent dans leur table SANS relire ni versionner le document : un pointage ne provoque jamais de conflit 409 chez la Direction. La réponse ne contient que la vue des pointages (`{ version, PT, me }`).
+- Un seul pointage ouvert **par compte et par activité** (409 `pointage_open`) ; un oubli de départ se corrige par la Direction ou le responsable direct (ferme le pointage avec motif).
+- Le **départ reste permis** si l'option ou Team sont éteints depuis (un pointage ouvert n'est jamais coincé) ; l'arrivée et la correction sont refusées (403 `option_off` ou `management_off`).
+- Correction bornée : départ après l'arrivée, 24 h au plus, jamais dans le futur, un départ saisi ne s'efface pas, 20 corrections au plus par pointage.
+- Le ⋯ de « Présents » ouvre directement la page de correction (une seule action possible, donc pas de menu intermédiaire) ; il n'apparaît que si la personne a le droit de corriger.
+- Heures affichées à l'heure de Toronto (comme le reste de Team), quel que soit le fuseau du téléphone.
+- La page Options garde sa phrase explicative sous la liste (écrite pour le Chrono) : non modifiée, « une ligne de plus, rien d'autre ».
+
+## Vérifications faites
+- `test/management-pointage-test.js` : **82 / 0** (serveur réel et appels directs à horloge injectée ; aussi sous `TZ=UTC` et `TZ=America/Toronto`) : option éteinte (403 `option_off`, aucun `PT`), validation de `OPT`, information posée par le serveur (`pi` non injectable par un PUT), un seul pointage ouvert, rôles (Acteur, Responsable, autre site, Visionneur, Direction sans fiche), aucun identifiant de compte dans la vue, corrections (motif obligatoire, responsable direct seulement, bornes, historique avant/après, 20 au plus), option éteinte après coup (départ permis), Team éteint, minuit à Toronto (23 h 50 -> 00 h 10, jour d'arrivée conservé) et heure d'été, semaine du lundi, purge à 12 mois (limite exacte, ligne ouverte, idempotente, appelée par le balayage Team), fusion 409 (`pi`), export, suppression du compte de l'employé, de la Direction (héritier) et de l'activité.
+- `management-test` 363 / 0, `management-chrono-test` 106 / 0, `management-rec-test` 70 / 0, `management-notif-test` OK (TZ=UTC et TZ=America/Toronto), `privacy-tables-test` : la table est classée ; ses autres échecs sont ceux de `origin/staging` (tables étrangères à ce lot) ; `check-fiches` OK ; `node --check` sur chaque `.js` touché ; `server/db.js` : +17 lignes, fins de ligne CRLF intactes.
+- `node test/run-tests.js` : **305 passées / 57 échouées** sur la branche contre **302 / 59** sur une copie de `origin/staging` : aucun échec propre à la branche (les deux échecs en moins sont `guard-integrity` et `garde-sources`, qui échouent seulement sur la copie sans `.git`).
+- Navigateur réel (Chromium 390 et 360 px, serveur réel sur base temporaire) : 0 erreur JavaScript de page, aucun débordement horizontal.
+
+## Défauts connus et réserves
+- **Formulaire de correction** : les deux champs d'heure et leurs libellés sont sur une même ligne serrée (même mise en page que les dates de « Demander un congé ») ; lisible à 390 et 360 px, à améliorer si Gaspard le souhaite.
+- L'écran ne montre que la semaine en cours (et les pointages encore ouverts) ; l'historique complet des 12 mois n'est visible que dans l'export.
+- Les captures utilisent des heures de démonstration posées en base (un pointage « de 07 h 55 à 12 h 01 » corrigé par Marc) ; les heures de Julie (« Arrivée à 00 h 55 ») sont celles du moment de la capture.
+- Aucun rappel ni notification de pointage (non demandé). La géolocalisation n'est pas construite.
+- Les corrections ne sont pas inscrites au journal de la Direction (leur historique vit dans la ligne du pointage) ; à décider.

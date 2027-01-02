@@ -25,8 +25,8 @@
     (sv.P || []).forEach(function (p) { if (p && p.id) sp[p.id] = p; });
     (out.P || []).forEach(function (p) {
       var s = sp[p.id];
-      delete p.uid; delete p.ancien; delete p.ancienDate; delete p.ci;
-      if (s) { if (s.ci) p.ci = s.ci; if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
+      delete p.uid; delete p.ancien; delete p.ancienDate; delete p.ci; delete p.pi;
+      if (s) { if (s.ci) p.ci = s.ci; if (s.pi) p.pi = s.pi; if (s.uid) p.uid = s.uid; if (s.ancien) p.ancien = s.ancien; if (s.ancienDate) p.ancienDate = s.ancienDate; }
     });
     if (sv.BIL) out.BIL = mergeKeyed(out.BIL, sv.BIL, bs && bs.BIL);
     if (Array.isArray(sv.INC)) out.INC = sv.INC; // incidents signalés : le serveur seul les écrit

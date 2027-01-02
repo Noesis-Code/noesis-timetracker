@@ -43,6 +43,7 @@ router.post('/management/op', requireAuth, (req, res) => {
   if (typeof b.op !== 'string') return res.status(400).json({ error: 'Opération invalide.' });
   const out = m.op(req.userId, x.id, b.op, b);
   if (!out.ok) return res.status(out.status).json(out.code ? { error: out.error, code: out.code } : { error: out.error });
+  if (out.PT !== undefined) return res.json({ version: out.version, PT: out.PT, me: out.me }); // pointage : table à part, seule la vue des pointages revient
   res.json({ version: out.version, doc: out.doc, me: out.me });
 });
 

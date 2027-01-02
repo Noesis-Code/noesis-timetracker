@@ -15,7 +15,7 @@
   var DAY_MS = 864e5;
 
   // ---------- données (document du compte) ----------
-  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], NOTES = {}, RJH = [], CONG = [], ABSC = {}, OPT = {}, TM = {}, OBJ = {}, CH = null, HER = ''; // OPT : options de la Direction (chrono) ; TM, OBJ, CH : totaux et chrono en cours calculés par le serveur (jamais enregistrés) ; HER : héritier du module (uid d'un compte relié)
+  var SITES, ENT, HIST, P, T, OB, PERM, VOC, CERT, ESC, PLAN, NOTIF, BIL, LOG, ABS, THR, THL, PROD, REC = [], INC = [], NOTES = {}, RJH = [], CONG = [], ABSC = {}, OPT = {}, TM = {}, OBJ = {}, CH = null, PT = null, HER = ''; // OPT : options de la Direction (chrono) ; TM, OBJ, CH : totaux et chrono en cours calculés par le serveur (jamais enregistrés) ; HER : héritier du module (uid d'un compte relié)
   var DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], PC = { M: 'Matin, 6 h à 14 h', S: 'Soir, 12 h à 20 h', R: 'Repos', C: 'Congé' };
   var MAX_LOG = 500; // entrées du journal conservées (les plus anciennes sont purgées au-delà)
   var NT = ['Alerte urgente', 'Validation à faire', 'Résumé de fin de journée', 'Certificat à renouveler', 'Incident remonté à la direction'], NR = ['Direction', 'Responsable', 'Acteur'];
@@ -39,7 +39,7 @@
   function isEmpty() { return !P.length && !ENT.length && !T.length && !Object.keys(SITES).length; }
   function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
   function setDoc(d) { // droits (PERM) : les clés absentes (vue filtrée, ancien document) prennent la valeur par défaut
-    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; NOTES = d.NOTES && typeof d.NOTES === 'object' && !Array.isArray(d.NOTES) ? d.NOTES : {}; RJH = Array.isArray(d.RJ) ? d.RJ : []; CONG = Array.isArray(d.CONG) ? d.CONG : []; ABSC = d.ABSC && typeof d.ABSC === 'object' ? d.ABSC : {}; OPT = d.OPT && typeof d.OPT === 'object' && !Array.isArray(d.OPT) ? d.OPT : {}; TM = d.TM && typeof d.TM === 'object' ? d.TM : {}; OBJ = d.OBJ && typeof d.OBJ === 'object' ? d.OBJ : {}; CH = d.CH && typeof d.CH === 'object' ? d.CH : null; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
+    SITES = d.SITES; ENT = d.ENT; HIST = d.HIST; P = d.P; T = d.T; OB = d.OB; PERM = Object.assign({}, emptyDoc().PERM, d.PERM || {}); CERT = (d.CERT || []).map(function (c) { return Object.assign({ freq: 0 }, c); }); PLAN = d.PLAN; BIL = d.BIL; PROD = Array.isArray(d.PROD) ? d.PROD : []; REC = Array.isArray(d.REC) ? d.REC : []; LOG = Array.isArray(d.LOG) ? d.LOG : []; INC = Array.isArray(d.INC) ? d.INC : []; NOTES = d.NOTES && typeof d.NOTES === 'object' && !Array.isArray(d.NOTES) ? d.NOTES : {}; RJH = Array.isArray(d.RJ) ? d.RJ : []; CONG = Array.isArray(d.CONG) ? d.CONG : []; ABSC = d.ABSC && typeof d.ABSC === 'object' ? d.ABSC : {}; OPT = d.OPT && typeof d.OPT === 'object' && !Array.isArray(d.OPT) ? d.OPT : {}; TM = d.TM && typeof d.TM === 'object' ? d.TM : {}; OBJ = d.OBJ && typeof d.OBJ === 'object' ? d.OBJ : {}; CH = d.CH && typeof d.CH === 'object' ? d.CH : null; PT = d.PT && typeof d.PT === 'object' && Array.isArray(d.PT.rows) ? d.PT : null; ABS = d.ABS || {}; HER = typeof d.heritier === 'string' ? d.heritier : '';
     VOC = d.VOC && typeof d.VOC === 'object' ? d.VOC : defVoc();
     if (!Array.isArray(VOC.lv)) VOC.lv = defVoc().lv;
     if (!Array.isArray(VOC.postes)) VOC.postes = uniq(P.map(function (x) { return x.role; }));
@@ -276,6 +276,66 @@
     var go = function () { runOps([{ op: 'task.note.del', id: Number(id) == id ? Number(id) : id, nid: nid }], function () { toast('Note supprimée'); }); };
     if (REAL()) go(); else flush(go);
   }
+  // ---------- pointage Arrivée/Départ (option « Pointage Arrivée/Départ ») : séparé du Chrono, jour et heures de Toronto ----------
+  var PTINFO = 'Texte provisoire, à valider. Votre arrivée et votre départ sont enregistrés avec l’heure. Vous les voyez ; votre responsable direct, les responsables de votre équipe et la Direction aussi. Une correction garde son auteur, sa date et son motif. Les pointages sont conservés 12 mois, puis supprimés. Aucun lieu n’est enregistré.';
+  var PTZ = 'America/Toronto';
+  function ptOn() { return OPT.pointage === 1 && !!PT; }
+  function ptTime(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('fr-CA', { timeZone: PTZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  function ptDate(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-CA', { timeZone: PTZ, day: 'numeric', month: 'short' }); }
+  function ptHM(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: PTZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  function ptDayPlus(day) { return new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + 1)).toISOString().slice(0, 10); }
+  function ptISO(day, hm) { // instant de l'heure murale « hm » du jour « day » à Toronto (deux passes : heure d'été comprise)
+    var g = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10), +hm.slice(0, 2), +hm.slice(3, 5));
+    var off = function (t) { var p = {}; new Intl.DateTimeFormat('en-CA', { timeZone: PTZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; }); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t; };
+    var t = g - off(g); t = g - off(t); return new Date(t).toISOString();
+  }
+  function ptCard() { // bouton unique Arrivée / Départ de l'accueil de l'employé
+    if (!ptOn() || !REAL() || S.preview || !NET.me || (S.role !== 'act' && S.role !== 'resp')) return '';
+    var mineR = PT.rows.filter(function (r) { return r.p === NET.me.personId; }), open = mineR.filter(function (r) { return !r.out; })[0], done = mineR.filter(function (r) { return r.out && r.day === PT.day; });
+    var ms = done.reduce(function (n, r) { return n + Date.parse(r.out) - Date.parse(r.in); }, 0);
+    return gl(gr(null, 'Pointage', open ? 'Arrivée à ' + ptTime(open.in) : done.length ? 'Aujourd’hui : ' + hmin(Math.round(ms / 6e4)) : 'Pas encore pointé(e) aujourd’hui', null, '<button class="mini' + (open ? ' on' : '') + '" data-a="' + (open ? 'ptout' : 'ptin') + '" aria-label="' + (open ? 'Pointer mon départ' : 'Pointer mon arrivée') + '">' + (open ? 'Départ' : 'Arrivée') + '</button>'));
+  }
+  function ptCan(r) { var p = person(r.p); return S.role === 'dir' || (S.role === 'resp' && REAL() && !!p && !!NET.me && p.boss === NET.me.personId); } // Direction, ou responsable DIRECT de la personne
+  function ptSection() { // « Présents » du Rapport du jour : aujourd'hui et la semaine (Direction et Responsable)
+    if (!ptOn() || (S.role !== 'dir' && S.role !== 'resp')) return '';
+    var today = PT.rows.filter(function (r) { return r.day === PT.day || !r.out; }).sort(function (a, b) { return a.in < b.in ? -1 : 1; }), here = today.filter(function (r) { return !r.out; }).length, wk = {}, who = [];
+    PT.rows.forEach(function (r) { if (!r.out) return; var w = wk[r.p] || (wk[r.p] = { ms: 0, days: {} }); if (!w.n) who.push(r.p); w.n = 1; w.ms += Date.parse(r.out) - Date.parse(r.in); w.days[r.day] = 1; });
+    var line = function (r) { var fx = r.fx[r.fx.length - 1]; return gr(null, E(pn(r.p) || 'Ancien employé'), 'Arrivée ' + ptTime(r.in) + (r.out ? ' · Départ ' + ptTime(r.out) : ' · présent(e)') + (r.day !== PT.day ? ' · depuis le ' + E(fday(r.day)) : '') + (fx ? ' · corrigé : ' + E(cut(fx.why, 40)) : ''), null, ptCan(r) ? '<button class="mini" data-a="ptfix:' + r.id + '" aria-label="Corriger le pointage">⋯</button>' : ''); };
+    return bt('Présents (' + here + ')', 'Arrivées et départs d’aujourd’hui') + (today.length ? gl(today.map(line).join('')) : '<div class="hint mgEmpty">Aucun pointage aujourd’hui.</div>') +
+      bt('Pointages de la semaine') + (who.length ? gl(who.map(function (id) { var w = wk[id]; return gr(null, E(pn(id) || 'Ancien employé'), hmin(Math.round(w.ms / 6e4)) + ' · ' + plural(Object.keys(w.days).length, 'jour')); }).join('')) : '<div class="hint mgEmpty">Aucune semaine à afficher.</div>');
+  }
+  function ptfix() { // correction d'un pointage (Direction, responsable direct) : motif obligatoire
+    var d = S.pf, r = d && PT && PT.rows.filter(function (x) { return x.id === d.id; })[0];
+    if (!r) return head('Corriger un pointage', '', 1) + '<div class="hint mgEmpty">Ce pointage n’est plus disponible.</div>';
+    return head('Corriger un pointage', E(pn(r.p)) + ' · ' + E(fday(r.day)), 1) +
+      '<div class="entryCard"><b>Arrivée</b><input class="mgIn" type="time" data-f="pfin" value="' + E(d.in) + '" aria-label="Arrivée"><b>Départ</b><input class="mgIn" type="time" data-f="pfout" value="' + E(d.out) + '" aria-label="Départ">' +
+      '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="pfwhy" rows="3" maxlength="200" placeholder="Motif de la correction (obligatoire)" aria-label="Motif">' + E(d.why) + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="ptsend" aria-label="Enregistrer la correction"></button></div></div></div></div>' +
+      '<div class="hint">La correction garde son auteur, sa date et son motif ; la personne les voit.</div>' +
+      (r.fx.length ? bt('Corrections (' + r.fx.length + ')') + gl(r.fx.slice().reverse().map(function (f) { return gr(null, E(cut(f.why, 90)), E(f.by || '') + ' · ' + E(ptDate(f.at)) + ' · ' + ptTime(f.at)); }).join('')) : '');
+  }
+  function ptPost(body, msg) {
+    post('/api/management/op', body).then(function (x) { if (!x.ok) { fail(x, 'Le pointage ne peut pas être enregistré.'); return; } PT = x.d.PT && Array.isArray(x.d.PT.rows) ? x.d.PT : PT; if (x.d.me && x.d.me.role) NET.me = x.d.me; if (msg) toast(msg); else draw(); });
+  }
+  function ptIn() {
+    var me0 = NET.me && person(NET.me.personId); if (!me0) return;
+    if (!me0.pi) { S.modal = { t: 'Pointage (texte à valider)', msg: PTINFO, items: [['J’ai compris, pointer mon arrivée', 'ptinfo']] }; return draw(); }
+    ptPost({ op: 'pointage.in' }, 'Arrivée enregistrée');
+  }
+  function ptRefresh() { // relit seulement les pointages (le brouillon de la Direction n'est jamais touché)
+    if (OPT.pointage !== 1) return;
+    fetch('/api/management?activityId=' + encodeURIComponent(NET.act), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (d) { if (d && d.doc && d.doc.PT && Array.isArray(d.doc.PT.rows)) { PT = d.doc.PT; draw(); } });
+  }
+  function ptSend() {
+    var d = S.pf, r = d && PT && PT.rows.filter(function (x) { return x.id === d.id; })[0]; if (!r || d.busy) return;
+    if (!String(d.why || '').trim()) { toast('Indiquez le motif de la correction'); return; }
+    if (!d.in) { toast('Indiquez l’heure d’arrivée'); return; }
+    var body = { op: 'pointage.fix', id: r.id, why: String(d.why).trim() };
+    if (d.in !== d.in0) body.in = ptISO(r.day, d.in);
+    if (d.out && d.out !== d.out0) body.out = ptISO(d.out <= d.in ? ptDayPlus(r.day) : r.day, d.out);
+    if (body.in === undefined && body.out === undefined) { toast('Aucune heure n’a changé'); return; }
+    d.busy = true;
+    post('/api/management/op', body).then(function (x) { d.busy = false; if (!x.ok) { fail(x, 'La correction ne peut pas être enregistrée.'); return; } PT = x.d.PT && Array.isArray(x.d.PT.rows) ? x.d.PT : PT; S.pf = null; if (S.stack.length > 1) S.stack.pop(); toast('Correction enregistrée'); });
+  }
   // ---------- chrono sur les tâches (option « Chrono sur les tâches ») ----------
   var CINFO = 'Le temps que vous chronométrez sur vos tâches Team est visible par votre responsable et la Direction, en total par tâche. Votre autre Chrono reste privé.';
   var AGG = {}; // objectifs dont le total est déjà affiché dans l'écran en cours de dessin (remis à zéro par draw)
@@ -434,7 +494,7 @@
     RJ = { sig: sig, inc: inc, done: done, undone: undone, none: none, prob: prob, late: late, ahead: ahead, lateOf: lateOf, multi: multi };
     return head('Rapport du jour', l.length + ' tâche' + (l.length > 1 ? 's' : '') + ' aujourd’hui', 1).replace('<button class="cmpClose"', '<button class="mgLink" data-a="rpx">Exporter</button><button class="cmpClose"') +
       (S.role === 'dir' && !REAL() ? gl(gr(null, 'Historique (30 jours)', RJH.length ? plural(RJH.length, 'jour') + ' enregistré' + (RJH.length > 1 ? 's' : '') : 'Aucun jour enregistré', 'go:rjhist')) : '') +
-      bt('Incidents (' + (sig.length + inc.length) + ')') + (sig.length || inc.length ? rows(sig.map(function (x) { return gr(null, E(incCut(x.txt, 90)), 'Signalé par ' + E(incAuthor(x)) + ' · ' + E(incWhen(x.at)), 'incident:' + x.id); }).concat(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); }))) : empty(S.role === 'dir' ? 'Aucun incident remonté.' : 'Les incidents escaladés sont suivis par la direction.')) +
+      ptSection() + bt('Incidents (' + (sig.length + inc.length) + ')') + (sig.length || inc.length ? rows(sig.map(function (x) { return gr(null, E(incCut(x.txt, 90)), 'Signalé par ' + E(incAuthor(x)) + ' · ' + E(incWhen(x.at)), 'incident:' + x.id); }).concat(inc.map(function (t) { return gr(null, E(t.l), rline(t, 'bloquée depuis ' + t.blockedH + ' h', multi), 'incident:' + t.id); }))) : empty(S.role === 'dir' ? 'Aucun incident remonté.' : 'Les incidents escaladés sont suivis par la direction.')) +
       bt('Tâches réalisées et non réalisées', done.length + ' faite' + (done.length > 1 ? 's' : '') + ' / ' + undone.length + ' non faite' + (undone.length > 1 ? 's' : '')) +
       bt('Réalisées (' + done.length + ')') + (done.length ? rl(done) : empty('Aucune tâche réalisée.')) +
       bt('Non réalisées (' + undone.length + ')') + (undone.length ? rl(undone) : empty('Aucune tâche non réalisée.')) +
@@ -573,11 +633,12 @@
       gr(null, 'Produits et prix', PROD.length ? plural(PROD.length, 'produit') : 'Aucun produit', 'go:prod') + gr(null, 'Tâches récurrentes', REC.length ? plural(REC.length, 'modèle') : 'Aucune tâche récurrente', 'go:rec') + gr(null, 'Aperçu par rôle', 'Voir le module comme un autre rôle', 'go:apercu') +
       gr(null, 'Objectifs', 'Ouvrir le module Objectifs de cette activité', 'goalsmod') + gr(null, 'Formation et conformité', CERT.length + ' formation' + (CERT.length > 1 ? 's' : '') + ' suivie' + (CERT.length > 1 ? 's' : ''), 'go:formation') +
       gr(null, 'Journal des changements', LOG.length + ' entrée' + (LOG.length > 1 ? 's' : '') + ' · exportable', 'go:journal') + gr(null, 'Qui est prévenu en cas d’incident', nl + ' niveau' + (nl > 1 ? 'x' : '') + ' · un délai par niveau', 'go:escalade') + gr(null, 'Seuil de retard', E((THL[THR] || {}).n || ''), 'go:seuils')) : '';
-    return head('Réglages', '', 1) + gl(gr(null, 'Vocabulaire et postes', VOC.postes.length + ' poste' + (VOC.postes.length > 1 ? 's' : '') + ' · ' + VOC.sec.length + ' section' + (VOC.sec.length > 1 ? 's' : ''), 'go:voc') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs') + gr(null, 'Options', OPT.chrono === 1 ? 'Chrono sur les tâches : activé' : 'Aucune option activée', 'go:opts')) + heritierCard() +
+    return head('Réglages', '', 1) + gl(gr(null, 'Vocabulaire et postes', VOC.postes.length + ' poste' + (VOC.postes.length > 1 ? 's' : '') + ' · ' + VOC.sec.length + ' section' + (VOC.sec.length > 1 ? 's' : ''), 'go:voc') + gr(null, 'Droits des rôles', 'Responsable, Acteur, Visionneur', 'go:droits') + gr(null, 'Notifications par rôle', 'Qui reçoit quoi, et à quelle heure', 'go:notifs') + gr(null, 'Options', optSum(), 'go:opts')) + heritierCard() +
       '<button type="button" class="mgLink" data-a="opt" aria-expanded="' + (S.opt ? 'true' : 'false') + '">Plus de réglages ' + (S.opt ? '▴' : '▾') + '</button>' + opt;
   }
   // Page « Options » (Direction) : une ligne par option, éteinte par défaut ; chaque étape ajoute la sienne. Éteinte, rien de la fonction n'est visible ni accepté par le serveur.
-  var OPTS = [['chrono', 'Chrono sur les tâches', 'Vos employés chronomètrent leurs tâches ; le temps se totalise par tâche et par objectif']];
+  var OPTS = [['chrono', 'Chrono sur les tâches', 'Vos employés chronomètrent leurs tâches ; le temps se totalise par tâche et par objectif'], ['pointage', 'Pointage Arrivée/Départ', 'Vos employés pointent leur arrivée et leur départ ; vous voyez qui est présent']];
+  function optSum() { var on = OPTS.filter(function (o) { return OPT[o[0]] === 1; }); return on.length ? (on.length === 1 ? on[0][1] + ' : activé' : on.length + ' options activées') : 'Aucune option activée'; }
   function opts() {
     return head('Options', 'Activer une fonction du module', 1) + gl(OPTS.map(function (o) { return gr(null, o[1], o[2], null, '<button class="mini ' + (OPT[o[0]] === 1 ? 'on' : '') + '" data-a="osw:' + o[0] + '" aria-pressed="' + (OPT[o[0]] === 1 ? 'true' : 'false') + '" aria-label="' + E(o[1]) + '">' + (OPT[o[0]] === 1 ? 'Oui' : 'Non') + '</button>'); }).join('')) +
       '<div class="hint">Le temps chronométré par un employé est visible par son responsable et par la Direction, en total par tâche et par objectif.</div>';
@@ -633,7 +694,7 @@
     var late = T_.filter(function (t) { return t.late && t.st !== 'done' && (t.lateH || 0) >= thrH(); }).length, pv = T_.filter(function (t) { return t.st === 'pending' && t.valBy === 'resp'; }).length;
     var team = P.filter(function (x) { return r && x.id !== r.id && !x.ancien && inTeam(x); });
     return '<div class="pageT mgPad">' + E(actName()) + '</div>' +
-      stats([[T_.length ? Math.round(100 * done / T_.length) + ' %' : '0 %', 'Avancement', '', 'go:avanch'], [pv, 'À valider', pv ? O : '', 'go:valider'], [late, 'En retard', late ? R : '', 'go:retard']]) + jourLine() +
+      stats([[T_.length ? Math.round(100 * done / T_.length) + ' %' : '0 %', 'Avancement', '', 'go:avanch'], [pv, 'À valider', pv ? O : '', 'go:valider'], [late, 'En retard', late ? R : '', 'go:retard']]) + ptCard() + jourLine() +
       bt('Mon équipe') + (team.length ? gl(team.map(function (p) {
         var tt = T.filter(function (y) { return mine(y, p.id); }), l = tt.filter(function (y) { return y.late && y.st !== 'done'; }).length;
         return gr(av(p.n, 36), E(p.n), tt.filter(function (y) { return y.st === 'done'; }).length + ' / ' + tt.length + ' faites' + (l ? ' · ' + l + ' en retard' : ''), 'person:' + p.id);
@@ -977,14 +1038,14 @@
     return '<div class="pageT mgPad">' + E(actName()) + '</div><div class="pageS">' + E(p.n) + ' · ' + E(p.role) + ' · ' + E(siteName(p.site)) + (S.role === 'vis' ? ' · lecture seule' : '') + '</div>' +
       stats([[t.filter(function (x) { return x.st === 'done'; }).length + ' / ' + t.length, 'Faites'], [t.filter(function (x) { return x.late && x.st !== 'done'; }).length, 'En retard', t.some(function (x) { return x.late && x.st !== 'done'; }) ? O : ''], [t.filter(function (x) { return x.st === 'blocked'; }).length, 'Bloquée', t.some(function (x) { return x.st === 'blocked'; }) ? R : G]]) +
       (absOf(id) ? '<div class="entryCard" style="border-color:' + R + '"><b>Vous êtes marqué(e) absent(e)</b><div class="hint">' + E(absOf(id)) + '</div></div>' : '') +
-      bt('Mes tâches du jour', 'Cochez une tâche quand elle est terminée') + '<div class="tasksPopList">' + (t.map(row).join('') || '<div class="hint">Aucune tâche pour aujourd’hui.</div>') + '</div>' +
+      ptCard() + bt('Mes tâches du jour', 'Cochez une tâche quand elle est terminée') + '<div class="tasksPopList">' + (t.map(row).join('') || '<div class="hint">Aucune tâche pour aujourd’hui.</div>') + '</div>' +
       bt('Mon dossier') + gl(gr(null, 'Formation et conformité', cm) + (S.role === 'vis' ? '' : gr(null, 'Signaler un incident', incOpen() ? plural(incOpen(), 'incident') + ' en cours' : 'Écrire à la direction', 'go:sig'))) + (S.role === 'vis' ? '' : cgLines()) +
       (obj.length ? bt('Mes objectifs') + obj.map(function (o) { return objc(o); }).join('') : '');
   }
 
   // ---------- rendu ----------
-  var PAGES = { opts: opts, rjhist: rjhist, rjday: rjday, reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, rec: recPage, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, sig: sig, conge: conge, conges: conges, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
-  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'sig', 'conge', 'conges', 'saisie']; // pages ouvertes aux employés reliés
+  var PAGES = { ptfix: ptfix, opts: opts, rjhist: rjhist, rjday: rjday, reglages: reglages, equipe: equipe, me: me, group: group, pole: pole, arrivee: arrivee, formation: formation, escalade: escalade, incidents: incidents, notifs: notifs, saisie: function () { return saisie(cur().k); }, aper: function () { return aper(cur().k); }, prod: prod, rec: recPage, home: home, rhome: rhome, pers: function () { return pers(cur().k); }, valider: valider, avancg: avancg, atraiter: atraiter, avanch: avanch, rapportj: rapportj, inc: incident, sig: sig, conge: conge, conges: conges, retard: retard, assign: assign, seuils: seuils, droits: droits, journal: journal, voc: voc, apercu: apercu };
+  var ALLOWED = ['me', 'rhome', 'pers', 'valider', 'assign', 'avanch', 'retard', 'rapportj', 'inc', 'sig', 'conge', 'conges', 'saisie', 'ptfix']; // pages ouvertes aux employés reliés
   function draw() {
     var h; AGG = {};
     if (INV.info || INV.err) {
@@ -1013,6 +1074,12 @@
     if (a === 'back' || a === 'go' || a === 'reset' || a === 'view' || a === 'tab' || a === 'aper' || a === 'person' || a === 'site' || a === 'flt' || a === 'ent') S.ed = null;
     if (a === 'chko') { CHKO[x] = !CHKO[x]; draw(); return; }
     if (a === 'pchk') { pchkAct(x, y); return; }
+    if (a === 'go' && x === 'rapportj') ptRefresh();
+    if (a === 'ptin') { ptIn(); return; }
+    if (a === 'ptout') { ptPost({ op: 'pointage.out' }, 'Départ enregistré'); return; }
+    if (a === 'ptinfo') { S.modal = null; runOps([{ op: 'pointage.info' }], function () { ptPost({ op: 'pointage.in' }, 'Arrivée enregistrée'); }); return; }
+    if (a === 'ptfix') { var pr = PT && PT.rows.filter(function (q) { return String(q.id) === String(x); })[0]; if (!pr || !ptCan(pr)) return; S.pf = { id: pr.id, in: ptHM(pr.in), in0: ptHM(pr.in), out: pr.out ? ptHM(pr.out) : '', out0: pr.out ? ptHM(pr.out) : '', why: '' }; push('ptfix'); draw(); return; }
+    if (a === 'ptsend') { ptSend(); return; }
     if (a === 'cstart') { cStart(x); return; }
     if (a === 'cstop') { cStop(); return; }
     if (a === 'cinfo') { S.modal = null; runOps([{ op: 'chrono.info' }], function () { cStart(x); }); return; }
@@ -1190,13 +1257,13 @@
   });
   root.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-a]')) { e.preventDefault(); e.target.click(); } });
   root.addEventListener('input', function (e) {
-    var f = e.target.dataset && e.target.dataset.f; if (f === 'notetxt') { S.noteTxt = e.target.value; return; } if (f === 'inctxt') { (S.inc = S.inc || { txt: '', tk: '' }).txt = e.target.value; return; } if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy') { (S.cg = S.cg || { from: '', to: '', why: '' })[f.slice(2)] = e.target.value; return; } if (f === 'cgdwhy') { S.cgWhy = e.target.value; return; } if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
+    var f = e.target.dataset && e.target.dataset.f; if (f === 'notetxt') { S.noteTxt = e.target.value; return; } if (f === 'inctxt') { (S.inc = S.inc || { txt: '', tk: '' }).txt = e.target.value; return; } if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy') { (S.cg = S.cg || { from: '', to: '', why: '' })[f.slice(2)] = e.target.value; return; } if (f === 'cgdwhy') { S.cgWhy = e.target.value; return; } if ((f === 'pfin' || f === 'pfout' || f === 'pfwhy') && S.pf) { S.pf[f.slice(2)] = e.target.value; return; } if (f && f.indexOf(':') === -1 && S.ed) S.ed.v[f] = e.target.value;
   });
   // Délais d'escalade et heures de notification : enregistrés à la fin de la saisie (sans redessiner pendant la frappe).
   root.addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.tm) { setDue(e.target.dataset.tm, e.target.value); return; }
     var f = e.target.dataset && e.target.dataset.f; if (!f) return;
-    if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy' || f === 'cgdwhy' || f === 'notetxt') return; // déjà repris à la frappe
+    if (f === 'cgfrom' || f === 'cgto' || f === 'cgwhy' || f === 'cgdwhy' || f === 'notetxt' || f === 'pfin' || f === 'pfout' || f === 'pfwhy') return; // déjà repris à la frappe
     if (f === 'inctk') { (S.inc = S.inc || { txt: '', tk: '' }).tk = e.target.value; return; }
     if (f.indexOf(':') === -1) { if (S.ed) S.ed.v[f] = e.target.value; return; }
     var k = f.slice(f.indexOf(':') + 1), v = e.target.value;
