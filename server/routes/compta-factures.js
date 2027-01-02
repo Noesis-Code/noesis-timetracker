@@ -1,6 +1,6 @@
 // Routes « Facturation aux clients » (/api/compta/clients | factures | soumissions | mentions) : validation stricte (400) et codes HTTP seulement ; la logique vit dans
 // server/lib/compta-factures.js. Mêmes contrôles que /api/compta (session, activityId, membre de l'activité, Comptabilité allumée sinon 403) : middleware de routes/compta.js.
-// Rien n'est journalisé sauf l'envoi par courriel (journal sans corps) ; aucun envoi à un tiers hors geste explicite « Envoyer par courriel » (fournisseur simulé : aucun envoi réel).
+// Rien n'est journalisé sauf l'envoi par courriel (journal sans corps) ; aucun envoi à un tiers hors geste explicite « Envoyer par courriel » (Resend en production, adresse de test ailleurs, simulé sans clé : voir compta-courriel.js).
 const express = require('express');
 const { requireAuth } = require('../lib/session');
 const base = require('./compta');
@@ -176,7 +176,7 @@ router.get('/compta/notes-credit/:id/pdf', (req, res) => {
   try { page(res, cn.printPage(req.userId, req.aid, id)); } catch (e) { if (e instanceof c.ComptaError) return res.status(e.status).json({ error: e.message, code: e.code }); res.status(500).json({ error: 'Erreur du serveur.' }); }
 });
 
-// ----- Courriel (24 déc. 2026) : réglages par activité, aperçu, envoi (geste explicite), journal. Fournisseur « simulé » : rien ne part. -----
+// ----- Courriel (24 déc. 2026) : réglages par activité, aperçu, envoi (geste explicite), journal. Resend seulement en production avec clé ; sinon adresse de test ou simulé. -----
 router.get('/compta/courriel/reglages', (req, res) => handle(res, () => mailer.getSettings(req.userId, req.aid)));
 router.put('/compta/courriel/reglages', (req, res) => {
   const v = mailer.validateSettings(req.body || {}); if (v.error) return bad(res, v.error);

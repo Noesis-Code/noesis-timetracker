@@ -319,15 +319,15 @@
     function showSent(id, p) { // dernière tentative du journal pour cette facture (texte honnête : « simulé » n'est pas « envoyé »)
       a.call('GET', url('courriel/journal', '&docId=' + id)).then(function (rows) {
         var r = rows && rows[0]; if (!r || !p.isConnected) return;
-        p.textContent = r.status === 'envoye' ? tr('Envoyée le') + ' ' + localDay(r.createdAt) + ' ' + tr('à') + ' ' + r.to
-          : r.status === 'simule' ? tr('Envoi simulé le') + ' ' + localDay(r.createdAt) + ' ' + tr('pour') + ' ' + r.to + ' · ' + tr('aucun courriel n’est parti.') : tr('Échec de l’envoi le') + ' ' + localDay(r.createdAt) + ' ' + tr('à') + ' ' + r.to;
+        p.textContent = r.status === 'envoye' ? tr('Envoyé le') + ' ' + localDay(r.createdAt) + ' ' + tr('à') + ' ' + (r.replaced ? tr('l’adresse de test') : r.to)
+          : r.status === 'simule' ? tr('Envoi simulé le') + ' ' + localDay(r.createdAt) + ' ' + tr('pour') + ' ' + r.to + ' · ' + tr('aucun courriel n’est parti.') : tr('Échec de l’envoi') + ' : ' + localDay(r.createdAt) + ' ' + tr('à') + ' ' + r.to + (r.detail ? ' (' + r.detail + ')' : '') + ' · ' + tr('réessayez par Envoyer.');
       }, function () { /* ligne facultative */ });
     }
     function openMail(d, kind) {
       a.call('POST', url('factures/' + d.id + '/courriel/apercu'), { activityId: F.act, kind: kind }).then(function (P) {
         var m = a.modal(tr(kind === 'relance' ? 'Relance par courriel' : 'Facture par courriel')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg');
-        if (P.simulated) m.body.appendChild(el('p', 'comptaDetailSub', tr(SIMULE)));
-        m.body.appendChild(el('p', 'comptaDetailSub', tr('Vérifiez puis modifiez au besoin : rien ne part avant que vous appuyiez sur Envoyer. Aucune pièce jointe : le message indique le numéro, le total et l’échéance.')));
+        if (P.note) m.body.appendChild(el('p', 'comptaDetailSub', tr(P.note)));
+        m.body.appendChild(el('p', 'comptaDetailSub', tr('Vérifiez puis modifiez au besoin : rien ne part avant que vous appuyiez sur Envoyer. La facture est jointe en PDF (') + P.attachment + ').'));
         m.body.appendChild(b);
         var ti = input(P.to, 120), si = input(P.subject, 200), xa = el('textarea'); ti.type = 'email'; xa.rows = 10; xa.maxLength = 5000; xa.value = P.text;
         b.appendChild(field('Destinataire', ti)); b.appendChild(field('Objet', si)); b.appendChild(field('Message', xa));
@@ -337,7 +337,7 @@
           if (!ti.value.trim() || !si.value.trim() || !xa.value.trim()) { say(tr('Il manque') + ' : ' + tr('destinataire, objet et message')); return; }
           send.disabled = true; msg.textContent = '';
           a.call('POST', url('factures/' + d.id + '/courriel/envoyer'), { activityId: F.act, kind: kind, to: ti.value.trim(), subject: si.value.trim(), text: xa.value }).then(function (r) {
-            say(r.simulated ? tr(SIMULE) : tr('Courriel envoyé à') + ' ' + r.to + '.'); // jamais de succès trompeur : simulé = rien n'est parti
+            say(r.simulated ? tr(r.note || SIMULE) : r.mode === 'test' ? tr(r.note) : tr('Courriel envoyé à') + ' ' + r.to + '.'); // jamais de succès trompeur : simulé = rien n'est parti ; test = l'adresse de test a reçu, pas le client
           }, function (er) { say(er.message); send.disabled = false; });
         });
       }, function (er) { var m = a.modal(tr('Courriel')); m.body.appendChild(el('p', 'msg comptaMsg', er.message)); });
@@ -345,8 +345,8 @@
     function openMailSettings() {
       a.call('GET', url('courriel/reglages')).then(function (S) {
         var m = a.modal(tr('Courriel et signature')), b = el('div', 'comptaFormFields'), msg = el('p', 'msg comptaMsg'), bcc = S.bccSelf;
-        if (S.simulated) m.body.appendChild(el('p', 'comptaDetailSub', tr(SIMULE)));
-        m.body.appendChild(el('p', 'comptaDetailSub', tr('Ces informations servent à l’envoi de vos factures et relances. Votre courriel de compte est proposé comme adresse d’expéditeur ; vous pouvez le changer.')));
+        if (S.note) m.body.appendChild(el('p', 'comptaDetailSub', tr(S.note)));
+        m.body.appendChild(el('p', 'comptaDetailSub', tr('Ces informations servent à l’envoi de vos factures et relances. Votre courriel de compte est proposé comme adresse d’expéditeur ; vous pouvez le changer. Les courriels partent de l’adresse de Noèsis sous le nom affiché ; vos clients répondent à « Répondre à » (à défaut, à cette adresse d’expéditeur).')));
         m.body.appendChild(b); m.body.appendChild(msg);
         var fe = input(S.fromEmail, 120), fn = input(S.fromName, 80), re = input(S.replyTo, 120), sg = el('textarea'); fe.type = 'email'; re.type = 'email'; sg.rows = 4; sg.maxLength = 1000; sg.value = S.signature;
         b.appendChild(field('Adresse d’expéditeur', fe)); b.appendChild(field('Nom affiché', fn)); b.appendChild(field('Répondre à', re)); b.appendChild(field('Signature', sg));
