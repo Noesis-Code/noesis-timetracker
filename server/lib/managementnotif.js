@@ -101,6 +101,28 @@ function planImmediate(before, after, ctx) {
       if (uids.length) out.push({ type: c.st === 'ok' ? 'congeOk' : 'congeNo', uids, data: { key: 'g' + short(c.id) + c.st } });
     }
   });
+  // Fil de messages (option « fils » allumée) : nouveau message -> les AUTRES personnes qui voient le fil, texte générique (ni nom, ni contenu). Fil de tâche : assignée, co-assignés, leur chaîne de responsables, Direction ;
+  // fil d'incident : son auteur et la Direction. Chaque destinataire est revérifié avec les règles de lecture du serveur (mg.filSeesTask / filSeesInc). `dedup` : clé de management_notif_log (un envoi par message).
+  if (isObj(after && after.OPT) && after.OPT.fils === 1 && isObj(after.NOTES)) {
+    const oldN = isObj(before && before.NOTES) ? before.NOTES : {};
+    Object.keys(after.NOTES).forEach((k) => {
+      const had = new Set(list(oldN[k]).filter(isObj).map((n) => n.id)), fresh = list(after.NOTES[k]).filter(isObj).filter((n) => !had.has(n.id));
+      if (!fresh.length) return;
+      const inc = k.startsWith('inc-') ? list(after.INC).filter(isObj).find((x) => 'inc-' + x.id === k) : null, t = inc ? null : tasks(after).find((x) => String(x.id) === k);
+      if (!inc && !t) return;
+      let cand = ctx.direction.slice();
+      if (inc) cand.push(uidOf(personOf(after, inc.who)));
+      else {
+        const crew = [t.who].concat(list(t.co)).filter(Boolean), seen = new Set();
+        crew.forEach((id) => { for (let c = personOf(after, id); c && !seen.has(c.id); c = personOf(after, c.boss)) { seen.add(c.id); cand.push(uidOf(c)); } }); // la personne, puis sa chaîne de responsables
+      }
+      const uids = pick(after, ctx, cand, null).filter((u) => {
+        const role = ctx.roleFor(u), me = people(after).find((p) => p.uid === u) || null;
+        return role === 'dir' || (inc ? mg.filSeesInc(role, me, inc) : mg.filSeesTask(after, role, me, t));
+      });
+      if (uids.length) out.push({ type: 'thread', uids, dedup: 'fil:' + k + ':' + fresh[fresh.length - 1].id, data: inc ? { incId: inc.id, key: 'f' + short(fresh[fresh.length - 1].id) } : { taskId: t.id, key: 'f' + short(fresh[fresh.length - 1].id) } });
+    });
+  }
   return out;
 }
 
@@ -228,7 +250,10 @@ function onChange(activityId, before, after, actorId, send) {
   const name = activityName(activityId);
   if (!name) return;
   const out = planImmediate(before, after, contextFor(activityId, after, actorId));
-  out.forEach((o) => (send || push.notifyManagement)(o.uids, o.type, Object.assign({ activityId, activityName: name }, o.data)));
+  out.forEach((o) => {
+    if (o.dedup && !db.prepare('INSERT OR IGNORE INTO management_notif_log (activityId, dedupKey, sentAt) VALUES (?, ?, ?)').run(activityId, o.dedup, new Date().toISOString()).changes) return; // un message de fil n'est annoncé qu'une fois
+    (send || push.notifyManagement)(o.uids, o.type, Object.assign({ activityId, activityName: name }, o.data));
+  });
 }
 
 // Balayage des échéances. `opts.send` (tests) remplace l'envoi réel et lève la condition « push configuré ». Renvoie { sent }.
@@ -283,9 +308,10 @@ function runManagementHistory(now) {
 let timer = null;
 function startManagementNotif() {
   try { mg.purgePointages(); } catch (e) { console.warn('[management] purge des pointages :', e.message); } // conservation de 12 mois : aussi au démarrage, même si les rappels sont désactivés
+  try { mg.purgeFils(); } catch (e) { console.warn('[management] purge des fils :', e.message); } // fils clos depuis plus de 60 jours : aussi au démarrage, avant le test NOESIS_MANAGEMENT_NOTIF=0
   if (process.env.NOESIS_MANAGEMENT_NOTIF === '0' || process.env.NOESIS_DUE_REMINDERS === '0') { console.log('Rappels Management : désactivés'); return; }
   if (timer) return;
-  const tick = () => { try { mg.purgePointages(); } catch (e) { console.warn('[management] purge des pointages :', e.message); } try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { runManagementHistory(); } catch (e) { console.warn('[management] historique du rapport :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
+  const tick = () => { try { mg.purgePointages(); } catch (e) { console.warn('[management] purge des pointages :', e.message); } try { mg.purgeFils(); } catch (e) { console.warn('[management] purge des fils :', e.message); } try { mg.runRecurring(); } catch (e) { console.warn('[management] tâches récurrentes :', e.message); } try { runManagementHistory(); } catch (e) { console.warn('[management] historique du rapport :', e.message); } try { const r = runManagementNotif(); if (r.sent) console.log('Rappels Management : ' + r.sent + ' envoyé(s)'); } catch (e) { console.warn('[management] balayage échoué :', e.message); } };
   setTimeout(tick, FIRST_SWEEP_MS).unref();
   timer = setInterval(tick, SWEEP_MS);
   timer.unref();

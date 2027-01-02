@@ -10741,8 +10741,8 @@
 
     // Management (?notif=management&activityId=N) : volet Team sur l'activité N si le module y est allumé pour la personne, sinon l'app s'ouvre normalement.
     if (target === 'management') {
-      var mgId = notifIdParam(params, 'activityId');
-      refreshActivities().then(function () { if (TMT.management && TMT.management.openActivity && TMT.management.openActivity(mgId)) switchTab('management'); }, function () {});
+      var mgId = notifIdParam(params, 'activityId'), mgFil = { task: notifIdParam(params, 'taskId'), inc: notifIdParam(params, 'incId') }; // &taskId= / &incId= : ouvre directement le fil (message d'un fil)
+      refreshActivities().then(function () { if (TMT.management && TMT.management.openActivity && TMT.management.openActivity(mgId, mgFil)) switchTab('management'); }, function () {});
       return;
     }
 

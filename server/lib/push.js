@@ -322,7 +322,7 @@ function notifyActivityInvite(toUserId, fromUserId, activityName) {
   }
 }
 
-// Module Management (lot D, déc. 2026) : tâche assignée, tâche à valider, incident escaladé, formation, résumé du jour.
+// Module Management (lot D, déc. 2026) : tâche assignée, tâche à valider, incident escaladé, formation, résumé du jour, nouveau message d'un fil (texte générique, adresse &taskId= ou &incId=).
 // Même canal et mêmes réglages que le reste (sendToUsers : module « notifications » de la personne). Le choix des destinataires (qui peut voir quoi, réglages du
 // module, activité éteinte) est fait par server/lib/managementnotif.js ; ici : texte au vouvoiement dans la langue de la personne, une adresse, un envoi par personne.
 // Adresse : /?notif=management&activityId=.. (le client doit reconnaître « management » pour ouvrir le module ; sans cela l'app s'ouvre simplement).
@@ -338,6 +338,7 @@ const MGMT_TEXTS = {
     congeAsk: () => 'Une demande de congé attend votre décision.',
     congeOk: () => 'Votre demande de congé a été acceptée.',
     congeNo: () => 'Votre demande de congé a été refusée.',
+    thread: () => 'Un nouveau message est arrivé dans un fil.',
     resume: (d) => `Résumé du jour : ${d.done} faite${d.done > 1 ? 's' : ''}, ${d.todo} à faire, ${d.pending} à valider, ${d.blocked} bloquée${d.blocked > 1 ? 's' : ''}.`,
   },
   en: {
@@ -351,10 +352,11 @@ const MGMT_TEXTS = {
     congeAsk: () => 'A leave request is waiting for your decision.',
     congeOk: () => 'Your leave request has been approved.',
     congeNo: () => 'Your leave request has been declined.',
+    thread: () => 'A new message has arrived in a thread.',
     resume: (d) => `Today's summary: ${d.done} done, ${d.todo} to do, ${d.pending} to validate, ${d.blocked} blocked.`,
   },
 };
-const MGMT_TYPES = ['assign', 'validate', 'escalade', 'incident', 'incidentRappel', 'certSoon', 'certExp', 'resume', 'congeAsk', 'congeOk', 'congeNo'];
+const MGMT_TYPES = ['assign', 'validate', 'escalade', 'incident', 'incidentRappel', 'certSoon', 'certExp', 'resume', 'congeAsk', 'congeOk', 'congeNo', 'thread'];
 function notifyManagement(userIds, type, data) {
   if (!configured) return;
   try {
@@ -364,12 +366,13 @@ function notifyManagement(userIds, type, data) {
       const row = db.prepare('SELECT lang FROM users WHERE id = ?').get(userId);
       if (!row) return; // compte supprimé : rien
       const tx = MGMT_TEXTS[row.lang === 'fr' ? 'fr' : 'en'];
+      const thread = type === 'thread' ? (/^[\w-]{1,40}$/.test(String(data.taskId == null ? '' : data.taskId)) ? '&taskId=' + data.taskId : /^[\w-]{1,40}$/.test(String(data.incId || '')) ? '&incId=' + data.incId : '') : ''; // adresse du fil (tâche ou incident) : identifiants seulement, jamais de texte
       const d = Object.assign({}, data, { task: truncate(data.task, 80), cert: truncate(data.cert, 80), person: truncate(data.person, 60) });
       sendToUsers([userId], {
         title: truncate(data.activityName || 'Management', 60),
         body: tx[type](d),
         tag: 'mgmt-' + type + '-' + data.activityId + (data.key ? '-' + data.key : ''),
-        url: '/?notif=management&activityId=' + data.activityId,
+        url: '/?notif=management&activityId=' + data.activityId + thread,
       });
     });
   } catch (err) {

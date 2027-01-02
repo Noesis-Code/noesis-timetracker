@@ -89,6 +89,7 @@
       setDoc(doc && !doc.seed ? doc : emptyDoc()); NET.version = x.d.version || 0; NET.saved = doc && !doc.seed ? JSON.stringify(docOut()) : ''; NET.loaded = true;
       if (REAL()) { S.preview = false; if (S.role !== NET.me.role) S.stack.length = 0; }
       if (!S.stack.length) resetView(REAL() ? NET.me.role : 'grp');
+      if (NET.fil) { var pf = NET.fil; NET.fil = null; if (pf.inc && filOn() && INC.some(function (q) { return q.id === pf.inc; })) { push('inc', pf.inc); filOpen(null, pf.inc); } else if (pf.task) filOpen(pf.task); } // notification d'un fil : la fenêtre s'ouvre directement (rien si le fil n'est plus visible)
       draw();
     }, function () { NET.loading = false; NET.error = 'Connexion impossible. Réessayez.'; draw(); });
   }
@@ -256,24 +257,46 @@
   }
   // Notes sur une tâche (texte seulement, posées et lues par le serveur) : ligne repliable « N notes » sous la tâche ; « Supprimer » pour les siennes (la Direction supprime toutes).
   function noteList(t) { return Array.isArray(NOTES[String(t.id)]) ? NOTES[String(t.id)] : []; }
-  function noteAuthor(n) { if (!n.who) return n.n || 'Direction'; var p = person(n.who); return p ? p.n + (p.ancien ? ' (ancien employé)' : '') : 'Ancien employé'; }
+  function noteAuthor(n) { if (!n.who) return n.n || 'Direction'; var p = person(n.who); return p ? p.n + (p.ancien ? ' (ancien employé)' : '') : (n.n || 'Ancien employé'); }
+  function noteCard(key, n, me0) { return '<div class="entryCard mgMsg"><small>' + E(noteAuthor(n)) + ' · ' + E(incWhen(n.at)) + '</small><div>' + E(n.txt) + '</div>' + (S.role === 'dir' || (n.who && n.who === me0) ? '<button type="button" class="mini" data-a="notedel:' + E(key) + ':' + E(n.id) + '">Supprimer</button>' : '') + '</div>'; }
   function noteBlock(t) {
     var l = noteList(t); if (!l.length) return '';
     var open = !!NOTEO[String(t.id)], me0 = meId(S.role);
-    return '<div class="mgNotes"><button type="button" class="mgLink" data-a="notes:' + E(String(t.id)) + '" aria-expanded="' + open + '">' + l.length + ' note' + (l.length > 1 ? 's' : '') + (open ? ' ▴' : ' ▾') + '</button>' +
-      (open ? l.map(function (n) { return '<div class="entryCard mgMsg"><small>' + E(noteAuthor(n)) + ' · ' + E(incWhen(n.at)) + '</small><div>' + E(n.txt) + '</div>' + (S.role === 'dir' || (n.who && n.who === me0) ? '<button type="button" class="mini" data-a="notedel:' + E(String(t.id)) + ':' + E(n.id) + '">Supprimer</button>' : '') + '</div>'; }).join('') : '') + '</div>';
+    return '<div class="mgNotes"><button type="button" class="mgLink" data-a="notes:' + E(String(t.id)) + '" aria-expanded="' + open + '">' + (filOn() ? 'Fil : ' + l.length + ' message' : l.length + ' note') + (l.length > 1 ? 's' : '') + (open ? ' ▴' : ' ▾') + '</button>' +
+      (open ? l.map(function (n) { return noteCard(String(t.id), n, me0); }).join('') : '') + '</div>';
   }
   var NOTEO = {};
+  // Fils de messages (option « Fils de messages ») : le fil d'une tâche est sa liste de notes, celui d'un incident la clé « inc-<id> » ; le serveur décide qui le voit et l'écrit.
+  var FILINFO = 'Texte provisoire, à valider. Visible par les personnes du fil seulement ; conservé 60 jours après la clôture, puis supprimé. N’y écrivez aucun renseignement sensible.';
+  function filOn() { return OPT.fils === 1; }
+  function filInChain(r, p) { for (var c = p, n = 0; c && c.boss && n++ < 50; c = person(c.boss)) if (c.boss === r) return true; return false; }
+  function filSee(t) { // même règle que le serveur : personne assignée, co-assignés, leur chaîne de responsables, Direction
+    if (S.role === 'dir') return true; if (S.role === 'vis') return false;
+    var me0 = meId(S.role), crew = [t.who].concat(t.co || []).filter(Boolean);
+    return crew.indexOf(me0) !== -1 || (S.role === 'resp' && crew.some(function (id) { var p = person(id); return !!p && filInChain(me0, p); }));
+  }
+  function filKey(m) { return m.inc ? 'inc-' + m.inc : String(m.note); }
+  function filMsgs(m) { var l = Array.isArray(NOTES[filKey(m)]) ? NOTES[filKey(m)] : [], me0 = meId(S.role); return l.length ? '<div class="mgFil">' + l.map(function (n) { return noteCard(filKey(m), n, me0); }).join('') + '</div>' : '<div class="hint mgEmpty">Aucun message pour l’instant.</div>'; }
+  function filHint(m) { return m.inc ? (S.role === 'dir' ? 'Votre message, visible par l’auteur de l’incident…' : 'Votre message, visible par la direction…') : (S.role === 'dir' ? 'Votre message, visible par les personnes de la tâche et leurs responsables…' : 'Votre message, visible par les personnes de la tâche, leurs responsables et la direction…'); }
+  function filOpen(taskId, incId) { // ouvre la fenêtre du fil ; faux si le fil n'existe pas ou n'est pas visible
+    if (!filOn() || S.role === 'vis') return false;
+    S.noteTxt = '';
+    if (incId) { var ix = INC.filter(function (q) { return q.id === incId; })[0]; if (!ix) return false; S.modal = { t: 'Fil de l’incident', items: [], inc: ix.id, fil: 1, msg: FILINFO }; return true; }
+    var tx = tk(taskId); if (!tx || !filSee(tx)) return false;
+    S.modal = { t: 'Fil de « ' + tx.l + ' »', items: [], note: tx.id, fil: 1, msg: FILINFO }; return true;
+  }
   function noteSend() {
-    var m = S.modal && S.modal.note, txt = String(S.noteTxt || '').trim();
+    var M = S.modal, m = M && (M.inc ? M.inc : M.note), txt = String(S.noteTxt || '').trim();
     if (m === undefined || m === null || S.noteBusy) return;
-    if (!txt) { toast('Écrivez votre note'); return; }
-    if (S.preview || (S.role === 'vis')) { toast('Aperçu : aucune note n’est envoyée.'); return; }
-    var go = function () { S.noteBusy = true; post('/api/management/op', { op: 'task.note', id: m, txt: txt }).then(function (x) { S.noteBusy = false; if (opDone(x)) { S.modal = null; S.noteTxt = ''; NOTEO[String(m)] = true; toast('Note ajoutée'); } draw(); }); };
+    if (!txt) { toast(M.fil ? 'Écrivez votre message' : 'Écrivez votre note'); return; }
+    if (S.preview || (S.role === 'vis')) { toast('Aperçu : aucun message n’est envoyé.'); return; }
+    var body = M.fil ? (M.inc ? { op: 'fil.add', inc: M.inc, txt: txt } : { op: 'fil.add', id: m, txt: txt }) : { op: 'task.note', id: m, txt: txt };
+    var go = function () { S.noteBusy = true; post('/api/management/op', body).then(function (x) { S.noteBusy = false; if (opDone(x)) { S.noteTxt = ''; NOTEO[String(m)] = true; if (M.fil) toast('Message envoyé'); else { S.modal = null; toast('Note ajoutée'); } } draw(); }); };
     if (REAL()) go(); else flush(go);
   }
   function noteDel(id, nid) {
-    var go = function () { runOps([{ op: 'task.note.del', id: Number(id) == id ? Number(id) : id, nid: nid }], function () { toast('Note supprimée'); }); };
+    var inc = String(id).indexOf('inc-') === 0, op = !filOn() ? { op: 'task.note.del', id: Number(id) == id ? Number(id) : id, nid: nid } : inc ? { op: 'fil.del', inc: String(id).slice(4), nid: nid } : { op: 'fil.del', id: Number(id) == id ? Number(id) : id, nid: nid };
+    var go = function () { runOps([op], function () { toast(filOn() ? 'Message supprimé' : 'Note supprimée'); }); };
     if (REAL()) go(); else flush(go);
   }
   // ---------- pointage Arrivée/Départ (option « Pointage Arrivée/Départ ») : séparé du Chrono, jour et heures de Toronto ----------
@@ -539,7 +562,7 @@
   function incOpen() { return INC.filter(function (x) { return x.st === 'open'; }).length; }
   function incCut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function incWhen(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'short' }) + ' · ' + hhmm(iso); }
-  function incAuthor(x) { var p = person(x.who); return p ? p.n : 'Ancien employé'; }
+  function incAuthor(x) { if (x.who === undefined && S.role !== 'dir') return 'vous'; var p = person(x.who); return p ? p.n : 'Ancien employé'; }
   function incTask(x) { var t = x.tk != null ? tk(x.tk) : null; return t ? t.l : ''; }
   function sigList() { return S.role === 'dir' ? INC.filter(function (x) { return x.st === 'open'; }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }) : []; }
   function sig() {
@@ -548,12 +571,13 @@
       '<div class="entryCard"><b>Tâche concernée (facultatif)</b><select data-f="inctk" aria-label="Tâche concernée"><option value="">Aucune tâche</option>' + mt.map(function (x) { return '<option value="' + E(x.id) + '"' + (String(x.id) === String(d.tk) ? ' selected' : '') + '>' + E(incCut(x.l, 60)) + '</option>'; }).join('') + '</select>' +
       '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="inctxt" rows="4" maxlength="1000" placeholder="Décrivez l’incident…" aria-label="Message">' + E(d.txt) + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="isend" aria-label="Envoyer"></button></div></div></div></div>' +
       '<div class="hint">Seule la direction lit votre message. N’y écrivez ni mot de passe ni renseignement sensible.</div>' +
-      bt('Mes incidents (' + I.length + ')') + (I.length ? gl(I.map(function (x) { return gr(null, E(incCut(x.txt, 140)), E(incWhen(x.at)) + (x.tk != null ? ' · ' + (incTask(x) ? E(incCut(incTask(x), 40)) : 'tâche supprimée') : ''), '', lblSt(x.st === 'done' ? { t: 'Réglé', c: G } : { t: 'Ouvert', c: O })); }).join('')) : '<div class="hint mgEmpty">Aucun incident signalé pour l’instant.</div>');
+      bt('Mes incidents (' + I.length + ')') + (I.length ? gl(I.map(function (x) { return gr(null, E(incCut(x.txt, 140)), E(incWhen(x.at)) + (x.tk != null ? ' · ' + (incTask(x) ? E(incCut(incTask(x), 40)) : 'tâche supprimée') : ''), filOn() ? 'incident:' + x.id : '', lblSt(x.st === 'done' ? { t: 'Réglé', c: G } : { t: 'Ouvert', c: O })); }).join('')) : '<div class="hint mgEmpty">Aucun incident signalé pour l’instant.</div>');
   }
+  function filRow(x) { if (!filOn() || S.role === 'vis') return ''; var l = NOTES['inc-' + x.id] || []; return gr(null, 'Fil de messages', l.length ? plural(l.length, 'message') : 'Aucun message', 'fili:' + x.id); }
   function incSigPage(x) {
     var tn = incTask(x), dir = S.role === 'dir';
     return head('Incident signalé', 'Signalé par ' + E(incAuthor(x)), 1) +
-      gl(gr(null, 'Date', E(incWhen(x.at))) + gr(null, 'Statut', x.st === 'done' ? 'Réglé' + (x.doneAt ? ' · ' + E(incWhen(x.doneAt)) : '') + (x.doneBy ? ' · ' + E(x.doneBy) : '') : 'Ouvert') + (x.tk != null ? gr(null, 'Tâche liée', tn ? E(tn) : 'Tâche supprimée') : '')) +
+      gl(gr(null, 'Date', E(incWhen(x.at))) + gr(null, 'Statut', x.st === 'done' ? 'Réglé' + (x.doneAt ? ' · ' + E(incWhen(x.doneAt)) : '') + (x.doneBy ? ' · ' + E(x.doneBy) : '') : 'Ouvert') + (x.tk != null ? gr(null, 'Tâche liée', tn ? E(tn) : 'Tâche supprimée') : '') + filRow(x)) +
       bt('Message') + '<div class="entryCard mgMsg">' + E(x.txt) + '</div>' +
       (x.tk != null && tk(x.tk) ? noteBlock(tk(x.tk)) : '') +
       (dir ? '<div class="mgCtl">' + (x.st === 'done' ? wide('Rouvrir', 'increo:' + x.id, false) : wide('Marquer réglé', 'incdone:' + x.id)) + '</div>' : '');
@@ -637,7 +661,7 @@
       '<button type="button" class="mgLink" data-a="opt" aria-expanded="' + (S.opt ? 'true' : 'false') + '">Plus de réglages ' + (S.opt ? '▴' : '▾') + '</button>' + opt;
   }
   // Page « Options » (Direction) : une ligne par option, éteinte par défaut ; chaque étape ajoute la sienne. Éteinte, rien de la fonction n'est visible ni accepté par le serveur.
-  var OPTS = [['chrono', 'Chrono sur les tâches', 'Vos employés chronomètrent leurs tâches ; le temps se totalise par tâche et par objectif'], ['pointage', 'Pointage Arrivée/Départ', 'Vos employés pointent leur arrivée et leur départ ; vous voyez qui est présent']];
+  var OPTS = [['chrono', 'Chrono sur les tâches', 'Vos employés chronomètrent leurs tâches ; le temps se totalise par tâche et par objectif'], ['pointage', 'Pointage Arrivée/Départ', 'Vos employés pointent leur arrivée et leur départ ; vous voyez qui est présent'], ['fils', 'Fils de messages', 'Un fil de messages sur chaque tâche et chaque incident, visible par ses personnes seulement']];
   function optSum() { var on = OPTS.filter(function (o) { return OPT[o[0]] === 1; }); return on.length ? (on.length === 1 ? on[0][1] + ' : activé' : on.length + ' options activées') : 'Aucune option activée'; }
   function opts() {
     return head('Options', 'Activer une fonction du module', 1) + gl(OPTS.map(function (o) { return gr(null, o[1], o[2], null, '<button class="mini ' + (OPT[o[0]] === 1 ? 'on' : '') + '" data-a="osw:' + o[0] + '" aria-pressed="' + (OPT[o[0]] === 1 ? 'true' : 'false') + '" aria-label="' + E(o[1]) + '">' + (OPT[o[0]] === 1 ? 'Oui' : 'Non') + '</button>'); }).join('')) +
@@ -1062,8 +1086,9 @@
     }
     var top = root.scrollTop;
     root.innerHTML = '<div class="mgScr" id="mgScr">' + h + '</div>' + (S.toast ? '<div class="mgToast" role="status">' + E(S.toast) + '</div>' : '') +
-      (S.modal ? '<div class="mgModalBg" data-a="close"><div class="mgModal cmpGlass" role="dialog" aria-modal="true"><div class="row2"><b class="grow mgMT">' + E(S.modal.t) + '</b><button class="cmpClose" data-a="mclose" aria-label="Fermer">✕</button></div><div class="mgModalBody">' + (S.modal.msg ? '<div class="hint mgModalMsg">' + E(S.modal.msg) + '</div>' : '') + (S.modal.time ? '<input type="time" class="mgTime" data-tm="' + E(S.modal.time.id) + '" value="' + E(S.modal.time.v) + '" aria-label="Heure prévue">' : '') + (S.modal.note !== undefined ? '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="notetxt" rows="3" maxlength="500" placeholder="' + (S.role === 'dir' ? 'Votre note, visible par la direction…' : 'Votre note, visible par votre responsable et la direction…') + '" aria-label="Note">' + E(S.noteTxt || '') + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="nsend" aria-label="Envoyer"></button></div></div></div>' : '') + (S.modal.items.length ? gl(S.modal.items.map(function (i) { return gr(i[2] || null, E(i[0]), i[3] ? E(i[3]) : '', i[1]); }).join('')) : '') + '</div></div></div>' : '');
+      (S.modal ? '<div class="mgModalBg" data-a="close"><div class="mgModal cmpGlass" role="dialog" aria-modal="true"><div class="row2"><b class="grow mgMT">' + E(S.modal.t) + '</b><button class="cmpClose" data-a="mclose" aria-label="Fermer">✕</button></div><div class="mgModalBody">' + (S.modal.msg ? '<div class="hint mgModalMsg">' + E(S.modal.msg) + '</div>' : '') + (S.modal.time ? '<input type="time" class="mgTime" data-tm="' + E(S.modal.time.id) + '" value="' + E(S.modal.time.v) + '" aria-label="Heure prévue">' : '') + (S.modal.fil ? filMsgs(S.modal) : '') + (S.modal.note !== undefined || S.modal.inc ? '<div class="discussionComposer"><div class="composerBubble"><textarea data-f="notetxt" rows="3" maxlength="500" placeholder="' + (S.modal.fil ? filHint(S.modal) : S.role === 'dir' ? 'Votre note, visible par la direction…' : 'Votre note, visible par votre responsable et la direction…') + '" aria-label="Note">' + E(S.noteTxt || '') + '</textarea><div class="rowActions"><button type="button" class="cmpSend" data-a="nsend" aria-label="Envoyer"></button></div></div></div>' : '') + (S.modal.items.length ? gl(S.modal.items.map(function (i) { return gr(i[2] || null, E(i[0]), i[3] ? E(i[3]) : '', i[1]); }).join('')) : '') + '</div></div></div>' : '');
     root.scrollTop = top;
+    var fl = root.querySelector('.mgFil'); if (fl) fl.scrollTop = fl.scrollHeight; // fil ouvert : le message le plus récent est en bas de la liste, la zone d'écriture reste visible
   }
   function push(p, k) { S.stack.push({ p: p, k: k }); window.scrollTo(0, 0); }
 
@@ -1148,10 +1173,11 @@
     else if (a === 'rpl') { var n8 = 0; T.forEach(function (t) { if (t.who === x && t.st !== 'done' && !(S.role !== 'dir' && t.lock)) { t.who = y; n8++; } }); S.modal = null; lg(n8 + ' tâche(s) de ' + person(x).n + ' réassignée(s) à ' + person(y).n); toast(n8 + ' tâche(s) réassignée(s) à ' + person(y).n); }
     else if (a === 'close') S.modal = null;
     else if (a === 'opt') {
-      var t9 = tk(x), canR = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign), nt = [['Ajouter une note', 'nota:' + x]].concat(chOn() && REAL() && t9.st !== 'blocked' && mine(t9, NET.me.personId) ? [['Signaler un blocage', 'mb:' + x]] : []), shr = !canR ? [] : [['Ajouter une personne', 'coa:' + x]].concat((t9.co || []).map(function (c) { return ['Retirer ' + pn(c), 'cor:' + x + ':' + c]; })).concat([['Heure prévue : ' + (t9.due ? hhmm(t9.due) : 'aucune') + ' (changer)', 'dueq:' + x]]).concat(chOn() && !S.preview ? [['Lier à un objectif' + (t9.ob ? ' : ' + cut(t9.ob.l, 30) : ''), 'lobj:' + x]] : []);
+      var t9 = tk(x), canR = S.role === 'dir' || (S.role === 'resp' && PERM.resp.reassign), nt = (filOn() ? (filSee(t9) ? [['Écrire dans le fil', 'nota:' + x]] : []) : [['Ajouter une note', 'nota:' + x]]).concat(chOn() && REAL() && t9.st !== 'blocked' && mine(t9, NET.me.personId) ? [['Signaler un blocage', 'mb:' + x]] : []), shr = !canR ? [] : [['Ajouter une personne', 'coa:' + x]].concat((t9.co || []).map(function (c) { return ['Retirer ' + pn(c), 'cor:' + x + ':' + c]; })).concat([['Heure prévue : ' + (t9.due ? hhmm(t9.due) : 'aucune') + ' (changer)', 'dueq:' + x]]).concat(chOn() && !S.preview ? [['Lier à un objectif' + (t9.ob ? ' : ' + cut(t9.ob.l, 30) : ''), 'lobj:' + x]] : []);
       S.modal = { t: t9.l, items: nt.concat(S.role === 'dir' ? [[t9.lock ? 'Déverrouiller la tâche' : 'Verrouiller la tâche…', (t9.lock ? 'lk:' : 'lkm:') + x], ['Visibilité : ' + (t9.vis || 'Tous') + ' (changer)', 'vz:' + x], ['Validation : ' + VL[t9.valBy || 'auto'] + ' (changer)', 'vl:' + x]] : []).concat(shr) };
     }
-    else if (a === 'nota') { var t32 = tk(x); if (!t32 || S.role === 'vis') return; S.noteTxt = ''; S.modal = { t: 'Note sur « ' + t32.l + ' »', items: [], note: t32.id }; }
+    else if (a === 'fili') { if (!filOpen(null, x)) return; }
+    else if (a === 'nota') { var t32 = tk(x); if (!t32 || S.role === 'vis') return; if (filOn()) { if (!filOpen(t32.id)) return; } else { S.noteTxt = ''; S.modal = { t: 'Note sur « ' + t32.l + ' »', items: [], note: t32.id }; } }
     else if (a === 'notes') { NOTEO[x] = !NOTEO[x]; }
     else if (a === 'notedel') { noteDel(x, y); return; }
     else if (a === 'nsend') { noteSend(); return; }
@@ -1473,9 +1499,10 @@
     if (inModule()) { var prev = ACT.cur; ensureCur(); if (prev !== ACT.cur) { NET.loaded = false; NET.loading = false; S.stack.length = 0; load(); } else draw(); }
   }
   document.addEventListener('tmt:activites', onActivities);
-  function openActivity(id) { // notification : choisit l'activité si le module y est allumé ; false sinon
+  function openActivity(id, fil) { // notification : choisit l'activité si le module y est allumé ; false sinon ; `fil` { task, inc } : ouvre ce fil une fois l'activité chargée
     var a = acts().filter(function (x) { return String(x.id) === String(id); })[0];
     if (!a) return false;
+    NET.fil = fil && (fil.task || fil.inc) ? { task: fil.task || '', inc: fil.inc || '' } : null;
     ACT.cur = a.id; NET.loaded = false; NET.loading = false; S.stack.length = 0; return true;
   }
   TMT.management = { openActivity: openActivity, hasAny: hasAny, refresh: function () { NET.loaded = false; load(); } };
