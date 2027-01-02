@@ -58,6 +58,17 @@ function stampDone(doc, byName) { // document enregistré en entier (Direction) 
     setAhead(t);
   });
 }
+const OPT_KEYS = ['chrono', 'pointage', 'fils']; // options du module (Réglages, Options) ; chaque étape ajoute la sienne ; absentes = éteintes
+const optOn = (doc, k) => !!doc && isObj(doc.OPT) && doc.OPT[k] === 1;
+// Lien d'une tâche vers un objectif hebdomadaire du plan collectif : copie { id, l (intitulé tronqué à 120), p (pôle) }, posée par le serveur.
+const obOk = (x) => isObj(x) && Number.isInteger(x.id) && x.id > 0 && typeof x.l === 'string' && x.l.length <= 120 && (x.p === undefined || (typeof x.p === 'string' && x.p.length <= 40)) && Object.keys(x).every((k) => k === 'id' || k === 'l' || k === 'p');
+// Champs écrits par le serveur seulement (ops task.obj et chrono.info) : un PUT de la Direction ne peut ni les injecter ni les effacer ; les totaux calculés (TM, OBJ, CH) ne sont jamais enregistrés.
+function keepServerOwned(doc, prev) {
+  delete doc.TM; delete doc.OBJ; delete doc.CH;
+  const pt = new Map(list(prev && prev.T).filter(isObj).map((t) => [String(t.id), t])), pp = new Map(people(prev).filter(isObj).map((x) => [x.id, x]));
+  list(doc.T).forEach((t) => { if (!isObj(t)) return; const o = pt.get(String(t.id)); if (o && isObj(o.ob)) t.ob = o.ob; else delete t.ob; });
+  people(doc).forEach((x) => { if (!isObj(x)) return; const o = pp.get(x.id); if (o && o.ci) x.ci = o.ci; else delete x.ci; });
+}
 const MAX_PROD = 100, MAX_PRIX = 1e6;
 const cents = (n) => Math.round(n * 100) / 100;
 // Bilan envoyé : copie figée { l: [{ n, p, q }], t } (nom et prix unitaire AU MOMENT de l'envoi). Ancien format (produits d'exemple) : { idProduit: quantité }, conservé tel quel.
@@ -80,6 +91,7 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
     if (!str(doc.heritier, 1, 40)) return 'Héritier invalide.';
     if (memberIds && !memberIds.has(doc.heritier) && doc.heritier !== oldHeritier) return 'L’héritier doit être membre de l’activité.';
   }
+  if ('OPT' in doc && (!isObj(doc.OPT) || Object.keys(doc.OPT).some((k) => !OPT_KEYS.includes(k) || (doc.OPT[k] !== 0 && doc.OPT[k] !== 1)))) return 'Options invalides.'; // options de la Direction (éteintes par défaut) : chrono sur les tâches, puis pointage et fils (étapes suivantes)
   if ('ENT' in doc) {
     if (!Array.isArray(doc.ENT) || doc.ENT.length > 100) return 'Entreprises invalides.';
     for (const e of doc.ENT) {
@@ -117,6 +129,7 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
       if (p.ro !== undefined && p.ro !== '' && p.ro !== 'vis') return 'Droit de l’employé invalide.';
       if (p.ancien !== undefined && typeof p.ancien !== 'boolean') return 'Statut d’ancien employé invalide.'; // fiche conservée après le départ de l'employé (compte supprimé ou parti)
       if (p.ancienDate !== undefined && (typeof p.ancienDate !== 'string' || p.ancienDate.length > 40)) return 'Date de départ invalide.';
+      if (p.ci !== undefined && !isoOk(p.ci)) return 'Date d’information invalide.'; // acceptation de l'information sur le chrono : posée par le serveur (op chrono.info)
       people.set(p.id, p);
     }
     for (const p of doc.P) {
@@ -144,6 +157,7 @@ function validateOrg(doc, memberIds, oldUids, oldHeritier) {
           seenCo.add(c);
         }
       }
+      if (t.ob !== undefined && !obOk(t.ob)) return 'Lien vers un objectif invalide.'; // posé par le serveur (op task.obj)
       if (t.due !== undefined && !isoOk(t.due)) return 'Heure prévue invalide.';
       if (t.doneAt !== undefined && !isoOk(t.doneAt)) return 'Heure de fin invalide.';
       if (t.aheadH !== undefined && !(Number.isFinite(t.aheadH) && t.aheadH > 0 && t.aheadH <= 8800)) return 'Avance invalide.';
@@ -271,6 +285,7 @@ function put(userId, activityId, doc, baseVersion, actorId) {
   if (prev && Array.isArray(prev.CONG)) doc.CONG = prev.CONG; else delete doc.CONG; // demandes de congé : jamais écrites par le document complet (ops conge.* seulement)
   if (prev && isObj(prev.NOTES)) doc.NOTES = prev.NOTES; else delete doc.NOTES; // notes sur les tâches (reprises du serveur, nettoyées sans refus ; la liste des tâches du PUT fait foi) : jamais écrites par le document complet (ops task.note* seulement), le brouillon périmé d'une personne ne les efface pas ni ne les modifie
   pruneNotes(doc);
+  keepServerOwned(doc, prev);
   delete doc.ABSC; // absences calculées des congés acceptés : jamais enregistrées (vue seulement)
   if (prev && Array.isArray(prev.RJ)) doc.RJ = rjClean(prev.RJ); else delete doc.RJ; // historique du rapport : écrit par le serveur seulement
   const bad = (doc.heritier && doc.heritier === userId) ? 'Vous ne pouvez pas être votre propre héritier.' : validateOrg(doc, members, oldUids, prev && prev.heritier);
@@ -346,16 +361,50 @@ function canAccess(userId, activityId) {
   return !!roleOf(userId, activityId, get(owner, activityId).doc);
 }
 // Le document tel que ce rôle a le droit de le voir (copie : le document stocké n'est jamais modifié).
-const VIEW_KEYS = ['v', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'PROD', 'ABS', 'THR', 'THL'];
+const VIEW_KEYS = ['v', 'OPT', 'SITES', 'ENT', 'HIST', 'P', 'T', 'OB', 'PERM', 'VOC', 'CERT', 'PLAN', 'BIL', 'PROD', 'ABS', 'THR', 'THL'];
 // Congés acceptés qui couvrent aujourd'hui : { idPersonne: dernier jour du congé }, pour les personnes de `ids`. Jamais enregistré : calculé à chaque lecture, donc les absences posées à la main ne sont pas touchées.
 function absc(doc, ids) {
   const today = recur.dayOf(new Date()), P = people(doc), out = {};
   list(doc.CONG).forEach((c) => { if (isObj(c) && c.st === 'ok' && c.from <= today && today <= c.to && ids.has(c.p) && P.some((x) => x.id === c.p && !x.ancien) && !(out[c.p] >= c.to)) out[c.p] = c.to; });
   return out;
 }
-function viewFor(role, personId, doc) {
+// Chrono sur les tâches (option « chrono ») : totaux calculés à la lecture, jamais enregistrés. Seule lecture de time_entries : les lignes de CETTE activité portant un mgTaskId, agrégées par tâche visible
+// (l'Acteur ne reçoit que SES minutes + son chrono en cours ; le Responsable et la Direction, un total par tâche de leur périmètre, jamais les sessions ni les heures).
+// TM { idTâche: minutes } ; OBJ { idObjectif: { min, n, done, gone? } } (Direction et Responsable) ; CH { t, s } : mon chrono en cours sur une tâche Team de cette activité.
+function chronoExtras(activityId, role, me, doc, T) {
+  const out = {};
+  if (!activityId || role === 'vis' || !optOn(doc, 'chrono')) return out;
+  const ids = new Set(T.map((t) => String(t.id))), uid = me && me.uid, all = role === 'dir' || role === 'resp', sec = {};
+  db.prepare('SELECT mgTaskId AS k, userId, SUM(durationSeconds) AS s FROM time_entries WHERE activityId = ? AND mgTaskId IS NOT NULL GROUP BY mgTaskId, userId').all(activityId)
+    .forEach((x) => { if (ids.has(x.k) && (all || x.userId === uid)) sec[x.k] = (sec[x.k] || 0) + x.s; });
+  const run = uid ? db.prepare('SELECT startTime, mgTaskId FROM running_timers WHERE userId = ? AND activityId = ? AND mgTaskId IS NOT NULL').get(uid, activityId) : null;
+  if (run) {
+    out.CH = { t: run.mgTaskId, s: run.startTime };
+    if (ids.has(run.mgTaskId)) sec[run.mgTaskId] = (sec[run.mgTaskId] || 0) + Math.max(0, Math.round((Date.now() - Date.parse(run.startTime)) / 1000));
+  }
+  out.TM = {}; Object.keys(sec).forEach((k) => { const m = Math.round(sec[k] / 60); if (m > 0) out.TM[k] = m; });
+  if (all) {
+    const obj = {};
+    T.forEach((t) => {
+      if (!isObj(t.ob)) return;
+      const o = obj[t.ob.id] || (obj[t.ob.id] = { s: 0, n: 0, done: 0 });
+      o.n++; if (t.st === 'done') o.done++; o.s += sec[String(t.id)] || 0;
+    });
+    out.OBJ = {};
+    Object.keys(obj).forEach((id) => {
+      const o = { min: Math.round(obj[id].s / 60), n: obj[id].n, done: obj[id].done };
+      if (!db.prepare('SELECT 1 FROM goal_weekly WHERE id = ?').get(Number(id))) o.gone = 1; // objectif supprimé depuis : l'intitulé copié reste, le client l'indique
+      out.OBJ[id] = o;
+    });
+  }
+  return out;
+}
+function viewFor(role, personId, doc, activityId) {
   if (!doc) return doc;
-  if (role === 'dir') { const a = absc(doc, new Set(people(doc).map((x) => x.id))); return Object.keys(a).length ? Object.assign({}, doc, { ABSC: a }) : doc; }
+  if (role === 'dir') {
+    const a = absc(doc, new Set(people(doc).map((x) => x.id))), add = Object.assign(Object.keys(a).length ? { ABSC: a } : {}, chronoExtras(activityId, 'dir', null, doc, list(doc.T).filter(isObj)));
+    return Object.keys(add).length ? Object.assign({}, doc, add) : doc;
+  }
   const full = JSON.parse(JSON.stringify(doc)), P = people(full), me = P.find((x) => x.id === personId), d = {};
   VIEW_KEYS.forEach((k) => { if (k in full) d[k] = full[k]; }); // liste blanche : toute nouvelle clé reste masquée (journal, notifications, escalade… : Direction seulement)
   // Incidents : chacun ne voit que ses propres envois (jamais ceux des autres, pas même son responsable) ; le Visionneur n'en a pas.
@@ -386,6 +435,9 @@ function viewFor(role, personId, doc) {
     d.PERM = byKey(d.PERM, (k) => k === role);
   }
   d.ABS = byKey(d.ABS, (k) => vis.has(k)); d.PLAN = byKey(d.PLAN, (k) => vis.has(k));
+  if (!optOn(full, 'chrono')) d.T.forEach((t) => { delete t.ob; }); // option éteinte : rien du lien ni du chrono n'est visible
+  d.P.forEach((x) => { if (x.id !== me.id) delete x.ci; }); // l'acceptation de l'information est propre à chaque personne
+  Object.assign(d, chronoExtras(activityId, role, me, full, d.T));
   const ab = absc(full, vis); if (Object.keys(ab).length) d.ABSC = ab;
   // Notes sur les tâches : l'auteur, les responsables de l'auteur (chaîne hiérarchique, même règle que l'équipe) et la Direction ; un co-assigné ne voit pas celles des autres Acteurs ; le Visionneur aucune.
   d.NOTES = {};
@@ -420,10 +472,11 @@ function transferDoc(activityId, fromUserId, toUserId) {
 }
 
 // ---- Opérations ciblées (POST /api/management/op) : droit + périmètre vérifiés ici, auteur du journal connu du serveur. ----
-const bad = (status, error) => ({ ok: false, status, error });
+const bad = (status, error, code) => (code ? { ok: false, status, error, code } : { ok: false, status, error });
+const optOff = () => bad(403, 'Cette option est éteinte par la Direction.', 'option_off');
 const ABS_VALUES = ['aujourd’hui', 'cette semaine', 'congé planifié'];
 const TASK_ST = ['todo', 'done', 'pending', 'blocked'];
-const OP_RIGHT = { 'task.chk': 'check', 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate', 'task.co': 'reassign', 'task.due': 'reassign' };
+const OP_RIGHT = { 'task.chk': 'check', 'task.add': 'create', 'task.set': 'check', 'task.assign': 'reassign', 'task.validate': 'validate', 'task.co': 'reassign', 'task.due': 'reassign', 'task.obj': 'reassign' };
 
 function authorName(userId, role, me) {
   if (me) return me.n;
@@ -439,7 +492,7 @@ function pushLog(doc, who, w, o) {
 }
 
 // Applique l'opération sur `doc` (déjà chargé). Renvoie null (succès) ou { status, error }.
-function applyOp(doc, r, me, op, b, userId) {
+function applyOp(doc, r, me, op, b, userId, activityId) {
   const P = people(doc), T = Array.isArray(doc.T) ? doc.T : (doc.T = []), dir = r.role === 'dir';
   if (r.role === 'vis') return bad(403, 'Votre rôle ne permet pas de modifier.');
   const perm = (k) => dir || !!(doc.PERM && doc.PERM[r.role] && doc.PERM[r.role][k]);
@@ -476,6 +529,31 @@ function applyOp(doc, r, me, op, b, userId) {
     if (b.co !== undefined && r.role !== 'act') { const c = cleanCo(b.co, whoId); if (c.error) return c.error; if (c.co.length) nt.co = c.co; }
     T.push(nt);
     pushLog(doc, who, 'Tâche « ' + b.l.trim() + ' » créée', { a: 'ajout', k: 'Tâches' });
+    return null;
+  }
+  if (op === 'task.obj') { // lien d'une tâche vers un objectif hebdomadaire du plan collectif de l'activité : le serveur vérifie l'objectif et COPIE intitulé et pôle (l'employé ne lit jamais les objectifs)
+    if (!optOn(doc, 'chrono')) return optOff();
+    const t = task();
+    if (!t) return bad(404, 'Tâche introuvable.');
+    if (!inScope(t)) return bad(403, 'Cette tâche est hors de votre périmètre.');
+    if (!dir && (r.role === 'act' || t.lock)) return bad(403, r.role === 'act' ? 'Seuls la direction et les responsables relient une tâche.' : 'Tâche verrouillée par la direction.');
+    if (b.obj === null || b.obj === '') {
+      if (t.ob) { delete t.ob; pushLog(doc, who, 'Tâche « ' + t.l + ' » : lien vers un objectif retiré', { k: 'Tâches' }); }
+      return null;
+    }
+    const oid = Number(b.obj);
+    if (!Number.isInteger(oid) || oid <= 0) return bad(400, 'Objectif invalide.');
+    if (!require('./modules').isEnabled(userId, 'roadmap')) return bad(403, 'Le module Objectifs est éteint.', 'module_off');
+    const g = weeklyOf(activityId, oid);
+    if (!g) return bad(404, 'Objectif introuvable pour cette activité.');
+    t.ob = { id: g.id, l: g.l, p: g.p };
+    pushLog(doc, who, 'Tâche « ' + t.l + ' » reliée à un objectif', { k: 'Tâches' });
+    return null;
+  }
+  if (op === 'chrono.info') { // la personne a lu l'information sur le chrono des tâches : l'instant est celui du serveur, jamais fourni par le client
+    if (!optOn(doc, 'chrono')) return optOff();
+    if (dir || !me) return bad(403, 'Seul un employé accepte cette information.');
+    if (!me.ci) { me.ci = new Date().toISOString(); pushLog(doc, who, 'Information sur le chrono des tâches lue', { k: 'Chrono' }); }
     return null;
   }
   if (op === 'task.chk') { // coche d'un point de la liste de contrôle d'une occurrence : l'auteur et l'instant sont ceux du serveur ; mêmes droits et périmètre que task.set
@@ -692,7 +770,7 @@ function op(userId, activityId, name, body) {
     const before = parse(row.doc);
     recur.apply(doc, new Date()); // occurrences du jour : générées ici aussi (idempotent)
     pruneNotes(doc); // notes d'une tâche retirée ou archivée, NOTES stocké invalide : nettoyés avant l'opération
-    const out = applyOp(doc, r, me, name, body || {}, userId);
+    const out = applyOp(doc, r, me, name, body || {}, userId, activityId);
     if (out) { db.exec('ROLLBACK'); return out; }
     pruneNotes(doc);
     const json = JSON.stringify(doc);
@@ -701,8 +779,83 @@ function op(userId, activityId, name, body) {
     db.prepare('UPDATE management_act_docs SET doc = ?, version = ?, updatedAt = ? WHERE userId = ? AND activityId = ?').run(json, next, new Date().toISOString(), owner, activityId);
     db.exec('COMMIT');
     notifyChange(activityId, before, doc, userId);
-    return { ok: true, version: next, doc: viewFor(r.role, r.personId, doc), me: r };
+    return { ok: true, version: next, doc: viewFor(r.role, r.personId, doc, activityId), me: r };
   } catch (e) { try { db.exec('ROLLBACK'); } catch (e2) { /* déjà annulée */ } throw e; }
+}
+
+// ---- Chrono sur les tâches (option « chrono », 2 janv. 2027) : objectifs de la semaine, démarrage et arrêt d'un chrono relié à UNE tâche assignée. ----
+// Un seul chrono par compte (running_timers : clé = compte). Le temps est écrit dans time_entries (mgTaskId), donc dans la feuille de temps de l'employé ; le document ne reçoit jamais de minutes.
+// Intitulé et pôle d'un objectif hebdomadaire de l'activité (jamais un secteur : le temps remonte au pôle), ou null.
+function weeklyOf(activityId, id) {
+  const w = db.prepare('SELECT w.id, w.text, p.category FROM goal_weekly w JOIN goal_periods p ON p.id = w.periodId WHERE w.id = ? AND p.activityId = ?').get(id, activityId);
+  const l = w && String(w.text || '').trim();
+  if (!l) return null;
+  const pole = require('./goals').resolveToPole(activityId, w.category);
+  return { id: w.id, l: l.length > 120 ? l.slice(0, 119) + '…' : l, p: typeof pole === 'string' && pole.length <= 40 ? pole : undefined };
+}
+// Contexte commun des routes du chrono : activité, document, rôle réel, fiche. Acteur et Responsable seulement (le Visionneur et la Direction sans fiche sont refusés).
+function chronoGate(userId, activityId, lenient) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const doc = get(owner, activityId).doc, r = doc ? roleOf(userId, activityId, doc) : null;
+  if (!r || (r.role !== 'act' && r.role !== 'resp')) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const me = people(doc).find((x) => x.id === r.personId);
+  if (!me || me.ancien) return bad(403, 'Accès refusé.', 'management_forbidden');
+  if (!lenient) { // l'arrêt reste possible même si l'option ou Team sont éteints depuis : le temps déjà chronométré n'est jamais perdu
+    if (!isOn(userId, activityId)) return bad(403, 'Team est éteint pour cette activité.', 'management_off');
+    if (!optOn(doc, 'chrono')) return optOff();
+  }
+  return { ok: true, doc, r, me };
+}
+function chronoStart(userId, activityId, taskId) {
+  const g = chronoGate(userId, activityId);
+  if (!g.ok) return g;
+  if (!g.me.ci) return bad(403, 'Lisez d’abord l’information sur le chrono des tâches.', 'chrono_info');
+  const act = db.prepare('SELECT active FROM activities WHERE id = ?').get(activityId);
+  if (!act || !act.active) return bad(400, 'Activité invalide.');
+  const t = list(g.doc.T).find((x) => isObj(x) && String(x.id) === String(taskId));
+  if (!t) return bad(404, 'Tâche introuvable.');
+  if (t.who !== g.me.id && !hasCo(t, g.me.id)) return bad(403, 'Cette tâche ne vous est pas assignée.');
+  if (t.st === 'done') return bad(400, 'Cette tâche est déjà faite.');
+  const cats = require('./categories');
+  let key = isObj(t.ob) && t.ob.p ? cats.resolveToPole(activityId, t.ob.p) : null; // jamais un secteur ; un pôle retiré depuis : pas de catégorie
+  if (key && !cats.isValidCategoryOrSecteurForActivity(activityId, key)) key = null;
+  const startTime = new Date().toISOString();
+  try {
+    db.prepare('INSERT INTO running_timers (userId, activityId, startTime, note, goalCategory, mgTaskId) VALUES (?, ?, ?, ?, ?, ?)').run(userId, activityId, startTime, '', key, String(t.id));
+  } catch (e) {
+    if (db.prepare('SELECT 1 FROM running_timers WHERE userId = ?').get(userId)) return bad(409, 'Un chrono est déjà en cours.', 'chrono_running'); // jamais touché
+    throw e;
+  }
+  return { ok: true, startTime, taskId: String(t.id) };
+}
+function chronoStop(userId, activityId, timezone) {
+  const g = chronoGate(userId, activityId, true);
+  if (!g.ok) return g;
+  const running = db.prepare('SELECT * FROM running_timers WHERE userId = ?').get(userId);
+  if (!running || running.activityId !== activityId || !running.mgTaskId) return bad(400, 'Aucun chrono sur une tâche de cette activité n’est en cours.');
+  const startTime = new Date(running.startTime);
+  let stopTime = new Date();
+  if (stopTime <= startTime) stopTime = new Date(startTime.getTime() + 1000);
+  const msg = require('./timerstop').checkStop(userId, startTime, stopTime, false);
+  if (msg) return bad(400, msg);
+  const saved = require('./timerstop').saveEntry(userId, running, startTime, stopTime, '', running.goalCategory || null, timezone); // la catégorie a été fixée au démarrage, aucun choix à refaire
+  return { ok: true, taskId: running.mgTaskId, seconds: saved.durationSeconds, entryId: saved.entryId };
+}
+// Objectifs hebdomadaires de la semaine courante du plan collectif, { id, l, p } seulement (Direction ; Responsable avec le droit « réassigner »), pour relier une tâche.
+function weeklyGoals(userId, activityId) {
+  const owner = docOwner(activityId);
+  if (!owner || !isMember(userId, activityId)) return bad(403, 'Accès refusé.', 'management_forbidden');
+  const doc = get(owner, activityId).doc, r = doc ? roleOf(userId, activityId, doc) : null;
+  if (!r || (r.role !== 'dir' && !(r.role === 'resp' && doc.PERM && doc.PERM.resp && doc.PERM.resp.reassign))) return bad(403, 'Accès refusé.', 'management_forbidden');
+  if (!isOn(userId, activityId)) return bad(403, 'Team est éteint pour cette activité.', 'management_off');
+  if (!optOn(doc, 'chrono')) return optOff();
+  if (!require('./modules').isEnabled(userId, 'roadmap')) return { ok: true, list: [] }; // Objectifs éteint : aucun nouvel objectif listé (les liens déjà posés restent)
+  const goals = require('./goals'), cats = require('./categories'), today = goals.todayLocal();
+  const rows = db.prepare("SELECT w.id, w.weekIndex, p.startDate, p.endDate FROM goal_weekly w JOIN goal_periods p ON p.id = w.periodId WHERE p.activityId = ? AND p.startDate <= ? AND p.endDate >= ? AND TRIM(w.text) <> '' ORDER BY p.category, w.weekIndex, w.id").all(activityId, today, today);
+  const out = [];
+  rows.forEach((x) => { const b = goals.weekBoundsIn({ startDate: x.startDate, endDate: x.endDate }, x.weekIndex); if (b.start <= today && today <= b.end) { const o = weeklyOf(activityId, x.id); if (o) { const e = { id: o.id, l: o.l }; if (o.p) { e.p = o.p; const cs = cats.categoriesForActivity(activityId), i = cs.findIndex((c) => c.key === o.p); e.pn = cats.categoryLabelFor(activityId, o.p); e.pi = i < 0 ? 0 : i; } out.push(e); } } });
+  return { ok: true, list: out };
 }
 
 // ---- Invitation d'un employé par lien (24 déc. 2026) : jeton à usage unique, HACHÉ en base (jamais le jeton lui-même), 7 jours, lié à (activité, fiche), révocable. ----
@@ -863,4 +1016,4 @@ function runRecurring(now) {
   return { created };
 }
 
-module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
+module.exports = { runRecurring, inviteCreate, inviteAccept, inviteRevoke, inviteInfo, pendingInvites, detachAccount, heritierOf, get, put, isOn, transferDoc, docOwner, roleOf, canAccess, viewFor, op, chronoStart, chronoStop, weeklyGoals, inTeam, isRespP, MAX_BYTES, MAX_LOG, MAX_INC, MAX_CONG };
