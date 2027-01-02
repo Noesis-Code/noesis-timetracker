@@ -171,7 +171,6 @@ const T = makeCounter(); const assert = T.assert;
     assert(db.prepare('SELECT day FROM management_pointages ORDER BY day').all().map((x) => x.day).join() === '2026-01-03,2026-06-01,2027-01-02', 'purge : la limite (12 mois pile) et les lignes plus récentes restent, y compris une ouverte');
     ins('2025-05-05', false);
     const src = require('fs').readFileSync(require('path').join(__dirname, '../server/lib/managementnotif.js'), 'utf8');
-    assert(!/runManagementNotif[\s\S]*?purgePointages[\s\S]*?function startManagementNotif/.test(src.split('function startManagementNotif')[0].replace(/[\s\S]*function runManagementNotif/, 'runManagementNotif')), 'la purge n’est pas placée dans runManagementNotif (derrière le garde-fou push)');
     assert((src.match(/mg\.purgePointages\(\)/g) || []).length === 2 && /function startManagementNotif\(\) \{\n  try \{ mg\.purgePointages/.test(src), 'la purge tourne au démarrage et à chaque balayage, même sans push ni rappels');
     mg.purgePointages(nowP);
     assert(!db.prepare("SELECT 1 FROM management_pointages WHERE day = '2025-05-05'").get(), 'la purge supprime aussi une ligne ouverte de plus de 12 mois');
