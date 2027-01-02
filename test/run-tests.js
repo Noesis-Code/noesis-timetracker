@@ -205,6 +205,8 @@ const SUITE_FILES = [
   'fonctionnel-compta-recurrentes-freq.js',
   'fonctionnel-compta-achats.js',
   'fonctionnel-compta-courriel.js',
+  'fonctionnel-compta-courriel-reel.js',
+  'compta-pdf-test.js',
   'fonctionnel-compta-recus.js',
   'fonctionnel-compta-acces.js',
   'fonctionnel-compta-paiements.js',

@@ -395,7 +395,7 @@ function buildUserExport(userId) {
     creditNoteLines: has('compta_credit_note_lines') ? rows('SELECT l.creditId, l.pos, l.invLine, l.description, l.qtyMilli, l.unitCents FROM compta_credit_note_lines l JOIN compta_credit_notes n ON n.id = l.creditId WHERE n.userId = ? ORDER BY l.creditId, l.pos', userId) : [],
     // Envoi par courriel (24 déc. 2026) : réglages (dont la signature saisie) et journal d'envoi (jamais le corps des messages).
     courrielReglages: has('compta_courriel_reglages') ? rows('SELECT activityId, fromEmail, fromName, replyTo, signature, bccSelf, provider FROM compta_courriel_reglages WHERE userId = ?', userId) : [],
-    courrielJournal: has('compta_courriel_journal') ? rows('SELECT id, activityId, docId, kind, recipient, subject, provider, status, messageId, createdAt FROM compta_courriel_journal WHERE userId = ? ORDER BY id', userId) : [],
+    courrielJournal: has('compta_courriel_journal') ? rows('SELECT id, activityId, docId, kind, recipient, subject, provider, status, messageId, createdAt, detail, replaced FROM compta_courriel_journal WHERE userId = ? ORDER BY id', userId) : [],
     // Budget et prévisions (lot 9) : budget par catégorie et par mois, marques fixe / variable des charges (les prévisions sont calculées à la volée, jamais stockées).
     billedTime: has('compta_billed_time') ? rows('SELECT id, activityId, timeEntryId, docId, createdAt FROM compta_billed_time WHERE userId = ? ORDER BY id', userId) : [], // T12 : heures du chrono déjà facturées (lien entrée de temps -> brouillon/facture)
     recurrentes: has('compta_recurrentes') ? rows('SELECT id, activityId, clientId, lines, taxMode, day, freq, dow, month, active, lastPeriod, createdAt FROM compta_recurrentes WHERE userId = ? ORDER BY id', userId) : [],

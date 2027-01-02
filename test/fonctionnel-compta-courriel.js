@@ -15,7 +15,7 @@ const T = makeCounter(); const assert = T.assert;
   const r0 = await mailer.PROVIDERS.simule.send({ from: 'a@b.ca', to: 'c@d.ca', subject: 's', text: 't' });
   assert(r0.ok === true && /^simule-/.test(r0.messageId) && net.length === 0, 'fournisseur simulé : ok, messageId simule-…, aucun appel réseau');
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'compta-courriel.js'), 'utf8');
-  assert(!/require\(['"][^'"]*(mail|resend|safefetch)['"]\)/i.test(src), 'aucun import de mail.js / Resend / safefetch');
+  assert(!/require\(['"][^'"]*(resend|safefetch)['"]\)/i.test(src) && /PROVIDERS = \{\s*simule: \{[^}]*send: async \(\) =>/.test(src), 'le fournisseur simulé n’appelle rien (le réel passe par mail.js, testé dans fonctionnel-compta-courriel-reel.js)');
   globalThis.fetch = realFetch; require('http').request = realHttp; require('https').request = realHttps; require('net').connect = realConnect; // le client HTTP du test en a besoin
 
   const s = await startServer();
@@ -40,7 +40,7 @@ const T = makeCounter(); const assert = T.assert;
     const p1 = await c.put('/api/compta/courriel/reglages', bd(okSet));
     assert(p1.status === 200 && p1.body.fromEmail === 'gaspard@exemple.ca' && p1.body.signature === 'Gaspard\nExemple inc.' && p1.body.bccSelf === true && p1.body.provider === 'simule', 'réglages valides enregistrés');
     const bads = [{ fromEmail: 'pas-une-adresse' }, { fromEmail: 'a@b.ca, c@d.ca' }, { fromEmail: 'a@b.ca\r\nBcc: x@y.ca' }, { fromName: 'Nom\r\nBcc: x@y.ca' }, { fromName: 'x'.repeat(81) }, { replyTo: 'x@y.ca\nBcc: z@z.ca' },
-      { signature: 'x'.repeat(1001) }, { signature: 'ok\u0000' }, { bccSelf: 'oui' }, { provider: 'resend' }, { provider: 5 }];
+      { signature: 'x'.repeat(1001) }, { signature: 'ok\u0000' }, { bccSelf: 'oui' }, { provider: 'inconnu' }, { provider: 5 }];
     for (const b of bads) assert((await c.put('/api/compta/courriel/reglages', bd(Object.assign({}, okSet, b)))).status === 400, 'réglage invalide refusé : ' + JSON.stringify(b).slice(0, 50));
     assert((await c.get(q('courriel/reglages'))).body.fromEmail === 'gaspard@exemple.ca', 'un refus ne modifie rien');
     assert((await o.c.get('/api/compta/courriel/reglages?activityId=' + B)).body.fromEmail !== 'gaspard@exemple.ca', 'isolation : autre compte sans réglages');

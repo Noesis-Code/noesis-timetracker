@@ -11,14 +11,14 @@ function makeCounter() {
 }
 
 const MAIL_DIRS = new Map();
-async function startServer() {
+async function startServer(extraEnv) { // extraEnv (optionnel) : variables ajoutées à celles du serveur de test
   const dir = require('./lib/tmpdir').mkTmp('tmt-fonc-');
   const port = require('./lib/freeport')();
   const env = Object.assign({}, process.env, {
     NOESIS_DATA_DIR: dir, PORT: String(port), NOESIS_HOST: '127.0.0.1',
     ANTHROPIC_API_KEY: '', RAILWAY_ENVIRONMENT_NAME: '', NODE_ENV: 'test', NOESIS_BACKDATE_LIMIT_OFF: '1',
     NOESIS_MAIL_DIR: process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail'), // les courriels (codes de connexion) sont écrits ici au lieu d'être envoyés
-  });
+  }, extraEnv || {});
   const mailDir = process.env.NOESIS_MAIL_DIR || path.join(dir, 'mail');
   fs.mkdirSync(mailDir, { recursive: true });
   const child = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });

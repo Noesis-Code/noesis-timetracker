@@ -2,6 +2,8 @@
 
 Réponses courtes suffisent (lettre ou un mot). Rien n'est connecté à un vrai compte avant le choix 1.
 
+**Décision de Gaspard (2 janv. 2027)** : fournisseur = Resend (question 1, choix A), en commençant sur staging (destinataire remplacé par une adresse de test hors production) ; la Loi 25 viendra plus tard. Voir `docs/fonctionnalites/comptabilite.md` (section « Envoi par courriel »).
+
 ## Fournisseur et expéditeur
 1. Comment envoyer ? A) Resend, votre adresse en « Répondre à » · B) Gmail ou Outlook (OAuth) · C) SMTP de votre fournisseur · D) Je ne sais pas.
 2. Quelle adresse pro et quel nom affiché pour l'expéditeur ?

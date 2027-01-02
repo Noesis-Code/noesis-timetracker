@@ -1,6 +1,6 @@
 // Contrôle des variables d'environnement Expansion (Stripe, ouverture de l'achat, courriels) au démarrage.
 // Ne bloque jamais le démarrage ; ne journalise que des NOMS de variables, jamais une valeur (ni secret, ni préfixe).
-const NOMS_SURVEILLES = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_OFFER1_PRICE_ID', 'OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS', 'RESEND_API_KEY', 'RESEND_FROM', 'RAILWAY_ENVIRONMENT_NAME', 'RECUS_AUTO'];
+const NOMS_SURVEILLES = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_OFFER1_PRICE_ID', 'OFFER_CHECKOUT_OPEN', 'EXPANSION_MAILS', 'RESEND_API_KEY', 'RESEND_FROM', 'RAILWAY_ENVIRONMENT_NAME', 'RECUS_AUTO', 'COMPTA_COURRIEL_TEST_TO'];
 
 function check(env) {
   const out = [];
@@ -39,6 +39,11 @@ function check(env) {
   if (env.EXPANSION_MAILS === '1') {
     if (!set('RESEND_API_KEY')) out.push('EXPANSION_MAILS=1 sans RESEND_API_KEY : aucun courriel ne partira.');
     if (!set('RESEND_FROM')) out.push('EXPANSION_MAILS=1 sans RESEND_FROM : expéditeur de test (onboarding@resend.dev), les abonnés ne recevront rien.');
+  }
+  // Courriel de la Comptabilité (factures et relances) : le vrai envoi exige la clé ET l'environnement « production » ; ailleurs, seule l'adresse de test reçoit.
+  if (set('RESEND_API_KEY') && set('RAILWAY_ENVIRONMENT_NAME') && str('RAILWAY_ENVIRONMENT_NAME') !== 'production') {
+    if (!set('COMPTA_COURRIEL_TEST_TO')) out.push('Courriel de la Comptabilité : hors production, sans COMPTA_COURRIEL_TEST_TO, les factures et relances restent simulées (aucun courriel ne part).');
+    else if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(clean('COMPTA_COURRIEL_TEST_TO'))) out.push('COMPTA_COURRIEL_TEST_TO : une seule adresse courriel valide attendue.');
   }
   return out;
 }
